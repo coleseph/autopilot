@@ -31,7 +31,11 @@ describe('the keep page in words (T-869 D2)', () => {
         ...NONE,
         titles: [{ id, name: 'Registered Nurse' }],
         level: 'senior',
-        where: { modes: ['onsite', 'hybrid'], places: [{ id, name: 'Austin, TX', radiusKm: 50 }] },
+        where: {
+          modes: ['onsite', 'hybrid'],
+          places: [{ id, name: 'Austin, TX', radiusKm: 50 }],
+          states: ['Vermont', 'Maine'],
+        },
         lowestPay: { amount: 85_000, period: 'year', currency: 'USD' },
         workType: ['permanent', 'contract'],
       }),
@@ -40,6 +44,7 @@ describe('the keep page in words (T-869 D2)', () => {
       { label: 'Level', text: 'Senior' },
       { label: 'Where you work', text: 'On-site, Hybrid' },
       { label: 'Near', text: 'Austin, TX (within 31 miles)' },
+      { label: 'Anywhere in', text: 'Vermont, Maine' },
       { label: 'Lowest pay', text: '$85,000 a year' },
       { label: 'Kind of work', text: 'Permanent, Contract' },
     ]);

@@ -1125,6 +1125,12 @@
                       "exclusiveMinimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "placementReasons": {
+                      "default": [],
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": { "type": "string", "maxLength": 64 }
+                    },
                     "posting": {
                       "type": "object",
                       "properties": {
@@ -1354,6 +1360,7 @@
                     "applicationId",
                     "state",
                     "draftVersion",
+                    "placementReasons",
                     "posting",
                     "resume",
                     "coverLetter",
@@ -6611,6 +6618,80 @@
         }
       }
     },
+    "/v1/interviews/{itemId}/link": {
+      "post": {
+        "operationId": "interviews.link",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": ["applicationId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "itemId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["to_schedule", "scheduled", "done", "dismissed"]
+                    }
+                  },
+                  "required": ["itemId", "status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web", "mobile"],
+          "resource": "interview_item",
+          "idParam": "itemId"
+        }
+      }
+    },
     "/v1/interviews": {
       "get": {
         "operationId": "interviews.list",
@@ -6707,6 +6788,9 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "timeZone": {
+                            "anyOf": [{ "type": "string", "maxLength": 64 }, { "type": "null" }]
                           }
                         },
                         "required": [
@@ -6719,7 +6803,8 @@
                           "scheduledAt",
                           "thankYouSentAt",
                           "status",
-                          "createdAt"
+                          "createdAt",
+                          "timeZone"
                         ],
                         "additionalProperties": false
                       }
@@ -7697,6 +7782,7 @@
                                 "(tabs)/more/settings/billing",
                                 "(tabs)/more/settings/sending",
                                 "(tabs)/more/settings/notifications",
+                                "(tabs)/more/settings/privacy",
                                 "review/[applicationId]"
                               ]
                             },
@@ -7778,6 +7864,7 @@
                                 "(tabs)/more/settings/billing",
                                 "(tabs)/more/settings/sending",
                                 "(tabs)/more/settings/notifications",
+                                "(tabs)/more/settings/privacy",
                                 "review/[applicationId]"
                               ]
                             },
@@ -9444,9 +9531,70 @@
                                         "required": ["placeId", "radiusKm"],
                                         "additionalProperties": false
                                       }
+                                    },
+                                    "states": {
+                                      "default": [],
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "US-AL",
+                                          "US-AK",
+                                          "US-AZ",
+                                          "US-AR",
+                                          "US-CA",
+                                          "US-CO",
+                                          "US-CT",
+                                          "US-DE",
+                                          "US-DC",
+                                          "US-FL",
+                                          "US-GA",
+                                          "US-HI",
+                                          "US-ID",
+                                          "US-IL",
+                                          "US-IN",
+                                          "US-IA",
+                                          "US-KS",
+                                          "US-KY",
+                                          "US-LA",
+                                          "US-ME",
+                                          "US-MD",
+                                          "US-MA",
+                                          "US-MI",
+                                          "US-MN",
+                                          "US-MS",
+                                          "US-MO",
+                                          "US-MT",
+                                          "US-NE",
+                                          "US-NV",
+                                          "US-NH",
+                                          "US-NJ",
+                                          "US-NM",
+                                          "US-NY",
+                                          "US-NC",
+                                          "US-ND",
+                                          "US-OH",
+                                          "US-OK",
+                                          "US-OR",
+                                          "US-PA",
+                                          "US-RI",
+                                          "US-SC",
+                                          "US-SD",
+                                          "US-TN",
+                                          "US-TX",
+                                          "US-UT",
+                                          "US-VT",
+                                          "US-VA",
+                                          "US-WA",
+                                          "US-WV",
+                                          "US-WI",
+                                          "US-WY"
+                                        ]
+                                      }
                                     }
                                   },
-                                  "required": ["modes", "places"],
+                                  "required": ["modes", "places", "states"],
                                   "additionalProperties": false
                                 },
                                 "origin": {
@@ -9824,9 +9972,70 @@
                                         "required": ["placeId", "radiusKm"],
                                         "additionalProperties": false
                                       }
+                                    },
+                                    "states": {
+                                      "default": [],
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "US-AL",
+                                          "US-AK",
+                                          "US-AZ",
+                                          "US-AR",
+                                          "US-CA",
+                                          "US-CO",
+                                          "US-CT",
+                                          "US-DE",
+                                          "US-DC",
+                                          "US-FL",
+                                          "US-GA",
+                                          "US-HI",
+                                          "US-ID",
+                                          "US-IL",
+                                          "US-IN",
+                                          "US-IA",
+                                          "US-KS",
+                                          "US-KY",
+                                          "US-LA",
+                                          "US-ME",
+                                          "US-MD",
+                                          "US-MA",
+                                          "US-MI",
+                                          "US-MN",
+                                          "US-MS",
+                                          "US-MO",
+                                          "US-MT",
+                                          "US-NE",
+                                          "US-NV",
+                                          "US-NH",
+                                          "US-NJ",
+                                          "US-NM",
+                                          "US-NY",
+                                          "US-NC",
+                                          "US-ND",
+                                          "US-OH",
+                                          "US-OK",
+                                          "US-OR",
+                                          "US-PA",
+                                          "US-RI",
+                                          "US-SC",
+                                          "US-SD",
+                                          "US-TN",
+                                          "US-TX",
+                                          "US-UT",
+                                          "US-VT",
+                                          "US-VA",
+                                          "US-WA",
+                                          "US-WV",
+                                          "US-WI",
+                                          "US-WY"
+                                        ]
+                                      }
                                     }
                                   },
-                                  "required": ["modes", "places"],
+                                  "required": ["modes", "places", "states"],
                                   "additionalProperties": false
                                 },
                                 "origin": {
@@ -10241,6 +10450,67 @@
                               "required": ["placeId", "radiusKm"],
                               "additionalProperties": false
                             }
+                          },
+                          "states": {
+                            "default": [],
+                            "maxItems": 5,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "US-AL",
+                                "US-AK",
+                                "US-AZ",
+                                "US-AR",
+                                "US-CA",
+                                "US-CO",
+                                "US-CT",
+                                "US-DE",
+                                "US-DC",
+                                "US-FL",
+                                "US-GA",
+                                "US-HI",
+                                "US-ID",
+                                "US-IL",
+                                "US-IN",
+                                "US-IA",
+                                "US-KS",
+                                "US-KY",
+                                "US-LA",
+                                "US-ME",
+                                "US-MD",
+                                "US-MA",
+                                "US-MI",
+                                "US-MN",
+                                "US-MS",
+                                "US-MO",
+                                "US-MT",
+                                "US-NE",
+                                "US-NV",
+                                "US-NH",
+                                "US-NJ",
+                                "US-NM",
+                                "US-NY",
+                                "US-NC",
+                                "US-ND",
+                                "US-OH",
+                                "US-OK",
+                                "US-OR",
+                                "US-PA",
+                                "US-RI",
+                                "US-SC",
+                                "US-SD",
+                                "US-TN",
+                                "US-TX",
+                                "US-UT",
+                                "US-VT",
+                                "US-VA",
+                                "US-WA",
+                                "US-WV",
+                                "US-WI",
+                                "US-WY"
+                              ]
+                            }
                           }
                         },
                         "required": ["modes", "places"],
@@ -10374,9 +10644,70 @@
                                         "required": ["placeId", "radiusKm"],
                                         "additionalProperties": false
                                       }
+                                    },
+                                    "states": {
+                                      "default": [],
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "US-AL",
+                                          "US-AK",
+                                          "US-AZ",
+                                          "US-AR",
+                                          "US-CA",
+                                          "US-CO",
+                                          "US-CT",
+                                          "US-DE",
+                                          "US-DC",
+                                          "US-FL",
+                                          "US-GA",
+                                          "US-HI",
+                                          "US-ID",
+                                          "US-IL",
+                                          "US-IN",
+                                          "US-IA",
+                                          "US-KS",
+                                          "US-KY",
+                                          "US-LA",
+                                          "US-ME",
+                                          "US-MD",
+                                          "US-MA",
+                                          "US-MI",
+                                          "US-MN",
+                                          "US-MS",
+                                          "US-MO",
+                                          "US-MT",
+                                          "US-NE",
+                                          "US-NV",
+                                          "US-NH",
+                                          "US-NJ",
+                                          "US-NM",
+                                          "US-NY",
+                                          "US-NC",
+                                          "US-ND",
+                                          "US-OH",
+                                          "US-OK",
+                                          "US-OR",
+                                          "US-PA",
+                                          "US-RI",
+                                          "US-SC",
+                                          "US-SD",
+                                          "US-TN",
+                                          "US-TX",
+                                          "US-UT",
+                                          "US-VT",
+                                          "US-VA",
+                                          "US-WA",
+                                          "US-WV",
+                                          "US-WI",
+                                          "US-WY"
+                                        ]
+                                      }
                                     }
                                   },
-                                  "required": ["modes", "places"],
+                                  "required": ["modes", "places", "states"],
                                   "additionalProperties": false
                                 },
                                 "origin": {
@@ -10771,9 +11102,10 @@
                                         "required": ["id", "name", "radiusKm"],
                                         "additionalProperties": false
                                       }
-                                    }
+                                    },
+                                    "states": { "type": "array", "items": { "type": "string" } }
                                   },
-                                  "required": ["modes", "places"],
+                                  "required": ["modes", "places", "states"],
                                   "additionalProperties": false
                                 },
                                 { "type": "null" }
@@ -11052,9 +11384,10 @@
                                         "required": ["id", "name", "radiusKm"],
                                         "additionalProperties": false
                                       }
-                                    }
+                                    },
+                                    "states": { "type": "array", "items": { "type": "string" } }
                                   },
-                                  "required": ["modes", "places"],
+                                  "required": ["modes", "places", "states"],
                                   "additionalProperties": false
                                 },
                                 { "type": "null" }
@@ -11252,8 +11585,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "put": {
         "operationId": "aiConsent.put",
@@ -11352,8 +11685,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "delete": {
         "operationId": "aiConsent.withdraw",
@@ -11451,8 +11784,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/send-approval": {

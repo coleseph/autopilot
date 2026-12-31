@@ -40,6 +40,7 @@ describe('output encoding (ASVS V1.2, V3.2)', () => {
       thankYouSentAt: null,
       status: 'to_schedule',
       createdAt: '2026-12-19T10:00:00.000Z',
+      timeZone: null,
     };
     const ok = InterviewItem.safeParse({ ...base, schedulingUrl: 'https://calendly.com/x/30min' });
     expect(ok.success).toBe(true);

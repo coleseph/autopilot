@@ -98,6 +98,7 @@ export * from './submit-facts.js';
 export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';
+export * from './match-recall.js';
 export { chunks, WRITE_CHUNK } from './batch.js';
 export * from './schema/index.js';
 export * from './seed/titles/index.js';
@@ -271,6 +272,7 @@ export * from './job-search.js';
 export * from './job-search-query.js';
 export * from './job-search-view.js';
 export * from './job-closure.js';
+export { clearBoardListed } from './last-seen.js';
 export * from './pay.js';
 export {
   DETAIL_GIVE_UP_AFTER,
@@ -285,14 +287,7 @@ export {
   type DetailState,
   type PostingFormState,
 } from './crawl-detail.js';
-export {
-  claimDetailBatch,
-  renewDetailLease,
-  type DetailBatch,
-  type DetailClaim,
-  type DetailItem,
-  type DetailLease,
-} from './crawl-detail-claim.js';
+export * from './crawl-detail-claim.js';
 export {
   commitDetailBatch,
   type DetailColumns,

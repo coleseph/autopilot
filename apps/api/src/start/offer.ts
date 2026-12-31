@@ -15,7 +15,7 @@ import type { GuestOfferService, OfferCaller } from './offer-types';
 import { discarded, offerView, saveClaim, type ClaimServices } from './claim-store';
 import { seenMark, startConflict, type Guest, type GuestSessions } from './session';
 
-export const startClaims = defineCounter({
+const startClaims = defineCounter({
   name: 'start.claim',
   description: 'What people did with what their browser had said before they signed in',
   unit: '1',

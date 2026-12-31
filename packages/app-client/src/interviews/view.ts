@@ -3,7 +3,7 @@
  * Moved from web (T-905); web re-exports what its pages use.
  */
 import type { QueueItemFacts, Reminder } from '@autopilot/core';
-import type { InterviewItem, PrepPack } from '@autopilot/contracts';
+import { dayInZone, type InterviewItem, type PrepPack } from '@autopilot/contracts';
 
 /** A `datetime-local` value plus the browser's `getTimezoneOffset()` (minutes) as a UTC ISO time. */
 export function toIso(local: string, offsetMinutes: string): string | null {
@@ -14,13 +14,24 @@ export function toIso(local: string, offsetMinutes: string): string | null {
   return Number.isNaN(utc) ? null : new Date(utc).toISOString();
 }
 
+/**
+ * The day to reply by, in the person's zone. Rows saved before T-847 end at 23:59:59 UTC, which
+ * names the day directly; later rows end at the last second of the day in the person's zone.
+ */
+export function replyByDay(replyBy: string | null, zone: string | null): string | null {
+  if (replyBy === null) return null;
+  if (replyBy.endsWith('T23:59:59.000Z')) return replyBy.slice(0, 10);
+  return dayInZone(new Date(replyBy), zone);
+}
+
 /** The queue rules' view of an API item. A scheduled time in the past means the interview is over. */
 export function factsOf(i: InterviewItem, now: Date): QueueItemFacts {
   return {
     scheduledAt: i.scheduledAt,
     interviewEnded: i.scheduledAt !== null && Date.parse(i.scheduledAt) < now.getTime(),
     thankYouSent: i.thankYouSentAt !== null,
-    replyBy: i.replyBy === null ? null : i.replyBy.slice(0, 10),
+    replyBy: replyByDay(i.replyBy, i.timeZone),
+    timeZone: i.timeZone,
     hasSchedulingLink: i.schedulingUrl !== null,
   };
 }

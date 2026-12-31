@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'da03713c83abcbbe9ac5dca07dc86047144895d6f7c17ce84f494629cd020f58';
+export const REGISTER_HASH = 'a6cd5e5334b5f16e53116b08e2bdc4fae81ba94debd8a9d6f04332ea0ae9f241';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1901,6 +1901,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'listed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'refresh_interval_s',
         cls: 'S0',
         flags: '',
@@ -3148,6 +3153,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'placement_reasons',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -4361,6 +4371,83 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'sender_verified',
         cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cancelled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'interview_invitations',
+    owner: 'user',
+    retention: '18 months',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'interview_item_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ical_uid',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'sequence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ends_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'time_zone',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'location',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'meeting_url',
+        cls: 'S2',
+        flags: 'U',
+      },
+      {
+        name: 'format',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'interviewers',
+        cls: 'S2',
         flags: '',
       },
       {

@@ -81,6 +81,8 @@ export const companyBoards = pgTable(
     failureCount: integer('failure_count').default(0).notNull(), // S0
     retiredAt: timestamp('retired_at', TZ), // S0
     listingHeldAt: timestamp('listing_held_at', TZ), // S0
+    /** T-826: the last complete listing. Every open job it did not miss was seen then (last-seen.ts). */
+    listedAt: timestamp('listed_at', TZ), // S0
     discoveredVia: text('discovered_via'), // S0
     // T-714 §3, §4: adaptive cadence, conditional requests, detail sweep.
     refreshIntervalS: integer('refresh_interval_s').default(3600).notNull(), // S0
@@ -216,7 +218,6 @@ export const jobs = pgTable(
       .where(sql`role_id is not null`),
     index('jobs_role_id_idx').on(t.roleId),
     sourceTierCheck(t.sourceTier),
-    index('jobs_enrich_batch_id_idx').on(t.enrichBatchId),
 
     uniqueIndex('jobs_source_external_key').on(t.sourceId, t.externalId),
     index('jobs_enrich_pending_idx')
@@ -242,7 +243,6 @@ export const jobs = pgTable(
       ),
     index('jobs_company_idx').on(t.companyId),
     index('jobs_board_idx').on(t.boardId),
-    index('jobs_dedupe_idx').on(t.dedupeFingerprint),
     index('jobs_fingerprint_block_idx').on(sql`left(${t.dedupeFingerprint}, 16)`),
     index('jobs_duplicate_of_idx')
       .on(t.duplicateOf)
@@ -259,9 +259,6 @@ export const jobs = pgTable(
       .on(t.postedAt)
       .where(sql`closed_at is null`),
     index('jobs_title_idx').on(t.titleId),
-    index('jobs_title_recall_idx')
-      .on(t.titleId, t.lastSeenAt.desc().nullsLast(), t.id)
-      .where(sql`closed_at is null and enrich_status = 'done'`),
     index('jobs_title_recall_full_idx')
       .on(t.titleId, t.lastSeenAt.desc().nullsLast(), t.id)
       .where(sql`closed_at is null and enrich_level = 'full'`),
@@ -324,6 +321,11 @@ export const jobLocations = pgTable(
     index('job_locations_job_idx').on(t.jobId),
     index('job_locations_country_region_idx').on(t.country, t.region),
     index('job_locations_geo_place_idx').on(t.geoPlaceId),
+    // T-831: the jobs of a person's state, city or radius, for the exact search over a small area.
+    index('job_locations_region_city_idx').on(t.region, t.city),
+    index('job_locations_lat_lon_idx')
+      .on(t.lat, t.lon)
+      .where(sql`${t.lat} is not null`),
     check('job_locations_kind_ck', sql`${t.kind} in ('onsite', 'hybrid', 'remote')`),
   ],
 );
@@ -423,6 +425,9 @@ export const jobEmbeddings = pgTable(
   },
   (t) => [
     uniqueIndex('job_embeddings_job_model_key').on(t.jobId, t.model),
-    index('job_embeddings_vector_idx').using('hnsw', t.vector.op('vector_cosine_ops')),
+    // T-831: built with ef_construction 200; the default 64 keeps recall at 200 under 0.95.
+    index('job_embeddings_vector_ef200_idx')
+      .using('hnsw', t.vector.op('vector_cosine_ops'))
+      .with({ m: 16, ef_construction: 200 }),
   ],
 );

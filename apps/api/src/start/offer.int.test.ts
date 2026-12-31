@@ -52,6 +52,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-869 sign-up keeps what was said',
       where: {
         modes: ['onsite', 'hybrid'],
         places: [{ id: place, name: 'Round Rock, TX', radiusKm: 50 }],
+        states: ['Vermont'],
       },
       lowestPay: { amount: 45, period: 'hour', currency: 'USD' },
       workType: ['permanent', 'contract'],
@@ -83,7 +84,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-869 sign-up keeps what was said',
       compBasis: 'base',
       workModes: ['onsite', 'hybrid'],
       workTypes: ['permanent', 'contract'],
-      locations: [{ text: 'Round Rock, TX', kind: 'city', resolved: true, radiusMiles: 31 }],
+      locations: [
+        { text: 'Round Rock, TX', kind: 'city', resolved: true, radiusMiles: 31 },
+        { text: 'Vermont', kind: 'state', resolved: true, radiusMiles: 25 },
+      ],
       visaSponsorshipNeeded: null,
     });
     expect(await answers(p)).toEqual({

@@ -8,6 +8,7 @@ import {
 } from '@autopilot/contracts';
 import {
   claimPlaceName,
+  claimStates,
   claimPlan,
   ELIGIBILITY_INTENT,
   freeProfileName,
@@ -82,6 +83,7 @@ export async function offerView(
               ? [{ id: p.placeId, name: claimPlaceName(place), radiusKm: p.radiusKm }]
               : [];
           }),
+          states: claimStates(where.states).map((s) => s.text),
         }
       : null,
     lowestPay: facts.lowestPay?.value ?? null,

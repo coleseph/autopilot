@@ -42,6 +42,7 @@ export const fixtures: Record<string, RouteFixture> = {
     params: { itemId: R1 },
     body: { scheduledAt: '2026-12-30T15:00:00.000Z' },
   },
+  'interviews.link': { params: { itemId: R1 }, body: { applicationId: R1 } },
   'interviews.thankYou': { params: { itemId: R1 } },
   'interviews.dismiss': { params: { itemId: R1 } },
   'interviews.prepPack': { params: { itemId: R1 } },

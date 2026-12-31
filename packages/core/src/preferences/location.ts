@@ -153,6 +153,12 @@ function place(
   };
 }
 
+/** A whole state by its two letters, as its full name would be parsed. */
+export function stateLocation(code: string): ParsedLocation | null {
+  const name = STATES[code];
+  return name === undefined ? null : place(name, 'state', { region: code });
+}
+
 /**
  * Parses "Remote", "Austin, TX", "Austin TX", "SF", "New York", "California" into a structured place.
  * Returns null for text that is empty or not a US place at all.

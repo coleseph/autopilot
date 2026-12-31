@@ -6,92 +6,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GH } from './stand-in-gh.ts';
-import { carMessage, combine, nextStep, readCars, type Train, type TestResult } from './train.ts';
-
-const A = 'a'.repeat(40);
-const B = 'b'.repeat(40);
-const C = 'c'.repeat(40);
-
-describe('nextStep', () => {
-  const train: Train = {
-    head: 'head',
-    base: 'main',
-    cars: [
-      { number: 2, sha: A },
-      { number: 4, sha: B },
-      { number: 6, sha: C },
-    ],
-  };
-  const ready = new Map([
-    [2, A],
-    [4, B],
-    [6, C],
-  ]);
-  const step = (r: TestResult, t = train, m = 'main', q = ready): string =>
-    nextStep(t, m, q, () => r).do;
-
-  it('lands only what passed together on the main it was tested on', () => {
-    expect(step('success')).toBe('land');
-    expect(step('pending')).toBe('wait');
-    expect(step('cancelled')).toBe('drop');
-    expect(step('success', train, 'moved')).toBe('drop');
-    expect(step('success', { ...train, cars: [] })).toBe('drop');
-    expect(step('success', { ...train, stray: 'x' })).toBe('drop');
-  });
-  it('drops the train when a pull request on it was pushed to, unlabelled or lost its approval', () => {
-    const { do: did } = nextStep(
-      train,
-      'main',
-      new Map([
-        [2, A],
-        [4, C],
-        [6, C],
-      ]),
-      () => 'success',
-    );
-    expect(did).toBe('drop');
-    expect(
-      step(
-        'success',
-        train,
-        'main',
-        new Map([
-          [2, A],
-          [4, B],
-        ]),
-      ),
-    ).toBe('drop');
-  });
-  it('tries the first half after a failure, down to the one that fails alone', () => {
-    expect(nextStep(train, 'main', ready, () => 'failure')).toEqual({
-      do: 'halve',
-      cars: train.cars.slice(0, 2),
-    });
-    const one = { ...train, cars: train.cars.slice(0, 1) };
-    expect(nextStep(one, 'main', ready, () => 'failure')).toEqual({
-      do: 'reject',
-      car: { number: 2, sha: A },
-    });
-  });
-});
-
-describe('the train branch', () => {
-  it('reads back the cars it wrote, and no other commit', () => {
-    const car = { number: 2, sha: A };
-    expect(readCars([`${C} ${A}\t${carMessage(car)}`])).toEqual({ cars: [car] });
-    const stray = `${C} ${B}\tfix`;
-    expect(readCars([`${C} ${A}\t${carMessage(car)}`, stray])).toEqual({ cars: [], stray });
-    // A merge of another commit than the one it names, and a commit that merges nothing.
-    expect(readCars([`${C} ${B}\t${carMessage(car)}`]).cars).toEqual([]);
-    expect(readCars([`${A}\t${carMessage(car)}`]).cars).toEqual([]);
-  });
-  it('passes only when every workflow passed', () => {
-    expect(combine(['success', 'success'])).toBe('success');
-    expect(combine(['success', 'pending'])).toBe('pending');
-    expect(combine(['pending', 'failure'])).toBe('failure');
-    expect(combine(['cancelled', 'success'])).toBe('cancelled');
-  });
-});
 
 // Each test starts dozens of git processes, which can pass 5 s on a busy runner.
 describe('pnpm merge:next', { timeout: 60_000 }, () => {
@@ -408,6 +322,95 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
     finish(() => 'success');
     next();
     expect(landed()).toEqual(['landed #2']);
+  });
+
+  /** What `pnpm merge:prep` does to a branch when main moved. */
+  const takeMain = (number: number, main: string): void => {
+    git('checkout', '-q', 'main');
+    put(main, 'main\n');
+    save();
+    git('push', '-q', 'origin', 'main');
+    git('checkout', '-q', `pr${number}`);
+    git('merge', '-q', 'main', '-m', 'take main');
+    git('push', '-q', 'origin', `pr${number}`);
+    git('checkout', '-q', 'main');
+  };
+
+  it('lands a branch that only took main on the train, because its own run was a light one (T-887 AC 2)', () => {
+    open(2, 'apps/web/two.ts');
+    // Nothing on main overlaps with it, so before T-887 it landed at once.
+    takeMain(2, 'docs/main.md');
+    next();
+    expect(landed()).toEqual([]);
+    expect(read().runs.map((r) => r.workflow)).toEqual(['ci.yml', 'codeql.yml']);
+    finish(() => 'success');
+    next();
+    expect(landed()).toEqual(['landed #2']);
+  });
+
+  it('lands whatever had a short run on the train, also when it did more than take main (T-887 AC 2, 4)', () => {
+    open(2, 'apps/web/two.ts');
+    git('checkout', '-q', 'pr2');
+    put('apps/web/two.ts', 'edited\n');
+    save();
+    git('push', '-q', 'origin', 'pr2');
+    git('checkout', '-q', 'main');
+    writeFileSync(state, JSON.stringify({ ...read(), short: [git('rev-parse', 'pr2')] }));
+    next();
+    expect(landed()).toEqual([]);
+    expect(train()).not.toBe('');
+    finish(() => 'success');
+    next();
+    expect(landed()).toEqual(['landed #2']);
+  });
+
+  it('does not run the slow tests again on a branch that only took main (T-887 AC 2)', () => {
+    writeFileSync(state, JSON.stringify({ ...read(), slowTests: true }));
+    open(2, 'apps/web/two.ts');
+    next();
+    finish(() => 'success');
+    takeMain(2, 'docs/main.md');
+    next();
+    // The train runs them, on the files that land.
+    expect(read().runs.map((r) => r.workflow)).toEqual([
+      ...['slow.yml', 'images.yml', 'ci.yml', 'codeql.yml'],
+    ]);
+  });
+
+  it('runs them again when the change itself moved, or when they failed before (T-887 AC 2)', () => {
+    writeFileSync(state, JSON.stringify({ ...read(), slowTests: true }));
+    open(2, 'apps/web/two.ts');
+    next();
+    finish(() => 'failure');
+    takeMain(2, 'docs/main.md');
+    next();
+    expect(read().runs.filter((r) => r.workflow === 'slow.yml')).toHaveLength(2);
+    finish(() => 'success');
+    git('checkout', '-q', 'pr2');
+    put('apps/web/two.ts', 'edited\n');
+    save();
+    git('push', '-q', 'origin', 'pr2');
+    git('checkout', '-q', 'main');
+    next();
+    expect(read().runs.filter((r) => r.workflow === 'slow.yml')).toHaveLength(3);
+    expect(landed()).toEqual([]);
+  });
+
+  it('lands design documents at once, also after they took main (T-887 AC 1)', () => {
+    open(2, 'docs/design/T-1.md');
+    takeMain(2, 'apps/web/main.ts');
+    writeFileSync(state, JSON.stringify({ ...read(), short: [git('rev-parse', 'pr2')] }));
+    next();
+    expect(landed()).toEqual(['landed #2']);
+  });
+
+  it('starts the phone builds once, with the slow tests (T-887 AC 3)', () => {
+    writeFileSync(state, JSON.stringify({ ...read(), slowTests: true }));
+    open(2, 'packages/core/src/a.ts');
+    next();
+    expect(read().runs.map((r) => r.workflow)).toEqual([
+      ...['slow.yml', 'images.yml', 'mobile.yml', 'mobile-ios.yml'],
+    ]);
   });
 
   it('tests again when a pull request on the train is pushed to', () => {

@@ -65,7 +65,7 @@ row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "mod
 row("Connect Gmail", [], a("inbox", "connectAction") + a("inbox/callback", "GET"),
     "inbox.gmail_connect_start inbox.gmail_connect_complete", "T-926", "Google consent in the system browser")
 row("Interview queue", ["interviews"], a("interviews", "interviewAction"),
-    "interviews.list interviews.schedule interviews.thankYou interviews.dismiss", "T-927")
+    "interviews.list interviews.schedule interviews.link interviews.thankYou interviews.dismiss", "T-927")
 row("Prep pack and stories", ["interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
     "interviews.prepPack interviews.prepPackRegenerate stories.edit stories.hide", "T-927")
 row("Practice sessions", ["interviews/practice", "interviews/practice/[sessionId]"],
@@ -102,8 +102,8 @@ row("Send approval: status and stop", ["settings/sending"],
     a("settings/sending", "sendCodeAction saveSendApprovalAction stopSendingAction reviewFirstAction"),
     "sendApproval.get sendApproval.withdraw", "T-931",
     "The phone shows whether automatic sending is on and one Stop button. Turning it on, widening and narrowing stay on the web until the full page lands, which needs step-up in the app")
-row("AI consent", ["settings/privacy"], [], "", "T-924",
-    "Same; its routes open to the phone with T-925, see the web-only route list")
+row("AI consent", ["settings/privacy"], [], "aiConsent.get aiConsent.put aiConsent.withdraw", "T-924",
+    "The phone's Privacy and AI screen: the answer, the disclosure, Allow AI or Not now, and Turn AI off. Its first-run step is T-925")
 row("Phone pairing and step-up pages", ["m/callback", "m/pair", "m/step-up"],
     a("m", "openHandoffAction approvePairAction declineAction passkeyStepUpAction codeStepUpAction completeStepUpAction codeVerifyStepUpAction"),
     "", "web-only", "The phone opens these in the system browser, where the signed-in person approves it or passes a step-up check")
@@ -139,9 +139,6 @@ WEB_ONLY_ROUTES = {
     "guestOffer.discard": "keeping what a browser's visitor said is done in that browser (T-869); the chat in the app is T-873",
     "companyPages.list": "adding a company page stays on web for now; the phone can open it from More later (T-951)",
     "companyPages.create": "adding a company page stays on web for now (T-951)",
-    "aiConsent.get": "mobile audience joins with T-925 (ai-consent.ts); move it to the AI consent row then",
-    "aiConsent.put": "mobile audience joins with T-925; move it to the AI consent row then",
-    "aiConsent.withdraw": "mobile audience joins with T-925; move it to the AI consent row then",
     "sendApproval.grant": "the phone shows status and the stop button only; granting and widening wait for its full page (T-955)",
     "sendApproval.narrow": "the phone shows status and the stop button only; the full page comes later (T-955)",
     "auth.mobile_pair_start": "web page where the signed-in person approves a phone; the phone side is T-901's routes",

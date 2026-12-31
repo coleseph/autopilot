@@ -56,6 +56,7 @@ export function factRows(o: GuestOffer): FactRow[] {
     'Near',
     (o.where?.places ?? []).map((p) => `${p.name} (within ${String(MILES[p.radiusKm])} miles)`),
   );
+  add('Anywhere in', o.where?.states ?? []);
   add(
     'Lowest pay',
     o.lowestPay === null
