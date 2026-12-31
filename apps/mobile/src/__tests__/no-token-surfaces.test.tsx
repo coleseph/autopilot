@@ -14,12 +14,15 @@ import { AppData } from '../shell/app-data';
 import { sessionSource } from '../shell/testing/app-source';
 import { crashDraft } from '../telemetry/crash';
 
+const mockRedirects: string[] = [];
+
 jest.mock('expo-router', () => {
-  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  const React = jest.requireActual<typeof import('react')>('react');
-  const label = (props: { href: string; testID?: string; children?: React.ReactNode }) =>
-    React.createElement(Text, { testID: props.testID ?? 'redirect' }, props.href);
-  return { Redirect: label, Link: label };
+  const Redirect = ({ href }: { href: string }) => {
+    mockRedirects.push(href);
+    return null;
+  };
+  const Link = () => null;
+  return { Redirect, Link };
 });
 
 const bytes = (n: number) => Uint8Array.from({ length: n }, (_, i) => i + 1);
@@ -36,6 +39,7 @@ describe('T-910 AC 2: no token on a screen, in a link or in a crash report', () 
     expect(refresh.length).toBeGreaterThanOrEqual(2);
 
     const rendered: string[] = [];
+    mockRedirects.length = 0;
     const mount = async (shows: string) => {
       await render(
         <AppData source={rig.source} screen="/" openLink={jest.fn()} randomBytes={bytes}>
@@ -43,7 +47,8 @@ describe('T-910 AC 2: no token on a screen, in a link or in a crash report', () 
         </AppData>,
       );
       // Say which state each mount is in, so the scan cannot pass on an empty screen.
-      await screen.findByTestId(shows);
+      if (shows === 'redirect') expect(mockRedirects).toEqual(['/today']);
+      else await screen.findByTestId(shows);
       rendered.push(JSON.stringify(screen.toJSON()));
       await screen.unmount();
     };
