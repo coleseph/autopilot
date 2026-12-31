@@ -227,16 +227,26 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 domain claims at the API', ()
     expect(audits.rowCount).toBe(1);
   });
 
-  it('T-966 AC 5: a migrator-owned function with no employer settings sees no claim and no employer audit row', async () => {
+  it('T-966 AC 5: a migrator-owned function with no employer settings sees no claim, no employer audit row and no dispute', async () => {
     await reset();
     await file('seen.example');
+    const other = randomUUID();
+    await tdb.pool.query("INSERT INTO employer_orgs (id, name, created_by) VALUES ($1, 'H', $2)", [
+      other,
+      owner,
+    ]);
+    await tdb.pool.query(
+      "INSERT INTO employer_verification_disputes (domain, holder_org_id, claimant_org_id) VALUES ('seen2.example', $1, $2)",
+      [other, org],
+    );
     const client = await tdb.pool.connect();
     try {
       await client.query('BEGIN');
       await client.query('SET LOCAL ROLE autopilot_migrator');
       const claims = await client.query('SELECT 1 FROM employer_domain_claims');
       const audits = await client.query('SELECT 1 FROM employer_audit_events');
-      expect([claims.rowCount, audits.rowCount]).toEqual([0, 0]);
+      const disputes = await client.query('SELECT domain FROM employer_verification_disputes');
+      expect([claims.rowCount, audits.rowCount, disputes.rowCount]).toEqual([0, 0, 0]);
       await client.query('ROLLBACK');
     } finally {
       client.release();

@@ -203,7 +203,10 @@ GRANT UPDATE ("verification_status") ON "employer_orgs" TO autopilot_migrator;
 GRANT SELECT ("domain", "status") ON "employer_verification_disputes" TO autopilot_migrator;
 --> statement-breakpoint
 CREATE POLICY "employer_verification_disputes_definer" ON "employer_verification_disputes" AS PERMISSIVE FOR SELECT TO autopilot_migrator
-  USING (true);
+  -- An open dispute on a domain refuses every organisation's new claim, so the row cannot be scoped to one
+  -- organisation; it is visible only to a function that runs for an employer (a candidate definer has the
+  -- employer settings pinned empty), and only the domain and status columns are granted.
+  USING (status = 'open' AND app_current_employer_org() IS NOT NULL);
 --> statement-breakpoint
 GRANT SELECT ON "employer_audit_events" TO autopilot_migrator;
 --> statement-breakpoint
