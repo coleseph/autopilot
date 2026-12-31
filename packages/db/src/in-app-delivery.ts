@@ -115,6 +115,8 @@ export interface InAppRecipientRow {
   readonly orgId: string;
   readonly employerJobId: string;
   readonly formVersionId: string | null;
+  /** The live form's content hash (`nativeFormHash`): the answers must belong to this very form (condition 7). */
+  readonly formHash: string | null;
   /** The organisation is verified and the job is listed and not past its closing date. */
   readonly takingApplications: boolean;
   readonly isTest: boolean;
@@ -131,7 +133,7 @@ export async function inAppRecipient(
 ): Promise<InAppRecipientRow | null> {
   const res = await tx.execute<InAppRecipientRow & Record<string, unknown>>(sql`
     SELECT org_id AS "orgId", employer_job_id AS "employerJobId", form_version_id AS "formVersionId",
-           taking_applications AS "takingApplications", is_test AS "isTest",
+           form_hash AS "formHash", taking_applications AS "takingApplications", is_test AS "isTest",
            sender_is_owner AS "senderIsOwner", verified_days_ago AS "verifiedDaysAgo",
            terms_version AS "termsVersion"
       FROM app_in_app_recipient(${applicationId}::uuid)`);

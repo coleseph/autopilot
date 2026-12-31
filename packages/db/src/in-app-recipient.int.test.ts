@@ -38,10 +38,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 the organisation at the send 
     await claim(400, 'lapsed');
     await claim(45);
     await claim(3);
+    const stored = await q(
+      'SELECT content_hash AS hash FROM employer_form_versions WHERE id = $1',
+      [w.version],
+    );
+    const live = stored.rows[0] as { hash: string } | undefined;
+    expect(live?.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(await recipient()).toEqual({
       orgId: ids.orgA,
       employerJobId: w.world.jobA,
       formVersionId: w.version,
+      formHash: live?.hash,
       takingApplications: true,
       isTest: false,
       senderIsOwner: false,

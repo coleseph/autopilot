@@ -197,6 +197,9 @@ CREATE POLICY "application_events_in_app_delivery" ON "application_events" AS PE
 CREATE POLICY "employer_jobs_in_app_delivery" ON "employer_jobs" AS PERMISSIVE FOR ALL TO autopilot_migrator
   USING (coalesce(current_setting('app.in_app_delivery', true), '') = 'on') WITH CHECK (false);
 --> statement-breakpoint
+CREATE POLICY "employer_form_versions_in_app_delivery" ON "employer_form_versions" AS PERMISSIVE FOR SELECT TO autopilot_migrator
+  USING (coalesce(current_setting('app.in_app_delivery', true), '') = 'on');
+--> statement-breakpoint
 CREATE POLICY "employer_orgs_in_app_delivery" ON "employer_orgs" AS PERMISSIVE FOR ALL TO autopilot_migrator
   USING (coalesce(current_setting('app.in_app_delivery', true), '') = 'on') WITH CHECK (coalesce(current_setting('app.in_app_delivery', true), '') = 'on');
 --> statement-breakpoint
@@ -644,7 +647,7 @@ END $$;
 --> statement-breakpoint
 -- Who would receive this user's application, read fresh for the send check (T-969 D2, conditions 2 and
 -- 15). No row when the job is not an in-app one. An organisation that is not verified has no days.
-CREATE FUNCTION app_in_app_recipient(p_application uuid) RETURNS TABLE (org_id uuid, employer_job_id uuid, form_version_id uuid, taking_applications boolean, is_test boolean, sender_is_owner boolean, verified_days_ago integer, terms_version integer)
+CREATE FUNCTION app_in_app_recipient(p_application uuid) RETURNS TABLE (org_id uuid, employer_job_id uuid, form_version_id uuid, form_hash text, taking_applications boolean, is_test boolean, sender_is_owner boolean, verified_days_ago integer, terms_version integer)
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
   SET app.auth_lookup = ''
@@ -684,6 +687,7 @@ BEGIN
   PERFORM set_config('app.in_app_delivery', 'on', true);
   RETURN QUERY
     SELECT o.id, j.id, j.live_form_version_id,
+           (SELECT v.content_hash FROM employer_form_versions v WHERE v.id = j.live_form_version_id AND v.job_id = j.id),
            o.verification_status = 'verified' AND j.status = 'listed' AND (j.closing_at IS NULL OR j.closing_at > now()),
            o.is_test, EXISTS (SELECT 1 FROM send_pilot_owner p WHERE p.pilot_user_id = a.user_id),
            CASE WHEN o.verification_status = 'verified' THEN
