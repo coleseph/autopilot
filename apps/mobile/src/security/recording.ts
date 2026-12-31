@@ -171,3 +171,8 @@ export function sweepPracticeRecordings(trigger: 'launch' | 'sign_out'): void {
     // The directory may not be readable yet; the next launch sweeps again.
   }
 }
+
+/** The bytes of one take, for the upload. The caller deletes the file when the upload ends (D6). */
+export function readRecordingBytes(uri: string): Promise<Uint8Array> {
+  return new File(uri).bytes();
+}

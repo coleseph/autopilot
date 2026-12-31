@@ -3,7 +3,7 @@
  * and deleting the session. Typing always works (AC 4): the answer goes to `practice.answer` as text
  * whatever the voice consent or the microphone says. The answer and the feedback stay in memory only.
  */
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import {
   DIMENSION_LABEL,
@@ -14,15 +14,20 @@ import {
   PRACTICE_TEXT_MIN_WORDS,
   deleteSession,
   loadSession,
+  loadVoiceStatus,
   submitText,
   wordCount,
 } from '@autopilot/app-client/practice';
+import type { Call } from '@autopilot/app-client';
 import type { PracticeSessionView } from '@autopilot/contracts';
-import { keyOf, useQuery, useWrite } from '../data';
+import { keyOf, useData, useQuery, useWrite } from '../data';
+import { observeCall } from '../data/observed-call';
 import { WriteNote } from '../shell/notes';
 import { ScreenHeader } from '../shell/screen-header';
 import { StateView, stateKindFor } from '../shell/state-view';
 import { Button, Card, Field, Text, Textarea, space, useTheme } from '../ui';
+import { VoicePanel } from './voice-panel';
+import type { VoiceController } from './voice-controller';
 
 function TypedAnswer({
   session,
@@ -109,14 +114,60 @@ function ScoreCard({ session }: { readonly session: PracticeSessionView }) {
   );
 }
 
+/** What builds the controller for a session; tests pass a fake, the app passes the real one. */
+export type MakeVoice = (
+  call: Call,
+  sessionId: string,
+  gate: () => { available: boolean; consented: boolean },
+) => VoiceController;
+
+/** The spoken answer, offered above the typed one when the server allows it (T-928 part 3b). */
+function Voice({
+  session,
+  refresh,
+  makeVoice,
+}: {
+  readonly session: PracticeSessionView;
+  readonly refresh: () => void;
+  readonly makeVoice: MakeVoice;
+}) {
+  const { transport } = useData();
+  const status = useQuery(keyOf('practice.voiceStatus'), loadVoiceStatus);
+  const gate = useRef({ available: false, consented: false });
+  if (status.state.status === 'ready')
+    gate.current = {
+      available: status.state.data.available,
+      consented: status.state.data.consented,
+    };
+  const controller = useMemo(
+    () => makeVoice(observeCall(transport).call, session.id, () => gate.current),
+    [makeVoice, transport, session.id],
+  );
+  useEffect(
+    () => () => {
+      void controller.unmount();
+    },
+    [controller],
+  );
+  return (
+    <VoicePanel
+      controller={controller}
+      canVoice={gate.current.available && gate.current.consented}
+      onSent={refresh}
+    />
+  );
+}
+
 function Body({
   session,
   refresh,
   onDeleted,
+  makeVoice,
 }: {
   readonly session: PracticeSessionView;
   readonly refresh: () => void;
   readonly onDeleted: () => void;
+  readonly makeVoice: MakeVoice | undefined;
 }) {
   const del = useWrite<null, true>((call) => deleteSession(call, session.id));
   return (
@@ -124,6 +175,9 @@ function Body({
       <Text bold accessibilityRole="header">
         {session.questionText}
       </Text>
+      {session.status === 'awaiting_answer' && makeVoice !== undefined ? (
+        <Voice session={session} refresh={refresh} makeVoice={makeVoice} />
+      ) : null}
       {session.status === 'awaiting_answer' ? (
         <TypedAnswer session={session} onDone={refresh} />
       ) : null}
@@ -164,9 +218,11 @@ export const SESSION_DELETED_TEXT = NOTICE.deleted;
 export function PracticeSessionScreen({
   sessionId,
   onBack,
+  makeVoice,
 }: {
   readonly sessionId: string;
   readonly onBack: () => void;
+  readonly makeVoice?: MakeVoice;
 }) {
   const { colors } = useTheme();
   const query = useQuery(keyOf('practice.get', { sessionId }), (call) =>
@@ -193,7 +249,12 @@ export function PracticeSessionScreen({
           )
         ) : null}
         {state.status === 'ready' ? (
-          <Body session={state.data} refresh={query.refresh} onDeleted={onBack} />
+          <Body
+            session={state.data}
+            refresh={query.refresh}
+            onDeleted={onBack}
+            makeVoice={makeVoice}
+          />
         ) : null}
       </ScrollView>
     </View>
