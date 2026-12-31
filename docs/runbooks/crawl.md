@@ -194,4 +194,8 @@ Release order: the migration only adds. `app_ops_snapshot` keeps today's definit
 | Retire  | You type the slug again. The board stops being read; other boards of the same system and company are read in full at once and take over the postings they list. | retired                    |
 | Restore | Only for a retirement by an operator. The next listing is read in full.                                                                                         | not retired by an operator |
 
-A board an operator retired is brought back by nothing else: not a good health probe, not the feed pass. Closing the jobs nobody took over (D7 step 2) is the next part; until then a retired board's open jobs stay open.
+A board an operator retired is brought back by nothing else: not a good health probe, not the feed pass. The jobs nobody took over are closed (reason `board_retired`, 500 a transaction) by the `crawl.measures` job once every sibling board has read since the retirement, or after 24 hours; they are not counted in the closed-within-36-hours measure. A restore before that closes nothing.
+
+## The crawler page (T-828 part 3)
+
+`/crawl` (admin role) shows, from `crawl_measures` (so opening it costs nothing): totals, the four measures per system with the counts behind each percentage and the state in words, and the last hour of each of the last 30 days. It reads live: failing boards by reason with a sentence for each code, the 50 worst boards by open jobs affected (a link opens the board), and the backlogs (due boards by lane, details waiting). The page says when the numbers were measured and warns when they are older than the job's schedule allows. A system with fewer than 20 active boards shows "no data", never 0% or 100%. The age of the oldest job at each step after the crawl is not on the page yet.

@@ -226,11 +226,6 @@
     "reason": "T-967 is built in four parts; part 1 is the data and definers (PR #976); part 2 (the link worker) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-828 AC 2": {
-    "kind": "later-part",
-    "reason": "T-828 lands in three parts; the page's totals and the seeded comparison are part 3 (the crawler page), and part 3 replaces this entry by naming it in a test title",
-    "until": "2027-01-06"
-  },
   "T-837 AC 1": {
     "kind": "later-part",
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 2 (the list, the page, registering, the calendar file and the reminders) names this criterion in a test title and removes this entry",

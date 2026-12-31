@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import { boardSupportTx, type BoardSupportTx } from './support-boards.js';
 import { crawlActionsTx, type CrawlActionsTx } from './support-crawl-actions.js';
+import { crawlPageTx, type CrawlPageTx } from './support-crawl-page.js';
 import type { Tx } from './tx.js';
 
 interface PausedCrawlBoard {
@@ -20,7 +21,7 @@ interface PausedCrawlBoard {
   readonly pauseCount: number;
 }
 
-export interface CrawlSupportTx extends BoardSupportTx, CrawlActionsTx {
+export interface CrawlSupportTx extends BoardSupportTx, CrawlActionsTx, CrawlPageTx {
   /**
    * Admin role only: the crawl boards that are paused now (a bot check or a robots refusal),
    * latest-ending pause first. Boards hold no user data. Throws 42501 for anyone but an active admin.
@@ -40,6 +41,7 @@ export function crawlSupportTx(tx: Pick<Tx, 'execute'>): CrawlSupportTx {
   return {
     ...boardSupportTx(tx),
     ...crawlActionsTx(tx),
+    ...crawlPageTx(tx),
     async listPausedCrawlBoards(limit) {
       const res = await tx.execute<{
         board_id: string;
