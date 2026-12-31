@@ -93,6 +93,20 @@ describe('T-864 facts and state', () => {
     ).toBe(false);
   });
 
+  it('states are ISO codes of the 50 states and DC, five at most, with no repeat; old states have none', () => {
+    const where = (states: unknown) =>
+      StartFacts.safeParse({
+        where: { ...said, value: { modes: ['remote'], places: [], states } },
+      });
+    expect(where(['US-TX', 'US-DC']).success).toBe(true);
+    expect(where(['US-ZZ']).success).toBe(false);
+    expect(where(['TX']).success).toBe(false);
+    expect(where(['US-TX', 'US-TX']).success).toBe(false);
+    expect(where(['US-TX', 'US-CA', 'US-NY', 'US-WA', 'US-OR', 'US-FL']).success).toBe(false);
+    const old = StartFacts.parse({ where: { ...said, value: { modes: ['remote'], places: [] } } });
+    expect(old.where?.value.states).toEqual([]);
+  });
+
   it('stages go titles, place, count', () => {
     const where = {
       ...said,

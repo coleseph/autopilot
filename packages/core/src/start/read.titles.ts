@@ -73,7 +73,10 @@ function contextLevel(tokens: readonly Token[], hit: TitleHit): StartLevel | nul
   return level === null || level === 'intern' ? null : level;
 }
 
-function phraseLevels(tokens: Token[]): { levels: StartLevel[]; from: number[] } {
+function phraseLevels(
+  tokens: Token[],
+  inContext: ReadonlySet<number>,
+): { levels: StartLevel[]; from: number[] } {
   const levels: StartLevel[] = [];
   const from: number[] = [];
   for (let i = 0; i < tokens.length; i++) {
@@ -81,7 +84,8 @@ function phraseLevels(tokens: Token[]): { levels: StartLevel[]; from: number[] }
       const win = windowAt(tokens, i, n);
       const level = win === null ? undefined : LEVEL_PHRASES[words(win)];
       if (win === null || level === undefined) continue;
-      levels.push(level);
+      // A level word beside a title is read with the title; it is not a second level.
+      if (!win.some((t) => inContext.has(t.index))) levels.push(level);
       for (const t of win) {
         t.used = true;
         from.push(t.index);
@@ -99,11 +103,13 @@ export function readLevel(
   text: string,
 ): { level: StartLevel | null; from: number[] } {
   const found = new Set<StartLevel>();
+  const inContext = new Set<number>();
   for (const h of hits) {
     const l = h.negated ? null : contextLevel(tokens, h);
     if (l !== null) found.add(l);
+    for (let i = Math.max(0, h.first - 3); i < h.first; i++) inContext.add(i);
   }
-  const standalone = phraseLevels(tokens);
+  const standalone = phraseLevels(tokens, inContext);
   for (const l of standalone.levels) found.add(l);
   if (MANAGER_SAYINGS.test(text.toLowerCase())) found.add('manager');
   const [only] = found;

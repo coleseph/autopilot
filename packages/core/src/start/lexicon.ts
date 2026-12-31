@@ -29,7 +29,7 @@ export interface TitleEntry {
   readonly name: string;
 }
 
-export interface SpellIndex {
+interface SpellIndex {
   /** Edits of 1 (and 2 from 9 letters) to exactly one word, or null. */
   readonly fix: (word: string) => string | null;
 }
@@ -47,7 +47,7 @@ export interface StartLexicon {
 }
 
 /** Plain lower-case fold used when the caller gives none. */
-export const plainNormalize = (s: string): string =>
+const plainNormalize = (s: string): string =>
   s
     .toLowerCase()
     .normalize('NFKD')
@@ -87,13 +87,16 @@ function buildTitles(
   const levelFree = new Map<string, TitleEntry>();
   for (const r of rows) {
     const words = normalize(r.title).split(' ');
-    if (r.canonicalTitle != null || words.some((w) => LADDER_WORDS.has(w))) continue;
+    if (r.canonicalTitle != null || LADDER_WORDS.has(words[0] ?? '')) continue;
     levelFree.set(stemKey(words), { id: r.id, name: r.title });
   }
   const picked = new Map<string, { entry: TitleEntry; exact: boolean }>();
   for (const r of rows) {
     const words = normalize(r.title).split(' ').filter(Boolean);
-    const kept = words.filter((w) => !LADDER_WORDS.has(w));
+    // Only a rung at the front is a ladder word: "Warehouse Associate" keeps its noun.
+    let skip = 0;
+    while (skip < words.length - 1 && LADDER_WORDS.has(words[skip] ?? '')) skip++;
+    const kept = words.slice(skip);
     if (kept.length === 0) continue;
     const key = stemKey(kept);
     const canon =
@@ -104,6 +107,14 @@ function buildTitles(
     pickEntry(picked, key, canon, kept.length === words.length && r.canonicalTitle == null);
   }
   const titles = new Map([...picked].map(([k, v]) => [k, v.entry]));
+  // "datascientist" and "dataengineer": people type two words as one.
+  for (const [key, entry] of [...titles]) {
+    const parts = key.split(' ');
+    if (parts.length >= 2 && parts.length <= 3) {
+      const joined = parts.join('');
+      if (!titles.has(joined)) titles.set(joined, entry);
+    }
+  }
   const maxWords = Math.max(1, ...[...titles.keys()].map((k) => k.split(' ').length));
   return { titles, maxWords: Math.min(6, maxWords) };
 }
@@ -137,7 +148,7 @@ function buildPlaces(rows: readonly PlaceRow[]): {
 }
 
 /** Optimal string alignment distance, cut off above `max`. */
-export function editDistance(a: string, b: string, max: number): number {
+function editDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   const prev2: number[] = [];
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);

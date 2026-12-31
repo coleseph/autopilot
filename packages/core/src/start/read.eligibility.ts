@@ -65,23 +65,34 @@ const TABLE: readonly { key: Key; yes: RegExp[]; no: RegExp[] }[] = [
   },
 ];
 
+const TOPIC_ALL = new RegExp(TOPIC.source, 'gu');
+
+function firstMatch(res: readonly RegExp[], text: string): RegExpExecArray | null {
+  for (const re of res) {
+    const m = re.exec(text);
+    if (m !== null) return m;
+  }
+  return null;
+}
+
 function readClause(
   clause: string,
   facts: Record<string, boolean | 'none' | 'held'>,
   ranges: [number, number][],
   offset: number,
 ): void {
-  const topic = TOPIC.exec(clause);
-  if (topic === null) return;
-  ranges.push([offset, offset + clause.length]);
+  const topics = [...clause.matchAll(TOPIC_ALL)];
+  if (topics.length === 0) return;
+  // Only the words of the topic are used up, so that a title in the same clause is still read.
+  for (const t of topics) ranges.push([offset + t.index, offset + t.index + t[0].length]);
   if (HEDGE.test(clause)) return;
   for (const { key, yes, no } of TABLE) {
-    const said = no.some((re) => re.test(clause))
-      ? false
-      : !NEGATING.test(clause) && yes.some((re) => re.test(clause))
-        ? true
-        : null;
-    if (said === null) continue;
+    const no1 = firstMatch(no, clause);
+    const yes1 = no1 === null && !NEGATING.test(clause) ? firstMatch(yes, clause) : null;
+    const hit = no1 ?? yes1;
+    if (hit === null) continue;
+    ranges.push([offset + hit.index, offset + hit.index + hit[0].length]);
+    const said = no1 === null;
     facts[key] = key === 'clearance' ? (said ? 'held' : 'none') : said;
   }
 }

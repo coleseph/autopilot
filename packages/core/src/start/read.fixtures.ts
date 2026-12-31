@@ -24,7 +24,7 @@ const title = (name: string, canonicalTitle?: string): TitleRow => ({
   canonicalTitle: canonicalTitle ?? null,
 });
 
-export const TITLES: readonly TitleRow[] = [
+const TITLES: readonly TitleRow[] = [
   title('Software Engineer'),
   title('Senior Software Engineer'),
   title('Software Developer', 'Software Engineer'),
@@ -61,7 +61,7 @@ const place = (
   altNames,
 });
 
-export const PLACES: readonly PlaceRow[] = [
+const PLACES: readonly PlaceRow[] = [
   place('Austin', 'US-TX', 960_000),
   place('Houston', 'US-TX', 2_300_000),
   place('Springfield', 'US-IL', 116_000),

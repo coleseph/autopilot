@@ -41,11 +41,11 @@ function readAll(text: string, lex: StartLexicon) {
   const modes = readModes(tokens);
   let titles: TitleHit[] = readTitles(tokens, lex);
   let where = readPlaces(tokens, lex);
-  const level = readLevel(tokens, titles, text);
   if (repairTypos(tokens, lex)) {
     titles = [...titles, ...readTitles(tokens, lex)];
     where = mergeWhere(where, readPlaces(tokens, lex));
   }
+  const level = readLevel(tokens, titles, text);
   return { tokens, pay: pay.pay, payFrom, elig, eligFrom, workTypes, modes, titles, where, level };
 }
 

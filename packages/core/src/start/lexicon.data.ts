@@ -19,31 +19,6 @@ export const LADDER_WORDS: ReadonlySet<string> = new Set([
   'entry',
 ]);
 
-/** Words that scope or join (D2 "Connectives"). */
-export const CONNECTIVES: readonly string[] = [
-  'or',
-  'and',
-  'not',
-  'no',
-  'without',
-  'only',
-  'except',
-  'but',
-  'actually',
-  'instead',
-  'also',
-  'in',
-  'near',
-  'around',
-  'at',
-  'for',
-  'with',
-  'from',
-  'to',
-  'any',
-  'anywhere',
-];
-
 /** Words that begin a "not" scope. `instead of` and `rather than` are read in `read.tokens.ts`. */
 export const NEGATORS: ReadonlySet<string> = new Set([
   'not',

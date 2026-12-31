@@ -19,18 +19,18 @@ export interface Token {
   neg: boolean;
 }
 
-const TOKEN = /[\p{L}\p{N}][\p{L}\p{N}'’]*|[,;.!?:()\u2014\u2013]|\s-\s/gu;
+const TOKEN = /[\p{L}\p{N}][\p{L}\p{N}'’]*|&|[,;.!?:()\u2014\u2013]|\s-\s/gu;
 const NEG_SCOPE_WORDS = 5;
 
 export function tokenize(text: string): Token[] {
   const out: Token[] = [];
   for (const m of text.matchAll(TOKEN)) {
     const raw = m[0];
-    const sep = !/^[\p{L}\p{N}]/u.test(raw);
+    const sep = raw !== '&' && !/^[\p{L}\p{N}]/u.test(raw);
     out.push({
       index: out.length,
       raw,
-      w: raw.toLowerCase().replace(/’/gu, "'"),
+      w: raw === '&' ? 'and' : raw.toLowerCase().replace(/’/gu, "'"),
       start: m.index,
       end: m.index + raw.length,
       sep,
@@ -76,9 +76,5 @@ export function windowAt(tokens: readonly Token[], i: number, n: number): readon
   if (out.length < n || out.some((t) => t.sep || t.used)) return null;
   return out;
 }
-
-/** A pad of spaces the same length, so character offsets stay true. */
-export const blank = (text: string, start: number, end: number): string =>
-  text.slice(0, start) + ' '.repeat(end - start) + text.slice(end);
 
 export const words = (ts: readonly Token[]): string => ts.map((t) => t.w).join(' ');

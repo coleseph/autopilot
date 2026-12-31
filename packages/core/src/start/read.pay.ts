@@ -16,7 +16,9 @@ const PAY = new RegExp(
 const YEARS = /\b\d{1,2}\+?\s?(?:years?|yrs?)\b(?:\s+(?:of\s+)?(?:experience|exp)\b)?/gu;
 const SIX_FIGURES = /\bsix[ -]figures?\b/u;
 /** "Up to", "currently" and "making" before a figure: what they have, not what they want. */
-const CURRENT = /(?:up to|currently|making|earning|earned|at most|capped at|make now)\s*$/u;
+const CURRENT =
+  /(?:up to|currently|making|earning|earned|at most|capped at|make now|i make|i earn|i'm at|i am at|i got|i get|paid)\s*$/u;
+const NOW = /^\s?(?:a year |per year |yearly )?(?:now|today|at the moment|right now)\b/u;
 const FOREIGN = /^\s?(?:eur|euros?|gbp|pounds?|cad|inr|rupees?|aud|yen|jpy|cny|mxn|chf)\b/u;
 
 const PER_YEAR: Readonly<Record<string, number>> = {
@@ -69,7 +71,13 @@ export function readPay(text: string): PayRead {
     const end = m.index + whole.length;
     const before = lower.slice(Math.max(0, m.index - 14), m.index);
     ranges.push([m.index, end]);
-    if (pay !== null || CURRENT.test(before) || /[£€]\s?$/u.test(before)) continue;
+    if (
+      pay !== null ||
+      CURRENT.test(before) ||
+      NOW.test(lower.slice(end, end + 24)) ||
+      /[£€]\s?$/u.test(before)
+    )
+      continue;
     if (FOREIGN.test(lower.slice(end, end + 10))) continue;
     const low = num(first);
     const thousand = k1 !== undefined || (second !== undefined && k2 !== undefined && low < 1_000);

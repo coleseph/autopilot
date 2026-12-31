@@ -5,7 +5,7 @@ import { factsOf, idOf, placeId, testLexicon } from './read.fixtures.js';
 
 const val = (text: string) => {
   const { state } = factsOf(text);
-  return Object.fromEntries(Object.entries(state.facts).map(([k, v]) => [k, v.value]));
+  return Object.fromEntries(Object.entries(state.facts).map(([k, v]) => [k, v?.value]));
 };
 
 describe('T-866 D3 pay', () => {
@@ -188,7 +188,7 @@ describe('T-866 D3 typos and answers', () => {
   });
 });
 
-describe('T-866 AC 2: what the reader returns is always valid', () => {
+describe('T-866 property: what the reader returns is always valid', () => {
   it('returns only known ids and positions that exist, and a state that parses', async () => {
     const { StartState } = await import('@autopilot/contracts');
     const lex = testLexicon();
