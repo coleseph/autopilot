@@ -5,3 +5,6 @@ ALTER TABLE "interview_items" ADD CONSTRAINT "interview_items_kind_ck" CHECK ("i
 ALTER TABLE "interview_items" ADD CONSTRAINT "interview_items_kind_source_ck" CHECK (("interview_items"."kind" is null) = ("interview_items"."kind_source" is null) and ("interview_items"."kind_source" is null or "interview_items"."kind_source" in ('suggested', 'chosen')));--> statement-breakpoint
 COMMENT ON COLUMN "interview_items"."kind" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "interview_items"."kind_source" IS 'class=S1 flags=';
+
+--> statement-breakpoint
+GRANT SELECT ("kind", "kind_source") ON "interview_items" TO autopilot_analytics;
