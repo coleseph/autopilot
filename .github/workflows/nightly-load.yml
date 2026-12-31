@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 175
     # T-833: the report names the step that failed.
     outputs:
-      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.search.outcome == 'failure' && 'Job search' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || steps.unchanged.outcome == 'failure' && 'Refreshing 300,000 unchanged jobs' || steps.archive.outcome == 'failure' && 'A year of turnover on 300,000 open jobs' || steps.crawl.outcome == 'failure' && 'Crawler list-first simulation, three days' || '' }}
+      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.search.outcome == 'failure' && 'Job search' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || steps.unchanged.outcome == 'failure' && 'Refreshing 300,000 unchanged jobs' || steps.archive.outcome == 'failure' && 'A year of turnover on 300,000 open jobs' || steps.crawl.outcome == 'failure' && 'Crawler list-first simulation, three days' || steps.recall.outcome == 'failure' && 'Vector recall with filters' || '' }}
     permissions:
       contents: read
     services:
@@ -101,6 +101,16 @@ jobs:
         env:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           T821_SIM_DAYS: '3'
+      - name: Vector recall with filters, 100,000 jobs (T-831, recall at 200 of 0.95 or more)
+        id: recall
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: pnpm exec vitest run --project integration packages/db/src/match-recall.bench.int.test.ts
+        env:
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          BENCH_MATCH_JOBS: '100000'
+          # A shared runner with the image's small buffer: the 50 ms budget is judged on the recorded run.
+          BENCH_MATCH_BUDGET_MS: '200'
 
   # T-832: the crawl rehearsal (docs/design/T-832.md, docs/runbooks/capacity.md). Real lanes,
   # connectors, budgets and processing against simulated hiring systems on a simulated clock.

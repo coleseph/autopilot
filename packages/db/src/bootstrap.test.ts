@@ -13,6 +13,7 @@ describe('db-bootstrap (T-702)', () => {
     const list = bootstrapStatements('autopilot');
     expect(list.join('\n')).not.toMatch(/rds_superuser/iu);
     expect(list).toContain('CREATE EXTENSION IF NOT EXISTS vector');
+    expect(list).toContain('ALTER EXTENSION vector UPDATE');
     expect(list).toContain('CREATE EXTENSION IF NOT EXISTS pg_trgm');
     expect(list).toContain(`GRANT rds_iam TO ${MIGRATOR_LOGIN} WITH ADMIN OPTION`);
   });

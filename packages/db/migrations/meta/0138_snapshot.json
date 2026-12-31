@@ -1,5 +1,5 @@
 {
-  "id": "ea6be4ae-9b2c-4512-91c3-ed949004dba6",
+  "id": "b5d1787d-0f5b-4362-8058-7ec0eaba5ccf",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5066,8 +5066,8 @@
           "method": "btree",
           "with": {}
         },
-        "job_embeddings_vector_idx": {
-          "name": "job_embeddings_vector_idx",
+        "job_embeddings_vector_ef200_idx": {
+          "name": "job_embeddings_vector_ef200_idx",
           "columns": [
             {
               "expression": "vector",
@@ -5080,7 +5080,10 @@
           "isUnique": false,
           "concurrently": false,
           "method": "hnsw",
-          "with": {}
+          "with": {
+            "m": 16,
+            "ef_construction": 200
+          }
         }
       },
       "foreignKeys": {
@@ -5448,6 +5451,49 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_locations_region_city_idx": {
+          "name": "job_locations_region_city_idx",
+          "columns": [
+            {
+              "expression": "region",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "city",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_locations_lat_lon_idx": {
+          "name": "job_locations_lat_lon_idx",
+          "columns": [
+            {
+              "expression": "lat",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lon",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"job_locations\".\"lat\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9261,6 +9307,12 @@
         "send_after": {
           "name": "send_after",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "placement_reasons": {
+          "name": "placement_reasons",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },

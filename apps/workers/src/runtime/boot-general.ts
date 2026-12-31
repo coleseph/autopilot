@@ -34,6 +34,7 @@ import {
   startSignatureMonitor,
 } from '../files/index.js';
 import { registerPrepareAnswers } from '../answers/workflow.js';
+import { sendRouteOpen } from '../draft/place.js';
 import { durableSleep, registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { billingSignalHooks } from '../billing/signals.js';
@@ -442,6 +443,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       draft: registerDraftWorkflow({
         data,
         gateway,
+        matcher: buildQuestionMatcher(gateway),
+        routeOpen: sendRouteOpen,
         formWaitSleep: durableSleep,
         onFormHeld: () => {
           ctx.log.info('application held by a form still being read', {
@@ -453,6 +456,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
         data,
         gateway,
         matcher: buildQuestionMatcher(gateway),
+        routeOpen: sendRouteOpen,
       }),
       agentRun: registerAgentRun({
         data,

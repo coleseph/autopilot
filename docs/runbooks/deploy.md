@@ -63,6 +63,7 @@ GitHub **repository** variables, all plain, none secret (the account ids must no
 | `AWS_<ENV>_STAFF_EMAIL_DOMAIN`              | Staff sign-in. Needed for services.                                                                                                                             |
 | `AWS_<ENV>_ALERT_EMAIL`                     | Budget and alarm email.                                                                                                                                         |
 | `AWS_<ENV>_HARDWARE_KEY_AAGUIDS`            | Reviewed security keys; empty means nobody can enrol.                                                                                                           |
+| `AWS_<ENV>_INVITE_STAFF_EMAIL`              | The one staff account that may make sign-up codes; empty means nobody can.                                                                                      |
 | `AWS_<ENV>_BREAKGLASS_REVIEW`               | `live` once CO-15 is closed.                                                                                                                                    |
 | `AWS_<ENV>_EXTENSION_REDIRECT_URIS`         | Extension pairing.                                                                                                                                              |
 | `AWS_<ENV>_MOBILE_REDIRECT_URIS`            | Not a variable yet: `deploy.yml` passes `none` (phone pairing off) until the mobile launch gate (T-943). Turning pairing on is a reviewed edit of the workflow. |

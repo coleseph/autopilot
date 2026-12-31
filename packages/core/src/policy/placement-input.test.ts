@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { HARD_DAILY_CEILING } from '../profiles/limits.js';
 import { placeApplication, type Placement } from './placement.js';
 import {
+  draftStageMove,
+  draftStagePlacementInput,
   sendStageMove,
   sendStagePlacementInput,
   sendsLeftToday,
@@ -192,5 +194,79 @@ describe('T-956 part 4: sends left today', () => {
         sentToday: none,
       }),
     ).toBe(0);
+  });
+});
+
+describe('T-956 part 4: placing at the draft step', () => {
+  const at = (over: Partial<SendStageFacts> = {}, formKnown = true) =>
+    placeApplication(draftStagePlacementInput({ ...FACTS, ...over, formKnown }));
+  const open = (n: number) => ({
+    form: { unknownRequiredFields: n, untrustedRequiredFields: 0, minRequiredConfidence: null },
+  });
+
+  it('routes by the lane the rules give: Auto, one click, or by hand', () => {
+    expect(draftStageMove(at(), { openQuestions: 0 })).toEqual({ kind: 'route', lane: 'auto' });
+    expect(draftStageMove(at({ terms: 'one_click' }), { openQuestions: 0 })).toEqual({
+      kind: 'route',
+      lane: 'one_tap',
+    });
+    expect(draftStageMove(at({ terms: 'manual' }), { openQuestions: 0 })).toEqual({
+      kind: 'route',
+      lane: 'manual',
+    });
+    expect(at().provisional).toBe(false);
+  });
+
+  it('a form that could not be read is done by hand', () => {
+    const placed = at({}, false);
+    expect(placed.reasons.map((r) => r.code)).toEqual(['form_unknown']);
+    expect(draftStageMove(placed, { openQuestions: 0 })).toEqual({ kind: 'route', lane: 'manual' });
+  });
+
+  it('T-956 AC 4: a question only the person can answer is asked once, not turned into a click', () => {
+    const placed = at(open(2));
+    expect(placed.outcome).toBe('ask');
+    expect(placed.reasons.map((r) => r.code)).toEqual(['new_question']);
+    expect(draftStageMove(placed, { openQuestions: 2 })).toEqual({
+      kind: 'move',
+      event: 'raise_needs_you',
+      reason: 'answers_needed',
+    });
+  });
+
+  it('an ask with nothing open to answer goes to review, never to a dead end', () => {
+    const placed = at({ riskyIntents: [{ intent: 'work_authorization', confirmed: false }] });
+    expect(placed.outcome).toBe('ask');
+    expect(draftStageMove(placed, { openQuestions: 0 })).toEqual({
+      kind: 'route',
+      lane: 'one_tap',
+    });
+  });
+
+  it('a question does not hold back what is done by hand, skipped or waiting', () => {
+    expect(draftStageMove(at({ ...open(1), terms: 'manual' }), { openQuestions: 1 })).toEqual({
+      kind: 'route',
+      lane: 'manual',
+    });
+    expect(draftStageMove(at({ ...open(1), jobOpen: false }), { openQuestions: 1 })).toEqual({
+      kind: 'move',
+      event: 'skip',
+      reason: 'job_closed',
+    });
+    expect(draftStageMove(at({ ...open(1), dailyRemaining: 0 }), { openQuestions: 1 })).toEqual({
+      kind: 'move',
+      event: 'defer_send',
+      reason: 'daily_limit',
+    });
+  });
+
+  it('a wait that is not the daily limit, and facts that do not validate, go to review or by hand', () => {
+    expect(draftStageMove(at({ fit: { score: null, minimum: 70 } }), { openQuestions: 0 })).toEqual(
+      { kind: 'route', lane: 'one_tap' },
+    );
+    expect(draftStageMove(at({ dailyRemaining: -1 }), { openQuestions: 0 })).toEqual({
+      kind: 'route',
+      lane: 'manual',
+    });
   });
 });

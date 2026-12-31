@@ -222,6 +222,8 @@ export const BootSchema = ConfigSchema.extend({
   KV_URL: optional(z.string().regex(/^rediss?:\/\/[^\s]+$/)),
   /** HMAC key for stored keys (T-709 AC 5), its own secret. */
   KV_KEY_SECRET: optional(secret(32)),
+  /** T-991: hashes sign-up codes; the admin console has the same one. Dev may leave it unset. */
+  INVITE_CODE_KEY: optional(secret(32)),
   /** The API's IAM-enabled cache user (user id = user name). */
   KV_USER: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
   KV_CACHE_NAME: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
