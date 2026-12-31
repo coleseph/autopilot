@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '7a7a23835be79b3ae06cc9192cdab7ae40090a5bd7e318f11029df74ca3cfc38';
+export const REGISTER_HASH = 'acfee26ebd88f3cfddc3db7fc24d6c2aa3d98849cfb49a1b3419ee27a45bf4bc';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -233,6 +233,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.due_at': { cls: 'S0', flags: '' },
   'company_boards.etag': { cls: 'S0', flags: '' },
   'company_boards.failure_count': { cls: 'S0', flags: '' },
+  'company_boards.gone_count': { cls: 'S0', flags: '' },
+  'company_boards.gone_first_at': { cls: 'S0', flags: '' },
   'company_boards.health': { cls: 'S0', flags: '' },
   'company_boards.host_key': { cls: 'S0', flags: '' },
   'company_boards.id': { cls: 'S0', flags: '' },
@@ -250,6 +252,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.paused_until': { cls: 'S0', flags: '' },
   'company_boards.refresh_interval_s': { cls: 'S0', flags: '' },
   'company_boards.retired_at': { cls: 'S0', flags: '' },
+  'company_boards.retired_reason': { cls: 'S0', flags: '' },
   'company_boards.slug': { cls: 'S0', flags: '' },
   'company_boards.updated_at': { cls: 'S0', flags: '' },
   'company_boards.url': { cls: 'S0', flags: '' },
@@ -374,6 +377,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_suppressions.reason': { cls: 'S0', flags: '' },
   'email_suppressions.source_message_id_hash': { cls: 'S1', flags: 'H' },
   'email_suppressions.updated_at': { cls: 'S0', flags: '' },
+  'employer_answers.answer': { cls: 'S1', flags: '' },
+  'employer_answers.company_id': { cls: 'S1', flags: '' },
+  'employer_answers.created_at': { cls: 'S1', flags: '' },
+  'employer_answers.employer_name': { cls: 'S2', flags: 'FN' },
+  'employer_answers.id': { cls: 'S1', flags: '' },
+  'employer_answers.kind': { cls: 'S1', flags: '' },
+  'employer_answers.name_key': { cls: 'S2', flags: 'N' },
+  'employer_answers.updated_at': { cls: 'S1', flags: '' },
+  'employer_answers.user_id': { cls: 'S1', flags: '' },
   'employer_audit_events.action': { cls: 'S1', flags: '' },
   'employer_audit_events.created_at': { cls: 'S1', flags: '' },
   'employer_audit_events.employer_user_id': { cls: 'S1', flags: '' },
@@ -819,6 +831,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.board_id': { cls: 'S0', flags: '' },
   'jobs.canonical_url': { cls: 'S0', flags: 'U' },
   'jobs.closed_at': { cls: 'S0', flags: '' },
+  'jobs.closed_reason': { cls: 'S0', flags: '' },
   'jobs.comp_currency': { cls: 'S0', flags: '' },
   'jobs.comp_max': { cls: 'S0', flags: '' },
   'jobs.comp_min': { cls: 'S0', flags: '' },

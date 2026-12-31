@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '9941a1127341a76e443866548a6cc028e4beecde1390eb932f94a743dd4446f2';
+export const REGISTER_HASH = 'cb3e5b7b5155f5aed8761cb60fb0c79303bbcdcb3c20ce1091927b46b62066eb';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1991,6 +1991,21 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'gone_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'gone_first_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'retired_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -2241,6 +2256,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_reason',
         cls: 'S0',
         flags: '',
       },
@@ -8846,6 +8866,58 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'lease_until',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'answer',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'employer_name',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'name_key',
+        cls: 'S2',
+        flags: 'N',
+      },
+      {
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
         flags: '',
       },
     ],
