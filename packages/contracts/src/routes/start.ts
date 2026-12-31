@@ -124,7 +124,13 @@ export type StartQuestion = z.infer<typeof StartQuestion>;
 /** What the picker chose next (T-864 `pickNext`), worked out on the server from the same counts. */
 export const StartNext = z.discriminatedUnion('is', [
   z.object({ is: z.literal('ask'), questions: z.array(StartQuestion).min(1).max(2) }),
-  z.object({ is: z.literal('widen'), offer: Widening, line: StartLine }),
+  z.object({
+    is: z.literal('widen'),
+    offer: Widening,
+    line: StartLine,
+    /** The facts that taking the offer sets, for the page to send back as `set`. */
+    set: StartFactValues,
+  }),
 ]);
 export type StartNext = z.infer<typeof StartNext>;
 

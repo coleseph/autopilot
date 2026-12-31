@@ -6,6 +6,7 @@
 import {
   DEPEND_FACTS,
   stageOf,
+  StartFactValues,
   yearlyPay,
   type DependFact,
   type FactSet,
@@ -17,7 +18,14 @@ import {
   type StartState,
   type Widening,
 } from '@autopilot/contracts';
-import { pickNext, QUESTIONS, reply, type Situation, type StartLexicon } from '@autopilot/core';
+import {
+  applyWidening,
+  pickNext,
+  QUESTIONS,
+  reply,
+  type Situation,
+  type StartLexicon,
+} from '@autopilot/core';
 
 export interface ExplainArgs {
   readonly state: StartState;
@@ -132,6 +140,20 @@ function widenLines(
   }
 }
 
+const WIDEN_FACTS = ['where', 'titles', 'lowestPay'] as const;
+
+/** The facts that taking a widening changes, as the values a tap on it sends. */
+function widenSet(state: StartState, offer: Widening): StartFactValues {
+  const after = applyWidening(state, offer).facts;
+  const set: Record<string, unknown> = {};
+  for (const key of WIDEN_FACTS) {
+    const now = after[key]?.value;
+    const was = state.facts[key]?.value;
+    if (now !== undefined && JSON.stringify(now) !== JSON.stringify(was)) set[key] = now;
+  }
+  return StartFactValues.parse(set);
+}
+
 function counted(args: ExplainArgs, counts: StartCounts): Explained {
   const picked = pickNext(args.state, counts);
   const askFacts = 'ask' in picked ? picked.ask : [];
@@ -158,7 +180,12 @@ function counted(args: ExplainArgs, counts: StartCounts): Explained {
     if (line !== null) {
       return {
         lines: head,
-        next: { is: 'widen', offer: picked.widen, line: line[0] as StartLine },
+        next: {
+          is: 'widen',
+          offer: picked.widen,
+          line: line[0] as StartLine,
+          set: widenSet(args.state, picked.widen),
+        },
         asked: [],
       };
     }

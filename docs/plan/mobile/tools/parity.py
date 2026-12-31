@@ -65,6 +65,8 @@ row("Start without a resume: the note and its lines", ["experience/start"],
     a("experience/start", "startNoteAction answerNoteAction deleteNoteAction confirmNoteAction"),
     "experience.notesCreate experience.notesCurrent experience.notesAnswer experience.notesConfirm experience.notesDelete", "T-922",
     "Planned (T-741): the phone note screen comes after the web pages of part 3")
+row("Start chat (landing page)", ["start"], a("start", "startAction"), "", "web-only",
+    "For a visitor without an account. The conversation in the app is T-873 (doc 22), which is not a phone roadmap item yet")
 row("Answers bank", ["answers"], a("answers", "saveAnswerAction"), "answers.list answers.put", "T-923")
 row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
     a("answers", "saveSelfIdAction requestRevealCodeAction verifyRevealCodeAction revealSelfIdAction"),

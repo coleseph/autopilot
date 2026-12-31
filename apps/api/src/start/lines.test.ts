@@ -84,8 +84,20 @@ describe('T-865: the words of an answer and the next question', () => {
   });
 
   it('offers a widening that needs no place name, with the real number', () => {
+    const onsite: StartState = {
+      ...withFacts,
+      facts: {
+        ...withFacts.facts,
+        where: {
+          value: { modes: ['onsite'], places: [], states: [] },
+          origin: 'said',
+          confirmed: true,
+        },
+      },
+    };
     const out = explain(
       base({
+        state: onsite,
         counts: counts({
           fits: 5,
           depends: 0,
@@ -95,6 +107,11 @@ describe('T-865: the words of an answer and the next question', () => {
       }),
     );
     expect(out.next?.is).toBe('widen');
-    if (out.next?.is === 'widen') expect(out.next.line.text).toBe('Remote jobs would add 80.');
+    if (out.next?.is === 'widen') {
+      expect(out.next.line.text).toBe('Remote jobs would add 80.');
+      expect(out.next.set).toEqual({
+        where: { modes: ['onsite', 'remote'], places: [], states: [] },
+      });
+    }
   });
 });

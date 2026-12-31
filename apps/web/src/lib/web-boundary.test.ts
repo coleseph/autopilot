@@ -76,6 +76,8 @@ export const ALLOWED_CORE_NAMES: Readonly<Record<string, string>> = {
   InterviewKind: 'type',
   InterviewStage: 'type',
   StageFacts: 'type',
+  showCount:
+    'words a count with a comma and "10,000+", the same way as the sentences of the API (T-867)',
   validateTailoredResume:
     'form pre-check in the review edit view; the API re-runs provenance validation (ADR-0029, T-708)',
   QueueItemFacts: 'type',
