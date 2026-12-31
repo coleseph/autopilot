@@ -32,6 +32,7 @@ const api = useWebHarness({
         state: 'awaiting_review' as const,
         draftVersion: 3,
         placementReasons: [],
+        atExcludedEmployer: false,
         posting: { title: 'Engineer', company: 'Example', requirements: [] },
         resume: {
           summary: null,

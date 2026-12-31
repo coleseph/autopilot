@@ -30,6 +30,7 @@ import {
   ClientKeyReusedError,
   eventWithClientKey,
   getCoverApproval,
+  loadApplicationEmployerVerdict,
   loadApplicationTarget,
   loadDraftMeta,
   loadTailoringInputs,
@@ -259,11 +260,40 @@ async function approveTemplateInPress(
   });
 }
 
+interface ApproveInput {
+  clientKey: string;
+  draftVersion: number;
+  approveCoverTemplate?: boolean | undefined;
+  confirmEmployer?: boolean | undefined;
+}
+
+/**
+ * T-998 AC 9: a job at the employer the person excluded (or may be) is approved by hand only after the
+ * warning. Returns whether it is one, so the audit says so. The automatic send stays refused by the
+ * send gate whatever is pressed here.
+ */
+async function employerNeedsConfirm(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+  confirmed: boolean | undefined,
+): Promise<boolean> {
+  const verdict = await loadApplicationEmployerVerdict(tx, userId, applicationId);
+  const excluded = verdict === 'never' || verdict === 'uncertain';
+  if (excluded && confirmed !== true)
+    throw conflict(
+      'This may be your current employer. Confirm to approve it',
+      'employer',
+      'employer_confirm_needed',
+    );
+  return excluded;
+}
+
 export async function reviewApprove(
   tx: Tx,
   userId: string,
   applicationId: string,
-  input: { clientKey: string; draftVersion: number; approveCoverTemplate?: boolean | undefined },
+  input: ApproveInput,
 ): Promise<{ state: 'approved'; approvedAt: string }> {
   const target = await lockTarget(tx, applicationId);
   const keyed = await eventWithClientKey(tx, applicationId, input.clientKey);
@@ -289,6 +319,7 @@ export async function reviewApprove(
       'Some answers still need you',
       open.map((ref) => ({ path: ref, code: 'needs_you_open' })),
     );
+  const excluded = await employerNeedsConfirm(tx, userId, applicationId, input.confirmEmployer);
   if (
     meta.hasCoverLetter &&
     target.profileId !== null &&
@@ -315,7 +346,7 @@ export async function reviewApprove(
   await writeAudit(tx, {
     userId,
     actor: user(userId),
-    action: 'application.approve',
+    action: excluded ? 'application.approve_excluded_employer' : 'application.approve',
     target: { type: 'application', id: applicationId },
   });
   return {
