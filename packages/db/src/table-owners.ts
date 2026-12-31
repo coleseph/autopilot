@@ -76,6 +76,18 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
   },
+  employer_permissions: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: the recorded permission to show crawled jobs (T-967)',
+  },
+  employer_claimed_jobs: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: which crawled jobs it claimed (T-967)',
+  },
+  employer_link_requests: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: links it pasted, read by the link worker (T-967)',
+  },
   employer_jobs: {
     side: 'employer',
     why: 'employer side, scoped by organisation: the jobs it writes (T-968)',

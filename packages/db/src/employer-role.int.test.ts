@@ -49,6 +49,9 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
     UPDATE: ['revoked_at'],
   },
   employer_audit_events: { SELECT: 'table' },
+  employer_claimed_jobs: { SELECT: 'table' },
+  employer_link_requests: { SELECT: 'table' },
+  employer_permissions: { SELECT: 'table' },
   // T-968: jobs, their form drafts and versions. Status, the live form and the listed job id are
   // written only by employer_publish_job (and, in part 4, the listing definers).
   employer_jobs: {
@@ -116,15 +119,20 @@ const FUNCTION_ALLOWLIST = [
   'employer_accept_invitation(bytea,text)',
   'employer_claim_check(uuid,text)',
   'employer_claim_create(text,text,bytea,text)',
+  'employer_claim_jobs(uuid,uuid[],text)',
   'employer_claim_withdraw(uuid,text)',
+  'employer_claimable_jobs(uuid,integer,text)',
   'employer_create_org(text,text)',
+  'employer_grant_permission(uuid,text,text,boolean,text)',
   'employer_membership_role(uuid)',
   'employer_orgs_of()',
   'employer_publish_job(uuid,jsonb,text,text,boolean,text)',
   'employer_read_shared(text,uuid,text)',
   'employer_record_audit(text,text,text,text)',
   'employer_self_id_counts(uuid,text)',
+  'employer_set_delivery_choice(text,text)',
   'employer_sign_in(text,text,text,text)',
+  'employer_withdraw_permission(uuid,text)',
 ];
 
 describe.skipIf(DATABASE_URL === undefined)('T-965 employer role catalogue', () => {

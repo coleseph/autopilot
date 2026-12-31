@@ -206,6 +206,14 @@ export const SYSTEM_SCOPES = {
     description: 'Version the question intent catalog and review exemplar candidates',
   },
   /**
+   * The 15-minute sweep of employer claims on crawled jobs (T-967): calls only
+   * app_employer_claim_sweep (SECURITY DEFINER), which releases a claim whose evidence went stale.
+   */
+  employer_claim_sweep: {
+    subject: 'none',
+    description: 'End employer claims whose domain, board or job no longer supports them',
+  },
+  /**
    * The 15-minute refresh of shared_candidate_card_stats (T-975): calls only
    * app_visibility_refresh_stats (SECURITY DEFINER). It reads no candidate row and no card.
    */
