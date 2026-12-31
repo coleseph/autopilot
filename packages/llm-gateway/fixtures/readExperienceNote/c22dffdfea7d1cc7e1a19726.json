@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "c22dffdfea7d1cc7e1a19726",
+  "route": "readExperienceNote",
+  "promptVersion": "read-experience-note@4bb1e2c7caba",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"title\":null,\"organisation\":null,\"start\":null,\"end\":null,\"facts\":[{\"text\":\"I led the school recycling program\",\"quote\":\"I led the school recycling program\",\"about\":\"did\",\"metric\":null,\"tools\":[]}]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 933,
+      "outputTokens": 50,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

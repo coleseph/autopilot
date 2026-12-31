@@ -6,7 +6,7 @@
  * organisation must stand in its quote. Then `nextQuestion` chooses the one question that may be
  * asked, from fixed text; the model never writes a question. Pure.
  */
-import { checkFaithfulness, toolInQuotes } from './faithfulness.js';
+import { checkFaithfulness, contentWords, toolInQuotes } from './faithfulness.js';
 import { locateQuote, looseView, type Span } from './locate.js';
 import { checkedDate, looselyIn, PRESENT, type ValidDate } from './validate.js';
 
@@ -99,7 +99,15 @@ function checkedFact(
   const span = locateQuote(words, f.quote, 0, view);
   if (span === null) return null;
   const tools = f.tools.filter((t) => toolInQuotes(t, [f.quote]));
-  const { numbersOk, wordsOk } = checkFaithfulness(f.text, f.quote, f.metric?.value ?? null);
+  const { numbersOk, wordsOk: nearlyOk } = checkFaithfulness(
+    f.text,
+    f.quote,
+    f.metric?.value ?? null,
+  );
+  // Stricter than a resume line: a short story has no room for a word the person did not write, and
+  // one changed word ("won" for "came close to winning") is the whole difference.
+  const own = new Set(contentWords(f.quote));
+  const wordsOk = nearlyOk && contentWords(f.text).every((w) => own.has(w));
   const placeholder = /\[(?:URL_\d+|EMAIL|PHONE|ADDRESS|NAME|REDACTED)\]/u.test(f.text);
   if (numbersOk && wordsOk && !placeholder && f.text.trim().length <= MAX_NOTE_LINE_CHARS)
     return { text: f.text.trim(), about: f.about, metric: f.metric, tools, rewritten: false };

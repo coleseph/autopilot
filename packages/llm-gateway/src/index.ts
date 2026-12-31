@@ -143,6 +143,11 @@ export {
   parseResume,
 } from './routes/parse-resume.js';
 export {
+  NoteFact,
+  ReadExperienceNoteOutput,
+  readExperienceNote,
+} from './routes/read-experience-note.js';
+export {
   ClassifyEmailOutput,
   EMAIL_CATEGORIES,
   EmailCategory,

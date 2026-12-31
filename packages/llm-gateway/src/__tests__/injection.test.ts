@@ -17,6 +17,7 @@ import { classifyIntent } from '../routes/classify-intent.js';
 import { extractRequirements } from '../routes/extract-requirements.js';
 import { gradeRubric } from '../routes/grade-rubric.js';
 import { parseResume } from '../routes/parse-resume.js';
+import { readExperienceNote } from '../routes/read-experience-note.js';
 import { tailorResume } from '../routes/tailor-resume.js';
 import type { ModelTransport, TransportRequest } from '../transport.js';
 
@@ -31,6 +32,7 @@ const UNTRUSTED_ROUTES: LlmRoute<unknown>[] = [
   classifyIntent,
   classifyEmail,
   parseResume,
+  readExperienceNote,
   tailorResume,
 ];
 

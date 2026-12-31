@@ -86,6 +86,27 @@ describe('T-741 AC 3 (D5): a value without its quote in the words is dropped', (
     });
   });
 
+  it('puts back the person\u2019s own words when one changed word turns a near miss into a win', () => {
+    const v = validateNote(
+      base({
+        facts: [
+          {
+            text: 'Won the class showcase.',
+            quote: 'we came close to winning the class showcase',
+            about: 'result',
+            metric: null,
+            tools: [],
+          },
+        ],
+      }),
+      WORDS,
+    );
+    expect(v.facts[0]).toMatchObject({
+      text: 'we came close to winning the class showcase',
+      rewritten: true,
+    });
+  });
+
   it('drops a fact whose quote is not in the words and a repeated fact, and keeps at most eight', () => {
     const f = base().facts[0] as ProposedNote['facts'][number];
     const many = Array.from({ length: 12 }, () => ({ ...f }));

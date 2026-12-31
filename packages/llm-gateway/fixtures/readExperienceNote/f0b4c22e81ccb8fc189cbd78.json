@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "f0b4c22e81ccb8fc189cbd78",
+  "route": "readExperienceNote",
+  "promptVersion": "read-experience-note@4bb1e2c7caba",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"title\":null,\"organisation\":{\"text\":\"Lakeside Library\",\"quote\":\"Lakeside Library\"},\"start\":null,\"end\":null,\"facts\":[{\"text\":\"I tutored math at Lakeside Library\",\"quote\":\"I tutored math at Lakeside Library\",\"about\":\"did\",\"metric\":null,\"tools\":[]},{\"text\":\"I helped kids with homework\",\"quote\":\"I helped kids with homework\",\"about\":\"did\",\"metric\":null,\"tools\":[]}]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 934,
+      "outputTokens": 91,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

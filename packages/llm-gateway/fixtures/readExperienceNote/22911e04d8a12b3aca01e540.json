@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "22911e04d8a12b3aca01e540",
+  "route": "readExperienceNote",
+  "promptVersion": "read-experience-note@4bb1e2c7caba",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"title\":null,\"organisation\":{\"text\":\"Hartley Middle School\",\"quote\":\"Hartley Middle School\"},\"start\":null,\"end\":null,\"facts\":[{\"text\":\"I coached the school chess team at Hartley Middle School\",\"quote\":\"I coached the school chess team at Hartley Middle School\",\"about\":\"did\",\"metric\":null,\"tools\":[]}]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 935,
+      "outputTokens": 76,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}
