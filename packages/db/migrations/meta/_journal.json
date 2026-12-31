@@ -950,8 +950,15 @@
     {
       "idx": 135,
       "version": "7",
-      "when": 1798699489078,
-      "tag": "0139_t829_board_gone",
+      "when": 1798705041072,
+      "tag": "0139_t956_placement_reasons",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798714456541,
+      "tag": "0140_t829_board_gone",
       "breakpoints": true
     }
   ]

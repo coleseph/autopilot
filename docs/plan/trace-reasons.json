@@ -192,5 +192,20 @@
   "T-832 AC 1": {
     "kind": "manual",
     "reason": "Proven once by hand, as the criterion says: the rehearsal was run on a checkout of the audit commit fa69299 and came out red (Greenhouse and SmartRecruiters stored nothing, the run did not end). The output is in the build's pull request and the shim that made it run is described in docs/design/T-832.md D8"
+  },
+  "T-866 AC 2": {
+    "kind": "later-part",
+    "reason": "The model half (the injection set, a name that is not in the catalogue, a removal with no negation) is the route readStartMessage of part 2; the rules half is the property test in packages/core/src/start/read.test.ts (T-866 part 2)",
+    "until": "2027-01-06"
+  },
+  "T-866 AC 4": {
+    "kind": "later-part",
+    "reason": "A message whose S3 wording was not cut cleanly makes no model call is a property of the route and its transport double, which part 2 adds; the rules read an unsure text as they read any other (T-866 part 2)",
+    "until": "2027-01-06"
+  },
+  "T-866 AC 5": {
+    "kind": "later-part",
+    "reason": "The cost of a model call is read from the ledger of the recording run, which only the eval task on AWS can make; part 2 adds the route and the recording check (T-866 part 2)",
+    "until": "2027-01-06"
   }
 }
