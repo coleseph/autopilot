@@ -6,10 +6,11 @@ import {
   type DataAccessHandle,
 } from '@autopilot/db';
 import { createGuestNotice, type KvStore } from '@autopilot/kv';
+import type { Gateway } from '@autopilot/llm-gateway';
 import { currentOrigin, errorClassOf } from '@autopilot/observability';
 import type { Gateway } from '@autopilot/llm-gateway';
 import type { Logger } from '../deps';
-import { createWordsHolder } from './lexicon-load';
+import { createWordsHolder, type StartWordsHolder } from './lexicon-load';
 import { createStartMeter, type StartLimits } from './meter';
 import { createMessageReader, gatewayModel, type StartModel } from './read';
 import type { StartSearch } from './search';
@@ -68,28 +69,30 @@ export function buildStart(deps: {
   readonly kv: KvStore;
   readonly limits: StartLimits;
   readonly logger: Logger;
-  /** T-865 wires it. */
-  readonly search?: StartSearch;
+  /** The count: a port, or a function of the word lists (which it needs for similar titles). */
+  readonly search?: StartSearch | ((words: StartWordsHolder) => StartSearch);
   /** The model that reads a visitor's words (T-866). Without it every message is read by rules. */
   readonly model?: StartModel;
-  /** Or the gateway, which makes the model of `gatewayModel`. Compose passes neither until the switch plan opens it (T-874). */
+  /** The gateway to make that model from: the same, for the composition root. */
   readonly gateway?: Pick<Gateway, 'run'>;
 }): StartService {
-  const { data, kv, limits, logger, search = null } = deps;
+  const { data, kv, limits, logger } = deps;
   const model = deps.model ?? (deps.gateway ? gatewayModel(deps.gateway) : null);
   const meter = createStartMeter(kv, limits);
   const failed = (event: string, err: unknown) => {
     logger.warn({ event, error: errorClassOf(err) }, 'start reader step failed');
   };
+  const words = createWordsHolder({
+    load: () => data.withGlobalReadTx((tx) => loadStartLexiconRows(tx)),
+    failed: (err) => {
+      failed('start.lexicon_failed', err);
+    },
+  });
+  const search = typeof deps.search === 'function' ? deps.search(words) : (deps.search ?? null);
   return createStartService({
     ...visitors(deps),
     meter,
-    words: createWordsHolder({
-      load: () => data.withGlobalReadTx((tx) => loadStartLexiconRows(tx)),
-      failed: (err) => {
-        failed('start.lexicon_failed', err);
-      },
-    }),
+    words,
     reader: createMessageReader({
       model,
       meter,

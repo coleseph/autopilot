@@ -58,7 +58,8 @@ export type DbScope =
   | { readonly kind: 'ops' }
   | { readonly kind: 'employer'; readonly employerUserId: string; readonly orgId: string | null }
   | { readonly kind: 'verifier' }
-  | { readonly kind: 'guest' };
+  | { readonly kind: 'guest' }
+  | { readonly kind: 'start_count' };
 
 export type SystemTxRequest =
   | {
@@ -449,6 +450,27 @@ export async function withClaimTx<S, T>(
         return userTx.run({ userId, tx }, () => write(tx, taken));
       });
     }),
+
+  );
+}
+
+/**
+ * Runs `fn` as `autopilot_start_count` (T-865 D7): a read-only transaction that may read `start_roles`
+ * and nothing else, and that the database cancels after two seconds. The API's login may become this
+ * role and does not inherit it. The query that runs here is given titles, place ids and a pay figure,
+ * and never a guest id or anything the visitor said.
+ */
+export async function withStartCountTx<T>(db: Database, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  assertNotNested();
+  return committed(() =>
+    storage.run({ kind: 'start_count' }, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET TRANSACTION READ ONLY`);
+        await tx.execute(sql`SELECT set_config('role', 'autopilot_start_count', true)`);
+        await tx.execute(sql`SELECT set_config('statement_timeout', '2000', true)`);
+        return fn(tx);
+      }),
+    ),
   );
 }
 

@@ -133,6 +133,7 @@ export {
   withEmployerTx,
   withVerifierTx,
   withGuestTx,
+  withStartCountTx,
   NotOrgMemberError,
   type EmployerScope,
   employerSignIn,
@@ -397,3 +398,4 @@ export * from './match-rerank.js';
 export * from './visibility-settings.js';
 export * from './employer-search.js';
 export * from './start-lexicon.js';
+export * from './start-count.js';

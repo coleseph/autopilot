@@ -84,6 +84,7 @@ import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
 import { createCompanyPagesService } from './company-pages/service.js';
 import { buildGuestOffer, buildStart } from './start/build.js';
+import { databaseSearch } from './start/search-db.js';
 import { createSendApprovalService } from './send-approval/service.js';
 import { catalogAndSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
@@ -366,7 +367,14 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     profiles,
     preferences: createPreferencesService(),
     aiConsent,
-    start: buildStart({ data, kv, limits: cfg.START_LIMITS, logger }),
+    start: buildStart({
+      data,
+      kv,
+      limits: cfg.START_LIMITS,
+      logger,
+      search: databaseSearch({ data, kv, logger }),
+      ...(clients.startGateway ? { gateway: clients.startGateway } : {}),
+    }),
     guestOffer: buildGuestOffer({
       ...{ data, kv, logger, services: { profiles } },
       markKey: auth.secrets.contextKey,
