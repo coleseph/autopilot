@@ -129,6 +129,48 @@ describe.skipIf(DATABASE_URL === undefined)('dedupe pass (T-307)', () => {
     expect((await row(elsewhere)).duplicate_of).toBeNull();
   });
 
+  it("T-894 AC 2: a posting of an unconfirmed board is never a copy of the real company's posting, even under the same name", async () => {
+    const same = TEXT(300);
+    const real = await job({
+      text: same,
+      firstSeen: '2026-12-01T00:00:00Z',
+      title: 'Principal Engineer',
+    });
+    await q("UPDATE company_boards SET confirmed_via = 'import' WHERE id = $1", [board]);
+    const fakeCompany = (
+      (await q(`INSERT INTO companies (name) VALUES ('Acme Robotics, Inc.') RETURNING id`))
+        .rows[0] as { id: string }
+    ).id;
+    const fakeBoard = (
+      (
+        await q(
+          `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','acme-typed',$1) RETURNING id`,
+          [fakeCompany],
+        )
+      ).rows[0] as { id: string }
+    ).id;
+    const fake = await job({
+      text: same,
+      firstSeen: '2026-12-02T00:00:00Z',
+      title: 'Principal Engineer',
+      board: fakeBoard,
+    });
+    await q('UPDATE jobs SET company_id = $2 WHERE id = $1', [fake, fakeCompany]);
+    const fakeToo = await job({
+      text: same,
+      firstSeen: '2026-12-03T00:00:00Z',
+      title: 'Principal Engineer',
+      board: fakeBoard,
+    });
+    await q('UPDATE jobs SET company_id = $2 WHERE id = $1', [fakeToo, fakeCompany]);
+    await runDedupePass(data);
+    expect((await row(real)).duplicate_of).toBeNull();
+    expect((await row(fake)).duplicate_of).toBeNull();
+    // Two postings of the same unconfirmed board are still copies of each other.
+    expect((await row(fakeToo)).duplicate_of).toBe(fake);
+    await q('UPDATE company_boards SET confirmed_via = NULL WHERE id = $1', [board]);
+  });
+
   it('T-952: a third copy points at the original, never at another copy (no chains)', async () => {
     const root = await job({
       text: TEXT(250),

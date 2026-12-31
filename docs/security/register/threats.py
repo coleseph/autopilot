@@ -31,6 +31,7 @@ COMPONENTS = {
     "MRL": "Mobile build, signing and store release (GitHub Actions, App Store Connect, Google Play)",
     "POL": "Lane policy and the terms register: what each application site's terms allow, and who confirmed it",
     "EMP": "Employer surface: the employer web app (apps/employer), the employer API process and the autopilot_employer database role",
+    "GST": "Visitors without an account: the start chat's cookie, facts, limits and AI budget (T-863)",
 }
 
 BOUNDARIES = {
@@ -273,6 +274,18 @@ THREATS = [
  "React escaping and the eslint ban on dangerouslySetInnerHTML (render tests escape names); nonce CSP with connect-src 'self', frame-ancestors 'none', no-referrer and no-store; CSRF token bound to the session on every write, POST-only same-origin sign-out (T-965 parts 2 and 3).", ["T-965"], "Low"),
 ("TM-EMP-08", "EMP", "TB17", "E", "Employer code imports candidate code, so a later change in a shared module leaks candidate data to the employer side.",
  "Boundary rules: apps/employer imports only the employer contracts entry, and employer API handlers import no candidate module, each with a self-test; a closure test pins what the employer contracts reach (T-965 D11, part 3).", ["T-965"], "Low"),
+("TM-GST-01", "GST", "TB4", "I,T", "One visitor without an account reads or changes what another one said.",
+ "Three separate random values: the cookie token, the guest id it leads to and the key that encrypts the facts (docs/design/T-863.md D1); the autopilot_guest role holds one table, RLS lets it touch only the row of its own guest id, and no user role, worker or definer reads the facts (D3, catalog test).", ["T-863"], "Low"),
+("TM-GST-02", "GST", "TB4", "I", "A visitor's facts come back out of a backup, a snapshot or a restored database.",
+ "The key lives only in the shared key store, never in Postgres, S3 or a log, so a backup holds text nobody can open; the restore command deletes every visitor's row and file before traffic (D1, D10).", ["T-863"], "Low"),
+("TM-GST-03", "GST", "TB2", "D", "Anonymous traffic spends the model budget, or the share that people with accounts depend on.",
+ "One daily pot for all visitors that is smaller than the total and reserved before the call, their own concurrency limit, and per-visitor and per-address limits that fail closed (D6, D7).", ["T-863", "T-874"], "Medium"),
+("TM-GST-04", "GST", "TB2", "D,E", "Limits are reset by dropping the cookie, clearing the facts or changing address.",
+ "Every limit is counted for the visitor and for the network address, and clearing the facts resets neither; many addresses at once still meet the shared pot (D7, D8).", ["T-863", "T-874"], "Medium"),
+("TM-GST-05", "GST", "TB2", "I", "A visitor types a special category fact and it reaches a model, a log or a table.",
+ "The S3 screen runs before anything is sent, stored or logged, and a hit is dropped with a fixed reply (T-864); field rules for guest words in the logger; the screen misses some phrasings, measured on a fresh set, so T-866 sends only words it can place (T-863 section 3, D11).", ["T-863", "T-864", "T-866"], "Medium"),
+("TM-GST-06", "GST", "TB4", "E", "The visitor role becomes a way into the other tables.",
+ "autopilot_guest is NOLOGIN, holds no other table, sequence or function that runs as its owner, and has no policy elsewhere; a catalog test pins its grants, the holders of its table and every policy on it (D3).", ["T-863"], "Low"),
 ]
 
 ABUSE = [
@@ -385,4 +398,19 @@ ABUSE = [
  "Signs up as an employer and searches or browses candidates from its own domain.",
  "T-965 gives employers no candidate search or browse at all; D-28 proceeds on the recommendation (not yet confirmed by cole): candidate visibility off by default and anonymous until the candidate accepts, and T-975 blocks the candidate's current employer domain.",
  ["T-965", "T-975", "T-977"], "Introduction requests to candidates whose current employer domain matches the organisation's."),
+("AB-23", "A planted cookie",
+ "Someone wants to read what another person tells the start chat.",
+ "Stores a first fact, puts that cookie into the other person's browser and comes back to read what was added.",
+ "A __Host- cookie cannot be set from another site, a subdomain or plain HTTP, so this needs hands on the browser; the panel shows every stored fact, and nothing is saved to an account before the person has seen it (T-869). Accepted residual (T-863 D2).",
+ ["T-863", "T-869"], "None on our side: it looks like one visitor."),
+("AB-24", "Copying the job database without an account",
+ "A competitor wants our jobs without signing up.",
+ "Changes one fact at a time to be shown different jobs, from many cookies.",
+ "A visitor sees counts and a few jobs, at most 25 different jobs a day per visitor and 250 per address, with no paging and no search (T-863 D8).",
+ ["T-863", "T-874"], "Addresses at the limit of different jobs shown."),
+("AB-25", "The chat as a free general-purpose model",
+ "Someone wants free model answers.",
+ "Sends prompts that have nothing to do with a job search, by script.",
+ "The model may only fill in a fixed schema and nothing it writes is shown (T-866); message length, message count and the daily pot limit what is left to waste (T-863 D6, D7).",
+ ["T-863", "T-866"], "Share of messages that yield no fact, per address; the daily pot's use."),
 ]

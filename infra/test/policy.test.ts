@@ -44,6 +44,20 @@ function statementsOf(props: Record<string, unknown>): Statement[] {
   return docs.flatMap((d) => asArray((d as { Statement: Statement | Statement[] }).Statement));
 }
 
+/** T-863: exactly the two statements that erase visitors' files, in the two buckets, below guests/. */
+function expectGuestFilesOnly(found: readonly Statement[]): void {
+  expect(found.map((st) => asArray(st.Action))).toEqual([
+    ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+    ['s3:ListBucketVersions'],
+  ]);
+  const objects = asArray(found[0]?.Resource as unknown[]).map((r) => JSON.stringify(r));
+  expect(objects).toHaveLength(2);
+  expect(objects.every((r) => r.includes('"/guests/*"'))).toBe(true);
+  expect((found[1] as { Condition?: unknown }).Condition).toEqual({
+    StringLike: { 's3:prefix': 'guests/*' },
+  });
+}
+
 describe('AC2: no security group open to the internet except the load balancer on 443', () => {
   it.each(stacks.map((s) => [s.stackName, s] as const))('%s', (_name, stack) => {
     const offenders: string[] = [];
@@ -438,10 +452,16 @@ describe('T-005 security acceptance', () => {
       id.startsWith('StorageRestoreOperatorRoleDefaultPolicy'),
     );
     expect(operator).toHaveLength(1);
-    const opActions = (
-      operator[0]?.[1] as { Properties: { PolicyDocument: Doc } }
-    ).Properties.PolicyDocument.Statement.flatMap((st) => asArray(st.Action)).sort();
+    const opStatements = (operator[0]?.[1] as { Properties: { PolicyDocument: Doc } }).Properties
+      .PolicyDocument.Statement;
+    const isGuest = (st: (typeof opStatements)[number]) => (st.Sid ?? '').startsWith('GuestFiles');
+    const opActions = opStatements
+      .filter((st) => !isGuest(st))
+      .flatMap((st) => asArray(st.Action))
+      .sort();
     expect(opActions).toEqual(['kms:Decrypt', 's3:GetObject', 's3:ListBucket']);
+    // T-863 AC 5: the same command drops visitors' files, under guests/ only, and cannot read one.
+    expectGuestFilesOnly(opStatements.filter(isGuest));
     prod.hasResourceProperties('AWS::IAM::Role', {
       Description: Match.stringLikeRegexp('deletion ledger'),
       AssumeRolePolicyDocument: {
@@ -450,6 +470,13 @@ describe('T-005 security acceptance', () => {
         ],
       },
     });
+  });
+
+  it('T-863 AC 4: the visitor sweep deletes under guests/ only, and no other service may', () => {
+    const guest = (role: string) =>
+      policyOf(prod, role).filter((st) => JSON.stringify(st).includes('guests/'));
+    expectGuestFilesOnly(guest('PrivacyWorkers'));
+    for (const role of ['Api', 'Workers']) expect(guest(role), role).toEqual([]);
   });
 
   it.each(['Api', 'Workers', 'PrivacyWorkers'])(
@@ -639,6 +666,7 @@ describe('T-005 security acceptance', () => {
       '/audio/*',
       '/exports-tmp/*',
       '/exports/*',
+      '/guests/*', // T-863, pinned by its own test above
       '/review/users/*',
       '/stt/*',
       '/traces/*',
@@ -749,6 +777,7 @@ describe('T-005 security acceptance', () => {
         (st) =>
           asArray(st.Action).includes('s3:DeleteObjectVersion') &&
           st.Sid !== 'AccountDeletionObjects' &&
+          st.Sid !== 'GuestFilesDelete' && // T-863, pinned by its own test above
           st.Sid !== 'ScanQuarantineVersions', // T-716, pinned by its own test below
       );
       expect(versioned).toHaveLength(1);

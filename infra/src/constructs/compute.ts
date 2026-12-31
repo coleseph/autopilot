@@ -12,7 +12,12 @@ import type { EnvConfig } from '../config.js';
 import { clusterName, migrateExecutionRoleName, migrateLogGroupName } from '../names.js';
 import { taskRoleName } from '../org-guardrails.js';
 import type { AppSecretName } from './secrets.js';
-import { AUDIO_OBJECTS, STT_OUTPUT_PREFIX, USER_OBJECT_PREFIXES } from './storage.js';
+import {
+  AUDIO_OBJECTS,
+  GUEST_OBJECT_PREFIX,
+  STT_OUTPUT_PREFIX,
+  USER_OBJECT_PREFIXES,
+} from './storage.js';
 
 export interface ComputeProps {
   readonly config: EnvConfig;
@@ -796,6 +801,7 @@ export class Compute extends Construct {
     );
     role.addToPolicy(this.audioVersionList('AudioSweepListVersions', buckets));
     this.addAccountDeletionObjects(role, buckets);
+    this.addGuestFiles(role, buckets);
     // The daily AI opt-out check (privacy.ai_optout_check) runs here with the other scheduled jobs.
     role.addToPolicy(
       new iam.PolicyStatement({
@@ -851,6 +857,26 @@ export class Compute extends Construct {
         actions: ['s3:ListBucketVersions'],
         resources: userBuckets.map((b) => b.bucketArn),
         conditions: { StringLike: { 's3:prefix': USER_OBJECT_PREFIXES.map((p) => `${p}*`) } },
+      }),
+    );
+  }
+
+  /** T-863 D4: the visitor sweep erases every version under `guests/`, and lists only there. */
+  private addGuestFiles(role: iam.Role, buckets: ComputeProps['buckets']): void {
+    const guestBuckets = [buckets.documents, buckets.quarantine];
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'GuestFilesDelete',
+        actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+        resources: guestBuckets.map((b) => b.arnForObjects(`${GUEST_OBJECT_PREFIX}*`)),
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'GuestFilesListVersions',
+        actions: ['s3:ListBucketVersions'],
+        resources: guestBuckets.map((b) => b.bucketArn),
+        conditions: { StringLike: { 's3:prefix': `${GUEST_OBJECT_PREFIX}*` } },
       }),
     );
   }

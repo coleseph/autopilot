@@ -26,6 +26,9 @@ Ways the product itself could be misused, by users or through users, with the co
 | [AB-20](#ab-20) | Shipping a bad update through our store accounts | T-939, T-943 |
 | [AB-21](#ab-21) | Fake employers harvesting candidates | T-965, T-966, T-969 |
 | [AB-22](#ab-22) | An employer looking for its own staff | T-965, T-975, T-977 |
+| [AB-23](#ab-23) | A planted cookie | T-863, T-869 |
+| [AB-24](#ab-24) | Copying the job database without an account | T-863, T-874 |
+| [AB-25](#ab-25) | The chat as a free general-purpose model | T-863, T-866 |
 
 ## AB-01
 
@@ -246,3 +249,33 @@ Ways the product itself could be misused, by users or through users, with the co
 - **Controls:** T-965 gives employers no candidate search or browse at all; D-28 proceeds on the recommendation (not yet confirmed by cole): candidate visibility off by default and anonymous until the candidate accepts, and T-975 blocks the candidate's current employer domain.
 - **Owner items:** T-965, T-975, T-977
 - **Detection signal:** Introduction requests to candidates whose current employer domain matches the organisation's.
+
+## AB-23
+
+**A planted cookie**
+
+- **Actor and goal:** Someone wants to read what another person tells the start chat.
+- **How:** Stores a first fact, puts that cookie into the other person's browser and comes back to read what was added.
+- **Controls:** A __Host- cookie cannot be set from another site, a subdomain or plain HTTP, so this needs hands on the browser; the panel shows every stored fact, and nothing is saved to an account before the person has seen it (T-869). Accepted residual (T-863 D2).
+- **Owner items:** T-863, T-869
+- **Detection signal:** None on our side: it looks like one visitor.
+
+## AB-24
+
+**Copying the job database without an account**
+
+- **Actor and goal:** A competitor wants our jobs without signing up.
+- **How:** Changes one fact at a time to be shown different jobs, from many cookies.
+- **Controls:** A visitor sees counts and a few jobs, at most 25 different jobs a day per visitor and 250 per address, with no paging and no search (T-863 D8).
+- **Owner items:** T-863, T-874
+- **Detection signal:** Addresses at the limit of different jobs shown.
+
+## AB-25
+
+**The chat as a free general-purpose model**
+
+- **Actor and goal:** Someone wants free model answers.
+- **How:** Sends prompts that have nothing to do with a job search, by script.
+- **Controls:** The model may only fill in a fixed schema and nothing it writes is shown (T-866); message length, message count and the daily pot limit what is left to waste (T-863 D6, D7).
+- **Owner items:** T-863, T-866
+- **Detection signal:** Share of messages that yield no fact, per address; the daily pot's use.

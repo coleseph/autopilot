@@ -135,6 +135,14 @@ export function searchContentHash(row: SearchRow): string {
   return createHash('sha256').update(JSON.stringify(row)).digest('hex');
 }
 
+/**
+ * T-894 D3: a role whose primary posting is on a board nobody confirmed has no search row, for
+ * anyone. The person who added the board finds those jobs in their queue.
+ */
+const primaryOnUnconfirmedBoard = (role: string) =>
+  sql`EXISTS (SELECT 1 FROM jobs pj JOIN company_boards pb ON pb.id = pj.board_id
+               WHERE pj.id = ${sql.raw(role)}.primary_job_id AND pb.confirmed_via IS NULL)`;
+
 interface LiveRole {
   readonly roleId: string;
   readonly primaryJobId: string;
@@ -285,7 +293,8 @@ export async function refreshRoleSearch(
     const roles = await tx.execute<{ id: string; primary_job_id: string }>(sql`
       SELECT id, primary_job_id FROM job_roles
        WHERE id = ANY(${idArray(ids)}) AND open AND merged_into IS NULL
-         AND primary_job_id IS NOT NULL ORDER BY id`);
+         AND primary_job_id IS NOT NULL AND NOT ${primaryOnUnconfirmedBoard('job_roles')}
+       ORDER BY id`);
     const live: LiveRole[] = roles.rows.map((r) => ({
       roleId: r.id,
       primaryJobId: r.primary_job_id,
@@ -328,7 +337,11 @@ export async function staleSearchRoles(tx: Tx, limit: number): Promise<string[]>
   const res = await tx.execute<{ id: string }>(sql`
     (SELECT r.id FROM job_roles r
       WHERE r.open AND r.merged_into IS NULL AND r.primary_job_id IS NOT NULL
+        AND NOT ${primaryOnUnconfirmedBoard('r')}
         AND NOT EXISTS (SELECT 1 FROM job_search s WHERE s.role_id = r.id) LIMIT ${limit})
+    UNION
+    (SELECT s.role_id FROM job_search s JOIN job_roles r ON r.id = s.role_id
+      WHERE ${primaryOnUnconfirmedBoard('r')} LIMIT ${limit})
     UNION
     (SELECT s.role_id FROM job_search s JOIN job_roles r ON r.id = s.role_id
       WHERE NOT r.open OR r.merged_into IS NOT NULL LIMIT ${limit})

@@ -262,4 +262,26 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
   it('a basic job never reaches match recall', async () => {
     expect(await sys((tx) => titleCandidates(tx, [designer], 50, userId))).toHaveLength(2);
   });
+
+  it('T-894 AC 3: a regular pass writes a job of an unconfirmed board basic, even in demand', async () => {
+    const c = await one("INSERT INTO companies (name) VALUES ('Typed Page Co') RETURNING id");
+    const typed = await one(
+      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'fixture', 'typed') RETURNING id",
+      [c],
+    );
+    // Backend Engineer is in demand (the profile targets it): the confirmed board's job is full.
+    await sys((tx) =>
+      upsertDiscoveredJobs(tx, {
+        sourceId,
+        boardId: typed,
+        jobs: [job('typed-1', 'Backend Engineer')],
+      }),
+    );
+    await upsert([job('real-1', 'Backend Engineer')]);
+    const before = t.calls;
+    await runEnrichPass({ data, gateway });
+    expect(await level('real-1')).toMatchObject({ enrich_level: 'full', enrich_status: 'done' });
+    expect(await level('typed-1')).toMatchObject({ enrich_level: 'basic', enrich_status: 'done' });
+    expect(t.calls).toBe(before + 2);
+  });
 });

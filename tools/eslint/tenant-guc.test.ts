@@ -28,6 +28,7 @@ const PLANTED = [
   "await client.query('SET LOCAL app.employer_org_id = ' + org);",
   'await client.query("SELECT set_config(\'app.user_id\', $1, true)", [id]);',
   "await tx.execute(sql`SET app.system_scope = 'outbox_drain'`);",
+  "await tx.execute(sql`SELECT set_config('app.guest_id', ${id}, true)`);",
 ];
 /* eslint-enable no-restricted-syntax */
 

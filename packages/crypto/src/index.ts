@@ -1,5 +1,6 @@
 export * from './credentials.js';
 export * from './format.js';
+export * from './guest-key.js';
 export * from './ids.js';
 export * from './import-key.js';
 export * from './keyring.js';

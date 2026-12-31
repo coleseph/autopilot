@@ -107,9 +107,9 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | Id | Boundary | Threats |
 |---|---|---|
 | TB1 | Internet -> edge (CloudFront/ALB/WAF) | 2 |
-| TB2 | User's browser or extension -> API (all input untrusted) | 16 |
+| TB2 | User's browser or extension -> API (all input untrusted) | 19 |
 | TB3 | Extension content script <-> third-party ATS page DOM | 5 |
-| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 18 |
+| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 21 |
 | TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 12 |
 | TB6 | Gateway -> Anthropic / Voyage / speech-to-text (data leaves us; injection comes back) | 10 |
 | TB7 | Inbox worker <-> Gmail API and Google Pub/Sub | 5 |
@@ -357,6 +357,17 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-EMP-07 | TB17 | T,I | XSS or CSRF in the employer web app, for example through an organisation or member name. | React escaping and the eslint ban on dangerouslySetInnerHTML (render tests escape names); nonce CSP with connect-src 'self', frame-ancestors 'none', no-referrer and no-store; CSRF token bound to the session on every write, POST-only same-origin sign-out (T-965 parts 2 and 3). | T-965 | Low |
 | TM-EMP-08 | TB17 | E | Employer code imports candidate code, so a later change in a shared module leaks candidate data to the employer side. | Boundary rules: apps/employer imports only the employer contracts entry, and employer API handlers import no candidate module, each with a self-test; a closure test pins what the employer contracts reach (T-965 D11, part 3). | T-965 | Low |
 
+### GST: Visitors without an account: the start chat's cookie, facts, limits and AI budget (T-863)
+
+| Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
+|---|---|---|---|---|---|---|
+| TM-GST-01 | TB4 | I,T | One visitor without an account reads or changes what another one said. | Three separate random values: the cookie token, the guest id it leads to and the key that encrypts the facts (docs/design/T-863.md D1); the autopilot_guest role holds one table, RLS lets it touch only the row of its own guest id, and no user role, worker or definer reads the facts (D3, catalog test). | T-863 | Low |
+| TM-GST-02 | TB4 | I | A visitor's facts come back out of a backup, a snapshot or a restored database. | The key lives only in the shared key store, never in Postgres, S3 or a log, so a backup holds text nobody can open; the restore command deletes every visitor's row and file before traffic (D1, D10). | T-863 | Low |
+| TM-GST-03 | TB2 | D | Anonymous traffic spends the model budget, or the share that people with accounts depend on. | One daily pot for all visitors that is smaller than the total and reserved before the call, their own concurrency limit, and per-visitor and per-address limits that fail closed (D6, D7). | T-863, T-874 | Medium |
+| TM-GST-04 | TB2 | D,E | Limits are reset by dropping the cookie, clearing the facts or changing address. | Every limit is counted for the visitor and for the network address, and clearing the facts resets neither; many addresses at once still meet the shared pot (D7, D8). | T-863, T-874 | Medium |
+| TM-GST-05 | TB2 | I | A visitor types a special category fact and it reaches a model, a log or a table. | The S3 screen runs before anything is sent, stored or logged, and a hit is dropped with a fixed reply (T-864); field rules for guest words in the logger; the screen misses some phrasings, measured on a fresh set, so T-866 sends only words it can place (T-863 section 3, D11). | T-863, T-864, T-866 | Medium |
+| TM-GST-06 | TB4 | E | The visitor role becomes a way into the other tables. | autopilot_guest is NOLOGIN, holds no other table, sequence or function that runs as its owner, and has no policy elsewhere; a catalog test pins its grants, the holders of its table and every policy on it (D3). | T-863 | Low |
+
 ### STRIDE coverage
 
 | Component | S | T | R | I | D | E |
@@ -386,6 +397,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | MRL | 1 | 1 | · | 1 | · | 2 |
 | POL | 1 | 2 | 1 | · | · | 1 |
 | EMP | 3 | 1 | · | 4 | · | 6 |
+| GST | · | 1 | · | 3 | 2 | 2 |
 <!-- END GENERATED: threats -->
 
 ## 6. LLM-specific threats (OWASP Top 10 for LLM Applications 2025)
