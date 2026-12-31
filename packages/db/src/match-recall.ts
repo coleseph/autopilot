@@ -5,8 +5,10 @@
  *
  *  - one index scan that goes on until `limit` jobs passed the filters (pgvector's iterative scan),
  *    joined to `jobs` row by row, so a filter costs a lookup and never a second pass;
- *  - for a person limited to places with few jobs, an exact search over the jobs of those places as
- *    well, because a filter that leaves a few percent of the jobs starves the index scan.
+ *  - for a person limited to places that hold a small share of the jobs (a town, one metro area, a
+ *    few states), an exact search over the jobs of those places as well, because a filter that
+ *    leaves a few percent of the jobs starves the index scan (T-886). It ranks on the half-precision
+ *    copy of the vector that lies inside the row (`job_embeddings.half`).
  *
  * A job takes part once the rules have run on it (`enrich_level` basic or full). One posting stands
  * for a role: the role's primary posting, never a copy. Unknown data never filters, as in
@@ -19,7 +21,7 @@ import type { Tx } from './tx.js';
 import { boardVisibleTo, onUnconfirmedBoard } from './board-visibility.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import { textArray, uuidArray } from './sql-arrays.js';
-import { toVectorLiteral, type RecallHit } from './vector.js';
+import { EMBEDDING_DIMS, toVectorLiteral, type RecallHit } from './vector.js';
 
 /** A place a person accepts: a whole state, or a city by name or by a box around it. */
 export interface RecallArea {
@@ -56,6 +58,8 @@ export interface MatchRecallOptions {
   readonly userId: string;
   readonly filter?: RecallFilter | undefined;
   readonly efSearch?: number | undefined;
+  /** Instead of LOCAL_EXACT_MAX, for measuring; 0 leaves the exact search out. */
+  readonly areaExactMax?: number | undefined;
   /** Only these jobs. For a set that is a small share of the open jobs, expect fewer rows. */
   readonly restrictTo?: readonly string[] | undefined;
 }
@@ -70,8 +74,27 @@ export const RECALL_EF_SEARCH = 800;
  * fifth of the jobs already lost a quarter of its answer at 100,000 jobs (measured).
  */
 export const RECALL_MAX_SCAN = 20_000;
-/** Places with at most this many jobs are searched exactly as well. */
-export const LOCAL_EXACT_MAX = 1_000;
+/**
+ * Beside an exact search of a person's areas (T-886) the index is needed only for the jobs outside
+ * them that the filter still allows: remote ones and ones with no known place. First the nearest
+ * RECALL_EF_SEARCH jobs of all are looked at once. When at least this many of them are such jobs
+ * (8%), there are enough for the index and the full scan runs for them; when fewer, a full scan
+ * would visit its 20,000 entries for a thin answer (150 to 250 ms, measured), so the ones just
+ * found are the answer.
+ */
+export const OUTSIDE_DENSE_MIN = 64;
+/**
+ * A person's areas with at most this many located jobs, open or closed, are ranked exactly as well
+ * (T-886). Above it the filter leaves enough of the jobs for the index scan; measured in
+ * docs/runbooks/match-recall.md, which also says when to raise it.
+ */
+export const LOCAL_EXACT_MAX = 50_000;
+/**
+ * The exact search ranks the area's vectors first and looks up only the nearest of them in `jobs`
+ * for the other filters: this many times `limit`. A lookup costs three times a comparison. When
+ * the filters leave fewer than `limit` of those, it ranks again with the filters first.
+ */
+const LOCAL_FIRST_FACTOR = 5;
 
 const texts = textArray;
 const uuids = uuidArray;
@@ -93,8 +116,12 @@ function inAreas(areas: readonly RecallArea[]): SQL {
 
 const US_PLACE = sql`l.kind <> 'remote' AND (l.country IS NULL OR l.country = 'US')`;
 
-/** The filters on `jobs j`. Kept in one place so the index search and the exact one agree. */
-export function eligible(filter: RecallFilter = {}): SQL {
+/**
+ * The filters on `jobs j`. Kept in one place so the index search and the exact one agree.
+ * `outsideAreas` leaves out the jobs that have a place in the person's areas: what is left of the
+ * filter once those were searched exactly (remote jobs and jobs with no known place in the US).
+ */
+export function eligible(filter: RecallFilter = {}, outsideAreas = false): SQL {
   const parts: SQL[] = [
     sql`j.closed_at IS NULL AND j.duplicate_of IS NULL AND j.enrich_level <> 'none'`,
     sql`(j.role_id IS NULL OR EXISTS (SELECT 1 FROM job_roles r
@@ -119,10 +146,15 @@ export function eligible(filter: RecallFilter = {}): SQL {
                   AND (l.country IS NULL OR l.country = ANY(${texts(filter.countries)}))))`);
   }
   if (some(filter.areas)) {
-    parts.push(sql`(j.remote_type = 'remote'
-      OR NOT EXISTS (SELECT 1 FROM job_locations l WHERE l.job_id = j.id AND ${US_PLACE})
+    const elsewhere = sql`j.remote_type = 'remote'
+      OR NOT EXISTS (SELECT 1 FROM job_locations l WHERE l.job_id = j.id AND ${US_PLACE})`;
+    parts.push(
+      outsideAreas
+        ? sql`(${elsewhere})`
+        : sql`(${elsewhere}
       OR EXISTS (SELECT 1 FROM job_locations l WHERE l.job_id = j.id AND ${US_PLACE}
-                  AND ${inAreas(filter.areas)}))`);
+                  AND ${inAreas(filter.areas)}))`,
+    );
   }
   return sql.join(parts, sql` AND `);
 }
@@ -135,14 +167,20 @@ export function eligible(filter: RecallFilter = {}): SQL {
  */
 const PINS = ['enable_seqscan', 'enable_hashjoin', 'enable_mergejoin', 'enable_bitmapscan'];
 
-async function pinned<T>(tx: Tx, efSearch: number, run: () => Promise<T>): Promise<T> {
+async function pinned<T>(
+  tx: Tx,
+  efSearch: number,
+  /** Whether the scan goes on past its first `efSearch` entries until enough jobs passed. */
+  goesOn: boolean,
+  run: () => Promise<T>,
+): Promise<T> {
   const set = (name: string, value: string): SQL => sql`set_config(${name}, ${value}, true)`;
   await tx.execute(
     sql`SELECT ${sql.join(
       [
         ...PINS.map((p) => set(p, 'off')),
         set('hnsw.ef_search', String(efSearch)),
-        set('hnsw.iterative_scan', 'relaxed_order'),
+        set('hnsw.iterative_scan', goesOn ? 'relaxed_order' : 'off'),
         set('hnsw.max_scan_tuples', String(RECALL_MAX_SCAN)),
       ],
       sql`, `,
@@ -158,25 +196,97 @@ async function pinned<T>(tx: Tx, efSearch: number, run: () => Promise<T>): Promi
   return out;
 }
 
-interface Row extends Record<string, unknown> {
+export interface RecallRow extends Record<string, unknown> {
   job_id: string;
   distance: number;
 }
 
-/** The jobs of the person's areas when they are few enough to rank exactly; null when not. */
-async function localJobs(tx: Tx, areas: readonly RecallArea[]): Promise<string[] | null> {
-  const res = await tx.execute<{ job_id: string }>(sql`
-    SELECT DISTINCT l.job_id FROM job_locations l
-    JOIN jobs j ON j.id = l.job_id AND j.closed_at IS NULL
-    WHERE ${US_PLACE} AND ${inAreas(areas)}
-    LIMIT ${LOCAL_EXACT_MAX + 1}`);
-  return res.rows.length > LOCAL_EXACT_MAX ? null : res.rows.map((r) => r.job_id);
+export interface AreaExactOptions {
+  readonly model: string;
+  readonly limit: number;
+  /** The filters on `jobs j`, as the index search applies them. */
+  readonly where: SQL;
+  readonly max?: number | undefined;
+}
+
+/**
+ * The `limit` nearest jobs among those with a place in `areas` that pass `where`, ranked exactly
+ * on the half-precision vectors; null when the areas hold more than `max` located jobs, and the
+ * search was left out. Half precision orders the nearest 200 as full precision does (measured:
+ * 200 of 200).
+ *
+ * Call it before the plan is fixed: the areas are read through several indexes at once, and a
+ * large area is cheaper to join by reading the vectors' table once.
+ */
+export async function areaExact(
+  tx: Tx,
+  query: readonly number[],
+  areas: readonly RecallArea[],
+  options: AreaExactOptions,
+): Promise<RecallRow[] | null> {
+  const max = Math.trunc(options.max ?? LOCAL_EXACT_MAX);
+  if (max < 1) return null;
+  const q = sql`${toVectorLiteral(query)}::halfvec(${sql.raw(String(EMBEDDING_DIMS))})`;
+  const first = LOCAL_FIRST_FACTOR * options.limit;
+  // Each step is a CTE of its own so that the planner cannot reorder them: left to itself it at
+  // times sorts every vector in the table by distance and looks for the area's jobs among them
+  // (4 seconds, measured).
+  const area = sql`area AS MATERIALIZED (
+        SELECT DISTINCT l.job_id FROM job_locations l
+        WHERE ${US_PLACE} AND ${inAreas(areas)}
+        LIMIT ${max + 1})`;
+  const fits = sql`(SELECT count(*) FROM area) <= ${max}`;
+  type Out = { area: number; ranked: number; job_id: string | null; distance: number | null };
+  // The area's vectors ranked, then the other filters on the nearest `first` only.
+  const rankFirst = () =>
+    tx.execute<Out>(sql`
+      WITH ${area},
+      compared AS MATERIALIZED (
+        SELECT e.job_id, e.half <=> ${q} AS distance
+        FROM area a JOIN job_embeddings e ON e.job_id = a.job_id AND e.model = ${options.model}
+        WHERE ${fits}),
+      ranked AS MATERIALIZED (
+        SELECT job_id, distance FROM compared ORDER BY distance, job_id LIMIT ${first})
+      SELECT n.area, n.ranked, x.job_id, x.distance
+      FROM (SELECT (SELECT count(*) FROM area)::int AS area,
+                   (SELECT count(*) FROM ranked)::int AS ranked) n
+      LEFT JOIN LATERAL (
+        SELECT r.job_id, r.distance FROM ranked r JOIN jobs j ON j.id = r.job_id
+        WHERE ${options.where}
+        ORDER BY r.distance, r.job_id
+        LIMIT ${options.limit}) x ON true`);
+  // The other filters on every job of the area, then the vectors of what is left.
+  const filterFirst = () =>
+    tx.execute<Out>(sql`
+      WITH ${area},
+      allowed AS MATERIALIZED (
+        SELECT j.id FROM area a JOIN jobs j ON j.id = a.job_id
+        WHERE ${fits} AND ${options.where}),
+      compared AS MATERIALIZED (
+        SELECT e.job_id, e.half <=> ${q} AS distance
+        FROM allowed a JOIN job_embeddings e ON e.job_id = a.id AND e.model = ${options.model})
+      SELECT 0 AS area, 0 AS ranked, job_id, distance FROM compared
+      ORDER BY distance, job_id
+      LIMIT ${options.limit}`);
+  // Compiling these queries costs more than running them (measured: 90 to 240 ms against 50).
+  await tx.execute(sql`SELECT set_config('jit', 'off', true)`);
+  let res = await rankFirst();
+  const fitted = (res.rows[0]?.area ?? 0) <= max;
+  const found = res.rows.filter((r) => r.job_id !== null).length;
+  if (fitted && found < options.limit && (res.rows[0]?.ranked ?? 0) >= first) {
+    res = await filterFirst();
+  }
+  await tx.execute(sql`SELECT set_config('jit', 'on', true)`);
+  if (!fitted) return null;
+  return res.rows.flatMap((r) =>
+    r.job_id === null || r.distance === null ? [] : [{ job_id: r.job_id, distance: r.distance }],
+  );
 }
 
 /**
  * Up to `limit` jobs nearest to `query` among those the filter allows, nearest first. A person
- * limited to places with at most LOCAL_EXACT_MAX jobs also gets the nearest `limit` of those,
- * ranked exactly, so the list can be up to twice `limit` long.
+ * limited to places with at most LOCAL_EXACT_MAX located jobs also gets the nearest `limit` of
+ * those, ranked exactly, so the list can be up to twice `limit` long.
  */
 export async function recallJobs(
   tx: Tx,
@@ -185,35 +295,41 @@ export async function recallJobs(
 ): Promise<RecallHit[]> {
   const q = sql`${toVectorLiteral(query)}::vector`;
   const only = options.restrictTo;
-  const where = sql`${eligible(options.filter)} AND ${boardVisibleTo('j', options.userId)} ${
+  const rest = sql`AND ${boardVisibleTo('j', options.userId)} ${
     only === undefined ? sql`` : sql`AND j.id = ANY(${uuids(only)})`
   }`;
+  const where = sql`${eligible(options.filter)} ${rest}`;
   const ef = Math.min(1000, Math.max(options.efSearch ?? RECALL_EF_SEARCH, options.limit));
   const areas = options.filter?.areas;
-  // Before the plan is fixed: several areas are read through several index scans at once.
-  const local = some(areas) ? await localJobs(tx, areas) : null;
-  const rows = await pinned(tx, ef, async () => {
-    const near = await tx.execute<Row>(sql`
-      WITH near AS MATERIALIZED (
-        SELECT e.job_id, e.vector <=> ${q} AS distance
-        FROM job_embeddings e JOIN jobs j ON j.id = e.job_id
-        WHERE e.model = ${options.model} AND ${where}
-        ORDER BY e.vector <=> ${q}
-        LIMIT ${options.limit})
-      SELECT job_id, distance FROM near ORDER BY distance, job_id`);
-    if (local === null || local.length === 0) return near.rows;
-    // `+ 0` keeps the index out: every vector of the place is compared.
-    const exact = await tx.execute<Row>(sql`
-      SELECT e.job_id, e.vector <=> ${q} AS distance
-      FROM unnest(${uuids(local)}) AS p(id)
-      JOIN jobs j ON j.id = p.id
-      JOIN job_embeddings e ON e.job_id = j.id AND e.model = ${options.model}
-      WHERE ${where}
-      ORDER BY (e.vector <=> ${q}) + 0, e.job_id
-      LIMIT ${options.limit}`);
-    const seen = new Set(near.rows.map((r) => r.job_id));
-    return [...near.rows, ...exact.rows.filter((r) => !seen.has(r.job_id))];
-  });
+  const exact = some(areas)
+    ? await areaExact(tx, query, areas, {
+        model: options.model,
+        limit: options.limit,
+        where,
+        max: options.areaExactMax,
+      })
+    : null;
+  const nearest = (goesOn: boolean, allowed: SQL) =>
+    pinned(tx, ef, goesOn, () =>
+      tx.execute<RecallRow>(sql`
+        WITH near AS MATERIALIZED (
+          SELECT e.job_id, e.vector <=> ${q} AS distance
+          FROM job_embeddings e JOIN jobs j ON j.id = e.job_id
+          WHERE e.model = ${options.model} AND ${allowed}
+          ORDER BY e.vector <=> ${q}
+          LIMIT ${options.limit})
+        SELECT job_id, distance FROM near ORDER BY distance, job_id`),
+    );
+  let near;
+  if (exact === null) near = await nearest(true, where);
+  else {
+    // The areas are done: the index is searched for what lies outside them, if that is enough.
+    const outside = sql`${eligible(options.filter, true)} ${rest}`;
+    near = await nearest(false, outside);
+    if (near.rows.length >= OUTSIDE_DENSE_MIN) near = await nearest(true, outside);
+  }
+  const seen = new Set(near.rows.map((r) => r.job_id));
+  const rows = [...near.rows, ...(exact ?? []).filter((r) => !seen.has(r.job_id))];
   return rows
     .map((r) => ({ jobId: r.job_id, similarity: 1 - r.distance }))
     .sort((a, b) => b.similarity - a.similarity);
