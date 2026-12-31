@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '7b67a51e18d18319490b8502c7f14e0a79d28df95d25fd72c3b27255a5d7dec2';
+export const REGISTER_HASH = 'cae94ea889d07e5066d43f831acca3a34d6dedc03949667520336f24cf98c2b7';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -830,6 +830,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'about_work_hash',
+        cls: 'S2',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -929,6 +934,11 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'text_hash',
         cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'about_work_hash',
+        cls: 'S2',
         flags: '',
       },
       {
@@ -2968,6 +2978,21 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'rerank_key',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'rerank_tries',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'rerank_tried_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -4469,6 +4494,11 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'interviewers',
         cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'organizer_hash',
+        cls: 'S1',
         flags: '',
       },
       {

@@ -266,6 +266,7 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_read_shared(text,uuid,text)',
       'employer_record_audit(text,text,text,text)',
       'employer_reopen_job(uuid,timestamp with time zone,text)',
+      'employer_search_cards(bytea,jsonb,integer,text)',
       'employer_self_id_counts(uuid,text)',
       'employer_sign_in(text,text,text,text)',
     ]);

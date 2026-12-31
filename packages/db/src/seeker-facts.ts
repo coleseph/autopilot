@@ -10,7 +10,7 @@ import type {
   SeniorityKey,
   WorkMode,
 } from '@autopilot/core';
-import { SENIORITY_KEYS } from '@autopilot/core';
+import { cleanWords, SENIORITY_KEYS } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { widenCompanyIds } from './company-exclusions.js';
 import type { Tx } from './tx.js';
@@ -164,7 +164,10 @@ export async function loadSeekerFacts(
     relocationOk: p?.relocation_ok ?? null,
     excludedCompanyIds: await widenCompanyIds(tx, p?.excluded_company_ids ?? []),
     eligibility: eligibilityFrom(answers, p?.visa_sponsorship_needed ?? null),
-    skills: [...new Set(skillRows.rows.map((s) => s.name.trim()).filter((s) => s !== ''))].sort(),
+    // T-741 D11: a tool is free text from the person; only words the screen calls clean reach a query.
+    skills: [
+      ...new Set(cleanWords(skillRows.rows.map((s) => s.name.trim()).filter((s) => s !== ''))),
+    ].sort(),
     yearsExperience: yearsFromRoles(
       roles.rows.map((r) => ({ start: r.start_date, end: r.end_date, isCurrent: r.is_current })),
       now,

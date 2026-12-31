@@ -17,6 +17,7 @@ import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { onUnconfirmedBoard } from './board-visibility.js';
 import { idArray, waitsForVector } from './processing-stages.js';
+import { uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
 export const EMBEDDING_DIMS = 1024;
@@ -157,18 +158,30 @@ export interface FactToEmbed {
   readonly text: string;
   readonly tools: readonly string[];
   readonly textHash: string | null;
+  /** T-741 D11: the person confirmed this text is about their work after the screen was unsure. */
+  readonly aboutWorkHash: string | null;
 }
 
-/** The user's facts that have no vector (RLS limits this to the calling user). */
-export async function listFactsToEmbed(tx: Tx, limit: number): Promise<FactToEmbed[]> {
+/**
+ * The user's facts that have no vector (RLS limits this to the calling user). `skip` lists facts
+ * the caller already refused this run (the screen was unsure and no mark fits), so they do not
+ * fill the page again.
+ */
+export async function listFactsToEmbed(
+  tx: Tx,
+  limit: number,
+  skip: readonly string[] = [],
+): Promise<FactToEmbed[]> {
   const res = await tx.execute<{
     id: string;
     text: string;
     tools: string[] | null;
     text_hash: string | null;
+    about_work_hash: string | null;
   }>(sql`
-    SELECT id, text, tools, text_hash FROM experience_facts
+    SELECT id, text, tools, text_hash, about_work_hash FROM experience_facts
     WHERE embedding IS NULL AND never_use = false AND text IS NOT NULL AND btrim(text) <> ''
+      AND id <> ALL(${uuidArray(skip)})
     ORDER BY created_at, id
     LIMIT ${limit}`);
   return res.rows.map((r) => ({
@@ -176,6 +189,7 @@ export async function listFactsToEmbed(tx: Tx, limit: number): Promise<FactToEmb
     text: r.text,
     tools: r.tools ?? [],
     textHash: r.text_hash,
+    aboutWorkHash: r.about_work_hash,
   }));
 }
 
