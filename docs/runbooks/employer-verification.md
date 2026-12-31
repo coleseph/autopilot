@@ -33,12 +33,17 @@ The file check uses the T-301 safe fetcher, narrowed: https only; each hop resol
 
 **The file is a seed.** Before the first deploy, and every quarter, replace its `services` with the current list from <https://data.iana.org/rdap/dns.json> (keep the `https://` entries, one per top-level domain). The unit test checks that every host is https and named.
 
-## Not built yet (deploy wiring)
+## Where the checks run
 
-The tick is not scheduled anywhere yet. It needs a worker role of its own, because the verifier connects as `autopilot_verifier_login`, never as the general, privacy or gmail login:
+`apps/workers/src/employer-main.ts` is the employer worker, `employer.js` in the workers image. It is a process of its own, because the verifier connects as `autopilot_verifier_login` and that login may not open the job engine's tables. It has two loops:
 
-- a `verifier` worker role in `workflows/roles.ts` and the contracts' `SCHEDULED_JOBS` (a 15-minute job for `runVerifierTick`);
-- an ECS service and task role for it, with `autopilot_verifier_login` through IAM database authentication (docs/runbooks/db-iam.md) and egress to the RDAP hosts and to claimed domains;
-- the DNS resolver for TXT lookups shared with the fetcher (`dns.promises.Resolver`).
+- the company checks above, every 15 minutes
+- the checks between "published" and "listed" (T-968), every 15 seconds, as `autopilot_listing_login`, only with `EMPLOYER_LISTING=1`
+
+Leave `EMPLOYER_LISTING` unset until candidates can apply to a listed job in the app (T-969). Published jobs then wait in "checking", and nothing is lost.
+
+It needs `VERIFIER_DATABASE_URL` and `LISTING_DATABASE_URL`, both through IAM database authentication (docs/runbooks/db-iam.md), `WEB_ORIGIN` for its user agent, and for listing the Voyage key with `LLM_MODE=live`. It refuses `DATABASE_URL`, `DBOS_DATABASE_URL` and the Anthropic key. Outside prod it may contact the RDAP hosts and no claimed domain.
+
+**Not built yet:** the ECS service with its task role, and its egress to the RDAP hosts and to claimed domains.
 
 Part 3 added the router's verified-organisation check (`requiresVerifiedOrg`, 403 `org_unverified`, refused at registration when an organisation route does not state it). Part 3b adds the claim routes and the "Verify your company" page (criterion T-966 AC 5). The dispute definer is part 3b or 4, and the candidate notice on lapse is T-969 AC 7 (it needs the candidate-to-job link).

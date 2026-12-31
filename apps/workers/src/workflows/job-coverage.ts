@@ -60,12 +60,12 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
   runWorkerProcess: { reason: 'the process entry point', owner: 'T-701' },
   runVerifierTick: {
     reason:
-      'the employer verification tick connects as its own database login (autopilot_verifier_login), so it needs a verifier worker role and service before any schedule can run it (T-966 part 2b)',
+      'a loop of the employer worker (employer-main.ts): its database login may not open the job engine',
     owner: 'T-966',
   },
   runListingTick: {
     reason:
-      'the listing tick connects as its own database login (autopilot_listing_login), so it runs as a loop of the employer worker service, not of a role the scheduler knows; that service comes with the T-968 worker wiring',
+      'a loop of the employer worker (employer-main.ts): its database login may not open the job engine',
     owner: 'T-968',
   },
   runRoleBackfill: {

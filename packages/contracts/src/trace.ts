@@ -31,6 +31,10 @@ export const SYSTEM_TASKS = [
   'crawl_lane',
   /** T-821: one batch of posting details in a crawl lane (reads, then a fenced write). */
   'crawl_detail',
+  /** T-968: one round of the employer worker's listing loop. */
+  'employer_listing',
+  /** T-966: one round of the employer worker's company check loop. */
+  'employer_verification',
 ] as const;
 export type SystemTask = (typeof SYSTEM_TASKS)[number];
 

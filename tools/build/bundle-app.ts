@@ -43,7 +43,8 @@ export const APPS = {
     assets: [],
   },
   workers: {
-    entries: { main: 'apps/workers/src/main.ts' },
+    // `employer.js` is the employer worker (T-968 part 4c), run from the same image as its own service.
+    entries: { main: 'apps/workers/src/main.ts', employer: 'apps/workers/src/employer-main.ts' },
     assets: [
       { pkg: 'packages/intents', dir: 'interview-packs' },
       { pkg: 'packages/intents', dir: 'packs' },

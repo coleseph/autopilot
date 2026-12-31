@@ -107,6 +107,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 employer job roles', () => {
         'listing_name_in_use(uuid,text)',
         'listing_pass(uuid,integer,uuid,integer,text,text,text)',
         'listing_places(uuid)',
+        'listing_record_embedding(text,bigint,bigint,text,text,text)',
       ]);
       const members = await admin.query<{ member: string; grp: string }>(
         `SELECT m.rolname AS member, g.rolname AS grp FROM pg_auth_members a

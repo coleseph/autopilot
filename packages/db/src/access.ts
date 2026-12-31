@@ -24,6 +24,8 @@ import {
   type UserTxRole,
   employerSignIn,
   withEmployerTx,
+  withListingTx,
+  withVerifierTx,
   type EmployerScope,
   type EmployerSignInInput,
 } from './tx.js';
@@ -133,6 +135,32 @@ export function createEmployerDataAccess(options: PoolOptions): EmployerDataAcce
   return {
     withEmployerTx: (scope, fn) => withEmployerTx(db, scope, fn),
     signIn: (input) => employerSignIn(db, input),
+    close: () => pool.end(),
+    ping: async () => {
+      await pool.query('select 1');
+    },
+  };
+}
+
+/**
+ * One loop of the employer worker (T-966, T-968): a pool of its own, connected as the one login that can
+ * become the loop's role. There is no transaction here for any other role, employer or candidate.
+ */
+export interface EmployerWorkerDataAccess {
+  readonly withTx: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
+  ping(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export function createEmployerWorkerDataAccess(
+  role: 'listing' | 'verifier',
+  options: PoolOptions,
+): EmployerWorkerDataAccess {
+  const pool = createPool(options);
+  const db = createDatabase(pool);
+  const run = role === 'listing' ? withListingTx : withVerifierTx;
+  return {
+    withTx: (fn) => run(db, fn),
     close: () => pool.end(),
     ping: async () => {
       await pool.query('select 1');

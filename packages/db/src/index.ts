@@ -3,7 +3,9 @@ export * from './auth-repo.js';
 export {
   createDataAccess,
   createEmployerDataAccess,
+  createEmployerWorkerDataAccess,
   type EmployerDataAccess,
+  type EmployerWorkerDataAccess,
   type DataAccessOptions,
   createOpsDataAccess,
   type DataAccess,

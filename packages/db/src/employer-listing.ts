@@ -184,6 +184,22 @@ export async function listingHold(
   return r?.r === 'held' ? 'held' : 'stale';
 }
 
+/** One embedding call of the listing checks. Public job text only, so it belongs to no user. */
+export interface ListingEmbedding {
+  readonly model: string;
+  readonly tokens: number;
+  readonly costUsdMicros: number;
+  readonly outcome: string;
+  readonly transport: string;
+  readonly traceId: string;
+}
+
+/** The model ledger's row for it (migration 0143): the only thing this role can add to that table. */
+export async function listingRecordEmbedding(tx: Tx, row: ListingEmbedding): Promise<void> {
+  await tx.execute(sql`SELECT listing_record_embedding(${row.model}, ${row.tokens}, ${row.costUsdMicros},
+    ${row.outcome}, ${row.transport}, ${row.traceId})`);
+}
+
 /** D12: closes jobs whose closing date has passed. Returns how many. */
 export async function listingCloseDue(tx: Tx, limit: number, traceId: string): Promise<number> {
   const [r] = await employerRows<{ n: number }>(
