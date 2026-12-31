@@ -53,8 +53,16 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'principal',
     'route passes the principal’s user id',
   ),
-  'apps/api/src/auto-attempt/service.ts::createAutoAttemptService>buildBundle>key::KeyProvider.get':
-    R('verified', 'userId comes from claimBundle, which matched the token hash to the attempt row'),
+  'apps/api/src/auto-attempt/bundle.ts::buildBundle>key::KeyProvider.get': R(
+    'verified',
+    'userId comes from claimBundle, which matched the token hash to the attempt row',
+  ),
+  'apps/api/src/extension-send/service.ts::permit>key::KeyProvider.get': R(
+    'verified',
+    'PairedBrowser: browserOf(c) takes the user from the checked access token, never the request',
+  ),
+  'apps/api/src/extension-send/service.ts::redeem>key::KeyProvider.get': R('verified', 'as permit'),
+  'apps/api/src/extension-send/service.ts::result>key::KeyProvider.get': R('verified', 'as permit'),
   'apps/api/src/auto-attempt/service.ts::createAutoAttemptService>submitIntent>key::KeyProvider.get':
     R(
       'verified',

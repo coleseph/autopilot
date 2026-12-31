@@ -10,7 +10,13 @@ import {
   type FlagEvaluator,
 } from '@autopilot/config';
 import { CredentialCipher, type UserKeyring } from '@autopilot/crypto';
-import { anySwitchOn, readSystemCheck, sendRouteAllows, type Tx } from '@autopilot/db';
+import {
+  anySwitchOn,
+  readSystemCheck,
+  sendRouteAllows,
+  type SendAts,
+  type Tx,
+} from '@autopilot/db';
 import {
   createGmailApi,
   createGmailConnectService,
@@ -23,6 +29,8 @@ import { ashby, greenhouse, lever } from '@autopilot/ats-adapters';
 import { createAutoAttemptService } from './auto-attempt/service.js';
 import type { AttachedFile, AutoAttemptService } from './auto-attempt/types.js';
 import type { Database, UserTx } from './deps.js';
+import { createExtensionSendService } from './extension-send/service.js';
+import type { ExtensionSendService } from './extension-send/types.js';
 import type { KvStore } from '@autopilot/kv';
 import { createBillingService } from './billing/service.js';
 import type { BillingService } from './billing/types.js';
@@ -131,10 +139,11 @@ function attachedFileReader(
 }
 
 /**
- * T-409: the Auto runner's attempt API. A live target sends only where the T-959 switch for its
- * system and the runner route allows this user; the `auto_runner` flag now gates fixture targets only.
+ * T-409: the Auto runner's attempt API, and T-957: the paired browser's send steps. A live target
+ * sends only where the T-959 switch for its system and that channel's own route allows this user;
+ * the `auto_runner` flag gates fixture targets only.
  */
-export function buildAutoAttempt(
+export function buildAutoSends(
   ctx: Ctx,
   d: {
     db: Database;
@@ -145,17 +154,24 @@ export function buildAutoAttempt(
     flags: FlagEvaluator;
     autoKilled: (tx: UserTx) => Promise<boolean>;
   },
-): AutoAttemptService {
-  return createAutoAttemptService({
+): { readonly autoAttempt: AutoAttemptService; readonly extensionSend: ExtensionSendService } {
+  const shared = {
     db: d.db,
     keys: d.keyring,
     adapters: [greenhouse, lever, ashby],
     readFile: attachedFileReader(d.filesRepo, d.store, d.files, d.keyring),
-    autoAvailable: (userId) => d.flags.isEnabled('auto_runner', userId),
-    sendRouteAllows: (tx, ats) => sendRouteAllows(tx as Tx, ats, 'runner'),
+    autoAvailable: (userId: string) => d.flags.isEnabled('auto_runner', userId),
     autoKilled: d.autoKilled,
     allowFixtureHosts: isLocal(ctx.cfg.ENV),
-  });
+  };
+  const route =
+    (channel: 'runner' | 'extension') =>
+    (tx: UserTx, ats: SendAts): ReturnType<typeof sendRouteAllows> =>
+      sendRouteAllows(tx as Tx, ats, channel);
+  return {
+    autoAttempt: createAutoAttemptService({ ...shared, sendRouteAllows: route('runner') }),
+    extensionSend: createExtensionSendService({ ...shared, sendRouteAllows: route('extension') }),
+  };
 }
 
 /** The global `auto.kill` switch (T-510), read in the caller's transaction; a throw counts as on. */

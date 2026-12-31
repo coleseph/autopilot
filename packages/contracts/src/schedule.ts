@@ -261,6 +261,13 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: DAY_MS,
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-959',
+  },
+  /** T-957 (D6): settles browser sends nobody reported on for 15 minutes; never sends anything. */
+  'send.extension_sweep': {
+    role: 'general',
+    everyMs: MINUTE_MS,
+    timeoutMs: 50_000,
+    item: 'T-957',
   } /**
    * CO-20: copies audit_events and staff_audit_events (pseudonymised) to the Object Lock store.
    * Registered only where AUDIT_EXPORT_BUCKET is set. Single writer: the scheduler lease.

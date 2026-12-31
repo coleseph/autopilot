@@ -15,6 +15,12 @@ import {
   extensionFillSession,
   jobsSave,
 } from './extension';
+import {
+  extensionSendNext,
+  extensionSendPermit,
+  extensionSendRedeem,
+  extensionSendResult,
+} from './extension-send';
 import { autoAttemptBundle, autoAttemptResult, autoAttemptSubmitIntent } from './auto-attempt';
 import {
   applicationsReview,
@@ -186,6 +192,10 @@ export const routes = {
   'applications.file': applicationsFile,
   'applications.resumeArtifact': applicationsResumeArtifact,
   'extension.fill_session': extensionFillSession,
+  'extension_send.next': extensionSendNext,
+  'extension_send.permit': extensionSendPermit,
+  'extension_send.redeem': extensionSendRedeem,
+  'extension_send.result': extensionSendResult,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
   'applications.reviewEdit': applicationsReviewEdit,

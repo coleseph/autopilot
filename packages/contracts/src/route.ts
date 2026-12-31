@@ -27,6 +27,8 @@ export type RateClass =
   | 'company_pages'
   // T-961 D11: search and role reads, per user; fails open to the local share like other reads.
   | 'job_search'
+  // T-957: the paired browser's send steps, per user.
+  | 'extension_send'
   // T-965 D12: employer organisation creation (per user), invitations (per organisation) and
   // employer sign-in or invitation accept (per user or address).
   | 'employer_org'

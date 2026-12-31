@@ -28,6 +28,7 @@ import type { InterviewsService } from './interviews/types';
 import type { InsightsService } from './insights/types';
 import type { NeedsYouService } from './needs-you/types';
 import type { AutoAttemptService } from './auto-attempt/types';
+import type { ExtensionSendService } from './extension-send/types';
 import type { ExtensionService } from './extension/types';
 import type { QueueService } from './queue/types';
 import type { BillingService } from './billing/types';
@@ -150,6 +151,8 @@ export interface AppDeps {
   extension: ExtensionService;
   /** The Auto runner's one-time-token attempt API (T-409). */
   autoAttempt: AutoAttemptService;
+  /** The paired browser's own send steps (T-957). */
+  extensionSend: ExtensionSendService;
   /** Ranked queue and caps (T-311). */
   queue: QueueService;
   /** Plan and limits view (T-508). */

@@ -17,6 +17,7 @@ import {
   lockSendApproval,
   ownedProfileIds,
   readSendApproval,
+  revokeSendPermits,
   writeGrant,
   writeNarrow,
   writeWithdraw,
@@ -163,6 +164,8 @@ const withdraw: SendApprovalService['withdraw'] = async (tx, userId, client) => 
   if (existing === null || existing.status !== 'active') throw notFound();
   const at = new Date();
   if (!(await writeWithdraw(db(tx), userId, at))) throw notFound();
+  // T-957 D3: a browser's unused permit dies with the approval, under the same row lock.
+  await revokeSendPermits(db(tx), userId);
   await audit(tx, userId, 'send_approval.withdraw', client);
   // D9: the worker moves queued sends to review. Same transaction, so a withdrawal always has its step.
   await enqueueOutbox(db(tx), {

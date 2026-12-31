@@ -1013,6 +1013,347 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
       }
     },
+    "/v1/extension/send/next": {
+      "post": {
+        "operationId": "extension_send.next",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "attempt": {
+                          "type": "object",
+                          "properties": {
+                            "attemptId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "applicationId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "ats": { "type": "string", "enum": ["greenhouse", "lever", "ashby"] },
+                            "applyUrl": { "type": "string", "maxLength": 2000, "format": "uri" },
+                            "targetHost": { "type": "string", "maxLength": 253 },
+                            "traceId": { "type": "string", "maxLength": 64 },
+                            "plan": {
+                              "type": "object",
+                              "propertyNames": { "type": "string" },
+                              "additionalProperties": {}
+                            },
+                            "files": {
+                              "maxItems": 10,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "ref": { "type": "string", "maxLength": 80 },
+                                  "name": { "type": "string", "maxLength": 200 },
+                                  "mimeType": { "type": "string", "maxLength": 100 },
+                                  "contentBase64": { "type": "string" }
+                                },
+                                "required": ["ref", "name", "mimeType", "contentBase64"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "token": { "type": "string", "minLength": 100, "maxLength": 200 }
+                          },
+                          "required": [
+                            "attemptId",
+                            "applicationId",
+                            "ats",
+                            "applyUrl",
+                            "targetHost",
+                            "traceId",
+                            "plan",
+                            "files",
+                            "token"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["attempt"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "idle": { "type": "string", "enum": ["nothing_waiting", "busy", "stopped"] }
+                      },
+                      "required": ["idle"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/send/permit": {
+      "post": {
+        "operationId": "extension_send.permit",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": { "type": "string", "minLength": 100, "maxLength": 200 },
+                  "page": {
+                    "type": "object",
+                    "properties": {
+                      "url": { "type": "string", "maxLength": 2048 },
+                      "checkClass": {
+                        "type": "string",
+                        "enum": ["none", "passive", "interactive"]
+                      },
+                      "signedIn": { "type": "boolean" },
+                      "issueKinds": {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "invalid_field",
+                            "required_empty",
+                            "page_error",
+                            "no_submit_button"
+                          ]
+                        }
+                      }
+                    },
+                    "required": ["url", "checkClass", "signedIn", "issueKinds"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["token", "page"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "permit": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "env": { "type": "string", "maxLength": 20 }
+                      },
+                      "required": ["permit", "expiresAt", "env"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "refused": {
+                          "type": "string",
+                          "enum": [
+                            "not_ready",
+                            "kill_switch",
+                            "route_closed",
+                            "page_changed",
+                            "interactive_check",
+                            "passive_check_closed",
+                            "account_signed_in",
+                            "page_not_ready",
+                            "approval_not_covered",
+                            "lane_not_auto",
+                            "target_refused"
+                          ]
+                        }
+                      },
+                      "required": ["refused"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/send/redeem": {
+      "post": {
+        "operationId": "extension_send.redeem",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": { "type": "string", "minLength": 100, "maxLength": 200 },
+                  "permit": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                  "page": {
+                    "type": "object",
+                    "properties": {
+                      "url": { "type": "string", "maxLength": 2048 },
+                      "checkClass": {
+                        "type": "string",
+                        "enum": ["none", "passive", "interactive"]
+                      },
+                      "signedIn": { "type": "boolean" },
+                      "issueKinds": {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "invalid_field",
+                            "required_empty",
+                            "page_error",
+                            "no_submit_button"
+                          ]
+                        }
+                      }
+                    },
+                    "required": ["url", "checkClass", "signedIn", "issueKinds"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["token", "permit", "page"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": { "go": { "type": "boolean", "const": true } },
+                      "required": ["go"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "refused": {
+                          "type": "string",
+                          "enum": [
+                            "not_ready",
+                            "kill_switch",
+                            "route_closed",
+                            "page_changed",
+                            "interactive_check",
+                            "passive_check_closed",
+                            "account_signed_in",
+                            "page_not_ready",
+                            "approval_not_covered",
+                            "lane_not_auto",
+                            "target_refused"
+                          ]
+                        }
+                      },
+                      "required": ["refused"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/send/result": {
+      "post": {
+        "operationId": "extension_send.result",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": { "type": "string", "minLength": 100, "maxLength": 200 },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["submitted", "challenge", "not_clicked", "site_rejected", "unclear"]
+                  }
+                },
+                "required": ["token", "outcome"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
     "/v1/jobs/save": {
       "post": {
         "operationId": "jobs.save",

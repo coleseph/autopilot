@@ -238,11 +238,6 @@
     "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b adds the server rule and part 2 the per-build guard, and removes this entry",
     "until": "2027-01-07"
   },
-  "T-957 AC 4": {
-    "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b reads both switches again for every permit, and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-957 AC 6": {
     "kind": "later-part",
     "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 2 replaces the three guards, and removes this entry",

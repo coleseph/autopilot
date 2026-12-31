@@ -528,6 +528,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     opsSnapshot: { data },
     // T-959 part 2: the daily send route health measure; it can only close a route.
     routeHealth: { data, log: ctx.log },
+    // T-957: browser sends nobody reported on.
+    extensionSweep: { data, log: ctx.log },
     ...(auditExport ? { auditExport } : {}),
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };

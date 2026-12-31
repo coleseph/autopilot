@@ -40,7 +40,7 @@ import { createRevealBudget } from './answers/reveal-budget.js';
 import { createCopySheetService } from './copy-sheet/service.js';
 import {
   autoKillReader,
-  buildAutoAttempt,
+  buildAutoSends,
   buildBilling,
   buildGmail,
   buildPractice,
@@ -431,7 +431,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       files,
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
-    autoAttempt: buildAutoAttempt(ctx, {
+    ...buildAutoSends(ctx, {
       ...{ db, keyring, filesRepo, store, files, flags },
       autoKilled: switches.autoKilled,
     }),

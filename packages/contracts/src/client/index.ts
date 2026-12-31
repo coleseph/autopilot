@@ -180,6 +180,16 @@ export function createClient(opts: ClientOptions) {
       fill_session: (...a: ArgsTuple<R['extension.fill_session']>) =>
         callRoute(routes['extension.fill_session'], a[0], opts),
     },
+    extension_send: {
+      next: (...a: ArgsTuple<R['extension_send.next']>) =>
+        callRoute(routes['extension_send.next'], a[0], opts),
+      permit: (...a: ArgsTuple<R['extension_send.permit']>) =>
+        callRoute(routes['extension_send.permit'], a[0], opts),
+      redeem: (...a: ArgsTuple<R['extension_send.redeem']>) =>
+        callRoute(routes['extension_send.redeem'], a[0], opts),
+      result: (...a: ArgsTuple<R['extension_send.result']>) =>
+        callRoute(routes['extension_send.result'], a[0], opts),
+    },
     files: {
       complete: (...a: ArgsTuple<R['files.complete']>) =>
         callRoute(routes['files.complete'], a[0], opts),

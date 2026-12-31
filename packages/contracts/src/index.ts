@@ -20,6 +20,7 @@ export * from './routes/needs-you';
 export * from './routes/interviews';
 export * from './routes/auto-attempt';
 export * from './routes/extension';
+export * from './routes/extension-send';
 export * from './routes/postings';
 export * from './routes/job-search';
 export * from './routes/csp';

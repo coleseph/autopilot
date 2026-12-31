@@ -42,6 +42,7 @@ import {
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
+import { runExtensionSweep, type ExtensionSweepDeps } from '../send/extension-sweep.js';
 import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
@@ -251,6 +252,7 @@ export interface WorkerWiring {
   readonly opsSnapshot?: OpsSnapshotDeps;
   /** T-959 part 2: the daily send route health measure. */
   readonly routeHealth?: RouteHealthDeps;
+  readonly extensionSweep?: ExtensionSweepDeps;
   /** Copy of the audit trail to the Object Lock store (CO-20); present only with the bucket and key. */
   readonly auditExport?: AuditExportDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
@@ -600,6 +602,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'send.route_health': {
             run: async () => {
               await runRouteHealth(w.routeHealth as RouteHealthDeps);
+            },
+          },
+        }
+      : {}),
+    ...(w.extensionSweep
+      ? {
+          'send.extension_sweep': {
+            run: async () => {
+              await runExtensionSweep(w.extensionSweep as ExtensionSweepDeps);
             },
           },
         }

@@ -30,21 +30,18 @@ export interface AttachedFile {
   readonly mimeType: string;
 }
 
-export interface AutoAttemptOptions {
-  readonly db: { withUserTx<T>(userId: string, fn: (tx: UserTx) => Promise<T>): Promise<T> };
-  readonly keys: KeyProvider;
-  /** Adapters whose pages the runner may fill. */
+/** What the send rules read (`gate.ts`). */
+export interface SendGateOptions {
+  /** Adapters whose pages may be filled. */
   readonly adapters: readonly Pick<AtsAdapter, 'ats' | 'detect'>[];
-  /** Reads a resume the plan attaches. Returns null for any file the user does not own. */
-  readFile(userId: string, fileId: string): Promise<AttachedFile | null>;
   /**
    * `feature_flags.auto_runner`, for loopback fixture targets only (tests and local dev, which
    * `allowFixtureHosts` gates). A live target never reads it: see `sendRouteAllows`.
    */
   autoAvailable(userId: string): Promise<boolean>;
   /**
-   * T-959: whether the signed-in user of `tx` may send automatically on this hiring system by the
-   * runner route, read fresh from the database switch. Required; a throw counts as closed.
+   * T-959: whether the signed-in user of `tx` may send automatically on this hiring system by this
+   * channel's route, read fresh from the database switch. Required; a throw counts as closed.
    */
   sendRouteAllows(
     tx: UserTx,
@@ -57,5 +54,12 @@ export interface AutoAttemptOptions {
   autoKilled(tx: UserTx): Promise<boolean>;
   /** Fixture hosts (tests, staging) are accepted as targets only when this is set. */
   readonly allowFixtureHosts?: boolean;
+}
+
+export interface AutoAttemptOptions extends SendGateOptions {
+  readonly db: { withUserTx<T>(userId: string, fn: (tx: UserTx) => Promise<T>): Promise<T> };
+  readonly keys: KeyProvider;
+  /** Reads a resume the plan attaches. Returns null for any file the user does not own. */
+  readFile(userId: string, fileId: string): Promise<AttachedFile | null>;
   readonly now?: () => Date;
 }
