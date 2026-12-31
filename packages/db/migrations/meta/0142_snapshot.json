@@ -1,5 +1,5 @@
 {
-  "id": "963045ec-e507-48a4-bcdb-f05541885727",
+  "id": "7f1f0c36-64c3-4fe2-8db4-a7a21afc24de",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -20076,6 +20076,39 @@
           "primaryKey": false,
           "notNull": false
         },
+        "closed_hold_codes": {
+          "name": "closed_hold_codes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "check_tried_at": {
+          "name": "check_tried_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hold_findings": {
+          "name": "hold_findings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "cleared_codes": {
+          "name": "cleared_codes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "cleared_revision": {
+          "name": "cleared_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -20098,6 +20131,22 @@
         }
       },
       "indexes": {
+        "employer_jobs_closing_idx": {
+          "name": "employer_jobs_closing_idx",
+          "columns": [
+            {
+              "expression": "closing_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"employer_jobs\".\"closing_at\" IS NOT NULL AND \"employer_jobs\".\"status\" IN ('checking', 'listed')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "employer_jobs_org_idx": {
           "name": "employer_jobs_org_idx",
           "columns": [

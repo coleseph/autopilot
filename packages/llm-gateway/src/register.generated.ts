@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e8b6d8418d80945f9d2375037eb8c07fd61a4ad3b5ffc2b79bee019cf0d56e44';
+export const REGISTER_HASH = 'b732a683869328d06b11917a317d2dae1a43941152290438db47b5bf50b13e2c';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -424,14 +424,19 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_invitations.role': { cls: 'S1', flags: '' },
   'employer_invitations.token_hash': { cls: 'S2', flags: '' },
   'employer_invitations.updated_at': { cls: 'S1', flags: '' },
+  'employer_jobs.check_tried_at': { cls: 'S0', flags: '' },
   'employer_jobs.checked_at': { cls: 'S0', flags: '' },
   'employer_jobs.checked_register_version': { cls: 'S0', flags: '' },
+  'employer_jobs.cleared_codes': { cls: 'S1', flags: '' },
+  'employer_jobs.cleared_revision': { cls: 'S0', flags: '' },
   'employer_jobs.closed_at': { cls: 'S0', flags: '' },
+  'employer_jobs.closed_hold_codes': { cls: 'S1', flags: '' },
   'employer_jobs.closing_at': { cls: 'S0', flags: '' },
   'employer_jobs.created_at': { cls: 'S1', flags: '' },
   'employer_jobs.created_by': { cls: 'S1', flags: '' },
   'employer_jobs.description': { cls: 'S1', flags: 'U' },
   'employer_jobs.hold_codes': { cls: 'S1', flags: '' },
+  'employer_jobs.hold_findings': { cls: 'S1', flags: '' },
   'employer_jobs.id': { cls: 'S1', flags: '' },
   'employer_jobs.job_id': { cls: 'S0', flags: '' },
   'employer_jobs.live_form_version_id': { cls: 'S1', flags: '' },
