@@ -71,7 +71,7 @@ export async function getJson(
   what: string,
   cond: ListValidators,
   signal?: AbortSignal,
-  maxBytes?: number,
+  large?: { readonly maxBytes: number; readonly onLarge: () => void },
 ): Promise<
   | { notModified: true }
   | { notModified: false; json: unknown; etag?: string; lastModified?: string }
@@ -81,7 +81,7 @@ export async function getJson(
     {
       url,
       accept: 'application/json',
-      ...(maxBytes === undefined ? {} : { maxBytes }),
+      ...large,
       ...(cond.etag === null ? {} : { etag: cond.etag }),
       ...(ifModifiedSince === undefined ? {} : { lastModified: ifModifiedSince }),
     },

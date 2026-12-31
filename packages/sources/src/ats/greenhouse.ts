@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { LIST_MAX_BYTES } from '../core/fetcher.js';
+import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
   DiscoveryClient,
@@ -241,27 +242,29 @@ export const greenhouseConnector: SourceConnector = {
   },
 
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
-    const slug = assertSlug(board.slug);
-    const res = await getJson(
-      client,
-      `${HOST}/v1/boards/${slug}/jobs?content=true`,
-      'greenhouse list',
-      board,
-      signal,
-      LIST_MAX_BYTES,
-    );
-    if (res.notModified) return { notModified: true, postings: [] };
-    const { read, rejected } = readEntries(ListBody.parse(res.json).jobs, ListJob, 'id');
-    return {
-      notModified: false,
-      ...rejectedPart(rejected),
-      postings: read.map((job) => ({
-        externalId: job.id,
-        url: job.absolute_url,
-        payload: { slug, job } satisfies Payload,
-      })),
-      ...validators(res),
-    };
+    return readLargeList(client, signal, async (onLarge) => {
+      const slug = assertSlug(board.slug);
+      const res = await getJson(
+        client,
+        `${HOST}/v1/boards/${slug}/jobs?content=true`,
+        'greenhouse list',
+        board,
+        signal,
+        { maxBytes: LIST_MAX_BYTES, onLarge },
+      );
+      if (res.notModified) return { notModified: true, postings: [] };
+      const { read, rejected } = readEntries(ListBody.parse(res.json).jobs, ListJob, 'id');
+      return {
+        notModified: false,
+        ...rejectedPart(rejected),
+        postings: read.map((job) => ({
+          externalId: job.id,
+          url: job.absolute_url,
+          payload: { slug, job } satisfies Payload,
+        })),
+        ...validators(res),
+      };
+    });
   },
 
   async fetchDetail(posting, client, signal) {

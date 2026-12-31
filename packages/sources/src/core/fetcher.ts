@@ -45,7 +45,7 @@ export const DEFAULT_LIMITS: FetchLimits = {
  * answer in which a hiring system lists every posting of a large employer with its text. What
  * arrives on the wire keeps its own, smaller limit.
  */
-export const LIST_MAX_BYTES = 64 * 1024 * 1024;
+export const LIST_MAX_BYTES = 32 * 1024 * 1024;
 
 export interface FetchRequest {
   readonly url: string;
@@ -54,6 +54,11 @@ export interface FetchRequest {
    * connector's list read sets it; every other request keeps the fetcher's limit.
    */
   readonly maxBytes?: number | undefined;
+  /**
+   * Called once, when the decoded body first passes the fetcher's own limit under a larger
+   * `maxBytes`. If it throws, the read ends there with that error (core/large-lists.ts).
+   */
+  readonly onLarge?: (() => void) | undefined;
   readonly etag?: string;
   readonly lastModified?: string;
   readonly accept?: string;
@@ -131,15 +136,25 @@ async function readCapped(
   encoding: string | undefined,
   limits: FetchLimits,
   signal: AbortSignal,
+  large?: { readonly over: number; readonly on: () => void },
 ): Promise<Buffer> {
   const decoder = decoderFor(encoding);
   const chunks: Buffer[] = [];
   let size = 0;
   // pipeline() may surface the teardown AbortError instead of the sink's error; keep ours.
-  let refused: FetchPolicyError | undefined;
+  let refused: Error | undefined;
   const sink = async (source: AsyncIterable<Buffer>): Promise<void> => {
     for await (const chunk of source) {
+      const before = size;
       size += chunk.length;
+      if (large !== undefined && before <= large.over && size > large.over) {
+        try {
+          large.on();
+        } catch (err) {
+          refused = err instanceof Error ? err : new Error('large read refused');
+          throw refused;
+        }
+      }
       if (size > limits.maxBytes) {
         refused = new FetchPolicyError(
           'response_too_large',
@@ -173,6 +188,7 @@ interface HopContext {
   readonly limits: FetchLimits;
   readonly resolve: Resolver;
   readonly signal: AbortSignal;
+  readonly large?: { readonly over: number; readonly on: () => void } | undefined;
 }
 
 /** One request to a checked URL; redirects are reported, not followed. */
@@ -213,8 +229,26 @@ async function fetchHop(
     res.body.destroy();
     return { kind: 'done', status: 304, headers: res.headers, body: Buffer.alloc(0) };
   }
-  const body = await readCapped(res.body, res.headers['content-encoding'], ctx.limits, ctx.signal);
+  const body = await readCapped(
+    res.body,
+    res.headers['content-encoding'],
+    ctx.limits,
+    ctx.signal,
+    ctx.large,
+  );
   return { kind: 'done', status: res.status, headers: res.headers, body };
+}
+
+/** The decoded limit of one request, and the hook for a read that passes the ordinary one. */
+function sizesFor(limits: FetchLimits, req: FetchRequest): Pick<HopContext, 'limits' | 'large'> {
+  const maxBytes =
+    req.maxBytes === undefined
+      ? limits.maxBytes
+      : Math.max(limits.maxBytes, Math.min(req.maxBytes, LIST_MAX_BYTES));
+  return {
+    limits: { ...limits, maxBytes },
+    large: req.onLarge === undefined ? undefined : { over: limits.maxBytes, on: req.onLarge },
+  };
 }
 
 export function createSafeFetcher(options: SafeFetcherOptions): Fetcher {
@@ -227,11 +261,7 @@ export function createSafeFetcher(options: SafeFetcherOptions): Fetcher {
   return async (req, outer) => {
     const deadline = AbortSignal.timeout(limits.timeoutMs);
     const signal = outer ? AbortSignal.any([outer, deadline]) : deadline;
-    const maxBytes =
-      req.maxBytes === undefined
-        ? limits.maxBytes
-        : Math.max(limits.maxBytes, Math.min(req.maxBytes, LIST_MAX_BYTES));
-    const ctx: HopContext = { options, limits: { ...limits, maxBytes }, resolve, signal };
+    const ctx: HopContext = { options, resolve, signal, ...sizesFor(limits, req) };
     const redirects: string[] = [];
     const checked = (input: string | URL): URL => {
       const u = assertFetchableUrl(input);

@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import { LIST_MAX_BYTES } from '../core/fetcher.js';
+import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
   DiscoveryClient,
@@ -100,24 +101,26 @@ export const ashbyConnector: SourceConnector = {
   },
 
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
-    const res = await getJson(
-      client,
-      `https://api.ashbyhq.com/posting-api/job-board/${assertSlug(board.slug)}?includeCompensation=true`,
-      'ashby list',
-      board,
-      signal,
-      LIST_MAX_BYTES,
-    );
-    if (res.notModified) return { notModified: true, postings: [] };
-    const { read, rejected } = readEntries(Body.parse(res.json).jobs, Job, 'id');
-    return {
-      notModified: false,
-      ...rejectedPart(rejected),
-      postings: read
-        .filter((j) => j.isListed !== false)
-        .map((j) => ({ externalId: j.id, url: j.jobUrl, payload: j })),
-      ...validators(res),
-    };
+    return readLargeList(client, signal, async (onLarge) => {
+      const res = await getJson(
+        client,
+        `https://api.ashbyhq.com/posting-api/job-board/${assertSlug(board.slug)}?includeCompensation=true`,
+        'ashby list',
+        board,
+        signal,
+        { maxBytes: LIST_MAX_BYTES, onLarge },
+      );
+      if (res.notModified) return { notModified: true, postings: [] };
+      const { read, rejected } = readEntries(Body.parse(res.json).jobs, Job, 'id');
+      return {
+        notModified: false,
+        ...rejectedPart(rejected),
+        postings: read
+          .filter((j) => j.isListed !== false)
+          .map((j) => ({ externalId: j.id, url: j.jobUrl, payload: j })),
+        ...validators(res),
+      };
+    });
   },
 
   normalize(posting): NormalizedJob {
