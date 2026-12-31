@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **57** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **63** items
-- Pure Sonnet 5.5: **127** items
-- Sonnet work that gets an Opus 5.5 review before merge: **123** items
-- Sonnet writes the code for **190 of 247** items; Opus designs or owns **120**.
+- Pure Opus 5.5: **58** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **64** items
+- Pure Sonnet 5.5: **128** items
+- Sonnet work that gets an Opus 5.5 review before merge: **125** items
+- Sonnet writes the code for **192 of 250** items; Opus designs or owns **122**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 147 Opus 5.5 sessions, 239 Sonnet 5.5 sessions, and 123 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 149 Opus 5.5 sessions, 242 Sonnet 5.5 sessions, and 125 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -263,6 +263,9 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-831 | Matching finds the right jobs among 500,000 | Opus 5.5 | M | HIGH | Index and query design that needs measuring, not guessing. |
 | T-886 | Matching finds as many jobs in one big city as anywhere | Opus 5.5 | M | HIGH | Index design on the largest table, decided by measurement. |
 | T-889 | The extension fills forms with an invisible bot check, and the person presses Submit | Opus 5.5 | S | HIGH | A small change at a hard safety line, so Opus builds it and a reviewer checks the line. |
+| T-983 | Check a recruiter's email and turn it into a job card | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | MEDIUM | Reads private email and judges senders, so Opus designs it; Sonnet builds. |
+| T-984 | Tell people when a company that rejected them opens a better fit | Sonnet 5.5 (Opus review) | M | MEDIUM | Known data and matching; Opus reviews the rules on exclusions and waiting time. |
+| T-1010 | The automatic daily limit counts what people send themselves too | Opus 5.5 | S | HIGH | Small, but in the send gate and under its lock, so the lane that owns the gate builds it. |
 | T-832 | A crawl rehearsal at full size, every night | Opus 5.5 | L | CRITICAL | The exit gate of the crawler lane; needs judgement about realistic load. |
 | T-833 | Repair the nightly load and flake runs | Sonnet 5.5 | S | CRITICAL | Small, but it restores the only measurement of the API at size. |
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | HIGH | Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume. |
