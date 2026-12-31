@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-160 tables, 1730 columns: 5 S3, 96 S2, 938 S1, 691 S0.
+160 tables, 1733 columns: 5 S3, 96 S2, 939 S1, 693 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1885,7 +1885,8 @@ Settled model spend per user per UTC day and per route per UTC day (T-712). Writ
 | `user_id` | S1 |  | set for a user's daily total; NULL for a route's total |
 | `route` | S0 |  | set for a route's daily total; NULL for a user's total |
 | `day` | S0 |  |  |
-| `spent_micros` | S1 |  |  |
+| `spent_micros` | S1 |  | a user's people share (drafts someone waits for); a route's or pot's total |
+| `background_micros` | S1 |  | a user's background share (T-980): match scoring, email reading |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -1906,6 +1907,8 @@ Worst-case spend held for one in-flight model call (T-712). Written only through
 | `state` | S0 |  | open \| settled \| released |
 | `expires_at` | S0 |  | an open reservation stops counting after 15 minutes; a batch hold after up to 26 hours |
 | `batch` | S0 |  | true for a batch hold (T-713 part 3): shared, at most 2 open per route |
+| `share` | S0 |  | people \| background (T-980): whose share of the user's day the hold counts against |
+| `pot` | S0 |  | people \| background \| NULL (T-980): the pot it counts against; NULL for an older process's hold |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
