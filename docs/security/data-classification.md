@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-151 tables, 1636 columns: 5 S3, 92 S2, 872 S1, 667 S0.
+151 tables, 1637 columns: 5 S3, 92 S2, 873 S1, 667 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1487,6 +1487,7 @@ Invitation content follows the email data's retention (T-847 AC 5).
 | `meeting_url` | S2 | U | https link on a known video host; opened by the person, never fetched by us |
 | `format` | S1 |  |  |
 | `interviewers` | S2 |  | names only, at most five, never addresses |
+| `organizer_hash` | S1 |  | salt and HMAC-SHA256 of the ORGANIZER address; the address is never stored; a later invitation may move or cancel only if it matches |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
