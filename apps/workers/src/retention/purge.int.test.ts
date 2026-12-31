@@ -74,6 +74,28 @@ describe.skipIf(DATABASE_URL === undefined)('retention purge (T-210)', () => {
     expect(left).not.toContain(old);
   });
 
+  it('T-847 AC 5: an invitation row goes after 18 months, like the email it came from; the item stays', async () => {
+    const item = idOf(
+      await tdb.pool.query(
+        "INSERT INTO interview_items (user_id, status) VALUES ($1, 'scheduled') RETURNING id",
+        [userId],
+      ),
+    );
+    const ins = (uid: string, age: string) =>
+      tdb.pool.query(
+        `INSERT INTO interview_invitations (user_id, interview_item_id, ical_uid, created_at) VALUES ($1,$2,$3, now() - interval '${age}') RETURNING id`,
+        [userId, item, uid],
+      );
+    const old = idOf(await ins('old@cal.example', '19 months'));
+    const fresh = idOf(await ins('fresh@cal.example', '17 months'));
+    const summary = await runRetentionPurge(data);
+    expect(summary.purged.find((p) => p.table === 'interview_invitations')?.deleted).toBe(1);
+    const left = await ids('interview_invitations');
+    expect(left).toContain(fresh);
+    expect(left).not.toContain(old);
+    expect(await ids('interview_items')).toContain(item);
+  });
+
   it('honours the status filter (outbox: delivered rows after 7 days only)', async () => {
     const ins = (status: string, age: string) =>
       tdb.pool.query(

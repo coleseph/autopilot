@@ -572,6 +572,102 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
     });
   });
 
+  describe('interview invitations (T-847)', () => {
+    const box = 'dana@gmail.test';
+    const ics = (method: string, sequence: number, start: string): string =>
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        `METHOD:${method}`,
+        'BEGIN:VEVENT',
+        'UID:t847-evt@cal.example',
+        `SEQUENCE:${String(sequence)}`,
+        `DTSTART;TZID=America/Los_Angeles:${start}`,
+        'DTEND;TZID=America/Los_Angeles:20261230T094500',
+        'LOCATION:https://meet.google.com/abc-defg-hij',
+        'ORGANIZER;CN=Dana Recruiter:mailto:dana.r@hooli.example',
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ].join('\r\n');
+    const rows = async () =>
+      (
+        await tdb.pool.query<{
+          scheduled_at: Date | null;
+          cancelled_at: Date | null;
+          meeting_url: string | null;
+          interviewers: string[] | null;
+          time_zone: string | null;
+        }>(
+          `SELECT i.scheduled_at, i.cancelled_at, v.meeting_url, v.interviewers, v.time_zone
+             FROM interview_items i JOIN interview_invitations v ON v.interview_item_id = i.id
+            WHERE i.user_id = $1`,
+          [dana],
+        )
+      ).rows;
+    const itemCount = async () =>
+      Number(
+        (
+          await tdb.pool.query<{ count: string }>(
+            'SELECT count(*) FROM interview_items WHERE user_id = $1',
+            [dana],
+          )
+        ).rows[0]?.count,
+      );
+
+    it('AC 3: an invitation, its reschedule and its cancellation are one item', async () => {
+      google.deliver(box, { ...MAIL.interview, calendar: ics('REQUEST', 0, '20261230T090000') });
+      await push(box);
+      await drain();
+      const first = await rows();
+      expect(first).toHaveLength(1);
+      expect(first[0]).toMatchObject({
+        meeting_url: 'https://meet.google.com/abc-defg-hij',
+        interviewers: ['Dana Recruiter'],
+        time_zone: 'America/Los_Angeles',
+      });
+      expect(first[0]?.scheduled_at).toEqual(new Date('2026-12-30T17:00:00Z'));
+      const items = await itemCount();
+
+      // The organizer moves it: a new email with the same UID, no interview words needed.
+      google.deliver(box, {
+        from: MAIL.interview.from,
+        subject: 'Updated invitation: Product Designer',
+        text: 'This event has been updated.',
+        calendar: ics('REQUEST', 1, '20261231T110000'),
+      });
+      await push(box);
+      await drain();
+      expect(await itemCount()).toBe(items);
+      expect((await rows())[0]?.scheduled_at).toEqual(new Date('2026-12-31T19:00:00Z'));
+
+      google.deliver(box, {
+        from: MAIL.interview.from,
+        subject: 'Canceled: Product Designer',
+        text: 'This event has been canceled.',
+        calendar: ics('CANCEL', 2, '20261231T110000'),
+      });
+      await push(box);
+      await drain();
+      expect(await itemCount()).toBe(items);
+      expect((await rows())[0]?.cancelled_at).not.toBeNull();
+    });
+
+    it('a link from an unauthenticated sender is not kept', async () => {
+      google.deliver(box, {
+        ...MAIL.interview,
+        auth: 'none',
+        calendar: ics('REQUEST', 0, '20261230T090000').replace('t847-evt', 't847-evt-b'),
+      });
+      await push(box);
+      await drain();
+      const bad = await tdb.pool.query<{ meeting_url: string | null }>(
+        "SELECT meeting_url FROM interview_invitations WHERE ical_uid = 't847-evt-b@cal.example'",
+      );
+      // Unauthenticated mail makes no item (the classifier will not call it an interview), so no row.
+      expect(bad.rows.every((r) => r.meeting_url === null)).toBe(true);
+    });
+  });
+
   describe('no message content in any sink (AC 2, S2, TM-INB-02)', () => {
     it('Sentry: an error from a failing sync carries no content', async () => {
       const failing = createGmailWorker({

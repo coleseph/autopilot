@@ -6,6 +6,8 @@ import { AppError, type InterviewItem } from '@autopilot/contracts';
 import {
   dismissInterviewItem,
   interviewItemOwned,
+  linkInterviewItem,
+  userTimeZone,
   listInterviewItems,
   markInterviewScheduled,
   markInterviewThankYouSent,
@@ -13,6 +15,7 @@ import {
   type StoryEdit,
   type Tx,
 } from '@autopilot/db';
+import { currentOrigin } from '@autopilot/observability';
 import type { UserTx } from '../deps';
 import { editOwnStory, hideOwnStory, readPrepPack, regeneratePrepPack } from './prep';
 import type { InterviewResult, InterviewsService, StoryEditBody } from './types';
@@ -32,28 +35,36 @@ function done(itemId: string, ok: boolean, status: InterviewResult['status']): I
   return { itemId, status };
 }
 
+type ItemRow = Awaited<ReturnType<typeof listInterviewItems>>[number];
+
+function itemView(r: ItemRow, timeZone: string | null): InterviewItem {
+  return {
+    id: r.id,
+    applicationId: r.applicationId,
+    schedulingUrl: r.schedulingUrl,
+    provider: r.provider,
+    senderVerified: r.senderVerified,
+    replyBy: r.replyBy?.toISOString() ?? null,
+    scheduledAt: r.scheduledAt?.toISOString() ?? null,
+    thankYouSentAt: r.thankYouSentAt?.toISOString() ?? null,
+    status: r.status,
+    createdAt: r.createdAt.toISOString(),
+    timeZone,
+  };
+}
+
 export function createInterviewsService(opts: { now?: () => Date } = {}): InterviewsService {
   const now = opts.now ?? (() => new Date());
   return {
     owns: (tx, userId, itemId) => interviewItemOwned(db(tx), userId, itemId),
 
     async list(tx, userId, page): Promise<InterviewItem[]> {
+      const timeZone = await userTimeZone(db(tx), userId);
       const rows = await listInterviewItems(db(tx), userId, {
         limit: page.limit + 1,
         offset: page.offset,
       });
-      return rows.map((r) => ({
-        id: r.id,
-        applicationId: r.applicationId,
-        schedulingUrl: r.schedulingUrl,
-        provider: r.provider,
-        senderVerified: r.senderVerified,
-        replyBy: r.replyBy?.toISOString() ?? null,
-        scheduledAt: r.scheduledAt?.toISOString() ?? null,
-        thankYouSentAt: r.thankYouSentAt?.toISOString() ?? null,
-        status: r.status,
-        createdAt: r.createdAt.toISOString(),
-      }));
+      return rows.map((r) => itemView(r, timeZone));
     },
 
     async schedule(tx, userId, itemId, scheduledAt) {
@@ -62,6 +73,23 @@ export function createInterviewsService(opts: { now?: () => Date } = {}): Interv
         await markInterviewScheduled(db(tx), userId, itemId, scheduledAt),
         'scheduled',
       );
+    },
+
+    async link(tx, userId, itemId, applicationId) {
+      const outcome = await linkInterviewItem(
+        db(tx),
+        userId,
+        itemId,
+        applicationId,
+        currentOrigin(),
+      );
+      if (outcome === 'not_found') throw new AppError('not_found', 'Not found');
+      if (outcome === 'closed')
+        throw new AppError('conflict', 'This interview cannot be changed that way right now');
+      const status = (await listInterviewItems(db(tx), userId)).find(
+        (r) => r.id === itemId,
+      )?.status;
+      return { itemId, status: status ?? 'to_schedule' };
     },
 
     async thankYou(tx, userId, itemId) {

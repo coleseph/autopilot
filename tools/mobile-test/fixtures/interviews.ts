@@ -15,6 +15,7 @@ function queue(seed: number): InterviewItem[] {
     replyBy: null,
     thankYouSentAt: null,
     createdAt: s.iso(600),
+    timeZone: null,
   } as const;
   return [
     {
