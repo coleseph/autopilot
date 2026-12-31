@@ -15,7 +15,7 @@
  * inside the step (TM-DB-06).
  */
 import type { NoteKey } from '@autopilot/crypto';
-import { nextQuestion, validateNote, type ProposedNote } from '@autopilot/core';
+import { nextQuestion, validateNote } from '@autopilot/core';
 import {
   decryptField,
   encryptField,
@@ -104,7 +104,7 @@ const sys = (
 
 function decryptWords(key: NoteKey, input: NoteReadInput, enc: Uint8Array): string {
   try {
-    return decryptField<string>(key, noteTextRef(input.userId, input.noteId), enc as never);
+    return decryptField<string>(key, noteTextRef(input.userId, input.noteId), enc);
   } finally {
     key.destroy();
   }
@@ -136,7 +136,7 @@ async function readOnce(deps: NoteReadDeps, input: NoteReadInput): Promise<NoteR
         isLlmError(err) && err.code === 'over_budget' ? 'over_budget' : 'read_failed',
       );
     });
-  const valid = validateNote(out.output as ProposedNote, words);
+  const valid = validateNote(out.output, words);
   if (valid.facts.length === 0 && input.round === 2) throw new ReadFailure('nothing_found');
   const ask = nextQuestion(valid, input.round);
   // The reading is written under the same key the words are under: open it again for the write.

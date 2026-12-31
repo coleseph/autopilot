@@ -91,6 +91,20 @@ function checkedWhen(
   return checkedDate({ year: d.year, month: d.month }, words.slice(span[0], span[1]));
 }
 
+/** Stricter than a resume line: a short story has no room for a word the person did not write, and
+ * one changed word ("won" for "came close to winning") is the whole difference. */
+function faithful(f: ProposedNote['facts'][number]): boolean {
+  const { numbersOk, wordsOk: nearlyOk } = checkFaithfulness(
+    f.text,
+    f.quote,
+    f.metric?.value ?? null,
+  );
+  const own = new Set(contentWords(f.quote));
+  const wordsOk = nearlyOk && contentWords(f.text).every((w) => own.has(w));
+  const placeholder = /\[(?:URL_\d+|EMAIL|PHONE|ADDRESS|NAME|REDACTED)\]/u.test(f.text);
+  return numbersOk && wordsOk && !placeholder;
+}
+
 function checkedFact(
   f: ProposedNote['facts'][number],
   words: string,
@@ -99,17 +113,7 @@ function checkedFact(
   const span = locateQuote(words, f.quote, 0, view);
   if (span === null) return null;
   const tools = f.tools.filter((t) => toolInQuotes(t, [f.quote]));
-  const { numbersOk, wordsOk: nearlyOk } = checkFaithfulness(
-    f.text,
-    f.quote,
-    f.metric?.value ?? null,
-  );
-  // Stricter than a resume line: a short story has no room for a word the person did not write, and
-  // one changed word ("won" for "came close to winning") is the whole difference.
-  const own = new Set(contentWords(f.quote));
-  const wordsOk = nearlyOk && contentWords(f.text).every((w) => own.has(w));
-  const placeholder = /\[(?:URL_\d+|EMAIL|PHONE|ADDRESS|NAME|REDACTED)\]/u.test(f.text);
-  if (numbersOk && wordsOk && !placeholder && f.text.trim().length <= MAX_NOTE_LINE_CHARS)
+  if (faithful(f) && f.text.trim().length <= MAX_NOTE_LINE_CHARS)
     return { text: f.text.trim(), about: f.about, metric: f.metric, tools, rewritten: false };
   const metric =
     f.metric && checkFaithfulness('', f.quote, f.metric.value).numbersOk ? f.metric : null;

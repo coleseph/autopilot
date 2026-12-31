@@ -83,7 +83,10 @@ describe('readExperienceNote datasets', () => {
       const gap = c.gap as GapKind;
       const clean = validateNote(c.ideal, c.words);
       const v = validateNote(fill(c.ideal, gap), c.words);
-      const plain = (n: typeof v) => ({ ...n, facts: n.facts.map(({ rewritten: _r, text, ...f }) => ({ ...f, text: text.toLowerCase() })) });
+      const plain = (n: typeof v) => ({
+        ...n,
+        facts: n.facts.map((f) => ({ ...f, rewritten: undefined, text: f.text.toLowerCase() })),
+      });
       expect(plain(v)).toEqual(plain(clean));
       // The gap really is empty in the clean reading.
       if (gap === 'date') expect([v.start, v.end]).toEqual([null, null]);

@@ -117,7 +117,7 @@ describe('T-741 AC 3 (D5): a value without its quote in the words is dropped', (
   });
 
   it('cuts a long line at a sentence end so the provenance validator accepts it', () => {
-    const long = `${'A short sentence here. '.repeat(30)}`;
+    const long = 'A short sentence here. '.repeat(30);
     const cut = cutLine(long);
     expect(cut.length).toBeLessThanOrEqual(400);
     expect(cut.endsWith('.')).toBe(true);
