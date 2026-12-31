@@ -13,6 +13,7 @@ import { PAY_MAX, PAY_MIN } from './pay.js';
 import { InvalidReferenceError } from './experience.js';
 import { enqueueOutbox } from './outbox.js';
 import { chunks } from './batch.js';
+import { boardVisibleTo } from './board-visibility.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import { WORK_MODES, asSeniority } from './seeker-facts.js';
 import type { Tx } from './tx.js';
@@ -37,6 +38,7 @@ export async function titleCandidates(
   tx: Tx,
   titleIds: readonly string[],
   limit: number,
+  userId: string,
 ): Promise<string[]> {
   if (titleIds.length === 0) return [];
   const ids = sql.join(
@@ -50,6 +52,7 @@ export async function titleCandidates(
       SELECT j2.id, j2.last_seen_at FROM jobs j2
       WHERE j2.title_id = t.title_id AND j2.closed_at IS NULL AND j2.enrich_level = 'full'
         AND j2.duplicate_of IS NULL AND ${notAutoFlagged('j2')}
+        AND ${boardVisibleTo('j2', userId)}
       ORDER BY last_seen_at DESC NULLS LAST, id
       LIMIT ${limit}
     ) j
@@ -187,7 +190,8 @@ async function removeClosedMatches(tx: Tx, userId: string, profileId: string): P
     WITH removed AS (
       DELETE FROM matches m USING jobs j
        WHERE m.profile_id = ${profileId} AND m.user_id = ${userId}
-         AND j.id = m.job_id AND j.closed_at IS NOT NULL
+         AND j.id = m.job_id
+         AND (j.closed_at IS NOT NULL OR NOT ${boardVisibleTo('j', userId)})
          AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id)
       RETURNING 1),
     copies AS (
@@ -229,6 +233,8 @@ async function removeClosedMatches(tx: Tx, userId: string, profileId: string): P
              saved_at = coalesce(m.saved_at, i.saved_at), updated_at = now()
         FROM copies c JOIN intent i ON i.root = c.root
        WHERE m.id = c.id AND NOT c.has_root AND NOT c.applied AND c.rn = 1
+         -- T-894 D3: never onto an original the person may not see (a board nobody confirmed).
+         AND EXISTS (SELECT 1 FROM jobs rj WHERE rj.id = c.root AND ${boardVisibleTo('rj', userId)})
       RETURNING 1),
     folded AS (
       DELETE FROM matches m USING copies c
@@ -289,6 +295,9 @@ export async function saveMatches(
                policy_version text)
         -- T-952: only the first copy of a posting is matched.
         WHERE NOT EXISTS (SELECT 1 FROM jobs d WHERE d.id = r.job_id AND d.duplicate_of IS NOT NULL)
+        -- T-894 D3: the gate that matters. No match, so no queue, draft or application, for a job on
+        -- an unconfirmed board that this person did not add.
+          AND EXISTS (SELECT 1 FROM jobs vj WHERE vj.id = r.job_id AND ${boardVisibleTo('vj', userId)})
       ON CONFLICT (profile_id, job_id) DO UPDATE SET
         score = EXCLUDED.score, components = EXCLUDED.components,
         explanation = EXCLUDED.explanation, weights_version = EXCLUDED.weights_version,

@@ -14,7 +14,7 @@ import { serverDeps } from '../../../lib/server-api.js';
 import { TurnOnAi } from '../../../components/turn-on-ai.js';
 import { getSession } from '../../../lib/session.js';
 import { ImportForm, ImportStatus } from './import.js';
-import { AddFact, FactRow, ItemCard, ItemForm } from './parts.js';
+import { AddFact, EvidenceIdeas, FactRow, ItemCard, ItemForm } from './parts.js';
 
 export const metadata: Metadata = { title: 'Experience' };
 export const dynamic = 'force-dynamic';
@@ -112,11 +112,11 @@ export default async function ExperiencePage({ searchParams }: Props) {
         </section>
       )}
       <section aria-labelledby="items-heading">
-        <h2 id="items-heading">Your roles and education</h2>
+        <h2 id="items-heading">Your roles, projects and education</h2>
         {bank.items.length === 0 ? (
           <EmptyState
             title="Your experience bank is empty"
-            description="Add a role below, then add the facts that describe what you did."
+            description="Add a job, a project or a school below, then add the facts that describe what you did."
           />
         ) : (
           <ul>
@@ -137,7 +137,8 @@ export default async function ExperiencePage({ searchParams }: Props) {
         </section>
       )}
       <section aria-labelledby="add-heading">
-        <h2 id="add-heading">Add a role or school</h2>
+        <h2 id="add-heading">Add a role, project or school</h2>
+        <EvidenceIdeas open={!bank.items.some((i) => i.kind === 'role')} />
         <ItemForm item={null} where="new-item" errors={failedAt === 'new-item' ? errors : {}} />
       </section>
       <section aria-labelledby="loose-heading">

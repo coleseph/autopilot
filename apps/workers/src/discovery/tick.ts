@@ -44,6 +44,7 @@ import {
   type UnchangedPosting,
 } from '@autopilot/sources';
 import { createHash, randomUUID } from 'node:crypto';
+import { retryDeadlock } from './deadlock.js';
 import { detailsPart, queueListedDetails, storeListedJobs } from './detail-queue.js';
 import { listedPostings } from './listed-postings.js';
 import { listingPart, writeQuarantine } from './quarantine.js';
@@ -54,6 +55,7 @@ import { currentOrigin, NoActiveSpanError, withSystemTrace } from '@autopilot/ob
 /**
  * A system query under the work's own trace. A lane's claim, renewal and release run outside any
  * board's trace (and the scheduled passes run inside one), so with no origin in scope it opens one.
+ * `fn` only touches the database: it runs again when the transaction met a deadlock.
  */
 export function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   let trace: ReturnType<typeof currentOrigin>;
@@ -62,10 +64,10 @@ export function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise
   } catch (err) {
     if (!(err instanceof NoActiveSpanError)) throw err;
     return withSystemTrace('crawl_lane', (own) =>
-      data.withSystemTx({ scope: 'discovery', reason, trace: own }, fn),
+      retryDeadlock(() => data.withSystemTx({ scope: 'discovery', reason, trace: own }, fn)),
     );
   }
-  return data.withSystemTx({ scope: 'discovery', reason, trace }, fn);
+  return retryDeadlock(() => data.withSystemTx({ scope: 'discovery', reason, trace }, fn));
 }
 
 /** How long a claimed board's lease lasts unless renewed (one lane, the existing tick). */
@@ -189,21 +191,23 @@ async function commitBoard(
   write: RefreshWrite | null,
 ): Promise<void> {
   try {
-    await withBoardLease(
-      ctx.data,
-      lease,
-      { reason: 'refresh board', trace: currentOrigin() },
-      async (tx) => {
-        // Everything a listing causes stays inside this transaction (T-950 §D3).
-        if (write !== null) await writeListing(tx, board.id, ctx.sourceIds, write);
-        await recordLeasedBoardCheck(
-          tx,
-          lease,
-          toBoardCheck(outcome),
-          ctx.now,
-          currentOrigin().traceId,
-        );
-      },
+    await retryDeadlock(() =>
+      withBoardLease(
+        ctx.data,
+        lease,
+        { reason: 'refresh board', trace: currentOrigin() },
+        async (tx) => {
+          // Everything a listing causes stays inside this transaction (T-950 §D3).
+          if (write !== null) await writeListing(tx, board.id, ctx.sourceIds, write);
+          await recordLeasedBoardCheck(
+            tx,
+            lease,
+            toBoardCheck(outcome),
+            ctx.now,
+            currentOrigin().traceId,
+          );
+        },
+      ),
     );
   } catch (err) {
     if (!(err instanceof LeaseLost)) throw err;

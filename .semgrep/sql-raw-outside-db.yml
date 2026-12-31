@@ -16,6 +16,9 @@ rules:
         - 'tools/system-test/steps/user.ts'
         # T-815: the compatibility check migrates two throwaway databases and reads their catalog.
         - tools/deploy/compat-db.ts
+        # T-832: the crawl rehearsal seeds a throwaway database and reads it against its simulated
+        # sites; it is test-only and never part of a built app.
+        - tools/crawl-sim/database.ts
     patterns:
       - pattern-either:
           - pattern: |-

@@ -9,6 +9,9 @@ import { extensionPairings, users, type DevicePublicJwk } from './schema/identit
 import type { Hmac } from './schema/columns.js';
 import { pushSubscriptions } from './schema/platform.js';
 
+// T-991: spending a code is part of creating an account.
+export * from './invites.js';
+
 /** A rotated refresh token may be presented again for this long (network-drop retry). */
 export const REFRESH_GRACE_MS = 10_000;
 /** Lifetime of an unused sibling issued during the grace window. */

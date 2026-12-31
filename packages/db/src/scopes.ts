@@ -259,6 +259,19 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Clear an automatic scam flag on a posting after human review',
   },
+  /**
+   * Visitor sweep (T-863 D4): sees the ids of visitors idle for 24 hours and deletes them. The grants
+   * keep the sealed column out of reach. Policies: guest_starts_sweep_*.
+   */
+  guest_sweep: {
+    subject: 'none',
+    description: 'Delete what visitors without an account said, 24 hours after their last action',
+  },
+  /** After a database restore (T-863 D10): deletes every visitor. Policies: guest_starts_restore_*. */
+  guest_restore: {
+    subject: 'none',
+    description: 'Delete every visitor without an account from a restored database',
+  },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;

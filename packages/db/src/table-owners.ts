@@ -131,6 +131,14 @@ export const TABLE_OWNERS: Readonly<
     why: 'Answers: reference data the candidate product reads (T-205)',
   },
   interview_items: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-506)' },
+  guest_starts: {
+    side: 'system',
+    why: 'Start chat: a visitor without an account, sealed; only autopilot_guest reads it (T-863)',
+  },
+  invites: {
+    side: 'candidate',
+    why: 'Identity: sign-up invitations, the inviter’s own rows (T-991)',
+  },
   job_embeddings: {
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-308)',
@@ -282,6 +290,7 @@ export const TABLE_OWNERS: Readonly<
   undo_log: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
   usage_ledger: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
   user_audit_salts: { side: 'system', why: 'Platform: platform-internal (T-112)' },
+  user_boards: { side: 'candidate', why: 'Discovery: the boards the candidate added (T-894)' },
   user_settings: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-101)' },
   users: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-101)' },
   voice_profile: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-209)' },

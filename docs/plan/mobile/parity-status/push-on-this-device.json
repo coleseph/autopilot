@@ -1,0 +1,5 @@
+{
+  "feature": "Push on this device",
+  "screen": "apps/mobile/src/app/(tabs)/more/settings/notifications.tsx",
+  "test": "apps/mobile/src/settings/notifications.test.tsx"
+}

@@ -46,7 +46,7 @@ describe.skipIf(DATABASE_URL === undefined)(
         `Co ${tag}`,
       ]);
       const boardId = await one(
-        "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', $1) RETURNING id",
+        "INSERT INTO company_boards (ats, slug, confirmed_via) VALUES ('greenhouse', $1, 'import') RETURNING id",
         [`b-${tag}`],
       );
       const jobId = await one(

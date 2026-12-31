@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'c333015a4fbe52b3b9fe15daa84714e66c5b962dc8f409d72aa7d99ed41e6576';
+export const REGISTER_HASH = '3e122a0b513b395b2c47292ffec424e4798ff80004c7ae96134e804d947da62d';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -221,6 +221,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'companies.updated_at': { cls: 'S0', flags: '' },
   'company_boards.ats': { cls: 'S0', flags: '' },
   'company_boards.company_id': { cls: 'S0', flags: '' },
+  'company_boards.confirm_blocked_at': { cls: 'S0', flags: '' },
+  'company_boards.confirm_checked_at': { cls: 'S0', flags: '' },
+  'company_boards.confirmed_via': { cls: 'S0', flags: '' },
   'company_boards.crawl_lane': { cls: 'S0', flags: '' },
   'company_boards.created_at': { cls: 'S0', flags: '' },
   'company_boards.detail_refreshed_at': { cls: 'S0', flags: '' },
@@ -238,7 +241,6 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.lease_seq': { cls: 'S0', flags: '' },
   'company_boards.lease_until': { cls: 'S0', flags: '' },
   'company_boards.leased_by': { cls: 'S0', flags: '' },
-  'company_boards.listed_at': { cls: 'S0', flags: '' },
   'company_boards.listing_hash': { cls: 'S0', flags: '' },
   'company_boards.listing_held_at': { cls: 'S0', flags: '' },
   'company_boards.pause_count': { cls: 'S0', flags: '' },
@@ -643,6 +645,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'gmail_connections.updated_at': { cls: 'S1', flags: '' },
   'gmail_connections.user_id': { cls: 'S1', flags: '' },
   'gmail_connections.watch_expires_at': { cls: 'S1', flags: '' },
+  'guest_starts.created_at': { cls: 'S0', flags: '' },
+  'guest_starts.enc_state': { cls: 'S2', flags: 'E' },
+  'guest_starts.file_id': { cls: 'S1', flags: 'P' },
+  'guest_starts.id': { cls: 'S1', flags: '' },
+  'guest_starts.last_seen_at': { cls: 'S0', flags: '' },
+  'guest_starts.notice_version': { cls: 'S0', flags: '' },
+  'guest_starts.resume_notice_version': { cls: 'S0', flags: '' },
+  'guest_starts.updated_at': { cls: 'S0', flags: '' },
   'intent_lexicon.created_at': { cls: 'S0', flags: '' },
   'intent_lexicon.id': { cls: 'S0', flags: '' },
   'intent_lexicon.intent_id': { cls: 'S0', flags: '' },
@@ -664,6 +674,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'interview_items.thank_you_sent_at': { cls: 'S1', flags: '' },
   'interview_items.updated_at': { cls: 'S1', flags: '' },
   'interview_items.user_id': { cls: 'S1', flags: '' },
+  'invites.cancelled_at': { cls: 'S1', flags: '' },
+  'invites.code_hash': { cls: 'S2', flags: 'H' },
+  'invites.created_at': { cls: 'S1', flags: '' },
+  'invites.created_by': { cls: 'S1', flags: '' },
+  'invites.expires_at': { cls: 'S1', flags: '' },
+  'invites.id': { cls: 'S1', flags: '' },
+  'invites.staff_id': { cls: 'S1', flags: '' },
+  'invites.used_at': { cls: 'S1', flags: '' },
+  'invites.used_by': { cls: 'S1', flags: '' },
   'job_embeddings.content_hash': { cls: 'S0', flags: '' },
   'job_embeddings.created_at': { cls: 'S0', flags: '' },
   'job_embeddings.id': { cls: 'S0', flags: '' },
@@ -1549,6 +1568,10 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'user_audit_salts.salt': { cls: 'S2', flags: 'N' },
   'user_audit_salts.updated_at': { cls: 'S0', flags: '' },
   'user_audit_salts.user_id': { cls: 'S1', flags: '' },
+  'user_boards.board_id': { cls: 'S1', flags: '' },
+  'user_boards.created_at': { cls: 'S1', flags: '' },
+  'user_boards.id': { cls: 'S1', flags: '' },
+  'user_boards.user_id': { cls: 'S1', flags: '' },
   'user_settings.created_at': { cls: 'S1', flags: '' },
   'user_settings.default_autonomy': { cls: 'S1', flags: '' },
   'user_settings.id': { cls: 'S1', flags: '' },

@@ -46,9 +46,9 @@ const WEB_STUBS = {
 const gucSelector = (names) =>
   `Literal[value=/app\\.(${names})/], TemplateElement[value.raw=/app\\.(${names})/]`;
 const TENANT_GUC = {
-  selector: gucSelector('user_id|system_scope|employer_[a-z_]+'),
+  selector: gucSelector('user_id|system_scope|guest_id|employer_[a-z_]+'),
   message:
-    'app.user_id / app.system_scope / app.employer_* are set only by withUserTx/withSystemTx/withEmployerTx in packages/db/src/tx.ts.',
+    'app.user_id / app.system_scope / app.guest_id / app.employer_* are set only by withUserTx/withSystemTx/withEmployerTx/withGuestTx in packages/db/src/tx.ts.',
 };
 
 export default defineConfig(

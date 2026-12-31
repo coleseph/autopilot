@@ -104,7 +104,10 @@ async function readUnit(
         enrichment !== null && COMBINED_ROUTE_NAMES.requirements in enrichment.promptVersions
           ? COMBINED_ROUTE_NAMES
           : ROUTE_NAMES;
-      const wanted = demand === 'all' || (p.title !== null && demand.has(p.title.titleId));
+      // T-894 D3: a job of an unconfirmed board is written basic; its adder's next match run upgrades it.
+      const wanted =
+        !p.job.onUnconfirmedBoard &&
+        (demand === 'all' || (p.title !== null && demand.has(p.title.titleId)));
       return { ...writeOf(p, enrichment, route), awaitsModel: enrichment === null && wanted };
     }),
     { regroup: true },

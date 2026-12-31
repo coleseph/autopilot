@@ -26,6 +26,7 @@ import {
 } from './review';
 import {
   authCallback,
+  authInvite,
   authDevicesList,
   authDevicesRevoke,
   authExtensionPair,
@@ -322,6 +323,7 @@ export const routes = {
   'profiles.resolved': profilesResolved,
   'auth.sign_in': authSignIn,
   'auth.callback': authCallback,
+  'auth.invite': authInvite,
   'auth.me': authMe,
   'auth.sign_out': authSignOut,
   'auth.sessions_list': authSessionsList,

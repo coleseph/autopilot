@@ -179,6 +179,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'closed_at', duration: { amount: 2, unit: 'years' } },
   },
   {
+    table: 'invites',
+    register: 'kept; deleting either account unlinks the pair',
+    rule: { kind: 'keep', reason: 'a used code stays used; the foreign keys null both accounts' },
+  },
+  {
     table: 'job_roles',
     register: 'kept; a merged role stays and points at its survivor',
     rule: { kind: 'keep', reason: 'global reference data; a merged role keeps old links working' },
@@ -421,6 +426,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'company_page_requests',
     register: '30 days after it was checked; with the account',
     rule: { kind: 'age', column: 'decided_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
+    table: 'user_boards',
+    register: 'with the account',
+    rule: {
+      kind: 'on_event',
+      event: 'account deletion removes the row through the users foreign key (cascade)',
+    },
   },
   {
     table: 'send_approvals',
@@ -725,6 +738,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'employer_invitations',
     register: '7 days pending, then kept with the organisation',
     rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'guest_starts',
+    register: '24 hours after the last action',
+    rule: {
+      kind: 'on_event',
+      event: 'privacy.guest_sweep every 15 minutes; also "Clear everything", sign-up and a restore',
+    },
   },
   {
     table: 'employer_domain_claims',

@@ -47,6 +47,8 @@ export const DEFINER_GATES = [
   'app.crawl_demand',
   // T-821: opens matches to app_request_posting_detail, to check the caller has seen the job.
   'app.detail_request',
+  // T-991: opens one live invite code to app_invite_redeem (migration 0130).
+  'app.invite_redeem',
 ] as const;
 
 /**
@@ -60,6 +62,13 @@ export const CANDIDATE_GUCS = [
   'app.state_transition',
   'app.trace_id',
 ] as const;
+
+/**
+ * T-863: the visitor without an account. Not a gate: no policy for autopilot_migrator reads it, so it
+ * opens nothing inside a definer function, and autopilot_guest may execute none
+ * (guest-role.int.test.ts pins both).
+ */
+export const GUEST_GUC = 'app.guest_id';
 
 const EMPLOYER_GUCS: readonly string[] = ['app.employer_user_id', 'app.employer_org_id'];
 const isEmployerFunction = (fn: string) =>
@@ -136,7 +145,7 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
     );
     return res.rows.map((r) => r.n.toLowerCase());
   };
-  const KNOWN: readonly string[] = [...DEFINER_GATES, ...CANDIDATE_GUCS];
+  const KNOWN: readonly string[] = [...DEFINER_GATES, ...CANDIDATE_GUCS, GUEST_GUC];
 
   it('every app.* setting a policy or a function reads is a listed gate or candidate setting', async () => {
     const used = await settingsInUse();

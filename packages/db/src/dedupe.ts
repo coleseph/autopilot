@@ -51,9 +51,13 @@ export async function lockForRoles(
     closed_at: string | null;
     duplicate_of: string | null;
   }>(sql`
-    SELECT j.id, c.name AS company, c.domain, j.normalized_title, j.location, j.description_text,
+    SELECT j.id,
+           CASE WHEN b.confirmed_via IS NULL AND b.id IS NOT NULL THEN 'board:' || b.id::text
+                ELSE c.name END AS company,
+           c.domain, j.normalized_title, j.location, j.description_text,
            j.canonical_url, j.posted_at, j.first_seen_at, j.closed_at, j.duplicate_of
       FROM jobs j LEFT JOIN companies c ON c.id = j.company_id
+      LEFT JOIN company_boards b ON b.id = j.board_id
      WHERE j.id = ANY(${idArray(ids)}) AND ${waitsForRoles('j')}
      ORDER BY j.first_seen_at, j.id FOR UPDATE OF j SKIP LOCKED`);
   const places = await tx.execute<{
@@ -85,6 +89,21 @@ export async function lockForRoles(
     duplicateOf: r.duplicate_of,
     locations: by.get(r.id) ?? [],
   }));
+}
+
+/**
+ * Puts the copies of these jobs back in line and returns them. A copy was linked by comparing the
+ * two texts, so when its original is read again the link has to be decided again: the original may
+ * be a different job now, or a copy itself. The caller holds the company's lock, which covers the
+ * copies too. An archived copy (T-827) has no text to compare and keeps its link.
+ */
+export async function releaseCopies(tx: Tx, originals: readonly string[]): Promise<string[]> {
+  const r = await tx.execute<{ id: string }>(sql`
+    UPDATE jobs SET dedupe_fingerprint = NULL
+     WHERE duplicate_of = ANY(${idArray(originals)}) AND dedupe_fingerprint IS NOT NULL
+       AND description_text IS NOT NULL
+    RETURNING id`);
+  return r.rows.map((x) => x.id);
 }
 
 export interface BlockPeer {

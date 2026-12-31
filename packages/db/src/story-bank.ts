@@ -29,7 +29,8 @@ export interface StoryWrite {
 /**
  * Inserts stories, or refreshes an existing story with the same content key. A story the user
  * edited is never overwritten. Throws when the item is not the user's, or a cited fact is not a
- * citable fact of that item. Returns the story ids in input order.
+ * citable fact of that item. An imported project is an item too (T-844); its story keeps no
+ * `item_id`, because that column points at `experience_items`. Returns the story ids in input order.
  */
 export async function upsertStories(
   tx: Tx,
@@ -46,15 +47,22 @@ export async function upsertStories(
     const r = await tx.execute<{ id: string }>(sql`
       INSERT INTO story_bank (user_id, item_id, story_key, title, competencies, situation, task,
                               action, result, fact_ids)
-      SELECT ${userId}, ${s.itemId}, ${key}, ${s.title}, ${textArray(s.competencies)},
+      SELECT ${userId}, (SELECT i.id FROM experience_items i WHERE i.id = ${s.itemId}), ${key}, ${s.title}, ${textArray(s.competencies)},
              ${s.situation}, ${s.task}, ${s.action}, ${s.result}, ${facts}
-       WHERE EXISTS (SELECT 1 FROM experience_items i
-                      WHERE i.id = ${s.itemId} AND i.user_id = ${userId})
+       WHERE (EXISTS (SELECT 1 FROM experience_items i
+                       WHERE i.id = ${s.itemId} AND i.user_id = ${userId})
+              OR EXISTS (SELECT 1 FROM projects p
+                          WHERE p.id = ${s.itemId} AND p.user_id = ${userId}))
          AND NOT EXISTS (
                SELECT unnest(${facts})
                EXCEPT
                SELECT f.id FROM experience_facts f
-                WHERE f.user_id = ${userId} AND f.experience_item_id = ${s.itemId}
+                WHERE f.user_id = ${userId}
+                  AND (f.experience_item_id = ${s.itemId}
+                       OR (f.experience_item_id IS NULL
+                           AND EXISTS (SELECT 1 FROM projects p
+                                        WHERE p.id = ${s.itemId} AND p.user_id = ${userId}
+                                          AND f.id = ANY (p.fact_ids))))
                   AND f.user_verified_at IS NOT NULL AND f.never_use = false)
       ON CONFLICT (user_id, story_key) WHERE story_key IS NOT NULL DO UPDATE
          SET title = CASE WHEN story_bank.edited_at IS NULL THEN excluded.title ELSE story_bank.title END,

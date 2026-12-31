@@ -159,7 +159,8 @@ export async function hydrateRoles(
            j.board_id, b.ats AS board_ats, b.url AS board_url
     FROM jobs j LEFT JOIN job_sources so ON so.id = j.source_id
     LEFT JOIN company_boards b ON b.id = j.board_id
-    WHERE j.role_id = ANY(${uuidArray(roleIds)}) AND j.closed_at IS NULL`);
+    WHERE j.role_id = ANY(${uuidArray(roleIds)}) AND j.closed_at IS NULL
+      AND (j.board_id IS NULL OR b.confirmed_via IS NOT NULL)`);
   const byRole = new Map<string, CopyRow[]>();
   for (const c of copies.rows) byRole.set(c.role_id, [...(byRole.get(c.role_id) ?? []), c]);
   for (const h of heads.rows) out.set(h.role_id, viewOf(h, byRole.get(h.role_id) ?? []));

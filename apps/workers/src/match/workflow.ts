@@ -4,7 +4,7 @@
  *
  * - Recall is the union of title-catalog hits and the nearest jobs to the profile's query vector
  *   (titles and skill names only, S1). The embedding call happens outside any transaction, and a
- *   budget stop falls back to title recall alone.
+ *   budget stop, or no AI consent (T-924), falls back to title recall alone.
  * - Scoring is pure (`@autopilot/core` scoring) and runs in the same transaction that saves, so a
  *   retried step rewrites the same rows (idempotent upserts).
  * - Rerank (part 3): the top 20 scored jobs go to the low-effort Sonnet route with the profile's
@@ -58,6 +58,14 @@ import { currentOrigin } from '@autopilot/observability';
 /** Recall sizes (design section 1): title hits plus the nearest vectors. */
 export const TITLE_RECALL = 300;
 export const VECTOR_RECALL = 200;
+
+/**
+ * The run goes on without the model: the budget is used up, or the person has not allowed AI use
+ * (T-924: titles and keywords only). An answer that could not be read fails the step, which retries.
+ */
+const WITHOUT_MODEL = ['over_budget', 'budget_unavailable', 'consent_required'] as const;
+/** The model gave nothing usable: the jobs stay as they were scored. */
+const NO_ANSWER = ['refused', 'schema_invalid', 'truncated'] as const;
 
 /** Lane policy settings for this deployment (T-310). */
 export interface LaneSettings {
@@ -203,11 +211,11 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
           );
           vector = r.vectors[0] ?? null;
         } catch (err) {
-          if (!isLlmError(err, 'over_budget') && !isLlmError(err, 'budget_unavailable')) throw err;
+          if (!WITHOUT_MODEL.some((code) => isLlmError(err, code))) throw err;
         }
       }
       const ids = await sys(input, 'recall.query', async (tx) => {
-        const byTitle = await titleCandidates(tx, seeker.titleIds, TITLE_RECALL);
+        const byTitle = await titleCandidates(tx, seeker.titleIds, TITLE_RECALL, input.userId);
         const byVector =
           vector === null
             ? []
@@ -215,6 +223,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
                 await recallJobs(tx, vector, {
                   model: EMBEDDING_MODEL,
                   limit: VECTOR_RECALL,
+                  userId: input.userId,
                 })
               ).map((h) => h.jobId);
         return [...new Set([...byTitle, ...byVector])];
@@ -236,7 +245,9 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       );
       if (seeker === null) return 0;
       try {
-        return (await upgradeForProfile({ data: deps.data, gateway }, seeker.titleIds)).upgraded;
+        return (
+          await upgradeForProfile({ data: deps.data, gateway }, seeker.titleIds, input.userId)
+        ).upgraded;
       } catch (err) {
         if (isLlmError(err)) return 0;
         throw err;
@@ -308,14 +319,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
         );
         results = r.output.results;
       } catch (err) {
-        if (
-          isLlmError(err, 'over_budget') ||
-          isLlmError(err, 'budget_unavailable') ||
-          isLlmError(err, 'refused') ||
-          isLlmError(err, 'schema_invalid') ||
-          isLlmError(err, 'truncated')
-        )
-          return 0;
+        if ([...WITHOUT_MODEL, ...NO_ANSWER].some((code) => isLlmError(err, code))) return 0;
         throw err;
       }
       const byJob = applyRerank(prompt.ids, results);

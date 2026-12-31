@@ -5,7 +5,7 @@ import {
   type ObjectIdentifier,
 } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
-import { createS3ObjectEraser, UnsafePrefixError } from './object-eraser.js';
+import { createS3GuestFiles, createS3ObjectEraser, UnsafePrefixError } from './object-eraser.js';
 
 const USER = '0190f5a0-0000-7000-8000-000000000001';
 
@@ -93,5 +93,31 @@ describe('S3 object eraser (account deletion)', () => {
     };
     const eraser = createS3ObjectEraser({ client, buckets: ['docs'] });
     await expect(eraser.deleteByPrefix(`traces/${USER}/`)).rejects.toThrow('S3 refused');
+  });
+});
+
+describe('T-863 files of visitors without an account', () => {
+  const GUEST = '0190f5a0-0000-4000-8000-000000000002';
+
+  it('deletes every version for one visitor, and for all of them after a restore', async () => {
+    const s3 = fakeS3({
+      docs: [
+        { key: `guests/${GUEST}/a`, version: '1' },
+        { key: `guests/${GUEST}/a`, version: '2', marker: true },
+        { key: `users/${USER}/b`, version: '1' },
+      ],
+      quarantine: [{ key: `guests/${USER}/c`, version: '7' }],
+    });
+    const files = createS3GuestFiles({ client: s3.client, buckets: ['docs', 'quarantine'] });
+    expect(await files.erase(GUEST)).toBe(1);
+    expect(s3.deleted.flatMap((d) => d.ids)).toHaveLength(2);
+    expect(await files.eraseAll()).toBe(2);
+    expect(s3.deleted.flatMap((d) => d.ids).some((i) => i.Key?.startsWith('users/'))).toBe(false);
+  });
+
+  it('refuses anything that is not a guest id', async () => {
+    const files = createS3GuestFiles({ client: fakeS3({}).client, buckets: ['docs'] });
+    for (const bad of ['', '..', 'users', `${GUEST}/../x`])
+      await expect(files.erase(bad)).rejects.toThrow(UnsafePrefixError);
   });
 });

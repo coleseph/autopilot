@@ -150,7 +150,7 @@ describe('T-910 test 2: one refresh at a time', () => {
     expect(r.ports.vault.peek()).not.toBeNull();
   });
 
-  it('a definite refusal on a call wipes and signs out with the revoked notice', async () => {
+  it('a definite refusal on a call wipes and signs out with the revoked notice (T-910 AC 3, AC 6)', async () => {
     const r = await signedIn();
     r.api.revoke();
     const opts = await r.session.transport.options();

@@ -126,6 +126,8 @@ export async function createTestDatabase(
         if (kind === 'app') {
           // The deployed app login's system-scope role (0084): usable with SET ROLE, never inherited.
           await pool.query(`GRANT autopilot_api_system TO ${role} WITH INHERIT FALSE, SET TRUE`);
+          // T-863: and for visitors without an account.
+          await pool.query(`GRANT autopilot_guest TO ${role} WITH INHERIT FALSE, SET TRUE`);
           await pool.query(`ALTER ROLE ${role} SET statement_timeout = '30s'`);
           await pool.query(`ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '60s'`);
         }
@@ -272,3 +274,13 @@ export const TEST_TERMS_FLAGS = {
   rawRetentionDays: 90,
   reviewedAt: '2026-12-19',
 } as const;
+
+export { confirmTermsForTest } from './terms.js';
+/** T-832: a throwaway database on a simulated clock. Tests only; never part of the package's own entry. */
+export {
+  installDatabaseClock,
+  onDatabaseClock,
+  realClockCalls,
+  transactionTimes,
+  type RealClockCall,
+} from './database-clock.js';

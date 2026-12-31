@@ -128,3 +128,7 @@ it empty only when the figure does not fit 32 bits or there is none. One case st
 the old image removes a job's pay, readers show the previous figure until a new task refreshes the
 job. This is accepted: it ends by itself. The contract migration that drops `comp_min` and
 `comp_max` waits for the first deploy.
+
+## User-added pages before the visibility filters (T-894)
+
+A careers page a person adds stays unconfirmed until an import or staff confirm it, and only that person sees its jobs. Boards written before T-894 have no record of who added them, so run `pnpm ops:backfill-user-boards` once with the worker connection before the first deploy of the filters. It gives each such board a company named from the board, moves its jobs, and records the person who added it. It is safe to run again and does not use the network. It prints `{"fixed":n,"remaining":n}`; `remaining` should be 0.

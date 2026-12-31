@@ -59,7 +59,7 @@ import {
 import { DevSignInProvider, FakeProvider } from './auth/fake-provider.js';
 import type { KmsSigner } from './auth/kms-signer.js';
 import { buildSigner } from './auth/signer-wiring.js';
-import { deriveCounterSubkeys } from './auth/subkeys.js';
+import { authSecretKeys, deriveCounterSubkeys } from './auth/subkeys.js';
 import type { KvStore } from '@autopilot/kv';
 import { connectApiKv } from './kv-wiring.js';
 import { createPrincipalResolver } from './auth/principal.js';
@@ -214,7 +214,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore, tokens: KmsSigne
     provider,
     kv,
     audit: createDbAuditSink(ctx.data, subkeys.auditIp),
-    identities: provisioningIdentities(createDbIdentityStore(ctx.data), keyring),
+    identities: provisioningIdentities(createDbIdentityStore(ctx.data, cfg), keyring),
     pairings: createDbPairingStore(ctx.data),
     devices: createDbDeviceStore(ctx.data),
     // Bulk revocation floors and the minimum extension version (T-510 CO-8): every deployment
@@ -227,8 +227,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore, tokens: KmsSigne
       csrfKey: cfg.AUTH_CSRF_KEY,
       contextKey: cfg.AUTH_CONTEXT_KEY,
       refreshPepper: cfg.AUTH_REFRESH_PEPPER,
-      lockoutKey: subkeys.lockout,
-      deviceKey: subkeys.device,
+      ...authSecretKeys(subkeys),
     },
     signer: tokens.signer,
     verifierKeys: tokens.keys,

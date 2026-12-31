@@ -45,7 +45,7 @@ function itemBody(form: FormData, where: string): ItemBody & { title: string } {
   const current = form.get('isCurrent') === 'on';
   return {
     title: text(form, 'title'),
-    kind: kind === 'education' || kind === 'volunteer' ? kind : 'role',
+    kind: kind === 'education' || kind === 'volunteer' || kind === 'project' ? kind : 'role',
     employer: text(form, 'employer') === '' ? null : text(form, 'employer'),
     location: text(form, 'location') === '' ? null : text(form, 'location'),
     start,

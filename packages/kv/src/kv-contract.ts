@@ -73,6 +73,38 @@ export function describeKvContract(name: string, make: () => KvUnderTest): void 
       }
     });
 
+    it('touch starts the TTL again, and does not bring back a deleted key', async () => {
+      const t = make();
+      const [k, other] = [key('touch'), key('untouched')];
+      await t.kv.set(k, 'v', 2);
+      await t.kv.set(other, 'v', 2);
+      await t.wait(1_200);
+      expect(await t.kv.touch(k, 2)).toBe(true);
+      await t.wait(1_200);
+      expect(await t.kv.get(k)).toBe('v');
+      expect(await t.kv.get(other)).toBeNull();
+      await t.kv.delete(k);
+      expect(await t.kv.touch(k, 60)).toBe(false);
+      expect(await t.kv.get(k)).toBeNull();
+    });
+
+    it('claimMembers keeps a set at its limit, knows its members, and restarts after the window', async () => {
+      const t = make();
+      const k = key('claim');
+      expect(await t.kv.claimMembers(k, ['a', 'b'], 3, 1_000)).toEqual(['a', 'b']);
+      // b is known, c still fits, d does not.
+      expect(await t.kv.claimMembers(k, ['d-late', 'b'], 2, 1_000)).toEqual(['b']);
+      expect(await t.kv.claimMembers(k, ['b', 'c', 'd'], 3, 1_000)).toEqual(['b', 'c']);
+      expect(await t.kv.claimMembers(k, [], 3, 1_000)).toEqual([]);
+      const raced = key('claim-race');
+      const got = await all(20, () =>
+        t.kv.claimMembers(raced, [`m${String((n += 1))}`], 5, 60_000),
+      );
+      expect(got.flat()).toHaveLength(5);
+      await t.wait(1_200);
+      expect(await t.kv.claimMembers(k, ['d'], 3, 1_000)).toEqual(['d']);
+    });
+
     it('values, counters and windows expire; a counter restarts after its window', async () => {
       const t = make();
       const [v, c, w] = [key('ttl-v'), key('ttl-c'), key('ttl-w')];

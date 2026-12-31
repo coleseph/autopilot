@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import Index from '../app/index';
+import { noticeText } from '../session/notice-copy';
 import * as ready from '../session/ready';
 import { AppData } from '../shell/app-data';
 import { sessionSource } from '../shell/testing/app-source';
@@ -42,6 +43,24 @@ describe('sign-in gate (T-910 section 10)', () => {
     await waitFor(() => {
       expect(rig.source.session.view().state).toBe('signed_in');
     });
+    await screen.unmount();
+  });
+
+  it('T-910 AC 3: a disconnected phone returns to sign-in and says why in plain words', async () => {
+    const rig = await sessionSource({ signIn: true });
+    rig.api.revoke();
+    rig.api.expireAccess();
+    await rig.source.session.recheck();
+    expect(rig.source.session.view()).toEqual({ state: 'signed_out', notice: 'revoked' });
+    await render(
+      <AppData source={rig.source} screen="/" openLink={jest.fn()} randomBytes={bytes}>
+        <Index />
+      </AppData>,
+    );
+    const notice = await screen.findByTestId('signed-out-notice');
+    expect(notice.props.children).toBe(noticeText('revoked'));
+    expect(noticeText('revoked')).toMatch(/disconnected from your account/u);
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     await screen.unmount();
   });
 });

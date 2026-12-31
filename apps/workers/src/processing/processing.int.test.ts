@@ -110,7 +110,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-824 processing steps', () => {
         [`Company ${String(c)}`],
       );
       const [board] = await q<{ id: string }>(
-        "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'fixture', $2) RETURNING id",
+        "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'fixture', $2, 'import') RETURNING id",
         [company?.id, `c${String(c)}`],
       );
       boards.push(board?.id ?? '');

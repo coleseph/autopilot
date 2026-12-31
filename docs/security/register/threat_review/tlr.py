@@ -16,8 +16,8 @@ REVIEW = {
             "Human review before One-tap: approval binds the reviewed inputs (approvalIsCurrent, "
             "T-708); apps/api/src/applications/review.int.test.ts 'returns the posting, the resume, "
             "only the cited facts and every answer with its source'",
-            "Golden set: packages/evals/src/datasets/tailor-resume.test.ts 'hold 20 golden cases "
-            "over 5 personas'; live scoring waits for T-113 recordings.",
+            "Golden set: packages/evals/src/datasets/tailor-resume.test.ts 'hold 28 golden cases "
+            "over 7 personas'; live scoring waits for T-113 recordings.",
         ],
     },
     "TM-TLR-02": {

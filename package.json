@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions && tsc -p tools/flake && tsc -p tools/merge && tsc -p tools/mobile && tsc -p fixtures/flake && tsc -p tools/mutation && tsc -p tools/mobile-test && tsc -p tools/mobile-release",
+    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions && tsc -p tools/flake && tsc -p tools/merge && tsc -p tools/mobile && tsc -p fixtures/flake && tsc -p tools/mutation && tsc -p tools/mobile-test && tsc -p tools/mobile-release && tsc -p tools/crawl-sim",
     "lint": "tsx tools/ci/lint.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -44,6 +44,7 @@
     "gen:api:check": "tsx tools/api/gen.ts --check",
     "gen:privacy": "python3 tools/privacy/gen-register.py && tsx tools/privacy/gen-retention-migration.ts && prettier --write packages/core/src/privacy/register.generated.ts",
     "gen:privacy:check": "python3 tools/privacy/gen-register.py --check && tsx tools/privacy/gen-retention-migration.ts --check",
+    "crawl:rehearsal": "tsx tools/crawl-sim/cli.ts",
     "gen:capacity": "tsx tools/sources/gen-capacity.ts",
     "gen:capacity:check": "tsx tools/sources/gen-capacity.ts --check",
     "gen:mobile-tokens": "tsx tools/mobile/gen-tokens.ts",
@@ -56,6 +57,7 @@
     "ops:switch": "tsx apps/workers/src/ops/switch.ts",
     "ops:revoke": "tsx apps/workers/src/ops/revoke.ts",
     "ops:seed-directory": "tsx apps/workers/src/registry/seed-directory-cli.ts",
+    "ops:backfill-user-boards": "tsx apps/workers/src/registry/backfill-user-boards-cli.ts",
     "ops:db-bootstrap": "tsx apps/workers/src/ops/db-bootstrap.ts",
     "load": "pnpm --filter @autopilot/api load",
     "load:remote": "pnpm --filter @autopilot/api load:remote"

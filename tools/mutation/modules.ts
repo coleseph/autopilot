@@ -6,17 +6,40 @@ export interface MutationModule {
   readonly tests: readonly string[];
 }
 
+/** The policy files of the second job; `policy` keeps the lane and placement decisions. */
+const POLICY_RULES = [
+  'approval',
+  'inputs',
+  'placement-input',
+  'route-health',
+  'send-route',
+  'sha256',
+  'submission-terms-resolve',
+  'submission-terms',
+].map((f) => `packages/core/src/policy/${f}.ts`);
+
 export const MODULES: Readonly<Record<string, MutationModule>> = {
   'state-machine': {
     mutate: ['packages/core/src/state-machine/**/*.ts'],
     tests: ['packages/core/src/state-machine/**/*.test.ts'],
   },
+  // Policy, split in two like provenance. A new file in the directory falls into policy.
   policy: {
-    mutate: ['packages/core/src/policy/**/*.ts'],
+    mutate: ['packages/core/src/policy/**/*.ts', ...POLICY_RULES.map((f) => `!${f}`)],
     tests: ['packages/core/src/policy/**/*.test.ts'],
   },
+  'policy-rules': {
+    mutate: POLICY_RULES,
+    tests: ['packages/core/src/policy/**/*.test.ts'],
+  },
+  // Provenance, split in two so each PR job stays well under its 10-minute budget. A new file in the
+  // directory falls into provenance-checks.
   provenance: {
-    mutate: ['packages/core/src/provenance/**/*.ts'],
+    mutate: ['packages/core/src/provenance/claims.ts'],
+    tests: ['packages/core/src/provenance/**/*.test.ts'],
+  },
+  'provenance-checks': {
+    mutate: ['packages/core/src/provenance/**/*.ts', '!packages/core/src/provenance/claims.ts'],
     tests: ['packages/core/src/provenance/**/*.test.ts'],
   },
   'submit-guard': {

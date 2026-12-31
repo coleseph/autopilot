@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "74ef365a24b6060f636b479a",
+  "route": "tailorResume",
+  "promptVersion": "tailor-resume@e6a6765ecc2b",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"summary\":null,\"sections\":[{\"roleId\":\"0190f000-0000-7000-8000-000000011170\",\"bullets\":[{\"text\":\"Managed the weekly schedule for 22 staff\",\"factIds\":[\"0190f000-0000-7000-8000-000000011171\"]},{\"text\":\"Built the Excel sheet that tracks stock and waste\",\"factIds\":[\"0190f000-0000-7000-8000-000000011172\"]}]}],\"skills\":[\"Excel\",\"Python\",\"SQL\"]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 978,
+      "outputTokens": 1585,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

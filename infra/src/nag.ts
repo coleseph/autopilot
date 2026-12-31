@@ -1,7 +1,7 @@
 import { CfnElement, Names, Stack, Token, Validations } from 'aws-cdk-lib';
 import type { IConstruct } from 'constructs';
 import type { EnvName } from './config.js';
-import { USER_OBJECT_PREFIXES } from './constructs/storage.js';
+import { GUEST_OBJECT_PREFIX, USER_OBJECT_PREFIXES } from './constructs/storage.js';
 import { MOBILE_SYMBOLS_PREFIX, mobileSymbolsBucketName } from './names.js';
 
 interface Ack {
@@ -31,6 +31,12 @@ interface Ctx {
 const IAM5 = 'AwsSolutions::AwsSolutions-IAM5';
 const IAM4 = 'AwsSolutions::AwsSolutions-IAM4';
 const res = (r: string): string => `${IAM5}[Resource::${r}]`;
+
+/** T-863: delete every version of visitors' files, in the two buckets that can hold them. */
+const guestFiles = (c: Ctx): string[] =>
+  ['Storage/Documents', 'Storage/Quarantine'].map((b) =>
+    res(`${c.arnOf(b)}/${GUEST_OBJECT_PREFIX}*`),
+  );
 
 const RESOURCE_SCOPED =
   'Actions are listed explicitly (no action wildcards; test/policy.test.ts enforces this). The wildcard is ' +
@@ -230,6 +236,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       ...['Storage/Documents', 'Storage/Quarantine', 'Storage/Traces'].flatMap((b) =>
         USER_OBJECT_PREFIXES.map((p) => res(`${c.arnOf(b)}/${p}*`)),
       ),
+      ...guestFiles(c),
       // T-512 (CO-15): the break-glass review reads the database's pgaudit log group, only that one.
       res(
         `arn:aws:logs:${c.region}:${c.account}:log-group:/aws/rds/instance/<DatabasePostgres277EF4CB>/postgresql:*`,
@@ -244,7 +251,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
   },
   {
     path: 'Storage/RestoreOperatorRole',
-    ids: (c) => [res(`${c.arnOf('Storage/DeletionLedger')}/deletion-ledger/*`)],
+    ids: (c) => [res(`${c.arnOf('Storage/DeletionLedger')}/deletion-ledger/*`), ...guestFiles(c)],
     reason: RESOURCE_SCOPED,
   },
   {
