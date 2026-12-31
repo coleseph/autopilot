@@ -132,19 +132,18 @@ describe('review and approve screen (T-412)', () => {
     await context.close();
   });
 
-  it('keeps Approve off until the first cover letter is approved', async () => {
+  it('T-745 AC 1: one press on Approve also approves the first cover letter', async () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${base}/review/${FIXTURE_FIRST_COVER_ID}`);
     const approve = page.getByRole('button', { name: 'Approve and open in extension' });
-    expect(await approve.isDisabled()).toBe(true);
+    expect(await approve.isDisabled()).toBe(false);
+    await page.getByText('Approving below approves it too', { exact: false }).first().waitFor();
     const results = await new AxeBuilder({ page: await settled(page) })
       .withTags(AXE_TAGS)
       .analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-    await page.getByRole('button', { name: 'Approve this cover letter' }).click();
-    await page.getByRole('status').getByText('Cover letter approved.').first().waitFor();
-    // The toast shows before the refreshed page does.
-    await expect.poll(() => approve.isDisabled()).toBe(false);
+    await approve.click();
+    await page.getByRole('status').getByText('Approved, ready to submit').first().waitFor();
     await page.close();
   });
 

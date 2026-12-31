@@ -231,7 +231,7 @@ function effectsFor(
   // answers, and the step that prepares a drafted application places it afterwards.
   if (event === 'resolve_needs_you' && to === 'drafted')
     effects.push({ topic: 'workflow.prepare_answers', payload: ids });
-  // A deferral (T-956) stays in auto_ready: it starts no submit; the later-day sweeper does.
+  // A deferral (T-956) stays in auto_ready: it starts no submit now; its delayed row does on its day.
   if (to === 'auto_ready' && event !== 'defer_send')
     effects.push({ topic: 'workflow.submit', payload: { ...ids, lane: 'auto' } });
   if (to === 'needs_you' && reason !== null) {

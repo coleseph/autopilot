@@ -113,7 +113,6 @@ export async function applySendMove(
   reasons?: readonly string[],
 ): Promise<void> {
   try {
-    if (reasons !== undefined) await storePlacementReasons(tx, applicationId, reasons);
     await applyTransition(tx, {
       applicationId,
       event: move.event,
@@ -121,6 +120,7 @@ export async function applySendMove(
       reason: move.reason,
       trace: currentOrigin(),
     });
+    if (reasons !== undefined) await storePlacementReasons(tx, applicationId, reasons);
   } catch (err) {
     if (err instanceof InvalidTransitionError) throw new AppError('conflict', 'Not ready');
     throw err;

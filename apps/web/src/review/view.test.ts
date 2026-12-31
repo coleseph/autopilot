@@ -60,18 +60,19 @@ describe('buildReviewView', () => {
   });
 });
 
-describe('first cover letter (T-403 AC 1)', () => {
-  it('blocks approval until the first letter is approved, then allows it', async () => {
+describe('first cover letter (T-403 AC 1, T-745)', () => {
+  it('does not block approval, and one approve press approves the letter too', async () => {
     const source = createFixtureReviewSource();
     const data = await source.load(FIXTURE_FIRST_COVER_ID);
     if (!data) throw new Error('fixture');
     const pending = buildReviewView(data);
-    expect(pending.canApprove).toBe(false);
-    expect(pending.approveBlocker).toContain('cover letter');
+    expect(pending.canApprove).toBe(true);
+    expect(pending.coverLetter?.firstApprovalPending).toBe(true);
     expect(pending.coverLetter?.sources.map((s) => s.id)).toEqual(['fact-1']);
-    await source.approveCoverTemplate(FIXTURE_FIRST_COVER_ID);
+    await source.approve(FIXTURE_FIRST_COVER_ID, 1, 'key', true);
     const after = await source.load(FIXTURE_FIRST_COVER_ID);
-    expect(after && buildReviewView(after).canApprove).toBe(true);
+    expect(after?.state).toBe('approved');
+    expect(after?.coverLetter?.firstApprovalPending).toBe(false);
   });
 });
 
