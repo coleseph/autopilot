@@ -17,7 +17,7 @@ export default async function HomePage() {
         {orgs.length === 0 ? <p>You are not in an organisation yet.</p> : null}
         {orgs.map((o) => (
           <Card key={o.id}>
-            <a href={`/orgs/${o.id}/members`}>{o.name}</a>
+            <a href={`/orgs/${o.id}/jobs`}>{o.name}</a>
             <p>
               {ROLE_LABEL[o.role]} · {VERIFICATION_LABEL[o.verificationStatus]}
             </p>
