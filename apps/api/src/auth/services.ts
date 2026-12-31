@@ -24,13 +24,32 @@ export interface AuthSecrets {
    */
   readonly lockoutKey: Uint8Array;
   readonly deviceKey: Uint8Array;
+  /** Keys `invites.code_hash` (T-991): a database read gives out no usable code. */
+  readonly inviteKey: Uint8Array;
+}
+
+/** Sign-up is by invitation and no live code came with this one (T-991). */
+export class InviteRequired extends Error {
+  constructor() {
+    super('invite required');
+    this.name = 'InviteRequired';
+  }
 }
 
 export interface IdentityStore {
   /** Our user id for a provider user, or null. */
   findUserId(providerUserId: string): Promise<string | null>;
-  /** Creates the users row (our own UUID) when none exists. */
-  createUser(input: { providerUserId: string; email: string }): Promise<string>;
+  /**
+   * Creates the users row (our own UUID) when none exists. This is the one place an account is
+   * made, so the invitation gate lives here (T-991): while sign-up is closed it spends
+   * `inviteHash` in the same transaction, and throws `InviteRequired`, leaving no row, without a
+   * live one.
+   */
+  createUser(input: {
+    providerUserId: string;
+    email: string;
+    inviteHash?: Uint8Array | undefined;
+  }): Promise<string>;
   setLinkPending(userId: string, pending: boolean): Promise<void>;
   /**
    * The account's status, read once per authenticated request in the principal step (T-810).

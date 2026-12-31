@@ -41,13 +41,34 @@ export const authSignIn = defineContract({
   rateLimit: 'auth',
 });
 
+/**
+ * T-991: remembers an invitation code for the sign-in that follows. It answers the same for any
+ * code, so it tells a guesser nothing; only creating an account spends or refuses one.
+ */
+export const authInvite = defineContract({
+  id: 'auth.invite',
+  method: 'POST',
+  path: '/v1/auth/invite',
+  body: strict({ code: z.string().min(1).max(64) }),
+  response: z.object({ ok: z.literal(true) }),
+  auth: { kind: 'public' },
+  rateLimit: 'auth',
+});
+
 export const authCallback = defineContract({
   id: 'auth.callback',
   method: 'GET',
   path: '/v1/auth/callback',
   query: strict({ code: z.string().min(1).max(512), state: z.string().min(1).max(256) }),
   response: z.object({
-    status: z.enum(['signed_in', 'step_up_complete', 'totp_required', 'link_pending']),
+    status: z.enum([
+      'signed_in',
+      'step_up_complete',
+      'totp_required',
+      'link_pending',
+      /** T-991: a new person, no live invitation, and sign-up is closed. Nothing was stored. */
+      'invite_required',
+    ]),
   }),
   auth: { kind: 'public' },
   rateLimit: 'auth',
