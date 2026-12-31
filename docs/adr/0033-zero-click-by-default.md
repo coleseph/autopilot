@@ -1,6 +1,6 @@
 # ADR-0033 — Applications are sent with zero clicks unless terms or law need a person
 
-- **Status:** Accepted, amends ADR-0002 and ADR-0003
+- **Status:** Accepted, amends ADR-0002 and ADR-0003, amended by ADR-0042
 - **Date:** 2026-12-25
 - **Deciders:** cole
 - **Source:** D-25
