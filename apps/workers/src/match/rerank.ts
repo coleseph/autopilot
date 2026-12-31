@@ -15,7 +15,7 @@ import {
   scoreFit,
   type Component,
   type JobFacts,
-  type LaneDecision,
+  type Placement,
   type StoredRerank,
 } from '@autopilot/core';
 import {
@@ -111,7 +111,7 @@ export interface RerankStepDeps {
     input: { userId: string; profileId: string },
     jobs: readonly { jobId: string; result: ScoredResult }[],
     at: Date,
-  ) => Promise<{ jobId: string; result: ScoredResult; lane: LaneDecision }[]>;
+  ) => Promise<{ jobId: string; result: ScoredResult; lane: Placement }[]>;
   /** Counts only (D7 of the design: `match.rerank.jobs` by outcome). */
   readonly count: (outcome: 'reused' | 'answered' | 'no_answer', n: number) => void;
 }

@@ -4,7 +4,11 @@
  * #647's T-908 harness is on main.
  */
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
-import { PLACEMENT_REASONS_HEADING, REVIEW_DONE_TEXT } from '@autopilot/app-client/review';
+import {
+  FIRST_COVER_NOTE,
+  PLACEMENT_REASONS_HEADING,
+  REVIEW_DONE_TEXT,
+} from '@autopilot/app-client/review';
 import { clientKeyOf } from './copy';
 import { APPROVED, BASE, ok, review, rig } from './testing/rig';
 
@@ -49,7 +53,7 @@ describe('review screen (T-919)', () => {
 });
 
 describe('cover letter and skip (T-919)', () => {
-  it('approves the first cover letter once, then approve turns on', async () => {
+  it('T-745 AC 1: one press on Approve approves the first cover letter too, and says so beforehand', async () => {
     const pending = review({
       coverLetter: {
         text: 'I moved the orders database at Acme.',
@@ -57,22 +61,38 @@ describe('cover letter and skip (T-919)', () => {
         firstApprovalPending: true,
       },
     });
-    const approved = review({
-      coverLetter: {
-        text: 'I moved the orders database at Acme.',
-        factIds: ['fact-1'],
-        firstApprovalPending: false,
-      },
+    const { calls } = await rig({
+      [`GET ${BASE}`]: ok(pending),
+      [`POST ${BASE}/approve`]: APPROVED,
     });
-    await rig({
-      [`GET ${BASE}`]: [ok(pending), ok(approved)],
-      [`POST ${BASE}/approve-cover`]: ok({ firstApprovalPending: false }),
-    });
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled();
-    await userEvent.press(screen.getByRole('button', { name: 'Approve this cover letter' }));
+    expect(await screen.findByText(FIRST_COVER_NOTE)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Approve this cover letter' })).toBeNull();
+    await userEvent.press(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+      expect(calls.some((c) => c.key === `POST ${BASE}/approve`)).toBe(true);
     });
+    expect(calls.find((c) => c.key === `POST ${BASE}/approve`)?.body).toMatchObject({
+      approveCoverTemplate: true,
+    });
+    expect(calls.some((c) => c.key === `POST ${BASE}/approve-cover`)).toBe(false);
+  });
+
+  it('T-745: a letter that is already approved sends no template flag', async () => {
+    const { calls } = await rig({
+      [`GET ${BASE}`]: ok(
+        review({
+          coverLetter: { text: 'Letter.', factIds: ['fact-1'], firstApprovalPending: false },
+        }),
+      ),
+      [`POST ${BASE}/approve`]: APPROVED,
+    });
+    await userEvent.press(await screen.findByRole('button', { name: 'Approve' }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `POST ${BASE}/approve`)).toBe(true);
+    });
+    expect(calls.find((c) => c.key === `POST ${BASE}/approve`)?.body).not.toHaveProperty(
+      'approveCoverTemplate',
+    );
   });
 
   it('skips with the fixed reason', async () => {
@@ -96,12 +116,11 @@ describe('nothing submits (T-919 AC 3)', () => {
           coverLetter: { text: 'Letter.', factIds: ['fact-1'], firstApprovalPending: true },
         }),
       ),
-      [`POST ${BASE}/approve-cover`]: ok({ firstApprovalPending: false }),
       [`POST ${BASE}/approve`]: APPROVED,
       [`POST ${BASE}/skip`]: ok({ state: 'skipped' }),
     });
     await screen.findByRole('button', { name: 'Skip' });
-    for (const name of ['Approve this cover letter', 'Skip'])
+    for (const name of ['Approve', 'Skip'])
       await userEvent.press(screen.getByRole('button', { name }));
     await waitFor(() => {
       expect(calls.some((c) => c.key === `POST ${BASE}/skip`)).toBe(true);
@@ -109,7 +128,6 @@ describe('nothing submits (T-919 AC 3)', () => {
     const allowed = new Set([
       `GET ${BASE}`,
       `PUT ${BASE}/draft`,
-      `POST ${BASE}/approve-cover`,
       `POST ${BASE}/approve`,
       `POST ${BASE}/skip`,
     ]);

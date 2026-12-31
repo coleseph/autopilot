@@ -16,20 +16,15 @@
  *   profile's `last_matched_at`, and `saveMatches` drops the profile's matches on closed jobs.
  */
 import {
-  classifyLane,
-  matchStageLaneInput,
   recallFilterFor,
   scoreFit,
   selectForRerank,
   type Component,
   type FitResult,
-  type JobLaneContext,
-  type LaneDecision,
 } from '@autopilot/core';
 import {
   loadJobFacts,
   loadJobTitles,
-  loadLaneContext,
   loadSeekerFacts,
   loadStoredReranks,
   markMatched,
@@ -51,7 +46,10 @@ import {
 } from '@autopilot/llm-gateway';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
+import { sendRouteOpen } from '../draft/place.js';
 import { upgradeForProfile } from '../enrich/upgrade.js';
+import { decideLanes, type LaneSettings } from './lanes.js';
+import { placeMatches } from './placer.js';
 import { upgradeRecalled } from './recall-upgrade.js';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
@@ -69,56 +67,14 @@ export const VECTOR_RECALL = 200;
  */
 const WITHOUT_MODEL = ['over_budget', 'budget_unavailable', 'consent_required'] as const;
 
-/** Lane policy settings for this deployment (T-310). */
-export interface LaneSettings {
-  /** False until T-409 passes its gate: no match is ever placed in Auto. */
-  readonly autoAvailable: boolean;
-  /** ATS kinds with a shipped fill adapter (packages/ats-adapters). */
-  readonly readyAdapters: ReadonlySet<string>;
-}
-
 export const DEFAULT_LANE_SETTINGS: LaneSettings = {
-  autoAvailable: false,
   readyAdapters: new Set(['greenhouse']),
+  routeOpen: sendRouteOpen,
 };
-
-/** A job the lane loader did not find has no board, so no ATS: Manual. */
-const NO_JOB_CONTEXT: JobLaneContext = { ats: null, adapterReady: false, daysSinceChallenge: null };
-
-/**
- * Lane decisions for scored jobs at the `match` stage (provisional until the form is read).
- * Without a profile context every decision fails closed to Manual.
- */
-async function decideLanes(
-  tx: Tx,
-  input: MatchProfileInput,
-  jobs: readonly { jobId: string; result: ScoredResult }[],
-  lane: LaneSettings,
-  at: Date,
-): Promise<{ jobId: string; result: ScoredResult; lane: LaneDecision }[]> {
-  const ctx = await loadLaneContext(
-    tx,
-    input.userId,
-    input.profileId,
-    jobs.map((j) => j.jobId),
-    { now: at, autoAvailable: lane.autoAvailable, readyAdapters: lane.readyAdapters },
-  );
-  return jobs.map((j) => ({
-    ...j,
-    lane: classifyLane(
-      ctx === null
-        ? null
-        : matchStageLaneInput(ctx.profile, ctx.jobs.get(j.jobId) ?? NO_JOB_CONTEXT, {
-            score: j.result.score,
-            knockoutUnknowns: j.result.unknowns.length,
-          }),
-    ),
-  }));
-}
 
 export interface MatchDeps {
   readonly data: DataAccess;
-  /** Defaults to DEFAULT_LANE_SETTINGS (Auto off). */
+  /** Defaults to DEFAULT_LANE_SETTINGS (the database switch of each hiring system). */
   readonly lane?: LaneSettings;
   readonly embedder: Embedder;
   /** Absent: matches stay "not reranked" (tests, or a deployment without model access). */
@@ -144,6 +100,8 @@ export type MatchProfileOutcome =
       filtered: number;
       reranked: number;
       vectorRecall: boolean;
+      /** T-956: applications the placer reserved in this run (0 without the person's approval). */
+      placed: number;
     };
 
 /** What the profile's query vector is built from: catalog titles, then skill names. S1 only. */
@@ -345,12 +303,18 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       if (counts === null) return { status: 'skipped' };
       const { top, ...rest } = counts;
       const reranked = await rerank(input, top);
+      // T-956 part 4: with the final scores stored, the placer reserves what is provisionally
+      // Auto for a person whose approval names this profile. Counts only.
+      const placed = await step('place', () =>
+        placeMatches(deps.data, { ...input, now: now(), trace: currentOrigin() }),
+      );
       return {
         status: 'done',
         candidates: r.jobIds.length,
         ...rest,
         reranked,
         vectorRecall: r.vectorRecall,
+        placed: placed.status === 'placed' ? placed.reserved : 0,
       };
     },
   );
