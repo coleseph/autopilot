@@ -71,19 +71,23 @@ const LOOK_AT = 5;
 const ACTOR = 'system:extension_send';
 type Token = ParsedAttemptToken & { readonly pairingId: string };
 /** What a transaction decided. A refusal of credentials is thrown only after it committed its audit row. */
-type Outcome<T> = { readonly ok: T } | { readonly unauthorized: true };
+type Outcome<T> = { readonly ok: T } | { readonly badToken: true };
 
-const unauthorized = (): AppError => new AppError('unauthenticated', 'Authentication required');
+/**
+ * One generic answer for a bad attempt token or permit. Not 401: the browser's own access token was
+ * good, and on a 401 the extension would refresh it, ask again and then end its pairing.
+ */
+const refusedToken = (): AppError => new AppError('forbidden', 'Not allowed');
 
 function answer<T>(o: Outcome<T>): T {
-  if ('unauthorized' in o) throw unauthorized();
+  if ('badToken' in o) throw refusedToken();
   return o.ok;
 }
 
 /** The attempt token must be the caller's own; the browser comes from the access token. */
 function tokenOf(who: PairedBrowser, raw: string): Token {
   const parsed = parseAttemptToken(raw);
-  if (parsed?.userId !== who.userId) throw unauthorized();
+  if (parsed?.userId !== who.userId) throw refusedToken();
   return { ...parsed, pairingId: who.pairingId };
 }
 
@@ -238,7 +242,7 @@ async function permit(
     await opts.db.withUserTx(who.userId, async (t): Promise<Outcome<PermitAnswer>> => {
       const tx = db(t);
       const attempt = await liveAttempt(tx, token, 'bundle_served');
-      if (attempt === null) return { unauthorized: true };
+      if (attempt === null) return { badToken: true };
       const { page } = req;
       const check = await checkExtensionSend(opts, tx, { ...attempt, key, page, at, traceId });
       if (!check.send) return { ok: await refuse(tx, token, check.reason) };
@@ -247,7 +251,7 @@ async function permit(
         env,
         checkClass: page.checkClass === 'passive' ? 'passive' : 'none',
       });
-      if (issued === null) return { unauthorized: true };
+      if (issued === null) return { badToken: true };
       return { ok: { permit: issued.permit, expiresAt: issued.expiresAt.toISOString(), env } };
     }),
   );
@@ -277,16 +281,16 @@ async function redeem(
           await settleWithToken(tx, token, { outcome: 'refused', reasons: [defect] });
         }
         await auditRefusal(tx, who.userId, token.attemptId, defect);
-        return { unauthorized: true };
+        return { badToken: true };
       }
       const attempt = await liveAttempt(tx, token, 'permit_issued');
-      if (attempt === null) return { unauthorized: true };
+      if (attempt === null) return { badToken: true };
       const check = await checkExtensionSend(opts, tx, { ...attempt, key, page, at, traceId });
       if (!check.send) return { ok: await refuse(tx, token, check.reason) };
       const { applicationId } = attempt;
       // Both rows are locked in this transaction, so a miss here is a bug: roll everything back.
-      if (!(await useSendPermit(tx, token.attemptId))) throw unauthorized();
-      if ((await beginSubmitIntent(tx, token)) === null) throw unauthorized();
+      if (!(await useSendPermit(tx, token.attemptId))) throw refusedToken();
+      if ((await beginSubmitIntent(tx, token)) === null) throw refusedToken();
       await startSubmit(tx, applicationId, check.approvalId, 'worker:extension_send');
       return { ok: { go: true } };
     }),

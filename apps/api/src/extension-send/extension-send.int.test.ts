@@ -231,7 +231,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
     expect((await head(id)).state).toBe('submitted');
     // The browser restarts between the click and the report, and says it again.
     for (const said of ['submitted', 'unclear']) expect(await report(a, said)).toBe(409);
-    expect((await redeem(a, p)).statusCode).toBe(401);
+    expect((await redeem(a, p)).statusCode).toBe(403);
     const events = await q<{ event: string; actor: string }>(
       "SELECT event, actor FROM application_events WHERE application_id = $1 AND event IN ('start_submit', 'submit_succeeded')",
       [id],
@@ -285,13 +285,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
     const { permit: p, env } = await permit(b);
     expect(env).toBe('prod');
     world.deployment = STAGING;
-    expect((await redeem(b, p ?? '')).statusCode).toBe(401);
+    expect((await redeem(b, p ?? '')).statusCode).toBe(403);
     expect(await reasons(b)).toEqual(['permit_other_env']);
   });
 
-  it('T-957 AC 3: a replayed, expired or mismatched permit is one 401, with its reason on record', async () => {
+  it('T-957 AC 3: a replayed, expired or mismatched permit is one 403, with its reason on record', async () => {
     const used = await sending();
-    expect((await redeem(used.a, used.p)).statusCode).toBe(401);
+    expect((await redeem(used.a, used.p)).statusCode).toBe(403);
     expect(await reasons(used.a)).toEqual(['permit_used']);
     await report(used.a, 'not_clicked');
 
@@ -320,7 +320,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
       answers.push(await attack(s));
       expect(await reasons(s.a)).toEqual([reason]);
       // The permit died with its attempt: the honest call is refused as well.
-      expect((await redeem(s.a, s.p)).statusCode).toBe(401);
+      expect((await redeem(s.a, s.p)).statusCode).toBe(403);
       expect((await head(s.id)).state).toBe('auto_ready');
       await clear();
     }
@@ -329,11 +329,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
     answers.push(await redeem(own.a, own.p, {}, { pid: DESKTOP }));
     expect(await reasons(own.a)).toEqual(['permit_other_browser']);
     answers.push(await redeem(own.a, own.p, {}, { user: B }));
-    answers.push(await redeem(own.a, own.p, {}, { pid: 'none' }));
+    // An access token without its browser is itself no good, so that one is a 401.
+    expect((await redeem(own.a, own.p, {}, { pid: 'none' })).statusCode).toBe(401);
     for (const r of answers)
       expect([r.statusCode, r.json<{ error: { code: string } }>().error.code]).toEqual([
-        401,
-        'unauthenticated',
+        403,
+        'forbidden',
       ]);
     // None of that cost the right browser its permit.
     expect((await redeem(own.a, own.p)).json()).toEqual({ go: true });
@@ -365,7 +366,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
       await new Promise((r) => setTimeout(r, 200));
     });
     await holds;
-    expect((await redeem(raced.a, raced.p)).statusCode).toBe(401);
+    expect((await redeem(raced.a, raced.p)).statusCode).toBe(403);
     await withdrawn;
     expect(await reasons(raced.a)).toEqual(['permit_revoked']);
     await clear();
