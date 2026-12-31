@@ -19,6 +19,12 @@ export interface EnvConfig {
   /** Fixed AZ names so synth never needs an account lookup (CI synths without credentials). */
   readonly availabilityZones: string[];
   readonly natGateways: number;
+  /**
+   * T-981: how many zones the six interface endpoints that services use are placed in, and how many
+   * the three that only the break-glass machine uses (Session Manager). An interface endpoint costs
+   * the same in every zone, and the other zones reach it across the VPC.
+   */
+  readonly endpointZones: { readonly services: number; readonly breakGlass: number };
   readonly db: {
     readonly instanceClass: string;
     readonly allocatedStorageGiB: number;
@@ -31,6 +37,12 @@ export interface EnvConfig {
   readonly cache: { readonly maxDataGiB: number; readonly maxEcpuPerSecond: number };
   /** Monthly cost budget in USD; alarms at 80% actual and 100% forecast. */
   readonly monthlyBudgetUsd: number;
+  /**
+   * T-981 (Security): the budget that sets the daily limit of the model spend alarm
+   * (`llm-budget-burn`). It is its own number so that raising `monthlyBudgetUsd` for fixed
+   * infrastructure cost never loosens the alarm for runaway model spend.
+   */
+  readonly llmMonthlyBudgetUsd: number;
   /** Optional ACM certificate for the public HTTPS listener. */
   readonly certificateArn: string | undefined;
   /** Optional email for budget alarms (confirmed by the recipient). */
@@ -201,6 +213,7 @@ export function loadConfig(
       vpcCidr: '10.20.0.0/16',
       availabilityZones: azs(region, 3),
       natGateways: 3,
+      endpointZones: { services: 3, breakGlass: 1 },
       db: {
         instanceClass: 'm7g.large',
         allocatedStorageGiB: 50,
@@ -210,7 +223,8 @@ export function loadConfig(
         deletionProtection: true,
       },
       cache: { maxDataGiB: 5, maxEcpuPerSecond: 50_000 },
-      monthlyBudgetUsd: 1000,
+      monthlyBudgetUsd: 1150,
+      llmMonthlyBudgetUsd: 1000,
       logLock: { mode: 'compliance', days: 365 },
       retainData: true,
     };
@@ -223,6 +237,7 @@ export function loadConfig(
       vpcCidr: '10.15.0.0/16',
       availabilityZones: azs(region, 2),
       natGateways: 2,
+      endpointZones: { services: 1, breakGlass: 1 },
       db: {
         instanceClass: 't4g.large',
         allocatedStorageGiB: 20,
@@ -232,7 +247,8 @@ export function loadConfig(
         deletionProtection: true,
       },
       cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
-      monthlyBudgetUsd: 300,
+      monthlyBudgetUsd: 850,
+      llmMonthlyBudgetUsd: 300,
       logLock: { mode: 'governance', days: 30 },
       retainData: true,
     };
@@ -242,6 +258,7 @@ export function loadConfig(
     vpcCidr: '10.10.0.0/16',
     availabilityZones: azs(region, 2),
     natGateways: 1,
+    endpointZones: { services: 1, breakGlass: 1 },
     db: {
       instanceClass: 't4g.medium',
       allocatedStorageGiB: 20,
@@ -251,7 +268,8 @@ export function loadConfig(
       deletionProtection: true,
     },
     cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
-    monthlyBudgetUsd: 150,
+    monthlyBudgetUsd: 550,
+    llmMonthlyBudgetUsd: 150,
     logLock: { mode: 'governance', days: 30 },
     retainData: false,
   };
