@@ -3,8 +3,8 @@
  *
  * Content scripts run in every frame whose own URL is an adapter host (T-726), so a form embedded
  * in another company's careers page is filled and that page gets no script and no host permission.
- * Permissions are exactly storage, sidePanel, activeTab and identity. Host access is the adapter
- * hosts, the API origin and the files origin (presigned resume downloads, §18); non-prod adds
+ * Permissions are exactly storage, sidePanel, activeTab and identity, and for sending (T-957) alarms
+ * (once a minute) and tabGroups (the name of the tab's group). Host access is the adapter hosts, the API origin and the files origin (presigned resume downloads, §18); non-prod adds
  * loopback for the fixture server. There is no
  * externally_connectable, no web_accessible_resources and no custom CSP (the MV3 default allows no
  * remote code). manifest.test.ts pins all of this.
@@ -12,7 +12,14 @@
 import { ADAPTER_HOSTS } from '@autopilot/ats-adapters';
 import { BUILD_TARGETS, LOOPBACK_HOSTS, isBlockedHost, type BuildTarget } from './hosts.js';
 
-export const PERMISSIONS = ['storage', 'sidePanel', 'activeTab', 'identity'] as const;
+export const PERMISSIONS = [
+  'storage',
+  'sidePanel',
+  'activeTab',
+  'identity',
+  'alarms',
+  'tabGroups',
+] as const;
 
 export interface ManifestInput {
   readonly target: BuildTarget;
@@ -87,7 +94,8 @@ export function manifestFor(input: ManifestInput): ExtensionManifest {
     manifest_version: 3,
     name: target === 'prod' ? 'Autopilot' : `Autopilot (${target})`,
     version: input.version,
-    description: 'Fills job applications you approved on supported career sites. You press Submit.',
+    description:
+      'Fills job applications you approved. You press Submit, unless you turned on automatic sending.',
     minimum_chrome_version: '116',
     permissions: [...PERMISSIONS],
     host_permissions: [...new Set(hostPermissions)],

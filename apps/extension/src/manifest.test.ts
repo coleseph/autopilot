@@ -24,9 +24,10 @@ const GH = [
 const FRAMES = { all_frames: true, match_origin_as_fallback: false, match_about_blank: false };
 
 describe('extension manifest (T-408 §3)', () => {
-  it('prod permissions are exactly storage, sidePanel, activeTab and identity', () => {
-    expect(prod.permissions).toEqual(['storage', 'sidePanel', 'activeTab', 'identity']);
-    expect(PERMISSIONS).toHaveLength(4);
+  it('prod permissions are exactly these six: alarms and tabGroups came with sending (T-957)', () => {
+    const exactly = ['storage', 'sidePanel', 'activeTab', 'identity', 'alarms', 'tabGroups'];
+    expect(prod.permissions).toEqual(exactly);
+    expect(PERMISSIONS).toHaveLength(6);
   });
 
   it.each(BUILD_TARGETS)('%s has no dangerous permission', (target) => {

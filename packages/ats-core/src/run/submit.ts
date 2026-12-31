@@ -19,41 +19,13 @@ import type { BrowserDriver } from '../driver/types.js';
 import type { RefusalReason, SubmitGate } from '../guard/submit-gate.js';
 import type { PageSpec } from './execute.js';
 import { advanceToLastStep } from './execute.js';
-
-export interface Issue {
-  readonly kind: 'challenge' | 'invalid_field' | 'required_empty' | 'page_error';
-  readonly signature?: string;
-  readonly label?: string;
-  /** Page text (an error message), trimmed; never a field value. */
-  readonly detail?: string;
-}
+import { issuesOf, type Issue } from './issues.js';
 
 export interface SubmitSpec extends PageSpec {
   /** Selector of the visible submit button, or null. */
   submitButton(snap: DomSnapshot): string | null;
   /** True when the page shows the vendor's "application received" state. */
   isConfirmation(snap: DomSnapshot): boolean;
-}
-
-export function issuesOf(snap: DomSnapshot, spec: PageSpec, passiveChecksOpen = false): Issue[] {
-  const stopping = stoppingChallenges(detectChallenges(snap), passiveChecksOpen);
-  const issues: Issue[] = stopping.map((c) => ({
-    kind: 'challenge' as const,
-    detail: c.kind,
-  }));
-  const schema = spec.parseForm(snap);
-  const bySelector = new Map(snap.controls.map((c) => [c.selector, c]));
-  for (const f of schema.fields) {
-    if (!f.locator?.visible) continue;
-    const sels = [f.locator.selector, ...Object.values(f.locator.options ?? {})];
-    const controls = sels.map((s) => bySelector.get(s)).filter((c) => c !== undefined);
-    if (controls.some((c) => c.invalid))
-      issues.push({ kind: 'invalid_field', signature: f.signature, label: f.label });
-    else if (f.required && controls.length > 0 && controls.every((c) => c.empty))
-      issues.push({ kind: 'required_empty', signature: f.signature, label: f.label });
-  }
-  for (const a of snap.alerts) issues.push({ kind: 'page_error', detail: a.slice(0, 200) });
-  return issues;
 }
 
 export async function verifyPage(

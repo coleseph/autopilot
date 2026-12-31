@@ -24,6 +24,8 @@ export interface Chrome {
   confirmation(variant: Variant): string;
   closed(): string;
   submitLabel: string;
+  /** The header of a page signed in to the vendor's own account, or the invitation to sign in. */
+  accountBar?(signedIn: boolean): string;
 }
 
 const SECTION_ORDER: Section[] = ['standard', 'custom', 'eeoc', 'demographic', 'consent'];
@@ -55,6 +57,8 @@ export interface FormPageOptions {
   challenge: Challenge;
   /** Errors keyed by canonical field key, from a rejected server-side validation. */
   errors?: Record<string, string>;
+  /** `?account=signed_in` or `signed_out` shows the vendor's account header. */
+  account?: 'signed_in' | 'signed_out' | undefined;
 }
 
 export function renderApplicationPage(chrome: Chrome, opts: FormPageOptions): string {
@@ -78,7 +82,9 @@ export function renderApplicationPage(chrome: Chrome, opts: FormPageOptions): st
   const errorSummary = Object.keys(errors).length
     ? `<div role="alert" class="form-errors">Please fix ${Object.keys(errors).length} error(s) below.</div>`
     : '';
-  const body = `${chrome.jobHeading(variant)}
+  const accountBar =
+    opts.account === undefined ? '' : (chrome.accountBar?.(opts.account === 'signed_in') ?? '');
+  const body = `${accountBar}${chrome.jobHeading(variant)}
 ${errorSummary}${indicator}
 <form id="${esc(chrome.formId)}" data-fixture-form method="POST" action="${esc(opts.action)}" enctype="multipart/form-data" novalidate>
 ${steps}

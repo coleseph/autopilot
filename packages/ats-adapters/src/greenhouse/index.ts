@@ -9,6 +9,7 @@ import {
   greenhouseNextStep,
   greenhouseSubmitButton,
   isGreenhouseConfirmation,
+  isGreenhouseSignedIn,
   parseGreenhouseForm,
 } from './dom.js';
 
@@ -20,6 +21,7 @@ export const greenhouseSpec = {
   nextStep: greenhouseNextStep,
   submitButton: greenhouseSubmitButton,
   isConfirmation: isGreenhouseConfirmation,
+  signedIn: isGreenhouseSignedIn,
 };
 
 export const greenhouse: AtsAdapter = /* @__PURE__ */ createAdapter(greenhouseSpec);

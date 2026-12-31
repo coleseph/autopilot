@@ -25,8 +25,10 @@ export function handleHostedForm(
   if (variant.closed) return html(404, renderClosed(chrome, variant));
   const qs = req.query.toString();
   const action = qs ? `${actionPath}?${qs}` : actionPath;
+  const flag = req.query.get('account');
+  const account = flag === 'signed_in' || flag === 'signed_out' ? flag : undefined;
   if (req.method === 'GET')
-    return html(200, renderApplicationPage(chrome, { variant, action, challenge }));
+    return html(200, renderApplicationPage(chrome, { variant, action, challenge, account }));
 
   const result = processSubmission({
     store: deps.store,

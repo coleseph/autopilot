@@ -75,6 +75,12 @@ export interface DomSnapshot {
   readonly headings: readonly string[];
   /** Visible role=alert text, trimmed to 200 chars each. */
   readonly alerts: readonly string[];
+  /**
+   * What the visible links and buttons say about an account with the hiring system (T-957 D9):
+   * `sign_out` is a way to sign out, `my_greenhouse` a MyGreenhouse control that does not invite the
+   * person to sign in. Never the text itself, which can hold a name. Absent in older snapshots.
+   */
+  readonly account?: readonly ('sign_out' | 'my_greenhouse')[];
 }
 
 /* eslint-disable -- serialized into the page: plain DOM code, no outer references */
@@ -325,6 +331,23 @@ export function captureDomSnapshot(target?: Document): DomSnapshot {
     const t = clip(a.textContent || '', 200);
     if (t && alerts.length < 50 && visible(a)) alerts.push(t);
   });
+  const account: ('sign_out' | 'my_greenhouse')[] = [];
+  doc.querySelectorAll('a,button,[role="button"]').forEach((el) => {
+    const said = [el.textContent, el.getAttribute('aria-label'), el.getAttribute('title')].join(
+      ' ',
+    );
+    const mine =
+      /my\s?greenhouse/i.test(said) ||
+      /\bmy\.greenhouse\.io\b/i.test(el.getAttribute('href') || '');
+    const invites =
+      /(sign|log)[\s-]?in|auto-?fill|quick apply|create|connect|with my\s?greenhouse/i.test(said);
+    const says = /(sign|log)[\s-]?out/i.test(said)
+      ? 'sign_out'
+      : mine && !invites
+        ? 'my_greenhouse'
+        : null;
+    if (says && account.indexOf(says) < 0 && visible(el)) account.push(says);
+  });
   return {
     url: doc.location.href,
     title: clip(doc.title, 200),
@@ -334,6 +357,7 @@ export function captureDomSnapshot(target?: Document): DomSnapshot {
     challengeMarkers: markerSet,
     headings,
     alerts,
+    account,
   };
 }
 /* eslint-enable */

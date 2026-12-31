@@ -61,6 +61,8 @@ export function fakeChrome(
 ) {
   const listeners: Listener[] = [];
   const opened: string[] = [];
+  const closed: number[] = [];
+  const alarms: ((alarm: { readonly name: string }) => void)[] = [];
   const notices: unknown[] = [];
   const session = fakeSession();
   const local = fakeArea();
@@ -85,12 +87,28 @@ export function fakeChrome(
       sendMessage: (tabId, msg, opts) => tabMessages(tabId, msg, opts),
       create: ({ url }) => {
         opened.push(url);
-        return Promise.resolve({});
+        return Promise.resolve({ id: 100 + opened.length });
+      },
+      remove: (tabId) => {
+        closed.push(tabId);
+        return Promise.resolve();
+      },
+      group: () => Promise.resolve(1),
+    },
+    tabGroups: { update: () => Promise.resolve({}) },
+    windows: { getLastFocused: () => Promise.resolve({ id: 1 }) },
+    alarms: {
+      get: () => Promise.resolve(undefined),
+      create: () => Promise.resolve(),
+      onAlarm: {
+        addListener: (cb) => {
+          alarms.push(cb);
+        },
       },
     },
     sidePanel: { setPanelBehavior: () => Promise.resolve() },
   };
-  return { chrome, listeners, session, local, opened, notices };
+  return { chrome, listeners, session, local, opened, closed, alarms, notices };
 }
 
 export const testCrypto = webcrypto as unknown as CryptoLike;
