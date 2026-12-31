@@ -129,7 +129,7 @@ export async function postJobs(
     [spec.company],
   );
   await pool.query(
-    `INSERT INTO company_boards (company_id, ats, slug, due_at) VALUES ($1, 'greenhouse', $2, now())`,
+    `INSERT INTO company_boards (company_id, ats, slug, due_at, confirmed_via) VALUES ($1, 'greenhouse', $2, now(), 'import')`,
     [company.rows[0]?.id, spec.board],
   );
 }

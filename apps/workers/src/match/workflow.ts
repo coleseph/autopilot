@@ -245,7 +245,9 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       );
       if (seeker === null) return 0;
       try {
-        return (await upgradeForProfile({ data: deps.data, gateway }, seeker.titleIds)).upgraded;
+        return (
+          await upgradeForProfile({ data: deps.data, gateway }, seeker.titleIds, input.userId)
+        ).upgraded;
       } catch (err) {
         if (isLlmError(err)) return 0;
         throw err;

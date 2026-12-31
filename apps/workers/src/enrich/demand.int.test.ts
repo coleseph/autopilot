@@ -233,7 +233,7 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
       dataSci,
     ]);
     const calls = t.calls;
-    const r = await upgradeForProfile({ data, gateway }, [dataSci]);
+    const r = await upgradeForProfile({ data, gateway }, [dataSci], userId);
     expect(r).toEqual({ marked: 1, upgraded: 1, budgetExhausted: false });
     expect(t.calls).toBe(calls + 2);
     expect(await level('out')).toMatchObject({ enrich_level: 'full', enrich_status: 'done', n: 1 });
@@ -250,7 +250,7 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
     // Designer is nobody's target: all three are basic.
     await runEnrichPass({ data, gateway });
     expect((await level('d1'))?.enrich_level).toBe('basic');
-    const r = await upgradeForProfile({ data, gateway }, [designer], 2);
+    const r = await upgradeForProfile({ data, gateway }, [designer], userId, 2);
     expect(r).toMatchObject({ marked: 2, upgraded: 2 });
     const rows = await q<{ n: number }>(
       "SELECT count(*)::int AS n FROM jobs WHERE enrich_level = 'basic' AND title_id = $1",

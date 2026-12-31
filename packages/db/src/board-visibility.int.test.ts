@@ -150,16 +150,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 board visibility', () => {
     expect((await list()).map((c) => c.jobId)).not.toContain(added);
   });
 
-  it('T-894 AC 3: a basic job on an unconfirmed board is never marked for the model upgrade', async () => {
-    const open = await job(await board(false));
+  it('T-894 AC 3: a basic job on an unconfirmed board is marked for the person who added it, for nobody else', async () => {
+    const owner = await user();
+    const other = await user();
+    const mine = await board(false);
+    await q('INSERT INTO user_boards (user_id, board_id) VALUES ($1, $2)', [owner.user, mine]);
+    const added = await job(mine);
     const confirmed = await job(await board(true));
-    await q("UPDATE jobs SET enrich_level = 'basic' WHERE id IN ($1, $2)", [open, confirmed]);
-    const marked = await withSystemTx(
-      worker,
-      { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
-      (tx) => markBasicForUpgrade(tx, [title], 50),
-    );
-    expect(marked).toContain(confirmed);
-    expect(marked).not.toContain(open);
+    await q("UPDATE jobs SET enrich_level = 'basic' WHERE id IN ($1, $2)", [added, confirmed]);
+    const mark = (userId: string) =>
+      withSystemTx(worker, { scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, (tx) =>
+        markBasicForUpgrade(tx, [title], 50, userId),
+      );
+    const forOther = await mark(other.user);
+    expect(forOther).toContain(confirmed);
+    expect(forOther).not.toContain(added);
+    await q("UPDATE jobs SET enrich_status = 'done' WHERE id IN ($1, $2)", [added, confirmed]);
+    const forOwner = await mark(owner.user);
+    expect(forOwner).toContain(added);
   });
 });
