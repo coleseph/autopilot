@@ -1,5 +1,5 @@
 {
-  "id": "d38a9b60-24f6-4d5a-afd8-5927357b6c12",
+  "id": "82b1634f-28e5-4f56-99f0-6b0024b12b86",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -9239,6 +9239,12 @@
         "send_after": {
           "name": "send_after",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "placement_reasons": {
+          "name": "placement_reasons",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },

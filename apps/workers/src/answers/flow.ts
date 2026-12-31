@@ -65,13 +65,19 @@ export type PrepareSkipReason =
   /** T-821 D8: the crawl is still reading this job's form (or its last read ended without one). */
   | 'form_being_read'
   | 'no_schema'
-  | 'schema_invalid';
+  | 'schema_invalid'
+  /** The preparation threw after its retries; the workflow logged it and placed for review. */
+  | 'failed';
 
 export type PrepareOutcome =
   | ({ readonly status: 'prepared' } & PrepSummary)
   | { readonly status: 'skipped'; readonly reason: PrepareSkipReason };
 
-const READY: ReadonlySet<string> = new Set(PREPARE_STATES);
+/**
+ * T-956 part 4: answers are also prepared while the application is `drafted`, before it is placed,
+ * so the placement knows which questions only the person can answer.
+ */
+const READY: ReadonlySet<string> = new Set([...PREPARE_STATES, 'drafted']);
 
 export async function prepareApplicationAnswers(
   deps: PrepareFlowDeps,

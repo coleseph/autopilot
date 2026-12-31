@@ -73,6 +73,8 @@ describe.skipIf(DATABASE_URL === undefined)('draftApplication (T-412)', () => {
   const deps = (over: Partial<DraftDeps> = {}): DraftDeps => ({
     data,
     gateway: {} as never,
+    matcher: { match: () => Promise.resolve({ kind: 'unknown' }) },
+    routeOpen: () => Promise.resolve(false),
     tailor: okTailor,
     cover: okCover,
     ...over,

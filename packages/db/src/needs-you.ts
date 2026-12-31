@@ -376,12 +376,6 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
       UPDATE needs_you_items SET resolved_at = now(), resolution_kind = 'withdrawn'
        WHERE application_id = ${item.application_id} AND resolved_at IS NULL`);
   }
-  if (mapping !== null)
-    await prepareAfterMapping(
-      tx,
-      { id: item.id, userId: item.user_id, applicationId: item.application_id },
-      input.trace,
-    );
   const outcome = await settleApplication(tx, {
     itemId: item.id,
     userId: item.user_id,
@@ -390,6 +384,15 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
     actor: input.actor,
     trace: input.trace,
   });
+  // After the settle, so the state read is the one this resolve left (a paused application
+  // that resumes here is prepared; W2 on #881).
+  if (kind !== 'withdrawn')
+    await prepareAfterMapping(
+      tx,
+      { id: item.id, userId: item.user_id, applicationId: item.application_id },
+      input.trace,
+      { confirmedNow: mapping !== null, outcome },
+    );
   return {
     itemId: item.id,
     applicationId: item.application_id,
