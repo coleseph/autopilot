@@ -233,6 +233,8 @@ async function removeClosedMatches(tx: Tx, userId: string, profileId: string): P
              saved_at = coalesce(m.saved_at, i.saved_at), updated_at = now()
         FROM copies c JOIN intent i ON i.root = c.root
        WHERE m.id = c.id AND NOT c.has_root AND NOT c.applied AND c.rn = 1
+         -- T-894 D3: never onto an original the person may not see (a board nobody confirmed).
+         AND EXISTS (SELECT 1 FROM jobs rj WHERE rj.id = c.root AND ${boardVisibleTo('rj', userId)})
       RETURNING 1),
     folded AS (
       DELETE FROM matches m USING copies c

@@ -20,6 +20,7 @@ export const TX_ENTRIES = new Set([
   'withAnalyticsTx',
   'withEmployerTx',
   'withGlobalReadTx',
+  'withGuestTx',
   'withOpsTx',
   'withStaffTx',
   'withSupportTx',

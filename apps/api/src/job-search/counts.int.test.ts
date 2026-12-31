@@ -84,7 +84,7 @@ describe.skipIf(DATABASE_URL === undefined)(
         ]);
         company = await one(`INSERT INTO companies (name) VALUES ('Acme Counts') RETURNING id`);
         board = await one(
-          `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','cnt',$1) RETURNING id`,
+          `INSERT INTO company_boards (ats, slug, company_id, confirmed_via) VALUES ('greenhouse','cnt',$1,'import') RETURNING id`,
           [company],
         );
         for (const [seniority, remote] of [
@@ -145,6 +145,8 @@ describe.skipIf(DATABASE_URL === undefined)(
         incr: (k, t) => kv.incr(k, t),
         take: (k) => kv.take(k),
         hit: (k, w) => kv.hit(k, w),
+        touch: (k, t) => kv.touch(k, t),
+        claimMembers: (...a) => kv.claimMembers(...a),
       };
       const s2 = createJobSearchService(KEYS, undefined, spied);
       await app.withUserTx(A, (tx) => s2.counts({ q: 'secret words' }, { userId: A, tx }));

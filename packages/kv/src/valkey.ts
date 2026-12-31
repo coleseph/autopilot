@@ -13,7 +13,7 @@ import { KvUnavailableError, hashKeys } from './kv.js';
 import type { KvStore } from './types.js';
 
 /** The commands this store uses, so tests can stand a fake in for the client. */
-export type ValkeyClient = Pick<Redis, 'get' | 'set' | 'del' | 'getdel' | 'eval'>;
+export type ValkeyClient = Pick<Redis, 'get' | 'set' | 'del' | 'getdel' | 'pexpire' | 'eval'>;
 
 /** Command deadline: well under the API's 30 s request timeout, far above Valkey's sub-ms p99. */
 export const KV_COMMAND_TIMEOUT_MS = 500;
@@ -33,6 +33,22 @@ if n == 1 or ttl < 0 then
   ttl = tonumber(ARGV[1])
 end
 return {n, ttl}`;
+
+/** ARGV: max, window ms, members. Adds what still fits; returns the members now in the set. */
+const CLAIM = `
+local n = redis.call('SCARD', KEYS[1])
+local out = {}
+for i = 3, #ARGV do
+  if redis.call('SISMEMBER', KEYS[1], ARGV[i]) == 1 then
+    out[#out + 1] = ARGV[i]
+  elseif n < tonumber(ARGV[1]) then
+    redis.call('SADD', KEYS[1], ARGV[i])
+    n = n + 1
+    out[#out + 1] = ARGV[i]
+  end
+end
+if n > 0 and redis.call('PTTL', KEYS[1]) < 0 then redis.call('PEXPIRE', KEYS[1], ARGV[2]) end
+return out`;
 
 function positiveInt(n: number, what: string): number {
   if (!Number.isSafeInteger(n) || n <= 0)
@@ -101,6 +117,28 @@ export class ValkeyKv implements KvStore {
     const [count, ttlMs]: unknown[] = Array.isArray(out) ? (out as unknown[]) : [];
     if (typeof count !== 'number' || typeof ttlMs !== 'number') throw new KvUnavailableError();
     return { count, ttlMs };
+  }
+
+  async touch(key: string, ttlSeconds: number): Promise<boolean> {
+    const ttl = positiveInt(ttlSeconds, 'ttl');
+    return (await call(() => this.client.pexpire(key, ttl * 1000), this.timeoutMs)) === 1;
+  }
+
+  async claimMembers(
+    key: string,
+    members: readonly string[],
+    max: number,
+    windowMs: number,
+  ): Promise<string[]> {
+    const ms = positiveInt(windowMs, 'window');
+    const limit = positiveInt(max, 'max');
+    if (members.length === 0) return [];
+    const out: unknown = await call(
+      () => this.client.eval(CLAIM, 1, key, limit, ms, ...members),
+      this.timeoutMs,
+    );
+    if (!Array.isArray(out)) throw new KvUnavailableError();
+    return out.map(String);
   }
 }
 

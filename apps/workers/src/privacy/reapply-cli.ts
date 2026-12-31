@@ -5,6 +5,8 @@
  *
  *   DATABASE_URL                 restored database (worker connection)
  *   DELETION_LEDGER_BUCKET       deletion ledger bucket (required; --no-ledger only for local runs)
+ *   S3_DOCUMENTS_BUCKET          buckets that hold visitors' files (T-863; required like the ledger,
+ *   S3_QUARANTINE_BUCKET         --no-ledger skips them too)
  *   --source-database-url=URL    optional: another database whose completed deletions also count
  *
  * Prints counts and user ids only.
@@ -13,6 +15,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { createDataAccess, createWrappedKeyStore, type DataAccess } from '@autopilot/db';
 import { initTracing, withSystemTrace } from '@autopilot/observability';
 import { createS3DeletionLedger } from './ledger.js';
+import { createS3GuestFiles } from './object-eraser.js';
 import { reapplyCompletedDeletions } from './reapply.js';
 
 const fail = (msg: string): never => {
@@ -28,6 +31,13 @@ const noLedger = args.includes('--no-ledger');
 const bucket = process.env['DELETION_LEDGER_BUCKET'];
 if (!noLedger && (bucket === undefined || bucket === ''))
   fail('DELETION_LEDGER_BUCKET is required (the ledger is the primary source)');
+
+const guestBuckets = [
+  process.env['S3_DOCUMENTS_BUCKET'],
+  process.env['S3_QUARANTINE_BUCKET'],
+].filter((b): b is string => b !== undefined && b !== '');
+if (!noLedger && guestBuckets.length < 2)
+  fail('S3_DOCUMENTS_BUCKET and S3_QUARANTINE_BUCKET are required (visitor files are dropped)');
 
 const data = createDataAccess({
   connectionString: url as string,
@@ -49,6 +59,9 @@ try {
         ? undefined
         : createS3DeletionLedger({ client: new S3Client({}), bucket: bucket as string }),
       sourceData,
+      guestFiles: noLedger
+        ? undefined
+        : createS3GuestFiles({ client: new S3Client({}), buckets: guestBuckets }),
     }),
   );
   console.log(
@@ -58,6 +71,7 @@ try {
       redeleted: out.redeleted.length,
       users: out.redeleted,
       rescheduled: out.rescheduled,
+      guests: out.guests,
     }),
   );
 } finally {

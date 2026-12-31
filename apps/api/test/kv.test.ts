@@ -6,7 +6,17 @@ import { FALLBACK_SHARE, kvRateLimitStore, strictCount } from '../src/routing/ra
 /** A store whose every call fails as if the network were down. */
 const down = (): KvStore => {
   const fail = () => Promise.reject(new KvUnavailableError());
-  return { get: fail, setNx: fail, set: fail, delete: fail, incr: fail, take: fail, hit: fail };
+  return {
+    get: fail,
+    setNx: fail,
+    set: fail,
+    delete: fail,
+    incr: fail,
+    take: fail,
+    hit: fail,
+    touch: fail,
+    claimMembers: fail,
+  };
 };
 
 type Res = { current: number; ttl: number };

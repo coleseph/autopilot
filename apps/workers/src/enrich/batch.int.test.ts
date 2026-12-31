@@ -169,7 +169,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
       sourceId = ids.get('fixture_ats') ?? '';
       const c = await one("INSERT INTO companies (name) VALUES ('Northwind') RETURNING id");
       boardId = await one(
-        "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'fixture', 'a') RETURNING id",
+        "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'fixture', 'a', 'import') RETURNING id",
         [c],
       );
       // Nobody targets the title yet, so the pass leaves these jobs basic.
