@@ -16,7 +16,7 @@ import type { EmployerDeps } from '../types';
 
 const CSRF = 'csrf-jobs';
 export const DAY = 86_400_000;
-export type Json = Record<string, unknown>;
+type Json = Record<string, unknown>;
 export interface Answer {
   status: number;
   body: Json & { error?: { code: string; details?: { path: string; code: string }[] } };
