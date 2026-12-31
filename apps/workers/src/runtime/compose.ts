@@ -73,6 +73,7 @@ import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
+import { runVisibilityExpire } from '../visibility/expire.js';
 import { runCardStats } from '../visibility/stats.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -167,6 +168,8 @@ export interface WorkerWiring {
   readonly closedJobSweep?: boolean;
   /** T-975: the 15-minute recount of shared candidate cards. General service only. */
   readonly cardStats?: boolean;
+  /** T-975 part 3: the every-minute sweep of expired candidate cards (general role). */
+  readonly visibilityExpire?: boolean;
   /** Turns on the daily archive of closed jobs (T-827). */
   readonly jobArchive?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
@@ -437,6 +440,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'visibility.card_stats': {
             run: async () => {
               await runCardStats({ data: w.data });
+            },
+          },
+        }
+      : {}),
+    ...(w.visibilityExpire === true
+      ? {
+          'visibility.expire': {
+            run: async () => {
+              await runVisibilityExpire({ data: w.data });
             },
           },
         }
