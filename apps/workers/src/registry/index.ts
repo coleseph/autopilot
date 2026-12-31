@@ -150,4 +150,5 @@ export async function backfillUserBoardsCommand(
   }
 }
 
+export * from './board-moves.js';
 export * from './company-pages.js';

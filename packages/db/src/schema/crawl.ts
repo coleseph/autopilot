@@ -13,8 +13,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { TZ, pk } from './columns.js';
-import { companyBoards, jobs, jobSources } from './discovery.js';
+import { TZ, pk, timestamps } from './columns.js';
+import { companies, companyBoards, jobs, jobSources } from './discovery.js';
 
 /** crawl_host_holds (global, T-950 §D4). Claims skip every board on a held host. Overwritten, never purged. */
 export const crawlHostHolds = pgTable(
@@ -139,5 +139,33 @@ export const postingDetailQueue = pgTable(
     check('posting_detail_queue_state_known', sql`${t.state} IN ('waiting', 'given_up', 'gone')`),
     check('posting_detail_queue_priority_range', sql`${t.priority} BETWEEN 0 AND 3`),
     check('posting_detail_queue_ref_small', sql`pg_column_size(${t.detailRef}) <= 1024`),
+  ],
+);
+
+/**
+ * board_proposals (global, T-829 part 2). A board that may be where an employer moved to after its
+ * board was retired as gone, with the evidence. Only a proposal: nothing registers or crawls it.
+ * Retention: kept.
+ */
+export const boardProposals = pgTable(
+  'board_proposals',
+  {
+    id: pk(),
+    retiredBoardId: uuid('retired_board_id')
+      .notNull()
+      .references(() => companyBoards.id, { onDelete: 'cascade' }), // S0
+    companyId: uuid('company_id').references(() => companies.id), // S0
+    ats: text('ats').notNull(), // S0
+    slug: text('slug').notNull(), // S0
+    evidence: text('evidence').notNull(), // S0
+    detail: text('detail'), // S0
+    status: text('status').default('open').notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    check('board_proposals_evidence_known', sql`${t.evidence} IN ('same_slug', 'careers_link')`),
+    check('board_proposals_status_known', sql`${t.status} IN ('open', 'accepted', 'dismissed')`),
+    uniqueIndex('board_proposals_board_ats_slug_key').on(t.retiredBoardId, t.ats, t.slug),
+    index('board_proposals_company_idx').on(t.companyId),
   ],
 );

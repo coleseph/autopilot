@@ -42,7 +42,7 @@ export interface CompanyPagesSummary {
 }
 
 /** One listing call to a board that is not stored yet: does it have a job? */
-function jobCheck(registry: ConnectorRegistry, runtime: DiscoveryRuntime): BoardJobCheck {
+export function jobCheck(registry: ConnectorRegistry, runtime: DiscoveryRuntime): BoardJobCheck {
   return async (board) => {
     const connector = registry.forAts(board.ats);
     if (connector === undefined) return 'unsupported';

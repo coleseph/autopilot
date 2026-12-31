@@ -52,7 +52,7 @@ import {
   type EnrichDeps,
 } from '../enrich/index.js';
 import { gmailHandlers, pollGmail } from '../gmail/index.js';
-import { runHealthPass } from '../registry/index.js';
+import { runHealthPass, searchMovedBoards } from '../registry/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
 import {
   notifyHandlers,
@@ -502,6 +502,8 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.registry_health': {
             run: async (signal) => {
               await runHealthPass(w.data, discovery.runtime.fetcher, 200, signal);
+              // T-829 part 2: an employer that left a retired board may be on another system.
+              await searchMovedBoards(w.data, discovery.registry, discovery.runtime, signal);
             },
           },
         }

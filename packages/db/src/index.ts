@@ -230,6 +230,7 @@ export * from './board-confirmation.js';
 export * from './employer-claims.js';
 export * from './board-backfill.js';
 export * from './company-exclusions.js';
+export { addBoardProposals, claimMoveSearches, type MoveSearch } from './board-moves.js';
 export {
   boardHealthCounts,
   claimBoardsForHealthProbe,

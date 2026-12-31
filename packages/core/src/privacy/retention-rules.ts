@@ -861,6 +861,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'last_seen_at', duration: { amount: 90, unit: 'days' } },
   },
   {
+    table: 'board_proposals',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'a proposal waits for a person to decide; no user data' },
+  },
+  {
     table: 'crawl_board_events',
     register: '1 year',
     // Migration 0114: the append-only trigger lets the retention scope delete a row past this age.

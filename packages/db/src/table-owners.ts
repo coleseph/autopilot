@@ -40,6 +40,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-304)',
   },
+  board_proposals: {
+    side: 'system',
+    why: 'Discovery: platform-internal proposals of moved boards (T-829)',
+  },
   company_page_requests: {
     side: 'candidate',
     why: 'Discovery: careers pages the candidate asked to add (T-951)',
