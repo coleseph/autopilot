@@ -20,6 +20,7 @@ import {
   type RecentApplication,
 } from '@autopilot/core';
 import type { Lane, TraceOrigin } from '@autopilot/contracts';
+import { LANE_POLICY_V2_VERSION } from '@autopilot/core';
 import { and, eq, sql } from 'drizzle-orm';
 import { loadEntitlements } from './billing.js';
 import { PLACER_ACTOR } from './placement-facts.js';
@@ -191,7 +192,9 @@ export async function reserveFromMatch(
 /**
  * Matches the automatic placer may reserve for one profile (T-956 design section 6): scored,
  * provisionally Auto under lane-v2, at or above `minFit`, on an open job, with no application yet,
- * best first. The company exclusions of the approval are applied here; everything else is checked
+ * a match that can be sent as it is before one that first asks the person something (a stored Auto
+ * with a reason, such as an unanswered eligibility question), so a waiting question never takes the
+ * place of a send; then best first. The company exclusions of the approval are applied here; everything else is checked
  * again by `reserveFromMatch`. A job on a board nobody has confirmed (T-894) is never taken, not
  * even for the person who added the board: they may add it to their queue themselves.
  */
@@ -211,30 +214,34 @@ export async function loadPlacerCandidates(
       FROM matches m
       JOIN jobs j ON j.id = m.job_id
      WHERE m.user_id = ${userId} AND m.profile_id = ${profileId}
-       AND m.status = 'scored' AND m.lane = 'auto' AND m.policy_version = 'lane-v2'
+       AND m.status = 'scored' AND m.lane = 'auto' AND m.policy_version = ${LANE_POLICY_V2_VERSION}
        AND m.score >= ${opts.minFit}
        AND j.closed_at IS NULL
        AND (j.company_id IS NULL OR NOT (j.company_id = ANY (${excluded}::uuid[])))
        AND NOT ${onUnconfirmedBoard('j')}
        AND NOT EXISTS (SELECT 1 FROM applications a
                         WHERE a.user_id = m.user_id AND a.match_id = m.id)
-     ORDER BY m.score DESC, m.id
+     ORDER BY (cardinality(coalesce(m.lane_reasons, '{}')) > 0), m.score DESC, m.id
      LIMIT ${opts.limit}`);
   return res.rows.map((r) => r.id);
 }
 
-/** Applications of this profile the placer reserved since the start of the UTC day. */
+/**
+ * Applications the placer reserved since the start of the UTC day: for the person as a whole (the
+ * approval's daily limit is one limit for all their profiles) and for this profile (its own cap).
+ */
 export async function placerReservedToday(
   tx: Tx,
   userId: string,
   profileId: string,
   utcDayStart: Date,
-): Promise<number> {
-  const res = await tx.execute<{ n: number }>(sql`
-    SELECT count(*)::int AS n
+): Promise<{ readonly person: number; readonly profile: number }> {
+  const res = await tx.execute<{ person: number; profile: number }>(sql`
+    SELECT count(*)::int AS person,
+           (count(*) FILTER (WHERE a.profile_id = ${profileId}))::int AS profile
       FROM application_events e
       JOIN applications a ON a.id = e.application_id
      WHERE e.user_id = ${userId} AND e.event = 'queue' AND e.actor = ${PLACER_ACTOR}
-       AND e.created_at >= ${utcDayStart.toISOString()} AND a.profile_id = ${profileId}`);
-  return res.rows[0]?.n ?? 0;
+       AND e.created_at >= ${utcDayStart.toISOString()}`);
+  return { person: res.rows[0]?.person ?? 0, profile: res.rows[0]?.profile ?? 0 };
 }

@@ -65,9 +65,13 @@ export function placeMatches(
       if (profile.settings.autonomy !== 'auto')
         return { status: 'placed', reserved: 0, refused: 0 };
       const { scope } = approval;
-      let left =
-        Math.min(scope.dailyLimit, profile.settings.dailyCap) -
-        (await placerReservedToday(tx, userId, profileId, utcDayStart(now)));
+      // The approval's limit is the person's, across every profile it names; the cap is this
+      // profile's own. Counted under the approval lock, so two profiles' runs cannot both take it.
+      const today = await placerReservedToday(tx, userId, profileId, utcDayStart(now));
+      let left = Math.min(
+        scope.dailyLimit - today.person,
+        profile.settings.dailyCap - today.profile,
+      );
       if (left <= 0) return { status: 'placed', reserved: 0, refused: 0 };
       const candidates = await loadPlacerCandidates(tx, userId, profileId, {
         minFit: scope.minFit,

@@ -63,7 +63,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
   /** A job at its own company and board, with a form that was read, and this person's match. */
   const match = async (
     who: { user: string; profile: string },
-    over: { score?: number; lane?: string; company?: string; form?: boolean; via?: null } = {},
+    over: {
+      score?: number;
+      lane?: string;
+      company?: string;
+      form?: boolean;
+      via?: null;
+      reasons?: string[];
+    } = {},
   ) => {
     n += 1;
     const company =
@@ -102,8 +109,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
         [job],
       );
     const id = await one(
-      "INSERT INTO matches (user_id, profile_id, job_id, score, lane, lane_reasons, policy_version, status) VALUES ($1, $2, $3, $4, $5, '{}', 'lane-v2', 'scored') RETURNING id",
-      [who.user, who.profile, job, over.score ?? 90, over.lane ?? 'auto'],
+      "INSERT INTO matches (user_id, profile_id, job_id, score, lane, lane_reasons, policy_version, status) VALUES ($1, $2, $3, $4, $5, $6, 'lane-v2', 'scored') RETURNING id",
+      [who.user, who.profile, job, over.score ?? 90, over.lane ?? 'auto', over.reasons ?? []],
     );
     return { id, job, company };
   };
@@ -217,6 +224,42 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
       status: 'not_approved',
     });
     expect(await reserved(reviewer.user)).toEqual([]);
+  });
+
+  it('W2 on #939: the approval’s daily limit is the person’s, across every profile it names', async () => {
+    const who = await person();
+    const second = {
+      user: who.user,
+      profile: await one(
+        "INSERT INTO profiles (user_id, name, autonomy, daily_cap, weekly_cap, fit_threshold) VALUES ($1, 'second', 'auto', 20, 100, 50) RETURNING id",
+        [who.user],
+      ),
+    };
+    for (const p of [who, who, second, second, second]) await match(p);
+    await approve(who, { profileIds: [who.profile, second.profile], dailyLimit: 3 });
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 2, refused: 0 });
+    // Two of the person's three are used: the second profile gets one, not three more.
+    expect(await place(second)).toEqual({ status: 'placed', reserved: 1, refused: 0 });
+    expect(await place(second)).toEqual({ status: 'placed', reserved: 0, refused: 0 });
+    expect(await reserved(who.user)).toHaveLength(3);
+  });
+
+  it('W2 on #939: a match that first asks the person something never takes a send’s place', async () => {
+    const who = await person();
+    // The better fit has an unanswered eligibility question; the other can go as it is.
+    const asks = await match(who, { score: 99, reasons: ['knockout'] });
+    const sends = await match(who, { score: 70 });
+    await approve(who, { dailyLimit: 1 });
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 1, refused: 0 });
+    expect((await reserved(who.user)).map((r) => r.match_id)).toEqual([sends.id]);
+    // With room left the asking match is reserved too: the person answers once and it goes on.
+    const roomy = await person();
+    const ask2 = await match(roomy, { score: 99, reasons: ['knockout'] });
+    const send2 = await match(roomy, { score: 70 });
+    await approve(roomy);
+    expect(await place(roomy)).toEqual({ status: 'placed', reserved: 2, refused: 0 });
+    expect((await reserved(roomy.user)).map((r) => r.match_id)).toEqual([send2.id, ask2.id]);
+    expect(asks.id).not.toBe(ask2.id);
   });
 
   it('holds to the approval’s daily limit, the company cooldown, the excluded companies and an unread form', async () => {
