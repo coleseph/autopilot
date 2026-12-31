@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '08aecb572a1c5083a4aaa6d2e71ba4675b2612530e67c90267b6b77d8a03cf6a';
+export const REGISTER_HASH = 'd444a2eddd8209b4abe76fcbe2fe39e7e933c13379d5fa77466fe06f7a36bdf4';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -9075,6 +9075,88 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'start_roles',
+    owner: 'global',
+    retention: 'with its search row; deleted when the role closes',
+    columns: [
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'title_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'level',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'work_type',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refuses_sponsor',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'needs_us_person',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'needs_clearance',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_top_usd',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'mode',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_us',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'in_us',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'place_ids',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'states',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_listed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'hidden',
         cls: 'S0',
         flags: '',
       },

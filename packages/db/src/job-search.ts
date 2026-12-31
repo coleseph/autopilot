@@ -11,6 +11,7 @@ import { cutText, jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { paySql } from './pay.js';
 import { idArray } from './processing-stages.js';
+import { writeStartRoles, type StartRoleInput } from './start-roles.js';
 import type { Tx } from './tx.js';
 
 const DESCRIPTION_CHARS = 8_000;
@@ -308,6 +309,7 @@ export async function refreshRoleSearch(
       live.map((r) => r.roleId),
     );
     const rows: PendingRow[] = [];
+    const startInputs: StartRoleInput[] = [];
     for (const { roleId, primaryJobId } of live) {
       const primary = primaries.get(primaryJobId);
       if (primary === undefined) continue;
@@ -315,6 +317,7 @@ export async function refreshRoleSearch(
       const row = buildSearchRow(primaryJobId, primary, mine, now);
       const lastSeen = latest(mine.map((c) => c.last_seen_at));
       rows.push({ roleId, row, hash: searchContentHash(row), lastSeen });
+      startInputs.push({ roleId, search: row, description: primary.description ?? '' });
     }
     const shown = new Set(rows.map((r) => r.roleId));
     const hidden = ids.filter((id) => !shown.has(id));
@@ -325,6 +328,7 @@ export async function refreshRoleSearch(
       changed += gone.rows.length;
     }
     changed += await writeRows(tx, rows);
+    await writeStartRoles(tx, startInputs);
   }
   return changed;
 }
@@ -345,6 +349,9 @@ export async function staleSearchRoles(tx: Tx, limit: number): Promise<string[]>
     UNION
     (SELECT s.role_id FROM job_search s JOIN job_roles r ON r.id = s.role_id
       WHERE NOT r.open OR r.merged_into IS NOT NULL LIMIT ${limit})
+    UNION
+    (SELECT s.role_id FROM job_search s
+      WHERE NOT EXISTS (SELECT 1 FROM start_roles w WHERE w.role_id = s.role_id) LIMIT ${limit})
     UNION
     (SELECT s.role_id FROM job_search s JOIN jobs j ON j.role_id = s.role_id
       WHERE j.content_changed_at > s.refreshed_at OR j.closed_at > s.refreshed_at LIMIT ${limit})

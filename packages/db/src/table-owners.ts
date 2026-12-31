@@ -166,6 +166,7 @@ export const TABLE_OWNERS: Readonly<
   job_role_events: { side: 'system', why: 'Discovery: role history, platform-internal (T-961)' },
   job_roles: { side: 'system', why: 'Discovery: role identity, platform-internal (T-961)' },
   job_search: { side: 'system', why: 'Discovery: search read model, platform-internal (T-961)' },
+  start_roles: { side: 'system', why: 'Discovery: narrow count table for the start page (T-865)' },
   job_runs: { side: 'system', why: 'Platform: platform-internal (T-703)' },
   job_sources: {
     side: 'candidate',
