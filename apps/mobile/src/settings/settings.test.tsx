@@ -252,6 +252,7 @@ describe('T-931 Settings hub', () => {
       '/settings/security',
       '/settings/notifications',
       '/settings/billing',
+      '/settings/privacy',
       '/settings/sending',
       '/settings/data',
       '/settings/support',

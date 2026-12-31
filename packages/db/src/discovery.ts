@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
-import { listColumns, WHOLE_POSTING } from './job-upsert-columns.js';
+import { keptRemoteType, listColumns, needsWrite, WHOLE_POSTING } from './job-upsert-columns.js';
 import { int4OrNull } from './pay.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
@@ -292,7 +292,10 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
     }
     case 'not_modified': {
       const next = check.next;
+      // T-826: the same complete listing again, so its postings were seen now. A board whose last
+      // listing was cut short or empty has no mark, and gets none here.
       return sql`health = 'ok', failure_count = 0,
+          listed_at = CASE WHEN listed_at IS NOT NULL THEN ${at} END,
           etag = coalesce(${check.etag ?? null}, etag),
           last_modified = coalesce(${storableLastModified(check.lastModified)}, last_modified),
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
@@ -381,14 +384,22 @@ export async function loadListingHashes(tx: Tx, boardId: string): Promise<Map<st
 }
 
 /**
- * T-714 §4: marks postings that were listed again with an unchanged list entry as seen, in one
- * statement. Content, hashes and enrichment state are left alone; a job that had been closed is
- * open again, as the full upsert would make it. Only rows whose stored listing hash still matches
- * are touched, so a concurrent change is never hidden. Returns the rows touched.
+ * T-714 §4, T-826: postings that were listed again with an unchanged list entry. On a complete
+ * listing the board's own mark says they were seen (last-seen.ts), so only a job that had been
+ * closed or was counting absences, or that another board owns, is written: it is open again, as the
+ * full upsert would make it.
+ * With `touch` (a listing cut short) every one is marked on its own. Only rows whose stored listing
+ * hash still matches are touched, so a concurrent change is never hidden. Returns the rows written.
  */
 export async function markPostingsSeen(
   tx: Tx,
-  input: { readonly sourceId: string; readonly seen: readonly SeenPosting[] },
+  input: {
+    readonly sourceId: string;
+    /** The board that was listed. */
+    readonly boardId: string;
+    readonly seen: readonly SeenPosting[];
+    readonly touch?: boolean | undefined;
+  },
 ): Promise<number> {
   if (input.seen.length === 0) return 0;
   const r = await tx.execute(sql`
@@ -398,7 +409,9 @@ export async function markPostingsSeen(
     FROM unnest(${textArray(input.seen.map((p) => p.externalId))},
                 ${textArray(input.seen.map((p) => p.listingHash))}) AS s(external_id, listing_hash)
     WHERE j.source_id = ${input.sourceId} AND j.external_id = s.external_id
-      AND j.listing_hash = s.listing_hash`);
+      AND j.listing_hash = s.listing_hash
+      AND (${input.touch === true} OR j.closed_at IS NOT NULL OR j.missing_count > 0
+           OR j.board_id IS DISTINCT FROM ${input.boardId}::uuid)`);
   return r.rowCount ?? 0;
 }
 
@@ -449,8 +462,12 @@ function discoveredRows(jobs: readonly DiscoveredJob[]) {
 /**
  * Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags (T-301) and a
  * content hash (T-306): when the hash changes the job's version goes up and it is queued for
- * enrichment again; an unchanged posting only bumps last_seen_at, so a re-run never costs a model
- * call. A reopened (previously skipped) job is queued again too.
+ * enrichment again, so a re-run never costs a model call. A reopened (previously skipped) job is
+ * queued again too.
+ *
+ * T-826: a posting that is stored as listed is not written, nor locked: it is left out before the
+ * insert, because an `ON CONFLICT ... WHERE` that is false still locks the row, and a lock is a
+ * write too.
  *
  * T-714 §5: one `INSERT … SELECT FROM jsonb_to_recordset` per 500 jobs, never a statement per row.
  * A posting listed twice keeps its last entry (one row may not be upserted twice in a statement).
@@ -466,6 +483,8 @@ export async function upsertDiscoveredJobs(
      * columns its detail owns. A posting already stored then keeps them (list mode).
      */
     readonly detailAdds?: readonly ('pay' | 'text' | 'form')[] | undefined;
+    /** The listing was cut short: each posting on it keeps its own last-seen mark (last-seen.ts). */
+    readonly touch?: boolean | undefined;
   },
 ): Promise<number> {
   const rows = discoveredRows(input.jobs);
@@ -488,9 +507,11 @@ export async function upsertDiscoveredJobs(
                comp_currency text, description_text text,
                posted_at timestamptz, terms_flags jsonb, normalized_title text,
                description_hash text, content_hash text, listing_hash text)
+        LEFT JOIN jobs j ON j.source_id = ${input.sourceId}::uuid AND j.external_id = r.external_id
+       WHERE j.id IS NULL OR ${input.touch === true} OR ${needsWrite(input.boardId, input.detailAdds === undefined)}
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
-        location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
+        location = EXCLUDED.location, remote_type = ${keptRemoteType(input.detailAdds)},
         posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL,
         missing_count = 0, first_missing_at = NULL,
         terms_flags = EXCLUDED.terms_flags,
