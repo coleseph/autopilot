@@ -178,6 +178,11 @@
     "kind": "manual",
     "reason": "Proven once by hand, as the criterion says: the rehearsal was run on a checkout of the audit commit fa69299 and came out red (Greenhouse and SmartRecruiters stored nothing, the run did not end). The output is in the build's pull request and the shim that made it run is described in docs/design/T-832.md D8"
   },
+  "T-847 AC 4": {
+    "kind": "later-part",
+    "reason": "T-847 is built in parts (parts 1 to 3 are the time zone, the hand link and the invitation); part 4 (the one list and the page of one interview) names this criterion in a test title and removes this entry",
+      "until": "2027-01-06"
+    },
   "T-866 AC 2": {
     "kind": "later-part",
     "reason": "The model half (the injection set, a name that is not in the catalogue, a removal with no negation) is the route readStartMessage of part 2; the rules half is the property test in packages/core/src/start/read.test.ts (T-866 part 2)",

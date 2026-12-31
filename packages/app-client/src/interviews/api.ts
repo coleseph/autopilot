@@ -7,6 +7,7 @@ import {
   ApiError,
   callRoute,
   interviewsDismiss,
+  interviewsLink,
   interviewsList,
   interviewsPrepPack,
   interviewsPrepPackRegenerate,
@@ -33,6 +34,19 @@ export function scheduleInterview(
   return call(
     async (opts) =>
       (await callRoute(interviewsSchedule, { params: { itemId }, body: { scheduledAt } }, opts))
+        .status,
+  );
+}
+
+/** T-847: says which application an interview is for; its prep pack starts within a minute. */
+export function linkInterview(
+  call: Call,
+  itemId: string,
+  applicationId: string,
+): Promise<Outcome<string>> {
+  return call(
+    async (opts) =>
+      (await callRoute(interviewsLink, { params: { itemId }, body: { applicationId } }, opts))
         .status,
   );
 }
