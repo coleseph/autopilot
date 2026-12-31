@@ -9,6 +9,8 @@ import {
   ERROR,
   NOTICE,
   REASON_LABEL,
+  VOICE_TEXT,
+  voiceMinutesLeft,
   createSession,
   loadQueue,
   loadVoiceStatus,
@@ -43,24 +45,18 @@ function Voice({
       if (out?.ok === true) onChanged();
     });
   };
-  if (!status.available)
-    return (
-      <Text testID="voice-unavailable">
-        Voice practice is not switched on yet. Typing works the same way and stays available
-        afterwards.
-      </Text>
-    );
+  if (!status.available) return <Text testID="voice-unavailable">{VOICE_TEXT.notOn}</Text>;
   return (
     <Card>
       <View style={styles.body}>
         <WriteNote state={write.state} />
         <Text bold accessibilityRole="header">
-          {status.consented ? 'Voice practice is on' : 'Practice out loud'}
+          {status.consented ? VOICE_TEXT.onHeading : VOICE_TEXT.offerHeading}
         </Text>
         <Text>
           {status.consented
-            ? `You have about ${String(Math.floor(status.secondsLeft / 60))} minutes of spoken practice left this month. Typing is always available. ${NOTICE.voice_off}`
-            : 'If you turn this on, you can speak your answer. Your recording is sent to Amazon Transcribe to turn it into text, then deleted within 24 hours; we keep only the text. The microphone is never opened until you press record, and you can type instead at any time.'}
+            ? `${voiceMinutesLeft(status.secondsLeft)} ${NOTICE.voice_off}`
+            : VOICE_TEXT.offer}
         </Text>
         <Button
           variant="secondary"
@@ -69,7 +65,7 @@ function Voice({
             set(!status.consented);
           }}
         >
-          {status.consented ? 'Switch voice practice off' : 'Allow voice practice'}
+          {status.consented ? VOICE_TEXT.switchOff : VOICE_TEXT.allow}
         </Button>
       </View>
     </Card>
