@@ -10,7 +10,7 @@
 -- that rule, so no console bug can list such a job.
 ALTER TABLE "staff_audit_events" DROP CONSTRAINT "staff_audit_events_action_ck";
 --> statement-breakpoint
-ALTER TABLE "staff_audit_events" ADD CONSTRAINT "staff_audit_events_action_ck" CHECK ("action" in ('staff.sign_in', 'staff.sign_in_failed', 'staff.create', 'staff.disable', 'staff.enrol.issue', 'staff.key.enroll', 'staff.key.clone_suspected', 'staff.session.revoke_all', 'breakglass.request', 'breakglass.approve', 'breakglass.issue', 'terms.confirm', 'terms.withdraw', 'terms.grant', 'terms.close', 'employer_job.clear', 'employer_job.send_back'));
+ALTER TABLE "staff_audit_events" ADD CONSTRAINT "staff_audit_events_action_ck" CHECK ("action" in ('staff.sign_in', 'staff.sign_in_failed', 'staff.create', 'staff.disable', 'staff.enrol.issue', 'staff.key.enroll', 'staff.key.clone_suspected', 'staff.session.revoke_all', 'breakglass.request', 'breakglass.approve', 'breakglass.issue', 'terms.confirm', 'terms.withdraw', 'terms.grant', 'terms.close', 'invite.create', 'invite.cancel', 'employer_job.clear', 'employer_job.send_back'));
 --> statement-breakpoint
 -- A job staff sent back is a draft that still says why; publishing it again empties the codes.
 ALTER TABLE "employer_jobs" DROP CONSTRAINT "employer_jobs_hold_ck";
