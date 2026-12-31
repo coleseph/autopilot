@@ -261,15 +261,5 @@
     "kind": "later-part",
     "reason": "No text before the account and consent, and the delete scan, are part 1 (the draft table and routes); part 1 names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
-  },
-  "T-967 AC 1": {
-    "kind": "later-part",
-    "reason": "T-967 is built in four parts; part 1 is the data and definers (PR #976); part 2 (the link worker and routes) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-967 AC 5": {
-    "kind": "later-part",
-    "reason": "T-967 is built in four parts; part 1 is the data and definers (PR #976); part 2 (the link worker) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
   }
 }

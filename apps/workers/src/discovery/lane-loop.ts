@@ -24,6 +24,7 @@ import {
   type LaneSettings,
 } from '@autopilot/sources';
 import { runCompanyPages } from '../registry/company-pages.js';
+import { runEmployerLinks } from '../employer-link/links.js';
 import { claimDetails, readClaimedBatch, type DetailStepResult } from './detail-step.js';
 import { gaugeLoop, type GaugeEvent } from './lane-gauges.js';
 import { fairTurns, type FairTurns } from './lane-turns.js';
@@ -368,6 +369,8 @@ async function companyPagesLoop(opts: LaneRunOptions, clock: LaneClock): Promise
       );
       if (done.checked > 0)
         opts.onEvent?.({ kind: 'company_pages', checked: done.checked, failed: false });
+      // T-967: links employers pasted use the same fetch stack, one pass after the users' pages.
+      await withSystemTrace('crawl_lane', () => runEmployerLinks(opts.data, opts.registry, runtime));
     } catch {
       opts.onEvent?.({ kind: 'company_pages', checked: 0, failed: true });
     }

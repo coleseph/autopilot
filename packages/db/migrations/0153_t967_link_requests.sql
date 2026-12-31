@@ -136,7 +136,8 @@ BEGIN
     RETURNING q.id, q.org_id, q.url;
 END $$;
 --> statement-breakpoint
--- D3: does this board, or the page it was found on, belong to the organisation? Reads stored evidence only.
+-- D3: does this board belong to the organisation? Only a page's own JobPosting markup on a verified domain, or a stored
+-- confirmed board of such a company. A link from the organisation's page to an ATS board proves nothing (D1).
 CREATE FUNCTION app_link_authorize(p_org uuid, p_ats text, p_slug text, p_host text) RETURNS boolean
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
@@ -184,7 +185,7 @@ BEGIN
   PERFORM set_config('app.employer_claims', 'on', true);
   SELECT EXISTS (
     SELECT 1 FROM employer_domain_claims d
-     WHERE d.org_id = p_org AND d.status = 'verified'
+     WHERE d.org_id = p_org AND d.status = 'verified' AND p_ats = 'jsonld' AND lower(p_slug) = lower(p_host)
        AND (lower(p_host) = d.domain OR right(lower(p_host), length(d.domain) + 1) = '.' || d.domain))
   OR EXISTS (
     SELECT 1 FROM company_boards b

@@ -74,10 +74,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-967 pasted links', () => {
     const ask = (org: string, ats: string, slug: string, host: string) =>
       worker((tx) => linkAuthorize(tx, { orgId: org, ats, slug, host }));
     expect(await ask(ids.orgA, 'jsonld', 'careers.acme.test', 'careers.acme.test')).toBe(true);
-    expect(await ask(ids.orgA, 'jsonld', 'x', 'acme.test')).toBe(true);
-    expect(await ask(ids.orgA, 'jsonld', 'x', 'evilacme.test')).toBe(false);
-    expect(await ask(ids.orgA, 'jsonld', 'x', 'rival.test')).toBe(false);
-    expect(await ask(ids.orgB, 'jsonld', 'x', 'careers.acme.test')).toBe(false);
+    expect(await ask(ids.orgA, 'jsonld', 'acme.test', 'acme.test')).toBe(true);
+    // A link from the organisation's own page to a board on another host proves nothing.
+    expect(await ask(ids.orgA, 'greenhouse', 'rival', 'acme.test')).toBe(false);
+    expect(await ask(ids.orgA, 'jsonld', 'x', 'acme.test')).toBe(false);
+    expect(await ask(ids.orgA, 'jsonld', 'evilacme.test', 'evilacme.test')).toBe(false);
+    expect(await ask(ids.orgA, 'jsonld', 'rival.test', 'rival.test')).toBe(false);
+    expect(await ask(ids.orgB, 'jsonld', 'careers.acme.test', 'careers.acme.test')).toBe(false);
     const slug = (
       await world.admin.query<{ slug: string }>('SELECT slug FROM company_boards WHERE id = $1', [
         w.st.board,
