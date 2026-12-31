@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { git } from './diff.ts';
 import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
+import { mergeReasons, REASONS } from './reasons.ts';
 import { keepBothRows, MARKER_SIZE, rowName } from './rows.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
@@ -149,7 +150,13 @@ function bothRows(path: string): { text: string; rows: readonly string[] } | und
   const name = rowName(path);
   // Stages 1 to 3 of a conflicted file: the common ancestor, the branch's side and main's side.
   const stages = lines(git(['ls-files', '--unmerged', '--', path])).length;
-  if (name === undefined || stages !== 3) return undefined;
+  if (stages !== 3) return undefined;
+  if (path === REASONS) {
+    const [base, branch, main] = [1, 2, 3].map((n) => git(['show', `:${n}:${path}`]));
+    const text = mergeReasons(base ?? '', main ?? '', branch ?? '');
+    return text === undefined ? undefined : { text, rows: ['merged by criterion'] };
+  }
+  if (name === undefined) return undefined;
   const dir = mkdtempSync(join(tmpdir(), 'merge-prep-'));
   try {
     const [base, branch, main] = [1, 2, 3].map((n) => {
