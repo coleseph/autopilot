@@ -22,8 +22,8 @@ import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { questionVectors } from './checks.js';
 import { runListingTick, type ListingSummary } from './tick.js';
 
-export const TRACE = 'c'.repeat(32);
-export const PAY = { min: 120_000, max: 150_000, currency: 'USD', period: 'year' } as const;
+const TRACE = 'c'.repeat(32);
+const PAY = { min: 120_000, max: 150_000, currency: 'USD', period: 'year' } as const;
 const PLACES = {
   austin: { id: randomUUID(), name: 'Austin', region: 'US-TX', lat: 30.27, lon: -97.74 },
   fresno: { id: randomUUID(), name: 'Fresno', region: 'US-CA', lat: 36.75, lon: -119.77 },
@@ -49,7 +49,7 @@ export const formOf = (...questions: Question[]): NativeFormDraft => ({
 });
 
 /** `close.set(text, { rule, score })`: the text is that similar to the rule's first example. */
-export class FakeVectors {
+class FakeVectors {
   readonly close = new Map<string, { rule: string; score: number }>();
   readonly seen: string[] = [];
   down = false;
@@ -78,7 +78,7 @@ export class FakeVectors {
   };
 }
 
-export interface JobRow {
+interface JobRow {
   status: string;
   hold_codes: string[];
   hold_findings: { code: string; rule?: string; field?: string }[];
@@ -86,7 +86,7 @@ export interface JobRow {
   revision: number;
   checked_register_version: number | null;
 }
-export interface PublicRow {
+interface PublicRow {
   id: string;
   title: string;
   source_tier: string;

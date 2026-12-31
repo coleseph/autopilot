@@ -20,7 +20,7 @@ import { QUESTION_RULES_VERSION } from '@autopilot/intents';
 import { defineCounter } from '@autopilot/observability';
 import { checkListing, type QuestionVectors } from './checks.js';
 
-export const listingChecks = defineCounter({
+const listingChecks = defineCounter({
   name: 'employer.listing_checks',
   description: 'Employer jobs taken up by the listing worker, by result',
   unit: '1',
