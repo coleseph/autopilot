@@ -100,7 +100,7 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
     sourceId = ids.get('fixture_ats') as string;
     boardId = (
       await tdb.pool.query<{ id: string }>(
-        "INSERT INTO company_boards (ats, slug) VALUES ('fixture', 'batch') RETURNING id",
+        "INSERT INTO company_boards (ats, slug, confirmed_via) VALUES ('fixture', 'batch', 'import') RETURNING id",
       )
     ).rows[0]?.id as string;
   });
