@@ -5,6 +5,7 @@
 import {
   backfillUserBoards,
   claimBoardsForHealthProbe,
+  createDataAccess,
   LeaseLost,
   recordHealthProbe,
   releaseBoardLease,
@@ -25,7 +26,7 @@ import {
   type Fetcher,
 } from '@autopilot/sources';
 
-import { currentOrigin } from '@autopilot/observability';
+import { currentOrigin, withSystemTrace } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
@@ -129,6 +130,24 @@ export function correctUserBoards(data: DataAccess): Promise<{ fixed: number; re
     return b === undefined ? null : { ats: b.ats, slug: b.slug };
   };
   return sys(data, 'backfill user boards', (tx) => backfillUserBoards(tx, { nameOf, boardOfUrl }));
+}
+
+/** The body of `pnpm ops:backfill-user-boards`: opens the worker connection, runs, prints the counts. */
+export async function runUserBoardBackfillCommand(
+  url: string | undefined,
+  log: (line: string) => void,
+): Promise<number> {
+  if (url === undefined || url === '') {
+    log('DATABASE_URL is required');
+    return 2;
+  }
+  const data = createDataAccess({ connectionString: url, max: 1, userRole: 'autopilot_worker' });
+  try {
+    log(JSON.stringify(await withSystemTrace('ops_script', () => correctUserBoards(data))));
+    return 0;
+  } finally {
+    await data.close();
+  }
 }
 
 export * from './company-pages.js';

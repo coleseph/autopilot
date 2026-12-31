@@ -7,25 +7,10 @@
  *
  * Prints how many boards it corrected and how many still need a look.
  */
-import { createDataAccess } from '@autopilot/db';
-import { initTracing, withSystemTrace } from '@autopilot/observability';
-import { correctUserBoards } from './index.js';
+import { initTracing } from '@autopilot/observability';
+import { runUserBoardBackfillCommand } from './index.js';
 
-const url = process.env['DATABASE_URL'];
-if (url === undefined || url === '') {
-  console.error('DATABASE_URL is required');
-  process.exit(2);
-}
-const data = createDataAccess({
-  connectionString: url,
-  max: 1,
-  userRole: 'autopilot_worker',
-});
 const tracing = initTracing({ service: 'ops' });
-try {
-  const out = await withSystemTrace('ops_script', () => correctUserBoards(data));
-  console.log(JSON.stringify(out));
-} finally {
-  await data.close();
-  await tracing.shutdown().catch(() => undefined);
-}
+const code = await runUserBoardBackfillCommand(process.env['DATABASE_URL'], console.log);
+await tracing.shutdown().catch(() => undefined);
+process.exit(code);
