@@ -299,4 +299,9 @@ export {
   seedListingPlacesForTest,
   type ListingReads,
 } from './listing-seed.js';
+export {
+  listEmployerJobForTest,
+  seedInAppReviewForTest,
+  type SeededReview,
+} from './in-app-seed.js';
 export { seedStaffForTest, staffAuditsForTest } from './staff-seed.js';

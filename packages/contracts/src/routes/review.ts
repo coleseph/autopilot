@@ -65,7 +65,8 @@ export const ApplicationReview = z.object({
    */
   inApp: z
     .object({
-      formVersionId: Id,
+      /** Null while the job has no form to send to; `applications.send` needs it. */
+      formVersionId: Id.nullable(),
       /** The company is verified, and the job is listed and not past its closing day. */
       takingApplications: z.boolean(),
       certifications: z.array(z.string()),

@@ -9,5 +9,6 @@ export {
   type PersonSendOutcome,
   type PersonSendRefusal,
 } from './in-app-person.js';
+export { loadInAppReview, type InAppReview } from './in-app-review.js';
 export { sharedWriter } from './shared-writer.js';
 export type { SharedObjectWriter } from './in-app-prepare.js';

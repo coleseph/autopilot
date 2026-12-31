@@ -25,7 +25,9 @@ import { and, eq } from 'drizzle-orm';
 import { needsYou, resolveAnswers } from '../answers/resolved-answer';
 import type { UserTx } from '../deps';
 import { checkApplyUrl, type ReadyUrlOptions } from './ready';
-import { reviewApprove, reviewApproveCover, reviewEdit, reviewSkip } from './review-actions';
+import { loadInAppReview } from '@autopilot/sending';
+import { approveOutside, receiptView, withdrawInApp } from './in-app';
+import { reviewApproveCover, reviewEdit, reviewSkip } from './review-actions';
 import type { ApplicationsService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
@@ -86,9 +88,11 @@ export function createApplicationsService(
     reviewApproveCover: (tx, userId, applicationId) =>
       reviewApproveCover(db(tx), userId, applicationId),
     reviewApprove: (tx, userId, applicationId, input) =>
-      reviewApprove(db(tx), userId, applicationId, input),
+      approveOutside(db(tx), userId, applicationId, input),
     reviewSkip: (tx, userId, applicationId, input) =>
       reviewSkip(db(tx), userId, applicationId, input),
+    receipt: (tx, _userId, applicationId) => receiptView(db(tx), applicationId),
+    withdraw: (tx, userId, applicationId) => withdrawInApp(db(tx), userId, applicationId),
     async prepareAnswers(tx, userId, applicationId) {
       await assertPostingNotFlagged(db(tx), applicationId);
       return requestAnswerPrep(db(tx), userId, applicationId, currentOrigin());
@@ -119,6 +123,7 @@ export function createApplicationsService(
           company: inputs.posting.company ?? '',
           requirements: inputs.posting.requirements.map((r) => r.text),
         },
+        inApp: await loadInAppReview(db(tx), userId, applicationId),
         resume: draft.resume as ApplicationReview['resume'],
         coverLetter:
           cover === null

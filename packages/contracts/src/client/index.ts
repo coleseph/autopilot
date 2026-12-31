@@ -44,6 +44,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.prepare_answers'], a[0], opts),
       ready: (...a: ArgsTuple<R['applications.ready']>) =>
         callRoute(routes['applications.ready'], a[0], opts),
+      receipt: (...a: ArgsTuple<R['applications.receipt']>) =>
+        callRoute(routes['applications.receipt'], a[0], opts),
       resumeArtifact: (...a: ArgsTuple<R['applications.resumeArtifact']>) =>
         callRoute(routes['applications.resumeArtifact'], a[0], opts),
       resumeFile: (...a: ArgsTuple<R['applications.resumeFile']>) =>
@@ -58,10 +60,14 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.reviewEdit'], a[0], opts),
       reviewSkip: (...a: ArgsTuple<R['applications.reviewSkip']>) =>
         callRoute(routes['applications.reviewSkip'], a[0], opts),
+      send: (...a: ArgsTuple<R['applications.send']>) =>
+        callRoute(routes['applications.send'], a[0], opts),
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
         callRoute(routes['applications.snapshot'], a[0], opts),
       undo_submit: (...a: ArgsTuple<R['applications.undo_submit']>) =>
         callRoute(routes['applications.undo_submit'], a[0], opts),
+      withdraw: (...a: ArgsTuple<R['applications.withdraw']>) =>
+        callRoute(routes['applications.withdraw'], a[0], opts),
     },
     auth: {
       callback: (...a: ArgsTuple<R['auth.callback']>) =>

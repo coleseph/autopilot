@@ -140,6 +140,16 @@ export const fixtures: Record<string, RouteFixture> = {
     params: { applicationId: R1 },
     body: { clientKey: '11111111-1111-4111-8111-111111111111', reason: 'skip_other' },
   },
+  'applications.send': {
+    params: { applicationId: R1 },
+    body: {
+      clientKey: '11111111-1111-4111-8111-111111111111',
+      draftVersion: 1,
+      formVersionId: '22222222-2222-4222-8222-222222222222',
+    },
+  },
+  'applications.receipt': { params: { applicationId: R1 } },
+  'applications.withdraw': { params: { applicationId: R1 }, body: {} },
   'applications.resumeFile': { params: { applicationId: R1 }, query: { format: 'pdf' } },
   'applications.copySheet': { params: { applicationId: R1 } },
   'applications.copySheetField': { params: { applicationId: R1, fieldId: R1 } },

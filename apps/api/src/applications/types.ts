@@ -1,5 +1,6 @@
 import type {
   ApplicationDetailView,
+  ApplicationReceiptView,
   ReviewDraftSaved,
   SkipReason,
   ApplicationReview,
@@ -63,6 +64,18 @@ export interface ApplicationsService {
     applicationId: string,
     input: { clientKey: string; reason: SkipReason },
   ): Promise<{ state: 'skipped' }>;
+  /** T-969: what the employer received in the app and the days they opened it; null when nothing was sent there. */
+  receipt(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+  ): Promise<ApplicationReceiptView | null>;
+  /** T-969: closes the employer's copy and the application together; asking again answers the same. */
+  withdraw(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+  ): Promise<{ state: 'withdrawn'; withdrawnAt: string }>;
   /** Queue answer preparation (T-408). 'not_ready' outside awaiting_review/manual_prep. */
   prepareAnswers(
     tx: UserTx,

@@ -458,6 +458,16 @@ export class Compute extends Construct {
       }),
     );
 
+    // T-969 D5: a person's own press of Send makes a fresh key for the copy. The API never opens one.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'SharedCopyKeys',
+        actions: ['kms:GenerateDataKey'],
+        resources: [keys.sharedCopies.keyArn],
+        conditions: sharedCopyContext,
+      }),
+    );
+
     // Push subscription secrets (T-717): the API seals at subscribe and can never open one.
     api.addToPolicy(
       new iam.PolicyStatement({

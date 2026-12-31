@@ -1,5 +1,5 @@
 /** Shared types of the API composition root (T-701), kept apart so its builder files form no cycle. */
-import type { KeyManagementService, UserKeyring } from '@autopilot/crypto';
+import type { KeyManagementService, SharedCopyKeyService, UserKeyring } from '@autopilot/crypto';
 import type { DataAccessHandle } from '@autopilot/db';
 import type { Fetch } from '@autopilot/inbox';
 import type { Logger as ObsLogger } from '@autopilot/observability';
@@ -45,4 +45,6 @@ export interface Keys {
   /** The import CMK, when configured (or local): opens staged resume text for the 24-hour review view. */
   readonly importKeyId: string | undefined;
   readonly notifyKeyId: string | undefined;
+  /** Makes the key of a copy an employer receives (T-969); absent on AWS without its CMK. */
+  readonly copyKeys: Pick<SharedCopyKeyService, 'create'> | undefined;
 }

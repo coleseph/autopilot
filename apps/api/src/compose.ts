@@ -22,7 +22,14 @@ import {
   type FlagDefinition,
 } from '@autopilot/config';
 import type { UserKeyring } from '@autopilot/crypto';
-import { AwsKms, ImportKeyService, LocalKms, type KeyManagementService } from '@autopilot/crypto';
+import {
+  AwsKms,
+  ImportKeyService,
+  LocalKms,
+  SharedCopyKeyService,
+  type KeyManagementService,
+} from '@autopilot/crypto';
+import { sharedWriter } from '@autopilot/sending';
 import {
   createDataAccess,
   createWrappedKeyStore,
@@ -71,6 +78,7 @@ import type { AppDeps, Database, Logger, UserTx } from './deps.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
 import { createDocumentsService } from './applications/documents.js';
+import { createInAppSendService } from './applications/in-app.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import { createDevDirObjectStore } from './files/dev-dir-store.js';
@@ -97,7 +105,7 @@ import { createQueueService } from './queue/service.js';
 import { createNotificationsService } from './notifications/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
-import { SubjectBoundKeyring, subjectBoundKms } from './routing/subject.js';
+import { sharedCopyKms, SubjectBoundKeyring, subjectBoundKms } from './routing/subject.js';
 
 export { CompositionError, type ApiClients, type Ctx, type Keys };
 
@@ -166,6 +174,7 @@ function buildKeys(ctx: Ctx): Keys {
   let credentialsKeyId = cfg.KMS_CREDENTIALS_KEY_ID;
   let importKeyId = cfg.KMS_IMPORT_KEY_ID;
   let notifyKeyId = cfg.KMS_NOTIFY_KEY_ID;
+  let copiesKeyId = cfg.KMS_SHARED_COPIES_KEY_ID;
   if (cfg.KMS_DATA_KEY_ID !== undefined) {
     kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));
     dataKeyId = cfg.KMS_DATA_KEY_ID;
@@ -180,7 +189,12 @@ function buildKeys(ctx: Ctx): Keys {
       seed === undefined ? local.createKey() : local.deriveKey(seed, 'credentials');
     importKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'import');
     notifyKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'notify');
+    copiesKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'shared');
   }
+  const copyKeys =
+    copiesKeyId === undefined
+      ? undefined
+      : new SharedCopyKeyService(sharedCopyKms(kms), copiesKeyId);
   // CO-19: inside a request, a key operation may only name the authenticated subject.
   kms = subjectBoundKms(kms);
   const keyring = new SubjectBoundKeyring({
@@ -188,7 +202,7 @@ function buildKeys(ctx: Ctx): Keys {
     wrappingKeyId: dataKeyId,
     store: createWrappedKeyStore(ctx.data),
   });
-  return { kms, keyring, credentialsKeyId, importKeyId, notifyKeyId };
+  return { kms, keyring, credentialsKeyId, importKeyId, notifyKeyId, copyKeys };
 }
 
 /** T-103. `kv` is the shared store every API task uses (kv-wiring.ts, T-810). */
@@ -286,6 +300,17 @@ function buildNotifyKeys(ctx: Ctx) {
   if (ctx.cfg.NOTIFY_KEYS !== undefined) return ctx.cfg.NOTIFY_KEYS;
   localOnly(ctx, 'an ephemeral notify key', 'ephemeral-notify-key');
   return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
+}
+
+/** T-969: a person's own Send. Files go to the same store as automatic sends, under `shared/` only. */
+function inAppSend(
+  data: Ctx['data'],
+  { keyring, copyKeys }: Keys,
+  store: ObjectStore,
+): Pick<AppDeps, 'inAppSend'> {
+  if (copyKeys === undefined) return {};
+  const shared = sharedWriter((key, sealed) => store.put('clean', key, sealed));
+  return { inAppSend: createInAppSendService({ data, keys: keyring, copyKeys, store: shared }) };
 }
 
 function dbAuthEnv(cfg: BootConfig): Record<string, string | undefined> {
@@ -404,6 +429,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
     documents,
+    ...inAppSend(data, keys, store),
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),

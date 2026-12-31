@@ -4,13 +4,16 @@ import {
   applicationsList,
   applicationsPrepareAnswers,
   applicationsReady,
+  applicationsReceipt,
   applicationsReview,
   applicationsReviewApprove,
   applicationsReviewApproveCover,
   applicationsReviewEdit,
   applicationsReviewSkip,
   applicationsResumeFile,
+  applicationsSend,
   applicationsSnapshot,
+  applicationsWithdraw,
 } from '@autopilot/contracts';
 import { InvalidCursorError } from '@autopilot/db';
 import type { FastifyInstance } from 'fastify';
@@ -24,6 +27,7 @@ function need<T>(v: T | null, what: string): T {
 
 /** Application snapshot routes (T-411). Ownership is checked by the route layer before the handler runs. */
 export function registerApplicationRoutes(app: FastifyInstance): void {
+  registerInAppRoutes(app);
   const svc = app.autopilot.applications;
   defineRoute(app, applicationsList, {
     handler: async (c) => {
@@ -151,6 +155,40 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
         need(c.principal, 'principal').userId,
         c.params.applicationId,
         c.body,
+      ),
+  });
+}
+
+/** T-969: an application to a job an employer wrote in the app. */
+function registerInAppRoutes(app: FastifyInstance): void {
+  const svc = app.autopilot.applications;
+  const ownership = (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id);
+  defineRoute(app, applicationsSend, {
+    ownership,
+    handler: (c) => {
+      const inApp = app.autopilot.inAppSend;
+      if (inApp === undefined)
+        throw new AppError('unavailable', 'sending in the app is not configured');
+      const { userId } = need(c.principal, 'principal');
+      return inApp.send(userId, c.params.applicationId, c.body);
+    },
+  });
+  defineRoute(app, applicationsReceipt, {
+    ownership,
+    handler: async (c) => {
+      const { userId } = need(c.principal, 'principal');
+      const r = await svc.receipt(need(c.tx, 'transaction'), userId, c.params.applicationId);
+      if (r === null) throw new AppError('not_found', 'no receipt for this application');
+      return r;
+    },
+  });
+  defineRoute(app, applicationsWithdraw, {
+    ownership,
+    handler: (c) =>
+      svc.withdraw(
+        need(c.tx, 'transaction'),
+        need(c.principal, 'principal').userId,
+        c.params.applicationId,
       ),
   });
 }

@@ -192,6 +192,11 @@ export const BootSchema = ConfigSchema.extend({
    * 24-hour review. Unset with local KMS: a local key; unset on AWS: staged text is unavailable.
    */
   KMS_IMPORT_KEY_ID: optional(z.string().min(1)),
+  /**
+   * T-969: makes the key of each copy an employer receives, when a person presses Send. Unset with
+   * local KMS: a local key; unset on AWS: sending in the app answers 503.
+   */
+  KMS_SHARED_COPIES_KEY_ID: optional(z.string().min(1)),
   /** `alias/autopilot/<env>/notify`: encrypts web push auth secrets. Unset: push subscribe is unavailable. */
   KMS_NOTIFY_KEY_ID: optional(z.string().min(1)),
   /** The VAPID public key (base64url, 65-byte P-256 point), served to the browser to subscribe. Unset: push is off in the UI. */
@@ -380,7 +385,8 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     has('KMS_DATA_KEY_ID') ||
     GROUPS.storage.some(has) ||
     has('KMS_CREDENTIALS_KEY_ID') ||
-    has('KMS_IMPORT_KEY_ID');
+    has('KMS_IMPORT_KEY_ID') ||
+    has('KMS_SHARED_COPIES_KEY_ID');
   if (usesAws && !has('AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
   if (groupEnabled(cfg, 'gmail') && has('KMS_DATA_KEY_ID') && !has('KMS_CREDENTIALS_KEY_ID'))

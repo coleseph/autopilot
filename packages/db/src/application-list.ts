@@ -221,6 +221,8 @@ export interface ApplicationDetailRow extends ApplicationListRow {
   readonly emails: readonly { id: string; category: string | null; receivedAt: Date | null }[];
   /** CO-16: the posting is hidden by the automatic scam score, so the application cannot be filled. */
   readonly postingUnderReview: boolean;
+  /** T-969: sent to an employer in the app, so there is a receipt to read. */
+  readonly hasReceipt: boolean;
 }
 
 const COMPONENT_KEYS = [
@@ -253,8 +255,11 @@ export async function getApplicationDetail(
   userId: string,
   applicationId: string,
 ): Promise<ApplicationDetailRow | null> {
-  const found = await tx.execute<Raw & { components: unknown; under_review: boolean }>(sql`
-    SELECT ${COLUMNS}, m.components, NOT (${notAutoFlagged('j')}) AS under_review ${JOINS}
+  const found = await tx.execute<
+    Raw & { components: unknown; under_review: boolean; has_receipt: boolean }
+  >(sql`
+    SELECT ${COLUMNS}, m.components, NOT (${notAutoFlagged('j')}) AS under_review,
+           EXISTS (SELECT 1 FROM application_receipts r WHERE r.application_id = a.id) AS has_receipt ${JOINS}
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const row = found.rows[0];
   if (row === undefined) return null;
@@ -283,6 +288,7 @@ export async function getApplicationDetail(
     ...toRow(row),
     strengthParts: strengthPartsOf(row.components),
     postingUnderReview: row.under_review,
+    hasReceipt: row.has_receipt,
     timeline: events.rows.map((e) => ({
       at: new Date(e.created_at),
       fromState: e.from_state === null ? null : ApplicationStateSchema.parse(e.from_state),

@@ -63,6 +63,25 @@ export function subjectBoundKms(kms: KeyManagementService): KeyManagementService
   };
 }
 
+/**
+ * The key of a copy an employer receives (T-969 D8) belongs to one organisation and one copy, so its
+ * context names no user, on purpose: the user is found only in the person's own receipt. Requests get
+ * this narrow client for it and nothing wider: it can only make such a key, never seal or open.
+ */
+export function sharedCopyKms(kms: KeyManagementService): KeyManagementService {
+  const refuse = (operation: string) =>
+    Promise.reject(new SubjectMismatchError(`${operation}.shared_copy`));
+  return {
+    async generateDataKey(keyId: string, context: EncryptionContext): Promise<DataKey> {
+      if (Object.keys(context).sort().join() !== 'copy_id,org_id')
+        throw new SubjectMismatchError('kms.generateDataKey.shared_copy');
+      return await kms.generateDataKey(keyId, context);
+    },
+    encrypt: () => refuse('kms.encrypt'),
+    decrypt: () => refuse('kms.decrypt'),
+  };
+}
+
 /** A keyring whose cache cannot hand a request another user's DEK (the cache skips KMS). */
 export class SubjectBoundKeyring extends UserKeyring {
   override async get(userId: string): Promise<UserKey> {

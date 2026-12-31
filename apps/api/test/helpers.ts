@@ -383,6 +383,17 @@ export const fakeApplications: ApplicationsService = {
   reviewApprove: () =>
     Promise.resolve({ state: 'approved', approvedAt: new Date(0).toISOString() }),
   reviewSkip: () => Promise.resolve({ state: 'skipped' }),
+  receipt: () =>
+    Promise.resolve({
+      orgName: 'Example',
+      jobTitle: 'Engineer',
+      sentAt: new Date(0).toISOString(),
+      sentBy: 'you',
+      sharedFields: ['Full name'],
+      openedOn: [],
+      withdrawnAt: null,
+    }),
+  withdraw: () => Promise.resolve({ state: 'withdrawn', withdrawnAt: new Date(0).toISOString() }),
   review: (_tx, _userId, applicationId) =>
     Promise.resolve({
       applicationId,
@@ -675,6 +686,9 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     needsYou: fakeNeedsYou,
     insights: fakeInsights,
     documents: fakeDocuments,
+    inAppSend: {
+      send: () => Promise.resolve({ state: 'submitted', sentAt: new Date(0).toISOString() }),
+    },
     interviews: fakeInterviews,
     extension: fakeExtension,
     autoAttempt: fakeAutoAttempt,

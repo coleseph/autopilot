@@ -38,6 +38,7 @@ export * from './routes/onboarding';
 export * from './routes/answers';
 export * from './routes/applications';
 export * from './routes/review';
+export * from './routes/in-app';
 export * from './routes/preferences';
 export * from './routes/ai-consent';
 export * from './routes/company-pages';

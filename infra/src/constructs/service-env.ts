@@ -152,6 +152,7 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         KMS_DATA_KEY_ID: i.dataKeyArn,
         KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
         KMS_IMPORT_KEY_ID: i.importKeyArn,
+        KMS_SHARED_COPIES_KEY_ID: i.sharedCopiesKeyArn,
         // T-890: every deployed environment signs with KMS, so dev and staging prove it before prod.
         AUTH_SIGNING_KMS_KEY_ID: i.tokenSigning.signingAlias,
         ...(i.tokenSigning.otherPublishedAliases.length === 0

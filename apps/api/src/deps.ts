@@ -32,6 +32,7 @@ import type { ExtensionService } from './extension/types';
 import type { QueueService } from './queue/types';
 import type { BillingService } from './billing/types';
 import type { DocumentsService } from './applications/documents-types';
+import type { InAppSendService } from './applications/in-app-types';
 
 export interface Principal {
   userId: string;
@@ -140,6 +141,8 @@ export interface AppDeps {
   applications: ApplicationsService;
   /** Rendered resume files (T-704 part 2). Absent in tests that fake the stores; the route is then 503. */
   documents?: DocumentsService;
+  /** A person's own press of Send for a job in the app (T-969). Absent without its key; the route is then 503. */
+  inAppSend?: InAppSendService;
   /** Manual-lane copy sheet (T-732): answers as text, S3 values only one at a time behind step-up. */
   copySheet: CopySheetService;
   /** Needs-you queue (T-410). */
