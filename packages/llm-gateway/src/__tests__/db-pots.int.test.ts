@@ -78,6 +78,50 @@ describe.skipIf(DATABASE_URL === undefined)('T-980 pots over Postgres', () => {
     );
   });
 
+  it('the v1 reserve core refuses the pot names, so no caller can write a pot row as a route (T-980 AC 3)', async () => {
+    for (const route of ['pot_people', 'pot_background'])
+      await expect(
+        tdb.pool.query(
+          'SELECT * FROM app_llm_budget_reserve_core(NULL, $1, 1, NULL, 1000, NULL, false)',
+          [route],
+        ),
+        route,
+      ).rejects.toMatchObject({ code: '23514' });
+    const ok = await tdb.pool.query(
+      "SELECT * FROM app_llm_budget_reserve_core(NULL, 'probeRoute', 1, NULL, 1000, NULL, false)",
+    );
+    expect(ok.rows[0]?.denied).toBeNull();
+  });
+
+  it('a v2 hold is settled by the v1 close function into its own pot, so an old process cannot leak it (T-980 AC 3)', async () => {
+    const store = createDbBudget(p1);
+    const got = await store.reserve({
+      ...req(null, 'rerankMatches', 40_000),
+      potLimitMicros: potLimits(100).backgroundMicros, // earlier tests filled the $0.24 pot
+    });
+    expect(got.ok).toBe(true);
+    if (!got.ok) return;
+    const day = (
+      await tdb.pool.query<{ d: string }>("SELECT (now() AT TIME ZONE 'UTC')::date::text AS d")
+    ).rows[0]?.d;
+    const spent = async () =>
+      Number(
+        (
+          await tdb.pool.query<{ s: string }>(
+            "SELECT coalesce(sum(spent_micros), 0)::text AS s FROM llm_spend_days WHERE route = 'pot_background' AND day = $1",
+            [day],
+          )
+        ).rows[0]?.s,
+      );
+    const before = await spent();
+    const closed = await tdb.pool.query<{ ok: boolean }>(
+      'SELECT app_llm_budget_close_core(NULL, $1::uuid, 25000) AS ok',
+      [got.hold.id],
+    );
+    expect(closed.rows[0]?.ok).toBe(true);
+    expect((await spent()) - before).toBe(25_000);
+  });
+
   it('a full background pot never refuses a draft (T-980 AC 2)', async () => {
     const store = createDbBudget(p1);
     const u = await user();

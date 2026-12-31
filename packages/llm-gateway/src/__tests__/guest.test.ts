@@ -76,7 +76,14 @@ describe('T-863 visitors in the gateway', () => {
     vi.restoreAllMocks();
   });
 
-  function rig(over: { store?: KvStore; limits?: Partial<GuestLimits>; send?: () => never } = {}) {
+  function rig(
+    over: {
+      store?: KvStore;
+      limits?: Partial<GuestLimits>;
+      send?: () => never;
+      visitorsMicros?: number;
+    } = {},
+  ) {
     const store = over.store ?? kv();
     const pot = memoryPot();
     const reserve = vi.spyOn(pot, 'reserve');
@@ -92,6 +99,7 @@ describe('T-863 visitors in the gateway', () => {
         pot,
         notice,
         limits: GuestLimits.parse(over.limits ?? {}),
+        ...(over.visitorsMicros === undefined ? {} : { visitorsMicros: over.visitorsMicros }),
       }),
       transport,
       ledger,
@@ -153,6 +161,22 @@ describe('T-863 visitors in the gateway', () => {
     expect(await code(without.run(messageRoute, visitor(1), words))).toBe('input_invalid');
     expect(r.transport.requests).toHaveLength(0);
     expect(r.reserve).not.toHaveBeenCalled();
+  });
+
+  it('T-980 AC 3: the visitors pot is the smaller of their own limit and their part of the ceiling', async () => {
+    const limitOf = async (over: { limits?: Partial<GuestLimits>; visitorsMicros?: number }) => {
+      const r = rig(over);
+      await r.notice.record('guest-1', 'message');
+      await r.gateway.run(messageRoute, visitor(1), words);
+      return r.reserve.mock.calls[0]?.[1];
+    };
+    // The default $25 is above the $24 part of a $400 ceiling: the part wins.
+    expect(await limitOf({ visitorsMicros: 24_000_000 })).toBe(24_000_000);
+    // A lower limit of their own still wins, and without a ceiling only the own limit counts.
+    expect(await limitOf({ limits: { dailyMicros: 5_000_000 }, visitorsMicros: 24_000_000 })).toBe(
+      5_000_000,
+    );
+    expect(await limitOf({})).toBe(25_000_000);
   });
 
   it('T-863 AC 3: a visitor gets 12 calls, and after that is refused without a ledger row', async () => {

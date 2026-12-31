@@ -223,3 +223,15 @@ The fixed rules read 61,559 jobs and the duplicate step gave 61,559 their role, 
 ## Budgets
 
 Budgets live in `apps/api/load/budgets.ts` and are checked by the harness and by `budgets.test.ts` (every route needs a result; an unknown result fails). Tighten them from a run on a dedicated box; do not loosen one without a note here saying which run justified it.
+
+## The daily model money (T-980)
+
+One absolute ceiling per UTC day, `LLM_DAILY_CEILING_USD` (workers refuse to start in live mode without it; at most 1,000), set in `infra/src/config.ts`: dev $10, staging $25, production $400. It is cut into pots that cannot borrow from each other: people 70% (drafts, answers, email triage: the routes with share `people`), background 24% (matching, enrichment: share `background`), visitors 6% (the start chat's `guest_all`, T-863). A full background pot, for example after a night with 300,000 new postings, never refuses a person's draft.
+
+Route limits follow the people who use the product. A route's day limit is `min(its base + what one active user adds × active users, its pot)`. "Active" is a person with model spend in the last seven UTC days (`llm_active_users()`, read at most every five minutes per process; the last number is kept for an hour if a read fails, then counts as 0). The per-user amounts are named constants in `packages/llm-gateway/src/pots.ts` (`PER_ACTIVE_MICROS`); a route that is not listed takes the default, and a test lists every route that has no amount so a new route needs a decision.
+
+**The cost per application is an estimate.** The user limits are computed from `DRAFT_COST_MICROS` ($0.08, `packages/llm-gateway/src/plan-limits.ts`). The weekly cost report (`apps/workers/src/billing/cogs.ts`) warns when the 95th percentile of a finished application passes it. When it does, raise the constant, which raises every user's people share, and then check the ceiling still carries the active users: people pot ÷ the biggest daily user limit is how many users can spend a full day before the pot is empty.
+
+**Raising the ceiling.** Production's $400 is money, so only cole changes it: edit `infra/src/config.ts`, deploy; the pots follow. Lowering it during the day below what was already spent refuses every new hold of that pot and takes nothing back.
+
+**The alarm `llm-budget-near-limit`** counts a route or a pot at 70% of its day (metric `llm.budget.near_limit`, dimension `scope`: a route name, `pot_people` or `pot_background`). It opens a ticket before anyone is refused. Look at the `llm.budget.near_limit` log lines: if one route fills its limit, check for a loop in the caller; if a pot fills, compare the day's spend with the active user count and raise the ceiling or the per-user constants. A refusal carries `limit: 'user'` or `'product'`; a person whose draft meets `product` is not at fault: the item says the model failed, not that the person's allowance is used up.

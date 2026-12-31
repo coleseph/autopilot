@@ -8,7 +8,7 @@ import { loadEntitlements, type DataAccess } from '@autopilot/db';
 import type { UserLimits, UserLimitsPort } from './budget.js';
 
 /** The upper end of the estimate for one application (resume, letter, answers): $0.08. */
-const DRAFT_COST_MICROS = 80_000;
+export const DRAFT_COST_MICROS = 80_000;
 /** Retries after an answer that fails the checks: x1.25 (as a fraction, to keep integers). */
 const DRAFT_RETRY_NUM = 5;
 const DRAFT_RETRY_DEN = 4;

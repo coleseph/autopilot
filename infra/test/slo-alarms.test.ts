@@ -51,7 +51,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    const single = 13 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
+    const single = 14 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
     expect(n).toBe(single + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
 
