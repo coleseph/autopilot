@@ -40,6 +40,16 @@ export interface Sender {
   readonly audits: (id: string) => Promise<string[]>;
 }
 
+/** The parts of the delivery that differ per test, read when they are used: the engine registers once. */
+export const forwarded = (
+  deps: () => InAppSendDeps,
+): Pick<InAppSendDeps, 'data' | 'keys' | 'copyKeys' | 'store'> => ({
+  data: { withUserTx: (user, fn) => deps().data.withUserTx(user, fn) },
+  keys: { get: (user) => deps().keys.get(user) },
+  copyKeys: { create: (org, copy) => deps().copyKeys.create(org, copy) },
+  store: { put: (key, sealed) => deps().store.put(key, sealed) },
+});
+
 const resumeOf = (role: string, fact: string, bullet: string) => ({
   summary: null,
   sections: [

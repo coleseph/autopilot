@@ -12,6 +12,7 @@ import {
   saveApplicationAnswer,
   setDeployEnv,
   writeGrant,
+  writeWithdraw,
   type DataAccessHandle,
   type Tx,
 } from '@autopilot/db';
@@ -29,9 +30,8 @@ const trace = testTraceOrigin();
 
 export interface InAppRig {
   readonly org: ListingRig;
-  /** The worker's own login, and the person's requests as the app role. */
+  /** The worker's own login. */
   readonly data: DataAccessHandle;
-  readonly web: DataAccessHandle;
   readonly user: string;
   readonly profile: string;
   readonly q: <T extends object>(text: string, args?: unknown[]) => Promise<T[]>;
@@ -42,6 +42,8 @@ export interface InAppRig {
   /** Runs `fn` as the worker, for this candidate. */
   readonly asWorker: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
   readonly grant: (over?: Partial<SendScope>) => Promise<unknown>;
+  /** The person takes the approval back on the site. */
+  readonly takeBackApproval: () => Promise<unknown>;
   /** A listed job, and this candidate's application to it, walked to `drafted`. */
   readonly drafted: (
     form?: NativeFormDraft,
@@ -202,11 +204,12 @@ async function buildRig(org: ListingRig, { data, web }: Logins): Promise<InAppRi
   return {
     org,
     data,
-    web,
     ...who,
     q,
     ...routeSwitch(q, data),
     grant: granter(web, who),
+    takeBackApproval: () =>
+      web.withUserTx(who.user, (tx) => writeWithdraw(tx, who.user, new Date())),
     asWorker: (fn) => data.withUserTx(who.user, fn),
     drafted: async (form = formOf(library('email'))) => {
       const job = await org.publish({}, form);
