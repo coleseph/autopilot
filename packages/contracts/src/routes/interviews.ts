@@ -29,6 +29,20 @@ export const InterviewItem = z.object({
   createdAt: z.iso.datetime(),
   /** The person's IANA zone (T-847): a reply-by day ends at its last second there. Null means UTC. */
   timeZone: z.string().max(64).nullable(),
+  /** When the employer cancelled the calendar event (T-847). Absent or null: not cancelled. */
+  cancelledAt: z.iso.datetime().nullable().optional(),
+  /** What the invitation's calendar part said: place, link, format, people. Null: none came. */
+  invitation: z
+    .object({
+      endsAt: z.iso.datetime().nullable(),
+      timeZone: z.string().max(64).nullable(),
+      location: z.string().max(200).nullable(),
+      meetingUrl: z.url({ protocol: /^https$/ }).nullable(),
+      format: z.enum(['video', 'phone', 'onsite']).nullable(),
+      interviewers: z.array(z.string().max(80)).max(5),
+    })
+    .nullable()
+    .optional(),
 });
 export type InterviewItem = z.infer<typeof InterviewItem>;
 

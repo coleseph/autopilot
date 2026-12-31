@@ -1,12 +1,18 @@
 import { Linking, View } from 'react-native';
 import type { InterviewItem } from '@autopilot/contracts';
 import type { QueueBucket } from '@autopilot/core';
-import { factsOf, reminderText } from '@autopilot/app-client/interviews';
-import { reminderFor } from '@autopilot/core';
+import {
+  FORMAT_LABEL,
+  factsOf,
+  reminderText,
+  stageFactsOf,
+} from '@autopilot/app-client/interviews';
+import { nextStepOf, reminderFor, stageOf } from '@autopilot/core';
 import { Badge, Button, Card, Stack, Text } from '../ui';
 import { ScheduleForm } from './schedule-form';
 import { formatInterviewTime } from './time';
 import type { QueueAction } from './use-queue-actions';
+import { WhichApplication } from './which-application';
 
 export interface ItemControls {
   /** True while a write runs, or while the app is offline and nothing can be saved. */
@@ -32,11 +38,9 @@ function Facts({ item, now }: { readonly item: InterviewItem; readonly now: Date
   return (
     <>
       <Text variant="lg" bold>
-        Interview request
+        {`${item.applicationId === null ? 'Interview request' : 'Interview'}: ${nextStepOf(stageOf(stageFactsOf(item, now))).label}`}
       </Text>
-      {item.applicationId === null ? (
-        <Text color="textMuted">Link to an application to get a prep pack.</Text>
-      ) : null}
+      {item.cancelledAt == null ? null : <Badge tone="attention">Cancelled by the employer</Badge>}
       {reminder === null ? null : <Badge tone="attention">{reminderText(reminder)}</Badge>}
       {item.scheduledAt === null ? null : (
         <Text>Scheduled for {formatInterviewTime(item.scheduledAt)}</Text>
@@ -45,6 +49,33 @@ function Facts({ item, now }: { readonly item: InterviewItem; readonly now: Date
         <Text>Reply by {facts.replyBy}.</Text>
       )}
       {note === null ? null : <Text color="textMuted">{note}</Text>}
+      <InvitationFacts item={item} />
+    </>
+  );
+}
+
+/** Kind, place and people from the invitation's calendar part (T-847), when one came. */
+function InvitationFacts({ item }: { readonly item: InterviewItem }) {
+  const inv = item.invitation ?? null;
+  if (inv === null) return null;
+  const place = inv.location !== null && !inv.location.startsWith('http') ? inv.location : null;
+  const url = inv.meetingUrl;
+  return (
+    <>
+      {inv.format === null ? null : <Text>{FORMAT_LABEL[inv.format]}</Text>}
+      {place === null ? null : <Text>{`Place: ${place}`}</Text>}
+      {inv.interviewers.length === 0 ? null : (
+        <Text>{`Interviewers: ${inv.interviewers.join(', ')}`}</Text>
+      )}
+      {url === null || item.cancelledAt != null ? null : (
+        <Button
+          variant="secondary"
+          testID={`interview-join-${item.id}`}
+          onPress={() => void Linking.openURL(url)}
+        >
+          Join the call
+        </Button>
+      )}
     </>
   );
 }
@@ -128,6 +159,16 @@ export function QueueItem({
       <Stack gap="2">
         <Facts item={item} now={now} />
         <PrepLink item={item} openPrep={openPrep} />
+        {item.applicationId === null && item.cancelledAt == null ? (
+          <WhichApplication
+            itemId={item.id}
+            disabled={disabled}
+            pending={pending}
+            onLink={(applicationId) => {
+              run({ kind: 'link', id: item.id, applicationId });
+            }}
+          />
+        ) : null}
         {url === null ? null : (
           <Button
             variant="secondary"

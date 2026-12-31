@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1658 columns: 5 S3, 96 S2, 883 S1, 674 S0.
+153 tables, 1672 columns: 5 S3, 99 S2, 894 S1, 674 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -37,6 +37,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`projects`](#projects) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`skills`](#skills) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`resume_imports`](#resume_imports) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`experience_notes`](#experience_notes) | Experience | user | yes | S2 | T-741 | 24 hours after it was started |
 | [`voice_profile`](#voice_profile) | Experience | user | yes | S1 | T-209 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`question_intents`](#question_intents) | Answers | global | no | S0 | T-205 | versioned; never deleted |
 | [`intent_lexicon`](#intent_lexicon) | Answers | global | no | S0 | T-205 | versioned |
@@ -505,6 +506,28 @@ The model sees only a redacted copy (contact details, name line and S3-shaped li
 | `prompt_version` | S1 |  |  |
 | `wrapped_key` | S2 | K | per-import staging key wrapped by the import CMK while the text is staged; cleared by the 24 h purge |
 | `staged_at` | S1 |  | when the text was staged under the import key; purged 24 h later |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### experience_notes
+
+Owner **user** · RLS **yes** · item T-741 · retention: 24 hours after it was started
+
+One open draft per person. Nothing enters the experience bank before the person confirms; then the lines are written and this row deleted in one transaction. No column says that the screen cut something (T-864 section 5).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `label` | S1 |  | class_project \| part_time_job \| club \| volunteering \| other |
+| `status` | S1 |  | reading \| question \| ready \| failed |
+| `round` | S1 |  | 1 or 2 by CHECK; a third model call cannot happen |
+| `asked` | S1 |  | null \| did \| result: the one question that was asked |
+| `error_code` | S1 |  | nothing_found \| read_failed \| over_budget; never free text |
+| `enc_text` | S2 | EFU | the words the person typed, after the screen cut what it cut; encrypted under the note's own key |
+| `enc_reading` | S2 | EFU | what was read from the words: entry, lines and the question; under the same key |
+| `wrapped_key` | S2 | K | the note key wrapped by the import CMK (context purpose experience_note); made by the API, opened by the worker |
+| `prompt_version` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1498,6 +1521,7 @@ Invitation content follows the email data's retention (T-847 AC 5).
 | `meeting_url` | S2 | U | https link on a known video host; opened by the person, never fetched by us |
 | `format` | S1 |  |  |
 | `interviewers` | S2 |  | names only, at most five, never addresses |
+| `organizer_hash` | S1 |  | salt and HMAC-SHA256 of the ORGANIZER address; the address is never stored; a later invitation may move or cancel only if it matches |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

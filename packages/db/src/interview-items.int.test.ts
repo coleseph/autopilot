@@ -235,6 +235,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
       meetingUrl: 'https://meet.google.com/abc-defg-hij',
       format: 'video',
       interviewers: ['Dana Recruiter'],
+      organizer: 'dana@acme.example',
+      authenticated: true,
       ...over,
     });
     const count = async (table: string): Promise<number> =>
@@ -324,6 +326,40 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
       );
       expect((await itemRow(id)).cancelled_at).toBeNull();
       expect((await itemRow(id)).scheduled_at).toEqual(new Date('2027-01-05T17:00:00Z'));
+    });
+
+    it('an unauthenticated or foreign-organizer cancel or move changes nothing (T-847 AC 3)', async () => {
+      const id = await newItem(7);
+      const uid = 'evt-forged@cal.example';
+      await withUserTx(db, a, (tx) => recordInvitation(tx, a, id, inv({ uid })));
+      const before = await itemRow(id);
+      const forged = [
+        inv({ uid, sequence: 5, cancelled: true, authenticated: false }),
+        inv({ uid, sequence: 5, cancelled: true, organizer: 'evil@phish.example' }),
+        inv({ uid, sequence: 5, cancelled: true, organizer: null }),
+        inv({ uid, sequence: 5, startsAt: new Date('2027-02-01T10:00:00Z'), authenticated: false }),
+        inv({
+          uid,
+          sequence: 5,
+          startsAt: new Date('2027-02-01T10:00:00Z'),
+          organizer: 'e@x.example',
+        }),
+      ];
+      for (const f of forged)
+        expect(await withUserTx(db, a, (tx) => recordInvitation(tx, a, id, f))).toBe('rejected');
+      expect(await itemRow(id)).toEqual(before);
+      // The stored sequence did not move either: the real organizer's next change still applies.
+      expect(
+        await withUserTx(db, a, (tx) =>
+          recordInvitation(tx, a, id, inv({ uid, sequence: 1, cancelled: true })),
+        ),
+      ).toBe('cancelled');
+      // The address itself is never stored.
+      const dump = await tdb.pool.query<{ t: string }>(
+        'SELECT interview_invitations::text AS t FROM interview_invitations WHERE ical_uid = $1',
+        [uid],
+      );
+      expect(dump.rows[0]?.t).not.toContain('dana@acme.example');
     });
 
     it('does not reopen an item the person closed, and keeps invitations per person', async () => {

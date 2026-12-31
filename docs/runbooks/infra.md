@@ -12,7 +12,7 @@ export ENV=dev ACCOUNT=<12 digits> AWS_REGION=us-east-1
 
 ### Before you start
 
-- **Money.** See "What dev costs" below: the fixed cost is well above dev's 150 USD budget, so the budget alarm will fire in the first month unless you raise it in `infra/src/config.ts` or remove something.
+- **Money.** See "What dev costs" below: the fixed cost is close to dev's 550 USD budget (T-981 priced it above the floor), so check `infra/src/config.ts` before you add something.
 - **Fargate quota.** A new account starts with at most 6 Fargate On-Demand vCPUs per region. Dev's services use 3.5. Production runs about 4 and more during a rollout, so ask for a higher quota (Service Quotas, "Fargate On-Demand vCPU resource count") before the first prod deploy.
 - **Stripe.** The API refuses to start with a placeholder key. Dev needs a test key (`sk_test_` or restricted `rk_test_`); **production needs a live key** (`sk_live_`/`rk_live_`) to start at all.
 - **Domain and accounts elsewhere.** A domain you control, a WorkOS application and staff organization, and keys for Anthropic and Voyage.
@@ -123,15 +123,15 @@ Fixed monthly cost of dev with its services, running all month, at us-east-1 lis
 
 | Item                                                          | USD a month   |
 | ------------------------------------------------------------- | ------------- |
-| 9 interface VPC endpoints in 2 zones                          | 130           |
+| 9 interface VPC endpoints in 1 zone (T-981)                   | 65            |
 | Fargate, 7 tasks (3.5 vCPU, 8 GB)                             | 105           |
 | Private CA for Service Connect TLS (short-lived certificates) | 50            |
 | RDS `t4g.medium`, one zone, 20 GB                             | 50            |
 | NAT gateway and 2 load balancers                              | 70            |
 | KMS keys, secrets, WAF, cache, public IPv4, bastion           | 40            |
-| **Total**                                                     | **about 445** |
+| **Total**                                                     | **about 380** |
 
-The dev budget is 150 USD a month.
+The dev budget is 550 USD a month. The model spend alarm has its own number (`llmMonthlyBudgetUsd`, 150 USD in dev), so raising the budget never loosens it.
 
 ### Staging and prod
 
@@ -285,3 +285,8 @@ The services stack `Autopilot-<env>-services` runs api, web, workers, privacy-wo
 - **Shape.** Prod's data settings at a smaller size: multi-AZ `t4g.large` Postgres with deletion protection and retained data, two NAT gateways, two api and two web tasks and no autoscaling, log objects in governance mode for 30 days. `ENV` is `staging`, so the submit guard refuses submission (only `prod` may submit). VPC 10.15.0.0/16, runner range 10.32.0.0/23.
 - **Setup.** The same one-time steps as dev (bootstrap, CI stack, OIDC subject template, environment `staging` limited to `main`), with the `AWS_STAGING_*` variables named in docs/runbooks/deploy.md. Staging uses a WorkOS staging tenant, test-mode Stripe and no real Gmail beyond test inboxes.
 - **Promotion access.** When the next environment's account is configured, each registry's repository policy lets only that environment's deploy role pull (`PromotionPull`), and that role gets read-only access to the previous account's five repositories (`PromotionPullFromPrevious`). Once staging or prod has an account, dev, staging (if built) and prod must all have one: an unset account would deploy into whatever account the caller's credentials point at.
+
+## Budgets and private endpoints (T-981)
+
+- `monthlyBudgetUsd` in `infra/src/config.ts` must stay above the priced floor of the environment. `infra/test/cost-floor.test.ts` prices the synthesized stacks (NAT, interface endpoints per zone, load balancers, database, bastion, keys, secrets, WAF, cache, Fargate at minimum counts, list prices of us-east-1 in `infra/test/cost-floor.ts`) and requires the 80% warning to be at least 25% above that sum, which leaves room for what is priced by use (logs, traffic, metrics). When a stack change moves the floor past that, the test fails: raise the budget on purpose, or cut the cost. Add a price to `cost-floor.ts` when a new priced resource type appears.
+- Interface endpoints sit in `endpointZones` zones: dev and staging use one zone for all nine, production uses all three zones for the six that services use (Secrets Manager, KMS, Logs, ECR api and dkr, STS) and one zone for the three that only the break-glass machine uses (SSM). Private DNS answers with the endpoint in the zone that has one, so a task in another zone reaches it across the VPC (a few cents of cross-zone traffic). If the one zone of dev or staging is down, tasks there lose their private path to AWS APIs until it is back.
