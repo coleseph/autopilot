@@ -31,6 +31,8 @@ export const SYSTEM_TASKS = [
   'crawl_lane',
   /** T-821: one batch of posting details in a crawl lane (reads, then a fenced write). */
   'crawl_detail',
+  /** T-863: budget and ledger rows of a visitor's model call, kept out of the request's trace. */
+  'guest_model_call',
 ] as const;
 export type SystemTask = (typeof SYSTEM_TASKS)[number];
 
