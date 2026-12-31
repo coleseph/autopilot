@@ -11,6 +11,7 @@ import * as cw from 'aws-cdk-lib/aws-cloudwatch';
 import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type * as sns from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
+import { modelBudgetAlarms } from './model-budget-alarms.js';
 import {
   BURN_WINDOWS,
   EMF_NAMESPACE,
@@ -161,38 +162,7 @@ export class SloAlarms extends Construct {
         description: `${String(OPS_ALARMS.workflowFailures)} or more workflow runs failed in ${String(OPS_ALARMS.workflowFailuresMinutes)} minutes`,
       },
     );
-    alarm(
-      'llm-refusals-high',
-      emfMetric('llm.calls', {
-        dims: { outcome: 'budget_refused' },
-        minutes: OPS_ALARMS.llmBudgetRefusalsMinutes,
-      }),
-      {
-        threshold: OPS_ALARMS.llmBudgetRefusals,
-        description: `${String(OPS_ALARMS.llmBudgetRefusals)} or more model calls refused for budget in an hour: users are hitting their caps`,
-      },
-    );
-    // T-980 D6: one alarm for every route and pot (the log line names which); it sums both scopes.
-    alarm(
-      'llm-budget-near-limit',
-      emfMetric('llm.budget.near_limit', { minutes: OPS_ALARMS.llmBudgetNearLimitMinutes }),
-      {
-        threshold: OPS_ALARMS.llmBudgetNearLimit,
-        description: `A model route or pot passed 70% of its daily limit: raise the limit or find the cause before people are refused (runbook slo.md)`,
-      },
-    );
-    alarm(
-      'start-guest-pot-empty',
-      emfMetric('start.model_refused', {
-        dims: { outcome: 'pot' },
-        minutes: OPS_ALARMS.guestPotMinutes,
-      }),
-      {
-        threshold: 1,
-        description:
-          'The daily model budget for visitors without an account is spent: the start chat answers by rules only until midnight UTC',
-      },
-    );
+    modelBudgetAlarms(alarm, emfMetric);
     alarm(
       'scan-failures',
       emfMetric('files.scans', {
