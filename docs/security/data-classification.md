@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-160 tables, 1725 columns: 5 S3, 96 S2, 938 S1, 686 S0.
+160 tables, 1729 columns: 5 S3, 96 S2, 938 S1, 690 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -773,6 +773,9 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `confirmed_via` | S0 |  | import, domain_link or staff; null means not confirmed (T-894) |
 | `confirm_checked_at` | S0 |  | the weekly domain check |
 | `confirm_blocked_at` | S0 |  | set by a staff withdrawal; import and domain_link may not confirm while set |
+| `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
+| `gone_first_at` | S0 |  | when the first of those reads happened |
+| `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -850,6 +853,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `first_seen_at` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
+| `closed_reason` | S0 |  | board_gone when the board was retired; null when its listing closed it (T-829) |
 | `missing_count` | S0 |  | consecutive complete listings without the job |
 | `first_missing_at` | S0 |  |  |
 | `content_hash` | S0 |  |  |

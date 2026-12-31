@@ -87,10 +87,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry persistence', () => 
     expect(c.rows[0]).toEqual({ n: 2 });
   });
 
-  it('retires a board after repeated 404s and revives it when it answers again', async () => {
-    await sys((tx) => upsertBoards(tx, [board(1)]));
-    const id = (await tdb.pool.query<{ id: string }>('SELECT id FROM company_boards')).rows[0]
-      ?.id as string;
+  it('retires a board after repeated 404s over three days and revives it when it answers again', async () => {
+    // T-829: the system must still answer other boards, so a healthy lever board stands beside it.
+    await sys((tx) => upsertBoards(tx, [board(1), board(3)]));
+    const ids = await tdb.pool.query<{ id: string; slug: string }>(
+      'SELECT id, slug FROM company_boards',
+    );
+    const id = ids.rows.find((r) => r.slug === 'company-1')?.id as string;
+    const other = ids.rows.find((r) => r.slug === 'company-3')?.id as string;
+    await sys((tx) => recordHealthProbe(tx, other, { kind: 'ok' }));
     for (let i = 0; i < RETIRE_AFTER_GONE - 1; i++)
       await sys((tx) => recordHealthProbe(tx, id, { kind: 'gone' }));
     const before = await tdb.pool.query(
@@ -98,6 +103,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry persistence', () => 
       [id],
     );
     expect(before.rows[0]).toMatchObject({ health: 'gone', retired_at: null });
+    await tdb.pool.query(
+      "UPDATE company_boards SET gone_first_at = now() - interval '4 days' WHERE id = $1",
+      [id],
+    );
     await sys((tx) => recordHealthProbe(tx, id, { kind: 'gone' }));
     const after = await tdb.pool.query('SELECT retired_at FROM company_boards WHERE id = $1', [id]);
     expect((after.rows[0] as { retired_at: Date | null }).retired_at).not.toBeNull();
