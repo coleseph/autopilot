@@ -139,16 +139,6 @@
     "reason": "T-975 lands in parts (part 1 is the data and the card); part 3 (candidate routes, the expiry sweeper and the withdrawal cascade) proves this criterion by naming it in a test title and replaces this entry",
     "until": "2027-01-06"
   },
-  "T-975 AC 3": {
-    "kind": "later-part",
-    "reason": "T-975 lands in parts (part 1 is the data and the card); part 2 (the employer search function and its k check at read time) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
-  "T-975 AC 4": {
-    "kind": "later-part",
-    "reason": "T-975 lands in parts (part 1 is the data and the card); part 2 (the search function applies the block list and domains) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
   "T-968 AC 6": {
     "kind": "later-part",
     "reason": "the publish route and the draft route are built in a later T-968 part, which names this criterion in an API test title and removes this entry (moved here from T-966 AC 1; the gate itself is tested in T-966 part 3)",
@@ -240,6 +230,11 @@
   "T-866 AC 5": {
     "kind": "later-part",
     "reason": "The cost of a model call is read from the ledger of the recording run, which only the eval task on AWS can make; part 2 adds the route and the recording check (T-866 part 2)",
+    "until": "2027-01-06"
+  },
+  "T-979 AC 7": {
+    "kind": "later-part",
+    "reason": "AC 7 (a posting that requires German is never sent automatically for a person whose facts do not include it) is its own pull request after the rerank store, as the item block says (T-979 part 2)",
     "until": "2027-01-06"
   },
   "T-741 AC 1": {
