@@ -242,7 +242,8 @@ describe('data stores', () => {
     const signing = all.filter((k) => k.Properties.KeyUsage === 'SIGN_VERIFY');
     expect(signing).toHaveLength(TOKEN_SIGNING.published.length); // T-890: rotated by hand
     const keys = all.filter((k) => !signing.includes(k));
-    expect(keys).toHaveLength(10); // break-glass, cache (T-709), notify (T-717), import (T-203) and audit export (CO-20)
+    // break-glass, cache (T-709), notify (T-717), import (T-203), audit export (CO-20) and shared copies (T-969)
+    expect(keys).toHaveLength(11);
     for (const k of keys) expect(k.Properties.EnableKeyRotation).toBe(true);
   });
 });
@@ -513,6 +514,14 @@ describe('T-005 security acceptance', () => {
           st.Sid === 'TranscribeOutputKey' &&
           c.StringEquals?.['kms:ViaService'] === 'transcribe.us-east-1.amazonaws.com' &&
           JSON.stringify(st.Resource).includes('KeysObjects');
+        // T-969: a new key for one copy an employer receives; the block 'T-969' below pins the rest.
+        const sharedCopy =
+          role === 'PrivacyWorkers' &&
+          st.Sid === 'SharedCopyKeys' &&
+          st.Action === 'kms:GenerateDataKey' &&
+          c.Null?.['kms:EncryptionContext:org_id'] === 'false' &&
+          c.Null['kms:EncryptionContext:copy_id'] === 'false' &&
+          /^\{"Fn::GetAtt":\["KeysSharedCopies\w+","Arn"\]\}$/.test(JSON.stringify(st.Resource));
         // T-890: the asymmetric token signing key. It encrypts nothing, so there is no data behind it
         // and no encryption context; token-signing.test.ts pins who may use it and how.
         const tokenSigning =
@@ -522,7 +531,8 @@ describe('T-005 security acceptance', () => {
           asArray(st.Resource).every((r) =>
             /^\{"Fn::GetAtt":\["KeysTokenSigning\w+","Arn"\]\}$/.test(JSON.stringify(r)),
           );
-        expect(scoped || perUser || transcribe || tokenSigning, JSON.stringify(st)).toBe(true);
+        const named = transcribe || tokenSigning || sharedCopy;
+        expect(scoped || perUser || named, JSON.stringify(st)).toBe(true);
       }
     },
   );
@@ -1213,6 +1223,44 @@ describe('T-203: resume import staging keys (ADR-0026 amendment)', () => {
       .map(([id]) => id)[0];
     const general = policies.filter((p) => /Workers/.test(p.id) && !/PrivacyWorkers/.test(p.id));
     for (const p of general) expect(JSON.stringify(p.statements)).not.toContain(dataKey ?? '?');
+  });
+});
+
+describe('T-969: the key of the copies employers receive (ADR-0026 amendment)', () => {
+  const platform = built.stacks.prod.platform;
+  const keyIds = [...resources(platform)]
+    .filter(([id, r]) => r.Type === 'AWS::KMS::Key' && id.includes('KeysSharedCopies'))
+    .map(([id]) => id);
+  const uses = [...resources(platform)]
+    .filter(([, r]) => r.Type === 'AWS::IAM::Policy')
+    .flatMap(([id, r]) => statementsOf(r.Properties ?? {}).map((statement) => ({ id, statement })))
+    .filter((x) => JSON.stringify(x.statement).includes(keyIds[0] ?? '?'));
+
+  it('is a key of its own that only the privacy workers may use, and only to make a new data key', () => {
+    expect(keyIds).toHaveLength(1);
+    expect(uses).toHaveLength(1);
+    expect(uses[0]?.id).toMatch(/^ComputePrivacyWorkersTaskRole/);
+    expect(uses[0]?.statement.Action).toBe('kms:GenerateDataKey');
+    const text = JSON.stringify(uses[0]?.statement);
+    expect(text).toContain('"kms:EncryptionContext:org_id":"false"');
+    expect(text).toContain('"kms:EncryptionContext:copy_id":"false"');
+  });
+
+  it('alarms on any use by a caller other than the privacy workers', () => {
+    const t = Template.fromStack(platform);
+    const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('SharedCopiesKeyOtherCaller'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern).toContain('Decrypt');
+    expect(pattern).toContain('GenerateDataKey');
+    expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(1);
+    expect(pattern).toContain('ComputePrivacyWorkersTaskRole');
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmName: 'autopilot-prod-SharedCopiesKeyOtherCaller',
+      AlarmActions: Match.anyValue(),
+    });
   });
 });
 

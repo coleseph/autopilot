@@ -69,3 +69,12 @@ Resume import (T-203) runs on the general role, because it parses a hostile file
 - **Algorithm separation:** a staging ciphertext never opens with a user DEK, and a DEK ciphertext never opens with a staging key, because the algorithm id is part of the authenticated header.
 
 The import itself stays off until the worker can read the stored file and reach the sandbox Lambda. That wiring is a separate change.
+
+## Amendment (T-969, 2026-12-31): the privacy role sends in-app applications
+
+An application to an employer who uses the product goes from our database to theirs, with no browser and no form on another site. The send reads answers that are sealed with the user's DEK, so it runs where the unwrap grant is: the privacy role now also owns the topic `workflow.deliver_in_app` and the workflow `in_app.deliver`.
+
+- **Still no hostile input.** The send parses no file and no page. It renders the resume from the draft the person approved, and it reads the form version the employer published, which passed our own schema and listing checks. An answer that is a file other than the resume is refused, so no upload is ever opened here.
+- **Key:** a single-purpose CMK, `alias/autopilot/<env>/sharedcopies`, that rotates yearly. The employer's copy is encrypted under a fresh data key of its own, with the context `{ org_id, copy_id }`. The user's DEK never leaves the send, and shredding one copy does not touch another.
+- **IAM:** `PrivacyWorkers` gets `kms:GenerateDataKey` on that key, only with both context entries, and nothing else. It cannot open a copy after it was made. No role may decrypt yet: the employer API gets its own grant with the screens that show a copy. The infra test "T-969" pins this, and the alarm `SharedCopiesKeyOtherCaller` pages on any use by another caller.
+- **Alarm volume:** each send is one unwrap of a user's DEK, so `PrivacyWorkersDekUnwrap` (200 an hour) now counts sends as well. The threshold stays while in-app sends are limited to the pilot. Raise it from measured volume before the route opens to everyone.

@@ -4401,7 +4401,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Privacy workers: data export, export cleanup, account deletion; user key unwrap",
+        "Description": "Privacy workers: data export, export cleanup, account deletion, in-app sends; user key unwrap",
         "RoleName": "autopilot-dev-privacy-workers-task",
         "Tags": [
           {
@@ -4460,6 +4460,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenRevokeOnDeletion",
+            },
+            {
+              "Action": "kms:GenerateDataKey",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:copy_id": "false",
+                  "kms:EncryptionContext:org_id": "false",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSharedCopies8EE5226C",
+                  "Arn",
+                ],
+              },
+              "Sid": "SharedCopyKeys",
             },
             {
               "Action": [
@@ -8512,6 +8529,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::KMS::Key",
       "UpdateReplacePolicy": "Delete",
     },
+    "KeysSharedCopies8EE5226C": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: applications shared with employers",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysSharedCopiesAlias7FF02CDE": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/sharedcopies",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysSharedCopies8EE5226C",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
     "KeysTelemetry16EF4CBE": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -8823,6 +8897,10 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "/app/migrate.js",
             ],
             "Environment": [
+              {
+                "Name": "AUTOPILOT_ENV",
+                "Value": "dev",
+              },
               {
                 "Name": "DB_IAM_AUTH",
                 "Value": "1",
@@ -13591,6 +13669,73 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudFormation::Stack",
       "UpdateReplacePolicy": "Delete",
+    },
+    "SharedCopiesKeyOtherCallerAlarm1CFD98D5": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the privacy workers role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-dev-SharedCopiesKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SharedCopiesKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "SharedCopiesKeyOtherCallerFilter03C9878C": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "Decrypt") || ($.eventName = "GenerateDataKey")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysSharedCopies8EE5226C",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputePrivacyWorkersTaskRole48638454",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SharedCopiesKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
     "StorageAccessLogs96FB524C": {
       "DeletionPolicy": "Delete",
@@ -20842,7 +20987,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Privacy workers: data export, export cleanup, account deletion; user key unwrap",
+        "Description": "Privacy workers: data export, export cleanup, account deletion, in-app sends; user key unwrap",
         "RoleName": "autopilot-prod-privacy-workers-task",
         "Tags": [
           {
@@ -20901,6 +21046,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "GmailTokenRevokeOnDeletion",
+            },
+            {
+              "Action": "kms:GenerateDataKey",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:copy_id": "false",
+                  "kms:EncryptionContext:org_id": "false",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSharedCopies8EE5226C",
+                  "Arn",
+                ],
+              },
+              "Sid": "SharedCopyKeys",
             },
             {
               "Action": [
@@ -24892,6 +25054,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Type": "AWS::KMS::Key",
       "UpdateReplacePolicy": "Retain",
     },
+    "KeysSharedCopies8EE5226C": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: applications shared with employers",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysSharedCopiesAlias7FF02CDE": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/sharedcopies",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysSharedCopies8EE5226C",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
     "KeysTelemetry16EF4CBE": {
       "DeletionPolicy": "Retain",
       "Properties": {
@@ -25203,6 +25422,10 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "/app/migrate.js",
             ],
             "Environment": [
+              {
+                "Name": "AUTOPILOT_ENV",
+                "Value": "prod",
+              },
               {
                 "Name": "DB_IAM_AUTH",
                 "Value": "1",
@@ -30341,6 +30564,73 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudFormation::Stack",
       "UpdateReplacePolicy": "Delete",
+    },
+    "SharedCopiesKeyOtherCallerAlarm1CFD98D5": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the privacy workers role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmName": "autopilot-prod-SharedCopiesKeyOtherCaller",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SharedCopiesKeyOtherCaller",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "SharedCopiesKeyOtherCallerFilter03C9878C": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "Decrypt") || ($.eventName = "GenerateDataKey")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysSharedCopies8EE5226C",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputePrivacyWorkersTaskRole48638454",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "SharedCopiesKeyOtherCaller",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
     },
     "StorageAccessLogs96FB524C": {
       "DeletionPolicy": "Retain",

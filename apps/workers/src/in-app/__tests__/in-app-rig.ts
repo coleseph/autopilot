@@ -23,7 +23,7 @@ import {
   library,
   useListingRig,
   type ListingRig,
-} from '../employer-listing/listing-rig.js';
+} from '../../employer-listing/listing-rig.js';
 
 const trace = testTraceOrigin();
 

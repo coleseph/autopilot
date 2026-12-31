@@ -3,7 +3,7 @@
  * authenticated subject. Two layers:
  *
  * 1. A census. The TypeScript checker finds every call that reaches KMS and every call that returns
- *    a user key (apps, packages/inbox, packages/db, packages/core). Each one must be registered
+ *    a user key (apps, packages/inbox, packages/db, packages/core, packages/sending). Each one must be registered
  *    below with where its user id comes from. A new, unregistered site fails this test, and so
  *    does a registry entry whose site has gone, the way the authz matrix does for routes. For a
  *    site in `apps/api` whose user id is a parameter, every caller's argument is also checked: it
@@ -169,6 +169,10 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
   'apps/api/src/routing/subject.ts::rewrap::UserKeyring.rewrap': R(
     'guard',
     'forwards userId after checking it is the request subject',
+  ),
+  'packages/sending/src/in-app-send.ts::sendInApp>userKey::UserKeyring.get': R(
+    'row',
+    'the user of the delivery job, written by the database when the application was queued; the application is read under that user’s RLS just before',
   ),
   'packages/db/src/codecs/encrypted.ts::encryptField::UserKey.encrypt': R(
     'bound',

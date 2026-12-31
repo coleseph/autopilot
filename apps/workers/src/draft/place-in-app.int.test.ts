@@ -7,7 +7,7 @@ import { loadLaneContext, loadMatchJobFacts, loadQueueMatch, sendRouteAllows } f
 import { DATABASE_URL } from '@autopilot/db/testing';
 import { installTestTracer, originIt } from '@autopilot/observability/testing';
 import { describe, expect, it as vitestIt } from 'vitest';
-import { useInAppRig, type InAppRig } from '../in-app/in-app-rig.js';
+import { useInAppRig, type InAppRig } from '../in-app/__tests__/in-app-rig.js';
 import { sendRouteClosedHandler } from '../send/route-closed.js';
 import { placeDrafted, sendRouteOpen } from './place.js';
 

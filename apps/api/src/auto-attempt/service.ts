@@ -57,8 +57,14 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const SCHEME = 'Attempt ';
 /** The settings the Auto preflight reads. Both default off and nothing here turns them on yet. */
 const AUTO_SETTINGS = { useDraftedAnswers: false, schemaConfirmed: false } as const;
-const RUNNER = 'worker:auto_runner';
 const TO_REVIEW = { kind: 'move', event: 'demote_lane', reason: 'lane_policy' } as const;
+/** A move of the send stage, made in the runner's name. */
+const runnerMove = (
+  tx: Tx,
+  applicationId: string,
+  move: Parameters<typeof applySendMove>[3],
+  codes?: readonly string[],
+): Promise<unknown> => applySendMove(tx, applicationId, 'worker:auto_runner', move, codes);
 
 function unauthorized(): AppError {
   return new AppError('unauthenticated', 'Authentication required');
@@ -338,7 +344,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       if (facts === null || facts.state !== 'auto_ready') return refusal('not_ready');
       if (await killed(opts, tx)) return refusal('kill_switch');
       const review = async (): Promise<IntentDecision> => {
-        await applySendMove(tx, applicationId, RUNNER, TO_REVIEW);
+        await runnerMove(tx, applicationId, TO_REVIEW);
         return refusal(cover.covered ? 'lane_not_auto' : 'approval_not_covered');
       };
       const app = await loadApplication(tx, userId, applicationId, opts, true).catch(
@@ -369,10 +375,9 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       });
       const move = sendStageMove(placement);
       if (move.kind !== 'send') {
-        await applySendMove(
+        await runnerMove(
           tx,
           applicationId,
-          RUNNER,
           move,
           placement.reasons.map((r) => r.code),
         );

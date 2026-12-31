@@ -44,7 +44,7 @@ export interface InAppHead {
   readonly accountEmail: string | null;
 }
 
-export type HeadResult =
+type HeadResult =
   | { readonly kind: 'ready'; readonly head: InAppHead }
   /** Another state, another lane, or a send that waits for its day: nothing to do now. */
   | { readonly kind: 'not_ready'; readonly state: string | null }

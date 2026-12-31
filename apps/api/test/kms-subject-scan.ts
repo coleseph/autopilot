@@ -20,6 +20,7 @@ const PROJECTS = [
   'packages/inbox',
   'packages/db',
   'packages/core',
+  'packages/sending',
 ] as const;
 
 const ENTRY = new Set([

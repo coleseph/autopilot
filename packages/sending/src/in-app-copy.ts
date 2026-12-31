@@ -17,7 +17,7 @@ export interface CopySender {
   readonly phone: string | null;
 }
 
-export type CopyRefusal =
+type CopyRefusal =
   | 'self_id_answer'
   | 'unknown_field'
   | 'duplicate_answer'

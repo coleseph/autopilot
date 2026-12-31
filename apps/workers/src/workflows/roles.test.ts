@@ -116,6 +116,14 @@ describe('worker roles (T-510 G11, ADR-0026)', () => {
     expect(workflowAllowed('privacy', 'application.ghost_timer')).toBe(false);
   });
 
+  it('T-969: only the privacy role sends in-app applications, because the answers need the user key', () => {
+    expect(PRIVACY_TOPICS).toContain('workflow.deliver_in_app');
+    expect(() => handlersForRole('general', { 'workflow.deliver_in_app': noop })).toThrow(
+      /workflow\.deliver_in_app/,
+    );
+    expect(owners((r) => workflowAllowed(r, 'in_app.deliver'))).toEqual(['privacy']);
+  });
+
   it('gives each role its own DBOS executor id', () => {
     expect(new Set(ROLES.map(executorIdFor)).size).toBe(ROLES.length);
   });

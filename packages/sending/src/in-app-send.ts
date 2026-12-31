@@ -56,7 +56,7 @@ const TO_REVIEW = { kind: 'move', event: 'demote_lane', reason: 'lane_policy' } 
  * The validator every generated claim of the draft passed (T-402). Raised with its rules, so that a
  * receipt says which rules the sent text met.
  */
-export const SEND_VALIDATOR_VERSION = 'provenance-1';
+const SEND_VALIDATOR_VERSION = 'provenance-1';
 
 export interface InAppSendDeps {
   readonly data: Pick<DataAccess, 'withUserTx'>;
@@ -68,7 +68,7 @@ export interface InAppSendDeps {
   readonly now?: () => Date;
 }
 
-export interface InAppSendInput {
+interface InAppSendInput {
   readonly userId: string;
   readonly applicationId: string;
 }
@@ -84,7 +84,7 @@ export type InAppSendOutcome =
     };
 
 /** What was prepared no longer matches the application: the caller tries again from the start. */
-export class SendInputsChangedError extends Error {
+class SendInputsChangedError extends Error {
   constructor() {
     super('the application changed while its files were prepared');
     this.name = 'SendInputsChangedError';

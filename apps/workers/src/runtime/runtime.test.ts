@@ -56,6 +56,7 @@ const full: WorkerWiring = {
     practice: def('coach.practice'),
     filesScan: def('files.scan'),
     accountDeletion: def('account.deletion'),
+    inAppDelivery: def('in_app.deliver'),
   },
   retentionPurge: true,
   closedJobSweep: true,

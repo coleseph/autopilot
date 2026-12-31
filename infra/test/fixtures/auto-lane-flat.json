@@ -2577,6 +2577,20 @@
               "Sid": "GmailTokenRevokeOnDeletion"
             },
             {
+              "Action": "kms:GenerateDataKey",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:org_id": "false",
+                  "kms:EncryptionContext:copy_id": "false"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/SharedCopies/Resource", "Arn"]
+              },
+              "Sid": "SharedCopyKeys"
+            },
+            {
               "Action": ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"],
               "Effect": "Allow",
               "Resource": {
@@ -3142,7 +3156,7 @@
           ],
           "Version": "2012-10-17"
         },
-        "Description": "Privacy workers: data export, export cleanup, account deletion; user key unwrap",
+        "Description": "Privacy workers: data export, export cleanup, account deletion, in-app sends; user key unwrap",
         "RoleName": "autopilot-dev-privacy-workers-task",
         "Tags": [
           {
@@ -5008,6 +5022,49 @@
         ]
       }
     },
+    "Keys/SharedCopies/Resource": {
+      "type": "AWS::KMS::Key",
+      "properties": {
+        "Description": "Autopilot dev: applications shared with employers",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition"
+                      },
+                      ":iam::111111111111:root"
+                    ]
+                  ]
+                }
+              },
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot"
+          },
+          {
+            "Key": "env",
+            "Value": "dev"
+          }
+        ]
+      }
+    },
     "Keys/Telemetry/Resource": {
       "type": "AWS::KMS::Key",
       "properties": {
@@ -6472,10 +6529,11 @@
     "Keys/Notify/Alias/Resource": "AWS::KMS::Alias 4b827587f20bc8a5",
     "Keys/Objects/Alias/Resource": "AWS::KMS::Alias c258f7b111773cb9",
     "Keys/Secrets/Alias/Resource": "AWS::KMS::Alias c14c4fffddb5b386",
+    "Keys/SharedCopies/Alias/Resource": "AWS::KMS::Alias 929be51df3601914",
     "Keys/Telemetry/Alias/Resource": "AWS::KMS::Alias 8f1eb720f0a76dab",
     "Keys/TokenSigning1/Alias/Resource": "AWS::KMS::Alias d3fc2fa50cebe235",
     "LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/Resource": "AWS::Lambda::Function 209ee7b23c999dcc",
-    "MigrateTask/Resource": "AWS::ECS::TaskDefinition a8ef81e1b4a6c089",
+    "MigrateTask/Resource": "AWS::ECS::TaskDefinition 7fe8a5a3aafb83fb",
     "Network/FlowLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "Network/Vpc/appSubnet1/DefaultRoute": "AWS::EC2::Route 434efe2c6fd6cea0",
     "Network/Vpc/appSubnet1/RouteTable": "AWS::EC2::RouteTable dbf0a04377fbcc21",
@@ -6936,6 +6994,8 @@
     "ServiceConnectTlsStack/ServiceConnectTls/RootCertificate": "AWS::ACMPCA::Certificate 83da7606867e94ae",
     "ServiceConnectTlsStack/ServiceConnectTls/RotationFailedAlarm/Resource": "AWS::CloudWatch::Alarm bde96104a83975b4",
     "ServiceConnectTlsStack/ServiceConnectTls/RotationFailedFilter/Resource": "AWS::Logs::MetricFilter 58029b65d7415b8d",
+    "SharedCopiesKeyOtherCaller/Alarm/Resource": "AWS::CloudWatch::Alarm 3ea40bd15e340bbd",
+    "SharedCopiesKeyOtherCaller/Filter/Resource": "AWS::Logs::MetricFilter 35d7ab958a0e56c8",
     "Storage/AccessLogs/Policy/Resource": "AWS::S3::BucketPolicy 2094d2d62126729a",
     "Storage/AccessLogs/Resource": "AWS::S3::Bucket f18bc06dbf716450",
     "Storage/AlbLogs/Policy/Resource": "AWS::S3::BucketPolicy 297065adf09aeb9e",

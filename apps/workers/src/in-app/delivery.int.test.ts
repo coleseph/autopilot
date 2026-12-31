@@ -14,8 +14,8 @@ import { afterAll, describe, expect, it as vitestIt } from 'vitest';
 import { formOf, library } from '../employer-listing/listing-rig.js';
 import { placeDrafted, sendRouteOpen } from '../draft/place.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
-import { senderOf, type Sender } from './delivery-rig.js';
-import { useInAppRig, type InAppRig } from './in-app-rig.js';
+import { senderOf, type Sender } from './__tests__/delivery-rig.js';
+import { useInAppRig, type InAppRig } from './__tests__/in-app-rig.js';
 import { registerInAppDelivery, type InAppDeliveryDeps } from './workflow.js';
 
 const it = originIt(vitestIt);
