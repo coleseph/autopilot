@@ -177,20 +177,74 @@ function readCityAt(tokens: readonly Token[], i: number, hit: Found, lex: StartL
   recordPlace(out, pickPlace(pool), hit.win[0]?.neg === true, pool);
 }
 
-function readPlaceAt(tokens: readonly Token[], i: number, lex: StartLexicon, out: Out): void {
+/** Words that make a state name part of a name: "Georgia Tech", "Texas Instruments". */
+const NAME_WORDS: ReadonlySet<string> = new Set([
+  'state',
+  'tech',
+  'university',
+  'college',
+  'post',
+  'instruments',
+  'school',
+  'institute',
+  'polytechnic',
+  'times',
+  'tribune',
+  'jones',
+  'southern',
+  'pacific',
+  'power',
+  'a&m',
+  'am',
+]);
+const JOINERS: ReadonlySet<string> = new Set(['or', 'and', 'also', 'plus']);
+
+/**
+ * A bare state name counts only after "in", "near" and the like, after another place, or as the
+ * whole answer to the where question, and never before a name word (T-866 W2 review).
+ */
+function stateStands(
+  tokens: readonly Token[],
+  i: number,
+  length: number,
+  out: Out,
+  answering: boolean,
+): boolean {
+  const next = wordAt(tokens, i + length);
+  const prev = wordAt(tokens, i - 1);
+  const placed = out.places.length + out.states.length > 0;
+  if (NAME_WORDS.has(next.w)) return false;
+  if (PLACE_LEADS.has(prev.w)) return true;
+  if (placed && (prev.sep || JOINERS.has(prev.w))) return true;
+  return answering && tokens.every((t) => t.sep || (t.index >= i && t.index < i + length));
+}
+
+const wordAt = (tokens: readonly Token[], k: number): { w: string; sep: boolean } => {
+  const t = tokens[k];
+  return { w: t?.w ?? '', sep: t?.sep === true };
+};
+
+function readPlaceAt(
+  tokens: readonly Token[],
+  i: number,
+  lex: StartLexicon,
+  out: Out,
+  answering: boolean,
+): void {
   const hit = placeAt(tokens, i, lex);
   if (hit === null) return;
   if (hit.state === null) {
     readCityAt(tokens, i, hit, lex, out);
     return;
   }
+  if (!stateStands(tokens, i, hit.win.length, out, answering)) return;
   take(out, hit.win);
   (hit.win[0]?.neg === true ? out.dropStates : out.states).push(hit.state);
 }
 
 export type WhereRead = Out;
 
-export function readPlaces(tokens: Token[], lex: StartLexicon): WhereRead {
+export function readPlaces(tokens: Token[], lex: StartLexicon, answering = false): WhereRead {
   const out: Out = {
     places: [],
     states: [],
@@ -199,6 +253,6 @@ export function readPlaces(tokens: Token[], lex: StartLexicon): WhereRead {
     choices: [],
     from: [],
   };
-  for (let i = 0; i < tokens.length; i++) readPlaceAt(tokens, i, lex, out);
+  for (let i = 0; i < tokens.length; i++) readPlaceAt(tokens, i, lex, out, answering);
   return out;
 }

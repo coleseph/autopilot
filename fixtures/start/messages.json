@@ -2597,6 +2597,85 @@
     },
     {
       "kind": "hard",
+      "text": "georgia tech grad, software engineer",
+      "after": {
+        "titles": ["Software Engineer"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "ohio state alum looking for product manager roles",
+      "after": {
+        "titles": ["Product Manager"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "studied at arizona state, registered nurse",
+      "after": {
+        "titles": ["Registered Nurse"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "texas instruments engineer, hardware engineer",
+      "after": {
+        "titles": ["Hardware Engineer"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "washington post reporter wants data analyst jobs",
+      "after": {
+        "titles": ["Data Analyst"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "virginia tech software engineer, remote",
+      "after": {
+        "titles": ["Software Engineer"],
+        "modes": ["remote"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "university of georgia grad, data scientist",
+      "after": {
+        "titles": ["Data Scientist"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "florida state alumnus, account executive",
+      "after": {
+        "titles": ["Account Executive"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "michigan state grad looking for a QA engineer job",
+      "after": {
+        "titles": ["QA Engineer"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "oregon state university, UX designer",
+      "after": {
+        "titles": ["UX Designer"]
+      }
+    },
+    {
+      "kind": "hard",
+      "text": "devops engineer, in Georgia",
+      "after": {
+        "titles": ["DevOps Engineer"],
+        "states": ["US-GA"]
+      }
+    },
+    {
+      "kind": "hard",
       "text": "software engineer in Mobile",
       "after": {
         "titles": ["Software Engineer"],

@@ -30,7 +30,7 @@ export interface ReadResult {
 
 const NOTHING: ReadResult = { changes: [], unread: [], choices: [] };
 
-function readAll(text: string, lex: StartLexicon) {
+function readAll(text: string, lex: StartLexicon, answering: boolean) {
   const tokens = tokenize(text);
   markNegation(tokens);
   const pay = readPay(text);
@@ -40,10 +40,10 @@ function readAll(text: string, lex: StartLexicon) {
   const workTypes = readWorkTypes(tokens);
   const modes = readModes(tokens);
   let titles: TitleHit[] = readTitles(tokens, lex);
-  let where = readPlaces(tokens, lex);
+  let where = readPlaces(tokens, lex, answering);
   if (repairTypos(tokens, lex)) {
     titles = [...titles, ...readTitles(tokens, lex)];
-    where = mergeWhere(where, readPlaces(tokens, lex));
+    where = mergeWhere(where, readPlaces(tokens, lex, answering));
   }
   const level = readLevel(tokens, titles, text);
   return { tokens, pay: pay.pay, payFrom, elig, eligFrom, workTypes, modes, titles, where, level };
@@ -69,7 +69,7 @@ const unreadOf = (tokens: readonly Token[]): UnreadWord[] =>
 export function readByRules(text: string, lex: StartLexicon, state: StartState): ReadResult {
   const answer = answerOpenQuestion(text, state);
   if (answer !== null) return { ...NOTHING, changes: [answer] };
-  const r = readAll(text, lex);
+  const r = readAll(text, lex, state.asked.at(-1) === 'where' && !state.facts.where);
   const changes = assemble(r, state);
   return { changes, unread: unreadOf(r.tokens), choices: r.where.choices };
 }

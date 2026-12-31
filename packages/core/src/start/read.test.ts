@@ -104,6 +104,36 @@ describe('T-866 D3 work, mode, level', () => {
   });
 });
 
+describe('T-866 D3 a state name inside a name is no place', () => {
+  it.each([
+    'georgia tech grad, software engineer',
+    'ohio state alum looking for product manager roles',
+    'studied at arizona state, nurse',
+    'texas instruments engineer looking for new role',
+    'washington post reporter wants data journalism',
+    'indiana jones fan, archaeologist',
+    'virginia tech software engineer, remote',
+  ])('%s', (text) => {
+    const where = val(text).where as { states: string[]; places: unknown[] } | undefined;
+    expect(where?.states ?? []).toEqual([]);
+    expect(where?.places ?? []).toEqual([]);
+  });
+
+  it('keeps remote, and still reads a state after a lead, a place, or as the answer', () => {
+    expect(val('virginia tech software engineer, remote').where).toMatchObject({
+      modes: ['remote'],
+    });
+    expect(val('nurse in Georgia').where).toMatchObject({ states: ['US-GA'] });
+    expect(val('nurse near texas').where).toMatchObject({ states: ['US-TX'] });
+    expect(val('nurse in austin or texas').where).toMatchObject({ states: ['US-TX'] });
+    const lex = testLexicon();
+    const asked = { ...EMPTY_START_STATE, asked: ['where' as const] };
+    const r = applyReadChanges(asked, readByRules('Texas', lex, asked).changes);
+    expect(r.facts.where?.value.states).toEqual(['US-TX']);
+    expect(readByRules('Texas', lex, EMPTY_START_STATE).changes).toEqual([]);
+  });
+});
+
 describe('T-866 D3 places', () => {
   it('reads state words and codes only where the rules say', () => {
     expect(val('nurse in Georgia').where).toMatchObject({ states: ['US-GA'] });
