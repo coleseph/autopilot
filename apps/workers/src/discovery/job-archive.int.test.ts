@@ -85,7 +85,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-827 the archive of closed jobs', 
       [JSON.stringify(TERMS)],
     );
     board = await one(
-      "INSERT INTO company_boards (ats, slug) VALUES ('fixture', 'acme') RETURNING id",
+      "INSERT INTO company_boards (ats, slug, confirmed_via) VALUES ('fixture', 'acme', 'import') RETURNING id",
     );
   });
   afterAll(async () => {
@@ -332,7 +332,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-827 the archive of closed jobs', 
               round(pg_table_size('jobs') / 1e6)::int AS mb FROM jobs`,
     );
     const from = performance.now();
-    expect(await sys((tx) => titleCandidates(tx, [title], 300))).toHaveLength(300);
+    expect(await sys((tx) => titleCandidates(tx, [title], 300, user))).toHaveLength(300);
     const recall = performance.now() - from;
     console.log(
       `T-827: ${String(n?.all)} jobs, ${String(n?.open)} open, ${String(n?.text)} with text, ${String(n?.mb)} MB, slowest batch ${slowest.toFixed(0)} ms, recall ${recall.toFixed(0)} ms`,

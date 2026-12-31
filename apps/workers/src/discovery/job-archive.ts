@@ -13,7 +13,7 @@ import {
 } from '@autopilot/db';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 
-export const ARCHIVE_BATCH = 200;
+const ARCHIVE_BATCH = 200;
 /** The most model readings one run deletes; the next run goes on. */
 const MAX_ENRICHMENTS = 50_000;
 const ENRICHMENT_BATCH = 1_000;

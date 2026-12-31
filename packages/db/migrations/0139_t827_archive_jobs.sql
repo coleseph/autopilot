@@ -46,7 +46,7 @@ CREATE FUNCTION app_jobs_in_use(p_jobs uuid[]) RETURNS SETOF uuid
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
-  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
 BEGIN
   IF app_current_user_id() IS NOT NULL OR app_current_system_scope() IS DISTINCT FROM 'job_closure' THEN
