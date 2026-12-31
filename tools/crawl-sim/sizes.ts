@@ -51,12 +51,14 @@ export interface RehearsalOptions {
 /** The two sizes the rehearsal runs at (docs/design/T-832.md D6). */
 /**
  * The gate's plan. Its few boards are read a few times a day each, so an outage of the standard
- * three hours can fall between two reads; here each lasts long enough to be met.
+ * three hours can fall between two reads; here each lasts long enough to be met. Ashby has
+ * eleven boards, and six hours of throttling met six requests in one run and none in another; twelve
+ * hours meet about twenty.
  */
 const GATE_PLAN: Plan = {
   outages: [
     { host: 'api.lever.co', kind: 'down', fromHour: 26, hours: 8 },
-    { host: 'api.ashbyhq.com', kind: 'throttled', fromHour: 50, hours: 6 },
+    { host: 'api.ashbyhq.com', kind: 'throttled', fromHour: 50, hours: 12 },
   ],
   kills: STANDARD_PLAN.kills,
   deployAtHours: [60],
