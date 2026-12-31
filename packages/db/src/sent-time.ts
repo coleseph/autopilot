@@ -1,4 +1,4 @@
-import type { ApplicationEvent } from '@autopilot/core';
+import type { ApplicationEvent } from '@autopilot/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 
 /**
