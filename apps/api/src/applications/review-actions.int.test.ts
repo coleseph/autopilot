@@ -153,7 +153,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-708 review actions', () => {
   });
 
   describe('edit', () => {
-    it('T-745 AC 1: a bullet with no fact id is refused with its path and span, and the draft is unchanged', async () => {
+    it('AC 1: a bullet with no fact id is refused with its path and span, and the draft is unchanged', async () => {
       const app = await makeApp();
       const text = 'Moved orders to PostgreSQL and cut costs by 90 percent.';
       const err = await detailsOf(
