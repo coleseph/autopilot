@@ -37,6 +37,20 @@ function noteOf(out: SendOutcome): DecisionNote {
   return { tone: 'danger', text };
 }
 
+function Certifications({ statements }: { readonly statements: readonly string[] }) {
+  if (statements.length === 0) return null;
+  return (
+    <>
+      <Text bold accessibilityRole="header">
+        {CERTIFY_HEADING}
+      </Text>
+      {statements.map((text) => (
+        <Text key={text}>{text}</Text>
+      ))}
+    </>
+  );
+}
+
 export function SendInApp({
   view,
   send: s,
@@ -78,16 +92,7 @@ export function SendInApp({
   return (
     <Stack gap="2">
       <Text>{sendNote(view.company)}</Text>
-      {s.certifications.length === 0 ? null : (
-        <>
-          <Text bold accessibilityRole="header">
-            {CERTIFY_HEADING}
-          </Text>
-          {s.certifications.map((text) => (
-            <Text key={text}>{text}</Text>
-          ))}
-        </>
-      )}
+      <Certifications statements={s.certifications} />
       {s.blocker === null ? null : <Text>{s.blocker}</Text>}
       <Button
         disabled={s.blocker !== null || formVersionId === null}

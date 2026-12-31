@@ -4,40 +4,19 @@
  * #647's T-908 harness is on main.
  */
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
-import type { ReactElement } from 'react';
-import type { Transport } from '@autopilot/app-client';
 import {
   PIPELINE_COLUMNS,
-  RECEIPT_UNAVAILABLE,
   STATE_LABEL,
-  WITHDRAW_NOTE,
-  WITHDRAW_TEXT,
   applyFilter,
   buildTable,
   fromListItem,
   nextStepOf,
   type SortKey,
 } from '@autopilot/app-client/applications';
-import { APPLICATION_STATES, MOBILE_SCREENS, type ApplicationState } from '@autopilot/contracts';
-import { DataProvider, QueryClient } from '../data';
-import { show } from '../ui/test-support';
+import { APPLICATION_STATES, MOBILE_SCREENS } from '@autopilot/contracts';
 import { ApplicationScreen, NEXT_STEP_SCREEN, detailKey, shownNextStep } from './ApplicationScreen';
 import { ApplicationsScreen, LIST_KEY } from './ApplicationsScreen';
-
-const id = (n: number) => `01a2aca6-545a-74db-862b-${n.toString(16).padStart(12, '0')}`;
-
-const item = (n: number, over: Record<string, unknown> = {}) => ({
-  id: id(n),
-  title: `Role ${String(n)}`,
-  company: `Company ${String.fromCharCode(90 - n)}`,
-  profile: n % 2 === 0 ? 'Backend' : 'Data',
-  state: 'submitted',
-  lane: 'one_tap',
-  updatedAt: `2026-12-${String(10 + n).padStart(2, '0')}T10:00:00.000Z`,
-  strength: (n * 37) % 100,
-  ready: false,
-  ...over,
-});
+import { detail, errorOf, id, item, rig, type Answer } from './testing/rig';
 
 const ITEMS = [
   item(1, { state: 'awaiting_review' }),
@@ -46,48 +25,6 @@ const ITEMS = [
   item(4, { state: 'queued' }),
   item(5, { state: 'rejected' }),
 ];
-
-type Answer = { status: number; body: unknown } | 'no_response';
-
-const errorOf = (code: string) => ({
-  error: { code, message: 'not shown', traceId: 'f'.repeat(32) },
-});
-
-function rig(routes: Record<string, Answer>) {
-  const client = new QueryClient({ now: () => 0 });
-  const calls: string[] = [];
-  let counter = 0;
-  const transport: Transport = {
-    kind: 'bearer',
-    preflight: () => null,
-    randomBytes: (n) => Uint8Array.from({ length: n }, (_, i) => ((counter += 7) + i) % 251 || 1),
-    options: () =>
-      Promise.resolve({
-        baseUrl: 'http://api.test',
-        fetch: ((url: string) => {
-          const path = new URL(url).pathname;
-          calls.push(path);
-          const a = routes[path];
-          if (a === undefined || a === 'no_response')
-            return Promise.reject(new TypeError('Network request failed'));
-          return Promise.resolve({
-            ok: a.status < 400,
-            status: a.status,
-            headers: new Headers({ 'content-type': 'application/json' }),
-            json: () => Promise.resolve(a.body),
-            text: () => Promise.resolve(JSON.stringify(a.body)),
-          } as Response);
-        }) as unknown as typeof fetch,
-      }),
-  };
-  const mount = (ui: ReactElement) =>
-    show(
-      <DataProvider client={client} transport={transport}>
-        {ui}
-      </DataProvider>,
-    );
-  return { client, calls, mount };
-}
 
 const LIST = '/v1/applications';
 const READY = '/v1/applications/ready';
@@ -278,18 +215,6 @@ describe('Applications list: failures (T-918)', () => {
   });
 });
 
-const detail = (state: ApplicationState, over: Record<string, unknown> = {}) => ({
-  ...item(1, { state }),
-  strengthParts: [{ key: 'compFit', score: 70 }],
-  timeline: [
-    { at: '2026-12-11T10:00:00.000Z', fromState: null, toState: 'queued', actor: 'system' },
-    { at: '2026-12-12T10:00:00.000Z', fromState: 'queued', toState: state, actor: 'user' },
-  ],
-  emails: [{ id: id(9), category: 'interview_request', receivedAt: '2026-12-13T08:00:00.000Z' }],
-  postingUnderReview: false,
-  ...over,
-});
-
 const DETAIL = `/v1/applications/${id(1)}`;
 
 describe('Application detail (T-918)', () => {
@@ -378,78 +303,5 @@ describe('Application detail: edges (T-918)', () => {
   it('caches the detail under its own key per application', () => {
     expect(detailKey(id(1))).not.toBe(detailKey(id(2)));
     expect(detailKey(id(1))).not.toBe(LIST_KEY);
-  });
-});
-
-describe('What the employer received, and taking it back (T-969)', () => {
-  const RECEIPT = `${DETAIL}/receipt`;
-  const WITHDRAW = `${DETAIL}/withdraw`;
-  const receipt = {
-    orgName: 'Company Y',
-    jobTitle: 'Role 1',
-    sentAt: '2026-12-31T10:00:00.000Z',
-    sentBy: 'you',
-    sharedFields: ['Full name', 'resume.pdf'],
-    openedOn: ['2027-01-02'],
-    withdrawnAt: null,
-  };
-  const sent = { status: 200, body: detail('submitted', { hasReceipt: true }) };
-  const mount = (r: ReturnType<typeof rig>) =>
-    r.mount(<ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={noop} />);
-  const askToWithdraw = async () => {
-    await userEvent.press(await screen.findByRole('button', { name: /^Take this/u }));
-    expect(screen.getByText(new RegExp(WITHDRAW_NOTE, 'u'))).toBeTruthy();
-  };
-
-  it('shows the labels and the days it was opened, and takes it back on a second press', async () => {
-    const routes: Record<string, Answer> = {
-      [DETAIL]: sent,
-      [RECEIPT]: { status: 200, body: receipt },
-      [WITHDRAW]: {
-        status: 200,
-        body: { state: 'withdrawn', withdrawnAt: '2027-01-03T10:00:00.000Z' },
-      },
-    };
-    const r = rig(routes);
-    await mount(r);
-    expect(await screen.findByText('The company opened it on 2027-01-02.')).toBeTruthy();
-    expect(screen.getByText('resume.pdf')).toBeTruthy();
-    await askToWithdraw();
-    expect(r.calls).not.toContain(WITHDRAW);
-    routes[DETAIL] = { status: 200, body: detail('withdrawn', { hasReceipt: true }) };
-    routes[RECEIPT] = {
-      status: 200,
-      body: { ...receipt, withdrawnAt: '2027-01-03T10:00:00.000Z' },
-    };
-    await userEvent.press(screen.getByRole('button', { name: 'Withdraw application' }));
-    expect(await screen.findByText(/^You took it back on 2027-01-03/u)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Take this/u })).toBeNull();
-    expect(r.calls.filter((c) => c === WITHDRAW)).toHaveLength(1);
-  });
-
-  it('keeps it on the second question, and words a refusal', async () => {
-    const r = rig({
-      [DETAIL]: sent,
-      [RECEIPT]: { status: 200, body: receipt },
-      [WITHDRAW]: { status: 409, body: errorOf('conflict') },
-    });
-    await mount(r);
-    await askToWithdraw();
-    await userEvent.press(screen.getByRole('button', { name: 'Keep it' }));
-    expect(screen.queryByRole('button', { name: 'Withdraw application' })).toBeNull();
-    await askToWithdraw();
-    await userEvent.press(screen.getByRole('button', { name: 'Withdraw application' }));
-    expect(await screen.findByText(WITHDRAW_TEXT.state)).toBeTruthy();
-  });
-
-  it('says so when the receipt cannot be read, and asks for none when nothing was sent', async () => {
-    const broken = rig({ [DETAIL]: sent, [RECEIPT]: { status: 500, body: errorOf('internal') } });
-    await mount(broken);
-    expect(await screen.findByText(RECEIPT_UNAVAILABLE)).toBeTruthy();
-    await screen.unmount();
-    const none = rig({ [DETAIL]: { status: 200, body: detail('submitted') } });
-    await mount(none);
-    expect(await screen.findByText('Strength')).toBeTruthy();
-    expect(none.calls).toEqual([DETAIL]);
   });
 });
