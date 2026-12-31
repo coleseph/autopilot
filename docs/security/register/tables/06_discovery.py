@@ -27,7 +27,10 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("retired_reason", "S0", "", "gone or errors; null for a board retired before T-829"),
     ("read_ok_at", "S0", "", "when a listing of this board was last read well; never set by a claim or a probe (T-828)"),
     ("fail_reason", "S0", "", "reason of the last failed check, a code from the closed list, never text (T-828)"),
-    ("failing_since", "S0", "", "when the current run of failed checks began (T-828)")))
+    ("failing_since", "S0", "", "when the current run of failed checks began (T-828)"),
+    ("listed_count", "S0", "", "postings the last full listing named; unchanged by an unchanged answer (T-828)"),
+    ("elsewhere_count", "S0", "", "of those, postings whose job belongs to another active board"),
+    ("listing_complete", "S0", "", "false when the last listing was cut off")))
 table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
     ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
     ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),
@@ -38,6 +41,15 @@ table("crawl_board_events", "Discovery", "global", "T-950", "1 year", [
     ("reason", "S0"), ("pause_count", "S0"), ("paused_until", "S0"), ("lease_seq", "S0"),
     ("trace_id", "S0"), ("created_at", "S0")],
     note="Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.")
+table("crawl_board_runs", "Discovery", "global", "T-828", "30 days", [
+    ("board_id", "S0"), ("lease_seq", "S0", "", "a lease number is never used twice for a board, so a run is written once"),
+    ("ats", "S0"), ("ended_at", "S0"), ("trace_id", "S0"), ("outcome", "S0", "", "ok, failed or paused"),
+    ("reason", "S0", "", "a closed-list code, only and always for a failed run"),
+    ("listed", "S0", "", "distinct postings the listing named, with those that could not be read"),
+    ("elsewhere", "S0"), ("written", "S0"), ("unchanged", "S0"), ("quarantined", "S0"),
+    ("details_queued", "S0"), ("marked_missing", "S0"), ("closed", "S0"), ("held", "S0"),
+    ("complete", "S0", "", "false when the listing was cut off")],
+    note="Append-only (no UPDATE or TRUNCATE; DELETE only by retention). Holds no user data.")
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))

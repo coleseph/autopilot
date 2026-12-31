@@ -145,6 +145,8 @@ export interface RefreshWrite {
   readonly quarantined?: readonly QuarantinedPosting[];
   /** T-821: the details this listing wants read; queued in the same transaction. Absent when none. */
   readonly details?: readonly DetailWant[];
+  /** T-828: distinct postings the listing named, with those that could not be read or had no id. */
+  readonly listed?: number;
 }
 
 /** Keeps a claimed board's lease alive while it is refreshed (T-950 §D3). */
@@ -366,7 +368,10 @@ async function refreshListed(
       ...(quarantined.length === 0 ? {} : { quarantined }),
       ...(got.wants.length === 0 ? {} : { details: got.wants }),
     };
-    const write: RefreshWrite = { jobs, unchanged, complete, ...aside };
+    const named = new Set(hashed.map(({ posting }) => posting.externalId));
+    for (const r of rejected) if (r.externalId !== undefined) named.add(r.externalId);
+    const listedCount = named.size + rejected.filter((r) => r.externalId === undefined).length;
+    const write: RefreshWrite = { jobs, unchanged, complete, listed: listedCount, ...aside };
     if (deps.store.commit === undefined) {
       if (complete && quarantined.length === 0 && got.wants.length === 0)
         await deps.sink.upsert(board, jobs, unchanged);

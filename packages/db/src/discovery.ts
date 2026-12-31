@@ -8,7 +8,8 @@ import { TermsFlagsSchema, type CrawlFailReason, type TermsFlags } from '@autopi
 import { storedDescription, upsertHashes } from '@autopilot/core';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { CLEAN_READ_SET, failedSet, READ_OK_SET, settleRetirement } from './board-retire.js';
+import * as retire from './board-retire.js';
+import type { ListingNamed } from './crawl-runs.js';
 import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { keptRemoteType, listColumns, needsWrite, WHOLE_POSTING } from './job-upsert-columns.js';
@@ -63,6 +64,8 @@ export type BoardCheck =
       /** This refresh ran the day's detail sweep bucket. */
       readonly swept?: boolean;
       readonly next?: BoardCadence;
+      /** T-828 D2: what this listing named, kept on the board and read by the coverage measure. */
+      readonly listing?: ListingNamed;
     }
   | {
       readonly status: 'not_modified';
@@ -291,9 +294,9 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
                                   ELSE detail_sweep_seq END,
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = least(due_at, ${dueAt(next, at)}),
-          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${CLEAN_READ_SET},
-          ${READ_OK_SET(at)}`;
+          due_at = least(due_at, ${dueAt(next, at)}${retire.secondLook(check.listing, at)}),
+          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${retire.CLEAN_READ_SET},
+          ${retire.READ_OK_SET(at, check.listing)}`;
     }
     case 'not_modified': {
       const next = check.next;
@@ -306,8 +309,8 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
           due_at = least(due_at, ${dueAt(next, at)}),
-          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${CLEAN_READ_SET},
-          ${READ_OK_SET(at)}`;
+          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${retire.CLEAN_READ_SET},
+          ${retire.READ_OK_SET(at)}`;
     }
     // A paused board is due again when its pause ends (the review); its failures are untouched.
     case 'paused': {
@@ -320,7 +323,7 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
     case 'unsupported':
     case 'failed':
     case 'gone':
-      return failedSet(check, at);
+      return retire.failedSet(check, at);
   }
 }
 
@@ -363,7 +366,7 @@ export async function applyBoardCheck(
         RETURNING host_key, paused_until, pause_count`,
   );
   if (lease !== null && (r.rowCount ?? 0) === 0) throw new LeaseLost(lease);
-  if (check.status === 'gone') await settleRetirement(tx, boardId, 'gone');
+  if (check.status === 'gone') await retire.settleRetirement(tx, boardId, 'gone');
   if (check.status !== 'paused' || lease === null) return;
   await tx.execute(sql`INSERT INTO crawl_board_events
       (board_id, kind, reason, pause_count, paused_until, lease_seq, trace_id, created_at)

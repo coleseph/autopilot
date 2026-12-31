@@ -12,6 +12,8 @@ import type { CrawlFailReason } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import { dropUnreadDetails } from './crawl-detail.js';
 import type { clockAt } from './crawl-hold.js';
+import type { ListingNamed } from './crawl-runs.js';
+import { CLOSE_AFTER_HOURS } from './job-closure.js';
 import type { Tx } from './tx.js';
 
 export const GONE_READS = 3;
@@ -28,8 +30,25 @@ export const CLEAN_READ_SET = sql`gone_count = 0, gone_first_at = NULL, retired_
   retired_reason = NULL`;
 
 /** T-828 D2: a listing was read, so the board was last read well now and nothing is failing. */
-export const READ_OK_SET = (at: ReturnType<typeof clockAt>) =>
-  sql`read_ok_at = ${at}, fail_reason = NULL, failing_since = NULL`;
+export const READ_OK_SET = (at: ReturnType<typeof clockAt>, l?: ListingNamed) =>
+  sql`read_ok_at = ${at}, fail_reason = NULL, failing_since = NULL${listingSet(l)}`;
+
+/** T-828 D2: an `ok` check keeps what its listing named; an unchanged answer leaves it. */
+const listingSet = (l: ListingNamed | undefined) =>
+  l === undefined
+    ? sql``
+    : sql`, listed_count = ${l.listed}, elsewhere_count = ${l.elsewhere}, listing_complete = ${l.complete}`;
+
+/**
+ * T-828 D3 (4): a run that marked a posting missing asks for a second look after 6 to 6.6 hours, so
+ * a removal is closed within the 36 hours the measure promises. Not under 6: an earlier look closes
+ * nothing. It is one more argument to the `least()` of the next due time, so it only ever brings
+ * the board forward.
+ */
+export const secondLook = (l: ListingNamed | undefined, at: ReturnType<typeof clockAt>) =>
+  l === undefined || l.markedMissing === 0
+    ? sql``
+    : sql`, ${at} + make_interval(secs => ${CLOSE_AFTER_HOURS * 3600}::float8 * (1 + random() * 0.1))`;
 
 /**
  * The SET of a check that failed, T-828 D2: it names its reason, and the first failure of a run

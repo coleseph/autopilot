@@ -2,7 +2,9 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
+  primaryKey,
   index,
   integer,
   jsonb,
@@ -57,6 +59,40 @@ export const crawlBoardEvents = pgTable(
       sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`,
     ),
     index('crawl_board_events_board_idx').on(t.boardId, t.createdAt),
+  ],
+);
+
+/**
+ * crawl_board_runs (global, T-828 D2). The crawl ledger: one row per run that learned something,
+ * written inside the refresh transaction behind the lease check. Append-only; retention 30 days.
+ */
+export const crawlBoardRuns = pgTable(
+  'crawl_board_runs',
+  {
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => companyBoards.id), // S0
+    leaseSeq: bigint('lease_seq', { mode: 'number' }).notNull(), // S0
+    ats: text('ats').notNull(), // S0
+    endedAt: timestamp('ended_at', TZ).defaultNow().notNull(), // S0
+    traceId: text('trace_id'), // S0
+    outcome: text('outcome').notNull(), // S0
+    reason: text('reason'), // S0
+    listed: integer('listed').default(0).notNull(), // S0
+    elsewhere: integer('elsewhere').default(0).notNull(), // S0
+    written: integer('written').default(0).notNull(), // S0
+    unchanged: integer('unchanged').default(0).notNull(), // S0
+    quarantined: integer('quarantined').default(0).notNull(), // S0
+    detailsQueued: integer('details_queued').default(0).notNull(), // S0
+    markedMissing: integer('marked_missing').default(0).notNull(), // S0
+    closed: integer('closed').default(0).notNull(), // S0
+    held: boolean('held').default(false).notNull(), // S0
+    complete: boolean('complete').default(true).notNull(), // S0
+  },
+  (t) => [
+    primaryKey({ columns: [t.boardId, t.leaseSeq] }),
+    check('crawl_board_runs_outcome_known', sql`${t.outcome} IN ('ok', 'failed', 'paused')`),
+    index('crawl_board_runs_ended_idx').on(t.endedAt),
   ],
 );
 

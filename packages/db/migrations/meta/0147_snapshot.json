@@ -1,9 +1,13 @@
 {
 <<<<<<<< HEAD:packages/db/migrations/meta/0147_snapshot.json
+<<<<<<<< HEAD:packages/db/migrations/meta/0147_snapshot.json
   "id": "ca6a90b0-22b3-4fa1-a093-db85cad33e26",
 ========
   "id": "ac1aaa27-bd8c-42e9-a1ab-51ff37b53f7c",
 >>>>>>>> b70a22d6 (T-828: every failed check stores a reason from a closed list; a board's last good read is kept (part 1a, WIP)):packages/db/migrations/meta/0137_snapshot.json
+========
+  "id": "9d260b69-7dd2-41a5-aee8-10ec2553443d",
+>>>>>>>> d8914cef (T-828: the crawl ledger (one row per run that learned something), the board's last listing, a second look 6 to 6.6 hours after a removal (part 1b)):packages/db/migrations/meta/0138_snapshot.json
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4881,6 +4885,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "listed_count": {
+          "name": "listed_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elsewhere_count": {
+          "name": "elsewhere_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "listing_complete": {
+          "name": "listing_complete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "move_checked_at": {
           "name": "move_checked_at",
           "type": "timestamp with time zone",
@@ -7314,6 +7336,175 @@
         "crawl_board_events_trace_id_w3c": {
           "name": "crawl_board_events_trace_id_w3c",
           "value": "\"crawl_board_events\".\"trace_id\" IS NULL OR \"crawl_board_events\".\"trace_id\" ~ '^[0-9a-f]{32}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.crawl_board_runs": {
+      "name": "crawl_board_runs",
+      "schema": "",
+      "columns": {
+        "board_id": {
+          "name": "board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lease_seq": {
+          "name": "lease_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ats": {
+          "name": "ats",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "trace_id": {
+          "name": "trace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "listed": {
+          "name": "listed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "elsewhere": {
+          "name": "elsewhere",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "written": {
+          "name": "written",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "unchanged": {
+          "name": "unchanged",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "quarantined": {
+          "name": "quarantined",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "details_queued": {
+          "name": "details_queued",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "marked_missing": {
+          "name": "marked_missing",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "closed": {
+          "name": "closed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "held": {
+          "name": "held",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "complete": {
+          "name": "complete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "crawl_board_runs_ended_idx": {
+          "name": "crawl_board_runs_ended_idx",
+          "columns": [
+            {
+              "expression": "ended_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "crawl_board_runs_board_id_company_boards_id_fk": {
+          "name": "crawl_board_runs_board_id_company_boards_id_fk",
+          "tableFrom": "crawl_board_runs",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "crawl_board_runs_board_id_lease_seq_pk": {
+          "name": "crawl_board_runs_board_id_lease_seq_pk",
+          "columns": [
+            "board_id",
+            "lease_seq"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "crawl_board_runs_outcome_known": {
+          "name": "crawl_board_runs_outcome_known",
+          "value": "\"crawl_board_runs\".\"outcome\" IN ('ok', 'failed', 'paused')"
         }
       },
       "isRLSEnabled": false

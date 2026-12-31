@@ -867,6 +867,12 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
   },
   {
+    table: 'crawl_board_runs',
+    register: '30 days',
+    // Migration 0142: the append-only trigger lets the retention scope delete a row past this age.
+    rule: { kind: 'age', column: 'ended_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
     table: 'send_routes',
     register: 'kept',
     rule: { kind: 'keep', reason: 'one row per hiring system and route; no user data' },

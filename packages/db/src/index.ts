@@ -291,6 +291,7 @@ export {
   type PostingFormState,
 } from './crawl-detail.js';
 export * from './crawl-detail-claim.js';
+export { countElsewhere, NO_STATS, recordBoardRun, type RunStats } from './crawl-runs.js';
 export {
   commitDetailBatch,
   type DetailColumns,

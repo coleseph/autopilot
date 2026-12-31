@@ -116,6 +116,9 @@ export const companyBoards = pgTable(
     readOkAt: timestamp('read_ok_at', TZ), // S0: a listing was last read well (T-828)
     failReason: text('fail_reason'), // S0: why the last check failed, a CRAWL_FAIL_REASONS code
     failingSince: timestamp('failing_since', TZ), // S0
+    listedCount: integer('listed_count'), // S0: postings the last full listing named (T-828)
+    elsewhereCount: integer('elsewhere_count'), // S0
+    listingComplete: boolean('listing_complete'), // S0
     ...timestamps(),
   },
   (t) => [
