@@ -278,3 +278,21 @@ const COUNTRY_PAIRS: readonly (readonly [string, string])[] = [
 const NON_NATIONAL = String.raw`black|african[- ]american|latina|latino|latinx|hispanic|asian|caucasian|native american|indigenous|pacific islander|south asian|middle eastern|arab|puerto rican|hmong`;
 export const DEMONYM = String.raw`${NON_NATIONAL}|${[...new Set(COUNTRY_PAIRS.map(([, d]) => d))].join('|')}|white(?![- ]?(?:label|board|paper|collar|glove|space|box|hat|list))`;
 export const COUNTRIES = [...new Set(COUNTRY_PAIRS.map(([c]) => c))].join('|');
+
+/**
+ * Every single word of the lists above (T-866 D5). The Forbidden list of what a model may be sent
+ * starts from these, so a word that the screen cuts is never a work word either.
+ */
+export const SCREEN_LIST_WORDS: readonly string[] = [
+  ...FORCE_WORDS,
+  ...VET_WORDS,
+  ...DISABILITY_WORDS,
+  ...CONDITION_WORDS,
+  ...RELIGION_WORDS,
+  ...COUNTRY_PAIRS.flat(),
+].flatMap((phrase) =>
+  phrase
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((w) => w.length > 1),
+);
