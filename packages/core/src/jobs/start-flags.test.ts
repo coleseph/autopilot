@@ -12,6 +12,8 @@ describe('T-865 D3: start page eligibility flags', () => {
     ['Must be eligible for a Secret clearance.', false],
     ['Ability to obtain a public trust is required.', false],
     ['We build security tools for clearance sales.', false],
+    ['Secret clearance required; you can work from Reston.', true],
+    ['Ability to obtain a clearance is a plus. Must hold an active Secret clearance.', true],
     ['', false],
   ])('clearance: %s', (text, expected) => {
     expect(startEligibilityFlags(text).needsClearance).toBe(expected);

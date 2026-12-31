@@ -3,7 +3,13 @@
  * the search row, follows a scam flag in the same transaction, maps an alias title to its canonical
  * one, and is filled by the sweeper for a role that has a search row and none of its own.
  */
-import { refreshRoleSearch, staleSearchRoles, type DataAccess, type Tx } from '@autopilot/db';
+import {
+  applyAutoFlag,
+  refreshRoleSearch,
+  staleSearchRoles,
+  type DataAccess,
+  type Tx,
+} from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -209,6 +215,24 @@ describe.skipIf(DATABASE_URL === undefined)('start_roles (T-865 part 1)', () => 
     );
     expect((await start(role))?.hidden).toBe(true);
     await q(`UPDATE posting_report_flags SET auto_cleared_at = now() WHERE job_id = $1`, [jobId]);
+    expect((await start(role))?.hidden).toBe(false);
+  });
+
+  it('T-865 AC 6: the real writers move hidden: an automatic flag by the worker, its clear by the migrator-owned definer', async () => {
+    const jobId = await job({ title: 'Real Writers' });
+    await backfill();
+    const role = await roleOf(jobId);
+    await tx((t) => applyAutoFlag(t, jobId, 'h1', ['payment_request']));
+    expect((await start(role))?.hidden).toBe(true);
+    const c = await tdb.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SELECT set_config('app.system_scope', 'posting_review', true)");
+      await c.query('SELECT app_posting_auto_clear($1)', [jobId]);
+      await c.query('COMMIT');
+    } finally {
+      c.release();
+    }
     expect((await start(role))?.hidden).toBe(false);
   });
 

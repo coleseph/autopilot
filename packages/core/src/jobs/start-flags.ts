@@ -13,7 +13,7 @@ interface StartEligibilityFlags {
 
 /** Someone who holds none may still apply where the sentence only asks for the ability to get one. */
 const CAN_GET =
-  /\b(?:able|willing|eligib\w*|ability|can|capable)\s+(?:to\s+|for\s+)?(?:obtain|get|acquire|be\s+granted|hold|maintain)?|\beligibility\b|\beligible\s+for\b/i;
+  /\b(?:able|willing|eligib\w*|ability|can|capable)\s+(?:to\s+|for\s+)?(?:obtain|get|acquire|be\s+granted|hold|maintain)|\beligibility\b|\beligible\s+for\b/i;
 /** Words that say the person must hold one already. */
 const MUST_HOLD =
   /\b(?:active|current|valid|existing|currently\s+hold|must\s+(?:have|hold|possess)|already\s+(?:hold|have)|TS\s*\/\s*SCI|polygraph)\b/i;
@@ -36,13 +36,14 @@ function sentenceAround(text: string, index: number, length: number): string {
   return `${before}${text.slice(index, index + length)}${after}`;
 }
 
-/** True when the match asks for a clearance that is held now. */
+/** True when any match of the rule asks for a clearance that is held now. */
 function asksForHeld(text: string, rule: DetectorRule): boolean {
-  const m = rule.pattern.exec(text);
-  if (m === null) return false;
-  const sentence = sentenceAround(text, m.index, m[0].length);
-  if (MUST_HOLD.test(sentence)) return true;
-  return !CAN_GET.test(sentence);
+  const all = new RegExp(rule.pattern.source, rule.pattern.flags.replace('g', '') + 'g');
+  for (const m of text.matchAll(all)) {
+    const sentence = sentenceAround(text, m.index, m[0].length);
+    if (MUST_HOLD.test(sentence) || !CAN_GET.test(sentence)) return true;
+  }
+  return false;
 }
 
 export function startEligibilityFlags(description: string): StartEligibilityFlags {
