@@ -33,8 +33,11 @@ want = {
     "apps/extension/submit.ts": "autopilot.extension-no-submit",
     "apps/runner/token.ts": "autopilot.challenge-token",
 }
+# Two rules on one file (T-957): a panel script that presses, and one that asks for the press.
+panel = "apps/extension/src/panel/press.ts"
+also = {(panel, "autopilot.extension-one-clicker"), (panel, "autopilot.extension-send-click-message")}
 got = {(r["path"].lstrip("./"), "autopilot." + r["check_id"].rsplit(".", 1)[-1]) for r in json.load(open(sys.argv[1]))["results"]}
-missing = [f"{p}: {c}" for p, c in want.items() if (p, c) not in got]
+missing = [f"{p}: {c}" for p, c in [*want.items(), *sorted(also)] if (p, c) not in got]
 if missing:
     sys.exit("seeded violations not detected:\n  " + "\n  ".join(missing))
 PY

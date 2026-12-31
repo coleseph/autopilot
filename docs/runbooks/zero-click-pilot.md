@@ -92,3 +92,22 @@ question. Commit the report with the change that closes it.
 Fixtures only: `tools/form-census/census.test.ts` (classification, sampling, politeness, the read-only
 surface), `reader.test.ts`, `reader.e2e.test.ts` (reader mode) and `census.e2e.test.ts` (the fake Greenhouse, Lever and Ashby sites in a real browser, a POST
 blocked at the browser, and the refusal to start a live run without its flags).
+
+## Before the browser route opens (T-957)
+
+The extension's send route (`extension` in `send_routes`) opens per hiring system with its own record,
+measured from its own runs. Runs of the cloud runner do not count for it, and the other way round.
+Before the first watched run of a system, on the build that will run it:
+
+1. **Extension version.** The published build is the one with the send module, and the API's minimum
+   extension version is not below it.
+2. **Greenhouse only: the MyGreenhouse markers.** Open a real application page twice, signed out and
+   signed in to a MyGreenhouse account, and read the page's facts (`send.page`) with the extension's
+   developer tools. Signed out must say `signedIn: false`, signed in `true`. If either is wrong, the
+   Greenhouse route stays closed and `isGreenhouseSignedIn` is fixed first.
+3. **Watch the tab.** The form opens in the background, in the group named Autopilot. It is filled,
+   sent and closed without taking focus.
+
+A run counts only with a used permit. "Check this one" in the person's list means that the browser
+pressed Submit and saw neither a confirmation nor an error. Look for the employer's email before
+marking such a run.

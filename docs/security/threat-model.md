@@ -107,8 +107,8 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | Id | Boundary | Threats |
 |---|---|---|
 | TB1 | Internet -> edge (CloudFront/ALB/WAF) | 2 |
-| TB2 | User's browser or extension -> API (all input untrusted) | 19 |
-| TB3 | Extension content script <-> third-party ATS page DOM | 5 |
+| TB2 | User's browser or extension -> API (all input untrusted) | 20 |
+| TB3 | Extension content script <-> third-party ATS page DOM | 8 |
 | TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 21 |
 | TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 12 |
 | TB6 | Gateway -> Anthropic / Voyage / speech-to-text (data leaves us; injection comes back) | 10 |
@@ -143,7 +143,11 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-EXT-03 | TB2 | S | Stolen extension token used to call the API from elsewhere. | 15-minute audience-bound tokens, refresh rotation with reuse detection, extension tokens rejected by web-only routes, device list with revoke. | T-103 | Low |
 | TM-EXT-04 | TB9 | T,E | Malicious extension update or compromised store account ships code to every user. | MV3 with no remote code, store 2FA, release from CI only with signed provenance, CODEOWNERS on apps/extension, minimal host permissions. | T-408, T-003 | Medium |
 | TM-EXT-05 | TB3 | I | DOM-sourced form schemas uploaded to the shared form_schemas table carry the user's prefilled values. | The DOM snapshot reads only whether a control is empty, never its value, and a test asserts the DOM schema carries no values; the extension uploads no DOM schema today (schemas come from vendor APIs). | T-405, T-408 | Low |
-| TM-EXT-06 | TB3 | R | Extension clicks submit, or user disputes that they submitted. | Extension never clicks submit in One-tap; submission captured only after the site's own Submit click by the user; snapshot + event with actor 'user' and reason extension_observed, audited as application.submit.observed and undoable by the user (undo_observed_submit, audited as application.submit.undo, only while it is the latest event). | T-408, T-411 | Low |
+| TM-EXT-06 | TB3 | R | Extension clicks submit, or user disputes that they submitted. | In One-tap only the person clicks submit (a send without a press is TM-EXT-07 to TM-EXT-10); submission captured only after the site's own Submit click by the user; snapshot + event with actor 'user' and reason extension_observed, audited as application.submit.observed and undoable by the user (undo_observed_submit, audited as application.submit.undo, only while it is the latest event). | T-408, T-411 | Low |
+| TM-EXT-07 | TB2 | S,T | A stolen or replayed send permit makes a browser submit an application the person did not approve. | T-957: a permit is 32 random bytes, stored as a hash, bound to one attempt, one paired browser, one host and path and one environment, valid 60 seconds and once; the redemption needs the browser's access token, the attempt token and the permit together, takes the approval row's lock and reads the approval, the kill switch, the T-959 switch, the terms register and the lane again; any mismatch is one generic refusal with an audit row naming the reason; withdrawing the approval revokes unused permits. | T-957, T-955, T-959 | Low |
+| TM-EXT-08 | TB3 | S,T | A forged 'go', or a build that is not for production, presses Submit on a real employer's form. | T-957: one file presses (content/send-click.ts) and one sends the message that asks for it (background/send/redeem.ts), held to that by dependency-cruiser, Semgrep and a test of the built files; the content script takes messages from its own extension only, looks at the page again (address, checks, fields, account) and presses once per page; a build that is not for production presses on loopback fixtures only, and a permit from another environment is not redeemed. A person who changes the extension on their own computer can press what they like there, as they can by hand. | T-957, T-008 | Low |
+| TM-EXT-09 | TB3 | T,D | The browser stops the worker between the press and the report, and the application is sent twice or lost from view. | T-957: a journal in storage.session (trusted contexts only) is written before each step; a new worker never presses, it reads the tab and reports; the database allows one open attempt per application and one browser attempt per person; the server takes one result, and its sweeper ends a silent press after 15 minutes as unclear, which goes to the person and is never tried again. | T-957 | Low |
+| TM-EXT-10 | TB3 | T | The extension sends from a page signed in to the person's account with the hiring system, against that system's terms. | T-957 D9: the page snapshot carries closed markers for a sign-out control and for a MyGreenhouse control that does not invite the person to sign in, never their text; an uncertain one counts as signed in; the content script and the server both refuse. The markers are built from fixtures and must be checked on real pages before the Greenhouse pilot opens (docs/runbooks/zero-click-pilot.md). | T-957, T-953 | Medium |
 
 ### API: API (Fastify) behind ALB + WAF
 
@@ -373,7 +377,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | Component | S | T | R | I | D | E |
 |---|---|---|---|---|---|---|
 | WEB | 1 | 2 | · | 3 | · | 1 |
-| EXT | 1 | 2 | 1 | 2 | · | 2 |
+| EXT | 3 | 6 | 1 | 2 | 1 | 2 |
 | API | 1 | 2 | · | 3 | 1 | 1 |
 | DB | · | 2 | · | 3 | · | 2 |
 | WRK | · | 2 | 1 | · | 1 | · |

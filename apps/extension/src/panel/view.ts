@@ -91,6 +91,8 @@ export const MESSAGES = {
   reviewOpened: 'Opened the review page. Come back to fill once you approve it.',
   reviewFailed: 'Could not open the review page. Open it from the web app.',
   sendingOn: 'Automatic sending is on.',
+  sendingNow:
+    'Automatic sending is on. This browser is sending an application now, in the tab group named Autopilot.',
   sendingPaused: 'Automatic sending is paused until you read the new wording in Settings.',
   sendingOff: 'Automatic sending is off. You review every application.',
   sendingUnknown: 'Could not check automatic sending. Open Settings in the web app.',
@@ -264,7 +266,7 @@ export function statusOfReview(raw: unknown): string {
 }
 
 const SendingReplySchema = z.union([
-  z.object({ sending: z.enum(['on', 'paused', 'off']) }),
+  z.object({ sending: z.enum(['on', 'paused', 'off']), now: z.literal(true).optional() }),
   z.object({ error: z.string().max(40) }),
 ]);
 
@@ -272,7 +274,8 @@ const SendingReplySchema = z.union([
 export function sendingOf(raw: unknown): { readonly text: string; readonly canStop: boolean } {
   const r = SendingReplySchema.safeParse(raw);
   if (!r.success || 'error' in r.data) return { text: MESSAGES.sendingUnknown, canStop: false };
-  if (r.data.sending === 'on') return { text: MESSAGES.sendingOn, canStop: true };
+  if (r.data.sending === 'on')
+    return { text: r.data.now === true ? MESSAGES.sendingNow : MESSAGES.sendingOn, canStop: true };
   return {
     text: r.data.sending === 'paused' ? MESSAGES.sendingPaused : MESSAGES.sendingOff,
     canStop: false,

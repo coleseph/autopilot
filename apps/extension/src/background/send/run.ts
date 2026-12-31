@@ -173,6 +173,9 @@ export function createSendController(deps: SendDeps) {
       }
     },
 
+    /** An application is in this worker's tab now. */
+    busy: (): boolean => held !== null,
+
     /** A message from a content script: an answer if it comes from this worker's own tab. */
     async onContent(input: ContentInput): Promise<{ readonly reply: unknown } | null> {
       if (!running) return null;

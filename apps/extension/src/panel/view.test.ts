@@ -171,6 +171,9 @@ describe('statusOfReview (T-708)', () => {
 describe('side panel send approval line (T-955 part 3)', () => {
   it('shows the Stop button only while sending is automatic', () => {
     expect(sendingOf({ sending: 'on' })).toEqual({ text: MESSAGES.sendingOn, canStop: true });
+    // T-957: and says so while this browser is sending one.
+    const now = sendingOf({ sending: 'on', now: true });
+    expect(now).toEqual({ text: MESSAGES.sendingNow, canStop: true });
     expect(sendingOf({ sending: 'paused' })).toEqual({
       text: MESSAGES.sendingPaused,
       canStop: false,

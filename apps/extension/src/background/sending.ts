@@ -12,7 +12,12 @@ type SendingError = 'not_paired' | 'outdated' | 'failed';
 
 /** `on`: sending is automatic. `paused`: the wording moved and needs reading on the web. `off`: the person reviews each one. */
 type SendingReply =
-  { readonly sending: 'on' | 'paused' | 'off' } | { readonly error: SendingError };
+  | {
+      readonly sending: 'on' | 'paused' | 'off';
+      /** This browser is sending an application at this moment (T-957). */
+      readonly now?: true;
+    }
+  | { readonly error: SendingError };
 type StopReply =
   | { readonly stopped: true; readonly alreadySending: number }
   | { readonly stopped: false; readonly error: SendingError | 'nothing_active' };
@@ -29,14 +34,21 @@ const errorOf = (err: unknown): SendingError =>
       ? 'outdated'
       : 'failed';
 
-export function createSendingController(deps: { readonly api: AuthedApi }): SendingController {
+export function createSendingController(deps: {
+  readonly api: AuthedApi;
+  /** The send worker has an application in its tab. */
+  readonly busy: () => boolean;
+}): SendingController {
   return {
     async status() {
       try {
         const v = await deps.api.call(sendApprovalGet);
         const a = v.approval;
         if (a === null || a.status !== 'active') return { sending: 'off' };
-        return { sending: a.textVersion >= v.version ? 'on' : 'paused' };
+        return {
+          sending: a.textVersion >= v.version ? 'on' : 'paused',
+          ...(deps.busy() ? { now: true as const } : {}),
+        };
       } catch (err) {
         return { error: errorOf(err) };
       }

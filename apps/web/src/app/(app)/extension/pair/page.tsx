@@ -58,8 +58,8 @@ function PairForm({
       <p>
         The Autopilot extension (<strong>{req.build}</strong> build, ID{' '}
         <code>{req.extensionId}</code>) is asking to act for you. Once connected it can fill
-        applications you approved on supported career sites. It never presses Submit; you do. You
-        can disconnect it at any time from your devices list.
+        applications you approved on supported career sites. You press Submit, unless you turned on
+        automatic sending. You can disconnect it at any time from your devices list.
       </p>
       <p>Only continue if you just chose Connect in the extension yourself.</p>
       <form action={approvePairAction}>

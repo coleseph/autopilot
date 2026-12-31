@@ -21,7 +21,7 @@ const approval = (over: Partial<Approval> = {}): Approval => ({
   ...over,
 });
 
-function setup(handler: (id: string, args: unknown) => unknown) {
+function setup(handler: (id: string, args: unknown) => unknown, busy = false) {
   const calls: { id: string; args: unknown }[] = [];
   const api: AuthedApi = {
     call: ((contract: { id: string }, args: unknown) => {
@@ -33,7 +33,7 @@ function setup(handler: (id: string, args: unknown) => unknown) {
       }
     }) as unknown as AuthedApi['call'],
   };
-  return { controller: createSendingController({ api }), calls };
+  return { controller: createSendingController({ api, busy: () => busy }), calls };
 }
 const view = (a: Approval | null, version = 2): SendApprovalView =>
   ({ version, text: {}, approval: a, ask: a === null }) as unknown as SendApprovalView;
@@ -53,6 +53,11 @@ describe('side panel send approval line and stop (T-955 part 3)', () => {
       expect(reply).toEqual({ sending: want });
       expect(JSON.stringify(reply)).not.toContain('profileIds');
     }
+  });
+
+  it('says while this browser is sending one (T-957)', async () => {
+    const { controller } = setup(() => view(approval()), true);
+    expect(await controller.status()).toEqual({ sending: 'on', now: true });
   });
 
   it('reads with the status route only, and stops with the withdraw route and no step-up', async () => {

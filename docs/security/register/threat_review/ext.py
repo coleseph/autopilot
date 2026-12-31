@@ -49,7 +49,7 @@ REVIEW = {
         "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole", "dueOn": "first-store-release",
         "evidence": [
             "#120 MV3, no remote code, minimal permissions: apps/extension/src/manifest.test.ts "
-            "'prod permissions are exactly storage, sidePanel, activeTab and identity', 'host "
+            "'prod permissions are exactly these six: alarms and tabGroups came with sending (T-957)', 'host "
             "permissions equal the adapter hosts plus the API and files origins'",
             "#198 release only from CI on main with attested provenance and a protected environment: "
             ".github/workflows/extension-release.yml; .github/CODEOWNERS covers /apps/extension/",
