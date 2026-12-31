@@ -28,6 +28,7 @@ import {
   saveRerank,
   type DataAccess,
   type RerankOutcome,
+  type StoredRerankRow,
   type ScoredResult,
   type Tx,
 } from '@autopilot/db';
@@ -134,6 +135,74 @@ interface DueJob {
   readonly tries: number;
 }
 
+interface LoadedRerank {
+  readonly seekerText: string;
+  readonly ids: readonly string[];
+  readonly facts: ReadonlyMap<string, JobFacts>;
+  readonly titles: ReadonlyMap<string, string>;
+  readonly stored: ReadonlyMap<string, StoredRerankRow>;
+  readonly nowMs: number;
+}
+
+/** Which of the top jobs the model must read now (D4), and how many already hold an answer. */
+function dueJobs(loaded: LoadedRerank): { due: DueJob[]; reused: number } {
+  const due: DueJob[] = [];
+  let reused = 0;
+  for (const id of loaded.ids) {
+    const key = rerankKeyOf(loaded.seekerText, loaded.facts.get(id), loaded.titles.get(id));
+    const row = loaded.stored.get(id);
+    const stored: StoredRerank | null =
+      row === undefined
+        ? null
+        : {
+            key: row.key,
+            hasAnswer: row.answer !== null,
+            tries: row.tries,
+            triedAtMs: row.triedAtMs,
+          };
+    const d = rerankDue(key, stored, loaded.nowMs);
+    if (d.due) due.push({ jobId: id, key, tries: d.tries });
+    else if (d.why === 'reused') reused += 1;
+  }
+  return { due, reused };
+}
+
+/** Saves one group's answers, the match rows they change and the try records (D4 step 5). */
+async function saveGroup(
+  deps: RerankStepDeps,
+  input: { userId: string; profileId: string },
+  ordered: readonly DueJob[],
+  done: ReadonlyMap<string, Component>,
+): Promise<number> {
+  return deps.sys(input, 'rerank.save', async (tx) => {
+    const seeker = await loadSeekerFacts(tx, input.userId, input.profileId, deps.now());
+    if (seeker === null) return 0;
+    const at = deps.now();
+    const scored: { jobId: string; result: ScoredResult }[] = [];
+    for (const job of await loadJobFacts(tx, [...done.keys()])) {
+      const r = scoreFit(job, seeker.facts, { now: at, rerank: done.get(job.jobId) ?? null });
+      // Only jobs that are still scored take the rerank; anything else was saved by score_save.
+      if (r.status === 'scored') scored.push({ jobId: job.jobId, result: r });
+    }
+    await saveMatches(
+      tx,
+      input.userId,
+      input.profileId,
+      await deps.decideLanes(tx, input, scored, at),
+      [],
+    );
+    const outcomes: RerankOutcome[] = ordered.map((j) => ({
+      jobId: j.jobId,
+      key: j.key,
+      answered: scored.some((s) => s.jobId === j.jobId),
+    }));
+    await saveRerank(tx, input.userId, input.profileId, outcomes);
+    deps.count('answered', scored.length);
+    deps.count('no_answer', outcomes.length - scored.length);
+    return scored.length;
+  });
+}
+
 /**
  * D4. Sends the jobs of the top that have no answer for what the model reads now, and stores each
  * group's answers in its own transaction. Returns how many jobs got an answer. The answers never
@@ -166,24 +235,7 @@ export async function runRerank(
     };
   });
   if (loaded === null || loaded.ids.length === 0) return 0;
-  const due: DueJob[] = [];
-  let reused = 0;
-  for (const id of loaded.ids) {
-    const key = rerankKeyOf(loaded.seekerText, loaded.facts.get(id), loaded.titles.get(id));
-    const row = loaded.stored.get(id);
-    const stored: StoredRerank | null =
-      row === undefined
-        ? null
-        : {
-            key: row.key,
-            hasAnswer: row.answer !== null,
-            tries: row.tries,
-            triedAtMs: row.triedAtMs,
-          };
-    const d = rerankDue(key, stored, loaded.nowMs);
-    if (d.due) due.push({ jobId: id, key, tries: d.tries });
-    else if (d.why === 'reused') reused += 1;
-  }
+  const { due, reused } = dueJobs(loaded);
   deps.count('reused', reused);
   let answered = 0;
   for (const group of planRerankCalls(due)) {
@@ -209,33 +261,7 @@ export async function runRerank(
     // The answer was paid for, but a withdrawal while it was on its way means it is not kept (D8).
     if (!(await consentGranted(deps.consent, input.userId))) break;
     const done: NonNullable<typeof byJob> = byJob ?? new Map<string, Component>();
-    answered += await deps.sys(input, 'rerank.save', async (tx) => {
-      const seeker = await loadSeekerFacts(tx, input.userId, input.profileId, deps.now());
-      if (seeker === null) return 0;
-      const at = deps.now();
-      const scored: { jobId: string; result: ScoredResult }[] = [];
-      for (const job of await loadJobFacts(tx, [...done.keys()])) {
-        const r = scoreFit(job, seeker.facts, { now: at, rerank: done.get(job.jobId) ?? null });
-        // Only jobs that are still scored take the rerank; anything else was saved by score_save.
-        if (r.status === 'scored') scored.push({ jobId: job.jobId, result: r });
-      }
-      await saveMatches(
-        tx,
-        input.userId,
-        input.profileId,
-        await deps.decideLanes(tx, input, scored, at),
-        [],
-      );
-      const outcomes: RerankOutcome[] = ordered.map((j) => ({
-        jobId: j.jobId,
-        key: j.key,
-        answered: scored.some((s) => s.jobId === j.jobId),
-      }));
-      await saveRerank(tx, input.userId, input.profileId, outcomes);
-      deps.count('answered', scored.length);
-      deps.count('no_answer', outcomes.length - scored.length);
-      return scored.length;
-    });
+    answered += await saveGroup(deps, input, ordered, done);
   }
   return answered;
 }

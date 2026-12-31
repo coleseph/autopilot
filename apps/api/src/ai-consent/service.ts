@@ -38,19 +38,20 @@ function viewOf(record: AiConsentRecord): AiConsentView {
 }
 
 /**
+ * After an answer, the next match run starts over: a grant brings vector recall and rerank, and
+ * (T-979 D8) a withdrawal or a no first drops the stored model answers, because a model's words
+ * about a person do not outlive their consent.
+ */
+async function afterAnswer(tx: UserTx, userId: string, granted: boolean): Promise<void> {
+  if (!granted) await clearReranks(db(tx), userId);
+  await requestMatchRefresh(db(tx), userId, 'all');
+}
+
+/**
  * Consent routes' service (T-924 sections 4 and 7). Every change and its audit row commit in the
  * caller's one transaction. The audit row carries the version (target `v<n>`), the client (reason)
  * and the trace id (taken from the active span by writeAudit), and never the disclosure text.
  */
-/**
- * T-979 D8: a model's words about a person do not outlive their consent. Stored rerank answers go,
- * and the next match run writes the plain score again.
- */
-async function dropModelAnswers(tx: UserTx, userId: string): Promise<void> {
-  await clearReranks(db(tx), userId);
-  await requestMatchRefresh(db(tx), userId, 'all');
-}
-
 export function createAiConsentService(): AiConsentService {
   const audit = (
     tx: UserTx,
@@ -93,9 +94,7 @@ export function createAiConsentService(): AiConsentService {
       if (!(await writeAiConsent(db(tx), userId, input.answer, input.version, at))) {
         throw new AppError('not_found', 'Not found');
       }
-      // Matches made without the model get their vector recall and rerank on the next run.
-      if (input.answer === 'granted') await requestMatchRefresh(db(tx), userId, 'all');
-      else await dropModelAnswers(tx, userId);
+      await afterAnswer(tx, userId, input.answer === 'granted');
       await audit(
         tx,
         userId,
@@ -109,7 +108,7 @@ export function createAiConsentService(): AiConsentService {
       const at = new Date();
       const out = await withdrawAiConsent(db(tx), userId, AI_CONSENT_VERSION, at);
       if (!out.written) throw new AppError('not_found', 'Not found');
-      await dropModelAnswers(tx, userId);
+      await afterAnswer(tx, userId, false);
       await audit(tx, userId, 'ai_consent.withdraw', client);
       return {
         ...viewOf({ answer: 'declined', version: AI_CONSENT_VERSION, at }),
