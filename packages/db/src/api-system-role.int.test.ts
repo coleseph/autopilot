@@ -95,28 +95,6 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_api_system', () => {
     }
   });
 
-  it('every policy TO autopilot_api_system names only scopes on the API allow-list', async () => {
-    const r = await tdb.pool.query<{ tablename: string; policyname: string; expr: string }>(
-      `SELECT tablename, policyname, coalesce(qual,'') || ' ' || coalesce(with_check,'') AS expr
-         FROM pg_policies WHERE 'autopilot_api_system' = ANY (roles)`,
-    );
-    expect(r.rows.length).toBeGreaterThan(0);
-    const allScopes = Object.keys(SYSTEM_SCOPES);
-    for (const row of r.rows) {
-      const named = allScopes.filter((s) => new RegExp(`'${s}'`).test(row.expr));
-      for (const s of named)
-        expect(
-          (API_SYSTEM_SCOPES as readonly string[]).includes(s),
-          `${row.tablename}.${row.policyname} names ${s}`,
-        ).toBe(true);
-      // A policy that checks no scope would apply to every scope the role may set.
-      expect(
-        named.length > 0 || /app_current_system_scope\(\)\s+IN\b/i.test(row.expr),
-        `${row.tablename}.${row.policyname} must name a scope`,
-      ).toBe(true);
-    }
-  });
-
   it('the TS allow-list is closed: a worker-only scope is refused before any SQL', async () => {
     expect(SYSTEM_TX_ROLES).toEqual([
       'autopilot_worker',

@@ -40,7 +40,7 @@ cole asked for this on 2026-12-30, so lanes may start sub-agents for it. Items a
 
 ## Why this many runners
 
-What is left adds up to 246 size units (S=1, M=2, L=3, XL=5) in 119 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 48 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 248 size units (S=1, M=2, L=3, XL=5) in 120 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 48 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -75,7 +75,7 @@ Before editing one of these, look for an open pull request on it. If there is on
 ## Hit lists
 
 
-### O4 — Crawler first, then extension sending and exit gates (Fable 5.2, falls back to Opus 5.5; 13 tasks, load 32)
+### O4 — Crawler first, then extension sending and exit gates (Fable 5.2, falls back to Opus 5.5; 14 tasks, load 34)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
@@ -87,11 +87,12 @@ Before editing one of these, look for an open pull request on it. If there is on
 | 6 | T-956 | Click rules: automatic unless terms or law need a person | the rest of part 3b (the confirm-mapping action and the `answers_needed` item), then parts 4 and 5 (project memory ask-once-build.md) | L | CRITICAL | — |
 | 7 | T-826 | Write only what changed | all of it | M | HIGH | T-821 |
 | 8 | T-831 | Matching finds the right jobs among 500,000 | all of it | M | HIGH | T-824 (O7) |
-| 9 | T-957 | The extension sends from the candidate's own browser | all three parts of the design | XL | CRITICAL | T-956 |
-| 10 | T-959 | Pilot gate and an off switch per hiring system | part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md) | M | CRITICAL | T-957 |
-| 11 | T-827 | Keep the job table small: archive closed jobs | all of it | M | HIGH | T-826 |
-| 12 | T-978 | System tests for the job board, zero-click and employer journeys | all of it | L | HIGH | T-960 (S10), T-962 (S10), T-967 (S12), T-970 (S12) |
-| 13 | T-859 | Exit gate: each persona finishes their journey | all of it | L | HIGH | T-832, T-841 (S11), T-848 (S11), T-853 (L1), T-854 (S9), T-858 (S12) |
+| 9 | T-886 | Matching finds as many jobs in one big city as anywhere | right after T-831 (#914) is on main | M | HIGH | T-831 |
+| 10 | T-957 | The extension sends from the candidate's own browser | all three parts of the design | XL | CRITICAL | T-956 |
+| 11 | T-959 | Pilot gate and an off switch per hiring system | part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md) | M | CRITICAL | T-957 |
+| 12 | T-827 | Keep the job table small: archive closed jobs | all of it | M | HIGH | T-826 |
+| 13 | T-978 | System tests for the job board, zero-click and employer journeys | all of it | L | HIGH | T-960 (S10), T-962 (S10), T-967 (S12), T-970 (S12) |
+| 14 | T-859 | Exit gate: each persona finishes their journey | all of it | L | HIGH | T-832, T-841 (S11), T-848 (S11), T-853 (L1), T-854 (S9), T-858 (S12) |
 
 ### O7 — Merge path, job processing, designs, landing page (Opus part), phone gates (Opus 5.5; 18 tasks, load 28)
 
@@ -130,7 +131,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 6 | T-990 | Check our form reader against real forms, without sending anything | build only; cole or an operator starts the live run | S | HIGH | — |
 | 7 | T-951 | Connect the job feeds and source importers already built | land #819 (conflicts with main; needs a fresh review) | M | HIGH | — |
 | 8 | T-894 | A company a user adds cannot borrow another company's name | before anyone but cole can sign up | M | HIGH | T-951 |
-| 9 | T-830 | Keep every location, hourly pay and work type | all of it | M | MEDIUM | T-822 (O4) |
+| 9 | T-830 | Keep every location, hourly pay and work type | its last part, work type in matching, after T-869 is on main | M | MEDIUM | T-822 (O4), T-831 (O4) |
 | 10 | T-829 | Keep the list of boards alive | all of it | M | HIGH | T-823 (O4) |
 | 11 | T-825 | Read very large boards | all of it | M | HIGH | T-821 (O4), T-822 (O4) |
 | 12 | T-828 | Show how complete and fresh the job database is | build, after its design | L | HIGH | T-821 (O4), T-822 (O4), T-828-design (O7) |
