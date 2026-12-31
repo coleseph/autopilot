@@ -38,4 +38,3 @@ chocolate tempering, food safety, costing, menu planning.
   reason: "Food safety carries over; the savory line work is a different craft."
 - anchor: fit 0.05 | Warehouse Forklift Operator | forklift licence, inventory scanning
   reason: "A different field; no overlap with the kitchen skills."
-
