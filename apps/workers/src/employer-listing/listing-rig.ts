@@ -58,7 +58,8 @@ class FakeVectors {
 
   readonly embed: Embedder['embed'] = async (kind, ctx, texts) => {
     if (this.down) throw new Error('the embedder is down');
-    await this.during?.();
+    // Not for the register's examples: a second tick waits for those, so it would wait for itself.
+    if (texts.some((t) => RULE_EXAMPLES.every((e) => e.text !== t))) await this.during?.();
     if (kind !== 'jobText' || ctx.userId !== null) throw new Error('job text only, for nobody');
     const size = RULE_EXAMPLES.length + 1;
     const vectors = texts.map((text) => {
