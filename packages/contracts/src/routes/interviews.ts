@@ -54,6 +54,17 @@ export const interviewsSchedule = defineContract({
   auth: withMobile(OWNER),
 });
 
+/** T-847 AC 1: the person says which application an interview is for; its prep pack starts. */
+export const interviewsLink = defineContract({
+  id: 'interviews.link',
+  method: 'POST',
+  path: '/v1/interviews/:itemId/link',
+  params: Params,
+  body: strict({ applicationId: Id }),
+  response: Done,
+  auth: withMobile(OWNER),
+});
+
 export const interviewsThankYou = defineContract({
   id: 'interviews.thankYou',
   method: 'POST',

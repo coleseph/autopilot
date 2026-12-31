@@ -6,6 +6,7 @@ import { AppError, type InterviewItem } from '@autopilot/contracts';
 import {
   dismissInterviewItem,
   interviewItemOwned,
+  linkInterviewItem,
   userTimeZone,
   listInterviewItems,
   markInterviewScheduled,
@@ -14,6 +15,7 @@ import {
   type StoryEdit,
   type Tx,
 } from '@autopilot/db';
+import { currentOrigin } from '@autopilot/observability';
 import type { UserTx } from '../deps';
 import { editOwnStory, hideOwnStory, readPrepPack, regeneratePrepPack } from './prep';
 import type { InterviewResult, InterviewsService, StoryEditBody } from './types';
@@ -65,6 +67,23 @@ export function createInterviewsService(opts: { now?: () => Date } = {}): Interv
         await markInterviewScheduled(db(tx), userId, itemId, scheduledAt),
         'scheduled',
       );
+    },
+
+    async link(tx, userId, itemId, applicationId) {
+      const outcome = await linkInterviewItem(
+        db(tx),
+        userId,
+        itemId,
+        applicationId,
+        currentOrigin(),
+      );
+      if (outcome === 'not_found') throw new AppError('not_found', 'Not found');
+      if (outcome === 'closed')
+        throw new AppError('conflict', 'This interview cannot be changed that way right now');
+      const status = (await listInterviewItems(db(tx), userId)).find(
+        (r) => r.id === itemId,
+      )?.status;
+      return { itemId, status: status ?? 'to_schedule' };
     },
 
     async thankYou(tx, userId, itemId) {

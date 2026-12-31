@@ -7,6 +7,7 @@ import {
   DATABASE_URL,
   type TestDatabase,
   loginDataAccess,
+  TEST_TERMS_FLAGS,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -123,6 +124,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview queue (real Postgre
   it('another user gets 404 on every id route, and nothing changes', async () => {
     for (const [path, body] of [
       ['schedule', { scheduledAt: '2026-12-30T15:00:00.000Z' }],
+      ['link', { applicationId: randomUUID() }],
       ['thank-you', undefined],
       ['dismiss', undefined],
     ] as const)
@@ -133,6 +135,41 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview queue (real Postgre
       (await call(A, 'GET', '/v1/interviews')).json<{ items: { status: string }[] }>().items[0]
         ?.status,
     ).toBe('to_schedule');
+  });
+
+  it('T-847 AC 1: the person links an interview to their own application, and only theirs', async () => {
+    const one = async (text: string, values: unknown[] = []) =>
+      (await tdb.pool.query<{ id: string }>(text, values)).rows[0]?.id as string;
+    const company = await one(
+      "INSERT INTO companies (name, normalized_name) VALUES ('Acme', 'acme') RETURNING id",
+    );
+    const job = await one(
+      "INSERT INTO jobs (title, company_id, terms_flags, content_hash) VALUES ('Engineer', $1, $2::jsonb, 'h-link') RETURNING id",
+      [company, JSON.stringify(TEST_TERMS_FLAGS)],
+    );
+    const mine = await one(
+      "INSERT INTO applications (user_id, job_id, ats, state) VALUES ($1, $2, 'greenhouse', 'queued') RETURNING id",
+      [A, job],
+    );
+    const theirs = await one(
+      "INSERT INTO applications (user_id, job_id, ats, state) VALUES ($1, $2, 'greenhouse', 'queued') RETURNING id",
+      [B, job],
+    );
+    const path = `/v1/interviews/${itemId}/link`;
+    expect((await call(A, 'POST', path, { applicationId: theirs })).statusCode).toBe(404);
+    expect((await call(A, 'POST', path, { applicationId: 'nope' })).statusCode).toBe(400);
+    const ok = await call(A, 'POST', path, { applicationId: mine });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json()).toEqual({ itemId, status: 'to_schedule' });
+    const linked = (await call(A, 'GET', '/v1/interviews')).json<{
+      items: { applicationId: string | null }[];
+    }>().items[0];
+    expect(linked?.applicationId).toBe(mine);
+    const queued = await tdb.pool.query(
+      "SELECT 1 FROM outbox WHERE topic = 'workflow.prep_pack' AND payload->>'interviewItemId' = $1",
+      [itemId],
+    );
+    expect(queued.rows).toHaveLength(1);
   });
 
   it('thank-you before scheduling is a conflict; schedule then thank-you finishes the item', async () => {

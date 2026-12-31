@@ -184,3 +184,41 @@ export async function userTimeZone(tx: Tx, userId: string): Promise<string | nul
     .limit(1);
   return rows[0]?.timezone ?? null;
 }
+
+export type LinkOutcome = 'linked' | 'not_found' | 'closed';
+
+/**
+ * T-847 AC 1: the person says which application an interview is for. The application must be
+ * theirs (checked in SQL: a foreign key ignores RLS), and "not yours" and "does not exist" answer
+ * the same. An open item can be linked again to correct a wrong match; each application starts its
+ * prep pack once. A closed item is left alone.
+ */
+export async function linkInterviewItem(
+  tx: Tx,
+  userId: string,
+  id: string,
+  applicationId: string,
+  trace: TraceOrigin,
+): Promise<LinkOutcome> {
+  const current = await tx
+    .select({ status: interviewItems.status })
+    .from(interviewItems)
+    .where(and(eq(interviewItems.userId, userId), eq(interviewItems.id, id)))
+    .limit(1);
+  if (current[0] === undefined) return 'not_found';
+  const owned = await tx.execute(
+    sql`SELECT 1 FROM applications WHERE id = ${applicationId} AND user_id = ${userId}`,
+  );
+  if (owned.rows.length === 0) return 'not_found';
+  if (current[0].status !== 'to_schedule' && current[0].status !== 'scheduled') return 'closed';
+  await tx
+    .update(interviewItems)
+    .set({ applicationId })
+    .where(and(eq(interviewItems.userId, userId), eq(interviewItems.id, id)));
+  await enqueuePrepPack(
+    tx,
+    { userId, applicationId, interviewItemId: id, stage: 'unknown', trace },
+    `link:${applicationId}`,
+  );
+  return 'linked';
+}

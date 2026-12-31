@@ -7,6 +7,7 @@ import {
   dismissInterviewItem,
   insertInterviewItem,
   interviewItemOwned,
+  linkInterviewItem,
   listInterviewItems,
   markInterviewScheduled,
   markInterviewThankYouSent,
@@ -18,6 +19,7 @@ import {
   DATABASE_URL,
   type TestDatabase,
   loginDatabase,
+  TEST_TERMS_FLAGS,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
@@ -124,5 +126,96 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
     expect(await withUserTx(db, a, (tx) => userTimeZone(tx, a))).toBe('America/Los_Angeles');
     // Another user's tx cannot read it, even naming the id.
     expect(await withUserTx(db, b, (tx) => userTimeZone(tx, a))).toBeNull();
+  });
+
+  describe('T-847 AC 1: link an item to an application by hand', () => {
+    const one = async (text: string, values: unknown[] = []) =>
+      (await tdb.pool.query<{ id: string }>(text, values)).rows[0]?.id as string;
+    let jobId = '';
+    const app = async (owner: string): Promise<string> =>
+      one(
+        "INSERT INTO applications (user_id, job_id, ats, state) VALUES ($1, $2, 'greenhouse', 'queued') RETURNING id",
+        [owner, jobId],
+      );
+    const outbox = async (itemId: string): Promise<string[]> =>
+      (
+        await tdb.pool.query<{ idempotency_key: string }>(
+          "SELECT idempotency_key FROM outbox WHERE topic = 'workflow.prep_pack' AND payload->>'interviewItemId' = $1 ORDER BY idempotency_key",
+          [itemId],
+        )
+      ).rows.map((r) => r.idempotency_key);
+    const newItem = async (n: number): Promise<string> => {
+      const ev = await one(
+        "INSERT INTO email_events (user_id, gmail_message_id, category) VALUES ($1, $2, 'interview_scheduling') RETURNING id",
+        [a, `link${String(n)}`],
+      );
+      return (await withUserTx(db, a, (tx) => insertInterviewItem(tx, item(ev)))) ?? '';
+    };
+
+    beforeAll(async () => {
+      const company = await one(
+        "INSERT INTO companies (name, normalized_name) VALUES ('Acme', 'acme') RETURNING id",
+      );
+      jobId = await one(
+        "INSERT INTO jobs (title, company_id, terms_flags, content_hash) VALUES ('Engineer', $1, $2::jsonb, 'h-link') RETURNING id",
+        [company, JSON.stringify(TEST_TERMS_FLAGS)],
+      );
+    });
+
+    it('links an unlinked item and starts its prep pack once', async () => {
+      const id = await newItem(1);
+      const appId = await app(a);
+      expect(await outbox(id)).toEqual([]);
+      expect(
+        await withUserTx(db, a, (tx) => linkInterviewItem(tx, a, id, appId, testTraceOrigin())),
+      ).toBe('linked');
+      const row = (await withUserTx(db, a, (tx) => listInterviewItems(tx, a))).find(
+        (r) => r.id === id,
+      );
+      expect(row?.applicationId).toBe(appId);
+      expect(await outbox(id)).toEqual([`prep_pack:${id}:link:${appId}`]);
+      // Linking the same application again starts nothing new.
+      expect(
+        await withUserTx(db, a, (tx) => linkInterviewItem(tx, a, id, appId, testTraceOrigin())),
+      ).toBe('linked');
+      expect(await outbox(id)).toHaveLength(1);
+    });
+
+    it("never links to another person's application or item, and says the same for both", async () => {
+      const id = await newItem(2);
+      const theirs = await app(b);
+      expect(
+        await withUserTx(db, a, (tx) => linkInterviewItem(tx, a, id, theirs, testTraceOrigin())),
+      ).toBe('not_found');
+      const mine = await app(a);
+      expect(
+        await withUserTx(db, b, (tx) => linkInterviewItem(tx, b, id, theirs, testTraceOrigin())),
+      ).toBe('not_found');
+      expect(
+        await withUserTx(db, a, (tx) =>
+          linkInterviewItem(tx, a, randomUUID(), mine, testTraceOrigin()),
+        ),
+      ).toBe('not_found');
+      const row = (await withUserTx(db, a, (tx) => listInterviewItems(tx, a))).find(
+        (r) => r.id === id,
+      );
+      expect(row?.applicationId).toBeNull();
+      expect(await outbox(id)).toEqual([]);
+    });
+
+    it('lets the person correct a wrong link, and refuses a closed item', async () => {
+      const id = await newItem(3);
+      const first = await app(a);
+      const second = await app(a);
+      await withUserTx(db, a, (tx) => linkInterviewItem(tx, a, id, first, testTraceOrigin()));
+      expect(
+        await withUserTx(db, a, (tx) => linkInterviewItem(tx, a, id, second, testTraceOrigin())),
+      ).toBe('linked');
+      expect(await outbox(id)).toHaveLength(2);
+      await withUserTx(db, a, (tx) => dismissInterviewItem(tx, a, id));
+      expect(
+        await withUserTx(db, a, (tx) => linkInterviewItem(tx, a, id, first, testTraceOrigin())),
+      ).toBe('closed');
+    });
   });
 });

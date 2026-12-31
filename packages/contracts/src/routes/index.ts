@@ -81,6 +81,7 @@ import {
 } from './inbox';
 import {
   interviewsDismiss,
+  interviewsLink,
   interviewsList,
   interviewsPrepPack,
   interviewsPrepPackRegenerate,
@@ -249,6 +250,7 @@ export const routes = {
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
+  'interviews.link': interviewsLink,
   'interviews.list': interviewsList,
   'interviews.schedule': interviewsSchedule,
   'interviews.thankYou': interviewsThankYou,
