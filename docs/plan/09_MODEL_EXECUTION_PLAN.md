@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **58** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **64** items
-- Pure Sonnet 5.5: **128** items
-- Sonnet work that gets an Opus 5.5 review before merge: **125** items
-- Sonnet writes the code for **192 of 250** items; Opus designs or owns **122**.
+- Pure Opus 5.5: **63** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **65** items
+- Pure Sonnet 5.5: **130** items
+- Sonnet work that gets an Opus 5.5 review before merge: **128** items
+- Sonnet writes the code for **195 of 258** items; Opus designs or owns **128**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 149 Opus 5.5 sessions, 242 Sonnet 5.5 sessions, and 125 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 160 Opus 5.5 sessions, 248 Sonnet 5.5 sessions, and 128 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -223,7 +223,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-954 | Tell an invisible bot check from one that asks for something | Opus 5.5 | M | CRITICAL | This is the line between open submission and evasion; a wrong class breaks a hard rule. |
 | T-955 | One approval at setup that covers later sends | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | CRITICAL | Consent wording and scope decide whether a send was authorised; Opus designs, Sonnet builds the forms. |
 | T-956 | Click rules: automatic unless terms or law need a person | Opus 5.5 | L | CRITICAL | The lane policy is an invariant carrier and this reverses its default. |
-| T-957 | The extension sends from the candidate's own browser | Opus 5.5 | XL | CRITICAL | Unattended submission in a user's browser: the highest-consequence path in the product. |
+| T-957 | The extension sends from the candidate's own browser | Opus 5.5 | XL | HIGH | Unattended submission in a user's browser: the highest-consequence path in the product. |
 | T-958 | Count which live forms carry a bot check, without sending anything | Sonnet 5.5 (Opus review) | M | HIGH | Bounded tool; Opus review because it touches live employer pages. |
 | T-959 | Pilot gate and an off switch per hiring system | Opus 5.5 | M | CRITICAL | Decides when unattended sending is safe for other people. |
 | T-960 | Show what was sent, what is waiting and why | Sonnet 5.5 | M | HIGH | Screens over existing data and tested states. |
@@ -265,7 +265,10 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-889 | The extension fills forms with an invisible bot check, and the person presses Submit | Opus 5.5 | S | HIGH | A small change at a hard safety line, so Opus builds it and a reviewer checks the line. |
 | T-983 | Check a recruiter's email and turn it into a job card | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | MEDIUM | Reads private email and judges senders, so Opus designs it; Sonnet builds. |
 | T-984 | Tell people when a company that rejected them opens a better fit | Sonnet 5.5 (Opus review) | M | MEDIUM | Known data and matching; Opus reviews the rules on exclusions and waiting time. |
+| T-759 | Our cloud sends first, and nobody has to install anything | Opus 5.5 | L | CRITICAL | It changes which machine sends for people, on the most dangerous path in the product. |
 | T-1010 | The automatic daily limit counts what people send themselves too | Opus 5.5 | S | HIGH | Small, but in the send gate and under its lock, so the lane that owns the gate builds it. |
+| T-1011 | Press Send in our app, and the cloud sends it | Opus 5.5 | M | CRITICAL | A person's press turned into a send by our servers; the binding between the two must be exact. |
+| T-1012 | Design: sign in on Workday with accounts we make | Opus 5.5 | M | LOW | Holding logins for people is the highest risk we could add, so the design comes alone. |
 | T-832 | A crawl rehearsal at full size, every night | Opus 5.5 | L | CRITICAL | The exit gate of the crawler lane; needs judgement about realistic load. |
 | T-833 | Repair the nightly load and flake runs | Sonnet 5.5 | S | CRITICAL | Small, but it restores the only measurement of the API at size. |
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | HIGH | Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume. |
@@ -284,6 +287,11 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-747 | Post to LinkedIn with one press | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | MEDIUM | A new account connection and a site whose terms are strict; Opus designs, Sonnet builds. |
 | T-752 | Start without knowing which job to look for | Sonnet 5.5 (Opus review) | L | LOW | Fixed rules over data we have; Opus reviews the questions for unfair steering. |
 | T-753 | Sales jobs: base pay and total pay shown apart | Sonnet 5.5 (Opus review) | M | MEDIUM | Rules over text we already read; review because a wrong figure steers automatic applying. |
+| T-754 | Fill forms the person sends, first SmartRecruiters and Workable | Opus 5.5 | XL | HIGH | It types personal data into pages we do not control, and every later system rests on it. |
+| T-755 | Fill Paylocity forms, the person sends | Sonnet 5.5 (Opus review) | M | MEDIUM | One more adapter on a reviewed core; Opus reviews the terms note. |
+| T-756 | Fill Workday forms after the person signs in, the person sends | Opus 5.5 | XL | HIGH | Works inside a person's signed-in account on the most complex form of the six. |
+| T-757 | Fill Taleo, Oracle Recruiting and iCIMS forms, the person sends | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | XL | MEDIUM | Older, uneven pages; the T-754 core and its design set the rules, and Opus reviews. |
+| T-758 | Sales in any field: titles, track record, questions and a page | Sonnet 5.5 (Opus review) | L | HIGH | Content and known patterns; review because figures reach a résumé. |
 | T-748 | Three people worth a note this week | Sonnet 5.5 (Opus review) | M | LOW | A weekly view over the outreach agent that exists. |
 | T-749 | Send a person's own message from their Gmail under one approval | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Email in a person's name without a press each time; Opus designs, Sonnet builds. |
 | T-750 | Tell people you know before or after you apply | Sonnet 5.5 (Opus review) | L | HIGH | Drawn screens over T-749 and the hold of T-740; Opus reviews when an application waits or goes. |

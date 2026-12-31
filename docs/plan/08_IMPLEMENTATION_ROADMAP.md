@@ -19,10 +19,10 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W6 — Interview coach and agents | 7 | 1 | 3 | 3 | 0 / 5 / 2 / 0 | 1 / 2 |
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
-| W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 79 | 17 | 14 | 48 | 13 / 44 / 22 / 0 | 7 / 46 |
+| W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 8 / 14 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 87 | 22 | 15 | 50 | 13 / 47 / 24 / 3 | 9 / 49 |
 | W12 — Landing page chat: matches before an account | 14 | 3 | 6 | 5 | 1 / 8 / 5 / 0 | 5 / 6 |
-| **Total** | **250** | **58** | **64** | **128** | 32 / 144 / 71 / 3 | 60 / 121 |
+| **Total** | **258** | **63** | **65** | **130** | 32 / 147 / 73 / 6 | 61 / 125 |
 
 ## Wave gates
 
@@ -39,7 +39,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys:** Findings in doc 19 closed: the full-size crawl rehearsal (T-832) goes from an empty database to 300,000 searchable jobs and keeps them fresh for a week, a school and an employer can run an event end to end, preparation covers every kind of interview, and each persona finishes their journey in the system test (T-859).
 - **W12 — Landing page chat: matches before an account:** A visitor with no account describes a job, sees true counts, answers two questions, signs up without typing anything twice and turns on automatic applying in one conversation; the abuse rehearsal stays inside the guest budget, and T-874 passes.
 
-**Critical path** (size-weighted): T-005 → T-101 → T-105 → T-107 → T-301 → T-302 → T-306 → T-401 → T-402 → T-411 → T-505 → T-506 → T-601 → T-602.
+**Critical path** (size-weighted): T-005 → T-101 → T-105 → T-107 → T-301 → T-302 → T-306 → T-401 → T-404 → T-405 → T-408 → T-754 → T-757.
 
 
 ---
@@ -743,7 +743,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Playwright with unpacked extension against fixtures
 - **Files likely affected:** `apps/extension/**`
 - **Why this model:** Opus designs the trust model; Sonnet builds.
-- **Unblocks:** T-510, T-889
+- **Unblocks:** T-510, T-889, T-754
 
 ### T-409 — Auto lane cloud runner (off by default)
 
@@ -1788,7 +1788,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Truth table | Register lint
 - **Files likely affected:** `docs/design/T-953.md`, `packages/core/src/policy/submission-terms.ts`, `apps/workers/src/**`, `apps/admin/src/**`
 - **Why this model:** Opus sets the entry rules and defaults because they carry the legal line; Sonnet builds the table and the watcher.
-- **Unblocks:** T-956
+- **Unblocks:** T-956, T-754
 
 ### T-954 — Tell an invisible bot check from one that asks for something
 
@@ -1827,20 +1827,19 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Truth table and property tests | State-machine tests | Migration test over existing matches
 - **Files likely affected:** `packages/core/src/policy/lane.ts`, `packages/contracts/src/**`, `packages/core/src/state-machine/*`, `apps/workers/src/match/*`, `docs/plan/04_ARCHITECTURE.md`
 - **Why this model:** The lane policy is an invariant carrier and this reverses its default.
-- **Unblocks:** T-957, T-969, T-1010
+- **Unblocks:** T-957, T-959, T-969, T-759, T-1010
 
 ### T-957 — The extension sends from the candidate's own browser
 
-- **Model:** Opus 5.5 · **Size:** XL · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Model:** Opus 5.5 · **Size:** XL · **Priority:** HIGH · **Lane:** A (Apply engine)
 - **Depends on:** T-956
-- **Blocked by decisions:** D-25, D-26
+- **Blocked by decisions:** D-25, D-26, D-36
 - **Hot files / collision group:** `apps/extension`
-- **Delivers:** Today the extension cannot submit by design (depcruise `extension-never-submits`, Semgrep `extension-no-submit`, a bundle test). Add one submit path and keep every other one blocked. The background worker takes the next covered application from a queue, opens the form in a tab it owns, fills it with the existing plan, verifies it, asks the API for a one-use permit, and clicks once. The API issues the permit only after the SubmitGate rules pass on fresh inputs: production, the terms register, the T-955 approval, the lane, limits, the duplicate check and the kill switch. A permit names one application and one page and lasts 60 seconds. The page must not be signed in to a MyGreenhouse account. An interactive check, an unexpected page or an unclear result stops and tells the user; an unclear result is never retried. Applications wait while the browser is closed. Work happens at most one at a time, never takes focus, and pauses from the side panel. Replace the three guards with ones that allow exactly this module.
+- **Delivers:** Built side by side with cloud sending (T-759): cole, 2026-12-31, 'Lets build both cloud and extension in parallel'. The cloud goes first where both can send, and the extension stays optional. If the cloud's pilot shows that it can do without the extension, the extension is retired; if not, it is ready. T-759 owns the order of routes (`chooseSendRoute`), and this item adds only the extension's part. Today the extension cannot submit by design (depcruise `extension-never-submits`, Semgrep `extension-no-submit`, a bundle test). Add one submit path and keep every other one blocked. The background worker takes the next covered application from a queue, opens the form in a tab it owns, fills it with the existing plan, verifies it, asks the API for a one-use permit, and clicks once. The API issues the permit only after the SubmitGate rules pass on fresh inputs: production, the terms register, the T-955 approval, the lane, limits, the duplicate check and the kill switch. A permit names one application and one page and lasts 60 seconds. The page must not be signed in to a MyGreenhouse account. An interactive check, an unexpected page or an unclear result stops and tells the user; an unclear result is never retried. Applications wait while the browser is closed. Work happens at most one at a time, never takes focus, and pauses from the side panel. Replace the three guards with ones that allow exactly this module.
 - **Acceptance criteria:** (1) A covered fixture application is sent with no click and recorded once, also when the worker is restarted between the click and the report (2) No permit is issued outside production for a real host, and a dev, test or staging build contains no path that can submit to one (3) A replayed, expired or mismatched permit is refused and audited (4) The T-959 switch for the system and the global `auto.kill` are read again for every permit: turning either off after an application was queued stops it (test) (5) An unclear result shows as 'check this one' and is not sent again (6) The guards fail when any other extension file reaches the submit step (7) A page signed in to MyGreenhouse is not submitted
 - **Tests:** Extension e2e on fixtures, including restart and visible-check cases | Permit API integration tests | Guard self-tests with planted violations | Bundle test per build target
 - **Files likely affected:** `docs/design/T-957.md`, `apps/extension/src/**`, `packages/ats-core/src/run/submit.ts`, `apps/api/src/**`, `.dependency-cruiser.cjs`, `.semgrep/extension-no-submit.yml`, `tools/boundaries/*`
 - **Why this model:** Unattended submission in a user's browser: the highest-consequence path in the product.
-- **Unblocks:** T-959, T-960
 
 ### T-958 — Count which live forms carry a bot check, without sending anything
 
@@ -1858,7 +1857,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 ### T-959 — Pilot gate and an off switch per hiring system
 
 - **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** A (Apply engine)
-- **Depends on:** T-957, T-958
+- **Depends on:** T-956, T-958
 - **Blocked by decisions:** D-26
 - **Hot files / collision group:** `tools/auto-gate`
 - **Delivers:** No system opens to other users until it is proven on cole's own account. Extend the auto-runner gate (docs/runbooks/auto-runner-gate.md) with one record per hiring system and route: the T-958 count, 20 watched applications from cole's account only, and the watchdog's review. Success is an employer confirmation, on the page and by email, matched by the existing email-outcome linker, not our own click. A database switch per system decides who may send automatically: nobody, the owner, or everyone; everyone needs the record. After opening, compare the confirmation rate of automatic sends with sends by hand on the same system over a rolling window, and turn the system off, with an alarm and a notice to affected users, when it falls clearly below. Opus fixes the window, minimum sample and margin and writes them in the runbook.
@@ -1866,11 +1865,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Gate truth table | Integration test with seeded outcomes
 - **Files likely affected:** `tools/auto-gate/*`, `docs/security/auto-runner/gate-status.json`, `docs/runbooks/zero-click-pilot.md`, `packages/db/migrations/*`, `apps/workers/src/**`, `infra/src/constructs/observability.ts`
 - **Why this model:** Decides when unattended sending is safe for other people.
+- **Unblocks:** T-759
 
 ### T-960 — Show what was sent, what is waiting and why
 
 - **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
-- **Depends on:** T-957
+- **Depends on:** T-759
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/applications`
 - **Delivers:** With no click there is no moment when the user sees an application go, so the app must show it. On Today and Applications: sent automatically (when, from where, what was sent, with the snapshot), waiting for your browser to open, waiting for tomorrow's limit, needs one click and the exact reason, asked once, and check this one. A daily summary notification, a pause button on every page that lists sends, and an undo window before a send that the user can set to zero. When jobs wait for the person's press, Today puts them first, the one that closes soonest on top, with 'Go through them one by one' (page 2 of the mock-ups, https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ). When a limit stops sending, the page says which one was reached: the daily limit for automatic sending or the plan's own. A waiting job that closes before the limit starts again says so, with the link to apply on the employer's site. The daily summary and Today say how many jobs were found, skipped, sent and waiting; on a day with nothing sent they name the most common reason and link to the setting behind it (from user feedback on competitors, 2026-12-31). While sending is paused, the waiting list can be read and emptied in one step, after a confirmation that shows the count; the jobs go to the Skipped tab, where they can be brought back for 30 days. When five prepared applications wait for the person's press, no more of that kind are prepared until one is sent or skipped (cole, 2026-12-31: 'Yes, pause at five'); new matches still show, Today says why preparing stopped, and automatic sending goes on. The number is one constant.
@@ -2103,7 +2103,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Depends on:** T-960, T-962, T-967, T-970
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `tools/system-test`
-- **Delivers:** Extend the full-stack system test (T-728, T-810) with fixtures only. Journeys: search, open and apply; a zero-click send through the extension with an invisible check, then with a visible one; approval withdrawn while sends wait; an employer signs up, verifies, claims a job, builds another, receives an application and rejects it, and the candidate sees each step; an employer from another organisation tries to read it.
+- **Delivers:** Extend the full-stack system test (T-728, T-810) with fixtures only. Journeys: search, open and apply; a zero-click send through the cloud runner with an invisible check, then with a visible one, and through the extension too once T-957 is built; approval withdrawn while sends wait; an employer signs up, verifies, claims a job, builds another, receives an application and rejects it, and the candidate sees each step; an employer from another organisation tries to read it.
 - **Acceptance criteria:** (1) Each journey passes in CI against the fixtures with no call to a real employer (2) The visible-check journey ends in needs_you with no action on the check (3) The cross-organisation read is refused and audited (4) A planted failure in each journey turns the suite red
 - **Tests:** The journeys
 - **Files likely affected:** `tools/system-test/**`, `fixtures/ats/**`
@@ -2302,6 +2302,19 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Files likely affected:** `packages/core/src/**`, `packages/db/**`, `apps/workers/src/**`, `apps/api/src/**`, `apps/web/src/app/**`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** Known data and matching; Opus reviews the rules on exclusions and waiting time.
 
+### T-759 — Our cloud sends first, and nobody has to install anything
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-956, T-959
+- **Blocked by decisions:** D-36
+- **Hot files / collision group:** `packages/core/policy`
+- **Delivers:** cole chose this on 2026-12-31 ('Cloud now, test sign-in after launch'); ADR-0042 holds the rules. Today `chooseSendRoute` (packages/core/src/policy/send-route.ts) picks a paired extension first and the runner only after 24 hours without one. Turn the order around for Greenhouse, Lever and Ashby: the runner when its T-959 switch is open for that person, otherwise the extension when it is paired and T-957 is on main, otherwise wait with the reason. Every rule of the send check, the approval, the terms register and SubmitGate stays. **Network first:** the runner network is a /23 with /27 subnets and at most 25 attempts at once per hiring system, near its limit at about 1,000 users (Architect's estimate), and changing it later replaces the whole network. Its first pull request picks the range and the cap for the first year and must be on main before the first production deploy. It runs in one zone in dev, staging and the production pilot; three zones is a named step in the runbook before a system opens to everyone. **At the cap an attempt waits its turn;** today the launch fails and the application falls back to a press. **At a visible check, an emailed code or a login** the runner stops as ADR-0034 says, and the person gets the prepared answers and the link to send it in their own browser. **Pilot order,** in docs/runbooks/auto-runner-gate.md: first deploy with the task limit raised, the four network checks of infra.md, 100 clean fixture runs on the deployed commit, the T-959 switch for the owner only, 20 watched runs per system on cole's own account and by cole's own choice of jobs, the reviewer's date, and only then the switch for others. The pilot records minutes per attempt, image size and the checks met per system, so the cost and the share a server can finish are measured. The runbook's old note about an `auto_runner` flag for others is replaced by the T-959 switch. No screen tells a person to install the extension before they can send; it is offered only on a form where it helps.
+- **Acceptance criteria:** (1) With no extension paired, a covered fixture application on each of the three systems is sent by the runner and recorded once; with one paired, the runner still goes first (route table test) (2) With the runner's switch closed or unreadable for that system, nothing is sent by it, and the reason is shown (3) The 26th attempt on one system waits and is sent later; it is not turned into a request for a press (test at the cap) (4) A visible check, an emailed code or a login page ends the attempt with no further action on the page, and the person gets the link and the prepared answers (5) The network range, cap and number of zones are recorded in infra and the runbook before the first production deploy, with the count of users they serve (6) The pilot record holds minutes, image size and checks met per attempt, without personal data (7) No route opens to anyone but the owner without a complete T-959 record (existing test unchanged) (8) From sign-up to the first send, no step requires the extension (browser test)
+- **Tests:** Route truth table | Launcher test at the cap | Infra policy and snapshot tests | Browser journey without an extension | Fixture soak on the changed runner
+- **Files likely affected:** `packages/core/src/policy/send-route.ts`, `apps/workers/src/auto-runner/*`, `infra/src/**`, `docs/runbooks/auto-runner-gate.md`, `docs/runbooks/infra.md`, `apps/web/src/app/**`, `docs/design/T-957.md`
+- **Why this model:** It changes which machine sends for people, on the most dangerous path in the product.
+- **Unblocks:** T-960, T-1011
+
 ### T-1010 — The automatic daily limit counts what people send themselves too
 
 - **Model:** Opus 5.5 · **Size:** S · **Priority:** HIGH · **Lane:** A (Apply engine)
@@ -2313,6 +2326,31 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Send gate and placer integration tests | Two-connection test | Copy test
 - **Files likely affected:** `packages/db/src/send-facts.ts`, `packages/db/src/queue-reserve.ts`, `apps/workers/src/match/placer.ts`, `packages/core/src/policy/approval.ts`, `apps/web/src/app/**`, `apps/mobile/src/**`
 - **Why this model:** Small, but in the send gate and under its lock, so the lane that owns the gate builds it.
+
+### T-1011 — Press Send in our app, and the cloud sends it
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-759
+- **Blocked by decisions:** D-36
+- **Hot files / collision group:** `apps/api/auto-attempt`
+- **Delivers:** Part of cole's choice of 2026-12-31 (ADR-0042). When a job on Greenhouse, Lever or Ashby needs a person, they do it in our app, on web or phone, without opening the form. **A new question** is asked there in the form's own words, with its choices. **A statement to certify** is shown word for word, and only the person can agree to it; it is never saved for another application. Then they press Send on the review screen, and the runner sends that application. One press covers one application: exactly the answers, files and statements on the screen, tied to that version by its hash. The runner opens the form afresh. If a question or a statement has changed, or a new one has appeared, it sends nothing and asks again. Everything else is as for an automatic send: SubmitGate, the duplicate check, the terms register, the T-959 switch, the kill switch, and never a second click after an unclear result. A press is possible only where the runner's switch is open for that person; elsewhere the person gets the link and the prepared answers, as today. We never show the runner's page to the person or pass their clicks to it (Security, 2026-12-30). The daily limits count it as sent by the person (T-1010). **Order:** another lane can start before T-759 is on main with the first two parts: the stored press with its version hash and route, then the screens on web and phone, both behind the closed switch. The last part, the runner taking a pressed application, needs T-759's route order and its waiting line at the cap.
+- **Acceptance criteria:** (1) A fixture application with one new question and one statement goes from the review screen to sent, on web and phone, with nothing installed (2) A changed word in a question or statement between the press and the send means nothing is sent and the person is asked again (test) (3) A press cannot send another application, another version, or the same one twice, also when pressed twice at once (test) (4) A statement is never pre-ticked, never answered by a model and never reused (5) With the switch closed, the terms entry missing or the kill switch on, the Send button is not offered and a direct request is refused (6) The snapshot shows exactly what was sent and that the person pressed Send
+- **Tests:** Runner tests on fixtures with changed forms | Authorization matrix row | Two-press race test | Browser and phone journeys
+- **Files likely affected:** `apps/api/src/auto-attempt/*`, `apps/runner/src/*`, `packages/contracts/src/**`, `packages/db/src/**`, `packages/db/migrations/*`, `apps/web/src/app/**`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** A person's press turned into a send by our servers; the binding between the two must be exact.
+- **Unblocks:** T-1012
+
+### T-1012 — Design: sign in on Workday with accounts we make
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** LOW · **Lane:** A (Apply engine)
+- **Depends on:** T-1011
+- **Blocked by decisions:** D-36
+- **Hot files / collision group:** `docs/design`
+- **Delivers:** **After the launch, and only after a lawyer's written yes** to question 37 of the lawyer list (https://claude.ai/artifact/5VV8FjNcVY2QpA51EVFwZ4). cole, 2026-12-31: 'Cloud now, test sign-in after launch', on cole's own account first. The options and what we found are in https://claude.ai/artifact/PN2R5cyGEb3R2MDC5Cetki. Two steps. **1. Count by hand:** a person, not a tool, opens about 30 public Workday application pages of different employers, signed out, typing nothing and making no account, and notes whether an account is needed and whether a visible check shows before sign-in. Emailed codes can't be seen this way and stay unknown until the test. **2. The design,** docs/design/T-1012.md with its own ADR, for one account per employer in the person's name, with a random password that only that account has. It must hold Security's conditions: never a password the person already uses; its own store and key, one data key per person and site; only the sign-in runner can decrypt, for one login per attempt, and types it only on that employer's checked host; no staff, API answer, model, log, trace or screenshot ever holds it; a step-up to turn it on or to see it; deleted on request, with the account, and after 90 days unused; alarms and an outside test before anyone but cole. We never read a code from a person's email, and we stop at a visible check. Whether the person may type a code in our app is put to cole as a question, because it changes a hard rule. The rules in CLAUDE.md and ADR-0033 about logins and accounts stand until that ADR is accepted. Building it needs its own items and cole's yes.
+- **Acceptance criteria:** (1) The lawyer's answer, with its date, is in the design before step 2 starts (2) The hand count names the number of pages, the date and what was seen, with no employer's data kept beyond that (3) Security agrees to the design in writing, with new threat rows for vault theft and look-alike sites (4) The design states what a leak would expose, the cost per application, and what ends the test
+- **Tests:** None; a design. The build items carry the tests
+- **Files likely affected:** `docs/design/T-1012.md`, `docs/adr/*`, `docs/security/register/*`
+- **Why this model:** Holding logins for people is the highest risk we could add, so the design comes alone.
 
 ### T-832 — A crawl rehearsal at full size, every night
 
@@ -2375,6 +2413,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Fixture run per system with a whole form, a missed question and an unknown kind | Refusal without the flag
 - **Files likely affected:** `tools/form-census/**`, `docs/runbooks/zero-click-pilot.md`, `docs/security/register/launch_gate.py`
 - **Why this model:** Extends a small tool; Opus reviews because the live run opens employers' pages.
+- **Unblocks:** T-754
 
 ### T-991 — Only people cole invites can sign up during the beta
 
@@ -2534,6 +2573,68 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Labelled set and golden set | Lane policy tests | Browser journey: hide commission-only
 - **Files likely affected:** `packages/core/src/jobs/*`, `packages/core/src/policy/*`, `packages/db/src/job-search.ts`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `packages/contracts/src/routes/*`, `apps/web/src/app/(app)/jobs/**`, `apps/web/src/app/(app)/profiles/**`, `apps/mobile/src/jobs/*`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** Rules over text we already read; review because a wrong figure steers automatic applying.
+- **Unblocks:** T-758
+
+### T-754 — Fill forms the person sends, first SmartRecruiters and Workable
+
+- **Model:** Opus 5.5 · **Size:** XL · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-408, T-953, T-990
+- **Blocked by decisions:** D-34
+- **Hot files / collision group:** `apps/extension`
+- **Delivers:** cole approved this on 2026-12-30 ('All six, in order'). The extension fills Greenhouse, Lever and Ashby forms and nothing else, so a job on any other system is typed by hand. This item adds a second kind of filling, 'we fill, you send', and its first two systems. ADR-0040 holds the binding limits; the design `docs/design/T-754.md` (Opus) covers all six systems and comes first. It re-rates TM-EXT-01, 02, 05 and 06. **Filling:** the person opens the form, presses 'Fill this step', reads it and presses the site's own Next and Submit. One press fills one visible step. Today the shared filler may press a form's own next-step button (`apps/extension/src/content/run.ts`); on these systems it must be unable to. The first time on each site it says that the site may save answers with the employer before Submit. A send counts as confirmed only from the site's final confirmation, never from Next or Save; when we miss it and the person says they sent it, the mark is 'sent, you told me', which blocks a second application and is not counted as confirmed. **Accounts:** the person makes any account and signs in alone; on a sign-up, sign-in, password or code page nothing is read or filled. **Permission:** each system is an optional permission, asked when the person first opens a form there, and removing it stops filling at once. **Switches:** one per system, off until its terms entry allows filling; a switch that cannot be read counts as off. The register (T-953) gets a separate verdict for 'fill, person sends', because its verdicts today are about sending. These systems never resolve to automatic or one-tap sending. **Order:** core and permission first, then SmartRecruiters, then Workable, one pull request each. Before each adapter, an operator looks at public forms signed out with nothing typed, using the T-990 reader. SmartRecruiters was seen to use a bot check on application pages and Workable to tag applications it thinks were made with AI. Filling is never disguised: if our own vendor test account shows that filled forms are blocked or tagged, that system stays off and the result goes to cole. Evidence per system: https://claude.ai/artifact/Fn48hGBnWA9MLgWF7xFFEC. Screens: page 14 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), 'We fill, you send'.
+- **Acceptance criteria:** (1) No code in the bundle can press, focus or dispatch Next, Save or Submit on these systems, and the bundle test fails on a planted one (2) One press fills only the visible step; the next step stays empty until a new press (3) A sensitive question (self-ID, criminal history, birth date) is filled only through an exact reviewed field on a visible step; an ID number, signature or certification never is (planted fields) (4) The code checks only whether a field is empty: a value already in the page is never read, overwritten or uploaded; a form layout taken from a page holds labels and types only (5) A look-alike tenant, a custom domain, a tenant other than the job the person opened, a visible check or a sign-in page gets nothing filled (6) Without the permission, with the switch off or unreadable, or without a terms entry that allows filling, nothing is filled and the copy sheet is offered (7) An application is confirmed only after the site's final confirmation, and one the person reports as sent blocks a second one (8) Both systems fill whole saved fixtures, and no test opens an employer's page
+- **Tests:** Bundle and manifest tests with planted violations | Extension e2e on saved forms per system, with several steps | Lane policy truth table: never automatic or one-tap | Permission given, refused and removed
+- **Files likely affected:** `docs/design/T-754.md`, `apps/extension/src/**`, `packages/ats-core/src/**`, `packages/ats-adapters/src/smartrecruiters/*`, `packages/ats-adapters/src/workable/*`, `packages/contracts/src/submission-terms.ts`, `packages/core/src/policy/*`, `docs/security/threat-model.md`, `tools/boundaries/*`
+- **Why this model:** It types personal data into pages we do not control, and every later system rests on it.
+- **Unblocks:** T-755, T-756, T-757
+
+### T-755 — Fill Paylocity forms, the person sends
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** A (Apply engine)
+- **Depends on:** T-754
+- **Blocked by decisions:** D-34
+- **Hot files / collision group:** `packages/ats-adapters`
+- **Delivers:** cole approved this on 2026-12-30. Paylocity is common in accounting, construction and industrial sales in our sample (https://claude.ai/artifact/Fn48hGBnWA9MLgWF7xFFEC) and is nowhere in the plan. First read its terms and robots.txt for applicants, and look at a few public forms signed out with nothing typed; whether applying needs an account is not known yet. Write both down in the terms register before any adapter code. Then add the system to `HIRING_SYSTEMS` and `TERMS_HOSTS`, the adapter on the T-754 core, and a job reader if the licence note of ADR-0010 allows one. If an account is needed, the account rules of T-754 apply. If the terms bar filling, the item ends with the note and jobs there keep the copy sheet.
+- **Acceptance criteria:** (1) The terms note names the URL and the date read, and no adapter code merges before it (2) Every limit of ADR-0040 passes for this system (the shared test suite of T-754) (3) Whole saved forms are filled; an unknown required field is named to the person, not guessed (4) No reader is enabled without its licence note
+- **Tests:** Shared filling suite on saved forms | Connector contract tests, if a reader is built | Register and note lint
+- **Files likely affected:** `packages/ats-adapters/src/paylocity/*`, `packages/sources/src/ats/*`, `packages/contracts/src/submission-terms.ts`, `packages/core/src/policy/submission-terms.ts`, `apps/extension/src/hosts.ts`, `docs/policies/crawler-policy.md`
+- **Why this model:** One more adapter on a reviewed core; Opus reviews the terms note.
+
+### T-756 — Fill Workday forms after the person signs in, the person sends
+
+- **Model:** Opus 5.5 · **Size:** XL · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-754
+- **Blocked by decisions:** D-34
+- **Hot files / collision group:** `packages/ats-adapters`
+- **Delivers:** cole approved this on 2026-12-30. **Starts only after a lawyer's written yes for Workday**, recorded in the terms register; a no closes this item and changes nothing else. Workday holds the most jobs and is by hand today. Each employer has its own account there and the form has several steps. The person creates the account and signs in alone; we do nothing on a sign-up, sign-in, password or code page, except say what is needed. Once they are inside the form, each step is filled on their press with the T-754 core: contact, work history, education, questions and the résumé they approved. Workday may already have values from an earlier application or its own résumé reader. We never read those out or change them: we fill empty fields, and say which fields we left. Old values are the usual mistake here (competitors' users report an old resume staying attached, and a comma in a job title moving words into the employer field), so on each step the fields we left are listed beside what the approved resume says, and a resume file that is already attached gets its own line: 'A file is already here. Replace it with the one you approved.' The step is not shown as done until the person has marked these as checked. Several jobs and schools mean 'Add another' rows; the design decides whether we may press that button or ask the person to. The design also covers the shared candidate profile with an emailed code that Workday plans for early 2027. Rivals fill these forms today and leave submit to the person (https://claude.ai/artifact/Fn48hGBnWA9MLgWF7xFFEC).
+- **Acceptance criteria:** (1) The build does not start, and the switch cannot be turned on, without a register entry that names the lawyer's yes and its date (2) On sign-up, sign-in, password and code pages, nothing is read or filled (planted pages for each) (3) Every step of a saved multi-step form is filled on a press, and a field that already has a value stays as it was and is listed to the person beside the approved value (4) With a file already attached, the step names it as not checked until the person says it is replaced or right (test) (5) Work history and education land in the right rows, in order, and match the approved résumé (6) A tenant other than the job the person opened gets nothing (7) Every limit of ADR-0040 passes for this system
+- **Tests:** Shared filling suite on saved steps | Planted account pages | Rows: none, one, several, already filled
+- **Files likely affected:** `docs/design/T-756.md`, `packages/ats-adapters/src/workday/*`, `apps/extension/src/**`, `packages/contracts/src/submission-terms.ts`, `packages/core/src/policy/submission-terms.ts`
+- **Why this model:** Works inside a person's signed-in account on the most complex form of the six.
+
+### T-757 — Fill Taleo, Oracle Recruiting and iCIMS forms, the person sends
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** XL · **Priority:** MEDIUM · **Lane:** A (Apply engine)
+- **Depends on:** T-754
+- **Blocked by decisions:** D-34
+- **Hot files / collision group:** `packages/ats-adapters`
+- **Delivers:** cole approved this on 2026-12-30. Two parts, in this order: Taleo with Oracle Recruiting, then iCIMS. **Each part starts only after a lawyer's written yes for that system**, recorded in the terms register; a no drops that part only. The questions are in https://claude.ai/artifact/Fn48hGBnWA9MLgWF7xFFEC: whether Oracle's site terms cover employers' career sites, and whether the iCIMS ban on any automatic means covers filling in the person's own tab. They come after Workday (T-756) in cole's order, but a no for Workday does not hold them. Both use the T-754 core and its account rules. Taleo lets some employers take applications as a guest; where the page offers that, the person is told, and still chooses and presses it. `HIRING_SYSTEMS` has Taleo but not Oracle Recruiting, so it is added with its own hosts and terms entry. The iCIMS form can sit in a frame on the employer's page; it is filled only when that frame is on iCIMS's own domain and the person opened it for this job. Jobs reach these forms from the readers we have or from a link the person opens; T-973 decides on readers.
+- **Acceptance criteria:** (1) Neither part can be switched on without its own recorded yes, and one system's no leaves the other working (test) (2) On account pages nothing is read or filled, and the guest choice is never pressed for the person (3) A frame on another domain gets nothing (4) Every limit of ADR-0040 passes for each system
+- **Tests:** Shared filling suite per system on saved forms | Frame and guest cases | Register tests per system
+- **Files likely affected:** `packages/ats-adapters/src/taleo/*`, `packages/ats-adapters/src/oracle-recruiting/*`, `packages/ats-adapters/src/icims/*`, `packages/contracts/src/submission-terms.ts`, `packages/core/src/policy/submission-terms.ts`, `apps/extension/src/hosts.ts`
+- **Why this model:** Older, uneven pages; the T-754 core and its design set the rules, and Opus reviews.
+
+### T-758 — Sales in any field: titles, track record, questions and a page
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Depends on:** T-753, T-857
+- **Blocked by decisions:** D-35
+- **Hot files / collision group:** `packages/db/seed/titles`
+- **Delivers:** cole approved this on 2026-12-30 as the one industry version before launch ('Yes, sales in any field'). Sales titles today are those of software companies. Four parts, one pull request each. **1. Titles:** outside, inside, field, territory and route sales, manufacturer's and medical representatives, sales managers and the like, mapped into the `sales` family with levels, so search, matching and the landing chat know them; retail cashier and store jobs are not sales here, and insurance and real estate agents, who need a licence, are left out for now. **2. Track record:** an optional part of the profile for sales people: quota and the share reached per period, territory, what they sold and to whom, usual deal size, new business or existing accounts, travel they accept. Each is a normal fact: the person states or confirms it, a résumé may suggest it word for word, marked 'Please check' and 'May you share it?', and a tailored résumé may use only confirmed ones. We never work out or round up a figure. A number may be under an employer's confidentiality, so the form says so and 'percent only' is ticked from the start. A period below target stays out of applications until the person ticks it. **3. Interview questions:** a sales pack for the coach: walk through a deal, a missed quota, a cold call, a territory plan, handling a no. **4. A page** for sales people next to those of T-857, with claims from the claims file; it names only systems we can fill or send on that day. The pay filters are T-753. Before building the titles, count the share of our crawled sales jobs per hiring system and post it in the pull request, so that the page does not promise more than the job supply holds. Screens: page 15 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), 'Sales in any field'.
+- **Acceptance criteria:** (1) On 300 labelled titles from postings, at least 95% of sales titles land in the sales family and no cashier, store or licensed agent title does (2) Titles of every other family resolve exactly as before (golden set) (3) A quota or deal figure appears in a résumé only when its fact is confirmed, and is never changed or rounded (provenance test) (4) Someone without a sales title never sees the sales part, and a sales person may skip all of it (5) The sales pack passes the coach's existing checks (6) Every claim on the page is in the claims file and true on the day it ships (7) Profile part works on web and phone, with parity rows
+- **Tests:** Labelled titles and golden set | Provenance tests with quota facts | Browser journey: a field sales person from the page to a first list | Claims lint
+- **Files likely affected:** `packages/db/src/seed/titles/*`, `packages/intents/src/interview-packs.ts`, `packages/contracts/src/**`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `apps/web/src/app/(app)/profiles/**`, `apps/web/src/app/(public)/**`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Content and known patterns; review because figures reach a résumé.
 
 ### T-748 — Three people worth a note this week
 
@@ -2914,6 +3015,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Browser tests with axe | Claims lint | Budget check
 - **Files likely affected:** `apps/web/src/app/(public)/**`, `apps/web/src/proxy.ts`, `apps/web/src/app/(app)/settings/billing/page.tsx`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** Copy must stay true to the product; the rest is known patterns.
+- **Unblocks:** T-758
 
 ### T-858 — An employer's first hour, for a recruiter and for a shop owner
 
