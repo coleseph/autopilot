@@ -192,12 +192,12 @@ module.exports = {
     {
       name: 'admin-imports-only-support-db',
       comment:
-        'apps/admin has no standing data access (T-512): from packages/db it may import only src/support.ts; it may not import crypto or llm-gateway at all.',
+        'apps/admin has no standing data access (T-512): from packages/db it may import only src/support.ts; it may not import crypto or llm-gateway at all, and from packages/intents only the employer rules (T-968), whose modules reach neither.',
       severity: 'error',
       from: { path: '(^|/)apps/admin/', pathNot: '\\.test\\.ts$' },
       to: {
-        path: [`${PKG}crypto/`, `${PKG}llm-gateway/`, `${PKG}db/`],
-        pathNot: `${PKG}db/src/support\\.ts$`,
+        path: [`${PKG}crypto/`, `${PKG}llm-gateway/`, `${PKG}db/`, `${PKG}intents/`],
+        pathNot: [`${PKG}db/src/support\\.ts$`, `${PKG}intents/src/employer/index\\.ts$`],
       },
     },
     {

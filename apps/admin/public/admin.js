@@ -136,7 +136,7 @@
   });
   // The terms register (T-953): confirming an entry and giving or taking the confirmer grant each need
   // a fresh key touch. The server names the acting person from the session; the body names only the action.
-  const stepUp = async (prefix, body) => {
+  const stepUp = async (prefix, body, after = '/terms') => {
     say('Touch your security key when it lights up.');
     const { options } = await post(prefix + '/options', body);
     options.challenge = b64uToBytes(options.challenge);
@@ -145,7 +145,7 @@
     });
     const got = await navigator.credentials.get({ publicKey: options });
     await post(prefix + '/verify', { ...body, response: cred(got) });
-    go('/terms');
+    go(after);
   };
   document.querySelectorAll('.terms-confirm').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -161,6 +161,31 @@
       } catch (e) {
         say(
           'The confirmation was refused. The register may have changed, or this entry is already confirmed.',
+          true,
+        );
+      }
+    });
+  });
+  // Held employer jobs (T-968): the reason lists differ, so each decision has its own button and list.
+  document.querySelectorAll('.held-decide').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const box = btn.closest('.held-form');
+      try {
+        await stepUp(
+          '/job-checks/decide',
+          {
+            jobId: box.dataset.job,
+            revision: Number(box.dataset.revision),
+            decision: box.dataset.decision,
+            reason: box.querySelector('select').value,
+          },
+          '/job-checks',
+        );
+      } catch (e) {
+        say(
+          e.message === '409'
+            ? 'This job changed since you opened the page. Reload it and read it again.'
+            : 'That decision was refused.',
           true,
         );
       }

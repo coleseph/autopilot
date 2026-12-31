@@ -16,6 +16,7 @@
     "@autopilot/contracts": "workspace:*",
     "@autopilot/core": "workspace:*",
     "@autopilot/db": "workspace:*",
+    "@autopilot/intents": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@aws-sdk/client-lambda": "^3.1194.0",
     "@fastify/formbody": "^8.0.2",

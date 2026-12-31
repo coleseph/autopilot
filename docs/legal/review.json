@@ -23,12 +23,12 @@
       "reviewer": null
     },
     "employer-question-register": {
-      "path": "packages/intents/src/employer/question-rules.ts",
+      "path": "docs/runbooks/employer.md",
       "counselReviewedOn": null,
       "reviewer": null
     },
     "employer-self-id-wording": {
-      "path": "packages/intents/src/employer/self-id.ts",
+      "path": "docs/runbooks/employer.md",
       "counselReviewedOn": null,
       "reviewer": null
     }

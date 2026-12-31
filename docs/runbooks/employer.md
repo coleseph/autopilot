@@ -31,7 +31,7 @@ Do these once per environment, staging first. Nothing is deployed until step 4.
 
 ## Before the first job is listed
 
-- A lawyer reads the blocked-question register and the voluntary self-ID wording (T-968 review condition 8). The dates go into `docs/legal/review.json` as `employer-question-register` and `employer-self-id-wording`. Until then the worker that lists jobs is not started: published jobs wait as "being checked".
+- A lawyer reads the blocked-question register (`packages/intents/src/employer/question-rules.ts`) and the voluntary self-ID wording (`packages/intents/src/employer/self-id.ts`; T-968 review condition 8). The dates go into `docs/legal/review.json` as `employer-question-register` and `employer-self-id-wording`. Until then the worker that lists jobs is not started: published jobs wait as "being checked".
 
 ## Jobs waiting for our team
 
@@ -46,6 +46,8 @@ The listing worker checks every published job (docs/design/T-968.md D9) and hold
 | `description_asks_blocked` | the job text asks for something a form may not ask                                                       | yes                      |
 | `scam_score`               | the scam score is at the limit; `hold_findings` names the signals                                        | yes                      |
 | `company_name_in_use`      | another company has this name and nobody has this domain; an impostor would lead that company's postings | yes                      |
+
+An administrator decides on the support console, page `/job-checks`, with a security key touch and a reason from the list. "Let it through" runs every check once more with the listed codes allowed for that text and form only. "Send it back" makes the job a draft, and the employer sees the codes. Both are in the staff audit (`employer_job.clear`, `employer_job.send_back`) and in the organisation's own record.
 
 A held job's public copy is closed at once. If jobs stay in `checking`, look at the `employer.listing_checks` counter: `error` usually means the embedding provider is down, and those jobs are tried again every two minutes.
 

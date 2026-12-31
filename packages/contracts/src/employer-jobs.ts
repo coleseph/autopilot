@@ -51,11 +51,24 @@ export const HOLD_CODES = [
   'company_name_in_use',
 ] as const;
 export type HoldCode = (typeof HOLD_CODES)[number];
+export const HoldCodeSchema = z.enum(HOLD_CODES);
 export const UNCLEARABLE_HOLDS: ReadonlySet<HoldCode> = new Set<HoldCode>([
   'blocked_question',
   'flag_without_reason',
   'form_mismatch',
 ]);
+
+/** Staff decide a held job with one of these (section 5); `staff_decide_held_job` checks the same lists. */
+export const HELD_JOB_REASONS = {
+  clear: ['question_is_fine', 'text_is_fine', 'not_a_scam', 'company_confirmed'],
+  send_back: [
+    'refused_question',
+    'text_needs_change',
+    'looks_like_a_scam',
+    'company_not_confirmed',
+  ],
+} as const;
+export type HeldJobDecision = keyof typeof HELD_JOB_REASONS;
 
 /** Why an employer asks a flagged question (section 4): a closed list, and the choice is audited. */
 export const FLAG_REASONS = ['required_by_law', 'role_requirement', 'client_requirement'] as const;

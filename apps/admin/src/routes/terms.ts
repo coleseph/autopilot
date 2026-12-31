@@ -9,7 +9,6 @@
  * closing a task need the signed-in session and the CSRF token; the database function checks the grant
  * and a security key again.
  */
-import { createHash } from 'node:crypto';
 import { HiringSystemSchema } from '@autopilot/contracts';
 import { TERMS_REGISTER_VERSION, entryContentHash } from '@autopilot/core';
 import type { StaffTx } from '@autopilot/db/support';
@@ -18,7 +17,7 @@ import { z } from 'zod';
 import { html, type Raw } from '../html.js';
 import { entryRows, findEntry } from '../terms-model.js';
 import type { AdminEnv, Ctx } from './env.js';
-import { WithResponse, withoutCeremony } from './util.js';
+import { adminOnly, registerStepUp, statusOf, type StepUp } from './step-up.js';
 import { termsPage, type GrantRow } from './terms-view.js';
 
 const HASH = /^[0-9a-f]{64}$/u;
@@ -43,29 +42,6 @@ const CloseBody = z.object({
   note: z.string().trim().min(10).max(500),
   _csrf: z.string(),
 });
-
-/** The session keeps at most 80 characters of what a challenge is for, so the binding is hashed down to a tag. */
-const tied = (binding: string): string =>
-  `terms:${createHash('sha256').update(binding).digest('hex').slice(0, 48)}`;
-
-/** The SQLSTATE of a database error, however many layers wrap it. */
-function pgCode(e: unknown): string | undefined {
-  let x: unknown = e;
-  for (let i = 0; i < 3 && typeof x === 'object' && x !== null; i += 1) {
-    const c = (x as { code?: unknown }).code;
-    if (typeof c === 'string' && /^[0-9A-Z]{5}$/u.test(c)) return c;
-    x = (x as { cause?: unknown }).cause;
-  }
-  return undefined;
-}
-
-const STATUS_OF: Readonly<Record<string, number>> = {
-  '42501': 403,
-  '23505': 409,
-  '23514': 400,
-  P0002: 404,
-};
-const statusOf = (e: unknown): number => STATUS_OF[pgCode(e) ?? ''] ?? 403;
 
 /** A confirmer or an admin. Anyone else, support staff included, gets a refusal. */
 async function mayConfirm(env: AdminEnv, ctx: Ctx): Promise<boolean> {
@@ -129,80 +105,6 @@ async function getTerms(env: AdminEnv, req: FastifyRequest, reply: FastifyReply)
   return renderPage(env, ctx, reply, 200);
 }
 
-/** One action behind a fresh key touch. `bind` is what the assertion's challenge is tied to. */
-interface StepUp<B> {
-  readonly name: string;
-  readonly adminOnly: boolean;
-  readonly parse: (body: unknown) => B | null;
-  /** A status to refuse with before any challenge is issued or any action runs. */
-  readonly refuse: (b: B) => number | null;
-  readonly bind: (b: B) => string;
-  readonly run: (tx: StaffTx, actor: string, b: B) => Promise<unknown>;
-}
-
-async function stepUpAllowed(env: AdminEnv, ctx: Ctx, adminOnly: boolean): Promise<boolean> {
-  return adminOnly ? ctx.staff.role === 'admin' : mayConfirm(env, ctx);
-}
-
-async function stepUpOptions<B>(
-  s: StepUp<B>,
-  env: AdminEnv,
-  req: FastifyRequest,
-  reply: FastifyReply,
-) {
-  const { deps, staffTx, refresh, context, csrfOk, jsonErr } = env;
-  const ctx = await context(req, 'full');
-  if (ctx === null || !csrfOk(req, ctx.session)) return jsonErr(reply, 401);
-  if (!(await stepUpAllowed(env, ctx, s.adminOnly))) return jsonErr(reply, 403);
-  const b = s.parse(req.body);
-  if (b === null) return jsonErr(reply, 400);
-  const refusal = s.refuse(b);
-  if (refusal !== null) return jsonErr(reply, refusal);
-  const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
-  if (keys.length === 0) return jsonErr(reply, 409);
-  const { options, challenge } = await deps.webauthn.authenticationOptions(keys);
-  refresh(reply, { ...ctx.session, challenge, challengeFor: tied(s.bind(b)) });
-  return { options };
-}
-
-async function stepUpVerify<B>(
-  s: StepUp<B>,
-  env: AdminEnv,
-  req: FastifyRequest,
-  reply: FastifyReply,
-) {
-  const { deps, staffTx, refresh, context, csrfOk, jsonErr } = env;
-  const ctx = await context(req, 'full');
-  if (ctx === null || !csrfOk(req, ctx.session)) return jsonErr(reply, 401);
-  const { challenge, challengeFor } = ctx.session;
-  // Single use and tied to one action: cleared whatever happens next.
-  refresh(reply, withoutCeremony(ctx.session));
-  if (!(await stepUpAllowed(env, ctx, s.adminOnly))) return jsonErr(reply, 403);
-  const b = s.parse(req.body);
-  const response = WithResponse.safeParse(req.body);
-  if (b === null || !response.success || challenge === undefined) return jsonErr(reply, 400);
-  const refusal = s.refuse(b);
-  if (refusal !== null) return jsonErr(reply, refusal);
-  if (challengeFor !== tied(s.bind(b))) return jsonErr(reply, 400);
-  const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
-  const result = await deps.webauthn.verifyAuthentication(response.data.response, challenge, keys);
-  if (!result.ok) {
-    await staffTx((tx) =>
-      tx.record(ctx.staff.staffId, 'staff.sign_in_failed', `reason=${s.name}_assertion`),
-    );
-    return jsonErr(reply, 403);
-  }
-  const advanced = await staffTx((tx) => tx.advanceCounter(result.credentialId, result.newCounter));
-  if (!advanced) return jsonErr(reply, 403);
-  try {
-    // The actor is the session's staff id. Nothing from the body can name another.
-    await staffTx((tx) => s.run(tx, ctx.staff.staffId, b));
-  } catch (e) {
-    return jsonErr(reply, statusOf(e));
-  }
-  return { ok: true };
-}
-
 interface ConfirmArgs {
   readonly system: z.infer<typeof HiringSystemSchema>;
   readonly employer: string | null;
@@ -215,7 +117,7 @@ interface ConfirmArgs {
 
 const CONFIRM: StepUp<ConfirmArgs> = {
   name: 'terms_confirm',
-  adminOnly: false,
+  allowed: mayConfirm,
   parse(body) {
     const p = ConfirmBody.safeParse(body);
     if (!p.success) return null;
@@ -239,7 +141,7 @@ const CONFIRM: StepUp<ConfirmArgs> = {
 
 const GRANT: StepUp<z.infer<typeof GrantBody>> = {
   name: 'terms_grant',
-  adminOnly: true,
+  allowed: adminOnly,
   parse: (body) => {
     const p = GrantBody.safeParse(body);
     return p.success ? p.data : null;
@@ -282,14 +184,9 @@ async function postTermsTasksClose(env: AdminEnv, req: FastifyRequest, reply: Fa
 }
 
 export function registerTerms(app: FastifyInstance, env: AdminEnv): void {
-  const limited = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
   app.get('/terms', (req, reply) => getTerms(env, req, reply));
   app.post('/terms/withdraw', (req, reply) => postTermsWithdraw(env, req, reply));
   app.post('/terms/tasks/close', (req, reply) => postTermsTasksClose(env, req, reply));
-  app.post('/terms/confirm/options', (req, reply) => stepUpOptions(CONFIRM, env, req, reply));
-  app.post('/terms/confirm/verify', limited, (req, reply) =>
-    stepUpVerify(CONFIRM, env, req, reply),
-  );
-  app.post('/terms/grant/options', (req, reply) => stepUpOptions(GRANT, env, req, reply));
-  app.post('/terms/grant/verify', limited, (req, reply) => stepUpVerify(GRANT, env, req, reply));
+  registerStepUp(app, env, '/terms/confirm', CONFIRM);
+  registerStepUp(app, env, '/terms/grant', GRANT);
 }

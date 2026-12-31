@@ -94,6 +94,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@autopilot/intents':
+        specifier: workspace:*
+        version: link:../../packages/intents
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability

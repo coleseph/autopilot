@@ -22,7 +22,7 @@ import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { questionVectors } from './checks.js';
 import { runListingTick, type ListingSummary } from './tick.js';
 
-const TRACE = 'c'.repeat(32);
+export const TRACE = 'c'.repeat(32);
 const PAY = { min: 120_000, max: 150_000, currency: 'USD', period: 'year' } as const;
 const PLACES = {
   austin: { id: randomUUID(), name: 'Austin', region: 'US-TX', lat: 30.27, lon: -97.74 },

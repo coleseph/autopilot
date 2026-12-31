@@ -3,119 +3,26 @@
  * D4): who may confirm, the key touch bound to one action, the actor taken only from the session, and
  * the watcher's tasks shown to an operator. The WebAuthn library is faked, as in the break-glass tests.
  */
-import { randomBytes } from 'node:crypto';
 import { entryContentHash, TERMS_REGISTER } from '@autopilot/core';
-import { connectSupport, type SupportConnection } from '@autopilot/db/support';
 import { createTestDatabase, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildAdminApp } from './app.js';
-import type { SsoIdentity, StaffSso } from './sso.js';
-import { createWebAuthn } from './webauthn.js';
+import { createConsoleRig } from './console-rig.fixture.js';
 
-const AAGUID = '11111111-2222-4333-8444-555555555555';
 const URL_ = 'https://my.greenhouse.io/users/agreement';
 const hashOf = (system: string) =>
   entryContentHash(TERMS_REGISTER.find((e) => e.system === system) ?? (undefined as never));
 const SAY = { capacity: 'owner', evidence: 'Read the page on 2026-12-26 and agree.' };
 
 describe.skipIf(process.env['DATABASE_URL'] === undefined)('terms console (T-953 2c)', () => {
+  let rig: Awaited<ReturnType<typeof createConsoleRig<Who, TestDatabase>>>;
   let db: TestDatabase;
-  let conn: SupportConnection;
-  let app: Awaited<ReturnType<typeof buildAdminApp>>;
-  let counter = 10;
-  const ids: Record<string, string> = {};
+  let ids: Record<Who, string>;
   type Who = 'alice' | 'bob' | 'lawyer';
-  const jars = new Map<Who, Map<string, string>>();
-  const identities = new Map<string, SsoIdentity>();
-  const sso: StaffSso = {
-    authorizationUrl: (state) => `https://idp.test/authorize?state=${state}`,
-    exchange: (code) => {
-      const id = identities.get(code);
-      return id ? Promise.resolve(id) : Promise.reject(new Error('bad code'));
-    },
-  };
-  const lib = {
-    generateRegistrationOptions: () => Promise.reject(new Error('unused')),
-    verifyRegistrationResponse: () => Promise.reject(new Error('unused')),
-    generateAuthenticationOptions: () =>
-      Promise.resolve({ challenge: `auth-${randomBytes(6).toString('hex')}` }),
-    verifyAuthenticationResponse: () => {
-      counter += 1;
-      return Promise.resolve({
-        verified: true,
-        authenticationInfo: { newCounter: counter, userVerified: true },
-      });
-    },
-  };
-  const webauthn = createWebAuthn({
-    rpId: 'admin.corp.test',
-    rpName: 'x',
-    origin: 'https://admin.corp.test',
-    allowedAaguids: [AAGUID],
-    lib: lib as never,
-  });
-
-  const call = async (
-    who: Who,
-    method: 'GET' | 'POST',
-    url: string,
-    opts: { json?: unknown; form?: Record<string, string>; csrf?: string } = {},
-  ) => {
-    const jar = jars.get(who) ?? new Map<string, string>();
-    jars.set(who, jar);
-    const res = await app.inject({
-      method,
-      url,
-      headers: {
-        cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
-        ...(opts.csrf ? { 'x-csrf-token': opts.csrf } : {}),
-        ...(opts.form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
-      },
-      ...(opts.json !== undefined ? { payload: opts.json as object } : {}),
-      ...(opts.form ? { payload: new URLSearchParams(opts.form).toString() } : {}),
-    });
-    const raw = res.headers['set-cookie'];
-    for (const c of Array.isArray(raw) ? raw : raw ? [raw] : []) {
-      const [pair = ''] = c.split(';');
-      const i = pair.indexOf('=');
-      if (pair.slice(i + 1) === '') jar.delete(pair.slice(0, i));
-      else jar.set(pair.slice(0, i), pair.slice(i + 1));
-    }
-    return res;
-  };
-  const csrfOf = async (who: Who) =>
-    /name="_csrf" value="([^"]+)"/.exec((await call(who, 'GET', '/')).body)?.[1] ?? '';
-  const signIn = async (who: Who) => {
-    jars.set(who, new Map());
-    const login = await call(who, 'GET', '/auth/login');
-    const state = new URL(String(login.headers['location'])).searchParams.get('state') ?? '';
-    await call(who, 'GET', `/auth/callback?code=${who}&state=${state}`);
-    const csrf =
-      /name="csrf" content="([^"]+)"/.exec((await call(who, 'GET', '/mfa')).body)?.[1] ?? '';
-    await call(who, 'POST', '/mfa/assert/options', { csrf });
-    const res = await call(who, 'POST', '/mfa/assert/verify', {
-      json: { response: { id: `cred-${who}` } },
-      csrf,
-    });
-    expect(res.statusCode).toBe(200);
-  };
-  /** The two-step key touch: options, then verify with the same action in the body. */
-  const stepUp = async (who: Who, prefix: string, body: object, verifyBody: object = body) => {
-    const csrf = await csrfOf(who);
-    const opts = await call(who, 'POST', `${prefix}/options`, { json: body, csrf });
-    if (opts.statusCode !== 200) return opts;
-    return call(who, 'POST', `${prefix}/verify`, {
-      json: { ...verifyBody, response: { id: `cred-${who}` } },
-      csrf,
-    });
-  };
-  const audit = async (action: string) =>
-    (
-      await db.pool.query<{ detail: string | null; staff_user_id: string }>(
-        'SELECT detail, staff_user_id FROM staff_audit_events WHERE action = $1 ORDER BY created_at, id',
-        [action],
-      )
-    ).rows;
+  type Rig = typeof rig;
+  const call: Rig['call'] = (...a) => rig.call(...a);
+  const csrfOf: Rig['csrfOf'] = (who) => rig.csrfOf(who);
+  const stepUp: Rig['stepUp'] = (...a) => rig.stepUp(...a);
+  const audit: Rig['audit'] = (action) => rig.audit(action);
   const confirmed = async () =>
     (
       await db.pool.query<{ confirmed_by: string; withdrawn_at: Date | null; id: string }>(
@@ -130,44 +37,15 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('terms console (T-953
   };
 
   beforeAll(async () => {
-    db = await createTestDatabase();
-    conn = connectSupport(new URL(`/${db.name}`, process.env['DATABASE_URL']).href, 4);
-    for (const [who, role] of [
-      ['alice', 'support'],
-      ['bob', 'admin'],
-      ['lawyer', 'support'],
-    ] as const) {
-      const row = await db.pool.query<{ id: string }>(
-        'INSERT INTO staff_users (auth_subject, email, role) VALUES ($1,$2,$3) RETURNING id',
-        [`sub-${who}`, `${who}@corp.test`, role],
-      );
-      ids[who] = row.rows[0]?.id ?? '';
-      await db.pool.query(
-        "INSERT INTO staff_security_keys (staff_user_id, credential_id, public_key, aaguid, transports) VALUES ($1,$2,'AQID',$3,ARRAY['usb'])",
-        [ids[who], `cred-${who}`, AAGUID],
-      );
-      identities.set(who, {
-        authSubject: `sub-${who}`,
-        email: `${who}@corp.test`,
-        emailVerified: true,
-        organizationId: 'org_staff',
-        authMethod: 'SSO',
-      });
-    }
-    app = await buildAdminApp({
-      db: conn.db,
-      sso,
-      ssoPolicy: { staffOrganizationId: 'org_staff', emailDomain: 'corp.test' },
-      webauthn,
-      providerSessions: { revokeAll: () => Promise.resolve(0) },
-      sessionSecret: randomBytes(32).toString('base64'),
+    rig = await createConsoleRig(await createTestDatabase(), {
+      alice: 'support',
+      bob: 'admin',
+      lawyer: 'support',
     });
-    for (const who of ['alice', 'bob', 'lawyer'] as const) await signIn(who);
+    ({ db, ids } = rig);
   });
   afterAll(async () => {
-    await app.close();
-    await conn.close();
-    await db.drop();
+    await rig.close();
   });
 
   it('T-953 AC 4: a changed terms page shows on /terms as an open task with the sentences that changed', async () => {
@@ -198,7 +76,7 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('terms console (T-953
     expect(
       (
         await call('alice', 'POST', '/terms/withdraw', {
-          form: { _csrf: csrf, id: ids['bob'] ?? '' },
+          form: { _csrf: csrf, id: ids.bob },
         })
       ).statusCode,
     ).toBe(403);
@@ -255,18 +133,13 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('terms console (T-953
 
   it('a request with no session, or no csrf token, is refused', async () => {
     const csrf = await csrfOf('lawyer');
-    const none = await app.inject({
-      method: 'POST',
-      url: '/terms/confirm/options',
-      payload: greenhouse,
-    });
+    const none = await call('nobody', 'POST', '/terms/confirm/options', { json: greenhouse });
     expect(none.statusCode).toBe(401);
     expect(
       (await call('lawyer', 'POST', '/terms/confirm/options', { json: greenhouse })).statusCode,
     ).toBe(401);
     expect(
-      (await call('lawyer', 'POST', '/terms/withdraw', { form: { id: ids['bob'] ?? '' } }))
-        .statusCode,
+      (await call('lawyer', 'POST', '/terms/withdraw', { form: { id: ids.bob } })).statusCode,
     ).toBe(400);
     expect(csrf).not.toBe('');
   });

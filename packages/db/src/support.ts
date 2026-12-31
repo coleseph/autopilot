@@ -9,6 +9,7 @@ import type { StaffRole, SupportScope } from '@autopilot/contracts';
 import { createDatabase, createPool, type Database } from './client.js';
 import type { PoolAuth } from './pool-auth.js';
 import { crawlSupportTx, type CrawlSupportTx } from './support-crawl.js';
+import { heldJobsStaffTx, type HeldJobsStaffTx } from './support-held-jobs.js';
 import { termsStaffTx, type TermsStaffTx } from './support-terms.js';
 
 /** Source columns each scope function reads (table.column). A test checks none is S3 or flagged N, E, K or H. */
@@ -281,7 +282,7 @@ export interface StaffListEntry {
 }
 
 /** Staff identity, key and audit functions (design section 5). The acting staff id is passed explicitly where a function checks it. */
-export interface StaffTx extends TermsStaffTx {
+export interface StaffTx extends TermsStaffTx, HeldJobsStaffTx {
   /** The active staff member for a verified SSO subject, or null. */
   lookup(authSubject: string): Promise<StaffIdentity | null>;
   keys(staffId: string): Promise<StaffKeyRecord[]>;
@@ -327,6 +328,7 @@ export interface StaffTx extends TermsStaffTx {
 function wrapStaff(tx: SupportDbTx): StaffTx {
   return {
     ...termsStaffTx(tx),
+    ...heldJobsStaffTx(tx),
     async lookup(authSubject) {
       const res = await tx.execute<{
         staff_id: string;
@@ -453,5 +455,6 @@ export function connectSupport(
 }
 
 export { poolAuthFromEnv } from './pool-auth.js';
+export type { HeldJobRow } from './support-held-jobs.js';
 export type { TermsConfirmInput, TermsConfirmationRow, TermsTaskRow } from './support-terms.js';
 export type { Database as SupportDatabase };

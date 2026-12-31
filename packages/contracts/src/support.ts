@@ -64,6 +64,9 @@ export const STAFF_AUDIT_ACTIONS = [
   'terms.withdraw',
   'terms.grant',
   'terms.close',
+  // T-968: a held employer job is let through the checks, or goes back to the employer.
+  'employer_job.clear',
+  'employer_job.send_back',
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
