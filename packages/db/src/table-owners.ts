@@ -248,6 +248,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
   },
+  employer_answers: {
+    side: 'candidate',
+    why: 'Apply engine: the person’s own current employer and whether to apply there (T-998)',
+  },
   candidate_visibility: {
     side: 'candidate',
     why: 'Visibility: the candidate’s own opt-in row (T-975)',

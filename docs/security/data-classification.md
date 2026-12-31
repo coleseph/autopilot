@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-153 tables, 1661 columns: 5 S3, 92 S2, 872 S1, 692 S0.
+152 tables, 1649 columns: 5 S3, 94 S2, 879 S1, 671 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -164,6 +164,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`employer_answers`](#employer_answers) | Apply engine | user | yes | S2 | T-998 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`guest_starts`](#guest_starts) | Start chat | system | yes | S2 | T-863 | 24 hours after the last action |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
 | [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
@@ -172,8 +173,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
-| [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
-| [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
 
 ## 3. Columns by table
 
@@ -766,7 +765,9 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `confirmed_via` | S0 |  | import, domain_link or staff; null means not confirmed (T-894) |
 | `confirm_checked_at` | S0 |  | the weekly domain check |
 | `confirm_blocked_at` | S0 |  | set by a staff withdrawal; import and domain_link may not confirm while set |
-| `source_key` | S0 |  | the one key of the source, derived from ats, slug and url by a trigger (T-971) |
+| `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
+| `gone_first_at` | S0 |  | when the first of those reads happened |
+| `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -844,6 +845,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `first_seen_at` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
+| `closed_reason` | S0 |  | board_gone when the board was retired; null when its listing closed it (T-829) |
 | `missing_count` | S0 |  | consecutive complete listings without the job |
 | `first_missing_at` | S0 |  |  |
 | `content_hash` | S0 |  |  |
@@ -2919,6 +2921,26 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
 
+### Apply engine
+
+#### employer_answers
+
+Owner **user** · RLS **yes** · item T-998 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-998: no row means not asked yet, and an unanswered question is never read as no. A list: two jobs are two rows. Leaves with the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | employer \| none: a named employer, or the one stored state for no employer now |
+| `answer` | S1 |  | never \| usual \| left for an employer row; null for none |
+| `employer_name` | S2 | FN | as the person typed or confirmed it; never in a log, event or model call |
+| `name_key` | S2 | N | the name folded for matching (normalizeCompanyName); never in a log, event or model call |
+| `company_id` | S1 |  | the company once known; null for an employer with no company record yet |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
 ### Start chat
 
 #### guest_starts
@@ -3070,46 +3092,4 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `states` | S0 |  |  |
 | `first_listed_at` | S0 |  |  |
 | `hidden` | S0 |  |  |
-
-#### source_candidates
-
-Owner **global** · RLS **no** · item T-971 · retention: kept
-
-Holds no user id and nothing a person typed. The registry's history, so it is kept.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S0 |  | uuid v7 |
-| `source_key` | S0 |  | the one key of the source: ats:<system>:<slug> or site:<host> |
-| `url` | S0 |  | the address the key is stored with, built from the key |
-| `finder` | S0 |  | common_crawl, homepage, posting_link, user, employer or directory |
-| `found_at` | S0 |  |  |
-| `evidence_url` | S0 | U | where it was first seen; for a person's submission only the address built from the key, never what they typed |
-| `company_hint` | S0 | U | a name or domain from the place where it was found |
-| `found_by_user` | S0 |  | true when it came from a person's submission; the person is not stored |
-| `status` | S0 |  | proposed, accepted, rejected or duplicate |
-| `reason` | S0 |  | why it was rejected, or same_jobs_as:<board id> for a duplicate |
-| `attempts` | S0 |  |  |
-| `next_check_at` | S0 |  |  |
-| `decided_at` | S0 |  |  |
-| `board_id` | S0 |  | the board it became when accepted |
-| `seen_count` | S0 |  |  |
-| `last_seen_at` | S0 |  |  |
-
-#### source_finder_runs
-
-Owner **global** · RLS **no** · item T-971 · retention: 90 days
-
-One row per finder run. Holds no user data.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S0 |  | uuid v7 |
-| `finder` | S0 |  | common_crawl, homepage or posting_link |
-| `cursor` | S0 |  | where the run stopped, so the next one resumes there |
-| `requests` | S0 |  |  |
-| `bytes` | S0 |  |  |
-| `started_at` | S0 |  |  |
-| `stopped_at` | S0 |  |  |
-| `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 

@@ -13,6 +13,7 @@ import {
   LeaseLost,
   type BoardLease,
 } from './discovery.js';
+import { CLEAN_READ_SET, GONE_READ_SET, settleRetirement } from './board-retire.js';
 import { boardsOnCompany, setBoardConfirmation } from './board-confirmation.js';
 
 export interface BoardUpsert {
@@ -31,9 +32,11 @@ export type ProbeOutcome =
   | { readonly kind: 'gone' }
   | { readonly kind: 'error' };
 
-/** A board that 404s this many probes in a row is retired; transient errors need far more. */
-export const RETIRE_AFTER_GONE = 3;
-export const RETIRE_AFTER_ERRORS = 20;
+/** T-829: a retired board is probed once a month, in case it came back. */
+const RETIRED_PROBE_DAYS = 30;
+
+/** T-829: the retirement rules live in board-retire.ts; these names stay for older callers. */
+export { GONE_READS as RETIRE_AFTER_GONE, RETIRE_AFTER_ERRORS } from './board-retire.js';
 
 const SAME_DOMAIN = (domain: string | undefined): string | null =>
   domain === undefined || domain === '' ? null : domain.toLowerCase();
@@ -235,23 +238,21 @@ export async function recordHealthProbe(
   const free = lease === undefined ? sql`` : sql`, leased_by = NULL, lease_until = NULL`;
   const r = await tx.execute(sql`UPDATE company_boards SET ${set}${free} WHERE ${where}`);
   if (lease !== undefined && (r.rowCount ?? 0) === 0) throw new LeaseLost(lease);
+  if (outcome.kind === 'gone') await settleRetirement(tx, boardId, 'gone');
+  else if (outcome.kind === 'error') await settleRetirement(tx, boardId, 'errors');
 }
 
 function healthSet(outcome: ProbeOutcome) {
   switch (outcome.kind) {
     case 'ok':
       return sql`health = 'ok', failure_count = 0, last_checked_at = now(),
-        etag = coalesce(${outcome.etag ?? null}, etag), retired_at = NULL`;
+        etag = coalesce(${outcome.etag ?? null}, etag), ${CLEAN_READ_SET}`;
     case 'not_modified':
-      return sql`health = 'ok', failure_count = 0, last_checked_at = now(), retired_at = NULL`;
+      return sql`health = 'ok', failure_count = 0, last_checked_at = now(), ${CLEAN_READ_SET}`;
     case 'gone':
-      return sql`health = 'gone', failure_count = failure_count + 1, last_checked_at = now(),
-        retired_at = CASE WHEN failure_count + 1 >= ${RETIRE_AFTER_GONE}
-                          THEN coalesce(retired_at, now()) ELSE retired_at END`;
+      return sql`${GONE_READ_SET}, last_checked_at = now()`;
     case 'error':
-      return sql`health = 'degraded', failure_count = failure_count + 1, last_checked_at = now(),
-        retired_at = CASE WHEN failure_count + 1 >= ${RETIRE_AFTER_ERRORS}
-                          THEN coalesce(retired_at, now()) ELSE retired_at END`;
+      return sql`health = 'degraded', failure_count = failure_count + 1, last_checked_at = now()`;
   }
 }
 
@@ -292,7 +293,9 @@ export async function claimBoardsForHealthProbe(
     UPDATE company_boards SET last_checked_at = now()${set}
     WHERE id IN (
       SELECT id FROM company_boards
-      WHERE retired_at IS NULL AND due_at IS NULL
+      WHERE due_at IS NULL
+        AND (retired_at IS NULL
+             OR (retired_reason = 'gone' AND last_checked_at <= now() - make_interval(days => ${RETIRED_PROBE_DAYS})))
         AND discovered_via IS DISTINCT FROM 'feed'
         AND (lease_until IS NULL OR lease_until <= now())
         AND (paused_until IS NULL OR paused_until <= now())
