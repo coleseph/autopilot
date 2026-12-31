@@ -87,6 +87,17 @@ Greenhouse `compared` is at least 30, and every label (named or withheld), every
 `unknownKinds` and every unread form has a fix or an issue that says why it stays a needs-you
 question. Commit the report with the change that closes it.
 
+## The in-app route: jobs employers write in the app (T-969)
+
+The row `('autopilot', 'in_app')` in `send_routes` starts at `nobody`. It needs no census, because the form is our own. An operator opens it in this order, each step through the functions of `packages/db/src/send-routes.ts` on the operations login. There is no console page for them yet.
+
+1. **Staging first.** Mark a staff organisation as a test one (`app_set_org_test`), list a job in it, and run the in-app fixture tests against staging. Outside production only a test organisation can receive anything.
+2. **Owner, in production.** Mark the staff organisation there as a test one, set the pilot owner (`app_set_send_pilot_owner`), and open the route to `owner`. A test organisation receives only from the pilot owner.
+3. **Twenty sends.** The owner approves twenty applications to jobs of the test organisation and the worker sends them. After each one, a member of that organisation opens the application in the employer app within 72 hours and compares it with the candidate's receipt. Then record it with `app_record_in_app_pilot_run`. The database accepts it as good only when the worker sent it, the stored copy is the one on the receipt and the employer opened it. If anything looked wrong, record `wrong_submit` or `unclear` instead: the count starts again.
+4. **Review and open.** Record the review of the deployed commit (`app_record_pilot_review`) after the twentieth send, and set the route to `everyone`. The database refuses if any of this is missing.
+
+Closing the route (`app_close_send_route`) also moves the sends that were waiting to one click, and sends made before the close no longer count.
+
 ## Tests
 
 Fixtures only: `tools/form-census/census.test.ts` (classification, sampling, politeness, the read-only

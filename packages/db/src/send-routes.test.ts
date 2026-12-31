@@ -22,10 +22,11 @@ const migration = (name: string) =>
 const IN_APP_MIGRATION = migration('_t969_in_app_copies.sql');
 /** T-969 part 3a: one more route, at nobody, and the close also moves its queued sends. */
 const IN_APP_ROUTE_MIGRATION = migration('_t969_in_app_route.sql');
+const IN_APP_PILOT_MIGRATION = migration('_t969_in_app_pilot.sql');
 
 /** The writers, by their SQL and TypeScript names. */
 const WRITERS =
-  /\b(app_set_send_route|app_close_send_route|app_set_send_pilot_owner|app_record_pilot_(census|run|review)|app_set_deployed_commit|app_set_deploy_env|app_record_route_health|setSendRoute|recordRouteHealth|closeSendRoute|setSendPilotOwner|recordPilot(Census|Run|Review)|setDeployedCommit|setDeployEnv)\b|\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(send_routes|send_pilot_owner|send_pilot_census|send_pilot_runs|send_pilot_reviews|deploy_state|deploy_environment|send_route_health)\b/i;
+  /\b(app_set_send_route|app_close_send_route|app_set_send_pilot_owner|app_record_pilot_(census|run|review)|app_record_in_app_pilot_run|app_set_deployed_commit|app_set_deploy_env|app_record_route_health|setSendRoute|recordRouteHealth|closeSendRoute|setSendPilotOwner|recordPilot(Census|Run|Review)|recordInAppPilotRun|setDeployedCommit|setDeployEnv)\b|\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(send_routes|send_pilot_owner|send_pilot_census|send_pilot_runs|send_pilot_reviews|deploy_state|deploy_environment|send_route_health)\b/i;
 
 /** Files that may name a writer: the definitions, the wrappers, the migrate step, their tests. */
 const ALLOWED = new Set([
@@ -51,6 +52,9 @@ const ALLOWED = new Set([
   // T-969: defines and tests the environment record; it writes no pilot row.
   IN_APP_MIGRATION,
   IN_APP_ROUTE_MIGRATION,
+  // T-969 part 3e: the recorder of in-app pilot sends, and its test.
+  IN_APP_PILOT_MIGRATION,
+  'packages/db/src/in-app-pilot.int.test.ts',
   'apps/workers/src/in-app/__tests__/in-app-rig.ts',
   'apps/workers/src/in-app/delivery.int.test.ts',
   'packages/db/src/__tests__/in-app-world.ts',
@@ -118,15 +122,15 @@ describe('T-959: only a staff session writes the pilot (review condition 2)', ()
     expect(top).not.toMatch(/SELECT\s+app_(set_send|close_send|record_pilot|set_deployed)/i);
   });
 
-  it('the health migrations write nothing outside their function bodies', () => {
-    for (const file of [HEALTH_MIGRATION, HOLD_MIGRATION]) {
+  it('the health and in-app pilot migrations write nothing outside their function bodies', () => {
+    for (const file of [HEALTH_MIGRATION, HOLD_MIGRATION, IN_APP_PILOT_MIGRATION]) {
       const top = outsideBodies(readFileSync(join(ROOT, file), 'utf8'));
       expect(
         top.match(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?\w+"?[^;]*;/gi) ?? [],
         file,
       ).toEqual([]);
       expect(top, file).not.toMatch(
-        /SELECT\s+app_(set_send|close_send|record_pilot|record_route|set_deployed)/i,
+        /SELECT\s+app_(set_send|close_send|record_pilot|record_in_app|record_route|set_deployed)/i,
       );
     }
   });
@@ -136,6 +140,7 @@ describe('T-959: only a staff session writes the pilot (review condition 2)', ()
       "SELECT app_set_send_route('greenhouse', 'runner', 'everyone', true, gen_random_uuid(), 't');",
       "INSERT INTO send_pilot_runs (verdict) VALUES ('ok');",
       'await setSendPilotOwner(tx, { userId, actor, traceId });',
+      'await recordInAppPilotRun(tx, { applicationId, verdict: null, actor, traceId });',
       'UPDATE "send_routes" SET audience = \'everyone\';',
       "INSERT INTO send_route_health (decision) VALUES ('no_change');",
     ])

@@ -177,6 +177,26 @@ export async function recordPilotRun(
   return v;
 }
 
+/**
+ * Records a watched in-app send of the pilot owner (T-969). With no verdict the definer computes `ok`:
+ * sent by the worker to a test organisation, whose member opened the copy within 72 hours.
+ */
+export async function recordInAppPilotRun(
+  tx: Tx,
+  change: OpsChange & {
+    readonly applicationId: string;
+    readonly verdict: Exclude<PilotBadVerdict, 'check_mishandled'> | null;
+  },
+): Promise<PilotVerdict> {
+  const staff = staffId(change.actor);
+  const res = await tx.execute<{ v: PilotVerdict }>(
+    sql`SELECT app_record_in_app_pilot_run(${change.applicationId}::uuid, ${change.verdict}, ${staff}::uuid, ${change.traceId}) AS v`,
+  );
+  const v = res.rows[0]?.v;
+  if (v === undefined) throw new Error('no verdict recorded');
+  return v;
+}
+
 export async function recordPilotReview(
   tx: Tx,
   change: OpsChange & {

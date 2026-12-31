@@ -57,7 +57,11 @@ export const sendPilotCensus = pgTable('send_pilot_census', {
     .notNull(), // S0
 });
 
-/** send_pilot_runs (system, T-959). Retention: kept. */
+/**
+ * send_pilot_runs (system, T-959). Retention: kept. For the in-app route (T-969) `attemptId` is the
+ * application, `confirmedOnPage` says the stored copy is the one on the receipt, and
+ * `confirmedByEmail` that the employer opened it within 72 hours.
+ */
 export const sendPilotRuns = pgTable('send_pilot_runs', {
   id: pk(), // S0
   ats: text('ats').notNull(), // S0

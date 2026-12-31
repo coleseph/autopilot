@@ -144,7 +144,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-959 send routes and the pilot rec
       }
     });
 
-    it('opens to the owner, never to everyone: no in-app run can be on record yet', async () => {
+    it('opens to the owner, and not to everyone while no in-app run is on record', async () => {
       await setOwner(cole);
       await open('autopilot', 'owner', false, 'in_app');
       expect((await allows(cole, 'autopilot', 'in_app')).allowed).toBe(true);
