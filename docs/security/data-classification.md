@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1654 columns: 5 S3, 94 S2, 880 S1, 675 S0.
+152 tables, 1655 columns: 5 S3, 94 S2, 880 S1, 676 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -766,6 +766,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `confirm_checked_at` | S0 |  | the weekly domain check |
 | `confirm_blocked_at` | S0 |  | set by a staff withdrawal; import and domain_link may not confirm while set |
 | `confirm_pending_at` | S0 |  | a staff decision whose jobs the worker has not moved yet |
+| `confirm_company_id` | S0 |  | the company a staff confirm names, until the worker applies it |
 | `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
 | `gone_first_at` | S0 |  | when the first of those reads happened |
 | `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
