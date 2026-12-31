@@ -8,8 +8,8 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
-export type EmployerJobStatus = 'draft' | 'checking' | 'listed' | 'held' | 'closed';
-export type EmployerJobWorkplace = 'onsite' | 'hybrid' | 'remote';
+type EmployerJobStatus = 'draft' | 'checking' | 'listed' | 'held' | 'closed';
+type EmployerJobWorkplace = 'onsite' | 'hybrid' | 'remote';
 export type EmployerPayPeriod = 'hour' | 'month' | 'year';
 
 export interface EmployerJobSummaryRow {
