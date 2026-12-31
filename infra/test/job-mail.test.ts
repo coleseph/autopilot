@@ -323,7 +323,7 @@ describe('T-1014 AC 8: what pages', () => {
     );
 
   it('a change to where the mail goes, whoever makes it', () => {
-    const changes = trailFilters().filter((p) => !p.includes('kms.amazonaws.com'));
+    const changes = trailFilters().filter((p) => !p.includes('Decrypt'));
     for (const [event, ours] of [
       ['SetActiveReceiptRuleSet', 'ses.amazonaws.com'],
       ['UpdateReceiptRule', 'ses.amazonaws.com'],
@@ -341,7 +341,7 @@ describe('T-1014 AC 8: what pages', () => {
   });
 
   it('any role but the two mail services that uses the key, and no AWS service that must', () => {
-    const pattern = trailFilters().find((p) => p.includes('kms.amazonaws.com')) ?? '';
+    const pattern = trailFilters().find((p) => p.includes('Decrypt')) ?? '';
     expect(pattern).toContain('autopilot-prod-mail-workers-task');
     expect(pattern).toContain('autopilot-prod-mail-forwarder-task');
     expect(pattern).toContain('AWSService');
