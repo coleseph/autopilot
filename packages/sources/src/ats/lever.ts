@@ -9,6 +9,8 @@
  * are not covered until the registry records the region (T-304).
  */
 import { z } from 'zod';
+import { LIST_MAX_BYTES } from '../core/fetcher.js';
+import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
   DiscoveryClient,
@@ -87,21 +89,24 @@ export const leverConnector: SourceConnector = {
   },
 
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
-    const res = await getJson(
-      client,
-      `https://api.lever.co/v0/postings/${assertSlug(board.slug)}?mode=json`,
-      'lever list',
-      board,
-      signal,
-    );
-    if (res.notModified) return { notModified: true, postings: [] };
-    const { read, rejected } = readEntries(Body.parse(res.json), Posting, 'id');
-    return {
-      notModified: false,
-      ...rejectedPart(rejected),
-      postings: read.map((p) => ({ externalId: p.id, url: p.hostedUrl, payload: p })),
-      ...validators(res),
-    };
+    return readLargeList(client, signal, async (onLarge) => {
+      const res = await getJson(
+        client,
+        `https://api.lever.co/v0/postings/${assertSlug(board.slug)}?mode=json`,
+        'lever list',
+        board,
+        signal,
+        { maxBytes: LIST_MAX_BYTES, onLarge },
+      );
+      if (res.notModified) return { notModified: true, postings: [] };
+      const { read, rejected } = readEntries(Body.parse(res.json), Posting, 'id');
+      return {
+        notModified: false,
+        ...rejectedPart(rejected),
+        postings: read.map((p) => ({ externalId: p.id, url: p.hostedUrl, payload: p })),
+        ...validators(res),
+      };
+    });
   },
 
   normalize(posting): NormalizedJob {

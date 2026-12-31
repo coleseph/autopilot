@@ -104,6 +104,34 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 story bank', () => {
     expect(storyKeyOf('i', ['a'])).not.toBe(storyKeyOf('j', ['a']));
   });
 
+  it('T-844: keeps a story about an imported project, and only with that project’s own facts', async () => {
+    const one = async (text: string, args: unknown[]) =>
+      (await tdb.pool.query<{ id: string }>(text, args)).rows[0]?.id ?? '';
+    const loose = await one(
+      "INSERT INTO experience_facts (user_id, text, user_verified_at) VALUES ($1, 'Built a bus tracker', now()) RETURNING id",
+      [a],
+    );
+    const make = (user: string, facts: string[]) =>
+      one(
+        "INSERT INTO projects (user_id, name, fact_ids) VALUES ($1, 'Bus', $2::uuid[]) RETURNING id",
+        [user, facts],
+      );
+    const mine = await make(a, [loose, fact1]);
+    const theirs = await make(b, [loose]);
+    const write = (item: string, facts: string[]) =>
+      withUserTx(db, a, (tx) => upsertStories(tx, a, [story({ itemId: item, factIds: facts })]));
+    const [id] = await write(mine, [loose]);
+    const kept = (await withUserTx(db, a, (tx) => listStories(tx, a))).find((s) => s.id === id);
+    expect(kept).toMatchObject({ itemId: null, factIds: [loose] });
+    // The same story again is the same row.
+    expect(await write(mine, [loose])).toEqual([id]);
+    await expect(write(theirs, [loose])).rejects.toThrow(/refused/);
+    // A job's fact belongs to the job, even when the project lists it.
+    await expect(write(mine, [fact1])).rejects.toThrow(/refused/);
+    await expect(write(itemId, [loose])).rejects.toThrow(/refused/);
+    await tdb.pool.query('DELETE FROM story_bank WHERE id = $1', [id]);
+  });
+
   it('refuses a story that cites no fact, in code and in the database', async () => {
     await expect(
       withUserTx(db, a, (tx) => upsertStories(tx, a, [story({ factIds: [] })])),
