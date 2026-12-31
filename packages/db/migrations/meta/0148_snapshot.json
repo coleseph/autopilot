@@ -1,5 +1,5 @@
 {
-  "id": "052217ad-c4e8-4571-8c59-246a481be597",
+  "id": "1860e861-24c3-43f1-a22b-e998f2c4868b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -16026,6 +16026,19 @@
           "notNull": true,
           "default": false
         },
+        "share": {
+          "name": "share",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'people'"
+        },
+        "pot": {
+          "name": "pot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -16124,6 +16137,14 @@
         "llm_reservations_state_ck": {
           "name": "llm_reservations_state_ck",
           "value": "\"llm_reservations\".\"state\" IN ('open', 'settled', 'released')"
+        },
+        "llm_reservations_share_ck": {
+          "name": "llm_reservations_share_ck",
+          "value": "\"llm_reservations\".\"share\" IN ('people', 'background')"
+        },
+        "llm_reservations_pot_ck": {
+          "name": "llm_reservations_pot_ck",
+          "value": "\"llm_reservations\".\"pot\" IS NULL OR \"llm_reservations\".\"pot\" IN ('people', 'background')"
         },
         "llm_reservations_micros_ck": {
           "name": "llm_reservations_micros_ck",
@@ -16247,6 +16268,13 @@
           "notNull": true,
           "default": 0
         },
+        "background_micros": {
+          "name": "background_micros",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -16349,6 +16377,10 @@
         "llm_spend_days_spent_ck": {
           "name": "llm_spend_days_spent_ck",
           "value": "\"llm_spend_days\".\"spent_micros\" >= 0"
+        },
+        "llm_spend_days_background_ck": {
+          "name": "llm_spend_days_background_ck",
+          "value": "\"llm_spend_days\".\"background_micros\" >= 0"
         }
       },
       "isRLSEnabled": false
