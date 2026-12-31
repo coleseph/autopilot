@@ -38,6 +38,7 @@ export type ReviewOutcome =
         | 'no_cover_letter'
         | 'state'
         | 'client_key_reused'
+        | 'employer_confirm_needed'
         | 'unavailable';
     }
   | { readonly ok: false; readonly kind: 'needs_you_open'; readonly items: readonly string[] }
@@ -84,7 +85,8 @@ export function outcomeOf(err: unknown): ReviewOutcome {
     first === 'draft_changed' ||
     first === 'cover_template_pending' ||
     first === 'no_cover_letter' ||
-    first === 'client_key_reused'
+    first === 'client_key_reused' ||
+    first === 'employer_confirm_needed'
   )
     return { ok: false, kind: first };
   return { ok: false, kind: 'state' };
@@ -176,6 +178,8 @@ export function approveReview(
   clientKey: string,
   /** T-745: the one press also approves the first letter of the profile as its template. */
   withCoverTemplate = false,
+  /** T-998 AC 9: the person saw the warning that this job is at their excluded employer. */
+  confirmEmployer = false,
 ): Promise<Outcome<ReviewOutcome>> {
   return decide(call, (opts) =>
     callRoute(
@@ -186,6 +190,7 @@ export function approveReview(
           clientKey,
           draftVersion,
           ...(withCoverTemplate ? { approveCoverTemplate: true } : {}),
+          ...(confirmEmployer ? { confirmEmployer: true } : {}),
         },
       },
       opts,

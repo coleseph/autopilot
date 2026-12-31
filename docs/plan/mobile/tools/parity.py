@@ -108,7 +108,8 @@ row("AI consent", ["settings/privacy"], [], "aiConsent.get aiConsent.put aiConse
     "The phone's Privacy and AI screen: the answer, the disclosure, Allow AI or Not now, and Turn AI off. Its first-run step is T-925")
 row("Saved searches", [], [], "savedSearches.list savedSearches.create savedSearches.patch savedSearches.delete", "T-917",
     "Save a search with its filters, name it, hear about new matches in the app, by email or by push, at once, daily or weekly. Web first; the phone follows with the routes")
-row("Current employer", [], [], "currentEmployer.get currentEmployer.patch currentEmployer.put", "T-931",
+row("Current employer", ["settings/employer"],
+    a("settings/employer", "requestEmployerCodeAction saveEmployerAction"), "currentEmployer.get currentEmployer.patch currentEmployer.put", "T-931",
     "Asked once before the first automatic send: never apply there, as usual, I have left, or no employer now. Loosening an exclusion needs step-up (the put)")
 row("Phone pairing and step-up pages", ["m/callback", "m/pair", "m/step-up"],
     a("m", "openHandoffAction approvePairAction declineAction passkeyStepUpAction codeStepUpAction completeStepUpAction codeVerifyStepUpAction"),
