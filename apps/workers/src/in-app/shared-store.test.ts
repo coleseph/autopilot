@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { createS3SharedWriter, sharedWriter } from './shared-store.js';
+import { sharedWriter } from '@autopilot/sending';
+import { createS3SharedWriter } from './shared-store.js';
 
 const key = (): string => `shared/${randomUUID()}/${randomUUID()}/${randomUUID()}`;
 

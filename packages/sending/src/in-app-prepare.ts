@@ -20,6 +20,7 @@ import {
   loadAutoApplication,
   loadRefRows,
   loadResumeRenderInputs,
+  type AutoApplication,
   type InAppRecipientRow,
   type ResumeRenderInputs,
   type Tx,
@@ -42,6 +43,8 @@ export interface InAppHead {
   readonly name: string;
   readonly applyUrl: string;
   readonly accountEmail: string | null;
+  /** Another copy of this role was already sent. */
+  readonly roleSent: boolean;
 }
 
 type HeadResult =
@@ -52,15 +55,19 @@ type HeadResult =
 
 const hold = (code: HoldCode): HeadResult => ({ kind: 'hold', code });
 
+/** An application the worker may send now. */
+const automatic = (app: AutoApplication): boolean =>
+  app.state === 'auto_ready' && app.lane === 'auto' && !app.waiting;
+
 /** Everything about one application that decides what would be sent, read in the caller's transaction. */
 export async function loadInAppHead(
   tx: Tx,
   userId: string,
   applicationId: string,
+  ready: (app: AutoApplication) => boolean = automatic,
 ): Promise<HeadResult> {
   const app = await loadAutoApplication(tx, userId, applicationId);
-  if (app?.state !== 'auto_ready' || app.lane !== 'auto' || app.waiting)
-    return { kind: 'not_ready', state: app?.state ?? null };
+  if (app === null || !ready(app)) return { kind: 'not_ready', state: app?.state ?? null };
   const recipient = await inAppRecipient(tx, applicationId);
   if (recipient?.formVersionId == null) return hold('not_in_app');
   // Condition 7: the answers belong to exactly the form that is live now, by its content.
@@ -87,6 +94,7 @@ export async function loadInAppHead(
       inputs,
       name: inputs.name,
       applyUrl: app.url ?? '',
+      roleSent: app.roleSent,
       accountEmail: typeof account?.value === 'string' ? account.value : null,
     },
   };

@@ -9,7 +9,7 @@ import { CredentialCipher, SharedCopyKeyService, UserKeyring } from '@autopilot/
 import { createWrappedKeyStore } from '@autopilot/db';
 import { createGoogleOAuth } from '@autopilot/inbox';
 import { errorClassOf } from '@autopilot/observability';
-import type { SharedObjectWriter } from '@autopilot/sending';
+import { sharedWriter, type SharedObjectWriter } from '@autopilot/sending';
 import { CloudWatchLogsClient } from '@aws-sdk/client-cloudwatch-logs';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { OrganizationsClient } from '@aws-sdk/client-organizations';
@@ -19,7 +19,6 @@ import {
   createS3SharedFiles,
   createS3SharedWriter,
   registerInAppDelivery,
-  sharedWriter,
 } from '../in-app/index.js';
 import { createS3AudioStore } from '../practice/index.js';
 import {

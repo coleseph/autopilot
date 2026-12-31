@@ -176,6 +176,8 @@ export const ApplicationDetailView = ApplicationListItem.extend({
    * signal or posting text. The page shows a banner and the fill refuses with `posting_flagged`.
    */
   postingUnderReview: z.boolean(),
+  /** T-969: sent to an employer in the app, so `applications.receipt` has an answer. */
+  hasReceipt: z.boolean().optional(),
   /** Classifier label and date only: never a subject, sender or body (S2). */
   emails: z.array(
     z.object({ id: Id, category: z.string().nullable(), receivedAt: z.iso.datetime().nullable() }),

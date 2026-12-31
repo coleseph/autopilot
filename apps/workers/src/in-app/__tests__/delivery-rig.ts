@@ -5,7 +5,7 @@ import { createWrappedKeyStore, encryptField, saveApplicationAnswer } from '@aut
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import type { InAppSendDeps } from '@autopilot/sending';
 import type { InAppRig } from './in-app-rig.js';
-import { sharedWriter } from '../shared-store.js';
+import { sharedWriter } from '@autopilot/sending';
 
 const trace = testTraceOrigin();
 

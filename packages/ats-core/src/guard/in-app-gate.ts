@@ -11,7 +11,8 @@
  *   5. the lane re-check (T-956).
  *
  * Every dependency is required, so no gate can be built that skips one. A throw, or any answer that is
- * not exactly the expected value, refuses. Every decision is logged with its trace id. The database
+ * not exactly the expected value, refuses. A send the person presses has its own, shorter gate
+ * (`createInAppPersonGate`), which keeps rule 1. Every decision is logged with its trace id. The database
  * delivery definer repeats the deployment rule as a second, independent layer (part 2).
  */
 import { z } from 'zod';
@@ -68,15 +69,16 @@ const refuse = (reason: RefusalReason, detail: string): SubmitDecision => ({
 
 const message = (err: unknown) => (err instanceof Error ? err.message : 'unknown error');
 
-async function decide(
-  deps: InAppGateDeps,
+/** The deployment rule (D9), the same for an automatic send and a person's own. null when it holds. */
+async function recipientRefusal(
+  recipient: InAppRecipientCheck,
   isProd: boolean,
   envReasons: readonly string[],
   request: InAppSubmitRequest,
-): Promise<SubmitDecision> {
+): Promise<SubmitDecision | null> {
   let who: unknown;
   try {
-    who = await deps.recipient(request.orgId, request.applicationId);
+    who = await recipient(request.orgId, request.applicationId);
   } catch (err) {
     return refuse('recipient_unreadable', message(err));
   }
@@ -86,6 +88,17 @@ async function decide(
     return refuse('org_not_test_outside_prod', `not prod (${envReasons.join('; ')})`);
   if (isProd && r.isTest && r.senderIsOwner !== true)
     return refuse('test_org_needs_owner', 'a test organisation receives only from the owner');
+  return null;
+}
+
+async function decide(
+  deps: InAppGateDeps,
+  isProd: boolean,
+  envReasons: readonly string[],
+  request: InAppSubmitRequest,
+): Promise<SubmitDecision> {
+  const refused = await recipientRefusal(deps.recipient, isProd, envReasons, request);
+  if (refused !== null) return refused;
   try {
     // Only an exact `false` means not killed: `true` is on, anything else is unreadable.
     const killed: unknown = await deps.autoKilled();
@@ -128,21 +141,33 @@ async function decide(
   };
 }
 
-export function createInAppGate(deps: InAppGateDeps): InAppGate {
-  const deployment = Object.freeze({ ...(deps.deployment ?? currentDeployment()) });
-  const logger = deps.logger ?? consoleGuardLogger;
-  const frozen: InAppGateDeps = Object.freeze({ ...deps });
+interface GateBase {
+  readonly deployment?: InAppGateDeps['deployment'];
+  readonly logger?: InAppGateDeps['logger'];
+}
+
+type Decide = (
+  isProd: boolean,
+  envReasons: readonly string[],
+  request: InAppSubmitRequest,
+) => Promise<SubmitDecision>;
+
+/** Parses, decides and logs: the shell both gates share, so no decision goes unlogged. */
+function gateOf(base: GateBase, by: 'worker' | 'person', decideOn: Decide): InAppGate {
+  const deployment = Object.freeze({ ...(base.deployment ?? currentDeployment()) });
+  const logger = base.logger ?? consoleGuardLogger;
   return Object.freeze({
     async checkInApp(request: InAppSubmitRequest): Promise<SubmitDecision> {
       const parsed = InAppSubmitRequestSchema.safeParse(request);
       const decision = parsed.success
-        ? await decide(frozen, deployment.isProd, deployment.reasons, parsed.data)
+        ? await decideOn(deployment.isProd, deployment.reasons, parsed.data)
         : refuse('invalid_target', 'in-app request does not parse');
       const fields = {
         traceId: parsed.success ? parsed.data.traceId : null,
         applicationId: parsed.success ? parsed.data.applicationId : null,
         orgId: parsed.success ? parsed.data.orgId : null,
         target: 'in_app' as const,
+        by,
         env: deployment.env,
         ...decision,
       };
@@ -150,5 +175,42 @@ export function createInAppGate(deps: InAppGateDeps): InAppGate {
       else logger.warn('submit_gate.refused', fields);
       return decision;
     },
+  });
+}
+
+export function createInAppGate(deps: InAppGateDeps): InAppGate {
+  const frozen: InAppGateDeps = Object.freeze({ ...deps });
+  return gateOf(frozen, 'worker', (isProd, reasons, request) =>
+    decide(frozen, isProd, reasons, request),
+  );
+}
+
+export interface InAppPersonGateDeps extends GateBase {
+  readonly recipient: InAppRecipientCheck;
+  /**
+   * True only when the person approved this application with the press that asks for this send, and
+   * nothing it is built from changed since. Read in the send transaction.
+   */
+  readonly personApproved: (applicationId: string) => Promise<boolean>;
+}
+
+/**
+ * The gate for a send the person presses (T-969 D5). The deployment rule is the same one. Their own
+ * press takes the place of the standing approval and the lane; `auto.kill` and the T-959 switch stop
+ * automatic sending only, so neither is asked here.
+ */
+export function createInAppPersonGate(deps: InAppPersonGateDeps): InAppGate {
+  const frozen: InAppPersonGateDeps = Object.freeze({ ...deps });
+  return gateOf(frozen, 'person', async (isProd, reasons, request) => {
+    const refused = await recipientRefusal(frozen.recipient, isProd, reasons, request);
+    if (refused !== null) return refused;
+    try {
+      const approved: unknown = await frozen.personApproved(request.applicationId);
+      if (approved !== true)
+        return refuse('approval_not_covered', 'the person has not approved what would be sent');
+    } catch (err) {
+      return refuse('approval_unreadable', message(err));
+    }
+    return { allowed: true, mode: isProd ? 'live' : 'fixture', policyVersion: 'person' };
   });
 }

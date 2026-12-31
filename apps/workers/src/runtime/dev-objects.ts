@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { isOwnObjectKey } from '@autopilot/crypto';
 import { openDevObjectDir, type DevObjectDir } from '@autopilot/files';
 import type { SharedObjectWriter } from '@autopilot/sending';
-import { sharedWriter } from '../in-app/index.js';
+import { sharedWriter } from '@autopilot/sending';
 import { UPLOAD_KEY, type ScanStore } from '../files/scan-store.js';
 import type { ObjectEraser } from '../privacy/deletion.js';
 import { isExportObjectKey } from '../privacy/export-store.js';

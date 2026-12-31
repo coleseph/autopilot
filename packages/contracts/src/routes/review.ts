@@ -58,6 +58,20 @@ export const ApplicationReview = z.object({
     company: z.string(),
     requirements: z.array(z.string()),
   }),
+  /**
+   * Set for a job an employer wrote in the app (T-969): the screen offers Send in place of Approve.
+   * `certifications` are the statements of the form that certify the application, in full, for the
+   * screen to show beside Send. Absent from older servers.
+   */
+  inApp: z
+    .object({
+      formVersionId: Id,
+      /** The company is verified, and the job is listed and not past its closing day. */
+      takingApplications: z.boolean(),
+      certifications: z.array(z.string()),
+    })
+    .nullable()
+    .optional(),
   resume: ReviewResume,
   coverLetter: z
     .object({

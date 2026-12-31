@@ -12,67 +12,40 @@
  *   own rules last; its refusal rolls everything back and the application goes to review.
  * - No answer, name or file content is logged; the outcome holds codes and ids only.
  */
-import { createHash } from 'node:crypto';
 import {
   autoPreflight,
   createInAppGate,
   laneFormFacts,
-  type FileHandle,
   type FillPlan,
-  type InAppGateDeps,
 } from '@autopilot/ats-core';
 import { sendStageMove, type Placement, type SendCoverage } from '@autopilot/core';
-import type { SharedCopyKeyService, UserKey, UserKeyring } from '@autopilot/crypto';
 import {
   anySwitchOn,
-  applyTransition,
-  deliverInApp,
   DeliveryRefusedError,
   loadSubmitFacts,
   sendRouteAllows,
-  type DataAccess,
   type SubmitFacts,
   type Tx,
 } from '@autopilot/db';
 import { checkSendCover } from '@autopilot/intents';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
-import { copyFromPlan, type CopyResult } from './in-app-copy.js';
 import {
-  loadInAppHead,
-  prepareCopy,
-  type HoldCode,
-  type InAppHead,
-  type PreparedCopy,
-  type SharedObjectWriter,
-} from './in-app-prepare.js';
+  contentOf,
+  deliver,
+  resumeHandle,
+  SendInputsChangedError,
+  unchanged,
+  WORKER,
+  type InAppSendDeps,
+  type InAppSendInput,
+  type Sending,
+} from './in-app-deliver.js';
+import { loadInAppHead, prepareCopy, type HoldCode } from './in-app-prepare.js';
 import { planWithContext } from './plan.js';
 import { applySendMove, placeSend } from './send-check.js';
-import { snapshotSubmittedApplication } from './snapshot.js';
 
-const WORKER = 'worker:in_app_delivery';
 const AUDITOR = 'system:in_app_delivery';
 const TO_REVIEW = { kind: 'move', event: 'demote_lane', reason: 'lane_policy' } as const;
-/**
- * The validator every generated claim of the draft passed (T-402). Raised with its rules, so that a
- * receipt says which rules the sent text met.
- */
-const SEND_VALIDATOR_VERSION = 'provenance-1';
-
-export interface InAppSendDeps {
-  readonly data: Pick<DataAccess, 'withUserTx'>;
-  readonly keys: Pick<UserKeyring, 'get'>;
-  readonly copyKeys: Pick<SharedCopyKeyService, 'create'>;
-  readonly store: SharedObjectWriter;
-  readonly deployment?: InAppGateDeps['deployment'];
-  readonly logger?: InAppGateDeps['logger'];
-  readonly now?: () => Date;
-}
-
-interface InAppSendInput {
-  readonly userId: string;
-  readonly applicationId: string;
-}
-
 export type InAppSendOutcome =
   | { readonly kind: 'sent'; readonly copyId: string }
   /** Already sent, moved by the person, or waiting for its day. */
@@ -82,14 +55,6 @@ export type InAppSendOutcome =
       readonly move: 'demote_lane' | 'defer_send' | 'skip';
       readonly code: string;
     };
-
-/** What was prepared no longer matches the application: the caller tries again from the start. */
-class SendInputsChangedError extends Error {
-  constructor() {
-    super('the application changed while its files were prepared');
-    this.name = 'SendInputsChangedError';
-  }
-}
 
 type Move = Parameters<typeof applySendMove>[3];
 
@@ -124,33 +89,10 @@ export async function holdInAppSend(
   });
 }
 
-const digest = (json: string): string => createHash('sha256').update(json).digest('hex');
-
-/** The same draft, names and contacts that were rendered, and the same receiver and form. */
-function unchanged(before: InAppHead, now: InAppHead): boolean {
-  const key = (h: InAppHead) => JSON.stringify([h.orgId, h.formVersionId, h.name, h.inputs]);
-  return key(before) === key(now);
-}
-
-interface Sending {
-  readonly deps: InAppSendDeps;
-  readonly input: InAppSendInput;
-  readonly at: Date;
-  readonly head: InAppHead;
-  readonly copy: PreparedCopy;
-  readonly userKey: UserKey;
-}
-
 interface Checked {
   readonly placement: Placement;
   readonly allowed: { readonly ok: true } | { readonly ok: false; readonly code: string };
   readonly plan: FillPlan | null;
-}
-
-function resumeHandle(copy: PreparedCopy): FileHandle | null {
-  if (copy.resume === null) return null;
-  const { fileName, mimeType, sizeBytes } = copy.resume;
-  return { fileId: copy.copyId, name: fileName, mimeType, size: sizeBytes };
 }
 
 /** The lane policy and the gate, on what this transaction reads. */
@@ -218,52 +160,6 @@ async function refuse(tx: Tx, s: Sending, c: Checked, code: string): Promise<InA
   return moveAway(tx, s.input, move, code, reasons);
 }
 
-/** The writes of a send, all in the transaction that checked it. */
-async function deliver(
-  tx: Tx,
-  s: Sending,
-  content: Extract<CopyResult, { ok: true }>,
-  approvalId: string,
-): Promise<InAppSendOutcome> {
-  const { userId, applicationId } = s.input;
-  const trace = currentOrigin();
-  const step = { applicationId, actor: WORKER, trace } as const;
-  await applyTransition(tx, {
-    ...step,
-    event: 'start_submit',
-    reason: 'lane_policy',
-    approvalId,
-  });
-  const json = JSON.stringify(content.payload);
-  const copyId = await deliverInApp(tx, {
-    userId,
-    applicationId,
-    copyId: s.copy.copyId,
-    formVersionId: s.head.formVersionId,
-    candidateName: content.payload.candidate.displayName,
-    encPayload: s.copy.key.sealPayload(json),
-    payloadDigest: digest(json),
-    wrappedKey: s.copy.wrapped,
-    fileKeys: content.payload.resume === null ? [] : s.copy.fileKeys,
-    sharedFields: content.sharedFields,
-    draftVersion: s.head.inputs.draftVersion,
-    validatorVersion: SEND_VALIDATOR_VERSION,
-    actor: 'worker',
-    traceId: trace.traceId,
-  });
-  const { formSchemaId } = s.head;
-  await snapshotSubmittedApplication(
-    tx,
-    userId,
-    applicationId,
-    formSchemaId,
-    s.userKey,
-    content.sent,
-  );
-  await applyTransition(tx, { ...step, event: 'submit_succeeded' });
-  return { kind: 'sent', copyId };
-}
-
 async function sendInTx(tx: Tx, s: Sending): Promise<InAppSendOutcome> {
   const { userId, applicationId } = s.input;
   // Lock order: the approval row first, then the application row.
@@ -279,16 +175,10 @@ async function sendInTx(tx: Tx, s: Sending): Promise<InAppSendOutcome> {
   if (!c.allowed.ok) return refuse(tx, sending, c, c.allowed.code);
   // The gate allows nothing without cover and a plan; this keeps it true whatever the rules become.
   if (c.plan === null || !cover.covered) return refuse(tx, sending, c, 'approval_not_covered');
-  const { inputs, name, accountEmail } = now.head;
-  const content = copyFromPlan({
-    schema: now.head.schema,
-    formVersionId: now.head.formVersionId,
-    plan: c.plan,
-    sender: { name, email: inputs.email ?? accountEmail, phone: inputs.phone },
-    resume: s.copy.resume,
-  });
+  const content = contentOf(sending, c.plan);
   if (!content.ok) return refuse(tx, sending, c, content.reason);
-  return deliver(tx, sending, content, cover.approvalId);
+  const by = { kind: 'worker', approvalId: cover.approvalId } as const;
+  return { kind: 'sent', copyId: await deliver(tx, sending, content, by) };
 }
 
 /**
