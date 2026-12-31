@@ -34,6 +34,15 @@ Options 1 and 3 together, and Gmail later. cole: "We're gonna have to build both
 
 **Proposed, not decided:** one exception to the rule that we never handle an emailed code. Gmail sends its confirmation of a forwarding address to that address, so to us. During a set-up the person started, we would show it to them once and delete it, and they confirm it themselves. This changes a hard rule, so it was put to cole on a card on 2026-12-31. It is not built before cole's yes.
 
+**Settled by the design** (`docs/design/T-1013.md`), once Security and the Architect have agreed to it:
+
+- The application address and the forwarding address are two different ones, because employers see the first.
+- The resume always shows the person's plain address.
+- Raw mail goes as soon as it is sorted or forwarded, after 7 days at most.
+- Someone who leaves chooses between 12 more months of forwarding and a stop. The first waits for question 40 of the lawyer list.
+
+**Proposed, not decided:** a readable copy of mail to our address for 7 days, encrypted and seen by the person only. D-16 says that no bodies are stored, so this needs cole's yes.
+
 ## Consequences
 
 - We become the way an interview invitation reaches a person. A mistake or an outage of ours can cost one, so the app shows every message we received, and waiting mail raises an alarm.
