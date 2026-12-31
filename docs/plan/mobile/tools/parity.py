@@ -65,7 +65,7 @@ row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "mod
 row("Connect Gmail", [], a("inbox", "connectAction") + a("inbox/callback", "GET"),
     "inbox.gmail_connect_start inbox.gmail_connect_complete", "T-926", "Google consent in the system browser")
 row("Interview queue", ["interviews"], a("interviews", "interviewAction"),
-    "interviews.list interviews.schedule interviews.thankYou interviews.dismiss", "T-927")
+    "interviews.list interviews.schedule interviews.link interviews.thankYou interviews.dismiss", "T-927")
 row("Prep pack and stories", ["interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
     "interviews.prepPack interviews.prepPackRegenerate stories.edit stories.hide", "T-927")
 row("Practice sessions", ["interviews/practice", "interviews/practice/[sessionId]"],
