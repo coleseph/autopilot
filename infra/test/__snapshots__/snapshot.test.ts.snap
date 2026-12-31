@@ -1927,7 +1927,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "Budget": {
           "BudgetLimit": {
-            "Amount": 150,
+            "Amount": 550,
             "Unit": "USD",
           },
           "BudgetName": "autopilot-dev-monthly",
@@ -9059,9 +9059,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9100,9 +9097,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9140,9 +9134,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -9296,9 +9287,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9336,9 +9324,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -9453,9 +9438,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9493,9 +9475,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -9535,9 +9514,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9575,9 +9551,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -11906,7 +11879,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "LLM spend exceeded twice its daily budget share ($2.50/day)",
+        "AlarmDescription": "LLM spend exceeded twice its daily budget share ($9.17/day)",
         "AlarmName": "autopilot-dev-llm-budget-burn",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -11924,7 +11897,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Value": "dev",
           },
         ],
-        "Threshold": 5,
+        "Threshold": 18.333333333333332,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -18372,7 +18345,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "Budget": {
           "BudgetLimit": {
-            "Amount": 1000,
+            "Amount": 1150,
             "Unit": "USD",
           },
           "BudgetName": "autopilot-prod-monthly",
@@ -25446,12 +25419,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
-          },
         ],
         "Tags": [
           {
@@ -25908,12 +25875,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
-          },
         ],
         "Tags": [
           {
@@ -25951,12 +25912,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
           },
         ],
         "Tags": [
@@ -28658,7 +28613,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "LLM spend exceeded twice its daily budget share ($16.67/day)",
+        "AlarmDescription": "LLM spend exceeded twice its daily budget share ($19.17/day)",
         "AlarmName": "autopilot-prod-llm-budget-burn",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -28676,7 +28631,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Value": "prod",
           },
         ],
-        "Threshold": 33.333333333333336,
+        "Threshold": 38.333333333333336,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
