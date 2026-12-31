@@ -1,5 +1,5 @@
 {
-  "id": "761b4597-bfe9-427b-9688-33371304dbf9",
+  "id": "ed56ff96-a330-4753-950a-179a6dfb1c1a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6294,6 +6294,28 @@
           ],
           "isUnique": false,
           "where": "dedupe_fingerprint IS NULL AND normalized_title IS NOT NULL AND description_text IS NOT NULL AND NOT (enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "jobs_archive_due_idx": {
+          "name": "jobs_archive_due_idx",
+          "columns": [
+            {
+              "expression": "closed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "closed_at IS NOT NULL AND content_hash IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -21553,6 +21575,156 @@
         "shared_candidate_cards_skills_ck": {
           "name": "shared_candidate_cards_skills_ck",
           "value": "cardinality(\"shared_candidate_cards\".\"skill_keys\") <= 5"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.start_roles": {
+      "name": "start_roles",
+      "schema": "",
+      "columns": {
+        "role_id": {
+          "name": "role_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "title_id": {
+          "name": "title_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "work_type": {
+          "name": "work_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refuses_sponsor": {
+          "name": "refuses_sponsor",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "needs_us_person": {
+          "name": "needs_us_person",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "needs_clearance": {
+          "name": "needs_clearance",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pay_top_usd": {
+          "name": "pay_top_usd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_us": {
+          "name": "remote_us",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "in_us": {
+          "name": "in_us",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "place_ids": {
+          "name": "place_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "states": {
+          "name": "states",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "first_listed_at": {
+          "name": "first_listed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "start_roles_title_idx": {
+          "name": "start_roles_title_idx",
+          "columns": [
+            {
+              "expression": "title_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "not \"start_roles\".\"hidden\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "start_roles_role_id_job_search_role_id_fk": {
+          "name": "start_roles_role_id_job_search_role_id_fk",
+          "tableFrom": "start_roles",
+          "tableTo": "job_search",
+          "columnsFrom": [
+            "role_id"
+          ],
+          "columnsTo": [
+            "role_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "start_roles_level_ck": {
+          "name": "start_roles_level_ck",
+          "value": "\"start_roles\".\"level\" is null or \"start_roles\".\"level\" in ('intern', 'junior', 'mid', 'senior', 'staff', 'principal', 'distinguished', 'manager', 'senior_manager', 'director', 'senior_director', 'vp', 'c_level')"
+        },
+        "start_roles_work_type_ck": {
+          "name": "start_roles_work_type_ck",
+          "value": "\"start_roles\".\"work_type\" is null or \"start_roles\".\"work_type\" in ('permanent', 'contract', 'temporary', 'internship')"
+        },
+        "start_roles_mode_ck": {
+          "name": "start_roles_mode_ck",
+          "value": "\"start_roles\".\"mode\" is null or \"start_roles\".\"mode\" in ('remote', 'hybrid', 'onsite')"
         }
       },
       "isRLSEnabled": false

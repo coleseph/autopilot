@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '7bf873c5eba2fbaff82982c6d05a0ae3ea7977f6415d72a49211d2b29f029924';
+export const REGISTER_HASH = 'f819b11008773fad69d10320a6b84bb9b79fb225e683aabb1bc47be4c6dcc742';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1449,6 +1449,21 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'staff_users.session_epoch': { cls: 'S0', flags: '' },
   'staff_users.terms_confirmer': { cls: 'S0', flags: '' },
   'staff_users.updated_at': { cls: 'S0', flags: '' },
+  'start_roles.first_listed_at': { cls: 'S0', flags: '' },
+  'start_roles.hidden': { cls: 'S0', flags: '' },
+  'start_roles.in_us': { cls: 'S0', flags: '' },
+  'start_roles.level': { cls: 'S0', flags: '' },
+  'start_roles.mode': { cls: 'S0', flags: '' },
+  'start_roles.needs_clearance': { cls: 'S0', flags: '' },
+  'start_roles.needs_us_person': { cls: 'S0', flags: '' },
+  'start_roles.pay_top_usd': { cls: 'S0', flags: '' },
+  'start_roles.place_ids': { cls: 'S0', flags: '' },
+  'start_roles.refuses_sponsor': { cls: 'S0', flags: '' },
+  'start_roles.remote_us': { cls: 'S0', flags: '' },
+  'start_roles.role_id': { cls: 'S0', flags: '' },
+  'start_roles.states': { cls: 'S0', flags: '' },
+  'start_roles.title_id': { cls: 'S0', flags: '' },
+  'start_roles.work_type': { cls: 'S0', flags: '' },
   'story_bank.action': { cls: 'S1', flags: 'F' },
   'story_bank.competencies': { cls: 'S1', flags: '' },
   'story_bank.created_at': { cls: 'S1', flags: '' },
