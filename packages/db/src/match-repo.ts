@@ -100,7 +100,8 @@ async function queryJobFacts(tx: Tx, ids: SQL) {
     required: boolean;
     years: number | null;
   }>(sql`
-    SELECT job_id, kind, text, required, years FROM job_requirements WHERE job_id IN (${ids})`);
+    SELECT job_id, kind, text, required, years FROM job_requirements WHERE job_id IN (${ids})
+     ORDER BY job_id, kind, text NULLS LAST, required DESC, years NULLS LAST`);
   const kos = await tx.execute<{ job_id: string; kind: KnockoutKind; detail: string | null }>(sql`
     SELECT job_id, kind, detail FROM job_knockouts WHERE job_id IN (${ids})`);
   return { jobs, locs, reqs, kos };

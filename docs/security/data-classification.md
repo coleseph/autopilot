@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1653 columns: 5 S3, 94 S2, 880 S1, 674 S0.
+152 tables, 1656 columns: 5 S3, 94 S2, 883 S1, 674 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1039,6 +1039,9 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `skip_reason` | S1 | F |  |
 | `saved_at` | S1 |  |  |
 | `skipped_at` | S1 |  |  |
+| `rerank_key` | S1 | F | hash of what the stored model answer was about (T-979 D1); never logged or exported |
+| `rerank_tries` | S1 |  | tries for this key that brought no answer (T-979 D5) |
+| `rerank_tried_at` | S1 |  | when the last try was, on the database clock |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
