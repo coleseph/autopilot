@@ -77,13 +77,18 @@ const ATTRIBUTES = [
      FROM b bc JOIN b bp ON bp.n = bc.n - 1 JOIN jobs p ON p.id = bp.id
     WHERE bc.n % 12 = 0 AND c.id = bc.id`,
   // 70% in the US, then Canada, Britain, Germany, India; 50 states; a town with one job in 12,500.
-  `INSERT INTO job_locations (job_id, raw, city, region, country, kind)
+  // One large city holds a job in forty (T-886), spread over about ten miles around its centre.
+  `INSERT INTO job_locations (job_id, raw, city, region, country, kind, lat, lon)
    SELECT b.id, 'bench',
-     CASE WHEN b.n % 12500 = 1 THEN 'Bozeman' ELSE 'City' || ((b.n * 13) % 20 * ((b.n * 7) % 20)) END,
-     CASE WHEN b.n % 12500 = 1 THEN 'US-MT' ELSE 'R' || (b.n * 13) % 50 END,
-     CASE WHEN b.n % 12500 = 1 THEN 'US' ELSE
+     CASE WHEN b.n % 12500 = 1 THEN 'Bozeman' WHEN b.n % 40 = 3 THEN 'Gotham'
+          ELSE 'City' || ((b.n * 13) % 20 * ((b.n * 7) % 20)) END,
+     CASE WHEN b.n % 12500 = 1 THEN 'US-MT' WHEN b.n % 40 = 3 THEN 'US-NY'
+          ELSE 'R' || (b.n * 13) % 50 END,
+     CASE WHEN b.n % 12500 = 1 OR b.n % 40 = 3 THEN 'US' ELSE
        (ARRAY['US','US','US','US','US','US','US','US','US','US','US','US','US','US','CA','CA','GB','GB','DE','IN'])[1 + (b.n * 3) % 20] END,
-     COALESCE(j.remote_type, 'onsite')
+     COALESCE(j.remote_type, 'onsite'),
+     CASE WHEN b.n % 40 = 3 THEN 40.71 + ((b.n * 37) % 100 - 50) / 350.0 END,
+     CASE WHEN b.n % 40 = 3 THEN -74.0 + ((b.n * 53) % 100 - 50) / 350.0 END
    FROM b JOIN jobs j ON j.id = b.id`,
   `ANALYZE jobs`,
   `ANALYZE job_locations`,
@@ -179,6 +184,13 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
     }, 7_200_000);
     afterAll(async () => {
       await data.close();
+      // BENCH_MATCH_KEEP=1 leaves the database for measurements by hand; its name is written beside the results.
+      if (process.env['BENCH_MATCH_KEEP'] === '1') {
+        const kept = await tdb.pool.query<{ db: string }>('SELECT current_database() AS db');
+        if (OUT !== undefined) writeFileSync(`${OUT}.db`, `${kept.rows[0]?.db ?? ''}\n`);
+        await tdb.pool.end();
+        return;
+      }
       await tdb.drop();
     });
 
