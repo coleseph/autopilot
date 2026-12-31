@@ -33,6 +33,7 @@ import {
   type FactColumns,
   type PostingFacts,
 } from './queue-shelf.js';
+import { boardVisibleTo } from './board-visibility.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
@@ -173,6 +174,7 @@ export async function loadQueueCandidates(
         AND NOT EXISTS (SELECT 1 FROM posting_reports r
                         WHERE r.user_id = ${userId} AND r.job_id = m.job_id)
         AND ${notAutoFlagged('j')}
+        AND ${boardVisibleTo('j', userId)}
       ORDER BY m.score DESC, m.job_id
       LIMIT ${max}
     )
@@ -278,7 +280,8 @@ export async function loadQueueMatch(
     JOIN profiles p ON p.id = m.profile_id
     LEFT JOIN companies c ON c.id = j.company_id
     LEFT JOIN company_boards cb ON cb.id = j.board_id
-    WHERE m.id = ${matchId} AND m.user_id = ${userId}`);
+    WHERE m.id = ${matchId} AND m.user_id = ${userId}
+      AND ${boardVisibleTo('j', userId)}`);
   const r = res.rows[0];
   if (r === undefined) return null;
   return {

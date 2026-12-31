@@ -152,11 +152,16 @@ export function check(
  */
 export function changedModules(paths: readonly string[], modules = MODULES): string[] {
   if (paths.some((p) => p.startsWith('tools/mutation/'))) return Object.keys(modules);
-  const hit = (globs: readonly string[]) =>
-    paths.some((p) => globs.some((g) => globToRegExp(g).test(p)));
+  const hit = (globs: readonly string[]) => paths.some((p) => matchesAny(globs, p));
   return Object.entries(modules)
     .filter(([, m]) => hit(m.mutate) || hit(m.tests))
     .map(([name]) => name);
+}
+
+/** Whether a path is in a glob list; a `!` glob takes paths out again. */
+function matchesAny(globs: readonly string[], path: string): boolean {
+  const excluded = globs.some((g) => g.startsWith('!') && globToRegExp(g.slice(1)).test(path));
+  return !excluded && globs.some((g) => !g.startsWith('!') && globToRegExp(g).test(path));
 }
 
 export function globToRegExp(glob: string): RegExp {
@@ -183,9 +188,9 @@ export interface Recorded {
 function sourceChanged(module: string, paths: readonly string[], modules = MODULES): boolean {
   const m = modules[module];
   if (!m) return false;
-  const matches = (globs: readonly string[], p: string) =>
-    globs.some((g) => globToRegExp(g).test(p));
-  return paths.some((p) => matches(m.mutate, p) && !matches(m.tests, p) && !p.endsWith('.test.ts'));
+  return paths.some(
+    (p) => matchesAny(m.mutate, p) && !matchesAny(m.tests, p) && !p.endsWith('.test.ts'),
+  );
 }
 
 /**

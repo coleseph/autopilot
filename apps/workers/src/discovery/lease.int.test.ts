@@ -307,4 +307,41 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 leased discovery tick', () =>
     await run(fixed(ENTRIES.slice(0, 3)), { worker: 'w1' });
     expect(await open()).toEqual(['Engineer 1', 'Engineer 2', 'Engineer 3']);
   });
+
+  it('T-824 a refresh that Postgres ends to break a deadlock is written again, whole', async () => {
+    await run(fixed(ENTRIES), { worker: 'w1', now: () => T0 });
+    await makeDue();
+    const touch = (id: string) =>
+      rival.query('UPDATE jobs SET ghost_score = 0.5 WHERE external_id = $1', [id]);
+    // The duplicate finder's part: it holds the last posting and will want the first one. Its own
+    // deadlock check is put off, so Postgres always ends the refresh.
+    const rival = await tdb.pool.connect();
+    try {
+      await rival.query('BEGIN');
+      await rival.query("SET LOCAL deadlock_timeout = '1min'");
+      await touch('4');
+      const renamed = ENTRIES.map((e) => ({ ...e, title: `${e.title} II` }));
+      const refreshing = run(fixed(renamed), { worker: 'w1', now: () => minutes(10) });
+      const settled = refreshing.catch(() => undefined);
+      await expect
+        .poll(
+          async () =>
+            (
+              await tdb.pool.query(
+                `SELECT 1 FROM pg_stat_activity
+                  WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+              )
+            ).rowCount,
+        )
+        .toBe(1);
+      await touch('1');
+      await rival.query('COMMIT');
+      await settled;
+      expect(await refreshing).toMatchObject({ boards: 1, ok: 1, jobs: 4 });
+    } finally {
+      rival.release();
+    }
+    expect(await open()).toEqual(ENTRIES.map((e) => `${e.title} II`));
+    expect(await board()).toMatchObject({ leased_by: null, health: 'ok', failure_count: 0 });
+  });
 });

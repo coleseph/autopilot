@@ -1,0 +1,2426 @@
+{
+  "boards": 1000,
+  "days": [
+    {
+      "day": 1,
+      "realSeconds": 298,
+      "listed": 40827,
+      "coverage": [
+        {
+          "ats": "ashby",
+          "listed": 3159,
+          "stored": 3154,
+          "searchable": 3154
+        },
+        {
+          "ats": "greenhouse",
+          "listed": 21506,
+          "stored": 21474,
+          "searchable": 11174
+        },
+        {
+          "ats": "lever",
+          "listed": 7889,
+          "stored": 7883,
+          "searchable": 7883
+        },
+        {
+          "ats": "recruitee",
+          "listed": 205,
+          "stored": 205,
+          "searchable": 205
+        },
+        {
+          "ats": "smartrecruiters",
+          "listed": 7435,
+          "stored": 7426,
+          "searchable": 7426
+        },
+        {
+          "ats": "workable",
+          "listed": 633,
+          "stored": 631,
+          "searchable": 631
+        }
+      ],
+      "freshness": [
+        {
+          "ats": "ashby",
+          "boards": 133,
+          "fresh": 131,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "greenhouse",
+          "boards": 500,
+          "fresh": 487,
+          "paused": 0,
+          "dead": 13
+        },
+        {
+          "ats": "lever",
+          "boards": 222,
+          "fresh": 218,
+          "paused": 0,
+          "dead": 4
+        },
+        {
+          "ats": "recruitee",
+          "boards": 22,
+          "fresh": 22,
+          "paused": 0,
+          "dead": 0
+        },
+        {
+          "ats": "smartrecruiters",
+          "boards": 67,
+          "fresh": 65,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "workable",
+          "boards": 56,
+          "fresh": 55,
+          "paused": 0,
+          "dead": 1
+        }
+      ],
+      "hosts": [
+        {
+          "host": "api.ashbyhq.com",
+          "requests": 926,
+          "peakWindow": 2,
+          "peakHour": 192,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.lever.co",
+          "requests": 1543,
+          "peakWindow": 2,
+          "peakHour": 327,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.smartrecruiters.com",
+          "requests": 8378,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "apply.workable.com",
+          "requests": 389,
+          "peakWindow": 2,
+          "peakHour": 80,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "boards-api.greenhouse.io",
+          "requests": 14402,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "employers' own hosts (busiest single host)",
+          "requests": 210,
+          "peakWindow": 1,
+          "perWindow": 1,
+          "peakHour": 2,
+          "perHour": 600
+        }
+      ],
+      "totals": {
+        "openJobs": 40773,
+        "closedJobs": 0,
+        "searchable": 30473,
+        "roles": 29039,
+        "detailsWaiting": 10300,
+        "quarantined": 54,
+        "databaseBytes": 316129807
+      },
+      "searchable": {
+        "fresh": {
+          "count": 0,
+          "medianMinutes": null,
+          "p95Minutes": null,
+          "late": 0
+        },
+        "firstLoad": {
+          "count": 30473,
+          "medianMinutes": 245.3,
+          "p95Minutes": 1262.3,
+          "late": 10354
+        }
+      },
+      "closing": {
+        "removed": 0,
+        "closed": 0,
+        "within24h": 0,
+        "within36h": 0,
+        "judged60h": 0,
+        "within60h": 0,
+        "medianHours": null
+      },
+      "tables": [
+        {
+          "table": "jobs",
+          "rows": 40753,
+          "inserted": 40773,
+          "updated": 151399,
+          "deleted": 0,
+          "bytes": 157868032
+        },
+        {
+          "table": "job_search",
+          "rows": 29143,
+          "inserted": 28953,
+          "updated": 64,
+          "deleted": 0,
+          "bytes": 69599232
+        },
+        {
+          "table": "audit_events",
+          "rows": 64189,
+          "inserted": 63973,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 18391040
+        },
+        {
+          "table": "posting_detail_queue",
+          "rows": 10300,
+          "inserted": 28900,
+          "updated": 20671,
+          "deleted": 18600,
+          "bytes": 10420224
+        },
+        {
+          "table": "job_locations",
+          "rows": 31481,
+          "inserted": 31481,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 7766016
+        },
+        {
+          "table": "job_role_events",
+          "rows": 29149,
+          "inserted": 28959,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 6160384
+        },
+        {
+          "table": "job_roles",
+          "rows": 29143,
+          "inserted": 28953,
+          "updated": 6,
+          "deleted": 0,
+          "bytes": 5373952
+        },
+        {
+          "table": "company_boards",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 14298,
+          "deleted": 0,
+          "bytes": 1220608
+        },
+        {
+          "table": "title_catalog",
+          "rows": 717,
+          "inserted": 717,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 835584
+        },
+        {
+          "table": "companies",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 196608
+        },
+        {
+          "table": "geo_places",
+          "rows": 100,
+          "inserted": 100,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 131072
+        },
+        {
+          "table": "posting_quarantine",
+          "rows": 54,
+          "inserted": 54,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 65536
+        }
+      ],
+      "requests": {
+        "robots": 28,
+        "list": 7130,
+        "detail": 18647,
+        "other": 28,
+        "all": 25848
+      },
+      "faults": {
+        "down": 0,
+        "throttled": 0,
+        "bot_check": 0,
+        "error": 49,
+        "hang": 13,
+        "not_found": 122
+      },
+      "outcomes": {
+        "ok": 980,
+        "failed": 87,
+        "details_read": 18600,
+        "details_unreadable": 0,
+        "detail_batches_deferred": 94,
+        "detail_batches_transit": 58,
+        "not_modified": 5604,
+        "deferred": 4
+      },
+      "processing": {
+        "rulesRead": 30473,
+        "rolesGiven": 30473,
+        "setAside": 0,
+        "realMs": 87589,
+        "realMsFirstDay": 87589
+      }
+    },
+    {
+      "day": 2,
+      "realSeconds": 461,
+      "listed": 40935,
+      "coverage": [
+        {
+          "ats": "ashby",
+          "listed": 3170,
+          "stored": 3127,
+          "searchable": 3127
+        },
+        {
+          "ats": "greenhouse",
+          "listed": 21528,
+          "stored": 21216,
+          "searchable": 21216
+        },
+        {
+          "ats": "lever",
+          "listed": 7897,
+          "stored": 7826,
+          "searchable": 7826
+        },
+        {
+          "ats": "recruitee",
+          "listed": 207,
+          "stored": 203,
+          "searchable": 203
+        },
+        {
+          "ats": "smartrecruiters",
+          "listed": 7502,
+          "stored": 7443,
+          "searchable": 7443
+        },
+        {
+          "ats": "workable",
+          "listed": 631,
+          "stored": 617,
+          "searchable": 617
+        }
+      ],
+      "freshness": [
+        {
+          "ats": "ashby",
+          "boards": 133,
+          "fresh": 131,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "greenhouse",
+          "boards": 500,
+          "fresh": 487,
+          "paused": 0,
+          "dead": 13
+        },
+        {
+          "ats": "lever",
+          "boards": 222,
+          "fresh": 218,
+          "paused": 0,
+          "dead": 4
+        },
+        {
+          "ats": "recruitee",
+          "boards": 22,
+          "fresh": 22,
+          "paused": 0,
+          "dead": 0
+        },
+        {
+          "ats": "smartrecruiters",
+          "boards": 67,
+          "fresh": 65,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "workable",
+          "boards": 56,
+          "fresh": 55,
+          "paused": 0,
+          "dead": 1
+        }
+      ],
+      "hosts": [
+        {
+          "host": "api.ashbyhq.com",
+          "requests": 1122,
+          "peakWindow": 2,
+          "peakHour": 192,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.lever.co",
+          "requests": 1884,
+          "peakWindow": 2,
+          "peakHour": 327,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.smartrecruiters.com",
+          "requests": 9909,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "apply.workable.com",
+          "requests": 471,
+          "peakWindow": 2,
+          "peakHour": 80,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "boards-api.greenhouse.io",
+          "requests": 28274,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "employers' own hosts (busiest single host)",
+          "requests": 252,
+          "peakWindow": 1,
+          "perWindow": 1,
+          "peakHour": 2,
+          "perHour": 600
+        }
+      ],
+      "totals": {
+        "openJobs": 41016,
+        "closedJobs": 210,
+        "searchable": 41016,
+        "roles": 39276,
+        "detailsWaiting": 0,
+        "quarantined": 55,
+        "databaseBytes": 430611479
+      },
+      "searchable": {
+        "fresh": {
+          "count": 453,
+          "medianMinutes": 5.9,
+          "p95Minutes": 486.4,
+          "late": 1
+        },
+        "firstLoad": {
+          "count": 39979,
+          "medianMinutes": 546.4,
+          "p95Minutes": 1443.4,
+          "late": 54
+        }
+      },
+      "closing": {
+        "removed": 0,
+        "closed": 0,
+        "within24h": 0,
+        "within36h": 0,
+        "judged60h": 0,
+        "within60h": 0,
+        "medianHours": null
+      },
+      "tables": [
+        {
+          "table": "jobs",
+          "rows": 41211,
+          "inserted": 41226,
+          "updated": 284181,
+          "deleted": 0,
+          "bytes": 216662016
+        },
+        {
+          "table": "job_search",
+          "rows": 39008,
+          "inserted": 39212,
+          "updated": 21148,
+          "deleted": 187,
+          "bytes": 108478464
+        },
+        {
+          "table": "audit_events",
+          "rows": 90997,
+          "inserted": 90880,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 26116096
+        },
+        {
+          "table": "job_locations",
+          "rows": 42181,
+          "inserted": 49273,
+          "updated": 0,
+          "deleted": 7092,
+          "bytes": 11476992
+        },
+        {
+          "table": "posting_detail_queue",
+          "rows": 61,
+          "inserted": 32842,
+          "updated": 36927,
+          "deleted": 32770,
+          "bytes": 10420224
+        },
+        {
+          "table": "job_role_events",
+          "rows": 39434,
+          "inserted": 39434,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 8372224
+        },
+        {
+          "table": "job_roles",
+          "rows": 39212,
+          "inserted": 39212,
+          "updated": 222,
+          "deleted": 0,
+          "bytes": 7127040
+        },
+        {
+          "table": "company_boards",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 18581,
+          "deleted": 0,
+          "bytes": 1220608
+        },
+        {
+          "table": "title_catalog",
+          "rows": 717,
+          "inserted": 717,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 835584
+        },
+        {
+          "table": "companies",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 196608
+        },
+        {
+          "table": "geo_places",
+          "rows": 100,
+          "inserted": 100,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 131072
+        },
+        {
+          "table": "posting_quarantine",
+          "rows": 55,
+          "inserted": 55,
+          "updated": 72,
+          "deleted": 0,
+          "bytes": 98304
+        }
+      ],
+      "requests": {
+        "robots": 32,
+        "list": 8926,
+        "detail": 32890,
+        "other": 32,
+        "all": 41912
+      },
+      "faults": {
+        "down": 12,
+        "throttled": 0,
+        "bot_check": 0,
+        "error": 63,
+        "hang": 20,
+        "not_found": 232
+      },
+      "outcomes": {
+        "ok": 1870,
+        "failed": 117,
+        "details_read": 32741,
+        "details_unreadable": 0,
+        "detail_batches_deferred": 162,
+        "detail_batches_transit": 78,
+        "not_modified": 6391,
+        "deferred": 10,
+        "worker_killed": 1
+      },
+      "processing": {
+        "rulesRead": 48381,
+        "rolesGiven": 48381,
+        "setAside": 0,
+        "realMs": 131498,
+        "realMsFirstDay": 87589
+      }
+    },
+    {
+      "day": 3,
+      "realSeconds": 588,
+      "listed": 41002,
+      "coverage": [
+        {
+          "ats": "ashby",
+          "listed": 3174,
+          "stored": 3155,
+          "searchable": 3155
+        },
+        {
+          "ats": "greenhouse",
+          "listed": 21591,
+          "stored": 21329,
+          "searchable": 21324
+        },
+        {
+          "ats": "lever",
+          "listed": 7903,
+          "stored": 7872,
+          "searchable": 7872
+        },
+        {
+          "ats": "recruitee",
+          "listed": 209,
+          "stored": 205,
+          "searchable": 205
+        },
+        {
+          "ats": "smartrecruiters",
+          "listed": 7494,
+          "stored": 7464,
+          "searchable": 7464
+        },
+        {
+          "ats": "workable",
+          "listed": 631,
+          "stored": 624,
+          "searchable": 624
+        }
+      ],
+      "freshness": [
+        {
+          "ats": "ashby",
+          "boards": 133,
+          "fresh": 131,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "greenhouse",
+          "boards": 500,
+          "fresh": 487,
+          "paused": 0,
+          "dead": 13
+        },
+        {
+          "ats": "lever",
+          "boards": 222,
+          "fresh": 218,
+          "paused": 0,
+          "dead": 4
+        },
+        {
+          "ats": "recruitee",
+          "boards": 22,
+          "fresh": 22,
+          "paused": 0,
+          "dead": 0
+        },
+        {
+          "ats": "smartrecruiters",
+          "boards": 67,
+          "fresh": 65,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "workable",
+          "boards": 56,
+          "fresh": 55,
+          "paused": 0,
+          "dead": 1
+        }
+      ],
+      "hosts": [
+        {
+          "host": "api.ashbyhq.com",
+          "requests": 1384,
+          "peakWindow": 2,
+          "peakHour": 192,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.lever.co",
+          "requests": 2343,
+          "peakWindow": 2,
+          "peakHour": 327,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.smartrecruiters.com",
+          "requests": 11729,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "apply.workable.com",
+          "requests": 571,
+          "peakWindow": 2,
+          "peakHour": 80,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "boards-api.greenhouse.io",
+          "requests": 33629,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "employers' own hosts (busiest single host)",
+          "requests": 327,
+          "peakWindow": 1,
+          "perWindow": 1,
+          "peakHour": 2,
+          "perHour": 600
+        }
+      ],
+      "totals": {
+        "openJobs": 41174,
+        "closedJobs": 1088,
+        "searchable": 41169,
+        "roles": 40265,
+        "detailsWaiting": 1,
+        "quarantined": 55,
+        "databaseBytes": 454122519
+      },
+      "searchable": {
+        "fresh": {
+          "count": 1472,
+          "medianMinutes": 4.4,
+          "p95Minutes": 423.5,
+          "late": 1
+        },
+        "firstLoad": {
+          "count": 39172,
+          "medianMinutes": 546.4,
+          "p95Minutes": 1443.4,
+          "late": 54
+        }
+      },
+      "closing": {
+        "removed": 356,
+        "closed": 356,
+        "within24h": 315,
+        "within36h": 356,
+        "judged60h": 0,
+        "within60h": 0,
+        "medianHours": 16.4
+      },
+      "tables": [
+        {
+          "table": "jobs",
+          "rows": 42208,
+          "inserted": 42257,
+          "updated": 385032,
+          "deleted": 0,
+          "bytes": 227352576
+        },
+        {
+          "table": "job_search",
+          "rows": 39281,
+          "inserted": 40245,
+          "updated": 26927,
+          "deleted": 978,
+          "bytes": 112476160
+        },
+        {
+          "table": "audit_events",
+          "rows": 127116,
+          "inserted": 127043,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 36470784
+        },
+        {
+          "table": "job_locations",
+          "rows": 43295,
+          "inserted": 51999,
+          "updated": 0,
+          "deleted": 8705,
+          "bytes": 12058624
+        },
+        {
+          "table": "job_role_events",
+          "rows": 41298,
+          "inserted": 41298,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 8798208
+        },
+        {
+          "table": "posting_detail_queue",
+          "rows": 41,
+          "inserted": 38593,
+          "updated": 42840,
+          "deleted": 38593,
+          "bytes": 7585792
+        },
+        {
+          "table": "job_roles",
+          "rows": 40245,
+          "inserted": 40245,
+          "updated": 1053,
+          "deleted": 0,
+          "bytes": 7331840
+        },
+        {
+          "table": "company_boards",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 24027,
+          "deleted": 0,
+          "bytes": 1220608
+        },
+        {
+          "table": "title_catalog",
+          "rows": 717,
+          "inserted": 717,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 835584
+        },
+        {
+          "table": "companies",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 196608
+        },
+        {
+          "table": "geo_places",
+          "rows": 100,
+          "inserted": 100,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 131072
+        },
+        {
+          "table": "posting_quarantine",
+          "rows": 55,
+          "inserted": 55,
+          "updated": 192,
+          "deleted": 0,
+          "bytes": 98304
+        }
+      ],
+      "requests": {
+        "robots": 50,
+        "list": 11179,
+        "detail": 38661,
+        "other": 58,
+        "all": 49983
+      },
+      "faults": {
+        "down": 12,
+        "throttled": 0,
+        "bot_check": 0,
+        "error": 82,
+        "hang": 23,
+        "not_found": 280
+      },
+      "outcomes": {
+        "ok": 3225,
+        "failed": 145,
+        "details_read": 38501,
+        "details_unreadable": 0,
+        "detail_batches_deferred": 165,
+        "detail_batches_transit": 92,
+        "not_modified": 7067,
+        "deferred": 11,
+        "worker_killed": 1
+      },
+      "processing": {
+        "rulesRead": 50903,
+        "rolesGiven": 50903,
+        "setAside": 0,
+        "realMs": 154203,
+        "realMsFirstDay": 87589
+      }
+    },
+    {
+      "day": 4,
+      "realSeconds": 707,
+      "listed": 40999,
+      "coverage": [
+        {
+          "ats": "ashby",
+          "listed": 3186,
+          "stored": 3139,
+          "searchable": 3139
+        },
+        {
+          "ats": "greenhouse",
+          "listed": 21550,
+          "stored": 21434,
+          "searchable": 21434
+        },
+        {
+          "ats": "lever",
+          "listed": 7912,
+          "stored": 7818,
+          "searchable": 7818
+        },
+        {
+          "ats": "recruitee",
+          "listed": 209,
+          "stored": 209,
+          "searchable": 209
+        },
+        {
+          "ats": "smartrecruiters",
+          "listed": 7511,
+          "stored": 7477,
+          "searchable": 7477
+        },
+        {
+          "ats": "workable",
+          "listed": 631,
+          "stored": 624,
+          "searchable": 624
+        }
+      ],
+      "freshness": [
+        {
+          "ats": "ashby",
+          "boards": 133,
+          "fresh": 131,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "greenhouse",
+          "boards": 500,
+          "fresh": 487,
+          "paused": 0,
+          "dead": 13
+        },
+        {
+          "ats": "lever",
+          "boards": 222,
+          "fresh": 218,
+          "paused": 0,
+          "dead": 4
+        },
+        {
+          "ats": "recruitee",
+          "boards": 22,
+          "fresh": 22,
+          "paused": 0,
+          "dead": 0
+        },
+        {
+          "ats": "smartrecruiters",
+          "boards": 67,
+          "fresh": 65,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "workable",
+          "boards": 56,
+          "fresh": 55,
+          "paused": 0,
+          "dead": 1
+        }
+      ],
+      "hosts": [
+        {
+          "host": "api.ashbyhq.com",
+          "requests": 1624,
+          "peakWindow": 2,
+          "peakHour": 192,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.lever.co",
+          "requests": 2768,
+          "peakWindow": 2,
+          "peakHour": 327,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.smartrecruiters.com",
+          "requests": 13462,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "apply.workable.com",
+          "requests": 663,
+          "peakWindow": 2,
+          "peakHour": 80,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "boards-api.greenhouse.io",
+          "requests": 39113,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "employers' own hosts (busiest single host)",
+          "requests": 396,
+          "peakWindow": 1,
+          "perWindow": 1,
+          "peakHour": 2,
+          "perHour": 600
+        }
+      ],
+      "totals": {
+        "openJobs": 41297,
+        "closedJobs": 1858,
+        "searchable": 41297,
+        "roles": 41123,
+        "detailsWaiting": 0,
+        "quarantined": 57,
+        "databaseBytes": 466164759
+      },
+      "searchable": {
+        "fresh": {
+          "count": 2330,
+          "medianMinutes": 3.9,
+          "p95Minutes": 419,
+          "late": 3
+        },
+        "firstLoad": {
+          "count": 38371,
+          "medianMinutes": 546.4,
+          "p95Minutes": 1443.4,
+          "late": 52
+        }
+      },
+      "closing": {
+        "removed": 1171,
+        "closed": 1170,
+        "within24h": 1067,
+        "within36h": 1167,
+        "judged60h": 355,
+        "within60h": 355,
+        "medianHours": 16.6
+      },
+      "tables": [
+        {
+          "table": "jobs",
+          "rows": 43141,
+          "inserted": 43155,
+          "updated": 488293,
+          "deleted": 0,
+          "bytes": 231596032
+        },
+        {
+          "table": "job_search",
+          "rows": 39438,
+          "inserted": 41121,
+          "updated": 31862,
+          "deleted": 1675,
+          "bytes": 113541120
+        },
+        {
+          "table": "audit_events",
+          "rows": 164356,
+          "inserted": 164281,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 47104000
+        },
+        {
+          "table": "job_locations",
+          "rows": 44224,
+          "inserted": 54197,
+          "updated": 0,
+          "deleted": 9980,
+          "bytes": 12509184
+        },
+        {
+          "table": "job_role_events",
+          "rows": 42913,
+          "inserted": 42913,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 9191424
+        },
+        {
+          "table": "job_roles",
+          "rows": 41121,
+          "inserted": 41121,
+          "updated": 1792,
+          "deleted": 0,
+          "bytes": 7479296
+        },
+        {
+          "table": "posting_detail_queue",
+          "rows": 67,
+          "inserted": 44400,
+          "updated": 48814,
+          "deleted": 44393,
+          "bytes": 2457600
+        },
+        {
+          "table": "company_boards",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 29427,
+          "deleted": 0,
+          "bytes": 1220608
+        },
+        {
+          "table": "title_catalog",
+          "rows": 717,
+          "inserted": 717,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 835584
+        },
+        {
+          "table": "companies",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 196608
+        },
+        {
+          "table": "geo_places",
+          "rows": 100,
+          "inserted": 100,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 131072
+        },
+        {
+          "table": "posting_quarantine",
+          "rows": 57,
+          "inserted": 57,
+          "updated": 310,
+          "deleted": 0,
+          "bytes": 98304
+        }
+      ],
+      "requests": {
+        "robots": 65,
+        "list": 13375,
+        "detail": 44470,
+        "other": 77,
+        "all": 58026
+      },
+      "faults": {
+        "down": 12,
+        "throttled": 0,
+        "bot_check": 0,
+        "error": 99,
+        "hang": 26,
+        "not_found": 301
+      },
+      "outcomes": {
+        "ok": 4553,
+        "failed": 151,
+        "details_read": 44299,
+        "details_unreadable": 0,
+        "detail_batches_deferred": 167,
+        "detail_batches_transit": 106,
+        "not_modified": 7778,
+        "deferred": 11,
+        "worker_killed": 1
+      },
+      "processing": {
+        "rulesRead": 53052,
+        "rolesGiven": 53052,
+        "setAside": 0,
+        "realMs": 174097,
+        "realMsFirstDay": 87589
+      }
+    },
+    {
+      "day": 5,
+      "realSeconds": 825,
+      "listed": 41042,
+      "coverage": [
+        {
+          "ats": "ashby",
+          "listed": 3190,
+          "stored": 3162,
+          "searchable": 3162
+        },
+        {
+          "ats": "greenhouse",
+          "listed": 21590,
+          "stored": 21452,
+          "searchable": 21452
+        },
+        {
+          "ats": "lever",
+          "listed": 7922,
+          "stored": 7892,
+          "searchable": 7892
+        },
+        {
+          "ats": "recruitee",
+          "listed": 209,
+          "stored": 206,
+          "searchable": 206
+        },
+        {
+          "ats": "smartrecruiters",
+          "listed": 7502,
+          "stored": 7469,
+          "searchable": 7469
+        },
+        {
+          "ats": "workable",
+          "listed": 629,
+          "stored": 625,
+          "searchable": 625
+        }
+      ],
+      "freshness": [
+        {
+          "ats": "ashby",
+          "boards": 133,
+          "fresh": 131,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "greenhouse",
+          "boards": 500,
+          "fresh": 487,
+          "paused": 0,
+          "dead": 13
+        },
+        {
+          "ats": "lever",
+          "boards": 222,
+          "fresh": 218,
+          "paused": 0,
+          "dead": 4
+        },
+        {
+          "ats": "recruitee",
+          "boards": 22,
+          "fresh": 22,
+          "paused": 2,
+          "dead": 0
+        },
+        {
+          "ats": "smartrecruiters",
+          "boards": 67,
+          "fresh": 65,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "workable",
+          "boards": 56,
+          "fresh": 55,
+          "paused": 0,
+          "dead": 1
+        }
+      ],
+      "hosts": [
+        {
+          "host": "api.ashbyhq.com",
+          "requests": 1890,
+          "peakWindow": 2,
+          "peakHour": 192,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.lever.co",
+          "requests": 3185,
+          "peakWindow": 2,
+          "peakHour": 327,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.smartrecruiters.com",
+          "requests": 14890,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "apply.workable.com",
+          "requests": 751,
+          "peakWindow": 2,
+          "peakHour": 80,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "boards-api.greenhouse.io",
+          "requests": 43244,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "employers' own hosts (busiest single host)",
+          "requests": 468,
+          "peakWindow": 1,
+          "perWindow": 1,
+          "peakHour": 2,
+          "perHour": 600
+        }
+      ],
+      "totals": {
+        "openJobs": 41433,
+        "closedJobs": 2667,
+        "searchable": 41433,
+        "roles": 42034,
+        "detailsWaiting": 0,
+        "quarantined": 56,
+        "databaseBytes": 482860055
+      },
+      "searchable": {
+        "fresh": {
+          "count": 3227,
+          "medianMinutes": 3.6,
+          "p95Minutes": 246,
+          "late": 4
+        },
+        "firstLoad": {
+          "count": 37579,
+          "medianMinutes": 546.4,
+          "p95Minutes": 1443.4,
+          "late": 51
+        }
+      },
+      "closing": {
+        "removed": 1991,
+        "closed": 1988,
+        "within24h": 1837,
+        "within36h": 1983,
+        "judged60h": 1173,
+        "within60h": 1172,
+        "medianHours": 17.3
+      },
+      "tables": [
+        {
+          "table": "jobs",
+          "rows": 44090,
+          "inserted": 44097,
+          "updated": 592174,
+          "deleted": 0,
+          "bytes": 237027328
+        },
+        {
+          "table": "job_search",
+          "rows": 39609,
+          "inserted": 42022,
+          "updated": 37137,
+          "deleted": 2412,
+          "bytes": 113754112
+        },
+        {
+          "table": "audit_events",
+          "rows": 199638,
+          "inserted": 199450,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 57204736
+        },
+        {
+          "table": "job_locations",
+          "rows": 45185,
+          "inserted": 56588,
+          "updated": 0,
+          "deleted": 11413,
+          "bytes": 12754944
+        },
+        {
+          "table": "job_role_events",
+          "rows": 44599,
+          "inserted": 44589,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 9658368
+        },
+        {
+          "table": "job_roles",
+          "rows": 42030,
+          "inserted": 42022,
+          "updated": 2567,
+          "deleted": 0,
+          "bytes": 7651328
+        },
+        {
+          "table": "posting_detail_queue",
+          "rows": 20,
+          "inserted": 48596,
+          "updated": 53125,
+          "deleted": 48596,
+          "bytes": 2367488
+        },
+        {
+          "table": "company_boards",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 34710,
+          "deleted": 0,
+          "bytes": 1228800
+        },
+        {
+          "table": "title_catalog",
+          "rows": 717,
+          "inserted": 717,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 835584
+        },
+        {
+          "table": "companies",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 196608
+        },
+        {
+          "table": "geo_places",
+          "rows": 100,
+          "inserted": 100,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 131072
+        },
+        {
+          "table": "posting_quarantine",
+          "rows": 56,
+          "inserted": 58,
+          "updated": 443,
+          "deleted": 2,
+          "bytes": 98304
+        }
+      ],
+      "requests": {
+        "robots": 81,
+        "list": 15515,
+        "detail": 48689,
+        "other": 99,
+        "all": 64428
+      },
+      "faults": {
+        "down": 12,
+        "throttled": 0,
+        "bot_check": 2,
+        "error": 107,
+        "hang": 29,
+        "not_found": 325
+      },
+      "outcomes": {
+        "ok": 5884,
+        "failed": 152,
+        "details_read": 48511,
+        "details_unreadable": 0,
+        "detail_batches_deferred": 170,
+        "detail_batches_transit": 116,
+        "not_modified": 8430,
+        "deferred": 11,
+        "worker_killed": 1,
+        "paused": 2,
+        "deploys": 1
+      },
+      "processing": {
+        "rulesRead": 55405,
+        "rolesGiven": 55405,
+        "setAside": 0,
+        "realMs": 196248,
+        "realMsFirstDay": 87589
+      }
+    },
+    {
+      "day": 6,
+      "realSeconds": 939,
+      "listed": 41098,
+      "coverage": [
+        {
+          "ats": "ashby",
+          "listed": 3191,
+          "stored": 3161,
+          "searchable": 3161
+        },
+        {
+          "ats": "greenhouse",
+          "listed": 21607,
+          "stored": 21472,
+          "searchable": 21472
+        },
+        {
+          "ats": "lever",
+          "listed": 7929,
+          "stored": 7839,
+          "searchable": 7839
+        },
+        {
+          "ats": "recruitee",
+          "listed": 212,
+          "stored": 211,
+          "searchable": 211
+        },
+        {
+          "ats": "smartrecruiters",
+          "listed": 7531,
+          "stored": 7492,
+          "searchable": 7492
+        },
+        {
+          "ats": "workable",
+          "listed": 628,
+          "stored": 621,
+          "searchable": 621
+        }
+      ],
+      "freshness": [
+        {
+          "ats": "ashby",
+          "boards": 133,
+          "fresh": 131,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "greenhouse",
+          "boards": 500,
+          "fresh": 487,
+          "paused": 0,
+          "dead": 13
+        },
+        {
+          "ats": "lever",
+          "boards": 222,
+          "fresh": 218,
+          "paused": 0,
+          "dead": 4
+        },
+        {
+          "ats": "recruitee",
+          "boards": 22,
+          "fresh": 20,
+          "paused": 2,
+          "dead": 0
+        },
+        {
+          "ats": "smartrecruiters",
+          "boards": 67,
+          "fresh": 65,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "workable",
+          "boards": 56,
+          "fresh": 55,
+          "paused": 0,
+          "dead": 1
+        }
+      ],
+      "hosts": [
+        {
+          "host": "api.ashbyhq.com",
+          "requests": 2160,
+          "peakWindow": 2,
+          "peakHour": 192,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.lever.co",
+          "requests": 3638,
+          "peakWindow": 2,
+          "peakHour": 327,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.smartrecruiters.com",
+          "requests": 16547,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "apply.workable.com",
+          "requests": 838,
+          "peakWindow": 2,
+          "peakHour": 80,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "boards-api.greenhouse.io",
+          "requests": 47807,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "employers' own hosts (busiest single host)",
+          "requests": 539,
+          "peakWindow": 1,
+          "perWindow": 1,
+          "peakHour": 2,
+          "perHour": 600
+        }
+      ],
+      "totals": {
+        "openJobs": 41436,
+        "closedJobs": 3464,
+        "searchable": 41436,
+        "roles": 42798,
+        "detailsWaiting": 7,
+        "quarantined": 55,
+        "databaseBytes": 496729111
+      },
+      "searchable": {
+        "fresh": {
+          "count": 3952,
+          "medianMinutes": 3.7,
+          "p95Minutes": 7.7,
+          "late": 5
+        },
+        "firstLoad": {
+          "count": 36844,
+          "medianMinutes": 546.4,
+          "p95Minutes": 1443.4,
+          "late": 50
+        }
+      },
+      "closing": {
+        "removed": 2841,
+        "closed": 2836,
+        "within24h": 2637,
+        "within36h": 2829,
+        "judged60h": 1991,
+        "within60h": 1988,
+        "medianHours": 17.2
+      },
+      "tables": [
+        {
+          "table": "jobs",
+          "rows": 44878,
+          "inserted": 44897,
+          "updated": 684988,
+          "deleted": 0,
+          "bytes": 238592000
+        },
+        {
+          "table": "job_search",
+          "rows": 39654,
+          "inserted": 42794,
+          "updated": 41448,
+          "deleted": 3145,
+          "bytes": 114573312
+        },
+        {
+          "table": "audit_events",
+          "rows": 235319,
+          "inserted": 235300,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 67477504
+        },
+        {
+          "table": "job_locations",
+          "rows": 46012,
+          "inserted": 58577,
+          "updated": 0,
+          "deleted": 12566,
+          "bytes": 12861440
+        },
+        {
+          "table": "job_role_events",
+          "rows": 46135,
+          "inserted": 46125,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 10199040
+        },
+        {
+          "table": "job_roles",
+          "rows": 42802,
+          "inserted": 42794,
+          "updated": 3331,
+          "deleted": 0,
+          "bytes": 7790592
+        },
+        {
+          "table": "posting_detail_queue",
+          "rows": 40,
+          "inserted": 53502,
+          "updated": 58134,
+          "deleted": 53499,
+          "bytes": 2523136
+        },
+        {
+          "table": "company_boards",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 40044,
+          "deleted": 0,
+          "bytes": 1228800
+        },
+        {
+          "table": "title_catalog",
+          "rows": 717,
+          "inserted": 717,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 835584
+        },
+        {
+          "table": "companies",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 196608
+        },
+        {
+          "table": "geo_places",
+          "rows": 100,
+          "inserted": 100,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 131072
+        },
+        {
+          "table": "posting_quarantine",
+          "rows": 55,
+          "inserted": 59,
+          "updated": 546,
+          "deleted": 4,
+          "bytes": 98304
+        }
+      ],
+      "requests": {
+        "robots": 98,
+        "list": 17652,
+        "detail": 53609,
+        "other": 122,
+        "all": 71529
+      },
+      "faults": {
+        "down": 12,
+        "throttled": 0,
+        "bot_check": 2,
+        "error": 121,
+        "hang": 32,
+        "not_found": 370
+      },
+      "outcomes": {
+        "ok": 7212,
+        "failed": 181,
+        "details_read": 53424,
+        "details_unreadable": 0,
+        "detail_batches_deferred": 173,
+        "detail_batches_transit": 124,
+        "not_modified": 9095,
+        "deferred": 11,
+        "worker_killed": 1,
+        "paused": 2,
+        "deploys": 1
+      },
+      "processing": {
+        "rulesRead": 57317,
+        "rolesGiven": 57317,
+        "setAside": 0,
+        "realMs": 215912,
+        "realMsFirstDay": 87589
+      }
+    },
+    {
+      "day": 7,
+      "realSeconds": 1047,
+      "listed": 41208,
+      "coverage": [
+        {
+          "ats": "ashby",
+          "listed": 3196,
+          "stored": 3164,
+          "searchable": 3164
+        },
+        {
+          "ats": "greenhouse",
+          "listed": 21663,
+          "stored": 21413,
+          "searchable": 21413
+        },
+        {
+          "ats": "lever",
+          "listed": 7963,
+          "stored": 7852,
+          "searchable": 7852
+        },
+        {
+          "ats": "recruitee",
+          "listed": 211,
+          "stored": 210,
+          "searchable": 210
+        },
+        {
+          "ats": "smartrecruiters",
+          "listed": 7535,
+          "stored": 7498,
+          "searchable": 7498
+        },
+        {
+          "ats": "workable",
+          "listed": 640,
+          "stored": 626,
+          "searchable": 626
+        }
+      ],
+      "freshness": [
+        {
+          "ats": "ashby",
+          "boards": 133,
+          "fresh": 131,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "greenhouse",
+          "boards": 500,
+          "fresh": 487,
+          "paused": 0,
+          "dead": 13
+        },
+        {
+          "ats": "lever",
+          "boards": 222,
+          "fresh": 218,
+          "paused": 0,
+          "dead": 4
+        },
+        {
+          "ats": "recruitee",
+          "boards": 22,
+          "fresh": 20,
+          "paused": 2,
+          "dead": 0
+        },
+        {
+          "ats": "smartrecruiters",
+          "boards": 67,
+          "fresh": 65,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "workable",
+          "boards": 56,
+          "fresh": 55,
+          "paused": 0,
+          "dead": 1
+        }
+      ],
+      "hosts": [
+        {
+          "host": "api.ashbyhq.com",
+          "requests": 2414,
+          "peakWindow": 2,
+          "peakHour": 192,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.lever.co",
+          "requests": 4036,
+          "peakWindow": 2,
+          "peakHour": 327,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.smartrecruiters.com",
+          "requests": 17639,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "apply.workable.com",
+          "requests": 932,
+          "peakWindow": 2,
+          "peakHour": 80,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "boards-api.greenhouse.io",
+          "requests": 51381,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "employers' own hosts (busiest single host)",
+          "requests": 608,
+          "peakWindow": 1,
+          "perWindow": 1,
+          "peakHour": 2,
+          "perHour": 600
+        }
+      ],
+      "totals": {
+        "openJobs": 41306,
+        "closedJobs": 4358,
+        "searchable": 41306,
+        "roles": 43527,
+        "detailsWaiting": 0,
+        "quarantined": 55,
+        "databaseBytes": 509615127
+      },
+      "searchable": {
+        "fresh": {
+          "count": 4652,
+          "medianMinutes": 3.7,
+          "p95Minutes": 7.4,
+          "late": 5
+        },
+        "firstLoad": {
+          "count": 36111,
+          "medianMinutes": 546.4,
+          "p95Minutes": 1443.4,
+          "late": 49
+        }
+      },
+      "closing": {
+        "removed": 3680,
+        "closed": 3674,
+        "within24h": 3338,
+        "within36h": 3666,
+        "judged60h": 2841,
+        "within60h": 2836,
+        "medianHours": 17.2
+      },
+      "tables": [
+        {
+          "table": "jobs",
+          "rows": 45654,
+          "inserted": 45662,
+          "updated": 779245,
+          "deleted": 0,
+          "bytes": 240345088
+        },
+        {
+          "table": "job_search",
+          "rows": 39551,
+          "inserted": 43520,
+          "updated": 45410,
+          "deleted": 3967,
+          "bytes": 115384320
+        },
+        {
+          "table": "audit_events",
+          "rows": 269994,
+          "inserted": 269969,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 77414400
+        },
+        {
+          "table": "job_locations",
+          "rows": 46802,
+          "inserted": 60418,
+          "updated": 0,
+          "deleted": 13628,
+          "bytes": 12976128
+        },
+        {
+          "table": "job_role_events",
+          "rows": 47724,
+          "inserted": 47714,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 10805248
+        },
+        {
+          "table": "job_roles",
+          "rows": 43532,
+          "inserted": 43520,
+          "updated": 4194,
+          "deleted": 0,
+          "bytes": 7970816
+        },
+        {
+          "table": "posting_detail_queue",
+          "rows": 28,
+          "inserted": 56868,
+          "updated": 61581,
+          "deleted": 56868,
+          "bytes": 1859584
+        },
+        {
+          "table": "company_boards",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 45151,
+          "deleted": 0,
+          "bytes": 1228800
+        },
+        {
+          "table": "title_catalog",
+          "rows": 717,
+          "inserted": 717,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 835584
+        },
+        {
+          "table": "companies",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 196608
+        },
+        {
+          "table": "geo_places",
+          "rows": 100,
+          "inserted": 100,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 131072
+        },
+        {
+          "table": "posting_quarantine",
+          "rows": 55,
+          "inserted": 59,
+          "updated": 651,
+          "deleted": 4,
+          "bytes": 98304
+        }
+      ],
+      "requests": {
+        "robots": 113,
+        "list": 19738,
+        "detail": 56965,
+        "other": 145,
+        "all": 77010
+      },
+      "faults": {
+        "down": 12,
+        "throttled": 0,
+        "bot_check": 2,
+        "error": 129,
+        "hang": 34,
+        "not_found": 395
+      },
+      "outcomes": {
+        "ok": 8478,
+        "failed": 185,
+        "details_read": 56776,
+        "details_unreadable": 0,
+        "detail_batches_deferred": 173,
+        "detail_batches_transit": 130,
+        "not_modified": 9759,
+        "deferred": 11,
+        "worker_killed": 1,
+        "paused": 2,
+        "deploys": 1
+      },
+      "processing": {
+        "rulesRead": 59127,
+        "rolesGiven": 59127,
+        "setAside": 0,
+        "realMs": 235284,
+        "realMsFirstDay": 87589
+      }
+    },
+    {
+      "day": 8,
+      "realSeconds": 1166,
+      "listed": 41228,
+      "coverage": [
+        {
+          "ats": "ashby",
+          "listed": 3202,
+          "stored": 3166,
+          "searchable": 3166
+        },
+        {
+          "ats": "greenhouse",
+          "listed": 21692,
+          "stored": 21570,
+          "searchable": 21567
+        },
+        {
+          "ats": "lever",
+          "listed": 7970,
+          "stored": 7870,
+          "searchable": 7869
+        },
+        {
+          "ats": "recruitee",
+          "listed": 214,
+          "stored": 212,
+          "searchable": 212
+        },
+        {
+          "ats": "smartrecruiters",
+          "listed": 7507,
+          "stored": 7473,
+          "searchable": 7473
+        },
+        {
+          "ats": "workable",
+          "listed": 643,
+          "stored": 639,
+          "searchable": 639
+        }
+      ],
+      "freshness": [
+        {
+          "ats": "ashby",
+          "boards": 133,
+          "fresh": 131,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "greenhouse",
+          "boards": 500,
+          "fresh": 487,
+          "paused": 0,
+          "dead": 13
+        },
+        {
+          "ats": "lever",
+          "boards": 222,
+          "fresh": 218,
+          "paused": 0,
+          "dead": 4
+        },
+        {
+          "ats": "recruitee",
+          "boards": 22,
+          "fresh": 20,
+          "paused": 2,
+          "dead": 0
+        },
+        {
+          "ats": "smartrecruiters",
+          "boards": 67,
+          "fresh": 65,
+          "paused": 0,
+          "dead": 2
+        },
+        {
+          "ats": "workable",
+          "boards": 56,
+          "fresh": 55,
+          "paused": 0,
+          "dead": 1
+        }
+      ],
+      "hosts": [
+        {
+          "host": "api.ashbyhq.com",
+          "requests": 2666,
+          "peakWindow": 2,
+          "peakHour": 192,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.lever.co",
+          "requests": 4458,
+          "peakWindow": 2,
+          "peakHour": 327,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "api.smartrecruiters.com",
+          "requests": 19323,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "apply.workable.com",
+          "requests": 1019,
+          "peakWindow": 2,
+          "peakHour": 80,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "boards-api.greenhouse.io",
+          "requests": 56468,
+          "peakWindow": 2,
+          "peakHour": 600,
+          "perWindow": 2,
+          "perHour": 600
+        },
+        {
+          "host": "employers' own hosts (busiest single host)",
+          "requests": 668,
+          "peakWindow": 1,
+          "perWindow": 1,
+          "peakHour": 2,
+          "perHour": 600
+        }
+      ],
+      "totals": {
+        "openJobs": 41700,
+        "closedJobs": 5010,
+        "searchable": 41696,
+        "roles": 44541,
+        "detailsWaiting": 0,
+        "quarantined": 54,
+        "databaseBytes": 526187543
+      },
+      "searchable": {
+        "fresh": {
+          "count": 5570,
+          "medianMinutes": 3.7,
+          "p95Minutes": 7,
+          "late": 5
+        },
+        "firstLoad": {
+          "count": 35356,
+          "medianMinutes": 546.4,
+          "p95Minutes": 1443.4,
+          "late": 49
+        }
+      },
+      "closing": {
+        "removed": 4472,
+        "closed": 4467,
+        "within24h": 4087,
+        "within36h": 4455,
+        "judged60h": 3680,
+        "within60h": 3675,
+        "medianHours": 17.3
+      },
+      "tables": [
+        {
+          "table": "jobs",
+          "rows": 46689,
+          "inserted": 46706,
+          "updated": 883965,
+          "deleted": 0,
+          "bytes": 245243904
+        },
+        {
+          "table": "job_search",
+          "rows": 39961,
+          "inserted": 44538,
+          "updated": 50737,
+          "deleted": 4586,
+          "bytes": 115523584
+        },
+        {
+          "table": "audit_events",
+          "rows": 305737,
+          "inserted": 305645,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 87572480
+        },
+        {
+          "table": "job_locations",
+          "rows": 47868,
+          "inserted": 62920,
+          "updated": 0,
+          "deleted": 15064,
+          "bytes": 13295616
+        },
+        {
+          "table": "job_role_events",
+          "rows": 49388,
+          "inserted": 49378,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 11386880
+        },
+        {
+          "table": "job_roles",
+          "rows": 44550,
+          "inserted": 44538,
+          "updated": 4840,
+          "deleted": 0,
+          "bytes": 8142848
+        },
+        {
+          "table": "posting_detail_queue",
+          "rows": 51,
+          "inserted": 62331,
+          "updated": 67200,
+          "deleted": 62329,
+          "bytes": 1900544
+        },
+        {
+          "table": "company_boards",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 50338,
+          "deleted": 0,
+          "bytes": 1228800
+        },
+        {
+          "table": "title_catalog",
+          "rows": 717,
+          "inserted": 717,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 835584
+        },
+        {
+          "table": "companies",
+          "rows": 1000,
+          "inserted": 1000,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 196608
+        },
+        {
+          "table": "geo_places",
+          "rows": 100,
+          "inserted": 100,
+          "updated": 0,
+          "deleted": 0,
+          "bytes": 131072
+        },
+        {
+          "table": "posting_quarantine",
+          "rows": 54,
+          "inserted": 59,
+          "updated": 774,
+          "deleted": 5,
+          "bytes": 98304
+        }
+      ],
+      "requests": {
+        "robots": 125,
+        "list": 21816,
+        "detail": 62447,
+        "other": 163,
+        "all": 84602
+      },
+      "faults": {
+        "down": 12,
+        "throttled": 0,
+        "bot_check": 2,
+        "error": 152,
+        "hang": 36,
+        "not_found": 415
+      },
+      "outcomes": {
+        "ok": 9758,
+        "failed": 194,
+        "details_read": 62243,
+        "details_unreadable": 0,
+        "detail_batches_deferred": 175,
+        "detail_batches_transit": 146,
+        "not_modified": 10428,
+        "deferred": 11,
+        "worker_killed": 1,
+        "paused": 2,
+        "deploys": 1
+      },
+      "processing": {
+        "rulesRead": 61559,
+        "rolesGiven": 61559,
+        "setAside": 0,
+        "realMs": 256629,
+        "realMsFirstDay": 87589
+      }
+    }
+  ],
+  "scale": 0.1,
+  "seed": 1,
+  "fault": null,
+  "stalled": null,
+  "realClockCalls": [
+    {
+      "name": "app_set_updated_at",
+      "calls": 934636
+    },
+    {
+      "name": "uuid_generate_v7",
+      "calls": 696664
+    }
+  ]
+}

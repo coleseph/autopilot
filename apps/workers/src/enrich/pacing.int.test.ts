@@ -147,7 +147,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
       "INSERT INTO companies (name) VALUES ('Northwind') RETURNING id",
     );
     const b = await tdb.pool.query<{ id: string }>(
-      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'fixture', 'a') RETURNING id",
+      "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'fixture', 'a', 'import') RETURNING id",
       [c.rows[0]?.id],
     );
     boardId = b.rows[0]?.id ?? '';

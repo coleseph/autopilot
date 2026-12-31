@@ -131,6 +131,7 @@ export {
   type Tx,
   withEmployerTx,
   withVerifierTx,
+  withGuestTx,
   NotOrgMemberError,
   type EmployerScope,
   employerSignIn,
@@ -225,6 +226,7 @@ export {
 } from './crawl-lease.js';
 export * from './retention.js';
 export * from './board-confirmation.js';
+export * from './board-backfill.js';
 export {
   boardHealthCounts,
   claimBoardsForHealthProbe,
@@ -298,13 +300,7 @@ export {
   type DetailResult,
 } from './crawl-detail-commit.js';
 export { refuseDetailBatch, type DetailRefusal } from './crawl-detail-pause.js';
-export {
-  DETAIL_PROMOTE_WINDOW,
-  detailBacklog,
-  promoteWantedDetails,
-  type DetailBacklog,
-  type DetailPromotion,
-} from './crawl-detail-gauges.js';
+export * from './crawl-detail-gauges.js';
 export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';
@@ -355,6 +351,7 @@ export * from './question-answers.js';
 export * from './send-facts.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
+export * from './guest-starts.js';
 export * from './system-checks.js';
 export * from './practice.js';
 export * from './cogs.js';
@@ -367,28 +364,8 @@ export * from './send-routes.js';
 export * from './route-health.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
-export {
-  claimDueJobs,
-  ensureJobRuns,
-  extendJobLease,
-  finishJobRun,
-  readJobRuns,
-  staleJobRuns,
-  type JobLease,
-  type JobRunState,
-  type StaleJob,
-  type StaleJobSpec,
-} from './job-runs.js';
-export {
-  acquireWorkerSlot,
-  claimOrphanSlot,
-  finishOrphanSweep,
-  releaseWorkerSlot,
-  renewWorkerSlot,
-  SLOT_HOLDER_MARGIN_SECONDS,
-  SLOT_TAKEOVER_GRACE_SECONDS,
-  type SlotLease,
-} from './worker-slots.js';
+export * from './job-runs.js';
+export * from './worker-slots.js';
 export {
   DEFAULT_RDS_CA_FILE,
   iamConnectionString,

@@ -15,6 +15,7 @@
 import { sql } from 'drizzle-orm';
 import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
+import { boardVisibleTo, onUnconfirmedBoard } from './board-visibility.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import { idArray, waitsForVector } from './processing-stages.js';
 import type { Tx } from './tx.js';
@@ -38,10 +39,14 @@ export interface JobToEmbed {
   readonly contentHash: string;
 }
 
-/** Deletes vectors of closed jobs (they cannot be applied to) and returns how many. */
+/**
+ * Deletes vectors of closed jobs (they cannot be applied to) and of jobs on a board nobody has
+ * confirmed (T-894 D3: such a job has none, and loses the one it had when the board lost its
+ * confirmation). Returns how many.
+ */
 export async function pruneClosedJobEmbeddings(tx: Tx): Promise<number> {
   const res = await tx.execute(sql`DELETE FROM job_embeddings e USING jobs j
-    WHERE e.job_id = j.id AND j.closed_at IS NOT NULL`);
+    WHERE e.job_id = j.id AND (j.closed_at IS NOT NULL OR ${onUnconfirmedBoard('j')})`);
   return res.rowCount ?? 0;
 }
 
@@ -154,6 +159,8 @@ export interface RecallHit {
 export interface RecallOptions {
   readonly model: string;
   readonly limit: number;
+  /** T-894 D3, a second check only (the vectors are the first): the person the recall is for. */
+  readonly userId: string;
   readonly efSearch?: number;
 }
 
@@ -188,7 +195,8 @@ export async function recallJobs(
       LIMIT ${fetch})
     SELECT c.job_id, c.distance
     FROM cand c JOIN jobs j ON j.id = c.job_id
-    WHERE j.closed_at IS NULL AND j.enrich_level = 'full' AND ${notAutoFlagged('j')} ${restrict}
+    WHERE j.closed_at IS NULL AND j.enrich_level = 'full' AND ${notAutoFlagged('j')}
+      AND ${boardVisibleTo('j', options.userId)} ${restrict}
     ORDER BY c.distance
     LIMIT ${options.limit}`);
   return res.rows.map((r) => ({ jobId: r.job_id, similarity: 1 - r.distance }));
