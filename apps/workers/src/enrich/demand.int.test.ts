@@ -160,7 +160,7 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
     sourceId = ids.get('fixture_ats') ?? '';
     const c = await one("INSERT INTO companies (name) VALUES ('Northwind') RETURNING id");
     boardId = await one(
-      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'fixture', 'a') RETURNING id",
+      "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'fixture', 'a', 'import') RETURNING id",
       [c],
     );
   });
@@ -226,18 +226,18 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
   });
 
   it('AC 3: adding the title and upgrading makes the job full and visible to match recall', async () => {
-    expect(await sys((tx) => titleCandidates(tx, [dataSci], 50))).toEqual([]);
+    expect(await sys((tx) => titleCandidates(tx, [dataSci], 50, userId))).toEqual([]);
     await q('INSERT INTO profile_titles (user_id, profile_id, title_id) VALUES ($1, $2, $3)', [
       userId,
       profileId,
       dataSci,
     ]);
     const calls = t.calls;
-    const r = await upgradeForProfile({ data, gateway }, [dataSci]);
+    const r = await upgradeForProfile({ data, gateway }, [dataSci], userId);
     expect(r).toEqual({ marked: 1, upgraded: 1, budgetExhausted: false });
     expect(t.calls).toBe(calls + 2);
     expect(await level('out')).toMatchObject({ enrich_level: 'full', enrich_status: 'done', n: 1 });
-    const hit = await sys((tx) => titleCandidates(tx, [dataSci], 50));
+    const hit = await sys((tx) => titleCandidates(tx, [dataSci], 50, userId));
     expect(hit).toHaveLength(1);
   });
 
@@ -250,7 +250,7 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
     // Designer is nobody's target: all three are basic.
     await runEnrichPass({ data, gateway });
     expect((await level('d1'))?.enrich_level).toBe('basic');
-    const r = await upgradeForProfile({ data, gateway }, [designer], 2);
+    const r = await upgradeForProfile({ data, gateway }, [designer], userId, 2);
     expect(r).toMatchObject({ marked: 2, upgraded: 2 });
     const rows = await q<{ n: number }>(
       "SELECT count(*)::int AS n FROM jobs WHERE enrich_level = 'basic' AND title_id = $1",
@@ -260,6 +260,6 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
   });
 
   it('a basic job never reaches match recall', async () => {
-    expect(await sys((tx) => titleCandidates(tx, [designer], 50))).toHaveLength(2);
+    expect(await sys((tx) => titleCandidates(tx, [designer], 50, userId))).toHaveLength(2);
   });
 });

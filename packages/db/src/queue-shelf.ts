@@ -4,6 +4,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { paySql } from './pay.js';
+import { boardVisibleTo } from './board-visibility.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
@@ -141,6 +142,7 @@ export async function loadShelf(
       AND NOT EXISTS (SELECT 1 FROM posting_reports r
                       WHERE r.user_id = ${userId} AND r.job_id = m.job_id)
       AND ${notAutoFlagged('j')}
+        AND ${boardVisibleTo('j', userId)}
     ORDER BY ${at} DESC, m.job_id
     LIMIT ${QUEUE_WINDOW}`);
   return res.rows.map((r) => ({

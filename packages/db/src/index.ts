@@ -225,6 +225,7 @@ export {
 } from './crawl-lease.js';
 export * from './retention.js';
 export * from './board-confirmation.js';
+export * from './board-backfill.js';
 export {
   boardHealthCounts,
   claimBoardsForHealthProbe,

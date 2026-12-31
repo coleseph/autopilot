@@ -3,7 +3,9 @@
  * user-added-company store. Network work happens outside any transaction: claim, probe, record.
  */
 import {
+  backfillUserBoards,
   claimBoardsForHealthProbe,
+  createDataAccess,
   LeaseLost,
   recordHealthProbe,
   releaseBoardLease,
@@ -12,7 +14,10 @@ import {
   type ProbeOutcome,
   type Tx,
 } from '@autopilot/db';
+import { normalizeCompanyName } from '@autopilot/core';
 import {
+  boardCompanyName,
+  boardFromUrl,
   DIRECTORY_ATTRIBUTION,
   MAX_DIRECTORY_BYTES,
   probeBoard,
@@ -21,7 +26,7 @@ import {
   type Fetcher,
 } from '@autopilot/sources';
 
-import { currentOrigin } from '@autopilot/observability';
+import { currentOrigin, withSystemTrace } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
@@ -108,6 +113,41 @@ export async function runDirectorySeed(
   if (Buffer.byteLength(text) > MAX_DIRECTORY_BYTES) throw new Error('directory file is too large');
   const summary = await seedFromDirectory(dbRegistryStore(data), text);
   return { ...summary, attribution: DIRECTORY_ATTRIBUTION };
+}
+
+/**
+ * T-894 D8 (`pnpm ops:backfill-user-boards`): gives each user-added board a company named from the
+ * board, moves its jobs, and records who added it. The filters of D3 hide an unconfirmed board from
+ * everyone else, so run it once before they matter; running it again changes nothing.
+ */
+export function correctUserBoards(data: DataAccess): Promise<{ fixed: number; remaining: number }> {
+  const nameOf = (b: { ats: string; slug: string }) => {
+    const name = boardCompanyName({ slug: b.slug });
+    return { name, normalized: normalizeCompanyName(name) };
+  };
+  const boardOfUrl = (url: string) => {
+    const b = boardFromUrl(url);
+    return b === undefined ? null : { ats: b.ats, slug: b.slug };
+  };
+  return sys(data, 'backfill user boards', (tx) => backfillUserBoards(tx, { nameOf, boardOfUrl }));
+}
+
+/** The body of `pnpm ops:backfill-user-boards`: opens the worker connection, runs, prints the counts. */
+export async function backfillUserBoardsCommand(
+  url: string | undefined,
+  log: (line: string) => void,
+): Promise<number> {
+  if (url === undefined || url === '') {
+    log('DATABASE_URL is required');
+    return 2;
+  }
+  const data = createDataAccess({ connectionString: url, max: 1, userRole: 'autopilot_worker' });
+  try {
+    log(JSON.stringify(await withSystemTrace('ops_script', () => correctUserBoards(data))));
+    return 0;
+  } finally {
+    await data.close();
+  }
 }
 
 export * from './company-pages.js';

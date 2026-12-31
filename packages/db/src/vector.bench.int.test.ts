@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * T-308 benchmark: vector recall p95 under 50 ms (acceptance criterion 1) and recall quality
  * against an exact scan. It builds `BENCH_VECTOR_JOBS` clustered 1024-d vectors (default 20 000,
@@ -93,7 +94,7 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
         const t0 = performance.now();
         const got = await data.withSystemTx(
           { scope: 'discovery', reason: 'benchmark', trace: testTraceOrigin() },
-          (tx) => recallJobs(tx, q, { model: 'bench', limit: 50 }),
+          (tx) => recallJobs(tx, q, { model: 'bench', limit: 50, userId: randomUUID() }),
         );
         times.push(performance.now() - t0);
         const exact = await tdb.pool

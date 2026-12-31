@@ -156,7 +156,7 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
     const first = await job();
     const second = await job();
     await copyOf(second, first);
-    const ids = await withUserTx(db, who.user, (tx) => titleCandidates(tx, [title], 500));
+    const ids = await withUserTx(db, who.user, (tx) => titleCandidates(tx, [title], 500, who.user));
     expect(ids).toContain(first);
     expect(ids).not.toContain(second);
     // Even when a copy is scored, it is not stored.

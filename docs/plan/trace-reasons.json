@@ -117,7 +117,7 @@
   },
   "T-894 AC 3": {
     "kind": "later-part",
-    "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the visibility filters of D3, the copy key of D4, the lane and send of D5) proves this criterion by naming it in a test title and replaces this entry",
+    "reason": "T-894 lands in parts. Part 2 filters the match, the queue, the vectors and the model upgrade (tests name this criterion already); the part after it filters the search rows, the public pages and the landing page counts, and removes this entry",
     "until": "2027-01-06"
   },
   "T-894 AC 4": {

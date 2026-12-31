@@ -5,6 +5,7 @@
 import { sql } from 'drizzle-orm';
 import { jsonRows } from './json-rows.js';
 import { PAY_MAX, PAY_MIN } from './pay.js';
+import { boardVisibleTo } from './board-visibility.js';
 import { idArray, waitsForModel, waitsForRules } from './processing-stages.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
@@ -250,18 +251,19 @@ export async function markBasicForUpgrade(
   tx: Tx,
   titleIds: readonly string[],
   cap: number,
+  userId: string,
 ): Promise<string[]> {
   if (titleIds.length === 0 || cap < 1) return [];
   const res = await tx.execute<{ id: string }>(sql`
     UPDATE jobs SET enrich_status = 'pending', enrich_attempts = 0, enrich_claimed_at = NULL
     WHERE id IN (
-      SELECT id FROM jobs
-      WHERE enrich_level = 'basic' AND enrich_status = 'done' AND closed_at IS NULL
-        AND content_hash IS NOT NULL
-        AND title_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(titleIds)}::jsonb)::uuid)
-      ORDER BY last_seen_at DESC NULLS LAST, id
+      SELECT j.id FROM jobs j
+      WHERE j.enrich_level = 'basic' AND j.enrich_status = 'done' AND j.closed_at IS NULL
+        AND j.content_hash IS NOT NULL AND ${boardVisibleTo('j', userId)}
+        AND j.title_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(titleIds)}::jsonb)::uuid)
+      ORDER BY j.last_seen_at DESC NULLS LAST, j.id
       LIMIT ${Math.trunc(cap)}
-      FOR UPDATE SKIP LOCKED)
+      FOR UPDATE OF j SKIP LOCKED)
     RETURNING id`);
   return res.rows.map((r) => r.id);
 }
