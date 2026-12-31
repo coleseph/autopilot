@@ -42,12 +42,12 @@ Options 1 and 3 together, and Gmail later. cole: "We're gonna have to build both
 - Mail to our address that we do not send on is held, and goes only 7 days after the person was told of it, with the choice to have it sent on. This is how "never auto-delete user email" holds where ours is the only copy. It is encrypted, nobody can read it with us, and it is normally gone after 14 days, later only when the notice was late. Sign-in codes are no exception.
 - Someone who leaves chooses between 12 more months of forwarding and a stop. The first waits for question 40 of the lawyer list.
 
-**Proposed, not decided:** a readable copy of mail to our address for 7 days, encrypted and seen by the person only. D-16 says that no bodies are stored, so this needs cole's yes.
+**Decided by cole on 2026-12-31** (card `cmsg_012TUKQvKZnsendvkXPtrai9NiwyDPWML7RvdNkjcuorpq`): a readable copy of mail to our address for 7 days, encrypted and seen by the person only. D-16 is changed for this one case.
 
 ## Consequences
 
 - We become the way an interview invitation reaches a person. A mistake or an outage of ours can cost one, so the app shows every message we received, and waiting mail raises an alarm.
-- The mail domain is permanent, because employers keep the address. It can be neutral and separate from the product's name. cole picks it.
+- The mail domain is permanent, because employers keep the address. cole was asked on 2026-12-31 whether to take a neutral one now, and chose to wait for the final product name (card `cmsg_012TUKQvKZnsendvkXPtrai97Uv1brfaiG3wRGkNGcadEN`). So no real mail arrives before the name is chosen. The build does not wait.
 - Mail that an employer sends to the address on the resume is not seen by us, unless the design finds a safe answer.
 - By our reading, Google's verification, the lab check, the limit of 100 and the addendum do not apply to either way, because we call no Google API. That is not legal advice.
 - Automatic messages from the person's Gmail (ADR-0039) still need Google.
