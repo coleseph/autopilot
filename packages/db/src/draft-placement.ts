@@ -36,9 +36,10 @@ export async function placeDraftedLane(
   const row = res.rows[0];
   if (row === undefined) return false;
   if (row.lane === input.lane) return true;
+  // The row is locked above and was read as drafted there, so the id is enough here.
   await tx.execute(sql`
     UPDATE applications SET lane = ${input.lane}
-     WHERE id = ${input.applicationId} AND state = 'drafted'`);
+     WHERE id = ${input.applicationId} AND user_id = ${input.userId}`);
   await tx.execute(sql`
     INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
     VALUES (${input.userId}, 'system:draft', 'application.lane_placed', 'application',
