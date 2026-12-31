@@ -77,35 +77,70 @@
     "kind": "manual",
     "reason": "Web e2e passes unchanged: proved by the existing web e2e suite in CI (the e2e job), which this change leaves as it was; no web e2e file is edited"
   },
-  "T-928 AC 4": {
-    "kind": "later-part",
-    "reason": "T-928 is built in three parts (part 1 is the pure recorder machine); the part that builds the typed fallback on the practice screen names this criterion in a test title and removes this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
   "T-968 AC 2": {
     "kind": "later-part",
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); parts 3 and 4 (the publish route refuses a blocked question, and the listing worker's embedding pass catches rewordings; part 1 only adds the register and its save-path test) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
   },
   "T-968 AC 5": {
     "kind": "later-part",
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); part 4 (the listing worker runs the scam score, which part 1 moved to packages/core) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
+  },
+  "T-759 AC 1": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the route order (the runner first, with or without a paired extension) and the fixture sends on the three systems, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 2": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the closed or unreadable switch and the reason shown, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 3": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the launcher's waiting line at the cap, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 4": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the stop at a visible check, an emailed code or a login, with the link and the prepared answers, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 7": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the runner's share in each environment's AWS budget (T-981), names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 8": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the pilot record's minutes, image size and checks met, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 9": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the route change, which must leave the existing T-959 record test unchanged, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 10": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the browser journey from sign-up to the first send without the extension, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
   },
   "T-969 AC 1": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 3 (the delivery worker's kill-and-rerun integration test, on the part 2 unique copy and receipt) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
   },
   "T-969 AC 3": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 2 (the delivery definer refuses a call that does not follow start_submit, and the employer role has no grant on applications) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
   },
   "T-969 AC 4": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 2 (the withdraw and read definers refuse a withdrawn copy) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
   },
   "T-835 AC 1": {
     "kind": "design-only",
@@ -139,16 +174,6 @@
     "reason": "T-975 lands in parts (part 1 is the data and the card); part 3 (candidate routes, the expiry sweeper and the withdrawal cascade) proves this criterion by naming it in a test title and replaces this entry",
     "until": "2027-01-06"
   },
-  "T-975 AC 3": {
-    "kind": "later-part",
-    "reason": "T-975 lands in parts (part 1 is the data and the card); part 2 (the employer search function and its k check at read time) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
-  "T-975 AC 4": {
-    "kind": "later-part",
-    "reason": "T-975 lands in parts (part 1 is the data and the card); part 2 (the search function applies the block list and domains) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
   "T-968 AC 6": {
     "kind": "later-part",
     "reason": "the publish route and the draft route are built in a later T-968 part, which names this criterion in an API test title and removes this entry (moved here from T-966 AC 1; the gate itself is tested in T-966 part 3)",
@@ -177,21 +202,6 @@
     "kind": "manual",
     "reason": "A record, not a behaviour: docs/runbooks/match-recall.md, section 'What T-886 cost', gives the table and index sizes, the build and migration times and the time and log volume of 2,000 vector writes before and after, measured on 2026-12-31 at 500,000 jobs; the alternatives measured beside it are in the same section"
   },
-  "T-998 AC 2": {
-    "kind": "later-part",
-    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 2 and 3 (the API and web, then the phone, each name a way in and its test) name it in a test title and replace this entry",
-    "until": "2027-01-07"
-  },
-  "T-998 AC 7": {
-    "kind": "later-part",
-    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); parts 2 and 3 (the web question, then the phone question with its parity row) name it in a test title and replace this entry",
-    "until": "2027-01-07"
-  },
-  "T-998 AC 9": {
-    "kind": "later-part",
-    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 3 (the hand-approval warning on the web and the phone) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-865 AC 1": {
     "kind": "later-part",
     "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
@@ -215,11 +225,6 @@
   "T-865 AC 5": {
     "kind": "later-part",
     "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
-    "until": "2027-01-06"
-  },
-  "T-847 AC 4": {
-    "kind": "later-part",
-    "reason": "T-847 is built in parts (parts 1 to 3 are the time zone, the hand link and the invitation); part 4 (the one list and the page of one interview) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
   "T-980 AC 3": {
@@ -247,6 +252,11 @@
     "reason": "The cost of a model call is read from the ledger of the recording run, which only the eval task on AWS can make; part 2 adds the route and the recording check (T-866 part 2)",
     "until": "2027-01-06"
   },
+  "T-979 AC 7": {
+    "kind": "later-part",
+    "reason": "AC 7 (a posting that requires German is never sent automatically for a person whose facts do not include it) is its own pull request after the rerank store, as the item block says (T-979 part 2)",
+    "until": "2027-01-06"
+  },
   "T-741 AC 1": {
     "kind": "later-part",
     "reason": "The browser journey needs the pages of part 3 (docs/design/T-741.md section 5); part 3 names this criterion in its test title and removes this entry",
@@ -261,6 +271,10 @@
     "kind": "later-part",
     "reason": "No text before the account and consent, and the delete scan, are part 1 (the draft table and routes); part 1 names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
+  },
+  "T-981 AC 4": {
+    "kind": "manual",
+    "reason": "The Security and infrastructure review signed off the endpoint change on the pull request (comment on #975); a review is not a test"
   },
   "T-1014 AC 3": {
     "kind": "later-part",

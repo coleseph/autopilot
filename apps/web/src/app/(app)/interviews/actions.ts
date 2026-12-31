@@ -2,7 +2,12 @@
 
 import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
-import { dismissInterview, scheduleInterview, thankYouSent } from '../../../lib/interviews-api.js';
+import {
+  dismissInterview,
+  linkInterviewItem,
+  scheduleInterview,
+  thankYouSent,
+} from '../../../lib/interviews-api.js';
 import { ERROR, NOTICE, toIso } from '../../../lib/interviews-view.js';
 import { requireSession } from '../../../lib/session.js';
 import type { SupportApiDeps } from '../../../lib/support-api.js';
@@ -42,11 +47,16 @@ export async function interviewAction(
     const at = toIso(text(form, 'when'), text(form, 'offset'));
     if (at === null) return failed('invalid');
     res = await scheduleInterview(d, itemId, at);
+  } else if (action === 'link') {
+    const applicationId = text(form, 'applicationId');
+    if (!ID.test(applicationId)) return failed('invalid');
+    res = await linkInterviewItem(d, itemId, applicationId);
   } else if (action === 'thank_you') res = await thankYouSent(d, itemId);
   else if (action === 'dismiss') res = await dismissInterview(d, itemId);
   else return failed('invalid');
   if (!res.ok) return failed(res.reason);
   revalidatePath('/interviews');
+  revalidatePath(`/interviews/${itemId}`);
   return {
     ok: true,
     message: Object.hasOwn(NOTICE, action) ? (NOTICE[action] ?? 'Done.') : 'Done.',

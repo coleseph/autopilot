@@ -63,6 +63,9 @@ export async function recordConsequences(
       trace,
     });
   if (invitation !== null && itemId !== null)
-    await recordInvitation(tx, userId, itemId, invitation);
+    await recordInvitation(tx, userId, itemId, {
+      ...invitation,
+      authenticated: m.cls.authenticated,
+    });
   return outcome;
 }

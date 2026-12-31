@@ -188,4 +188,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 board visibility', () => {
     await save(who, []);
     expect(await matched(who.profile)).toEqual([original]);
   });
+
+  it('T-894 AC 3: two copies of an original the person cannot see both keep their match, and a skip on the second reaches the original once they can see it', async () => {
+    const who = await user();
+    const original = await job(await board(false));
+    const [first, second] = [await job(await board(true)), await job(await board(true))];
+    await save(who, [first, second]);
+    await q('UPDATE jobs SET duplicate_of = $2 WHERE id = ANY ($1::uuid[])', [
+      [first, second],
+      original,
+    ]);
+    await q("UPDATE matches SET status = 'skipped', skipped_at = now() WHERE job_id = $1", [
+      second,
+    ]);
+    await save(who, []);
+    expect((await matched(who.profile)).sort()).toEqual([first, second].sort());
+    await q(
+      'INSERT INTO user_boards (user_id, board_id) SELECT $1, board_id FROM jobs WHERE id = $2',
+      [who.user, original],
+    );
+    await save(who, [original]);
+    expect(await matched(who.profile)).toEqual([original]);
+    const status = await q<{ status: string }>(
+      'SELECT status FROM matches WHERE profile_id = $1 AND job_id = $2',
+      [who.profile, original],
+    );
+    expect(status[0]?.status).toBe('skipped');
+  });
 });

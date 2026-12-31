@@ -7,6 +7,7 @@ import {
   type AiConsentView,
 } from '@autopilot/contracts';
 import {
+  clearReranks,
   readAiConsent,
   requestMatchRefresh,
   withdrawAiConsent,
@@ -34,6 +35,16 @@ function viewOf(record: AiConsentRecord): AiConsentView {
     answeredVersion: record.version,
     answeredAt: record.at === null ? null : record.at.toISOString(),
   };
+}
+
+/**
+ * After an answer, the next match run starts over: a grant brings vector recall and rerank, and
+ * (T-979 D8) a withdrawal or a no first drops the stored model answers, because a model's words
+ * about a person do not outlive their consent.
+ */
+async function afterAnswer(tx: UserTx, userId: string, granted: boolean): Promise<void> {
+  if (!granted) await clearReranks(db(tx), userId);
+  await requestMatchRefresh(db(tx), userId, 'all');
 }
 
 /**
@@ -83,8 +94,7 @@ export function createAiConsentService(): AiConsentService {
       if (!(await writeAiConsent(db(tx), userId, input.answer, input.version, at))) {
         throw new AppError('not_found', 'Not found');
       }
-      // Matches made without the model get their vector recall and rerank on the next run.
-      if (input.answer === 'granted') await requestMatchRefresh(db(tx), userId, 'all');
+      await afterAnswer(tx, userId, input.answer === 'granted');
       await audit(
         tx,
         userId,
@@ -98,6 +108,7 @@ export function createAiConsentService(): AiConsentService {
       const at = new Date();
       const out = await withdrawAiConsent(db(tx), userId, AI_CONSENT_VERSION, at);
       if (!out.written) throw new AppError('not_found', 'Not found');
+      await afterAnswer(tx, userId, false);
       await audit(tx, userId, 'ai_consent.withdraw', client);
       return {
         ...viewOf({ answer: 'declined', version: AI_CONSENT_VERSION, at }),

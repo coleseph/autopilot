@@ -24,6 +24,14 @@ describe('queue buckets and reminders', () => {
       }),
     ).toBe('upcoming');
   });
+  it('T-847 AC 3: a cancelled item raises no reminder', () => {
+    const now = new Date('2026-12-18T12:00:00Z');
+    expect(reminderFor({ ...base, replyBy: '2026-12-19' }, now)).not.toBeNull();
+    expect(reminderFor({ ...base, replyBy: '2026-12-19', cancelled: true }, now)).toBeNull();
+    const soon = { ...base, scheduledAt: '2026-12-18T20:00:00Z' };
+    expect(reminderFor(soon, now)).not.toBeNull();
+    expect(reminderFor({ ...soon, cancelled: true }, now)).toBeNull();
+  });
   it('reminders', () => {
     const now = new Date('2026-12-18T12:00:00Z');
     expect(reminderFor({ ...base, replyBy: '2026-12-19' }, now)).toEqual({
