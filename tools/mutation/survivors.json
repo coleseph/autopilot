@@ -22,7 +22,8 @@
       "replacement": "true"
     }
   ],
-  "api-routing": [
+  "api-routing": [],
+  "api-requests": [
     {
       "file": "apps/api/src/routing/defineRoute.ts",
       "mutator": "StringLiteral",
@@ -71,6 +72,13 @@
       "original": "impl.ownership?.(tx, principal, id)",
       "reason": "Equivalent: registration refuses an owner route without an ownership function, so impl.ownership is always defined on this path.",
       "replacement": "impl.ownership(tx, principal, id)"
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof csrf === 'string'",
+      "reason": "Equivalent under Node: the HTTP parser joins a repeated custom header into one string, so these headers are never arrays when they reach the route.",
+      "replacement": "true"
     },
     {
       "file": "apps/api/src/routing/defineRoute.ts",
