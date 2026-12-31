@@ -1,0 +1,3 @@
+# Narrow count table for the start page (T-865 D2)
+table("start_roles", "Discovery", "global", "T-865", "with its search row; deleted when the role closes", [("role_id", "S0"), ("title_id", "S0"), ("level", "S0"), ("work_type", "S0"), ("refuses_sponsor", "S0"), ("needs_us_person", "S0"), ("needs_clearance", "S0"), ("pay_top_usd", "S0"), ("mode", "S0"), ("remote_us", "S0"), ("in_us", "S0"), ("place_ids", "S0"), ("states", "S0"), ("first_listed_at", "S0"), ("hidden", "S0")],
+    note="One narrow row for each role that may be counted for a visitor of the start page. Holds no text and nothing a visitor said (T-865 D2).")

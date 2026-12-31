@@ -8,7 +8,6 @@
  * becomes ConnectorError `unknown_company`.
  */
 import { z } from 'zod';
-import { LIST_MAX_BYTES } from '../core/fetcher.js';
 import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
@@ -21,7 +20,7 @@ import {
   assertSlug,
   ConnectorError,
   defined,
-  getJson,
+  getJsonItems,
   parseDate,
   publicApiTerms,
   readEntries,
@@ -46,7 +45,6 @@ const Job = z.looseObject({
   created_at: z.string().nullish(),
 });
 type WorkableJob = z.infer<typeof Job>;
-const Body = z.looseObject({ jobs: z.array(z.unknown()) });
 
 export const workableConnector: SourceConnector = {
   ats: 'workable',
@@ -64,13 +62,14 @@ export const workableConnector: SourceConnector = {
       const account = assertSlug(board.slug);
       let res;
       try {
-        res = await getJson(
+        res = await getJsonItems(
           client,
           `https://apply.workable.com/api/v1/widget/accounts/${account}?details=true`,
           'workable list',
           board,
+          'jobs',
           signal,
-          { maxBytes: LIST_MAX_BYTES, onLarge },
+          { onLarge },
         );
       } catch (err) {
         if (err instanceof ConnectorError && err.code === 'http_404') {
@@ -79,7 +78,7 @@ export const workableConnector: SourceConnector = {
         throw err;
       }
       if (res.notModified) return { notModified: true, postings: [] };
-      const { read, rejected } = readEntries(Body.parse(res.json).jobs, Job, 'shortcode');
+      const { read, rejected } = readEntries(res.items, Job, 'shortcode');
       return {
         notModified: false,
         ...rejectedPart(rejected),

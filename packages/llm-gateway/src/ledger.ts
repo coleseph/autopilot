@@ -28,6 +28,8 @@ export type LedgerOutcome =
 
 export interface LedgerRow {
   readonly userId: string | null;
+  /** A visitor without an account (T-863). The row says only that: no guest id and no address. */
+  readonly guest?: true;
   readonly route: string;
   readonly model: LedgerModel;
   readonly effort: Effort | 'none';
