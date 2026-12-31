@@ -145,6 +145,8 @@ describe.skipIf(DATABASE_URL === undefined)(
         incr: (k, t) => kv.incr(k, t),
         take: (k) => kv.take(k),
         hit: (k, w) => kv.hit(k, w),
+        touch: (k, t) => kv.touch(k, t),
+        claimMembers: (...a) => kv.claimMembers(...a),
       };
       const s2 = createJobSearchService(KEYS, undefined, spied);
       await app.withUserTx(A, (tx) => s2.counts({ q: 'secret words' }, { userId: A, tx }));
