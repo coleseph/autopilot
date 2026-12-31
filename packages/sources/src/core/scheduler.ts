@@ -250,6 +250,20 @@ export interface TickSummary {
 /** The stored error of a board whose listing is mostly unreadable (T-822). */
 export const SHAPE_CHANGED = 'ConnectorError:shape_changed';
 
+/**
+ * T-829: the stored errors that mean the hiring system said the board does not exist: a 404 or 410,
+ * or the connector's own reading of one (an unknown company or account). Nothing else counts: a
+ * refusal, a DNS failure, a timeout and a 5xx say nothing about the board itself.
+ */
+const NOT_FOUND_ERRORS: ReadonlySet<string> = new Set([
+  'ConnectorError:http_404',
+  'ConnectorError:http_410',
+  'ConnectorError:unknown_company',
+]);
+export function isBoardNotFound(error: string): boolean {
+  return NOT_FOUND_ERRORS.has(error);
+}
+
 /** Error text safe to store: the error's class and code, never a body or URL. */
 function describe(err: unknown): string {
   if (err instanceof Error) {

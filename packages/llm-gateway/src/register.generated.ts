@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '3d0fad2348e8f9ee0954bfff705577d9f4fe16307cd667f71f9179bd15cfc63b';
+export const REGISTER_HASH = 'e3bb48a14eaafaa47e501fe6ef42883595eedefc45aedf30ec4e1a574daf4ea9';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -233,6 +233,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.due_at': { cls: 'S0', flags: '' },
   'company_boards.etag': { cls: 'S0', flags: '' },
   'company_boards.failure_count': { cls: 'S0', flags: '' },
+  'company_boards.gone_count': { cls: 'S0', flags: '' },
+  'company_boards.gone_first_at': { cls: 'S0', flags: '' },
   'company_boards.health': { cls: 'S0', flags: '' },
   'company_boards.host_key': { cls: 'S0', flags: '' },
   'company_boards.id': { cls: 'S0', flags: '' },
@@ -250,6 +252,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.paused_until': { cls: 'S0', flags: '' },
   'company_boards.refresh_interval_s': { cls: 'S0', flags: '' },
   'company_boards.retired_at': { cls: 'S0', flags: '' },
+  'company_boards.retired_reason': { cls: 'S0', flags: '' },
   'company_boards.slug': { cls: 'S0', flags: '' },
   'company_boards.updated_at': { cls: 'S0', flags: '' },
   'company_boards.url': { cls: 'S0', flags: '' },
@@ -827,6 +830,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.board_id': { cls: 'S0', flags: '' },
   'jobs.canonical_url': { cls: 'S0', flags: 'U' },
   'jobs.closed_at': { cls: 'S0', flags: '' },
+  'jobs.closed_reason': { cls: 'S0', flags: '' },
   'jobs.comp_currency': { cls: 'S0', flags: '' },
   'jobs.comp_max': { cls: 'S0', flags: '' },
   'jobs.comp_min': { cls: 'S0', flags: '' },
