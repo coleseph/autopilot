@@ -28,7 +28,7 @@ LANES = {
   ("T-950", "land #822 (part 4; conflicts with main). Part 5 waits for the first deploy"),
   ("T-822", ""), ("T-823", ""), ("T-821", ""), ("T-832", ""),
   ("T-956", "the rest of part 3b (the confirm-mapping action and the `answers_needed` item), then parts 4 and 5 (project memory ask-once-build.md)"),
-  ("T-826", ""), ("T-831", ""),
+  ("T-826", ""), ("T-831", ""), ("T-886", "right after T-831 (#914) is on main"),
   ("T-957", "all three parts of the design"), ("T-959", "part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md)"), ("T-827", ""), ("T-978", ""), ("T-859", "")]),
  "O7": ("O", "Merge path, job processing, designs, landing page (Opus part), phone gates", [
   ("T-890", ""), ("T-861", ""), ("T-824", ""), ("T-835", ""), ("T-844", ""), ("T-969", "parts 2 to 4 of the design"),
