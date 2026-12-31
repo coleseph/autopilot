@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, withMobile, type AuthPolicy } from '../route';
+import { defineContract, type AuthPolicy } from '../route';
 
 /**
  * The candidate's side of an application to a job an employer wrote in the app (T-969 part 4,
  * docs/design/T-969.md D5 and section 7): send it with one press, see what the employer received and
  * when they opened it, and take it back. An application on another system answers 409 `not_in_app`.
+ * Web only until the phone has its screens (part 4c).
  */
 const applicationOwner: AuthPolicy = {
   kind: 'owner',
@@ -35,7 +36,7 @@ export const applicationsSend = defineContract({
     approveCoverTemplate: z.boolean().optional(),
   }),
   response: z.object({ state: z.literal('submitted'), sentAt: z.iso.datetime() }),
-  auth: withMobile(applicationOwner),
+  auth: applicationOwner,
   externalIo: true,
   rateLimit: 'render',
 });
@@ -62,7 +63,7 @@ export const applicationsReceipt = defineContract({
   path: '/v1/applications/:applicationId/receipt',
   params,
   response: ApplicationReceiptView,
-  auth: withMobile(applicationOwner),
+  auth: applicationOwner,
 });
 
 /** Closes the employer's copy and the application, together. Asking again answers the same. */
@@ -73,5 +74,5 @@ export const applicationsWithdraw = defineContract({
   params,
   body: strict({}),
   response: z.object({ state: z.literal('withdrawn'), withdrawnAt: z.iso.datetime() }),
-  auth: withMobile(applicationOwner),
+  auth: applicationOwner,
 });

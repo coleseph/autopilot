@@ -533,7 +533,8 @@ describe('T-005 security acceptance', () => {
           JSON.stringify(st.Resource).includes('KeysObjects');
         // T-969: a new key for one copy an employer receives; the block 'T-969' below pins the rest.
         const sharedCopy =
-          role === 'PrivacyWorkers' &&
+          // The API too, for a person's own press of Send (part 4).
+          ['PrivacyWorkers', 'Api'].includes(role) &&
           st.Sid === 'SharedCopyKeys' &&
           st.Action === 'kms:GenerateDataKey' &&
           c.Null?.['kms:EncryptionContext:org_id'] === 'false' &&
@@ -1255,17 +1256,21 @@ describe('T-969: the key of the copies employers receive (ADR-0026 amendment)', 
     .flatMap(([id, r]) => statementsOf(r.Properties ?? {}).map((statement) => ({ id, statement })))
     .filter((x) => JSON.stringify(x.statement).includes(keyIds[0] ?? '?'));
 
-  it('is a key of its own that only the privacy workers may use, and only to make a new data key', () => {
+  it('is a key of its own that only the privacy workers and the API may use, and only to make a new data key', () => {
     expect(keyIds).toHaveLength(1);
-    expect(uses).toHaveLength(1);
-    expect(uses[0]?.id).toMatch(/^ComputePrivacyWorkersTaskRole/);
-    expect(uses[0]?.statement.Action).toBe('kms:GenerateDataKey');
-    const text = JSON.stringify(uses[0]?.statement);
-    expect(text).toContain('"kms:EncryptionContext:org_id":"false"');
-    expect(text).toContain('"kms:EncryptionContext:copy_id":"false"');
+    expect(uses.map((u) => u.id.replace(/TaskRole.*$/, '')).sort()).toEqual([
+      'ComputeApi',
+      'ComputePrivacyWorkers',
+    ]);
+    for (const { statement } of uses) {
+      expect(statement.Action).toBe('kms:GenerateDataKey');
+      const text = JSON.stringify(statement);
+      expect(text).toContain('"kms:EncryptionContext:org_id":"false"');
+      expect(text).toContain('"kms:EncryptionContext:copy_id":"false"');
+    }
   });
 
-  it('alarms on any use by a caller other than the privacy workers', () => {
+  it('alarms on any use by a caller other than the privacy workers and the API', () => {
     const t = Template.fromStack(platform);
     const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
       JSON.stringify(f).includes('SharedCopiesKeyOtherCaller'),
@@ -1274,8 +1279,9 @@ describe('T-969: the key of the copies employers receive (ADR-0026 amendment)', 
     const pattern = JSON.stringify(filters[0]);
     expect(pattern).toContain('Decrypt');
     expect(pattern).toContain('GenerateDataKey');
-    expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(1);
+    expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(2);
     expect(pattern).toContain('ComputePrivacyWorkersTaskRole');
+    expect(pattern).toContain('ComputeApiTaskRole');
     t.hasResourceProperties('AWS::CloudWatch::Alarm', {
       AlarmName: 'autopilot-prod-SharedCopiesKeyOtherCaller',
       AlarmActions: Match.anyValue(),

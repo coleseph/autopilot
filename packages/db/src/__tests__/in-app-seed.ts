@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { seedApplication, TEST_TERMS_FLAGS } from './db.js';
+import { seedApplication, TEST_TERMS_FLAGS } from './application-seed.js';
 
 /** The public copy of a published employer job, with the form its application is made from. */
 export async function listEmployerJobForTest(

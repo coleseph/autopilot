@@ -1953,10 +1953,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "security": [{ "cookieSession": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web", "mobile"],
+          "audiences": ["web"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -2034,10 +2034,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "security": [{ "cookieSession": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web", "mobile"],
+          "audiences": ["web"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -2094,10 +2094,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "security": [{ "cookieSession": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web", "mobile"],
+          "audiences": ["web"],
           "resource": "application",
           "idParam": "applicationId"
         }

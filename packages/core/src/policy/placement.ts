@@ -129,6 +129,9 @@ const refused = (i: LanePolicyInputV2, ...codes: CoverRefusal[]) =>
 /** The hiring system's name for the ATS lookups; '' matches no list. */
 const atsName = (i: LanePolicyInputV2): string => i.ats.kind ?? '';
 
+/** A job an employer wrote in the app: applying to it happens in the app, whoever sends. */
+const inApp = (i: LanePolicyInputV2): boolean => atsName(i) === 'autopilot';
+
 /** The systems v1 allowed, and jobs written in the app, which are delivered in it (T-969 D4). */
 const sendsAutomatically = (ats: string) => AUTO_ATS.has(ats) || ats === 'autopilot';
 
@@ -188,8 +191,9 @@ const RULES: readonly Rule[] = [
           'terms',
         )
       : null,
+  // T-969 part 4: a job in the app has no form to fill elsewhere, so by hand means their own Send there.
   (i) =>
-    i.autonomy === 'manual'
+    i.autonomy === 'manual' && !inApp(i)
       ? reason(
           'profile_manual',
           'manual',
@@ -341,6 +345,15 @@ const RULES: readonly Rule[] = [
           'org_new',
           'click',
           'One click: this employer joined recently, so you send to it yourself for now.',
+          'user_choice',
+        )
+      : null,
+  (i) =>
+    i.autonomy === 'manual' && inApp(i)
+      ? reason(
+          'review_chosen',
+          'click',
+          'One click: this profile is set to apply by hand, so you send this one yourself.',
           'user_choice',
         )
       : null,

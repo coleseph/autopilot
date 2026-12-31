@@ -41,6 +41,15 @@ type Source = 'principal' | 'verified' | 'row' | 'fresh' | 'bound' | 'guard';
 
 const R = (source: Source, why: string) => ({ source, why });
 const REGISTRY: Record<string, { source: Source; why: string }> = {
+  'apps/api/src/routing/subject.ts::sharedCopyKms>generateDataKey::KeyManagementService.generateDataKey':
+    R(
+      'guard',
+      'the key of an employer copy names an organisation and a copy, never a user (ADR-0026 amendment); any other context is refused',
+    ),
+  'packages/sending/src/in-app-person.ts::sendInAppByPerson>userKey::UserKeyring.get': R(
+    'principal',
+    'applications.send passes uid(c)',
+  ),
   'apps/api/src/files/service.ts::createFilesService>putServerObject>sealed::UserKey.encrypt': R(
     'bound',
     'the key comes from the caller, which fetched it with the principal (files routes use uid(c))',

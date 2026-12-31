@@ -109,6 +109,16 @@ describe('placeApplication (T-956)', () => {
     ]);
   });
 
+  it('a profile set to apply by hand gets one press in the app, because no other form exists (T-969)', () => {
+    const native = { ats: { kind: 'autopilot', adapterReady: true }, autonomy: 'manual' as const };
+    const placed = placeApplication(with_(native));
+    expect(placed).toMatchObject({ outcome: 'click', lane: 'one_tap' });
+    expect(placed.reasons).toMatchObject([{ code: 'review_chosen', category: 'user_choice' }]);
+    // Everything that comes before a click still does.
+    expect(placeApplication(with_({ ...native, scam: true })).outcome).toBe('skip');
+    expect(placeApplication(with_({ autonomy: 'manual' })).outcome).toBe('manual');
+  });
+
   it('rule edges: the minimum fit and the confidence bar themselves pass', () => {
     expect(placeApplication(with_({ fit: { score: 70, minimum: 70 } })).outcome).toBe('send');
     const form = SENDABLE.form;

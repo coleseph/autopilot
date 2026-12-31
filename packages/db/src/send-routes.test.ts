@@ -55,6 +55,8 @@ const ALLOWED = new Set([
   // T-969 part 3e: the recorder of in-app pilot sends, and its test.
   IN_APP_PILOT_MIGRATION,
   'packages/db/src/in-app-pilot.int.test.ts',
+  // T-969 part 4: its one use closes the route, to show that a person's own send does not need it.
+  'apps/api/src/applications/in-app.int.test.ts',
   'apps/workers/src/in-app/__tests__/in-app-rig.ts',
   'apps/workers/src/in-app/delivery.int.test.ts',
   'packages/db/src/__tests__/in-app-world.ts',

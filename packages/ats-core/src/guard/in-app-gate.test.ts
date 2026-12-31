@@ -6,7 +6,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolveDeployment, type Deployment } from './deployment.js';
 import type { GuardLogger } from './log.js';
-import { createInAppGate, type InAppGateDeps, type InAppSubmitRequest } from './in-app-gate.js';
+import {
+  createInAppGate,
+  createInAppPersonGate,
+  type InAppGateDeps,
+  type InAppPersonGateDeps,
+  type InAppSubmitRequest,
+} from './in-app-gate.js';
 
 const PROD: Deployment = resolveDeployment({ buildTarget: 'prod', env: { AUTOPILOT_ENV: 'prod' } });
 const NON_PROD: Record<string, Deployment> = {
@@ -287,5 +293,84 @@ describe('in-app gate (T-969 AC 5, gate half; D2)', () => {
     expect(Object.keys(g)).toEqual(['checkInApp']);
     d.routeOpen = vi.fn(() => Promise.resolve(false));
     return expect(g.checkInApp(REQ)).resolves.toMatchObject({ allowed: true });
+  });
+});
+
+describe('in-app gate for a send the person presses (T-969 D5)', () => {
+  const personDeps = (over: Partial<InAppPersonGateDeps> = {}) => ({
+    recipient: vi.fn(() => Promise.resolve({ isTest: false, senderIsOwner: false })),
+    personApproved: vi.fn(() => Promise.resolve(true)),
+    deployment: PROD,
+    logger: silent(),
+    ...over,
+  });
+  const check = (d: InAppPersonGateDeps, req: InAppSubmitRequest = REQ) =>
+    createInAppPersonGate(d).checkInApp(req);
+
+  it('allows a live delivery in prod when the person approved exactly this application', async () => {
+    const d = personDeps();
+    expect(await check(d)).toEqual({ allowed: true, mode: 'live', policyVersion: 'person' });
+    expect(d.personApproved).toHaveBeenCalledWith(REQ.applicationId);
+    expect(d.recipient).toHaveBeenCalledWith(REQ.orgId, REQ.applicationId);
+  });
+
+  it.each(Object.entries(NON_PROD))(
+    'keeps the deployment rule in %s: a real organisation never receives',
+    async (_name, deployment) => {
+      const d = personDeps({ deployment });
+      expect(await check(d)).toMatchObject({ reason: 'org_not_test_outside_prod' });
+      expect(d.personApproved).not.toHaveBeenCalled();
+      const test = () => Promise.resolve({ isTest: true, senderIsOwner: false });
+      expect(await check(personDeps({ deployment, recipient: test }))).toMatchObject({
+        allowed: true,
+        mode: 'fixture',
+      });
+    },
+  );
+
+  it('in prod a test organisation receives only from the owner', async () => {
+    const who = (senderIsOwner: boolean) => () => Promise.resolve({ isTest: true, senderIsOwner });
+    expect(await check(personDeps({ recipient: who(false) }))).toMatchObject({
+      reason: 'test_org_needs_owner',
+    });
+    expect(await check(personDeps({ recipient: who(true) }))).toMatchObject({ allowed: true });
+  });
+
+  it('refuses unless the approval answers exactly true, and when it cannot be read', async () => {
+    for (const answer of [false, undefined, null, 1, 'true', { covered: true }])
+      expect(
+        await check(personDeps({ personApproved: () => Promise.resolve(answer as boolean) })),
+      ).toEqual({
+        allowed: false,
+        reason: 'approval_not_covered',
+        detail: 'the person has not approved what would be sent',
+      });
+    expect(
+      await check(personDeps({ personApproved: () => Promise.reject(new Error('db down')) })),
+    ).toEqual({ allowed: false, reason: 'approval_unreadable', detail: 'db down' });
+  });
+
+  it('refuses a request that does not parse, and a recipient it cannot read', async () => {
+    const d = personDeps();
+    expect(await check(d, { ...REQ, orgId: 'x' })).toMatchObject({ reason: 'invalid_target' });
+    expect(d.recipient).not.toHaveBeenCalled();
+    expect(
+      await check(personDeps({ recipient: () => Promise.reject(new Error('gone')) })),
+    ).toMatchObject({ reason: 'recipient_unreadable' });
+  });
+
+  it('logs who pressed: a person here, the worker in the automatic gate', async () => {
+    const mine = silent();
+    await check(personDeps({ logger: mine }));
+    expect(mine.info).toHaveBeenCalledWith(
+      'submit_gate.allowed',
+      expect.objectContaining({ traceId: 'trace-1', target: 'in_app', by: 'person' }),
+    );
+    const theirs = silent();
+    await gate(deps({ logger: theirs })).checkInApp(REQ);
+    expect(theirs.info).toHaveBeenCalledWith(
+      'submit_gate.allowed',
+      expect.objectContaining({ by: 'worker' }),
+    );
   });
 });

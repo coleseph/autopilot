@@ -3244,6 +3244,23 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "ImportStagingOpen",
             },
             {
+              "Action": "kms:GenerateDataKey",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:copy_id": "false",
+                  "kms:EncryptionContext:org_id": "false",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSharedCopies8EE5226C",
+                  "Arn",
+                ],
+              },
+              "Sid": "SharedCopyKeys",
+            },
+            {
               "Action": "kms:Encrypt",
               "Condition": {
                 "Null": {
@@ -13739,7 +13756,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the privacy workers role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmDescription": "Something other than the privacy workers or API role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
         "AlarmName": "autopilot-dev-SharedCopiesKeyOtherCaller",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -13775,14 +13792,21 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
-              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "ComputePrivacyWorkersTaskRole48638454",
                   "Arn",
                 ],
               },
-              "") || ($.userIdentity.type != "AssumedRole")) }",
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeApiTaskRole2622619E",
+                  "Arn",
+                ],
+              },
+              "")) || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },
@@ -19890,6 +19914,23 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "ImportStagingOpen",
+            },
+            {
+              "Action": "kms:GenerateDataKey",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:copy_id": "false",
+                  "kms:EncryptionContext:org_id": "false",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSharedCopies8EE5226C",
+                  "Arn",
+                ],
+              },
+              "Sid": "SharedCopyKeys",
             },
             {
               "Action": "kms:Encrypt",
@@ -30696,7 +30737,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the privacy workers role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmDescription": "Something other than the privacy workers or API role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
         "AlarmName": "autopilot-prod-SharedCopiesKeyOtherCaller",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -30732,14 +30773,21 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
-              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "ComputePrivacyWorkersTaskRole48638454",
                   "Arn",
                 ],
               },
-              "") || ($.userIdentity.type != "AssumedRole")) }",
+              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeApiTaskRole2622619E",
+                  "Arn",
+                ],
+              },
+              "")) || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },
