@@ -17,7 +17,7 @@ Keep a pull request a draft until it is finished. The queue labels an open pull 
 
 ## Conflicts with main
 
-The queue starts the `merge-prep` workflow for an approved pull request that conflicts with main. That runs `merge:prep` on the branch and pushes the result, so no session is needed. An unreviewed one waits, because every push costs a full `ci` run. When a file conflicts that needs a decision, the workflow comments with its name, and the branch waits for a push.
+The queue starts the `merge-prep` workflow for an approved pull request that conflicts with main. That runs `merge:prep` on the branch and pushes the result, so no session is needed. An unreviewed one waits, because a push before the tests passed costs a full `ci` run. When a file conflicts that needs a decision, the workflow comments with its name, and the branch waits for a push.
 
 The first job of the workflow runs the branch's code and has a read-only token. The second has the merge App's token, runs main's code, and pushes only commits that add to the branch. Without the App (below) the queue asks for step 1 in a comment instead.
 
@@ -38,9 +38,20 @@ A labelled pull request from this repository lands when:
 - neither reviewer's last verdict asks for changes. One reviewer's approval does not lift the other's request;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
 
+## Short runs of `ci`
+
+`ci` keeps only `install`, `typecheck`, `lint`, `test-lock`, `gitleaks` and `security-docs`, and leaves the other jobs out, in two cases (T-887). The job `tested` decides (`tools/ci/light.sh`), and on any doubt everything runs:
+
+- **Design documents only.** Every changed file is `docs/design/*.md`. No code reads those, and the one check that does is in `security-docs`. Other documents run everything, because tests read them. Main is let off the same way when such a document lands on files that passed.
+- **The branch only took main.** `ci-ok` passed on an earlier head with the same change, by the rule that also carries a review (`tools/merge/took-main.ts`). The merge train then runs every test on the files that land. The queue lands such a branch on the train and nowhere else, also when its own run was a full one.
+
+To see a whole run on a branch: `gh api -X POST repos/coleseph/autopilot/actions/workflows/ci.yml/dispatches -f ref=<branch>`.
+
+A test that starts to read `docs/design` has to run in one of the kept jobs, or the first case has to go.
+
 ## Slow tests
 
-The browser tests, the full-system test and the Android build (`slow.yml`) do not run on every push. When a pull request is approved and its other checks passed, the queue starts them on the branch, and it lands only when they pass. When they fail, the queue runs the failed jobs once more before it asks for a fix, because the cause is often a download that failed. Image builds start with them and are only shown. A documentation-only change needs none.
+The browser tests, the full-system test and the Android build (`slow.yml`) do not run on every push. When a pull request is approved and its other checks passed, the queue starts them on the branch, and it lands only when they pass. When they fail, the queue runs the failed jobs once more before it asks for a fix, because the cause is often a download that failed. Image builds and the phone's emulator and iOS builds (`mobile.yml`, `mobile-ios.yml`) start with them and are only shown. A documentation-only change needs none, and a branch that only took main since they passed does not run them again: the train does.
 
 To run them earlier, before asking for a review of something that touches those journeys: `gh api -X POST repos/coleseph/autopilot/actions/workflows/slow.yml/dispatches -f ref=<branch>`. The queue uses that result.
 
@@ -48,7 +59,7 @@ The merge train and main always run everything. A branch from before `slow.yml` 
 
 ## The merge train
 
-A ready pull request lands at once when nothing that landed since it last took main can affect it: no common file, no common workspace, no workspace that one side builds on, and no build or CI file on one side with code on the other.
+A ready pull request lands at once when nothing that landed since it last took main can affect it: no common file, no common workspace, no workspace that one side builds on, and no build or CI file on one side with code on the other. One that took main without changing its own work always rides the train (see the short runs above).
 
 The others are tested together. The queue merges up to ten of them, in order, onto main in the branch `merge-train`, and runs `ci` and `CodeQL` on it once.
 

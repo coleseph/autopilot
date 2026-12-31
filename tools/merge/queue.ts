@@ -20,6 +20,7 @@ import { prepStopped } from './publish.ts';
 import { extendsMain, Journal } from './renumber.ts';
 import { approvalFor, reviewsFor, testChangesReason, type Approval } from './review.ts';
 import { lockBetween } from './test-lock.ts';
+import { sameChangeBefore } from './took-main.ts';
 import * as train from './train.ts';
 
 export const QUEUE_LABEL = 'merge-queue';
@@ -246,17 +247,40 @@ function rewritesJournal(sha: string): boolean {
 const SLOW = '.github/workflows/slow.yml';
 
 /**
- * How a pull request's slow tests stand (slow.yml). `docs` needs none. `train` means that the branch is
- * older than slow.yml, so GitHub cannot run it there: only a train, which holds main, can test it.
+ * How a pull request's slow tests stand (slow.yml). `docs` needs none. `train` means that a train runs
+ * them, not the branch: it is older than slow.yml, so GitHub cannot run it there, or it only took main
+ * since they passed (T-887).
  */
 function slowTests(sha: string): SlowTests | 'docs' | 'train' {
   if (changedBy(sha).every((f) => areaOf(f) === 'docs')) return 'docs';
   if (git(['ls-tree', '--name-only', sha, '--', SLOW]) === '') return 'train';
   if (train.failedOnce('slow.yml', sha) !== undefined) return 'retry';
-  return train.resultOf('slow.yml', sha) ?? 'missing';
+  const result = train.resultOf('slow.yml', sha);
+  if (result !== undefined && result !== 'cancelled') return result;
+  const passed = (at: string): boolean => train.resultOf('slow.yml', at) === 'success';
+  return sameChangeBefore('origin/main', sha, passed) === undefined ? 'missing' : 'train';
 }
 
-/** The image builds go along. They are shown on the pull request but do not hold it (images.yml). */
+/** Design documents, which no code and no test reads. tools/ci/light.sh has the same rule. */
+const isDesign = (path: string): boolean => /^docs\/design\/[^/]+\.md$/u.test(path);
+
+/**
+ * Whether a pull request may land only on the train. `ci` leaves most jobs out when a branch only took
+ * main since the same change passed (T-887). The rule here is wider and asks nobody: a branch that ever
+ * took main without changing its own work rides, whether its run was whole or not.
+ */
+const rides = (sha: string): boolean =>
+  slowTests(sha) === 'train' ||
+  (!changedBy(sha).every(isDesign) && sameChangeBefore('origin/main', sha) !== undefined);
+
+/** What the phone app is built from. */
+const PHONE =
+  /^(apps\/mobile\/|packages\/(contracts|core|app-client)\/|pnpm-(lock|workspace)\.yaml$)/u;
+
+/**
+ * The image builds and the phone's emulator and iOS builds go along. They are shown on the pull request
+ * but do not hold it (images.yml, mobile.yml, mobile-ios.yml).
+ */
 function startSlowTests(p: github.Pull): void {
   const again = train.failedOnce('slow.yml', p.head.sha);
   if (again !== undefined) {
@@ -264,8 +288,10 @@ function startSlowTests(p: github.Pull): void {
     return;
   }
   github.dispatch('slow.yml', p.head.ref);
-  if (changedBy(p.head.sha).some((f) => /^(apps|packages)\//u.test(f)))
-    github.dispatch('images.yml', p.head.ref);
+  const changed = changedBy(p.head.sha);
+  if (changed.some((f) => /^(apps|packages)\//u.test(f))) github.dispatch('images.yml', p.head.ref);
+  if (changed.some((f) => PHONE.test(f)))
+    for (const w of ['mobile.yml', 'mobile-ios.yml']) github.dispatch(w, p.head.ref);
 }
 
 const rejectMark = (sha: string): string => `<!-- merge-queue rejected ${sha} -->`;
@@ -393,7 +419,7 @@ function land(p: github.Pull): boolean {
 function untouched(ready: readonly github.Pull[]): github.Pull[] {
   const deps = workspaceDeps(process.cwd());
   return ready.filter((p) => {
-    if (slowTests(p.head.sha) === 'train') return false;
+    if (rides(p.head.sha)) return false;
     const base = git(['merge-base', 'origin/main', p.head.sha]).trim();
     return overlap(changedBy(p.head.sha), names(base, 'origin/main'), deps) === undefined;
   });
