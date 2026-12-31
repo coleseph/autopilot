@@ -1,7 +1,7 @@
 -- T-828 (part 1b): the crawl ledger, one row per run that learned something. Expand only.
 --   crawl_board_runs: global, no user data, so no row level security. Written inside the refresh
 --     transaction behind the lease check (a run that lost its lease leaves no row), one row per
---     (board, lease number). Append-only: UPDATE and TRUNCATE are rejected for everyone; DELETE only
+--     (board, lease number), with an `id` of its own because the retention job deletes by `id`. Append-only: UPDATE and TRUNCATE are rejected for everyone; DELETE only
 --     by the retention job (scope retention_purge) for a row older than 30 days.
 --   company_boards.listed_count / elsewhere_count / listing_complete: what the last listing that was
 --     read in full named, for the page and the coverage measure. Nullable: a board is "never read"
@@ -10,6 +10,7 @@ ALTER TABLE "company_boards" ADD COLUMN "listed_count" integer;--> statement-bre
 ALTER TABLE "company_boards" ADD COLUMN "elsewhere_count" integer;--> statement-breakpoint
 ALTER TABLE "company_boards" ADD COLUMN "listing_complete" boolean;--> statement-breakpoint
 CREATE TABLE "crawl_board_runs" (
+	"id" uuid DEFAULT uuid_generate_v7() NOT NULL,
 	"board_id" uuid NOT NULL,
 	"lease_seq" bigint NOT NULL,
 	"ats" text NOT NULL,
@@ -33,7 +34,8 @@ CREATE TABLE "crawl_board_runs" (
 	CONSTRAINT "crawl_board_runs_reason_known" CHECK ("reason" IS NULL OR "reason" IN ('board_not_found', 'refused', 'rate_limited', 'http_4xx', 'http_5xx', 'http_other', 'timeout', 'dns', 'connection', 'tls', 'bad_redirect', 'address_refused', 'too_large', 'not_json', 'shape_unreadable', 'shape_changed', 'no_connector', 'unexpected')),
 	CONSTRAINT "crawl_board_runs_trace_id_w3c" CHECK ("trace_id" IS NULL OR "trace_id" ~ '^[0-9a-f]{32}$')
 );--> statement-breakpoint
-ALTER TABLE "crawl_board_runs" ADD CONSTRAINT "crawl_board_runs_board_id_company_boards_id_fk" FOREIGN KEY ("board_id") REFERENCES "public"."company_boards"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "crawl_board_runs" ADD CONSTRAINT "crawl_board_runs_board_id_company_boards_id_fk" FOREIGN KEY ("board_id") REFERENCES "public"."company_boards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "crawl_board_runs_id_key" ON "crawl_board_runs" USING btree ("id");--> statement-breakpoint
 CREATE INDEX "crawl_board_runs_ended_idx" ON "crawl_board_runs" USING btree ("ended_at");--> statement-breakpoint
 CREATE FUNCTION app_crawl_runs_guard()
   RETURNS trigger
@@ -56,8 +58,9 @@ CREATE TRIGGER "crawl_board_runs_retention" BEFORE DELETE ON "crawl_board_runs" 
 CREATE TRIGGER "crawl_board_runs_no_truncate" BEFORE TRUNCATE ON "crawl_board_runs" FOR EACH STATEMENT EXECUTE FUNCTION app_reject_mutation();--> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON "crawl_board_runs" TO autopilot_worker;--> statement-breakpoint
 GRANT SELECT ON "crawl_board_runs" TO autopilot_app;--> statement-breakpoint
-GRANT SELECT ("board_id", "lease_seq", "ats", "ended_at", "trace_id", "outcome", "reason", "listed", "elsewhere", "written", "unchanged", "quarantined", "details_queued", "marked_missing", "closed", "held", "complete") ON "crawl_board_runs" TO autopilot_analytics;--> statement-breakpoint
+GRANT SELECT ("id", "board_id", "lease_seq", "ats", "ended_at", "trace_id", "outcome", "reason", "listed", "elsewhere", "written", "unchanged", "quarantined", "details_queued", "marked_missing", "closed", "held", "complete") ON "crawl_board_runs" TO autopilot_analytics;--> statement-breakpoint
 GRANT SELECT ("listed_count", "elsewhere_count", "listing_complete") ON "company_boards" TO autopilot_analytics;--> statement-breakpoint
+COMMENT ON COLUMN "crawl_board_runs"."id" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "crawl_board_runs"."board_id" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "crawl_board_runs"."lease_seq" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "crawl_board_runs"."ats" IS 'class=S0 flags=';--> statement-breakpoint

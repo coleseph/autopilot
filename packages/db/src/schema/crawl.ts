@@ -69,9 +69,10 @@ export const crawlBoardEvents = pgTable(
 export const crawlBoardRuns = pgTable(
   'crawl_board_runs',
   {
+    id: uuid('id').default(sql`uuid_generate_v7()`).notNull(), // S0: the retention job deletes by id
     boardId: uuid('board_id')
       .notNull()
-      .references(() => companyBoards.id), // S0
+      .references(() => companyBoards.id, { onDelete: 'cascade' }), // S0
     leaseSeq: bigint('lease_seq', { mode: 'number' }).notNull(), // S0
     ats: text('ats').notNull(), // S0
     endedAt: timestamp('ended_at', TZ).defaultNow().notNull(), // S0
@@ -91,6 +92,7 @@ export const crawlBoardRuns = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.boardId, t.leaseSeq] }),
+    uniqueIndex('crawl_board_runs_id_key').on(t.id),
     check('crawl_board_runs_outcome_known', sql`${t.outcome} IN ('ok', 'failed', 'paused')`),
     index('crawl_board_runs_ended_idx').on(t.endedAt),
   ],
