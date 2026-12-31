@@ -317,6 +317,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier store', () => {
       `INSERT INTO company_boards (company_id, ats, slug, url) VALUES ($1, 'greenhouse', 't966-acme', 'https://boards.greenhouse.io/t966-acme')`,
       [co],
     );
+    // T-894 AC 4: a board somebody typed in and nobody confirmed is no business record.
+    expect((await ctx()).business).toBe(false);
+    await admin.query("UPDATE company_boards SET confirmed_via = 'import' WHERE company_id = $1", [
+      co,
+    ]);
     expect((await ctx()).business).toBe(true);
     expect(await verifierTx((tx) => verifierKnownDomains(tx))).toContain('acme.com');
     await verifierTx((tx) => verifierAudit(tx, orgA, 'verification.note', id, TRACE));

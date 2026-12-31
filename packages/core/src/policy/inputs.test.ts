@@ -15,7 +15,12 @@ const profile = (over: Partial<ProfileLaneContext> = {}): ProfileLaneContext => 
   autoAvailable: true,
   ...over,
 });
-const job = { ats: 'greenhouse', adapterReady: true, daysSinceChallenge: null };
+const job = {
+  ats: 'greenhouse',
+  adapterReady: true,
+  daysSinceChallenge: null,
+  companyConfirmed: true,
+};
 
 describe('lane inputs (T-310 part 2)', () => {
   it('caps Auto at the ADR default or the lower profile cap, never below zero', () => {
@@ -42,7 +47,7 @@ describe('lane inputs (T-310 part 2)', () => {
     const d = classifyLane(
       matchStageLaneInput(
         profile(),
-        { ats: null, adapterReady: false, daysSinceChallenge: 3 },
+        { ats: null, adapterReady: false, daysSinceChallenge: 3, companyConfirmed: true },
         {
           score: 0,
           knockoutUnknowns: 2,
@@ -61,7 +66,12 @@ describe('submitStageLaneInput (T-409)', () => {
     autoSubmittedToday: 0,
     autoAvailable: true,
   } as const;
-  const job = { ats: 'greenhouse', adapterReady: true, daysSinceChallenge: null } as const;
+  const job = {
+    ats: 'greenhouse',
+    adapterReady: true,
+    daysSinceChallenge: null,
+    companyConfirmed: true,
+  } as const;
   const facts = {
     form: { unknownRequiredFields: 0, untrustedRequiredFields: 0, minRequiredConfidence: null },
     riskyIntents: [],

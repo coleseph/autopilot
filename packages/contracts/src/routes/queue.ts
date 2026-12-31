@@ -43,6 +43,8 @@ const cardFacts = {
   reason: z.string().nullable(),
   gap: z.string().nullable(),
   savedAt: z.iso.datetime().nullable(),
+  /** False for a job on a page somebody added that we have not confirmed belongs to the company. */
+  companyConfirmed: z.boolean(),
 };
 
 export const QueueItem = z.object({

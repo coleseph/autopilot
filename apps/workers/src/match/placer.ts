@@ -15,6 +15,7 @@ import { SEND_APPROVAL_VERSION, type TraceOrigin } from '@autopilot/contracts';
 import { matchStageCover } from '@autopilot/core';
 import {
   loadPlacerCandidates,
+  widenCompanyIds,
   loadProfileSettings,
   lockSendApproval,
   placerReservedToday,
@@ -75,7 +76,7 @@ export function placeMatches(
       if (left <= 0) return { status: 'placed', reserved: 0, refused: 0 };
       const candidates = await loadPlacerCandidates(tx, userId, profileId, {
         minFit: scope.minFit,
-        excludedCompanyIds: scope.excludedCompanyIds,
+        excludedCompanyIds: await widenCompanyIds(tx, scope.excludedCompanyIds),
         limit: PLACER_BATCH,
       });
       let reserved = 0;
