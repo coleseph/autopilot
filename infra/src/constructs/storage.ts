@@ -10,6 +10,8 @@ import { mobileSymbolsBucketName, mobileSymbolsUploadRoleName } from '../names.j
 export const AUDIO_RETENTION_TAG = { key: 'retention', value: '24h' } as const;
 /** Where Transcribe writes job output in the clean bucket (`stt/<uuid>.json`, packages/speech). */
 export const STT_OUTPUT_PREFIX = 'stt/';
+/** Files of visitors without an account (T-863), `guests/<guest id>/<file id>`. */
+export const GUEST_OBJECT_PREFIX = 'guests/';
 /** Practice audio keys in both T-109 buckets (packages/speech, apps/workers practice). */
 export const AUDIO_OBJECTS = 'users/*/audio/*';
 /**
@@ -294,7 +296,7 @@ export class Storage extends Construct {
     );
 
     this.restoreOperator = new iam.Role(this, 'RestoreOperatorRole', {
-      description: 'Restore runbook: read the deletion ledger (list and get only). MFA required.',
+      description: 'Restore runbook: read the deletion ledger, delete visitor files. MFA required.',
       assumedBy: new iam.AccountPrincipal(Stack.of(this).account).withConditions({
         Bool: { 'aws:MultiFactorAuthPresent': 'true' },
       }),
@@ -350,9 +352,18 @@ export class Storage extends Construct {
       expiration: Duration.days(1),
       noncurrentVersionExpiration: Duration.days(1),
     };
+    // T-863 backstop: the sweep deletes a visitor's file about 24 hours after their last action; this
+    // removes one that no row points to.
+    const guestRule: s3.LifecycleRule = {
+      id: 'expire-guest-files',
+      prefix: GUEST_OBJECT_PREFIX,
+      expiration: Duration.days(1),
+      noncurrentVersionExpiration: Duration.days(1),
+    };
     this.documents = kmsBucket('Documents', 'documents', [
       { id: 'expire-deleted-versions', noncurrentVersionExpiration: Duration.days(14) },
       audioTagRule,
+      guestRule,
       {
         id: 'expire-transcribe-output',
         prefix: STT_OUTPUT_PREFIX,
@@ -372,6 +383,7 @@ export class Storage extends Construct {
       // pending, infected (kept for review) or a deleted version.
       { id: 'expire-deleted-versions', noncurrentVersionExpiration: Duration.days(14) },
       audioTagRule,
+      guestRule,
       // T-716 backstop: the hourly sweep deletes unscanned uploads at 24 h; S3 acts on day boundaries.
       {
         id: 'expire-unscanned-uploads',
@@ -387,6 +399,23 @@ export class Storage extends Construct {
         noncurrentVersionExpiration: Duration.days(14),
       },
     ]);
+    // T-863 D10: after a restore the same command drops every visitor's file.
+    const guestBuckets = [this.documents, this.quarantine];
+    this.restoreOperator.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'GuestFilesDelete',
+        actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+        resources: guestBuckets.map((b) => b.arnForObjects(`${GUEST_OBJECT_PREFIX}*`)),
+      }),
+    );
+    this.restoreOperator.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'GuestFilesListVersions',
+        actions: ['s3:ListBucketVersions'],
+        resources: guestBuckets.map((b) => b.bucketArn),
+        conditions: { StringLike: { 's3:prefix': `${GUEST_OBJECT_PREFIX}*` } },
+      }),
+    );
     this.traces = kmsBucket('Traces', 'traces', [
       {
         id: 'expire-traces',

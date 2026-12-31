@@ -5,6 +5,7 @@
 import { sql } from 'drizzle-orm';
 import { jsonRows } from './json-rows.js';
 import { PAY_MAX, PAY_MIN } from './pay.js';
+import { boardVisibleTo, onUnconfirmedBoard } from './board-visibility.js';
 import { idArray, waitsForModel, waitsForRules } from './processing-stages.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
@@ -24,6 +25,8 @@ export interface PendingJob {
   readonly version: number;
   readonly enrichedHash: string | null;
   readonly attempts: number;
+  /** T-894 D3: the job is on a board nobody confirmed; a regular pass writes it basic. */
+  readonly onUnconfirmedBoard: boolean;
 }
 
 type PendingRow = {
@@ -39,6 +42,7 @@ type PendingRow = {
   version: number;
   enriched_hash: string | null;
   enrich_attempts: number;
+  unconfirmed: boolean;
 };
 
 /** A claimed job is invisible to other workers for this long; a crashed worker's jobs come back. */
@@ -50,7 +54,8 @@ const PENDING_COLUMNS = sql`id, title, location, remote_type,
   CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MIN} END AS comp_min,
   CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MAX} END AS comp_max,
   CASE WHEN comp_source = 'text' THEN NULL ELSE comp_currency END AS comp_currency,
-  description_text, content_hash, version, enriched_hash, enrich_attempts`;
+  description_text, content_hash, version, enriched_hash, enrich_attempts,
+  ${onUnconfirmedBoard('jobs')} AS unconfirmed`;
 
 const toPending = (r: PendingRow): PendingJob => ({
   id: r.id,
@@ -65,6 +70,7 @@ const toPending = (r: PendingRow): PendingJob => ({
   version: r.version,
   enrichedHash: r.enriched_hash,
   attempts: r.enrich_attempts,
+  onUnconfirmedBoard: r.unconfirmed,
 });
 
 /**
@@ -250,18 +256,19 @@ export async function markBasicForUpgrade(
   tx: Tx,
   titleIds: readonly string[],
   cap: number,
+  userId: string,
 ): Promise<string[]> {
   if (titleIds.length === 0 || cap < 1) return [];
   const res = await tx.execute<{ id: string }>(sql`
     UPDATE jobs SET enrich_status = 'pending', enrich_attempts = 0, enrich_claimed_at = NULL
     WHERE id IN (
-      SELECT id FROM jobs
-      WHERE enrich_level = 'basic' AND enrich_status = 'done' AND closed_at IS NULL
-        AND content_hash IS NOT NULL
-        AND title_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(titleIds)}::jsonb)::uuid)
-      ORDER BY last_seen_at DESC NULLS LAST, id
+      SELECT j.id FROM jobs j
+      WHERE j.enrich_level = 'basic' AND j.enrich_status = 'done' AND j.closed_at IS NULL
+        AND j.content_hash IS NOT NULL AND ${boardVisibleTo('j', userId)}
+        AND j.title_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(titleIds)}::jsonb)::uuid)
+      ORDER BY j.last_seen_at DESC NULLS LAST, j.id
       LIMIT ${Math.trunc(cap)}
-      FOR UPDATE SKIP LOCKED)
+      FOR UPDATE OF j SKIP LOCKED)
     RETURNING id`);
   return res.rows.map((r) => r.id);
 }

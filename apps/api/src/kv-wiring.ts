@@ -103,5 +103,8 @@ export function deferredKv(settled: Settled): KvStore {
     incr: async (key, ttl) => (await store()).incr(key, ttl),
     take: async (key) => (await store()).take(key),
     hit: async (key, windowMs) => (await store()).hit(key, windowMs),
+    touch: async (key, ttl) => (await store()).touch(key, ttl),
+    claimMembers: async (key, members, max, windowMs) =>
+      (await store()).claimMembers(key, members, max, windowMs),
   };
 }

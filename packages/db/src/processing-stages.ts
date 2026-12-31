@@ -14,6 +14,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
+import { onUnconfirmedBoard } from './board-visibility.js';
 
 export const PROCESSING_STAGES = ['rules', 'roles', 'embed', 'model'] as const;
 export type ProcessingStage = (typeof PROCESSING_STAGES)[number];
@@ -45,11 +46,13 @@ export const waitsForModel = (a: string): SQL =>
 
 /**
  * A blank text is stored as null (`storedDescription`), so nothing here opens the text itself: that
- * would read every posting's full text back from disk.
+ * would read every posting's full text back from disk. A job on an unconfirmed board gets no vector
+ * (T-894 D3), so it never waits for one.
  */
 export const waitsForVector = (a: string, model: string): SQL =>
   sql`(${col(a, 'closed_at')} IS NULL AND ${col(a, 'content_hash')} IS NOT NULL
        AND ${col(a, 'description_text')} IS NOT NULL
+       AND NOT ${onUnconfirmedBoard(a)}
        AND NOT EXISTS (SELECT 1 FROM job_embeddings e
          WHERE e.job_id = ${col(a, 'id')} AND e.model = ${model} AND e.content_hash = ${col(a, 'content_hash')}))`;
 

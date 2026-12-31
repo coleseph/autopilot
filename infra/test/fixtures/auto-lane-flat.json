@@ -2913,6 +2913,53 @@
               "Sid": "AccountDeletionListVersions"
             },
             {
+              "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
+                      },
+                      "/guests/*"
+                    ]
+                  ]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
+                      },
+                      "/guests/*"
+                    ]
+                  ]
+                }
+              ],
+              "Sid": "GuestFilesDelete"
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "guests/*"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "getAtt": ["Storage/Documents/Resource", "Arn"]
+                },
+                {
+                  "getAtt": ["Storage/Quarantine/Resource", "Arn"]
+                }
+              ],
+              "Sid": "GuestFilesListVersions"
+            },
+            {
               "Action": "organizations:DescribeEffectivePolicy",
               "Effect": "Allow",
               "Resource": "*",
@@ -6095,6 +6142,53 @@
                 "getAtt": ["Keys/Objects/Resource", "Arn"]
               },
               "Sid": "DeletionLedgerDecrypt"
+            },
+            {
+              "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
+                      },
+                      "/guests/*"
+                    ]
+                  ]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
+                      },
+                      "/guests/*"
+                    ]
+                  ]
+                }
+              ],
+              "Sid": "GuestFilesDelete"
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "guests/*"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "getAtt": ["Storage/Documents/Resource", "Arn"]
+                },
+                {
+                  "getAtt": ["Storage/Quarantine/Resource", "Arn"]
+                }
+              ],
+              "Sid": "GuestFilesListVersions"
             }
           ],
           "Version": "2012-10-17"
@@ -6138,7 +6232,7 @@
           ],
           "Version": "2012-10-17"
         },
-        "Description": "Restore runbook: read the deletion ledger (list and get only). MFA required.",
+        "Description": "Restore runbook: read the deletion ledger, delete visitor files. MFA required.",
         "MaxSessionDuration": 3600,
         "Tags": [
           {
@@ -6326,13 +6420,13 @@
     "Budget/Monthly": "AWS::Budgets::Budget 20c4ac69837bc561",
     "Budget/Topic/Policy/Resource": "AWS::SNS::TopicPolicy 735eb167044572b5",
     "Budget/Topic/Resource": "AWS::SNS::Topic 38a543507b216486",
-    "Cache/ApiUser": "AWS::ElastiCache::User dcb0fe089e9c88e9",
+    "Cache/ApiUser": "AWS::ElastiCache::User a11f1ae13144b946",
     "Cache/DefaultUser": "AWS::ElastiCache::User 8f1a8730bf36152c",
     "Cache/KvNearFull/Resource": "AWS::CloudWatch::Alarm d310381165675abc",
     "Cache/KvThrottled/Resource": "AWS::CloudWatch::Alarm 6b58876f543633cd",
     "Cache/Users": "AWS::ElastiCache::UserGroup 965f145a99c29939",
     "Cache/Valkey": "AWS::ElastiCache::ServerlessCache cea4add3e983c01f",
-    "Cache/WorkersUser": "AWS::ElastiCache::User 69feef4d044e8a70",
+    "Cache/WorkersUser": "AWS::ElastiCache::User 7f04691dc0f6182d",
     "Compute/AdminLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "Compute/ApiLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "Compute/Cluster/DefaultServiceDiscoveryNamespace/Resource": "AWS::ServiceDiscovery::HttpNamespace 092aeb0b7b829bb8",
@@ -6853,7 +6947,7 @@
     "Storage/DeletionLedger/Policy/Resource": "AWS::S3::BucketPolicy d9bbaf854fb9c7e9",
     "Storage/DeletionLedger/Resource": "AWS::S3::Bucket 759b2c1c2b56ff24",
     "Storage/Documents/Policy/Resource": "AWS::S3::BucketPolicy aedcdab722bedfff",
-    "Storage/Documents/Resource": "AWS::S3::Bucket 1c44cab92acb8810",
+    "Storage/Documents/Resource": "AWS::S3::Bucket 8501554bbf708da9",
     "Storage/LogArchive/Policy/Resource": "AWS::S3::BucketPolicy 6a51efaa01cd307c",
     "Storage/LogArchive/Resource": "AWS::S3::Bucket adec7c3108020aab",
     "Storage/MobileSymbols/Policy/Resource": "AWS::S3::BucketPolicy c09a33e62fde5be8",
@@ -6861,7 +6955,7 @@
     "Storage/PracticeAudio/Policy/Resource": "AWS::S3::BucketPolicy ff537ba1b2b54fea",
     "Storage/PracticeAudio/Resource": "AWS::S3::Bucket fa1a4d578de797d0",
     "Storage/Quarantine/Policy/Resource": "AWS::S3::BucketPolicy f369b8e53120815e",
-    "Storage/Quarantine/Resource": "AWS::S3::Bucket 0cd4838996f0576c",
+    "Storage/Quarantine/Resource": "AWS::S3::Bucket 5f4f12700eec6437",
     "Storage/Traces/Policy/Resource": "AWS::S3::BucketPolicy 807d71635058506c",
     "Storage/Traces/Resource": "AWS::S3::Bucket 79199b37a75e2cc0",
     "WorkersDekUnwrap/Alarm/Resource": "AWS::CloudWatch::Alarm 90d89c1c3ba96ab2",

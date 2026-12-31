@@ -3,6 +3,41 @@
     "kind": "manual",
     "reason": "The order of the first deploy and who does each step is a runbook (docs/runbooks/infra.md); only a first deploy into an empty account can show that it works"
   },
+  "T-863 AC 2": {
+    "kind": "later-part",
+    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 2 (the model gateway) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-863 AC 3": {
+    "kind": "later-part",
+    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 2 (the daily pot) and part 3 (the rules-only answer) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-863 AC 6": {
+    "kind": "later-part",
+    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 3 (the routes and the meter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-863 AC 7": {
+    "kind": "later-part",
+    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 3 (the routes and the meter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-863 AC 8": {
+    "kind": "later-part",
+    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 3 (the cookie) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-863 AC 4": {
+    "kind": "later-part",
+    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 1 names this criterion for the row and the file after 24 idle hours; part 3 adds the key and the deletion at once on request, and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-863 AC 9": {
+    "kind": "later-part",
+    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 1 names this criterion for the audit trail of the sweep; part 3 adds the marker scan over logs, traces and tables, and removes this entry",
+    "until": "2027-01-06"
+  },
   "T-833 AC 1": {
     "kind": "manual",
     "reason": "Only the scheduled nightly-load run on main can show this; the fix itself is in T-880 (#836)"
@@ -43,30 +78,9 @@
     "kind": "manual",
     "reason": "Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body before the change merges"
   },
-  "T-905 AC 1": {
-    "kind": "later-part",
-    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
   "T-905 AC 2": {
-    "kind": "later-part",
-    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
-  "T-905 AC 3": {
-    "kind": "later-part",
-    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
-  "T-935 AC 3": {
-    "kind": "later-part",
-    "reason": "T-935 lands in parts (part 1 is the pure logic: kinds, permission plan, badge); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
-  "T-935 AC 4": {
-    "kind": "later-part",
-    "reason": "T-935 lands in parts (part 1 is the pure logic: kinds, permission plan, badge); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
+    "kind": "manual",
+    "reason": "Web e2e passes unchanged: proved by the existing web e2e suite in CI (the e2e job), which this change leaves as it was; no web e2e file is edited"
   },
   "T-928 AC 4": {
     "kind": "later-part",
@@ -112,7 +126,7 @@
   },
   "T-894 AC 3": {
     "kind": "later-part",
-    "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the visibility filters of D3, the copy key of D4, the lane and send of D5) proves this criterion by naming it in a test title and replaces this entry",
+    "reason": "T-894 lands in parts. Part 2 filters the match, the queue, the vectors and the model upgrade (tests name this criterion already); the part after it filters the search rows, the public pages and the landing page counts, and removes this entry",
     "until": "2027-01-06"
   },
   "T-894 AC 4": {
@@ -159,5 +173,9 @@
     "kind": "later-part",
     "reason": "T-966 part 3 built the router's verified-organisation check; part 3b builds the claim routes (create, list, re-check, withdraw), their employer definer and the \"Verify your company\" page, names this criterion in an API test title and removes this entry",
     "until": "2027-01-06"
+  },
+  "T-832 AC 1": {
+    "kind": "manual",
+    "reason": "Proven once by hand, as the criterion says: the rehearsal was run on a checkout of the audit commit fa69299 and came out red (Greenhouse and SmartRecruiters stored nothing, the run did not end). The output is in the build's pull request and the shim that made it run is described in docs/design/T-832.md D8"
   }
 }

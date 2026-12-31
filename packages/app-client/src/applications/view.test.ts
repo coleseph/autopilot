@@ -3,6 +3,7 @@ import { APPLICATION_STATES, type ApplicationState } from '@autopilot/contracts'
 import {
   ACTOR_LABEL,
   STATE_LABEL,
+  buildTable,
   columnOf,
   isApplicationId,
   nextStepOf,
@@ -51,5 +52,22 @@ describe('application ids (web detail page rule)', () => {
     expect(isApplicationId('01a2aca6-545a-74db-862b-f88a88800e4a')).toBe(true);
     for (const bad of ['', 'abc', '../x', '01a2aca6-545a-74db-862b-f88a88800e4a/x', 7, undefined])
       expect(isApplicationId(bad), String(bad)).toBe(false);
+  });
+});
+
+describe('pipeline table sorting (T-905)', () => {
+  const row = (id: string, company: string, strength: number | null, updatedAt: string) =>
+    ({ id, company, strength, updatedAt }) as never;
+  const rows = [
+    row('b', 'Zed', null, '2026-12-01T00:00:00.000Z'),
+    row('a', 'Acme', 40, '2026-12-03T00:00:00.000Z'),
+    row('c', 'Acme', 90, '2026-12-02T00:00:00.000Z'),
+  ];
+  const ids = (sort: 'updated' | 'strength' | 'company') =>
+    buildTable(rows, sort).map((r) => (r as unknown as { id: string }).id);
+  it('sorts by strength with none last, by company then id, and by newest update', () => {
+    expect(ids('strength')).toEqual(['c', 'a', 'b']);
+    expect(ids('company')).toEqual(['a', 'c', 'b']);
+    expect(ids('updated')).toEqual(['a', 'c', 'b']);
   });
 });

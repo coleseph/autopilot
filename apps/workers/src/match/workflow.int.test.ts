@@ -302,7 +302,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       );
     const good = jobs['good'] ?? '';
     const board = await one(
-      "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 't310-board') RETURNING id",
+      "INSERT INTO company_boards (ats, slug, confirmed_via) VALUES ('greenhouse', 't310-board', 'import') RETURNING id",
     );
     await q('UPDATE jobs SET board_id = $1 WHERE id = $2', [board, good]);
     await q("UPDATE profiles SET autonomy = 'auto' WHERE id = $1", [profileA]);

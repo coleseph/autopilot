@@ -11,7 +11,10 @@ import {
   reconcileBoardListing,
   refreshRolesAfterListing,
   refreshRolesOfJobs,
+  hydrateRoles,
   refreshRoleSearch,
+  setBoardConfirmation,
+  staleSearchRoles,
   repointDuplicates,
   type DataAccess,
   type Tx,
@@ -105,11 +108,11 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
     data = await loginDataAccess(tdb, 'worker', { max: 4 });
     company = await id(`INSERT INTO companies (name) VALUES ('Acme Robotics') RETURNING id`);
     ownBoard = await id(
-      `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','acme',$1) RETURNING id`,
+      `INSERT INTO company_boards (ats, slug, company_id, confirmed_via) VALUES ('greenhouse','acme',$1,'import') RETURNING id`,
       [company],
     );
     aggregatorBoard = await id(
-      `INSERT INTO company_boards (ats, slug, company_id) VALUES ('the_muse','muse',$1) RETURNING id`,
+      `INSERT INTO company_boards (ats, slug, company_id, confirmed_via) VALUES ('the_muse','muse',$1,'import') RETURNING id`,
       [company],
     );
   });
@@ -294,5 +297,46 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
     expect(await row(await roleOf(own))).toBeDefined();
     expect(await tx((t) => refreshRoleSearch(t, [randomUUID()]))).toBe(0);
     await refresh([]);
+  });
+
+  it('T-894 AC 3: a role whose primary posting is on an unconfirmed board has no search row until the board is confirmed', async () => {
+    const typed = await id(`INSERT INTO companies (name) VALUES ('typed-slug') RETURNING id`);
+    const board = await id(
+      `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','typed-slug',$1) RETURNING id`,
+      [typed],
+    );
+    const own = await job({ title: 'Typed Page Engineer', board });
+    await q('UPDATE jobs SET company_id = $2 WHERE id = $1', [own, typed]);
+    await backfill();
+    const role = await roleOf(own);
+    expect(await row(role)).toBeUndefined();
+    // The safety net does not list it for ever either.
+    expect(await tx((t) => staleSearchRoles(t, 1000))).not.toContain(role);
+    // An import confirms the board and renames its company; the job is seen as changed.
+    await q(`UPDATE companies SET name = 'Typed Slug Inc.' WHERE id = $1`, [typed]);
+    await tx((t) => setBoardConfirmation(t, board, 'import', typed));
+    expect(await tx((t) => staleSearchRoles(t, 1000))).toContain(role);
+    await tx((t) => refreshRoleSearch(t, [role]));
+    expect((await row(role))?.doc).toContain("'inc':");
+    // Losing the confirmation takes the row away again (the safety net sees it).
+    await q('UPDATE company_boards SET confirmed_via = NULL WHERE id = $1', [board]);
+    expect(await tx((t) => staleSearchRoles(t, 1000))).toContain(role);
+    await tx((t) => refreshRoleSearch(t, [role]));
+    expect(await row(role)).toBeUndefined();
+  });
+
+  it('T-894 AC 3: a copy on an unconfirmed board is left out of the role page', async () => {
+    const own = await job({ title: 'Page Copy Engineer' });
+    const typed = await id(`INSERT INTO companies (name) VALUES ('page-copy') RETURNING id`);
+    const board = await id(
+      `INSERT INTO company_boards (ats, slug, company_id) VALUES ('lever','page-copy',$1) RETURNING id`,
+      [typed],
+    );
+    const copy = await job({ title: 'Page Copy Engineer', board, duplicateOf: own });
+    await backfill();
+    const role = await roleOf(own);
+    const views = await tx((t) => hydrateRoles(t, [role]));
+    expect(await roleOf(copy)).toBe(role);
+    expect(views.get(role)?.postings).toHaveLength(1);
   });
 });

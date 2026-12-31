@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-148 tables, 1597 columns: 5 S3, 87 S2, 859 S1, 646 S0.
+149 tables, 1605 columns: 5 S3, 88 S2, 861 S1, 651 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -163,6 +163,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`guest_starts`](#guest_starts) | Start chat | system | yes | S2 | T-863 | 24 hours after the last action |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
 | [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
 | [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -2887,6 +2888,25 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
+
+### Start chat
+
+#### guest_starts
+
+Owner **system** · RLS **yes** · item T-863 · retention: 24 hours after the last action
+
+No user_id: a visitor has no account. Read only by autopilot_guest, one row at a time. Also deleted at once on request, at sign-up, and after a database restore. No free text the visitor typed is stored.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | the guest id; never sent to the browser |
+| `enc_state` | S2 | E | StartState (titles, place, level, pay, eligibility), sealed with a key that only the shared key store holds |
+| `notice_version` | S0 |  | the notice the visitor saw before the first message (D-31) |
+| `resume_notice_version` | S0 |  | the notice at the resume button |
+| `file_id` | S1 | P | guests/<guest id>/<file id>, sealed with the same key |
+| `last_seen_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
 
 ### Identity
 

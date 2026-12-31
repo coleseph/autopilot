@@ -13,6 +13,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runBreakglassReviews: 'privacy.breakglass_review',
   runAudioSweep: 'privacy.audio_sweep',
   runFilesSweep: 'privacy.files_sweep',
+  runGuestSweep: 'privacy.guest_sweep',
   pollEventsOnce: 'notify.ses_events',
   runOptOutCheck: 'privacy.ai_optout_check',
   runClosedJobSweep: 'discovery.closed_job_sweep',

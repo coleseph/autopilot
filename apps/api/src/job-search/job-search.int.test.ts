@@ -129,11 +129,11 @@ describe.skipIf(DATABASE_URL === undefined)('job search (T-961 part 3)', () => {
         ]);
       company = await id(`INSERT INTO companies (name) VALUES ('Acme Robotics') RETURNING id`);
       ownBoard = await id(
-        `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','acme',$1) RETURNING id`,
+        `INSERT INTO company_boards (ats, slug, company_id, confirmed_via) VALUES ('greenhouse','acme',$1,'import') RETURNING id`,
         [company],
       );
       museBoard = await id(
-        `INSERT INTO company_boards (ats, slug, company_id) VALUES ('the_muse','muse',$1) RETURNING id`,
+        `INSERT INTO company_boards (ats, slug, company_id, confirmed_via) VALUES ('the_muse','muse',$1,'import') RETURNING id`,
         [company],
       );
     }),

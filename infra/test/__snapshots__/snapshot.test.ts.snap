@@ -2050,7 +2050,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
     "CacheApiUser40DD2C26": {
       "Properties": {
-        "AccessString": "on ~ap:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +ping +info",
+        "AccessString": "on ~ap:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +sadd +scard +sismember +ping +info",
         "AuthenticationMode": {
           "Type": "iam",
         },
@@ -2337,7 +2337,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
     "CacheWorkersUserDDDC87CE": {
       "Properties": {
-        "AccessString": "on ~crawl:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +ping +info",
+        "AccessString": "on ~crawl:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +sadd +scard +sismember +ping +info",
         "AuthenticationMode": {
           "Type": "iam",
         },
@@ -4896,6 +4896,68 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 },
               ],
               "Sid": "AccountDeletionListVersions",
+            },
+            {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/guests/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/guests/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "GuestFilesDelete",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "guests/*",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "GuestFilesListVersions",
             },
             {
               "Action": "organizations:DescribeEffectivePolicy",
@@ -15021,6 +15083,15 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             },
             {
               "ExpirationInDays": 1,
+              "Id": "expire-guest-files",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Prefix": "guests/",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 1,
               "Id": "expire-transcribe-output",
               "NoncurrentVersionExpiration": {
                 "NoncurrentDays": 1,
@@ -15767,6 +15838,15 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               ],
             },
             {
+              "ExpirationInDays": 1,
+              "Id": "expire-guest-files",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Prefix": "guests/",
+              "Status": "Enabled",
+            },
+            {
               "ExpirationInDays": 2,
               "Id": "expire-unscanned-uploads",
               "NoncurrentVersionExpiration": {
@@ -15933,7 +16013,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Restore runbook: read the deletion ledger (list and get only). MFA required.",
+        "Description": "Restore runbook: read the deletion ledger, delete visitor files. MFA required.",
         "MaxSessionDuration": 3600,
         "Tags": [
           {
@@ -16010,6 +16090,68 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "DeletionLedgerDecrypt",
+            },
+            {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/guests/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/guests/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "GuestFilesDelete",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "guests/*",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "GuestFilesListVersions",
             },
           ],
           "Version": "2012-10-17",
@@ -18346,7 +18488,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
     "CacheApiUser40DD2C26": {
       "Properties": {
-        "AccessString": "on ~ap:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +ping +info",
+        "AccessString": "on ~ap:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +sadd +scard +sismember +ping +info",
         "AuthenticationMode": {
           "Type": "iam",
         },
@@ -18636,7 +18778,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
     "CacheWorkersUserDDDC87CE": {
       "Properties": {
-        "AccessString": "on ~crawl:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +ping +info",
+        "AccessString": "on ~crawl:* resetchannels -@all +get +set +del +getdel +incr +eval +evalsha +expire +pexpire +pttl +sadd +scard +sismember +ping +info",
         "AuthenticationMode": {
           "Type": "iam",
         },
@@ -21195,6 +21337,68 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
               ],
               "Sid": "AccountDeletionListVersions",
+            },
+            {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/guests/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/guests/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "GuestFilesDelete",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "guests/*",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "GuestFilesListVersions",
             },
             {
               "Action": "organizations:DescribeEffectivePolicy",
@@ -31629,6 +31833,15 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             },
             {
               "ExpirationInDays": 1,
+              "Id": "expire-guest-files",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Prefix": "guests/",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 1,
               "Id": "expire-transcribe-output",
               "NoncurrentVersionExpiration": {
                 "NoncurrentDays": 1,
@@ -32375,6 +32588,15 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               ],
             },
             {
+              "ExpirationInDays": 1,
+              "Id": "expire-guest-files",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1,
+              },
+              "Prefix": "guests/",
+              "Status": "Enabled",
+            },
+            {
               "ExpirationInDays": 2,
               "Id": "expire-unscanned-uploads",
               "NoncurrentVersionExpiration": {
@@ -32541,7 +32763,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Restore runbook: read the deletion ledger (list and get only). MFA required.",
+        "Description": "Restore runbook: read the deletion ledger, delete visitor files. MFA required.",
         "MaxSessionDuration": 3600,
         "Tags": [
           {
@@ -32618,6 +32840,68 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "DeletionLedgerDecrypt",
+            },
+            {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageDocumentsCD3FCE94",
+                          "Arn",
+                        ],
+                      },
+                      "/guests/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageQuarantine381A7D7C",
+                          "Arn",
+                        ],
+                      },
+                      "/guests/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "GuestFilesDelete",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "guests/*",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageDocumentsCD3FCE94",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageQuarantine381A7D7C",
+                    "Arn",
+                  ],
+                },
+              ],
+              "Sid": "GuestFilesListVersions",
             },
           ],
           "Version": "2012-10-17",

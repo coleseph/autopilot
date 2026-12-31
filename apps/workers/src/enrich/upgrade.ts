@@ -21,6 +21,7 @@ export interface UpgradeSummary {
 export async function upgradeForProfile(
   deps: EnrichDeps,
   titleIds: readonly string[],
+  userId: string,
   cap: number = UPGRADE_SYNC_CAP,
 ): Promise<UpgradeSummary> {
   const ids = await deps.data.withSystemTx(
@@ -29,7 +30,7 @@ export async function upgradeForProfile(
       reason: 'mark basic jobs for profile upgrade',
       trace: currentOrigin(),
     },
-    (tx) => markBasicForUpgrade(tx, titleIds, cap),
+    (tx) => markBasicForUpgrade(tx, titleIds, cap, userId),
   );
   if (ids.length === 0) return { marked: 0, upgraded: 0, budgetExhausted: false };
   const s = await runEnrichPass(deps, {
