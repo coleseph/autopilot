@@ -197,7 +197,9 @@ describe('a list larger than 5 MiB from a hiring system', () => {
       transport,
       resolve: tableResolver(),
       clock,
-      limits: { maxWireBytes: LIST_MAX_BYTES },
+      // The fetcher's timeout is real time, unlike the clock above: parsing sixteen lists of 11 MiB
+      // passed its 15 s on a slow runner under coverage. The test's own timeout still bounds it.
+      limits: { maxWireBytes: LIST_MAX_BYTES, timeoutMs: 60_000 },
     });
     const read = (i: number, signal?: AbortSignal, deadlineAtMs?: number) => {
       const slug = `bigco${String(i)}`;
