@@ -69,6 +69,8 @@ export const authCallback = defineContract({
       /** T-991: a new person, no live invitation, and sign-up is closed. Nothing was stored. */
       'invite_required',
     ]),
+    /** This browser's visitor said things before signing in: show them on the keep page (T-869). */
+    keep: z.boolean().default(false),
   }),
   auth: { kind: 'public' },
   rateLimit: 'auth',

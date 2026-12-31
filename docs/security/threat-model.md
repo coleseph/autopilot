@@ -109,7 +109,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TB1 | Internet -> edge (CloudFront/ALB/WAF) | 2 |
 | TB2 | User's browser or extension -> API (all input untrusted) | 19 |
 | TB3 | Extension content script <-> third-party ATS page DOM | 5 |
-| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 21 |
+| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 22 |
 | TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 12 |
 | TB6 | Gateway -> Anthropic / Voyage / speech-to-text (data leaves us; injection comes back) | 10 |
 | TB7 | Inbox worker <-> Gmail API and Google Pub/Sub | 5 |
@@ -367,6 +367,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-GST-04 | TB2 | D,E | Limits are reset by dropping the cookie, clearing the facts or changing address. | Every limit is counted for the visitor and for the network address, and clearing the facts resets neither; many addresses at once still meet the shared pot (D7, D8). | T-863, T-874 | Medium |
 | TM-GST-05 | TB2 | I | A visitor types a special category fact and it reaches a model, a log or a table. | The S3 screen runs before anything is sent, stored or logged, and a hit is dropped with a fixed reply (T-864); field rules for guest words in the logger; the screen misses some phrasings, measured on a fresh set, so T-866 sends only words it can place (T-863 section 3, D11). | T-863, T-864, T-866 | Medium |
 | TM-GST-06 | TB4 | E | The visitor role becomes a way into the other tables. | autopilot_guest is NOLOGIN, holds no other table, sequence or function that runs as its owner, and has no policy elsewhere; a catalog test pins its grants, the holders of its table and every policy on it (D3). | T-863 | Low |
+| TM-GST-07 | TB4 | S,T,I | What one person said in a browser ends up in the account of the next person who signs in there. | Sign-in only offers it, to the one session that began with the same visitor's cookie; the person sees every fact and the account it goes to before anything is written, and what changed since is refused; one transaction removes the visitor and writes the profile; eligibility answers need a yes of their own (docs/design/T-869.md D1 to D5). | T-869 | Low |
 
 ### STRIDE coverage
 
@@ -397,7 +398,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | MRL | 1 | 1 | · | 1 | · | 2 |
 | POL | 1 | 2 | 1 | · | · | 1 |
 | EMP | 3 | 1 | · | 4 | · | 6 |
-| GST | · | 1 | · | 3 | 2 | 2 |
+| GST | 1 | 2 | · | 4 | 2 | 2 |
 <!-- END GENERATED: threats -->
 
 ## 6. LLM-specific threats (OWASP Top 10 for LLM Applications 2025)

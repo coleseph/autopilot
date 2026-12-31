@@ -22,9 +22,11 @@ import {
   insertGuestStart,
   listGuestsToDrop,
   loadGuestStart,
+  takeGuestStart,
   touchGuestStart,
   updateGuestStart,
 } from './guest-starts.js';
+import { afterCommit, currentDbScope, currentUserTx } from './tx.js';
 
 const seal = (id: string, text = 'nurse'): Ciphertext =>
   new GuestKey(id, newGuestKeyBytes()).encrypt(
@@ -97,6 +99,45 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 visitors in the database', ()
     ).toBe(DENIED);
     expect(await api.withGuestTx(mine, (tx) => deleteGuestStart(tx, mine))).toBe(true);
     expect(await q('SELECT id FROM guest_starts')).toEqual([{ id: theirs }]);
+  });
+
+  it('T-869 AC 4: a claim is a visitor first and a user after, never both, and puts the row back on an error', async () => {
+    const [mine, theirs, user] = [await add(), await add(), randomUUID()];
+    const ids = { guestId: mine, userId: user };
+    const none = sql`SELECT id FROM guest_starts`;
+    const users = sql`SELECT id FROM users`;
+    const take = (tx: Parameters<typeof takeGuestStart>[0]) => takeGuestStart(tx, mine);
+    expect(await codeOf(api.withClaimTx(ids, (tx) => tx.execute(users), take))).toBe(DENIED);
+    expect(await codeOf(api.withClaimTx(ids, take, (tx) => tx.execute(none)))).toBe(DENIED);
+    expect(await q('SELECT id FROM guest_starts')).toHaveLength(2);
+
+    // The scope that code reads changes with the role.
+    let committed = false;
+    const taking = (tx: Parameters<typeof take>[0]) => {
+      expect(currentDbScope()).toEqual({ kind: 'guest' });
+      expect(currentUserTx(user)).toBeUndefined();
+      return take(tx);
+    };
+    const settings = await api.withClaimTx(ids, taking, (tx) => {
+      expect(currentDbScope()).toEqual({ kind: 'user', userId: user });
+      expect(currentUserTx(user)).toBe(tx);
+      expect(currentUserTx(randomUUID())).toBeUndefined();
+      afterCommit(() => {
+        committed = true;
+      });
+      return tx.execute(
+        sql`SELECT current_user AS role, current_setting('app.guest_id') AS guest, current_setting('app.user_id') AS person`,
+      );
+    });
+    expect(committed).toBe(true);
+    expect(currentDbScope()).toBeUndefined();
+    expect(settings?.rows).toEqual([{ role: 'autopilot_app', guest: '', person: user }]);
+    expect(await q('SELECT id FROM guest_starts')).toEqual([{ id: theirs }]);
+    // Nothing to take: the user's half never runs.
+    const never = () => Promise.reject(new Error('ran'));
+    expect(await api.withClaimTx(ids, take, never)).toBeNull();
+    // The workers cannot become a visitor.
+    expect(await codeOf(worker.withClaimTx({ ...ids, guestId: theirs }, take, never))).toBe(DENIED);
   });
 
   it('T-863 AC 1: the user roles and the worker cannot read what a visitor said', async () => {

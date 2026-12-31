@@ -28,6 +28,7 @@ import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { AiConsentService } from '../src/ai-consent/types';
 import type { CompanyPagesService } from '../src/company-pages/types';
+import type { GuestOfferService } from '../src/start/offer-types';
 import type { StartService } from '../src/start/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
@@ -162,6 +163,7 @@ const EMPTY_PREFS = {
   compBasis: 'base' as const,
   locations: [],
   workModes: [],
+  workTypes: [],
   relocationOk: null,
   companySizes: [],
   industries: [],
@@ -219,6 +221,15 @@ export const fakeStart: StartService = {
   get: () => Promise.resolve(NO_START),
   change: () => Promise.resolve(NO_START),
   clear: () => Promise.resolve(NO_START),
+};
+
+/** Static offer service (T-869); the real one is exercised in offer.int.test.ts. */
+export const fakeGuestOffer: GuestOfferService = {
+  mark: () => Promise.resolve(null),
+  bind: () => Promise.resolve(false),
+  get: () => Promise.resolve({ offer: null }),
+  claim: () => Promise.resolve({ is: 'nothing' }),
+  discard: () => Promise.resolve({ offer: null }),
 };
 
 export const fakeCompanyPages: CompanyPagesService = {
@@ -672,6 +683,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     aiConsent: fakeAiConsent,
     companyPages: fakeCompanyPages,
     start: fakeStart,
+    guestOffer: fakeGuestOffer,
     sendApproval: fakeSendApproval,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {

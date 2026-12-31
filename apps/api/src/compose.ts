@@ -81,7 +81,7 @@ import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
 import { createCompanyPagesService } from './company-pages/service.js';
-import { buildStart } from './start/build.js';
+import { buildGuestOffer, buildStart } from './start/build.js';
 import { createSendApprovalService } from './send-approval/service.js';
 import { catalogAndSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
@@ -331,6 +331,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     logger: obs,
   });
   const auth = { ...baseAuth, emailReuse };
+  const profiles = createProfilesService({ emailReuse });
   const { store, filesRepo, files } = buildStorage(ctx);
   const contactKeys = buildContactKeys(ctx);
   const flags = createFlagEvaluator(createInMemoryFlagStore([...DEFAULT_FLAGS]));
@@ -359,10 +360,14 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
         : { importKeys: new ImportKeyService(keys.kms, keys.importKeyId) }),
       logger: obs,
     }),
-    profiles: createProfilesService({ emailReuse }),
+    profiles,
     preferences: createPreferencesService(),
     aiConsent,
     start: buildStart({ data, kv, limits: cfg.START_LIMITS, logger }),
+    guestOffer: buildGuestOffer({
+      ...{ data, kv, logger, services: { profiles } },
+      markKey: auth.secrets.contextKey,
+    }),
     ...{ companyPages: createCompanyPagesService(), sendApproval: createSendApprovalService() },
     ...{ ...catalogAndSearch(ctx.cfg.AUTH_COUNTER_KEY, kv), support: createSupportService() },
     notifications: createNotificationsService({

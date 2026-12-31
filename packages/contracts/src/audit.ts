@@ -128,6 +128,10 @@ export const AUDIT_ACTIONS = [
   'company_page.decided',
   /** T-863: a visitor without an account pressed "Clear everything". No visitor id, address or fact. */
   'guest.cleared',
+  /** T-869: a person saved what their browser's visitor had said. Target is the new profile, the reason the names of what was saved, never a value. */
+  'guest.claimed',
+  /** T-869: a signed-in person discarded it. */
+  'guest.discarded',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -230,6 +234,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'company_page.request': 'T-951',
   'company_page.decided': 'T-951',
   'guest.cleared': 'T-863',
+  'guest.claimed': 'T-869',
+  'guest.discarded': 'T-869',
   'send_approval.grant': 'T-955',
   'send_approval.widen': 'T-955',
   'send_approval.narrow': 'T-955',

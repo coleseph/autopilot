@@ -127,6 +127,17 @@ module.exports = {
       to: { path: `${PKG}llm-gateway/src/testing\\.ts$` },
     },
     {
+      name: 'visitor-sessions-stay-in-start',
+      comment:
+        'T-869 D3: only the code of the start page and of the offer after sign-in looks a visitor up from the start cookie. Every other route gets at it through the services in deps, so none can read what somebody said before signing in.',
+      severity: 'error',
+      from: {
+        path: '(^|/)apps/api/src/',
+        pathNot: ['(^|/)apps/api/src/start/', '\\.test\\.ts$'],
+      },
+      to: { path: '(^|/)apps/api/src/start/(session|offer|offer-bind|claim-store)\\.ts$' },
+    },
+    {
       name: 'no-apps-cross-import',
       comment:
         'Apps do not import each other; share code through packages. One exemption (T-910 test 4): apps/api/test/auth/mobile-session.test.ts drives the phone session core in apps/mobile/src/session against the real API. It is that single file, so any other apps/api file importing apps/mobile still fails (tools/boundaries self-test).',

@@ -98,6 +98,11 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('good').status).toBe(0);
   });
 
+  it('fails when a route outside the start page looks a visitor up (T-869 D3)', () => {
+    expect(cruise('bad').out).toContain('visitor-sessions-stay-in-start');
+    expect(cruise('good').status).toBe(0);
+  });
+
   it('fails when the extension reaches the submit step or server packages (T-408)', () => {
     expect(cruise('bad').out).toContain('extension-never-submits');
   });

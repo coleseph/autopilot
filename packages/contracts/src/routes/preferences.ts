@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
 import { defineContract, withMobile, type AuthPolicy } from '../route';
+import { WORK_TYPES } from '../start';
 
 /** Job preferences per profile (T-204). One row per profile; PUT replaces the whole set. */
 export const WorkMode = z.enum(['remote', 'hybrid', 'onsite']);
@@ -25,6 +26,8 @@ export const PreferencesInput = strict({
   compBasis: CompBasis.optional(),
   locations: z.array(LocationInput).max(10).optional(),
   workModes: z.array(WorkMode).max(3).optional(),
+  /** Unlike the other fields, absent leaves what is stored: older clients do not send it (T-869). */
+  workTypes: z.array(z.enum(WORK_TYPES)).max(3).optional(),
   relocationOk: z.boolean().nullable().optional(),
   companySizes: z.array(CompanySize).max(6).optional(),
   industries: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
@@ -53,6 +56,7 @@ export const Preferences = z.object({
   compBasis: CompBasis,
   locations: z.array(ResolvedLocation),
   workModes: z.array(WorkMode),
+  workTypes: z.array(z.enum(WORK_TYPES)).default([]),
   relocationOk: z.boolean().nullable(),
   companySizes: z.array(CompanySize),
   industries: z.array(z.string()),

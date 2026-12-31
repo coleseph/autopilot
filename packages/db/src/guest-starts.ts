@@ -9,6 +9,8 @@ import type { Ciphertext } from '@autopilot/crypto';
 import { guestStarts } from './schema/guest.js';
 import type { Tx } from './tx.js';
 
+export * from './claim.js';
+
 export interface GuestRow {
   readonly encState: Ciphertext;
   readonly noticeVersion: number;
@@ -95,6 +97,21 @@ export async function expireGuestStart(
     .set({ lastSeenAt: sql`now() - interval '25 hours'` })
     .where(eq(guestStarts.id, id))
     .returning({ fileId: guestStarts.fileId });
+  return row ?? null;
+}
+
+/** Removes the row and gives what was in it: the claim's lock, since a second one then finds nothing (T-869). */
+export async function takeGuestStart(tx: Tx, id: string): Promise<GuestRow | null> {
+  const [row] = await tx
+    .delete(guestStarts)
+    .where(eq(guestStarts.id, id))
+    .returning({
+      encState: guestStarts.encState,
+      noticeVersion: guestStarts.noticeVersion,
+      resumeNoticeVersion: guestStarts.resumeNoticeVersion,
+      fileId: guestStarts.fileId,
+      version: sql<string>`${guestStarts.updatedAt}::text`,
+    });
   return row ?? null;
 }
 
