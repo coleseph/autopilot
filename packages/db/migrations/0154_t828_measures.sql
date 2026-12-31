@@ -34,6 +34,8 @@ CREATE TABLE "crawl_measures" (
 	"closed_within" integer DEFAULT 0 NOT NULL,
 	"closed_over" integer DEFAULT 0 NOT NULL,
 	"closed_waiting" integer DEFAULT 0 NOT NULL,
+	"listed_now_cohort" integer DEFAULT 0 NOT NULL,
+	"listed_then_cohort" integer DEFAULT 0 NOT NULL,
 	"measured_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "crawl_measures_pkey" PRIMARY KEY ("hour", "ats")
 );--> statement-breakpoint
@@ -71,4 +73,6 @@ COMMENT ON COLUMN "crawl_measures"."searchable_waiting" IS 'class=S0 flags=';-->
 COMMENT ON COLUMN "crawl_measures"."closed_within" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "crawl_measures"."closed_over" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "crawl_measures"."closed_waiting" IS 'class=S0 flags=';--> statement-breakpoint
+COMMENT ON COLUMN "crawl_measures"."listed_now_cohort" IS 'class=S0 flags=';--> statement-breakpoint
+COMMENT ON COLUMN "crawl_measures"."listed_then_cohort" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "crawl_measures"."measured_at" IS 'class=S0 flags=';
