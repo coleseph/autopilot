@@ -46,6 +46,9 @@ const { registerPipelineSource } = await import('../pipeline/source.js');
 const { registerInsightSource } = await import('./insight.js');
 const { default: TodayPage } = await import('../app/(app)/page.js');
 
+const none = () => Promise.resolve(null);
+const noApplication = { get: none, receipt: none, withdraw: none };
+
 describe('Today streams and loads in parallel (T-725)', () => {
   const realFetch = globalThis.fetch;
   afterEach(() => {
@@ -73,9 +76,7 @@ describe('Today streams and loads in parallel (T-725)', () => {
         return [];
       },
       ready: () => Promise.resolve([]),
-      get: () => Promise.resolve(null),
-      receipt: () => Promise.resolve(null),
-      withdraw: () => Promise.resolve(null),
+      ...noApplication,
     });
     registerInsightSource({
       top: async () => {

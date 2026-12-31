@@ -146,10 +146,8 @@ async function fixtureResumeFile(
   };
 }
 
-export function createFixtureReviewSource(): ReviewSource & {
-  readonly decisions: string[];
-} {
-  const store = new Map<string, ReviewData>([
+function fixtureStore(): Map<string, ReviewData> {
+  return new Map<string, ReviewData>([
     [FIXTURE_IN_APP_ID, inApp(FIXTURE_IN_APP_ID, true)],
     [FIXTURE_IN_APP_CLOSED_ID, inApp(FIXTURE_IN_APP_CLOSED_ID, false)],
     [FIXTURE_APPLICATION_ID, base(FIXTURE_APPLICATION_ID, false)],
@@ -166,6 +164,12 @@ export function createFixtureReviewSource(): ReviewSource & {
       },
     ],
   ]);
+}
+
+export function createFixtureReviewSource(): ReviewSource & {
+  readonly decisions: string[];
+} {
+  const store = fixtureStore();
   const decisions: string[] = [];
   return {
     decisions,
