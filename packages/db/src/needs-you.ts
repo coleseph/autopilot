@@ -8,19 +8,26 @@
  * waits, by applying `resolve_needs_you` here. Every function runs in the caller's RLS transaction.
  */
 import type { Actor, TraceOrigin } from '@autopilot/contracts';
-import { InvalidTransitionError } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { saveApplicationAnswer } from './application-answers.js';
-import { applyTransition } from './applications.js';
 import {
   NeedsYouConflictError,
   savableQuestion,
   type SavableQuestion,
 } from './needs-you-question.js';
-import { offersReuseChoice, optionsOf } from './needs-you-context.js';
+import {
+  MAX_MAPPING_CHOICES,
+  mappingChoicesOf,
+  offersReuseChoice,
+  optionsOf,
+} from './needs-you-context.js';
+import { chosenMapping, prepareAfterMapping, type ChosenMapping } from './needs-you-mapping.js';
 
 export { NeedsYouConflictError };
-import { enqueueOutbox } from './outbox.js';
+export type { ChosenMapping };
+import { settleApplication, type SettleOutcome } from './needs-you-settle.js';
+
+export type { SettleOutcome };
 import type { Tx } from './tx.js';
 
 export type NeedsYouKind = 'field' | 'application';
@@ -45,6 +52,8 @@ export interface RaiseFieldItem {
   readonly suggestedFactIds: readonly string[];
   /** T-956: an unmapped question's key input (intents askedFieldOf); S1, never an answer. */
   readonly askedField?: unknown;
+  /** T-956: intent keys (S0) the person may say this plain question asks. Needs `askedField`. */
+  readonly mappingChoices?: readonly string[];
 }
 
 interface IntentFlags {
@@ -88,6 +97,9 @@ export async function raiseFieldNeedsYou(tx: Tx, item: RaiseFieldItem): Promise<
     options: item.options.slice(0, MAX_OPTIONS),
     normalizedQuestion: item.normalizedQuestion,
     ...(item.askedField === undefined ? {} : { askedField: item.askedField }),
+    ...(item.mappingChoices === undefined || item.intentKey !== null
+      ? {}
+      : { mappingChoices: item.mappingChoices.slice(0, MAX_MAPPING_CHOICES) }),
   };
   const res = await tx.execute<{ id: string }>(sql`
     INSERT INTO needs_you_items
@@ -150,6 +162,8 @@ export interface NeedsYouView {
   readonly canSave: boolean;
   /** T-956: "use for every employer" may be offered with a saved answer (offersReuseChoice). */
   readonly reuseChoice: boolean;
+  /** T-956: intent keys the person may say this plain question asks (`confirm_mapping`). */
+  readonly mappingChoices: readonly string[];
   /** An S3 question: answered on the self-ID screen (encrypted), never typed here. */
   readonly sensitive: boolean;
   readonly createdAt: Date;
@@ -161,7 +175,7 @@ type ViewRow = {
   kind: NeedsYouKind;
   reason: string | null;
   question_text: string | null;
-  context: { options?: unknown; askedField?: unknown } | null;
+  context: { options?: unknown; askedField?: unknown; mappingChoices?: unknown } | null;
   intent_key: string | null;
   suggested_answer: string | null;
   suggested_fact_ids: string[] | null;
@@ -225,6 +239,7 @@ async function toViews(tx: Tx, rows: readonly ViewRow[]): Promise<NeedsYouView[]
         : r.intent_key === null && r.context?.askedField !== undefined),
     sensitive: r.kind === 'field' && r.sensitivity === 'S3',
     reuseChoice: offersReuseChoice(r.kind, r.reason, r.intent_key, r.context),
+    mappingChoices: r.kind === 'field' && r.intent_key === null ? mappingChoicesOf(r.context) : [],
     createdAt: new Date(r.created_at),
   }));
 }
@@ -256,9 +271,9 @@ export async function needsYouItemExists(tx: Tx, itemId: string): Promise<boolea
 export type NeedsYouAction =
   | { readonly action: 'answer'; readonly text: string; readonly save: boolean }
   | { readonly action: 'done' }
-  | { readonly action: 'withdraw' };
-
-export type SettleOutcome = 'waiting' | 'resuming' | 'resumed' | 'withdrawn' | 'none';
+  | { readonly action: 'withdraw' }
+  /** T-956: the person says which of the item's offered intents the question asks. */
+  | { readonly action: 'confirm_mapping'; readonly intentKey: string };
 
 type LockedItem = {
   id: string;
@@ -269,7 +284,7 @@ type LockedItem = {
   field_signature: string | null;
   intent_key: string | null;
   question_text: string | null;
-  context: { normalizedQuestion?: unknown; askedField?: unknown } | null;
+  context: { normalizedQuestion?: unknown; askedField?: unknown; mappingChoices?: unknown } | null;
   resolved_at: Date | null;
 };
 
@@ -289,6 +304,8 @@ export interface ResolveResult {
   readonly intentKey: string | null;
   /** T-956: a saved answer to a plain question; the caller writes it via the intents store. */
   readonly question: SavableQuestion | null;
+  /** T-956: a confirmed mapping; the caller writes it via the intents store (`confirmMapping`). */
+  readonly mapping: ChosenMapping | null;
 }
 
 /**
@@ -308,6 +325,7 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
   let kind: NeedsYouResolutionKind;
   let stored: string | null = null;
   let question: ResolveResult['question'] = null;
+  let mapping: ChosenMapping | null = null;
   // An S3 answer (EEO, disability, veteran, ...) is stored only on the self-ID screen, encrypted,
   // and filled by reference: never as text here (application_answers.value is S2).
   const sensitive = item.kind === 'field' && (await intentFlags(tx, item.intent_key))?.s3 === true;
@@ -339,6 +357,10 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
       trace: input.trace,
     });
     stored = r.text;
+  } else if (r.action === 'confirm_mapping') {
+    // The field has no answer yet: it comes from that intent's saved answer at the next preparation.
+    mapping = chosenMapping(item, r.intentKey);
+    kind = 'done';
   } else if (r.action === 'done') {
     // Application items, and S3 fields the user has answered on the self-ID screen.
     if (item.kind !== 'application' && !sensitive) throw new NeedsYouConflictError('wrong_kind');
@@ -354,6 +376,12 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
       UPDATE needs_you_items SET resolved_at = now(), resolution_kind = 'withdrawn'
        WHERE application_id = ${item.application_id} AND resolved_at IS NULL`);
   }
+  if (mapping !== null)
+    await prepareAfterMapping(
+      tx,
+      { id: item.id, userId: item.user_id, applicationId: item.application_id },
+      input.trace,
+    );
   const outcome = await settleApplication(tx, {
     itemId: item.id,
     userId: item.user_id,
@@ -369,6 +397,7 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
     outcome,
     intentKey: kind === 'answered_saved' ? item.intent_key : null,
     question,
+    mapping,
   };
 }
 
@@ -383,83 +412,4 @@ async function recordObservation(tx: Tx, item: LockedItem): Promise<void> {
     SELECT ${item.user_id}, a.id, a.ats, ${item.question_text ?? ''},
            ${typeof normalized === 'string' ? normalized : ''}, ${intent.id}, 1, 'user'
       FROM applications a WHERE a.id = ${item.application_id}`);
-}
-
-/**
- * After an item closes: once nothing is open and the application is paused in `needs_you`, hand
- * the resolution to the workflow that paused it (raised its application item after the latest
- * entry into needs_you), or apply the transition directly when none waits.
- */
-async function settleApplication(
-  tx: Tx,
-  s: {
-    itemId: string;
-    userId: string;
-    applicationId: string;
-    withdraw: boolean;
-    actor: Actor;
-    trace: TraceOrigin;
-  },
-): Promise<SettleOutcome> {
-  const open = await tx.execute<{ n: number }>(sql`
-    SELECT count(*)::int AS n FROM needs_you_items
-     WHERE application_id = ${s.applicationId} AND resolved_at IS NULL`);
-  if ((open.rows[0]?.n ?? 0) > 0) return 'waiting';
-  const head = await tx.execute<{ state: string }>(
-    sql`SELECT state FROM applications WHERE id = ${s.applicationId} FOR UPDATE`,
-  );
-  const state = head.rows[0]?.state;
-  if (state === undefined) return 'none';
-  if (state !== 'needs_you') return s.withdraw ? withdrawDirectly(tx, s) : 'none';
-  const waiting = await tx.execute<{ id: string }>(sql`
-    SELECT n.id FROM needs_you_items n
-     WHERE n.application_id = ${s.applicationId} AND n.workflow_id IS NOT NULL
-       AND n.created_at >= (SELECT max(e.created_at) FROM application_events e
-                             WHERE e.application_id = ${s.applicationId}
-                               AND e.to_state = 'needs_you')
-     ORDER BY n.created_at DESC LIMIT 1`);
-  const waitingItem = waiting.rows[0]?.id;
-  if (waitingItem !== undefined) {
-    await enqueueOutbox(tx, {
-      userId: s.userId,
-      topic: 'workflow.needs_you_resolved',
-      payload: {
-        applicationId: s.applicationId,
-        userId: s.userId,
-        itemId: waitingItem,
-        resolution: s.withdraw ? 'withdraw' : 'resolved',
-      },
-      trace: s.trace,
-      idempotencyKey: `needs_you:${s.itemId}`,
-    });
-    return 'resuming';
-  }
-  if (s.withdraw) return withdrawDirectly(tx, s);
-  await applyTransition(tx, {
-    applicationId: s.applicationId,
-    event: 'resolve_needs_you',
-    actor: s.actor,
-    reason: 'user_action',
-    trace: s.trace,
-  });
-  return 'resumed';
-}
-
-async function withdrawDirectly(
-  tx: Tx,
-  s: { applicationId: string; actor: Actor; trace: TraceOrigin },
-): Promise<SettleOutcome> {
-  try {
-    await applyTransition(tx, {
-      applicationId: s.applicationId,
-      event: 'withdraw',
-      actor: s.actor,
-      reason: 'user_action',
-      trace: s.trace,
-    });
-    return 'withdrawn';
-  } catch (err) {
-    if (err instanceof InvalidTransitionError) return 'none';
-    throw err;
-  }
 }

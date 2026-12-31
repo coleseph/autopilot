@@ -1,5 +1,5 @@
 {
-  "id": "e5a23f2f-3f39-4ad5-a974-784e4288759b",
+  "id": "461bbab6-f07c-47a7-904f-3c7d2ca38143",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2884,7 +2884,7 @@
       "checkConstraints": {
         "experience_items_kind_ck": {
           "name": "experience_items_kind_ck",
-          "value": "\"experience_items\".\"kind\" in ('role', 'education', 'volunteer', 'project')"
+          "value": "\"experience_items\".\"kind\" in ('role', 'education', 'volunteer')"
         },
         "experience_items_origin_ck": {
           "name": "experience_items_origin_ck",
@@ -20487,6 +20487,520 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.candidate_visibility": {
+      "name": "candidate_visibility",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'withdrawn'"
+        },
+        "chosen_facts": {
+          "name": "chosen_facts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opted_in_at": {
+          "name": "opted_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "card_id": {
+          "name": "card_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reminders_sent": {
+          "name": "reminders_sent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "candidate_visibility_user_key": {
+          "name": "candidate_visibility_user_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "candidate_visibility_card_key": {
+          "name": "candidate_visibility_card_key",
+          "columns": [
+            {
+              "expression": "card_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "candidate_visibility_expiry_idx": {
+          "name": "candidate_visibility_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "status = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "candidate_visibility_user_id_users_id_fk": {
+          "name": "candidate_visibility_user_id_users_id_fk",
+          "tableFrom": "candidate_visibility",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "candidate_visibility_status_ck": {
+          "name": "candidate_visibility_status_ck",
+          "value": "\"candidate_visibility\".\"status\" in ('active', 'expired', 'withdrawn')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.candidate_visibility_blocks": {
+      "name": "candidate_visibility_blocks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "candidate_visibility_blocks_company_idx": {
+          "name": "candidate_visibility_blocks_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "candidate_visibility_blocks_user_id_users_id_fk": {
+          "name": "candidate_visibility_blocks_user_id_users_id_fk",
+          "tableFrom": "candidate_visibility_blocks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "candidate_visibility_blocks_company_id_companies_id_fk": {
+          "name": "candidate_visibility_blocks_company_id_companies_id_fk",
+          "tableFrom": "candidate_visibility_blocks",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "candidate_visibility_blocks_user_company_key": {
+          "name": "candidate_visibility_blocks_user_company_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "company_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "candidate_visibility_blocks_source_ck": {
+          "name": "candidate_visibility_blocks_source_ck",
+          "value": "\"candidate_visibility_blocks\".\"source\" in ('current_job', 'past_job', 'added')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.shared_candidate_card_stats": {
+      "name": "shared_candidate_card_stats",
+      "schema": "",
+      "columns": {
+        "role_family_id": {
+          "name": "role_family_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_band": {
+          "name": "level_band",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "region_code": {
+          "name": "region_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "card_count": {
+          "name": "card_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refreshed_at": {
+          "name": "refreshed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "shared_candidate_card_stats_pk": {
+          "name": "shared_candidate_card_stats_pk",
+          "columns": [
+            "role_family_id",
+            "level_band",
+            "region_code"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.shared_candidate_cards": {
+      "name": "shared_candidate_cards",
+      "schema": "",
+      "columns": {
+        "card_id": {
+          "name": "card_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "role_family_id": {
+          "name": "role_family_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_band": {
+          "name": "level_band",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skill_keys": {
+          "name": "skill_keys",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "region_code": {
+          "name": "region_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "work_modes": {
+          "name": "work_modes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "relocation_ok": {
+          "name": "relocation_ok",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active_this_month": {
+          "name": "active_this_month",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visible": {
+          "name": "visible",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "blocked_company_ids": {
+          "name": "blocked_company_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "blocked_domains": {
+          "name": "blocked_domains",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "built_at": {
+          "name": "built_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "shared_candidate_cards_group_idx": {
+          "name": "shared_candidate_cards_group_idx",
+          "columns": [
+            {
+              "expression": "role_family_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "level_band",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "region_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "shared_candidate_cards_skills_idx": {
+          "name": "shared_candidate_cards_skills_idx",
+          "columns": [
+            {
+              "expression": "skill_keys",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "shared_candidate_cards_modes_idx": {
+          "name": "shared_candidate_cards_modes_idx",
+          "columns": [
+            {
+              "expression": "work_modes",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "shared_candidate_cards_blocked_idx": {
+          "name": "shared_candidate_cards_blocked_idx",
+          "columns": [
+            {
+              "expression": "blocked_company_ids",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "shared_candidate_cards_domains_idx": {
+          "name": "shared_candidate_cards_domains_idx",
+          "columns": [
+            {
+              "expression": "blocked_domains",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "shared_candidate_cards_expiry_idx": {
+          "name": "shared_candidate_cards_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "shared_candidate_cards_band_ck": {
+          "name": "shared_candidate_cards_band_ck",
+          "value": "\"shared_candidate_cards\".\"level_band\" in ('entry', 'mid', 'senior', 'staff_plus')"
+        },
+        "shared_candidate_cards_skills_ck": {
+          "name": "shared_candidate_cards_skills_ck",
+          "value": "cardinality(\"shared_candidate_cards\".\"skill_keys\") <= 5"
+        }
+      },
       "isRLSEnabled": false
     }
   },
