@@ -148,7 +148,7 @@ import {
 } from './privacy';
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { catalogTitlesSearch } from './catalog';
-import { jobsSearch, rolesGet } from './job-search';
+import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
@@ -302,6 +302,7 @@ export const routes = {
   'selfId.put': selfIdPut,
   'catalog.titlesSearch': catalogTitlesSearch,
   'jobs.search': jobsSearch,
+  'jobs.searchCounts': jobsSearchCounts,
   'roles.get': rolesGet,
   'onboarding.get': onboardingGet,
   'onboarding.recordStep': onboardingRecordStep,

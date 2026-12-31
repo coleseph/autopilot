@@ -151,6 +151,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'onboarding.get': {},
   'catalog.titlesSearch': { query: { q: 'engineer' } },
   'jobs.search': { query: { q: 'engineer' } },
+  'jobs.searchCounts': { query: { q: 'engineer' } },
   'roles.get': { params: { roleId: R1 } },
   'onboarding.recordStep': { params: { step: 'titles' }, body: { outcome: 'done' } },
   'experience.importsCreate': { body: { fileId: R1 } },

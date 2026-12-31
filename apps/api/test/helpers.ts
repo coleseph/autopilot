@@ -660,6 +660,8 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {
       search: () => Promise.resolve({ results: [], next: null }),
+      counts: () =>
+        Promise.resolve({ facets: { seniority: [], remote: [], tier: [], sponsorship: [] } }),
       role: (roleId) =>
         Promise.resolve({ roleId, resolvedRoleId: roleId, open: false, role: null }),
     },

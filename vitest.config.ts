@@ -28,6 +28,8 @@ export default defineConfig({
         '**/test/**',
         '**/test-support/**',
         '**/fixtures/**',
+        // Benchmark scripts need a large database and run nightly, not in the unit run (T-961).
+        '**/src/bench/**',
         // apps/mobile is measured by jest-expo, not Vitest, so it would read as 0% here (T-903).
         'apps/mobile/**',
       ],

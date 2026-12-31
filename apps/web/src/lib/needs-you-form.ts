@@ -15,3 +15,8 @@ export function answerFromForm(answer: string, save: string, everywhere: string)
     ...(saved && everywhere === 'yes' ? { reuseEverywhere: true } : {}),
   };
 }
+
+/** T-956: the offered question the person picked. With none picked the API refuses the request. */
+export function mappingFromForm(intentKey: string): ResolveInput {
+  return { action: 'confirm_mapping', ...(intentKey === '' ? {} : { intentKey }) };
+}

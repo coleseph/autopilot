@@ -19,6 +19,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runIntentSeed: 'intents.seed_catalog',
   runTitleSeed: 'titles.seed_catalog',
   runTermsWatch: 'terms.watch',
+  runCardStats: 'visibility.card_stats',
   runHealthPass: 'discovery.registry_health',
   runRulesPass: 'discovery.rules',
   runEnrichPass: 'discovery.enrich',

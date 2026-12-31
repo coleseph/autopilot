@@ -241,6 +241,8 @@ export function createClient(opts: ClientOptions) {
     jobs: {
       save: (...a: ArgsTuple<R['jobs.save']>) => callRoute(routes['jobs.save'], a[0], opts),
       search: (...a: ArgsTuple<R['jobs.search']>) => callRoute(routes['jobs.search'], a[0], opts),
+      searchCounts: (...a: ArgsTuple<R['jobs.searchCounts']>) =>
+        callRoute(routes['jobs.searchCounts'], a[0], opts),
     },
     meta: {
       openapi: (...a: ArgsTuple<R['meta.openapi']>) =>

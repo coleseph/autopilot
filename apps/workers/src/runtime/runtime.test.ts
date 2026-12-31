@@ -59,6 +59,7 @@ const full: WorkerWiring = {
   },
   retentionPurge: true,
   closedJobSweep: true,
+  cardStats: true,
   intentSeed: true,
   titleSeed: { load: () => Promise.resolve({ families: 0, seniorityLevels: 0, titles: 0 }) },
   termsWatch: {
@@ -114,6 +115,7 @@ const GENERAL_JOBS = [
   'intents.seed_catalog',
   'titles.seed_catalog',
   'terms.watch',
+  'visibility.card_stats',
   'discovery.registry_health',
   'discovery.rules',
   'discovery.enrich',

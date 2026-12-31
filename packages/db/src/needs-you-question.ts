@@ -10,7 +10,13 @@ import type { Tx } from './tx.js';
 export class NeedsYouConflictError extends Error {
   constructor(
     readonly code:
-      'not_found' | 'already_resolved' | 'wrong_kind' | 'cannot_save' | 'sensitive_answer',
+      | 'not_found'
+      | 'already_resolved'
+      | 'wrong_kind'
+      | 'cannot_save'
+      | 'sensitive_answer'
+      /** T-956: the intent is not one this item offers. */
+      | 'not_offered',
   ) {
     super(`needs-you item ${code}`);
     this.name = 'NeedsYouConflictError';

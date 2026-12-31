@@ -8,6 +8,7 @@ export interface ResolveBody {
   readonly text?: string | undefined;
   readonly save?: boolean | undefined;
   readonly reuseEverywhere?: boolean | undefined;
+  readonly intentKey?: string | undefined;
 }
 
 export interface ResolveView {

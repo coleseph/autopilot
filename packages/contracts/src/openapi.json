@@ -6431,6 +6431,21 @@
                           },
                           "canSave": { "type": "boolean" },
                           "reuseChoice": { "type": "boolean" },
+                          "mappingChoices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "intentKey": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_.]{0,79}$"
+                                },
+                                "label": { "type": "string" }
+                              },
+                              "required": ["intentKey", "label"],
+                              "additionalProperties": false
+                            }
+                          },
                           "sensitive": { "type": "boolean" },
                           "createdAt": {
                             "type": "string",
@@ -6501,10 +6516,14 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "action": { "type": "string", "enum": ["answer", "done", "withdraw"] },
+                  "action": {
+                    "type": "string",
+                    "enum": ["answer", "done", "withdraw", "confirm_mapping"]
+                  },
                   "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
                   "save": { "type": "boolean" },
-                  "reuseEverywhere": { "type": "boolean" }
+                  "reuseEverywhere": { "type": "boolean" },
+                  "intentKey": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{0,79}$" }
                 },
                 "required": ["action"],
                 "additionalProperties": false
@@ -11684,6 +11703,230 @@
                     }
                   },
                   "required": ["results", "next"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
+      }
+    },
+    "/v1/jobs/search/counts": {
+      "get": {
+        "operationId": "jobs.searchCounts",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 5, "maximum": 300 }
+          },
+          {
+            "name": "remote",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxItems": 3,
+              "type": "array",
+              "items": { "type": "string", "enum": ["onsite", "hybrid", "remote"] }
+            }
+          },
+          {
+            "name": "remoteCountry",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxItems": 10,
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[A-Z]{2}$" }
+            }
+          },
+          {
+            "name": "minPay",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "maximum": 100000000 }
+          },
+          {
+            "name": "payCurrency",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "pattern": "^[A-Z]{3}$" }
+          },
+          {
+            "name": "seniority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxItems": 10,
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[a-z_]{1,24}$" }
+            }
+          },
+          {
+            "name": "company",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          {
+            "name": "tier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["employer_posted", "employer_claimed", "company_site", "job_board"]
+              }
+            }
+          },
+          {
+            "name": "postedWithin",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "number" }
+          },
+          {
+            "name": "sponsorship",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["stated_yes", "not_ruled_out"] }
+          },
+          { "name": "hideGhost", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "facets": {
+                      "type": "object",
+                      "properties": {
+                        "seniority": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string" },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "capped": { "type": "boolean" }
+                            },
+                            "required": ["value", "count", "capped"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "remote": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string" },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "capped": { "type": "boolean" }
+                            },
+                            "required": ["value", "count", "capped"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "tier": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string" },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "capped": { "type": "boolean" }
+                            },
+                            "required": ["value", "count", "capped"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sponsorship": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string" },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "capped": { "type": "boolean" }
+                            },
+                            "required": ["value", "count", "capped"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["seniority", "remote", "tier", "sponsorship"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["facets"],
                   "additionalProperties": false
                 }
               }
