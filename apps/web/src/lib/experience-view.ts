@@ -8,6 +8,7 @@ import { issueText } from '@autopilot/app-client/profiles';
 
 export {
   EXPERIENCE_FAILURE,
+  EVIDENCE_IDEAS,
   EXPERIENCE_NOTICE,
   KIND_TEXT,
   dateFromInput,

@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "811f352d4e64689f0daf7307",
+  "route": "tailorResume",
+  "promptVersion": "tailor-resume@e6a6765ecc2b",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"summary\":{\"text\":\"Built the Excel sheet that tracks stock and waste\",\"factIds\":[\"0190f000-0000-7000-8000-000000011172\"]},\"sections\":[{\"roleId\":\"0190f000-0000-7000-8000-000000011170\",\"bullets\":[{\"text\":\"Built the Excel sheet that tracks stock and waste\",\"factIds\":[\"0190f000-0000-7000-8000-000000011172\"]},{\"text\":\"Managed the weekly schedule for 22 staff\",\"factIds\":[\"0190f000-0000-7000-8000-000000011171\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-000000011238\",\"bullets\":[{\"text\":\"Completed 6 graded SQL and Python assignments\",\"factIds\":[\"0190f000-0000-7000-8000-000000011239\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-00000001129c\",\"bullets\":[{\"text\":\"Cleaned the donor list in SQL\",\"factIds\":[\"0190f000-0000-7000-8000-00000001129d\"]}]}],\"skills\":[\"Excel\",\"SQL\",\"Python\"]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 1122,
+      "outputTokens": 1693,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

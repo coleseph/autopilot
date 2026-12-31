@@ -5,7 +5,7 @@
 import type { TailoredResume } from '@autopilot/core';
 import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_RENDER_LIMITS, RenderRefusedError, renderResume } from './index.js';
+import { DEFAULT_RENDER_LIMITS, layoutResume, RenderRefusedError, renderResume } from './index.js';
 
 const HEADER = { name: 'Sam Rivera', contact: ['sam@example.test', '555-0100'] };
 const doc = (bullets: number, text = 'Moved the order service to PostgreSQL.'): TailoredResume => ({
@@ -37,6 +37,51 @@ const code = (fn: () => unknown): string | undefined => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('T-844: every kind of evidence prints under its own heading', () => {
+  const section = (roleId: string, kind?: 'project' | 'education' | 'volunteer') => ({
+    roleId,
+    header: {
+      title: `Entry ${roleId}`,
+      employer: null,
+      startDate: null,
+      endDate: null,
+      isCurrent: false,
+      kind,
+    },
+    bullets: [{ text: `Line ${roleId}`, factIds: ['f1'] }],
+  });
+  const lines = (sections: TailoredResume['sections']) =>
+    layoutResume(HEADER, { summary: null, sections, skills: [] })
+      .filter((b) => b.kind === 'heading' || b.kind === 'role')
+      .map((b) => b.text);
+
+  it('groups entries of one kind, in the order the document brings the kinds', () => {
+    expect(
+      lines([
+        section('1'),
+        section('2', 'volunteer'),
+        section('3', 'project'),
+        section('4', 'volunteer'),
+        section('5', 'education'),
+      ]),
+    ).toEqual([
+      'Experience',
+      'Entry 1',
+      'Volunteering and activities',
+      'Entry 2',
+      'Entry 4',
+      'Projects',
+      'Entry 3',
+      'Education',
+      'Entry 5',
+    ]);
+  });
+
+  it('prints no Experience heading without a job', () => {
+    expect(lines([section('1', 'project')])).toEqual(['Projects', 'Entry 1']);
+  });
 });
 
 describe('renderResume bounds', () => {

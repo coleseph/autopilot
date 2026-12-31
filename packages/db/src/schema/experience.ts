@@ -127,7 +127,10 @@ export const experienceItems = pgTable(
 
     index('experience_items_user_idx').on(t.userId),
     index('experience_items_user_match_idx').on(t.userId, t.matchKey),
-    check('experience_items_kind_ck', sql`${t.kind} in ('role', 'education', 'volunteer')`),
+    check(
+      'experience_items_kind_ck',
+      sql`${t.kind} in ('role', 'education', 'volunteer', 'project')`,
+    ),
     check('experience_items_origin_ck', sql`${t.origin} in ('resume', 'user')`),
     check(
       'experience_items_header_span_ck',

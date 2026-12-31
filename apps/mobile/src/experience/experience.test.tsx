@@ -117,6 +117,23 @@ describe('Experience bank (T-922 part 2)', () => {
     expect(screen.getByText('Add a role')).toBeOnTheScreen();
   });
 
+  it('adds a project as a project, not as a job (T-844)', async () => {
+    const r = rig({ [GET]: ok(EMPTY), 'POST /v1/experience/items': ok({ id: ID }) });
+    await r.mount(<ExperienceScreen />);
+    await screen.findByText('Your experience bank is empty');
+    await fireEvent.press(screen.getByText('Add a role'));
+    await fireEvent.changeText(screen.getByTestId('item-title'), 'Campus bus tracker');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Project' }));
+    await fireEvent.press(screen.getByTestId('item-save'));
+    await waitFor(() => {
+      expect(r.bodies).toHaveLength(1);
+    });
+    expect(JSON.parse(r.bodies[0] ?? '{}')).toMatchObject({
+      title: 'Campus bus tracker',
+      kind: 'project',
+    });
+  });
+
   it('shows an error with its reference, and a rate-limited state in its own words', async () => {
     await rig({ [GET]: { status: 500, body: errorOf('internal') } }).mount(<ExperienceScreen />);
     expect(await screen.findByText('Something went wrong')).toBeOnTheScreen();

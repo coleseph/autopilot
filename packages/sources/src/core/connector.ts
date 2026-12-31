@@ -85,6 +85,8 @@ export interface RejectedEntry {
 
 export interface DiscoveryClient {
   fetch(req: FetchRequest, signal?: AbortSignal): Promise<FetchResult>;
+  /** When the refresh this client serves runs out, on the limiter's clock (T-823). */
+  readonly deadlineAtMs?: number | undefined;
 }
 
 export interface SourceConnector {
@@ -260,6 +262,7 @@ export function discoveryClient(
   deadlineAtMs?: number,
 ): DiscoveryClient {
   return {
+    deadlineAtMs,
     async fetch(req, signal) {
       // T-823: the robots.txt request gets the refresh's signal and deadline, like the request itself.
       const wait = { signal, deadlineAtMs: req.deadlineAtMs ?? deadlineAtMs };

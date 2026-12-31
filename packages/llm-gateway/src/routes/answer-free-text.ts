@@ -8,6 +8,7 @@
 import * as z from 'zod/v4';
 import { loadPrompt } from '../prompts.js';
 import { defineLlmRoute } from '../route.js';
+import { evidenceKind } from './evidence-kind.js';
 
 export const COMPOSABLE_INTENTS = ['why_this_role', 'describe_project'] as const;
 
@@ -40,7 +41,13 @@ export const answerFreeText = defineLlmRoute({
     },
     facts: {
       schema: z
-        .array(z.strictObject({ id: z.uuid(), text: z.string().min(1).max(2_000) }))
+        .array(
+          z.strictObject({
+            id: z.uuid(),
+            text: z.string().min(1).max(2_000),
+            kind: evidenceKind(),
+          }),
+        )
         .min(1)
         .max(12),
       source: { column: 'experience_facts.text' },

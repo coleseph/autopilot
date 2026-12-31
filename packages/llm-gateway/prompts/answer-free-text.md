@@ -21,6 +21,9 @@ Rules:
 - Write in the first person, plain language, no hype or buzzwords, no emoji.
 - Stay within `targetChars` and `maxWords` when given.
 - Use at least one `experience` sentence, and no more `context` sentences than `experience` ones.
+- A fact with a `kind` (`project`, `education` or `volunteer`) did not happen in a job. Say it was a
+  project, a course or volunteering when that matters, and never write it as employment, a job title
+  or years of experience.
 - Never use any phrase from `voice.bannedPhrases`. Follow `voice.styleHints` where they do not
   conflict with these rules.
 - If the facts do not answer the question, return no useful answer: set `declined` to

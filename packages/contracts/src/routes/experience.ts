@@ -88,7 +88,7 @@ export const experienceImportsGet = defineContract({
 // ---------------------------------------------------------------- bank (part 5)
 
 const Origin = z.enum(['resume', 'user']);
-const ItemKind = z.enum(['role', 'education', 'volunteer']);
+const ItemKind = z.enum(['role', 'education', 'volunteer', 'project']);
 const Precision = z.enum(['year', 'month']);
 /** Year or year-month as the user knows it; stored as the first day of that period. */
 const DateInput = strict({

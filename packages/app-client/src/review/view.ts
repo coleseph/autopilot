@@ -74,12 +74,20 @@ const ISSUE_TEXT: Readonly<Record<ProvenanceIssueCode, string>> = {
   title_mismatch: 'The title does not match your stored role.',
   employer_mismatch: 'The employer does not match your stored role.',
   date_mismatch: 'The dates do not match your stored role.',
+  kind_mismatch: 'This is not the kind of entry you stored, such as a project shown as a job.',
   unsupported_skill: 'This skill is not in your list or in a cited fact.',
   keyword_repetition: 'A posting keyword is repeated too often.',
   voice: 'This line does not match your voice settings.',
   empty: 'This line is empty.',
   too_long: 'This is too long.',
 };
+
+const KIND_PREFIX = {
+  role: '',
+  project: 'Project: ',
+  education: 'Education: ',
+  volunteer: 'Volunteering: ',
+} as const;
 
 export interface IssueView {
   readonly code: ProvenanceIssueCode;
@@ -226,9 +234,12 @@ export function buildReviewView(data: ReviewData): ReviewView {
   const facts = new Map(data.context.facts.map((f) => [f.id, f.text]));
   const hay = resumeText(data.resume);
   const sections = data.resume.sections.map((s, i): SectionView => {
-    const employer = s.header.employer === null ? '' : ` at ${s.header.employer}`;
+    const place = s.header.employer;
+    // "at" reads as a job, so only a job gets it (T-844).
+    const employer =
+      place === null ? '' : (s.header.kind ?? 'role') === 'role' ? ` at ${place}` : `, ${place}`;
     return {
-      heading: `${s.header.title}${employer}`,
+      heading: `${KIND_PREFIX[s.header.kind ?? 'role']}${s.header.title}${employer}`,
       period: formatPeriod(s.header),
       bullets: s.bullets.map((b, j) =>
         bulletView(`sections[${String(i)}].bullets[${String(j)}]`, b, facts, report.issues),
