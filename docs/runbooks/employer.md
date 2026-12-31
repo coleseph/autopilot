@@ -27,7 +27,7 @@ Do these once per environment, staging first. Nothing is deployed until step 4.
    - `autopilot/<env>/employer-client-assertion-key`: `{"EMPLOYER_CLIENT_ASSERTION_KEYS":"1:<openssl rand -base64 32>"}`.
 4. **Turn it on.**
    - Set the repository variable or CDK context `<env>EmployerWorkosClientId=client_…`.
-   - Deploy. The platform stack adds the roles, security groups, the `autopilot-<env>-employer` cache user and the WAF rule, and the services stack starts both services.
+   - Deploy. The platform stack adds the roles, security groups, the `autopilot-<env>-employer` cache user and the WAF rule, and the services stack starts both services and the `employer-worker`.
 
 ## Before the first job is listed
 
@@ -72,4 +72,4 @@ A held job's public copy is closed at once. If jobs stay in `checking`, look at 
 
 - **The employer web answers 500 on every page, including `/healthz`.** Its boot check failed. The usual cause is that `EMPLOYER_CLIENT_ASSERTION_KEYS` is missing or malformed. ECS replaces the tasks and the circuit breaker rolls the deploy back.
 - **The employer API exits 78.** A setting is missing or refused. The log line names the variables, never the values.
-- **To take the employer product down without touching candidates**, set the `employer-web` and `employer-api` desired counts to 0. To remove them, unset `<env>EmployerWorkosClientId` and deploy.
+- **To take the employer product down without touching candidates**, set the `employer-web`, `employer-api` and `employer-worker` desired counts to 0. To remove them, unset `<env>EmployerWorkosClientId` and deploy.

@@ -44,6 +44,6 @@ Leave `EMPLOYER_LISTING` unset until candidates can apply to a listed job in the
 
 It needs `VERIFIER_DATABASE_URL` and `LISTING_DATABASE_URL`, both through IAM database authentication (docs/runbooks/db-iam.md), `WEB_ORIGIN` for its user agent, and for listing the Voyage key with `LLM_MODE=live`. It refuses `DATABASE_URL`, `DBOS_DATABASE_URL` and the Anthropic key. Outside prod it may contact the RDAP hosts and no claimed domain.
 
-**Not built yet:** the ECS service with its task role, and its egress to the RDAP hosts and to claimed domains.
+On AWS it is the service `employer-worker` (docs/runbooks/infra.md, "Employer worker"), built with the employer services. It may open port 443 to any address, because a claimed domain can be anywhere; the page fetcher refuses private addresses itself.
 
 Part 3 added the router's verified-organisation check (`requiresVerifiedOrg`, 403 `org_unverified`, refused at registration when an organisation route does not state it). Part 3b adds the claim routes and the "Verify your company" page (criterion T-966 AC 5). The dispute definer is part 3b or 4, and the candidate notice on lapse is T-969 AC 7 (it needs the candidate-to-job link).

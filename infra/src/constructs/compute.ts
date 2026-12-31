@@ -67,9 +67,11 @@ export type ServiceName =
   | 'admin'
   | 'scanner'
   | 'employerApi'
-  | 'employerWeb';
-// T-965 part 5: employerApi (the api image's employer.js) and employerWeb exist only where the
-// employer product is configured (`services.employer`), like gmailWorkers with Gmail.
+  | 'employerWeb'
+  | 'employerWorker';
+// T-965 part 5: employerApi (the api image's employer.js), employerWeb and employerWorker (T-968, the
+// workers image's employer.js) exist only where the employer product is configured
+// (`services.employer`), like gmailWorkers with Gmail.
 
 /**
  * The database login each task role may connect as (T-702 part 2, migration 0057). One login per role:
@@ -87,6 +89,14 @@ export const DB_LOGIN_BY_SERVICE = {
   // T-965 D4: a member of autopilot_employer only; no grant on any candidate table.
   employerApi: 'autopilot_employer_login',
 } as const satisfies Partial<Record<ServiceName, string>>;
+/**
+ * The employer worker's two logins (T-968 part 4c), one per loop: listing published jobs and checking
+ * company domains. Each is a member of its own narrow role only, so neither loop can do the other's work.
+ */
+export const EMPLOYER_WORKER_LOGINS = {
+  listing: 'autopilot_listing_login',
+  verifier: 'autopilot_verifier_login',
+} as const;
 export const MIGRATOR_LOGIN = 'autopilot_migrator_login';
 /** The Service Connect namespace: `api.autopilot.internal`, `scanner.autopilot.internal`. */
 export const SERVICE_NAMESPACE = 'autopilot.internal';
@@ -145,6 +155,9 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
   employerApi: ['employer-auth-keys', 'employer-client-assertion-key'],
   // Signs the visitor's address for the employer API, as the candidate web does (T-802).
   employerWeb: ['employer-client-assertion-key'],
+  // T-968: checks company domains and needs no credential. T-969 adds the embedding key when it
+  // switches listing on; until then there is nothing here to take.
+  employerWorker: [],
 };
 
 /**
@@ -184,7 +197,10 @@ const pushContext = {
  * The services every environment runs; the gmail workers exist only where Gmail is configured, and
  * the employer services only where the employer product is.
  */
-export type CoreService = Exclude<ServiceName, 'gmailWorkers' | 'employerApi' | 'employerWeb'>;
+export type CoreService = Exclude<
+  ServiceName,
+  'gmailWorkers' | 'employerApi' | 'employerWeb' | 'employerWorker'
+>;
 /**
  * One value per service. `gmailWorkers` is present only where Gmail is configured (CO-18), and the
  * employer services only where the employer product is (T-965): their roles, security groups and
@@ -194,6 +210,7 @@ export type ServiceMap<T> = Readonly<Record<CoreService, T>> & {
   readonly gmailWorkers?: T;
   readonly employerApi?: T;
   readonly employerWeb?: T;
+  readonly employerWorker?: T;
 };
 
 /** The value for a service, or a clear error when the service is not built in this environment. */
@@ -245,7 +262,11 @@ export class Compute extends Construct {
       admin: mkLogs('Admin'),
       scanner: mkLogs('Scanner'),
       ...(employer
-        ? { employerApi: mkLogs('EmployerApi'), employerWeb: mkLogs('EmployerWeb') }
+        ? {
+            employerApi: mkLogs('EmployerApi'),
+            employerWeb: mkLogs('EmployerWeb'),
+            employerWorker: mkLogs('EmployerWorker'),
+          }
         : {}),
     };
 
@@ -273,6 +294,12 @@ export class Compute extends Construct {
         ? {
             employerApi: this.createExecutionRole('EmployerApi', 'employerApi', ecsTasks, props),
             employerWeb: this.createExecutionRole('EmployerWeb', 'employerWeb', ecsTasks, props),
+            employerWorker: this.createExecutionRole(
+              'EmployerWorker',
+              'employerWorker',
+              ecsTasks,
+              props,
+            ),
           }
         : {}),
     };
@@ -350,13 +377,14 @@ export class Compute extends Construct {
     const { keys, buckets } = props;
     const { account, region } = Stack.of(this);
     const objectRw = ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject', 's3:DeleteObject'];
-    const dbConnect = (login: string): iam.PolicyStatement =>
+    const dbConnect = (...logins: string[]): iam.PolicyStatement =>
       new iam.PolicyStatement({
         sid: 'RdsIamAuth',
         actions: ['rds-db:connect'],
-        resources: [
-          `arn:aws:rds-db:${region}:${account}:dbuser:${props.dbInstanceResourceId}/${login}`,
-        ],
+        resources: logins.map(
+          (login) =>
+            `arn:aws:rds-db:${region}:${account}:dbuser:${props.dbInstanceResourceId}/${login}`,
+        ),
       });
 
     const api = this.mkTaskRole(
@@ -607,6 +635,17 @@ export class Compute extends Construct {
           'Employer web: thin client of the employer API; no AWS permissions',
         )
       : undefined;
+    // T-968: fetches pages of claimed domains, so it holds its two database logins and nothing else.
+    const employerWorker = employer
+      ? this.mkTaskRole(
+          'EmployerWorker',
+          assumedBy,
+          'Employer worker: listing and verifier database logins only; no bucket, key or secret',
+        )
+      : undefined;
+    employerWorker?.addToPolicy(
+      dbConnect(EMPLOYER_WORKER_LOGINS.listing, EMPLOYER_WORKER_LOGINS.verifier),
+    );
     for (const role of [
       api,
       workers,
@@ -618,6 +657,7 @@ export class Compute extends Construct {
       scanner,
       employerApi,
       employerWeb,
+      employerWorker,
     ])
       role?.addToPolicy(this.denyLogTampering(props));
     return {
@@ -629,9 +669,9 @@ export class Compute extends Construct {
       web,
       admin,
       scanner,
-      ...(employerApi === undefined || employerWeb === undefined
+      ...(employerApi === undefined || employerWeb === undefined || employerWorker === undefined
         ? {}
-        : { employerApi, employerWeb }),
+        : { employerApi, employerWeb, employerWorker }),
     };
   }
 
@@ -946,6 +986,7 @@ export class Compute extends Construct {
         ? {
             employerApi: mkSg('EmployerApi', 'Employer API: ingress from the employer web only'),
             employerWeb: mkSg('EmployerWeb', 'Employer web: ingress from the load balancer only'),
+            employerWorker: mkSg('EmployerWorker', 'Employer worker: no ingress'),
           }
         : {}),
     };

@@ -65,6 +65,7 @@ const SIZE: Record<ServiceName, Sizing> = {
   scanner: { cpu: 512, memoryMiB: 2048 },
   employerApi: { cpu: 256, memoryMiB: 512 },
   employerWeb: { cpu: 256, memoryMiB: 512 },
+  employerWorker: { cpu: 256, memoryMiB: 512 },
 };
 
 const ARM64: ecs.RuntimePlatform = {
@@ -76,7 +77,7 @@ const ARM64: ecs.RuntimePlatform = {
  * The gmail service exists only where Gmail is configured (CO-18), and the employer services only
  * where the employer product is (T-965 part 5); every other service always runs.
  */
-type Optional = 'gmailWorkers' | 'employerApi' | 'employerWeb';
+type Optional = 'gmailWorkers' | 'employerApi' | 'employerWeb' | 'employerWorker';
 type Services<T> = Readonly<Record<Exclude<ServiceName, Optional>, T> & { [K in Optional]?: T }>;
 
 /** The gmail workers' minimum running tasks: one, so mail sync never silently stops (CO-18). */
@@ -167,6 +168,8 @@ export class ServicesStack extends Stack {
         : {
             employerApi: this.appService('employerApi', 'employer-api', images.api),
             employerWeb: this.appService('employerWeb', 'employer-web', images.employer),
+            // T-968: the workers image's employer.js; it checks company domains.
+            employerWorker: this.appService('employerWorker', 'employer-worker', images.workers),
           };
     const scanner = this.scannerService();
     enableServiceConnectTls(scanner, platform.serviceConnectTls.block());
@@ -184,6 +187,7 @@ export class ServicesStack extends Stack {
         : {
             employerApi: employer.employerApi.taskDefinition,
             employerWeb: employer.employerWeb.taskDefinition,
+            employerWorker: employer.employerWorker.taskDefinition,
           }),
     };
     this.services = {
@@ -199,7 +203,10 @@ export class ServicesStack extends Stack {
     };
     this.route(api, web, admin);
     this.scale(api, web);
-    if (employer !== undefined) this.routeEmployer(employer.employerWeb);
+    if (employer !== undefined) {
+      this.routeEmployer(employer.employerWeb);
+      this.employerWorkerAlarm(employer.employerWorker);
+    }
     this.scaleWorkers(workers);
     this.scaleCrawl(crawlWorkers);
     this.crawlAlarms(crawlWorkers);
@@ -264,7 +271,9 @@ export class ServicesStack extends Stack {
       readonlyRootFilesystem: true,
       linuxParameters: linux,
       stopTimeout: Duration.seconds(30),
-      ...(service === 'employerApi' ? { command: ['/app/employer.js'] } : {}),
+      ...(service === 'employerApi' || service === 'employerWorker'
+        ? { command: ['/app/employer.js'] }
+        : {}),
       environment: plainEnvironment(service, this.inputs),
       secrets,
       logging: ecs.LogDrivers.awsLogs({
@@ -673,10 +682,35 @@ export class ServicesStack extends Stack {
    * five minutes means no mailbox syncs and no disconnect is revoked, so page.
    */
   private gmailWorkersAlarm(service: ecs.FargateService): void {
-    const alarm = new cw.Alarm(this, 'GmailWorkersDown', {
-      alarmDescription:
-        'Fewer than one gmail worker task is running: mail sync, undo and disconnect revokes wait ' +
+    this.downAlarm(
+      'GmailWorkersDown',
+      service,
+      GMAIL_WORKERS_MIN_TASKS,
+      'Fewer than one gmail worker task is running: mail sync, undo and disconnect revokes wait ' +
         'until it is back (CO-18). Check the service events and the gmail-workers logs.',
+    );
+  }
+
+  /** Only the employer worker checks company domains (T-968): stopped, no company gets verified. */
+  private employerWorkerAlarm(service: ecs.FargateService): void {
+    this.downAlarm(
+      'EmployerWorkerDown',
+      service,
+      1,
+      'No employer worker task is running: company checks and job listing wait until it is back ' +
+        '(docs/runbooks/employer-verification.md). Check the service events and the employer-worker logs.',
+    );
+  }
+
+  /** Page when a service has run fewer than `threshold` tasks for five minutes. */
+  private downAlarm(
+    id: string,
+    service: ecs.FargateService,
+    threshold: number,
+    alarmDescription: string,
+  ): void {
+    const alarm = new cw.Alarm(this, id, {
+      alarmDescription,
       metric: new cw.Metric({
         namespace: 'ECS/ContainerInsights',
         metricName: 'RunningTaskCount',
@@ -687,7 +721,7 @@ export class ServicesStack extends Stack {
         statistic: 'Minimum',
         period: Duration.minutes(1),
       }),
-      threshold: GMAIL_WORKERS_MIN_TASKS,
+      threshold,
       comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
       evaluationPeriods: 5,
       datapointsToAlarm: 5,
@@ -733,6 +767,7 @@ function healthProbe(service: AppService): string[] {
     case 'privacyWorkers':
     case 'gmailWorkers':
     case 'crawlWorkers':
+    case 'employerWorker':
       return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(WORKERS_HEALTH_PORT)}/readyz`];
     case 'admin':
       return [
@@ -747,7 +782,8 @@ function healthProbe(service: AppService): string[] {
   }
 }
 
-/** Which image each service runs: the worker fleets share one, and the employer API runs the api's. */
+/** Which image each service runs: the worker fleets share one, and the employer API runs the api's
+ * and the employer worker the workers'. */
 const IMAGE_OF: Record<AppService, ImageName> = {
   api: 'api',
   workers: 'workers',
@@ -758,6 +794,7 @@ const IMAGE_OF: Record<AppService, ImageName> = {
   admin: 'admin',
   employerApi: 'api',
   employerWeb: 'employer',
+  employerWorker: 'workers',
 };
 
 export { deployEnv };

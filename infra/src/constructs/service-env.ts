@@ -1,6 +1,6 @@
 import { publicSignup } from '../launch-gate.js';
 import type { EnvConfig, GmailInputs } from '../config.js';
-import { DB_LOGIN_BY_SERVICE, SERVICE_NAMESPACE } from './compute.js';
+import { DB_LOGIN_BY_SERVICE, EMPLOYER_WORKER_LOGINS, SERVICE_NAMESPACE } from './compute.js';
 import type { AppSecretName } from './secrets.js';
 
 /** The long-running application services (the scanner has no application configuration). */
@@ -13,7 +13,8 @@ export type AppService =
   | 'web'
   | 'admin'
   | 'employerApi'
-  | 'employerWeb';
+  | 'employerWeb'
+  | 'employerWorker';
 
 export const API_PORT = 8080;
 export const WEB_PORT = 3000;
@@ -334,6 +335,20 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         // T-802: the entry the load balancer appended to X-Forwarded-For is the visitor.
         EMPLOYER_TRUST_PROXY_HOPS: '1',
       };
+    case 'employerWorker':
+      return {
+        ...common,
+        // One address per loop, each naming its own login. Never DATABASE_URL: its boot refuses that.
+        LISTING_DATABASE_URL: dbUrl(i, EMPLOYER_WORKER_LOGINS.listing),
+        VERIFIER_DATABASE_URL: dbUrl(i, EMPLOYER_WORKER_LOGINS.verifier),
+        DB_IAM_AUTH: '1',
+        AWS_REGION: i.region,
+        HEALTH_PORT: String(WORKERS_HEALTH_PORT),
+        // The company check's honest user agent names this origin's /bot page.
+        WEB_ORIGIN: `https://${i.hosts.app}`,
+        // EMPLOYER_LISTING is left out on purpose: published jobs wait until a candidate can apply to
+        // them in the app. T-969 adds it, with LLM_MODE, LLM_ALLOW_LIVE and the embedding key.
+      };
   }
 }
 
@@ -423,6 +438,7 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('employer-client-assertion-key', 'EMPLOYER_CLIENT_ASSERTION_KEYS'),
   ],
   employerWeb: [field('employer-client-assertion-key', 'EMPLOYER_CLIENT_ASSERTION_KEYS')],
+  employerWorker: [],
 };
 
 /**

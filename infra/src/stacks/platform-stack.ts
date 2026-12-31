@@ -145,6 +145,9 @@ export class PlatformStack extends Stack {
     const employerApiSg = this.compute.securityGroups.employerApi;
     if (employerApiSg !== undefined)
       this.database.allowFrom(employerApiSg, 'Postgres from the employer API');
+    const employerWorkerSg = this.compute.securityGroups.employerWorker;
+    if (employerWorkerSg !== undefined)
+      this.database.allowFrom(employerWorkerSg, 'Postgres from the employer worker');
     this.database.allowFrom(this.compute.migrate.securityGroup, 'Postgres from the migrate task');
     // Only the services that use the database get a route to it: never web or the scanner.
     const { securityGroups: sgs } = this.compute;
@@ -156,6 +159,7 @@ export class PlatformStack extends Stack {
       sgs.crawlWorkers,
       sgs.admin,
       ...(sgs.employerApi === undefined ? [] : [sgs.employerApi]),
+      ...(sgs.employerWorker === undefined ? [] : [sgs.employerWorker]),
       this.compute.migrate.securityGroup,
     ]) {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
