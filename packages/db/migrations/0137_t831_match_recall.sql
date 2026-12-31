@@ -9,12 +9,19 @@
 --    by coordinates for a radius.
 --
 -- 3. The search needs pgvector 0.8.0 or later (hnsw.iterative_scan). A database made with an older
---    one is brought up to the installed version here, and the migration stops if that is too old.
+--    one is brought up to the installed version here, when the role running this owns the extension;
+--    on RDS the master does that in the bootstrap (packages/db/src/bootstrap.ts). The migration
+--    stops if the version is still too old.
 --
 -- Expand only for the code: the release before this one reads neither index by name.
-ALTER EXTENSION vector UPDATE;--> statement-breakpoint
 DO $$
 BEGIN
+  -- Only a database made with an older pgvector is updated, and only its owner may do that: on RDS
+  -- the master owns the extension and updates it in the bootstrap, so the migrator never runs this.
+  IF (SELECT string_to_array(split_part(extversion, '-', 1), '.')::int[] < ARRAY[0, 8, 0]
+        FROM pg_extension WHERE extname = 'vector') THEN
+    ALTER EXTENSION vector UPDATE;
+  END IF;
   IF (SELECT string_to_array(split_part(extversion, '-', 1), '.')::int[] < ARRAY[0, 8, 0]
         FROM pg_extension WHERE extname = 'vector') THEN
     RAISE EXCEPTION 'T-831 needs pgvector 0.8.0 or later; this database has %',

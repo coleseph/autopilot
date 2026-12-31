@@ -305,12 +305,13 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
       console.log(`match recall bench, narrow filter: ${JSON.stringify(narrow)}`);
       if (OUT !== undefined) {
         // Read without asking first whether the file is there: the first test may not have run.
-        let recorded: Record<string, unknown> = {};
-        try {
-          recorded = JSON.parse(readFileSync(OUT, 'utf8')) as Record<string, unknown>;
-        } catch {
-          recorded = {};
-        }
+        const recorded = ((): Record<string, unknown> => {
+          try {
+            return JSON.parse(readFileSync(OUT, 'utf8')) as Record<string, unknown>;
+          } catch {
+            return {};
+          }
+        })();
         writeFileSync(OUT, `${JSON.stringify({ ...recorded, narrow }, null, 2)}\n`);
       }
       expect(times.at(-1) ?? 0).toBeLessThan(NARROW_BUDGET_MS);

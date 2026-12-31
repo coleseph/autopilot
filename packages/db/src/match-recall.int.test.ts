@@ -3,6 +3,7 @@
  * is match-recall.bench.int.test.ts.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { recallAdmits, type RecallFilterSpec, type RecallJob } from '@autopilot/core';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -292,5 +293,33 @@ describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filter
     // With room for them, every one of the twelve.
     const all = (await recall(200, filter)).filter((k) => k.startsWith('town-'));
     expect(all.sort()).toEqual(Array.from({ length: 12 }, (_, i) => `town-${String(i)}`).sort());
+  });
+
+  it('migration 0137 runs its pgvector check as a role that does not own the extension', async () => {
+    // On RDS the master owns the extension and the migrator does not, so the migration must not
+    // run ALTER EXTENSION when there is nothing to update ("must be owner of extension").
+    const sql = readFileSync(
+      new URL('../migrations/0137_t831_match_recall.sql', import.meta.url),
+      'utf8',
+    );
+    const check = sql.split('--> statement-breakpoint')[0] ?? '';
+    expect(check).toContain('ALTER EXTENSION vector UPDATE');
+    const role = `t831_not_owner_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const client = await tdb.pool.connect();
+    try {
+      await client.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER`);
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL ROLE ${role}`);
+      await expect(client.query('ALTER EXTENSION vector UPDATE')).rejects.toThrow(/owner/u);
+      await client.query('ROLLBACK');
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL ROLE ${role}`);
+      await client.query(check);
+      await client.query('ROLLBACK');
+    } finally {
+      await client.query('ROLLBACK').catch(() => undefined);
+      await client.query(`DROP ROLE IF EXISTS ${role}`);
+      client.release();
+    }
   });
 });
