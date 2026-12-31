@@ -175,7 +175,7 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
         "INSERT INTO companies (name) VALUES ('Northwind') RETURNING id",
       );
       const b = await tdb.pool.query<{ id: string }>(
-        'INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, $2, $3) RETURNING id',
+        "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, $2, $3, 'import') RETURNING id",
         [c.rows[0]?.id, 'fixture', slug],
       );
       boards.push(b.rows[0]?.id ?? '');

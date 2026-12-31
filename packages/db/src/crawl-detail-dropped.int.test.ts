@@ -74,7 +74,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 details dropped unread (real 
     await tdb.pool.query('DELETE FROM jobs');
     await tdb.pool.query('DELETE FROM company_boards');
     const b = await tdb.pool.query<{ id: string }>(
-      "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'acme') RETURNING id",
+      "INSERT INTO company_boards (ats, slug, confirmed_via) VALUES ('greenhouse', 'acme', 'import') RETURNING id",
     );
     boardId = b.rows[0]?.id ?? '';
     sourceId = (
