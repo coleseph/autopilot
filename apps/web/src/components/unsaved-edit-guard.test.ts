@@ -1,6 +1,6 @@
 /** T-745 part 2: the guard sees an edit box that no longer matches the text it loaded with. */
 import { describe, expect, it } from 'vitest';
-import { hasUnsavedEdit } from './unsaved-edit-guard.js';
+import { hasUnsavedEdit, submitVerdict } from './unsaved-edit-guard.js';
 
 const root = (boxes: { value: string; defaultValue: string }[]) =>
   ({ querySelectorAll: () => boxes }) as unknown as ParentNode;
@@ -20,5 +20,13 @@ describe('unsaved edit guard (T-745 part 2)', () => {
         ]),
       ),
     ).toBe(true);
+  });
+
+  it('lets the form that holds the changed box save, and refuses any other form', () => {
+    const changed = root([{ value: 'b!', defaultValue: 'b' }]);
+    const other = root([]);
+    expect(submitVerdict(changed, changed)).toBe('save');
+    expect(submitVerdict(other, changed)).toBe('block');
+    expect(submitVerdict(other, root([]))).toBe('allow');
   });
 });

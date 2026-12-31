@@ -39,6 +39,7 @@ export const FIRST_COVER_NOTE =
 /** Leaving the review with an edit that is not saved (T-745): asked first, on web and phone. */
 export const UNSAVED_EDIT_WARNING =
   'You changed a line and have not saved it. Leave without saving?';
+export const UNSAVED_EDIT_BLOCK = 'Save or undo your change first.';
 export const UNSAVED_EDIT_SHEET_WARNING =
   'You changed this line and have not saved it. Close again to throw the change away, or press Check and save.';
 
