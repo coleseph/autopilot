@@ -32,7 +32,7 @@ const UNPRICED_SHARE = 0.25;
 
 describe('T-981 budgets against the floor of each environment', { timeout: 120_000 }, () => {
   for (const name of ['dev', 'staging', 'prod'] as const) {
-    it(`${name}: the warning at 80% of the budget is above the priced floor with room for the unpriced rest`, () => {
+    it(`T-981 AC 1: ${name}: the warning at 80% of the budget is above the priced floor with room for the unpriced rest`, () => {
       const stacks = envs[name];
       if (stacks === undefined) throw new Error(`${name} not built`);
       const floor = costFloor([stacks.platform, ...(stacks.services ? [stacks.services] : [])]);
@@ -65,17 +65,17 @@ describe('T-981 where the private endpoints are', { timeout: 120_000 }, () => {
     }
     return out;
   };
-  it('dev and staging place every interface endpoint in one zone', () => {
+  it('T-981 AC 2: dev and staging place every interface endpoint in one zone', () => {
     for (const name of ['dev', 'staging'] as const)
       for (const s of [...SERVICE, ...BREAK_GLASS])
         expect(zonesOf(envs[name])[s], `${name} ${s}`).toBe(1);
   });
-  it('production keeps the services in all three zones and the three break-glass ones in one', () => {
+  it('T-981 AC 2: production keeps the services in all three zones and the three break-glass ones in one', () => {
     const z = zonesOf(envs.prod);
     for (const s of SERVICE) expect(z[s], s).toBe(3);
     for (const s of BREAK_GLASS) expect(z[s], s).toBe(1);
   });
-  it('every service endpoint of the first release is still there, private DNS on', () => {
+  it('T-981 AC 3: every service endpoint of the first release is still there, private DNS on', () => {
     const t = Template.fromStack(envs.prod.platform).toJSON() as {
       Resources: Record<string, { Type: string; Properties: Record<string, unknown> }>;
     };

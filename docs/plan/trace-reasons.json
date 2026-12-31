@@ -227,5 +227,9 @@
     "kind": "later-part",
     "reason": "No text before the account and consent, and the delete scan, are part 1 (the draft table and routes); part 1 names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
+  },
+  "T-981 AC 4": {
+    "kind": "manual",
+    "reason": "The Security and infrastructure review signed off the endpoint change on the pull request (comment on #975); a review is not a test"
   }
 }
