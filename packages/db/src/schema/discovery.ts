@@ -139,6 +139,9 @@ export const companyBoards = pgTable(
       .on(t.crawlLane, sql`(coalesce(${t.dueAt}, ${t.lastCheckedAt}))`, t.id)
       .where(sql`${t.retiredAt} IS NULL`),
     index('company_boards_host_key_idx').on(t.hostKey),
+    index('company_boards_confirm_pending_idx')
+      .on(t.confirmPendingAt)
+      .where(sql`${t.confirmPendingAt} IS NOT NULL`),
     check(
       'company_boards_paused_reason_known',
       sql`${t.pausedReason} IS NULL OR ${t.pausedReason} IN ('robots_disallowed', 'bot_check', 'terms_withdrawn')`,

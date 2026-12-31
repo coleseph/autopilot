@@ -22,7 +22,7 @@ ALTER TABLE "company_boards" ADD COLUMN "confirm_company_id" uuid;--> statement-
 GRANT SELECT ("confirm_pending_at", "confirm_company_id") ON "company_boards" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON COLUMN "company_boards"."confirm_pending_at" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "company_boards"."confirm_company_id" IS 'class=S0 flags=';--> statement-breakpoint
-CREATE INDEX "company_boards_confirm_pending_idx" ON "company_boards" ("confirm_pending_at") WHERE "confirm_pending_at" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "company_boards_confirm_pending_idx" ON "company_boards" USING btree ("confirm_pending_at") WHERE "company_boards"."confirm_pending_at" IS NOT NULL;--> statement-breakpoint
 -- An unconfirmed board that nobody has added any more is retired by the weekly check (D6); adding
 -- it again revives it. The check only widens: every row written before passes it.
 ALTER TABLE "company_boards" DROP CONSTRAINT "company_boards_retired_reason_ck";--> statement-breakpoint
