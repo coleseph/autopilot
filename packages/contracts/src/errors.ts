@@ -21,6 +21,8 @@ export const ERROR_CODES = [
    * PENDING_DELETION_ROUTE_IDS answer. Carries no detail.
    */
   'pending_deletion',
+  /** An employer organisation that is not verified (or whose verification lapsed) reached a gated route (T-966 D6). */
+  'org_unverified',
 ] as const;
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -76,6 +78,7 @@ export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   unavailable: 503,
   upgrade_required: 426,
   pending_deletion: 403,
+  org_unverified: 403,
 };
 
 /**

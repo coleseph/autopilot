@@ -7815,6 +7815,7 @@
                                 "unavailable",
                                 "upgrade_required",
                                 "pending_deletion",
+                                "org_unverified",
                                 "none"
                               ]
                             },
@@ -14449,10 +14450,57 @@
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["signed_in", "step_up_complete", "totp_required", "link_pending"]
+                      "enum": [
+                        "signed_in",
+                        "step_up_complete",
+                        "totp_required",
+                        "link_pending",
+                        "invite_required"
+                      ]
                     }
                   },
                   "required": ["status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
+    "/v1/auth/invite": {
+      "post": {
+        "operationId": "auth.invite",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "code": { "type": "string", "minLength": 1, "maxLength": 64 } },
+                "required": ["code"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
                   "additionalProperties": false
                 }
               }

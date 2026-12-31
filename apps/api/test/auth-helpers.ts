@@ -14,8 +14,8 @@ export const MOBILE_REDIRECT_URI = 'https://app.autopilot.test/m/callback';
 
 /** Deterministic, low-entropy 32-character test value (never a real secret; keeps scanners quiet). */
 const testSecret = (name: string): string => `${name}-`.padEnd(32, 'x');
-const { lockout, device } = deriveCounterSubkeys(testSecret('counter'));
-const testSubkeys = { lockoutKey: lockout, deviceKey: device };
+const { lockout, device, invite } = deriveCounterSubkeys(testSecret('counter'));
+const testSubkeys = { lockoutKey: lockout, deviceKey: device, inviteKey: invite };
 
 export interface TestAuth {
   readonly services: AuthServices;

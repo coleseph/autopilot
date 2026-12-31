@@ -264,6 +264,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'inbox.gmail_disconnect': {},
   // Public routes the matrix also calls; they only need inputs that pass validation.
   'auth.callback': { query: { code: 'c', state: 's' }, passStatus: 400 },
+  'auth.invite': { body: { code: 'ABCD-EFGH-IJKL' } },
   // The push token is verified by the handler, so a matrix caller gets 401.
   'inbox.gmail_push': {
     body: { message: { data: 'e30', messageId: '1' }, subscription: 's' },

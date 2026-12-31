@@ -146,6 +146,30 @@ describe('T-910 test 4: the phone session against the real API', () => {
     expect(audits(stack, 'auth.mobile.paired')).toHaveLength(1);
   });
 
+  it('T-910 AC 4: signing in on the phone creates the account for a new person', async () => {
+    const stack = await makeStack();
+    const who = person(41);
+    expect(stack.auth.identities.byProvider.has(who.idp)).toBe(false);
+    const p = await phoneOn(stack, who);
+    const id = stack.auth.identities.byProvider.get(who.idp);
+    expect(stack.auth.identities.byProvider.size).toBe(1);
+    expect(p.session.view()).toEqual({ state: 'signed_in', userId: id });
+    expect(await meVia(p.session)).toBe(200);
+  });
+
+  it('T-910 AC 4: signing in on the phone reaches the existing account, and makes no second one', async () => {
+    const stack = await makeStack();
+    const who = person(42);
+    const web = new Jar();
+    await signIn(stack, web, who, 'passkey');
+    const id = stack.auth.identities.byProvider.get(who.idp);
+    expect(typeof id).toBe('string');
+    const p = await phoneOn(stack, who);
+    expect(stack.auth.identities.byProvider.size).toBe(1);
+    expect(p.session.view()).toEqual({ state: 'signed_in', userId: id });
+    expect(await meVia(p.session)).toBe(200);
+  });
+
   it('refreshes with a device proof, rotates, and a replayed old token revokes the family', async () => {
     const stack = await makeStack();
     const p = await phoneOn(stack);
@@ -236,7 +260,7 @@ describe('T-910 test 4: the phone session against the real API', () => {
     expect(audits(stack, 'auth.mobile.refresh_retry')).toEqual([]);
   });
 
-  it('a revoke from the web device list signs the phone out with the revoked notice', async () => {
+  it('a revoke from the web device list signs the phone out with the revoked notice (T-910 AC 3)', async () => {
     const stack = await makeStack();
     const p = await phoneOn(stack);
     const res = await request(stack, p.web, 'DELETE', `/v1/auth/devices/${pairingOf(p)}`);

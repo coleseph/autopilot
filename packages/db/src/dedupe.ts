@@ -87,6 +87,21 @@ export async function lockForRoles(
   }));
 }
 
+/**
+ * Puts the copies of these jobs back in line and returns them. A copy was linked by comparing the
+ * two texts, so when its original is read again the link has to be decided again: the original may
+ * be a different job now, or a copy itself. The caller holds the company's lock, which covers the
+ * copies too. An archived copy (T-827) has no text to compare and keeps its link.
+ */
+export async function releaseCopies(tx: Tx, originals: readonly string[]): Promise<string[]> {
+  const r = await tx.execute<{ id: string }>(sql`
+    UPDATE jobs SET dedupe_fingerprint = NULL
+     WHERE duplicate_of = ANY(${idArray(originals)}) AND dedupe_fingerprint IS NOT NULL
+       AND description_text IS NOT NULL
+    RETURNING id`);
+  return r.rows.map((x) => x.id);
+}
+
 export interface BlockPeer {
   id: string;
   fingerprint: string;

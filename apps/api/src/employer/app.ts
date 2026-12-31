@@ -25,6 +25,8 @@ import type { EmployerDeps } from './types';
 export interface EmployerBuildOptions {
   /** The route table to serve; tests pass a mixed one to see the start check refuse it. */
   readonly routes?: Readonly<Record<string, RouteContract>>;
+  /** Handlers for routes of a test table that the real table has none for. */
+  readonly handlers?: Parameters<typeof registerEmployerRoutes>[3];
 }
 
 /** The start check (D6): every route in the table is an employer route. Throws on the first other. */
@@ -157,7 +159,7 @@ export async function buildEmployerApp(
   registerHeaders(app, deps);
   registerErrors(app, deps);
   await registerAccess(app, deps);
-  registerEmployerRoutes(app, deps, routes);
+  registerEmployerRoutes(app, deps, routes, opts.handlers);
   registerHealth(app, deps);
   return app;
 }

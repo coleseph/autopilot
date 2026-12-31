@@ -107,6 +107,7 @@ try {
     DB_POOL_MAX: process.env['DB_POOL_MAX'] ?? '10',
     API_ORIGIN: 'http://127.0.0.1:8080',
     AUTH_PROVIDER: 'fake',
+    PUBLIC_SIGNUP: 'true',
     AUTH_GRANT_KEY: secret('grant'),
     AUTH_CSRF_KEY: secret('csrf'),
     AUTH_CONTEXT_KEY: secret('context'),

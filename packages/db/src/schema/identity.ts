@@ -184,3 +184,24 @@ export const consents = pgTable(
     check('consents_source_ck', sql`${t.source} in ('onboarding', 'settings', 'oauth')`),
   ],
 );
+
+/** invites (T-991). One sign-up code; only its keyed hash is stored. */
+export const invites = pgTable(
+  'invites',
+  {
+    id: pk(),
+    codeHash: hmac('code_hash').notNull(), // S2 H
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }), // S1
+    staffId: uuid('staff_id'), // S1: the operator, for a code made on the admin page
+    createdAt: timestamp('created_at', TZ).notNull().defaultNow(), // S1
+    expiresAt: timestamp('expires_at', TZ).notNull(), // S1
+    usedAt: timestamp('used_at', TZ), // S1
+    usedBy: uuid('used_by').references(() => users.id, { onDelete: 'set null' }), // S1
+    cancelledAt: timestamp('cancelled_at', TZ), // S1
+  },
+  (t) => [
+    uniqueIndex('invites_code_hash_key').on(t.codeHash),
+    index('invites_created_by_idx').on(t.createdBy),
+    index('invites_used_by_idx').on(t.usedBy),
+  ],
+);
