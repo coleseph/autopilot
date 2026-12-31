@@ -31,7 +31,7 @@ Do these once per environment, staging first. Nothing is deployed until step 4.
 
 ## Before the first job is listed
 
-- A lawyer reads the blocked-question register and the voluntary self-ID wording (T-968 review condition 8). The dates go into `docs/legal/review.json` as `employer-question-register` and `employer-self-id-wording`. Until then the worker that lists jobs is not started: published jobs wait as "being checked".
+- A lawyer reads the blocked-question register (`packages/intents/src/employer/question-rules.ts`) and the voluntary self-ID wording (`packages/intents/src/employer/self-id.ts`; T-968 review condition 8). The dates go into `docs/legal/review.json` as `employer-question-register` and `employer-self-id-wording`. Until then the worker that lists jobs is not started: published jobs wait as "being checked".
 
 ## Jobs waiting for our team
 
