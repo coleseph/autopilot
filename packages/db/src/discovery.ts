@@ -8,6 +8,7 @@ import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { storedDescription, upsertHashes } from '@autopilot/core';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { CLEAN_READ_SET, GONE_READ_SET, settleRetirement } from './board-retire.js';
 import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { listColumns, WHOLE_POSTING } from './job-upsert-columns.js';
@@ -72,6 +73,8 @@ export type BoardCheck =
     }
   | { readonly status: 'unsupported' }
   | { readonly status: 'failed' }
+  /** T-829: the hiring system answered 404 or 410 for the board; counts towards retiring it. */
+  | { readonly status: 'gone' }
   /**
    * T-950 §D5: a bot check or a robots.txt refusal. The board is not claimed again before its
    * `paused_until` (7 days x 2^pause_count, at most 30 days); `hostWide` also holds the host.
@@ -288,7 +291,7 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
           due_at = least(due_at, ${dueAt(next, at)}),
-          paused_until = NULL, paused_reason = NULL, pause_count = 0`;
+          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${CLEAN_READ_SET}`;
     }
     case 'not_modified': {
       const next = check.next;
@@ -298,7 +301,7 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
           due_at = least(due_at, ${dueAt(next, at)}),
-          paused_until = NULL, paused_reason = NULL, pause_count = 0`;
+          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${CLEAN_READ_SET}`;
     }
     // A paused board is due again when its pause ends (the review); its failures are untouched.
     case 'paused': {
@@ -312,6 +315,9 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
       return sql`health = 'unsupported', failure_count = failure_count + 1, due_at = NULL`;
     case 'failed':
       return sql`health = 'failing', failure_count = failure_count + 1, due_at = NULL`;
+    // T-829: a 404 or 410 read counts towards retiring; the board then waits for the health pass.
+    case 'gone':
+      return sql`${GONE_READ_SET}, due_at = NULL`;
   }
 }
 
@@ -354,6 +360,7 @@ export async function applyBoardCheck(
         RETURNING host_key, paused_until, pause_count`,
   );
   if (lease !== null && (r.rowCount ?? 0) === 0) throw new LeaseLost(lease);
+  if (check.status === 'gone') await settleRetirement(tx, boardId, 'gone');
   if (check.status !== 'paused' || lease === null) return;
   await tx.execute(sql`INSERT INTO crawl_board_events
       (board_id, kind, reason, pause_count, paused_until, lease_seq, trace_id, created_at)
@@ -392,7 +399,7 @@ export async function markPostingsSeen(
 ): Promise<number> {
   if (input.seen.length === 0) return 0;
   const r = await tx.execute(sql`
-    UPDATE jobs j SET last_seen_at = now(), closed_at = NULL, missing_count = 0,
+    UPDATE jobs j SET last_seen_at = now(), closed_at = NULL, closed_reason = NULL, missing_count = 0,
                       first_missing_at = NULL,
                       content_changed_at = CASE WHEN j.closed_at IS NULL THEN j.content_changed_at ELSE now() END
     FROM unnest(${textArray(input.seen.map((p) => p.externalId))},
@@ -491,7 +498,7 @@ export async function upsertDiscoveredJobs(
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
-        posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL,
+        posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL, closed_reason = NULL,
         missing_count = 0, first_missing_at = NULL,
         terms_flags = EXCLUDED.terms_flags,
         normalized_title = EXCLUDED.normalized_title,

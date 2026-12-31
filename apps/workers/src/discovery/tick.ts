@@ -29,6 +29,7 @@ import {
   feedBoardsIn,
   hostKeyOf,
   laneOf,
+  isBoardNotFound,
   runDiscoveryTick,
   type BoardGuard,
   type BoardRef,
@@ -299,8 +300,10 @@ function toBoardCheck(outcome: RecordedOutcome): BoardCheck {
     case 'paused':
       return { status: 'paused', reason: outcome.reason, hostWide: outcome.hostWide };
     case 'unsupported':
+      return { status: 'unsupported' };
+    // T-829: a 404 or 410 counts towards retiring the board; any other failure is just a failure.
     case 'failed':
-      return { status: outcome.status };
+      return { status: isBoardNotFound(outcome.error) ? 'gone' : 'failed' };
   }
 }
 
