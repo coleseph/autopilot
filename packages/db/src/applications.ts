@@ -26,7 +26,7 @@ import {
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { APPROVAL_INPUTS } from './approval-inputs.js';
 import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
-import { enqueueSend } from './enqueue-send.js';
+import { enqueueLater, enqueueSend } from './enqueue-send.js';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
 import { auditEvents } from './schema/platform.js';
@@ -335,23 +335,8 @@ export async function applyTransition(
       idempotencyKey: `${eventId}:${effect.topic}`,
     });
   }
-  // T-956 AC 3 (later day): a waiting application gets one row that can not be claimed before its
-  // day. An Auto send gets its submit, and the send path checks everything again and skips a job
-  // that closed meanwhile. A drafted application gets its preparation, which places it again.
-  if (sendAfter !== null) {
-    const ids = { applicationId: row.id, userId: row.userId };
-    if (result.to === 'auto_ready')
-      await enqueueSend(tx, row, { eventId, trace: input.trace, availableAt: sendAfter });
-    else
-      await enqueueOutbox(tx, {
-        userId: row.userId,
-        trace: input.trace,
-        availableAt: sendAfter,
-        topic: 'workflow.prepare_answers',
-        payload: ids,
-        idempotencyKey: `${eventId}:workflow.prepare_answers`,
-      });
-  }
+  if (sendAfter !== null)
+    await enqueueLater(tx, row, result.to, { eventId, trace: input.trace, availableAt: sendAfter });
   // An email-outcome undo returns to `submitted` without a new submit: nothing to meter.
   if (result.to === 'submitted' && result.event !== 'undo_email_outcome') {
     // Metered in the same transaction as the act (T-508 section 8); once per application.

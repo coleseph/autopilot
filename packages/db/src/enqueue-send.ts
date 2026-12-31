@@ -30,3 +30,25 @@ export async function enqueueSend(
       idempotencyKey: `${eventId}:workflow.submit`,
     });
 }
+
+/**
+ * T-956 AC 3 (later day): a waiting application gets one row that can not be claimed before its day. An
+ * Auto send gets its submit, and the send path checks everything again and skips a job that closed
+ * meanwhile. A drafted application gets its preparation, which places it again.
+ */
+export async function enqueueLater(
+  tx: Tx,
+  row: Parameters<typeof enqueueSend>[1],
+  to: string,
+  at: Parameters<typeof enqueueSend>[2] & { readonly availableAt: Date },
+): Promise<void> {
+  if (to === 'auto_ready') return enqueueSend(tx, row, at);
+  await enqueueOutbox(tx, {
+    userId: row.userId,
+    trace: at.trace,
+    availableAt: at.availableAt,
+    topic: 'workflow.prepare_answers',
+    payload: { applicationId: row.id, userId: row.userId },
+    idempotencyKey: `${at.eventId}:workflow.prepare_answers`,
+  });
+}
