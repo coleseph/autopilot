@@ -14,6 +14,7 @@ import { applyTransition } from './applications.js';
 import { type Database } from './client.js';
 import {
   listOpenNeedsYou,
+  raiseApplicationNeedsYou,
   raiseFieldNeedsYou,
   resolveNeedsYouItem,
   type NeedsYouAction,
@@ -134,6 +135,73 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 ask once: needs-you items', (
     );
     expect(queued.rows).toEqual([{ idempotency_key: `prepare:${id}:mapping:${item}` }]);
     expect(await stateOf(id)).toBe('awaiting_review');
+  });
+
+  it('T-956 AC 4: a mapping confirmed while the application is paused is prepared once it resumes', async () => {
+    const prepares = async (id: string) =>
+      (
+        await tdb.pool.query<{ later: boolean }>(
+          "SELECT coalesce(available_at > now(), false) AS later FROM outbox WHERE topic = 'workflow.prepare_answers' AND payload->>'applicationId' = $1 AND idempotency_key LIKE '%:mapping:%'",
+          [id],
+        )
+      ).rows.map((r) => (r.later ? 'later' : 'now'));
+    const paused = async () => {
+      const id = await application(['start_draft', 'draft_ready', 'route_to_lane']);
+      await withUserTx(db, a, (tx) =>
+        applyTransition(tx, {
+          applicationId: id,
+          event: 'raise_needs_you',
+          actor: 'system',
+          reason: 'answers_needed',
+          trace,
+        }),
+      );
+      return id;
+    };
+    const plain = (id: string) =>
+      field(id, {
+        fieldSignature: 'q_auth',
+        intentKey: null,
+        reason: 'unknown_question',
+        questionText: 'Are you authorized to work here?',
+        askedField: { family: 'boolean', label: 'Are you authorized to work here?', options: [] },
+        mappingChoices: ['salary_expectation'],
+      });
+    const confirm = (itemId: string) =>
+      resolve(itemId, { action: 'confirm_mapping', intentKey: 'salary_expectation' });
+
+    // The only open item: the confirmation resumes the application, and it is prepared again.
+    const alone = await paused();
+    const only = await withUserTx(db, a, (tx) => raiseFieldNeedsYou(tx, plain(alone)));
+    expect(await confirm(only)).toMatchObject({ outcome: 'resumed' });
+    expect(await stateOf(alone)).toBe('awaiting_review');
+    expect(await prepares(alone)).toEqual(['now']);
+
+    // Another item is still open: nothing is queued until the last one resumes the application.
+    const two = await paused();
+    const first = await withUserTx(db, a, (tx) => raiseFieldNeedsYou(tx, plain(two)));
+    const second = await withUserTx(db, a, (tx) => raiseFieldNeedsYou(tx, field(two)));
+    expect(await confirm(first)).toMatchObject({ outcome: 'waiting' });
+    expect(await prepares(two)).toEqual([]);
+    await resolve(second, { action: 'answer', text: 'Two weeks', save: false });
+    expect(await stateOf(two)).toBe('awaiting_review');
+    expect(await prepares(two)).toEqual(['now']);
+
+    // A workflow is waiting to resume the application: the preparation is queued for a little
+    // later, when that workflow has moved it on.
+    const held = await paused();
+    const mine = await withUserTx(db, a, (tx) => raiseFieldNeedsYou(tx, plain(held)));
+    const waiting = await withUserTx(db, a, (tx) =>
+      raiseApplicationNeedsYou(tx, {
+        userId: a,
+        applicationId: held,
+        reason: 'over_budget',
+        workflowId: 'wf-held',
+      }),
+    );
+    expect(await confirm(mine)).toMatchObject({ outcome: 'waiting' });
+    expect(await resolve(waiting, { action: 'done' })).toMatchObject({ outcome: 'resuming' });
+    expect(await prepares(held)).toEqual(['later']);
   });
 
   it('T-956: an answer typed for this application is listed as typed; a stored reference is not', async () => {

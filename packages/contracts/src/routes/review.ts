@@ -48,6 +48,11 @@ export const ApplicationReview = z.object({
   state: ApplicationStateSchema,
   /** The draft version an edit or an approval names (T-708): it covers exactly what the user saw. */
   draftVersion: z.number().int().positive(),
+  /**
+   * Why the lane policy placed the application where it is (T-956 D1): its reason codes, for the
+   * screen to say in plain words. Empty when nothing was stored; defaults for older servers.
+   */
+  placementReasons: z.array(z.string().max(64)).max(32).default([]),
   posting: z.object({
     title: z.string(),
     company: z.string(),
