@@ -8,7 +8,7 @@ import { findPlacesAction } from '../app/job-actions.js';
 
 type Place = ReturnType<typeof EmployerPlace.parse>;
 
-export const placeName = (p: Place): string =>
+const placeName = (p: Place): string =>
   [p.name, p.region?.replace(/^[A-Z]{2}-/, ''), p.country === 'US' ? undefined : p.country]
     .filter((x) => x !== undefined && x !== '')
     .join(', ');

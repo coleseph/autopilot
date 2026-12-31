@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { CHOICES, withType, type Question } from '../lib/form-draft.js';
 import { TYPE_LABEL, type CustomQuestion, type CustomType } from '../lib/job-copy.js';
 
-export interface QuestionActions {
+interface QuestionActions {
   readonly change: (q: Question) => void;
   readonly move: (by: -1 | 1) => void;
   readonly remove: () => void;

@@ -321,7 +321,9 @@ describe('saving the form and publishing (T-968 part 5)', () => {
     expect(r.issues?.[0]?.questionId).toBe('own-2');
     expect(state.calls).toEqual([]);
   });
+});
 
+describe('publishing from the app (T-968 part 5)', () => {
   it('publishing sends only the reasons that were chosen, and goes back to the job', async () => {
     state.answers['employer.jobs.publish'] = ok({ status: 'checking', version: 1 });
     const f = form({

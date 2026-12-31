@@ -24,7 +24,7 @@ import {
 import { ruleText } from '../lib/job-copy.js';
 import { QuestionEditor } from './question-editor.js';
 
-export type Library = ResponseOf<typeof employerQuestionLibrary>;
+type Library = ResponseOf<typeof employerQuestionLibrary>;
 
 /** What the last save said about one question, and a better library question when there is one. */
 function Notes({
