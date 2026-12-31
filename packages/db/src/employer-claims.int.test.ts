@@ -1,117 +1,26 @@
 /**
- * T-967 part 1 (docs/design/T-967.md sections 2 and 3), real Postgres, connected as the deployed employer
- * login shape: who may claim which job (D1, AC 2), what a claim writes (D7), withdrawal (D9, AC 3), the
- * delivery answer (D10, AC 4), the sweep (what ends a claim) and the walls around the tables.
+ * T-967 (docs/design/T-967.md sections 2 and 3), real Postgres, connected as the deployed employer login shape.
  */
-import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DATABASE_URL, loginDatabase, TEST_TERMS_FLAGS } from './__tests__/db.js';
-import { DENIED, ids, rows, stateOf, TRACE, useEmployerWorld } from './__tests__/employer-world.js';
-import { pgArray } from './role-state.js';
-import { withEmployerTx, withSystemTx, type Tx } from './tx.js';
+import { DATABASE_URL } from './__tests__/db.js';
+import { DENIED, ids, rows, stateOf, TRACE } from './__tests__/employer-world.js';
+import { TEXT, useClaimsWorld } from './__tests__/claims-world.js';
+import { withSystemTx } from './tx.js';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { createHash, randomBytes } from 'node:crypto';
-
-const TEXT = 'We allow Autopilot to read and show the jobs we pick on our careers board.';
-const asUser =
-  (w: { db: Parameters<typeof withEmployerTx>[0] }, user: string, org: string) =>
-  <T>(fn: (tx: Tx) => Promise<T>) =>
-    withEmployerTx(w.db, { employerUserId: user, orgId: org }, fn);
+import { randomUUID } from 'node:crypto';
 
 describe.skipIf(DATABASE_URL === undefined)('T-967 claims and permissions', () => {
-  const world = useEmployerWorld();
+  const w = useClaimsWorld();
+  const { world, owner, recruiter, ownerB, domainClaim, grant, claim, tier, sweep } = w;
   let company = '';
   let board = '';
   let jobs: string[] = [];
-  const owner = () => asUser(world, ids.a1, ids.orgA);
-  const recruiter = () => asUser(world, ids.a2, ids.orgA);
-  const ownerB = () => asUser(world, ids.b1, ids.orgB);
-
-  const domainClaim = (org: string, domain: string) =>
-    world.admin.query(
-      `INSERT INTO employer_domain_claims (org_id, domain, method, token_hash, status, expires_at, verified_at)
-       VALUES ($1, $2, 'dns', $3, 'verified', now() + interval '14 days', now())`,
-      [org, domain, createHash('sha256').update(randomBytes(16)).digest()],
-    );
-  const grant = (run = owner()) =>
-    run(
-      async (tx) =>
-        (
-          await rows<{ id: string }>(
-            tx,
-            sql`SELECT employer_grant_permission(${company}::uuid, 'v1', ${TEXT}, true, ${TRACE}) AS id`,
-          )
-        )[0]?.id ?? '',
-    );
-  const claim = (permission: string, list: string[], run = owner()) =>
-    run(
-      async (tx) =>
-        (
-          await rows<{ n: number }>(
-            tx,
-            sql`SELECT employer_claim_jobs(${permission}::uuid, ${pgArray(list)}::uuid[], ${TRACE}) AS n`,
-          )
-        )[0]?.n ?? -1,
-    );
-  const tier = async (id: string) =>
-    (
-      await world.admin.query<{ source_tier: string | null }>(
-        'SELECT source_tier FROM jobs WHERE id = $1',
-        [id],
-      )
-    ).rows[0]?.source_tier;
-  const sweep = async () =>
-    withSystemTx(
-      await loginDatabase(world.tdb, 'worker'),
-      { scope: 'employer_claim_sweep', reason: 'test', trace: testTraceOrigin() },
-      async (tx) =>
-        (
-          await rows<{ r: Record<string, number> }>(
-            tx,
-            sql`SELECT app_employer_claim_sweep(${TRACE}) AS r`,
-          )
-        )[0]?.r ?? {},
-    );
-
-  beforeEach(async () => {
-    const a = world.admin;
-    await a.query(`UPDATE employer_orgs SET verification_status = 'verified'`);
-    await a.query(
-      'TRUNCATE employer_claimed_jobs, employer_permissions, employer_domain_claims CASCADE',
-    );
-    company = String(
-      (
-        await a.query<{ id: string }>(
-          `INSERT INTO companies (name, normalized_name, domain) VALUES ('Acme Careers', $1, 'careers.acme.test') RETURNING id`,
-          [`acme careers ${randomUUID()}`],
-        )
-      ).rows[0]?.id,
-    );
-    board = String(
-      (
-        await a.query<{ id: string }>(
-          `INSERT INTO company_boards (company_id, ats, slug, confirmed_via, confirm_checked_at, refresh_interval_s)
-         VALUES ($1, 'greenhouse', $2, 'import', now(), 7200) RETURNING id`,
-          [company, `acme-${randomUUID()}`],
-        )
-      ).rows[0]?.id,
-    );
-    jobs = [];
-    for (const t of ['One', 'Two', 'Three'])
-      jobs.push(
-        String(
-          (
-            await a.query<{ id: string }>(
-              `INSERT INTO jobs (title, company_id, board_id, terms_flags) VALUES ($1, $2, $3, $4::jsonb) RETURNING id`,
-              [t, company, board, JSON.stringify(TEST_TERMS_FLAGS)],
-            )
-          ).rows[0]?.id,
-        ),
-      );
-    await domainClaim(ids.orgA, 'acme.test');
+  beforeEach(() => {
+    company = w.st.company;
+    board = w.st.board;
+    jobs = w.st.jobs;
   });
-
   it('T-967 AC 2: only the owner of a verified domain grants, and only for that domain’s company', async () => {
     expect(await grant()).toMatch(/^[0-9a-f-]{36}$/);
     await expect(grant(recruiter())).rejects.toBeTruthy();
@@ -264,133 +173,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-967 claims and permissions', () =
       (await world.admin.query('SELECT 1 FROM employer_claimed_jobs WHERE released_at IS NULL'))
         .rowCount,
     ).toBe(0);
-  });
-
-  const interval = async (id: string) =>
-    (
-      await world.admin.query<{
-        refresh_interval_s: number;
-        claim_previous_interval_s: number | null;
-      }>('SELECT refresh_interval_s, claim_previous_interval_s FROM company_boards WHERE id = $1', [
-        id,
-      ])
-    ).rows[0];
-  const secondBoard = async (every: number) => {
-    const b = String(
-      (
-        await world.admin.query<{ id: string }>(
-          `INSERT INTO company_boards (company_id, ats, slug, confirmed_via, confirm_checked_at, refresh_interval_s)
-           VALUES ($1, 'lever', $2, 'import', now(), $3) RETURNING id`,
-          [company, `acme-${randomUUID()}`, every],
-        )
-      ).rows[0]?.id,
-    );
-    const j = String(
-      (
-        await world.admin.query<{ id: string }>(
-          `INSERT INTO jobs (title, company_id, board_id, terms_flags) VALUES ('Four', $1, $2, $3::jsonb) RETURNING id`,
-          [company, b, JSON.stringify(TEST_TERMS_FLAGS)],
-        )
-      ).rows[0]?.id,
-    );
-    return { board: b, job: j };
-  };
-
-  it('T-967: jobs on two boards pin both, each is restored to its own interval, and a board another claim still holds stays pinned', async () => {
-    const two = await secondBoard(14400);
-    const p = await grant();
-    await claim(p, [jobs[0] ?? '', two.job]);
-    expect(await interval(board)).toEqual({
-      refresh_interval_s: 3600,
-      claim_previous_interval_s: 7200,
-    });
-    expect(await interval(two.board)).toEqual({
-      refresh_interval_s: 3600,
-      claim_previous_interval_s: 14400,
-    });
-    // A claim by a second organisation on the first board keeps it pinned after the first permission ends.
-    await domainClaim(ids.orgB, 'careers.acme.test');
-    const pb = await world.admin
-      .query<{ id: string }>(
-        `INSERT INTO employer_permissions (org_id, company_id, granted_by, text_version, consent_text)
-         VALUES ($1, $2, $3, 'v1', $4) RETURNING id`,
-        [ids.orgB, company, ids.b1, TEXT],
-      )
-      .then((r) => r.rows[0]?.id ?? '');
-    expect(await claim(pb, [jobs[2] ?? ''], ownerB())).toBe(1);
-    await owner()((tx) =>
-      tx.execute(sql`SELECT employer_withdraw_permission(${p}::uuid, ${TRACE})`),
-    );
-    expect(await interval(two.board)).toEqual({
-      refresh_interval_s: 14400,
-      claim_previous_interval_s: null,
-    });
-    expect(await interval(board)).toEqual({
-      refresh_interval_s: 3600,
-      claim_previous_interval_s: 7200,
-    });
-    await ownerB()((tx) =>
-      tx.execute(sql`SELECT employer_withdraw_permission(${pb}::uuid, ${TRACE})`),
-    );
-    expect(await interval(board)).toEqual({
-      refresh_interval_s: 7200,
-      claim_previous_interval_s: null,
-    });
-  });
-
-  it('T-967: a board that sat at 3600 on its own keeps 3600 after withdrawal', async () => {
-    const two = await secondBoard(3600);
-    const p = await grant();
-    await claim(p, [two.job]);
-    await owner()((tx) =>
-      tx.execute(sql`SELECT employer_withdraw_permission(${p}::uuid, ${TRACE})`),
-    );
-    expect(await interval(two.board)).toEqual({
-      refresh_interval_s: 3600,
-      claim_previous_interval_s: null,
-    });
-    expect(await interval(board)).toEqual({
-      refresh_interval_s: 7200,
-      claim_previous_interval_s: null,
-    });
-  });
-
-  it('T-967: the sweep writes one audit row per ended permission and released claim with its reason and trace id, and restores the cadence', async () => {
-    const p = await grant();
-    await claim(p, jobs.slice(0, 2));
-    await world.admin.query(`UPDATE jobs SET closed_at = now() WHERE id = $1`, [jobs[0]]);
-    await sweep();
-    await world.admin.query(`UPDATE employer_domain_claims SET status = 'lapsed'`);
-    await sweep();
-    const audit = await world.admin.query<{
-      action: string;
-      subject_id: string;
-      trace_id: string;
-      employer_user_id: string | null;
-    }>(
-      `SELECT action, subject_id, trace_id, employer_user_id FROM employer_audit_events WHERE action LIKE 'system.%' AND subject_id = ANY($1::text[]) ORDER BY created_at, id`,
-      [
-        [
-          `${jobs[0]}:job_closed`,
-          `${jobs[0]}:domain_lapsed`,
-          `${jobs[1]}:domain_lapsed`,
-          `${p}:domain_lapsed`,
-        ],
-      ],
-    );
-    expect(audit.rows.map((r) => [r.action, r.subject_id])).toEqual([
-      ['system.claim_released', `${jobs[0]}:job_closed`],
-      ['system.claim_released', `${jobs[1]}:domain_lapsed`],
-      ['system.permission_ended', `${p}:domain_lapsed`],
-    ]);
-    for (const r of audit.rows) {
-      expect(r.trace_id).toBe(TRACE);
-      expect(r.employer_user_id).toBeNull();
-    }
-    expect(await interval(board)).toEqual({
-      refresh_interval_s: 7200,
-      claim_previous_interval_s: null,
-    });
   });
 
   it('T-967: the sweep runs only in its scope, and the employer role has no door to jobs or other organisations’ rows', async () => {
