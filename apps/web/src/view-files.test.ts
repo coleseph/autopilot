@@ -20,6 +20,8 @@ const WEB_ONLY: Readonly<Record<string, string>> = {
     'The browser Push API state (permission, service worker, Home Screen install); the phone has its own push flow.',
   'lib/experience-view.ts':
     'Carries a form’s field issues through a redirect address (?fe=...), which a phone has no use for.',
+  'lib/keep-view.ts':
+    'The offer belongs to the visitor cookie of this browser, which a phone never holds, and it reads a browser form.',
   'lib/ai-consent-view.ts':
     'Reads the consent form’s fields and the website’s own return addresses; the words are shared.',
 };
