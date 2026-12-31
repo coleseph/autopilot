@@ -37,6 +37,13 @@ export class LlmGatewayError extends Error {
    */
   readonly ambiguousHoldId: string | undefined;
 
+  /**
+   * Whose limit a refusal for budget was (T-980 D8): the person's own daily share, or one of the
+   * product's (a route, a pot or the open batches). A caller must not tell a person that they used
+   * up their allowance when the limit was ours.
+   */
+  readonly limit: 'user' | 'product' | undefined;
+
   constructor(
     code: LlmErrorCode,
     message: string,
@@ -45,6 +52,7 @@ export class LlmGatewayError extends Error {
       cause?: unknown;
       retryAfterMs?: number | undefined;
       ambiguousHoldId?: string | undefined;
+      limit?: 'user' | 'product' | undefined;
     },
   ) {
     super(message, options);
@@ -53,6 +61,7 @@ export class LlmGatewayError extends Error {
     this.route = route;
     this.retryAfterMs = options?.retryAfterMs;
     this.ambiguousHoldId = options?.ambiguousHoldId;
+    this.limit = options?.limit;
   }
 
   /** True when the same call may succeed later: a workflow step should retry, not give up. */

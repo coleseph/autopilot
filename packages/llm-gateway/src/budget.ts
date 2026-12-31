@@ -83,6 +83,8 @@ export interface BudgetRequest {
   readonly routeLimitMicros: number;
   /** Whose share the hold counts against (T-980). Absent: `people`, as before. */
   readonly share?: RouteShare;
+  /** The limit of the pot of that share; null or absent: no pot. */
+  readonly potLimitMicros?: number | null;
   readonly at: Date;
   /**
    * A batch hold (T-713 part 3): shared, user-less, expires after `BATCH_HOLD_HOURS` instead of
@@ -102,7 +104,13 @@ export interface BudgetHold {
 }
 
 export type BudgetDecision =
-  | { readonly ok: true; readonly hold: BudgetHold }
+  | {
+      readonly ok: true;
+      readonly hold: BudgetHold;
+      /** How full the route and the pot are with this hold counted, in permille (T-980 D6). */
+      readonly routePermille?: number;
+      readonly potPermille?: number | null;
+    }
   | { readonly ok: false; readonly denied: 'user' | 'route' | 'batches' | 'pot' };
 
 /**

@@ -14,7 +14,13 @@ import {
   TAXONOMY,
   taxonomyExemplars,
 } from '@autopilot/intents';
-import { BACKGROUND_SHARE_MICROS, DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
+import {
+  BACKGROUND_SHARE_MICROS,
+  DEFAULT_LIMITS,
+  createRouteLimits,
+  potLimits,
+  type Gateway,
+} from '@autopilot/llm-gateway';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { crawlerUserAgent } from '@autopilot/sources';
 import { createTermsFetcher } from '../terms-watch/fetcher.js';
@@ -76,6 +82,7 @@ import { registerResumeImport, registerResumeImportPurge } from '../resume/index
 import { registerGhostTimer } from '../workflows/ghost.js';
 import { registerReadyReminder } from '../workflows/ready-reminder.js';
 import {
+  activeUsersFor,
   buildConsent,
   buildModels,
   kmsFor,
@@ -489,7 +496,18 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       data,
       gateway,
       ...(ctx.cfg.ENRICH_COMBINED_ROUTE === '1' ? { combinedRoute: true } : {}),
-      pacing: { limits: DEFAULT_LIMITS, log: ctx.log },
+      pacing: {
+        limits: DEFAULT_LIMITS,
+        routeLimits: createRouteLimits({
+          limits: DEFAULT_LIMITS,
+          pots:
+            ctx.cfg.LLM_DAILY_CEILING_USD === undefined
+              ? undefined
+              : potLimits(ctx.cfg.LLM_DAILY_CEILING_USD),
+          activeUsers: activeUsersFor(ctx),
+        }),
+        log: ctx.log,
+      },
     },
     // T-713 part 3b: off unless ENRICH_BATCH=1; the job is then registered with its 15-minute cadence.
     ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),

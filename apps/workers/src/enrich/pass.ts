@@ -31,6 +31,7 @@ import {
   type BudgetLimits,
   type Gateway,
   type LlmErrorCode,
+  type RouteName,
 } from '@autopilot/llm-gateway';
 import { type Logger } from '@autopilot/observability';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
@@ -58,6 +59,14 @@ export interface EnrichDeps {
    */
   readonly pacing?: {
     readonly limits: BudgetLimits;
+    /**
+     * The route and pot limits as the gateway holds calls against them (T-980). Absent: each
+     * route's base from `limits`, no pot.
+     */
+    readonly routeLimits?: (route: RouteName) => Promise<{
+      readonly routeLimitMicros: number;
+      readonly potLimitMicros: number | null;
+    }>;
     readonly log: Pick<Logger, 'info' | 'warn'>;
   };
 }
@@ -198,13 +207,22 @@ async function remainingByRoute(
   deps: EnrichDeps & { readonly pacing: NonNullable<EnrichDeps['pacing']> },
 ): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
-  for (const route of pacedRoutes(deps.combinedRoute === true))
+  for (const route of pacedRoutes(deps.combinedRoute === true)) {
+    const lim =
+      deps.pacing.routeLimits === undefined
+        ? {
+            routeLimitMicros: routeLimitMicros(deps.pacing.limits, route),
+            potLimitMicros: undefined,
+          }
+        : await deps.pacing.routeLimits(route as RouteName);
     out[route] = await shared(deps.data, `read the remaining budget of ${route}`, (tx) =>
       routeBudgetRemaining(tx, {
         route,
-        routeLimitMicros: routeLimitMicros(deps.pacing.limits, route),
+        routeLimitMicros: lim.routeLimitMicros,
+        ...(lim.potLimitMicros === undefined ? {} : { potLimitMicros: lim.potLimitMicros }),
       }),
     );
+  }
   return out;
 }
 

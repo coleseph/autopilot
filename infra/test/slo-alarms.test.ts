@@ -222,6 +222,11 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       Period: OPS_ALARMS.guestPotMinutes * 60,
       Threshold: 1,
     });
+    expect(named('llm-budget-near-limit')).toMatchObject({
+      MetricName: 'llm.budget.near_limit',
+      Period: OPS_ALARMS.llmBudgetNearLimitMinutes * 60,
+      Threshold: OPS_ALARMS.llmBudgetNearLimit,
+    });
     for (const [cls, ms] of [
       ['standard', SLO.latencyStandardMs],
       ['llm', SLO.latencyLlmMs],

@@ -29,6 +29,11 @@ export interface EnvConfig {
   readonly cache: { readonly maxDataGiB: number; readonly maxEcpuPerSecond: number };
   /** Monthly cost budget in USD; alarms at 80% actual and 100% forecast. */
   readonly monthlyBudgetUsd: number;
+  /**
+   * The most the product may spend on models in one UTC day (T-980 D4), cut into the people,
+   * background and visitor pots. Money: only cole changes it (docs/runbooks/capacity.md).
+   */
+  readonly llmDailyCeilingUsd: number;
   /** Optional ACM certificate for the public HTTPS listener. */
   readonly certificateArn: string | undefined;
   /** Optional email for budget alarms (confirmed by the recipient). */
@@ -205,6 +210,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       },
       cache: { maxDataGiB: 5, maxEcpuPerSecond: 50_000 },
       monthlyBudgetUsd: 1000,
+      llmDailyCeilingUsd: 400,
       logLock: { mode: 'compliance', days: 365 },
       retainData: true,
     };
@@ -227,6 +233,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       },
       cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
       monthlyBudgetUsd: 300,
+      llmDailyCeilingUsd: 25,
       logLock: { mode: 'governance', days: 30 },
       retainData: true,
     };
@@ -246,6 +253,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     },
     cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
     monthlyBudgetUsd: 150,
+    llmDailyCeilingUsd: 10,
     logLock: { mode: 'governance', days: 30 },
     retainData: false,
   };

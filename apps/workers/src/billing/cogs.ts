@@ -3,8 +3,26 @@
  * already aggregated with a minimum group size (packages/db cogs.ts); nothing here adds detail.
  */
 import type { CogsReport } from '@autopilot/db';
+import { DRAFT_COST_MICROS } from '@autopilot/llm-gateway';
 
 const money = (n: number) => n.toFixed(4);
+
+/**
+ * T-980 D7: the user limits are computed from DRAFT_COST_MICROS, an estimate nothing had measured. When
+ * the 95th percentile of what a finished application cost is above it, say so and name the constant:
+ * a Pro user's 25 applications a day may not fit their people share.
+ */
+export function draftCostWarnings(r: CogsReport): string[] {
+  const limit = DRAFT_COST_MICROS / 1_000_000;
+  const over = r.perApplication.filter((a) => a.p95Usd > limit);
+  if (over.length === 0) return [];
+  return [
+    '## Warning: a draft costs more than the estimate',
+    '',
+    `The 95th percentile of the cost of a finished application is above ${money(limit)} (DRAFT_COST_MICROS in packages/llm-gateway/src/plan-limits.ts) for: ${over.map((a) => `${a.lane} on ${a.ats} (${money(a.p95Usd)})`).join(', ')}. Raise the constant, which raises every user's people share, and check the daily ceiling still carries the active users (docs/runbooks/capacity.md).`,
+    '',
+  ];
+}
 
 export function cogsMarkdown(r: CogsReport): string {
   const out = [
@@ -14,11 +32,11 @@ export function cogsMarkdown(r: CogsReport): string {
     '',
     '## Per submitted application (model cost)',
     '',
-    '| Lane | ATS | Applications | Users | p50 | p90 | Mean |',
-    '| --- | --- | ---: | ---: | ---: | ---: | ---: |',
+    '| Lane | ATS | Applications | Users | p50 | p90 | p95 | Mean |',
+    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...r.perApplication.map(
       (a) =>
-        `| ${a.lane} | ${a.ats} | ${String(a.applications)} | ${String(a.users)} | ${money(a.p50Usd)} | ${money(a.p90Usd)} | ${money(a.meanUsd)} |`,
+        `| ${a.lane} | ${a.ats} | ${String(a.applications)} | ${String(a.users)} | ${money(a.p50Usd)} | ${money(a.p90Usd)} | ${money(a.p95Usd)} | ${money(a.meanUsd)} |`,
     ),
     '',
     '## Per active user per month',
@@ -32,13 +50,14 @@ export function cogsMarkdown(r: CogsReport): string {
     '',
     `Shared model cost (job enrichment, no user): ${money(r.sharedLlmUsd)}`,
     '',
+    ...draftCostWarnings(r),
   ];
   return out.join('\n');
 }
 
 export function cogsCsv(r: CogsReport): string {
   const rows = [
-    'section,lane,ats,month,applications,users,p50_usd,p90_usd,mean_usd,embed_mean_usd,voice_mean_usd,total_mean_usd',
+    'section,lane,ats,month,applications,users,p50_usd,p90_usd,p95_usd,mean_usd,embed_mean_usd,voice_mean_usd,total_mean_usd',
     ...r.perApplication.map((a) =>
       [
         'application',
@@ -49,6 +68,7 @@ export function cogsCsv(r: CogsReport): string {
         a.users,
         money(a.p50Usd),
         money(a.p90Usd),
+        money(a.p95Usd),
         money(a.meanUsd),
         '',
         '',
@@ -65,13 +85,14 @@ export function cogsCsv(r: CogsReport): string {
         m.users,
         '',
         money(m.llmP90Usd),
+        '',
         money(m.llmMeanUsd),
         money(m.embedMeanUsd),
         money(m.voiceMeanUsd),
         money(m.totalMeanUsd),
       ].join(','),
     ),
-    ['shared', '', '', '', '', '', '', '', money(r.sharedLlmUsd), '', '', ''].join(','),
+    ['shared', '', '', '', '', '', '', '', '', money(r.sharedLlmUsd), '', '', ''].join(','),
   ];
   return `${rows.join('\n')}\n`;
 }

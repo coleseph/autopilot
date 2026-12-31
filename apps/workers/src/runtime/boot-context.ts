@@ -9,7 +9,9 @@ import { createDataAccess, poolAuthFromEnv, type DataAccessHandle } from '@autop
 import {
   createAnthropicTransport,
   createDbBudget,
+  createDbActiveUsers,
   createPlanLimits,
+  type ActiveUsersPort,
   createDbConsent,
   createDbLedger,
   createDbSharedCache,
@@ -186,6 +188,17 @@ export function buildConsent(ctx: WorkerCtx): ConsentPort {
   return createDbConsent(ctx.data, { version: AI_CONSENT_VERSION });
 }
 
+const activeUsersByCtx = new WeakMap<WorkerCtx, ActiveUsersPort>();
+/** One reader of the active people count per process, shared by the gateway and the pacing. */
+export function activeUsersFor(ctx: WorkerCtx): ActiveUsersPort {
+  let port = activeUsersByCtx.get(ctx);
+  if (port === undefined) {
+    port = createDbActiveUsers(ctx.data);
+    activeUsersByCtx.set(ctx, port);
+  }
+  return port;
+}
+
 /**
  * The model gateway alone, for a role that calls models but embeds nothing (the gmail role, CO-18):
  * it is never handed the embedding key.
@@ -218,6 +231,9 @@ export function buildGateway(
     budget: createDbBudget(ctx.data),
     // The user's limits come from the plan, in two shares (T-980).
     userLimits: createPlanLimits(ctx.data),
+    // The day's ceiling and the people the route limits follow (T-980 D4, D5).
+    ...(cfg.LLM_DAILY_CEILING_USD === undefined ? {} : { ceilingUsd: cfg.LLM_DAILY_CEILING_USD }),
+    activeUsers: activeUsersFor(ctx),
     ...(cfg.ENRICH_BATCH === '1' ? { cache: createDbSharedCache(ctx.data) } : {}),
   });
 }

@@ -32,8 +32,8 @@ export function createDbBudget(data: DataAccess): BudgetStore {
                 route: req.route,
                 worstMicros: req.worstMicros,
                 routeLimitMicros: req.routeLimitMicros,
-                // T-980 part 1: no pot yet (null). Shared calls spend the background share.
-                potLimitMicros: null,
+                // Shared calls spend the background share and its pot.
+                potLimitMicros: req.potLimitMicros ?? null,
                 ...(req.batch === true ? { batchHoldSeconds: BATCH_HOLD_HOURS * 3600 } : {}),
               }),
             )
@@ -43,11 +43,20 @@ export function createDbBudget(data: DataAccess): BudgetStore {
                 worstMicros: req.worstMicros,
                 userLimitMicros: req.userLimitMicros,
                 routeLimitMicros: req.routeLimitMicros,
-                shareOptions: { share: req.share ?? 'people', potLimitMicros: null },
+                shareOptions: {
+                  share: req.share ?? 'people',
+                  potLimitMicros: req.potLimitMicros ?? null,
+                },
               }),
             );
       return r.ok
-        ? { ok: true, hold: { id: r.reservationId, userId: req.userId } }
+        ? {
+            ok: true,
+            hold: { id: r.reservationId, userId: req.userId },
+            ...(r.routePermille === undefined
+              ? {}
+              : { routePermille: r.routePermille, potPermille: r.potPermille ?? null }),
+          }
         : { ok: false, denied: r.denied };
     },
     async settle(hold, actualMicros) {

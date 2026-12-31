@@ -75,6 +75,11 @@ export const SAFE_KEYS = [
   'restarted',
   'renderMs',
   'sample',
+  // T-980 D6: llm.budget_near_limit. budgetScope is route | pot, budgetName a route name or a pot
+  // (people | background), percent a whole number: no user id, ever.
+  'budgetScope',
+  'budgetName',
+  'percent',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

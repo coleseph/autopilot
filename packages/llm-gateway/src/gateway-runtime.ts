@@ -4,6 +4,8 @@
  * response. Kept apart so neither imports the other.
  */
 import { col, type Logger } from '@autopilot/observability';
+import type { ActiveUsersPort } from './active-users.js';
+import type { PotLimits } from './pots.js';
 import type { BudgetLimits, BudgetHold, BudgetStore, UserLimitsPort } from './budget.js';
 import type { ResponseCache } from './cache.js';
 import type { LlmErrorCode } from './errors.js';
@@ -27,6 +29,9 @@ export interface Runtime {
   readonly ledger: LedgerStore;
   readonly limits: BudgetLimits;
   readonly userLimits: UserLimitsPort | undefined;
+  /** The day's pots (T-980 D4); absent: no pots, and the route limit is the base. */
+  readonly pots: PotLimits | undefined;
+  readonly activeUsers: ActiveUsersPort | undefined;
   readonly budget: BudgetStore;
   readonly cache: ResponseCache | undefined;
   readonly traceId: () => string;

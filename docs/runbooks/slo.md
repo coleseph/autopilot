@@ -97,6 +97,13 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
 - `llm-refusals-high`: 50 or more model calls were refused for budget in an hour, so users are
   hitting their daily caps. Check whether one route or one user is the cause before raising a
   limit (`DEFAULT_LIMITS` in packages/llm-gateway).
+- `llm-budget-near-limit` (ticket): a model route or the people or background pot passed 70% of its
+  daily limit (`llm.budget.near_limit`, sum of both scopes) before anyone was refused. The worker
+  log has one `llm.budget_near_limit` line per route or pot, process and hour, with the name and the
+  percentage: query it to see which one. A route near its limit while its pot is not: look for one
+  runaway caller before raising `perActive` in packages/llm-gateway/src/pots.ts. A pot near its
+  limit: the day's ceiling (`llmDailyCeilingUsd` in infra/src/config.ts, `LLM_DAILY_CEILING_USD`)
+  is the number to raise, and it is money: only cole changes it (docs/runbooks/capacity.md).
 - `scan-failures`: 3 or more upload scan attempts failed in 15 minutes (`files.scans` outcome
   `error`), so uploads stay pending (fail closed) and the hourly sweep removes them after 24 hours.
   Check the scanner service is running and reachable from the workers on port 3310

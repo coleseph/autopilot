@@ -172,6 +172,15 @@ export class SloAlarms extends Construct {
         description: `${String(OPS_ALARMS.llmBudgetRefusals)} or more model calls refused for budget in an hour: users are hitting their caps`,
       },
     );
+    // T-980 D6: one alarm for every route and pot (the log line names which); it sums both scopes.
+    alarm(
+      'llm-budget-near-limit',
+      emfMetric('llm.budget.near_limit', { minutes: OPS_ALARMS.llmBudgetNearLimitMinutes }),
+      {
+        threshold: OPS_ALARMS.llmBudgetNearLimit,
+        description: `A model route or pot passed 70% of its daily limit: raise the limit or find the cause before people are refused (runbook slo.md)`,
+      },
+    );
     alarm(
       'start-guest-pot-empty',
       emfMetric('start.model_refused', {

@@ -74,6 +74,8 @@ export const METRIC_ATTRIBUTES = Object.freeze({
     CSP_DIRECTIVES.map((d) => d.replaceAll('-', '_')),
     'other',
   ),
+  /** T-980: what a model budget alarm names: a route's own limit or a pot of the day's ceiling. */
+  scope: oneOf(['route', 'pot']),
   /** T-718 §4: the API latency SLO class; `standard` is every route outside the llm and upload classes. */
   latency_class: oneOf(['standard', 'llm']),
   /** T-817: what the web server was doing when a request failed. */
