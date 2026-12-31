@@ -69,7 +69,9 @@ export const crawlBoardEvents = pgTable(
 export const crawlBoardRuns = pgTable(
   'crawl_board_runs',
   {
-    id: uuid('id').default(sql`uuid_generate_v7()`).notNull(), // S0: the retention job deletes by id
+    id: uuid('id')
+      .default(sql`uuid_generate_v7()`)
+      .notNull(), // S0: the retention job deletes by id
     boardId: uuid('board_id')
       .notNull()
       .references(() => companyBoards.id, { onDelete: 'cascade' }), // S0
