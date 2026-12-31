@@ -24,7 +24,7 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('invite page (T-991)'
   let app: Awaited<ReturnType<typeof buildAdminApp>>;
   let counter = 10;
   const ids: Record<string, string> = {};
-  type Who = 'alice' | 'bob' | 'lawyer';
+  type Who = 'alice' | 'bob' | 'lawyer' | 'mallory';
   const jars = new Map<Who, Map<string, string>>();
   const identities = new Map<string, SsoIdentity>();
   const sso: StaffSso = {
@@ -116,10 +116,13 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('invite page (T-991)'
       ['alice', 'support'],
       ['bob', 'admin'],
       ['lawyer', 'support'],
+      ['mallory', 'support'],
     ] as const) {
+      // An admin types a staff row's address, so it says nothing about who signs in: mallory's row
+      // carries the named address, the identity provider's verified one is their own.
       const row = await db.pool.query<{ id: string }>(
         'INSERT INTO staff_users (auth_subject, email, role) VALUES ($1,$2,$3) RETURNING id',
-        [`sub-${who}`, `${who}@corp.test`, role],
+        [`sub-${who}`, who === 'mallory' ? 'alice@corp.test' : `${who}@corp.test`, role],
       );
       ids[who] = row.rows[0]?.id ?? '';
       await db.pool.query(
@@ -144,7 +147,7 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('invite page (T-991)'
       // Bob is an admin and alice support staff: only the named account counts, whatever its role.
       invites: { staffEmail: 'alice@corp.test', key: KEY },
     });
-    for (const who of ['alice', 'bob', 'lawyer'] as const) await signIn(who);
+    for (const who of ['alice', 'bob', 'lawyer', 'mallory'] as const) await signIn(who);
   });
   afterAll(async () => {
     await app.close();
@@ -183,6 +186,14 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('invite page (T-991)'
       expect((await stepUp(who, '/invites/create', {})).statusCode).toBe(403);
       expect((await stepUp(who, '/invites/cancel', { id: before[0]?.id })).statusCode).toBe(403);
     }
+    expect(await rows()).toEqual(before);
+  });
+
+  it('T-991 AC 5: a second staff row carrying the named address is refused', async () => {
+    const before = await rows();
+    expect((await call('mallory', 'GET', '/invites')).statusCode).toBe(403);
+    expect((await call('mallory', 'GET', '/')).body).not.toContain('href="/invites"');
+    expect((await stepUp('mallory', '/invites/create', {})).statusCode).toBe(403);
     expect(await rows()).toEqual(before);
   });
 

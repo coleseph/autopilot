@@ -18,8 +18,12 @@ const CancelBody = z.object({ id: z.uuid() });
 
 export function mayInvite(env: AdminEnv, ctx: Ctx): boolean {
   const { key, staffEmail } = env.deps.invites ?? {};
+  // The identity provider's address, not `ctx.staff.email`: an admin types that one, so a second
+  // staff row could carry the named address.
   return (
-    key !== undefined && staffEmail !== undefined && ctx.staff.email.toLowerCase() === staffEmail
+    key !== undefined &&
+    staffEmail !== undefined &&
+    ctx.session.verifiedEmail?.toLowerCase() === staffEmail
   );
 }
 
