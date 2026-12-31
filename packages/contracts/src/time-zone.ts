@@ -31,23 +31,43 @@ function offsetMs(instant: number, zone: string): number {
 }
 
 /**
+ * The instant at which the wall clock in `zone` reads the given date and time. Correct across
+ * clock changes because the offset is read at the instant itself. A wall time that does not exist
+ * (the hour skipped in spring) lands one hour later; one that happens twice (autumn) takes the
+ * first. Unknown zone means UTC.
+ */
+export function zonedTimeToInstant(
+  wall: {
+    readonly year: number;
+    readonly month: number;
+    readonly day: number;
+    readonly hour: number;
+    readonly minute: number;
+    readonly second: number;
+  },
+  zone: string | null | undefined,
+): Date {
+  const asUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
+  if (!isTimeZone(zone)) return new Date(asUtc);
+  // Two passes settle the offset when the guess falls on the other side of a change.
+  let guess = asUtc - offsetMs(asUtc, zone);
+  guess = asUtc - offsetMs(guess, zone);
+  return new Date(guess);
+}
+
+/**
  * The last second (23:59:59) of calendar day `day` (YYYY-MM-DD) in `zone`, as an instant. Correct
  * across clock changes because the offset is read at the instant itself.
  */
 export function endOfDayInZone(day: string, zone: string | null | undefined): Date {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  const y = Number(m?.[1]);
-  const mo = Number(m?.[2]);
+  const year = Number(m?.[1]);
+  const month = Number(m?.[2]);
   const d = Number(m?.[3]);
-  const wall = Date.UTC(y, mo - 1, d, 23, 59, 59);
-  const check = new Date(wall);
-  if (m === null || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d)
+  const check = new Date(Date.UTC(year, month - 1, d, 23, 59, 59));
+  if (m === null || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== d)
     throw new RangeError('endOfDayInZone: day must be a real date as YYYY-MM-DD');
-  if (!isTimeZone(zone)) return check;
-  // Two passes settle the offset when the guess falls on the other side of a change.
-  let guess = wall - offsetMs(wall, zone);
-  guess = wall - offsetMs(guess, zone);
-  return new Date(guess);
+  return zonedTimeToInstant({ year, month, day: d, hour: 23, minute: 59, second: 59 }, zone);
 }
 
 /** The calendar day (YYYY-MM-DD) that `instant` falls on in `zone` (UTC when unknown). */
