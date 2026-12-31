@@ -35,6 +35,24 @@ function done(itemId: string, ok: boolean, status: InterviewResult['status']): I
   return { itemId, status };
 }
 
+type ItemRow = Awaited<ReturnType<typeof listInterviewItems>>[number];
+
+function itemView(r: ItemRow, timeZone: string | null): InterviewItem {
+  return {
+    id: r.id,
+    applicationId: r.applicationId,
+    schedulingUrl: r.schedulingUrl,
+    provider: r.provider,
+    senderVerified: r.senderVerified,
+    replyBy: r.replyBy?.toISOString() ?? null,
+    scheduledAt: r.scheduledAt?.toISOString() ?? null,
+    thankYouSentAt: r.thankYouSentAt?.toISOString() ?? null,
+    status: r.status,
+    createdAt: r.createdAt.toISOString(),
+    timeZone,
+  };
+}
+
 export function createInterviewsService(opts: { now?: () => Date } = {}): InterviewsService {
   const now = opts.now ?? (() => new Date());
   return {
@@ -46,19 +64,7 @@ export function createInterviewsService(opts: { now?: () => Date } = {}): Interv
         limit: page.limit + 1,
         offset: page.offset,
       });
-      return rows.map((r) => ({
-        id: r.id,
-        applicationId: r.applicationId,
-        schedulingUrl: r.schedulingUrl,
-        provider: r.provider,
-        senderVerified: r.senderVerified,
-        replyBy: r.replyBy?.toISOString() ?? null,
-        scheduledAt: r.scheduledAt?.toISOString() ?? null,
-        thankYouSentAt: r.thankYouSentAt?.toISOString() ?? null,
-        status: r.status,
-        createdAt: r.createdAt.toISOString(),
-        timeZone,
-      }));
+      return rows.map((r) => itemView(r, timeZone));
     },
 
     async schedule(tx, userId, itemId, scheduledAt) {

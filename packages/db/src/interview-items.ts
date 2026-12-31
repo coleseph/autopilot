@@ -7,7 +7,8 @@
 import type { TraceOrigin } from '@autopilot/contracts';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { enqueuePrepPack } from './prep-packs.js';
-import { interviewInvitations, interviewItems } from './schema/coach.js';
+import { interviewItems } from './schema/coach.js';
+import { interviewInvitations } from './schema/interview-invitations.js';
 import { userSettings } from './schema/identity.js';
 import type { Tx } from './tx.js';
 
