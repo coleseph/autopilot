@@ -19,9 +19,12 @@ import {
   createMemoryBudget,
   createMemoryRouteSpend,
   routeLimit,
+  routeShare,
+  userLimitFor,
   type BudgetHold,
   type BudgetLimits,
   type BudgetStore,
+  type UserLimitsPort,
   type RouteSpendCounter,
 } from './budget.js';
 import { cacheKey, type ResponseCache } from './cache.js';
@@ -79,6 +82,11 @@ export interface GatewayDeps {
   readonly guests?: GuestPorts;
   readonly ledger: LedgerStore;
   readonly limits?: BudgetLimits;
+  /**
+   * A user's limits from the plan, per share (T-980 D2). Production passes `createPlanLimits`.
+   * Absent: `limits.userDailyMicros` holds for both shares.
+   */
+  readonly userLimits?: UserLimitsPort;
   /**
    * Budget holds (T-712). Defaults to an in-process store over the ledger and `routeSpend`;
    * production passes `createDbBudget` so every process shares one atomic budget.
@@ -213,11 +221,18 @@ async function reserveBudget<O>(call: Call<O>, request: TransportRequest): Promi
   }
   let decision;
   try {
+    const share = routeShare(route.name);
+    // A plan that cannot be read fails closed here, as any unreadable budget state does.
+    const userLimitMicros =
+      userOf(call.ctx) !== null && rt.userLimits !== undefined
+        ? userLimitFor(await rt.userLimits.forUser(userOf(call.ctx) as string), share)
+        : rt.limits.userDailyMicros;
     decision = await rt.budget.reserve({
       userId: userOf(call.ctx),
       route: route.name,
       worstMicros: worst,
-      userLimitMicros: rt.limits.userDailyMicros,
+      share,
+      userLimitMicros,
       routeLimitMicros: routeLimit(rt.limits, route.name),
       at: rt.now(),
     });
@@ -231,7 +246,7 @@ async function reserveBudget<O>(call: Call<O>, request: TransportRequest): Promi
     return fail(call, 'budget_unavailable', err);
   }
   if (!decision.ok) {
-    const which = decision.denied === 'user' ? 'user daily' : 'route daily';
+    const which = decision.denied === 'user' ? 'user daily' : 'route daily'; // route, pot or batches: the product's limit
     const err = new LlmGatewayError('over_budget', `${which} budget exceeded`, route.name);
     return fail(call, 'over_budget', err);
   }
@@ -408,6 +423,7 @@ export function createGateway(deps: GatewayDeps): Gateway & BatchGateway {
     guests: deps.guests,
     ledger: deps.ledger,
     limits: deps.limits ?? DEFAULT_LIMITS,
+    userLimits: deps.userLimits,
     budget:
       deps.budget ??
       createMemoryBudget({
