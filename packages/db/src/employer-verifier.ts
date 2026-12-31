@@ -105,7 +105,8 @@ export async function verifierDomainContext(
     await tx.execute<{ ok: boolean }>(sql`
       SELECT EXISTS (
         SELECT 1 FROM companies c JOIN company_boards b ON b.company_id = c.id
-         WHERE c.domain = ${claim.domain} AND b.retired_at IS NULL) AS ok`)
+         WHERE c.domain = ${claim.domain} AND b.retired_at IS NULL
+           AND b.confirmed_via IS NOT NULL) AS ok`)
   ).rows;
   return {
     verifiedByOther: others.some((o) => o.status === 'verified'),

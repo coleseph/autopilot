@@ -41,6 +41,7 @@ const shelfItem = (over: Partial<ShelfItem> = {}): ShelfItem => ({
   reason: 'Skills: strong.',
   gap: 'Pay: below target.',
   savedAt: null,
+  companyConfirmed: true,
   fit: 81,
   ageDays: 2,
   skippedAt: null,
@@ -113,6 +114,13 @@ describe('T-852 AC 1 the jobs page', () => {
     // No stored form: the person applies on the employer's page, so adding is offered.
     feed([queueItem({ formState: 'on_page' })]);
     expect(await page()).toContain('Add to my applications');
+  });
+
+  it('T-894 AC 3: a card on a page nobody confirmed says so, and others do not', async () => {
+    feed([queueItem({ companyConfirmed: false })]);
+    expect(await page()).toContain('We have not confirmed that it belongs to Acme.');
+    feed([queueItem()]);
+    expect(await page()).not.toContain('We have not confirmed that it belongs');
   });
 
   it('pages a long list and offers to loosen filters that hide everything', async () => {

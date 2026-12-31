@@ -21,7 +21,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 9 | T-309, T-402, T-403, T-404, T-995, T-996 | 1 | 1 | 4 | — |
 | 10 | T-310, T-405, T-410, T-411, T-412, T-604, T-746, T-997 | 2 | 2 | 4 | — |
 | 11 | T-311, T-406, T-407, T-408, T-409, T-505, T-507, T-748, T-749 | 1 | 3 | 5 | — |
-| 12 | T-312, T-506, T-508, T-511, T-750 | 0 | 1 | 4 | — |
+| 12 | T-312, T-506, T-508, T-511, T-889, T-750 | 1 | 1 | 4 | D-26 |
 | 13 | T-510, T-601, T-603, T-993, T-751 | 1 | 3 | 1 | — |
 | 14 | T-602 | 0 | 1 | 0 | — |
 
@@ -328,6 +328,7 @@ Peak parallelism is round 1 with 64 items. Sizing the runner pool at 6–8 concu
 | T-506 | Interview action queue | Sonnet 5.5 | M | T-502, T-504, T-505 | `apps/web/interviews` | — |
 | T-508 | Billing, plans and usage metering | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-103, T-311 | `apps/api/billing` | — |
 | T-511 | Today (home) action dashboard | Sonnet 5.5 | M | T-505, T-507 | `apps/web/today` | — |
+| T-889 | The extension fills forms with an invisible bot check, and the person presses Submit | Opus 5.5 | S | T-408, T-954 | `apps/extension` | D-26 |
 | T-750 | Tell people you know before or after you apply | Sonnet 5.5 (Opus review) | L | T-749 | `apps/web/agents` | — |
 
 ### Round 13
@@ -387,7 +388,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/employer/inbox` | T-970 |
 | `apps/employer/jobs` | T-967 |
 | `apps/employer/search` | T-977 |
-| `apps/extension` | T-408, T-726, T-957 |
+| `apps/extension` | T-408, T-726, T-957, T-889 |
 | `apps/mobile/events` | T-842 |
 | `apps/mobile/onboarding` | T-873 |
 | `apps/web/agents` | T-750 |
