@@ -53,7 +53,7 @@ export const crawlBoardEvents = pgTable(
     createdAt: timestamp('created_at', TZ).defaultNow().notNull(), // S0
   },
   (t) => [
-    check('crawl_board_events_kind_known', sql`${t.kind} IN ('paused', 'resumed')`),
+    check('crawl_board_events_kind_known', sql`${t.kind} IN ('paused', 'resumed', 'rechecked', 'retired', 'restored')`),
     check(
       'crawl_board_events_trace_id_w3c',
       sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`,

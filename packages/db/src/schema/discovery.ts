@@ -113,6 +113,8 @@ export const companyBoards = pgTable(
     goneCount: integer('gone_count').default(0).notNull(), // S0
     goneFirstAt: timestamp('gone_first_at', TZ), // S0
     retiredReason: text('retired_reason'), // S0
+    // T-828 D7: who retired the board; null on older rows. A board an operator retired stays retired.
+    retiredBy: text('retired_by'), // S0
     readOkAt: timestamp('read_ok_at', TZ), // S0: a listing was last read well (T-828)
     failReason: text('fail_reason'), // S0: why the last check failed, a CRAWL_FAIL_REASONS code
     failingSince: timestamp('failing_since', TZ), // S0
@@ -125,6 +127,10 @@ export const companyBoards = pgTable(
     check(
       'company_boards_retired_reason_ck',
       sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors')`,
+    ),
+    check(
+      'company_boards_retired_by_ck',
+      sql`${t.retiredBy} IS NULL OR ${t.retiredBy} IN ('health', 'feed_off', 'operator')`,
     ),
     check(
       'company_boards_confirmed_via_ck',
@@ -144,7 +150,7 @@ export const companyBoards = pgTable(
     index('company_boards_host_key_idx').on(t.hostKey),
     check(
       'company_boards_paused_reason_known',
-      sql`${t.pausedReason} IS NULL OR ${t.pausedReason} IN ('robots_disallowed', 'bot_check', 'terms_withdrawn')`,
+      sql`${t.pausedReason} IS NULL OR ${t.pausedReason} IN ('robots_disallowed', 'bot_check', 'terms_withdrawn', 'operator')`,
     ),
     check(
       'company_boards_pause_shape',

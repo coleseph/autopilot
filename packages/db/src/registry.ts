@@ -190,12 +190,12 @@ export async function ensureFeedBoards(
   // in the lane backlog; turning the flag back on revives it.
   if (off.length > 0)
     await tx.execute(sql`
-      UPDATE company_boards SET retired_at = now()
+      UPDATE company_boards SET retired_at = now(), retired_by = 'feed_off'
       WHERE discovered_via = 'feed' AND retired_at IS NULL AND ats IN (SELECT jsonb_array_elements_text(${JSON.stringify(off)}::jsonb))`);
   if (feeds.length === 0) return 0;
   await tx.execute(sql`
-    UPDATE company_boards SET retired_at = NULL
-    WHERE discovered_via = 'feed' AND retired_at IS NOT NULL
+    UPDATE company_boards SET retired_at = NULL, retired_by = NULL
+    WHERE discovered_via = 'feed' AND retired_at IS NOT NULL AND retired_by IS DISTINCT FROM 'operator'
       AND ats IN (SELECT jsonb_array_elements_text(${JSON.stringify(feeds.map((f) => f.ats))}::jsonb))`);
   const r = await tx.execute(sql`
     INSERT INTO company_boards (ats, slug, health, discovered_via, confirmed_via)
