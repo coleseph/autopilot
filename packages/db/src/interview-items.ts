@@ -8,6 +8,7 @@ import type { TraceOrigin } from '@autopilot/contracts';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { enqueuePrepPack } from './prep-packs.js';
 import { interviewItems } from './schema/coach.js';
+import { userSettings } from './schema/identity.js';
 import type { Tx } from './tx.js';
 
 export type InterviewStatus = 'to_schedule' | 'scheduled' | 'done' | 'dismissed';
@@ -172,4 +173,14 @@ export async function dismissInterviewItem(tx: Tx, userId: string, id: string): 
     )
     .returning({ id: interviewItems.id });
   return rows.length > 0;
+}
+
+/** The person's saved IANA time zone (user_settings), or null when none is set (T-847). */
+export async function userTimeZone(tx: Tx, userId: string): Promise<string | null> {
+  const rows = await tx
+    .select({ timezone: userSettings.timezone })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId))
+    .limit(1);
+  return rows[0]?.timezone ?? null;
 }

@@ -93,6 +93,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview queue (real Postgre
     await tdb.drop();
   });
 
+  it("names the person's saved time zone on each item (T-847)", async () => {
+    const zone = (): Promise<unknown> =>
+      call(A, 'GET', '/v1/interviews').then(
+        (r) => r.json<{ items: { timeZone: string | null }[] }>().items[0]?.timeZone,
+      );
+    expect(await zone()).toBeNull();
+    await tdb.pool.query(
+      "INSERT INTO user_settings (user_id, timezone) VALUES ($1, 'America/Los_Angeles')",
+      [A],
+    );
+    expect(await zone()).toBe('America/Los_Angeles');
+    await tdb.pool.query('DELETE FROM user_settings WHERE user_id = $1', [A]);
+  });
+
   it('lists only the caller own items, with the link and reply-by', async () => {
     const res = await call(A, 'GET', '/v1/interviews');
     expect(res.statusCode, res.body).toBe(200);

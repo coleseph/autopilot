@@ -64,6 +64,11 @@ describe('interviewFacts', () => {
       replyBy: new Date('2026-12-18T23:59:59Z'),
     });
   });
+  it("ends the reply-by day in the person's zone, not at midnight UTC (T-847 AC 2)", () => {
+    expect(interviewFacts(text, true, at, 'America/Los_Angeles').replyBy).toEqual(
+      new Date('2026-12-19T07:59:59Z'),
+    );
+  });
   it('drops the link for an unauthenticated sender but keeps the date', () => {
     const f = interviewFacts(text, false, at);
     expect(f.schedulingUrl).toBeNull();

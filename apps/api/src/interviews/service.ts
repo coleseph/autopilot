@@ -6,6 +6,7 @@ import { AppError, type InterviewItem } from '@autopilot/contracts';
 import {
   dismissInterviewItem,
   interviewItemOwned,
+  userTimeZone,
   listInterviewItems,
   markInterviewScheduled,
   markInterviewThankYouSent,
@@ -38,6 +39,7 @@ export function createInterviewsService(opts: { now?: () => Date } = {}): Interv
     owns: (tx, userId, itemId) => interviewItemOwned(db(tx), userId, itemId),
 
     async list(tx, userId, page): Promise<InterviewItem[]> {
+      const timeZone = await userTimeZone(db(tx), userId);
       const rows = await listInterviewItems(db(tx), userId, {
         limit: page.limit + 1,
         offset: page.offset,
@@ -53,6 +55,7 @@ export function createInterviewsService(opts: { now?: () => Date } = {}): Interv
         thankYouSentAt: r.thankYouSentAt?.toISOString() ?? null,
         status: r.status,
         createdAt: r.createdAt.toISOString(),
+        timeZone,
       }));
     },
 

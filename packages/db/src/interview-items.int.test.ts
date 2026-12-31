@@ -10,6 +10,7 @@ import {
   listInterviewItems,
   markInterviewScheduled,
   markInterviewThankYouSent,
+  userTimeZone,
 } from './interview-items.js';
 import { withUserTx } from './tx.js';
 import {
@@ -112,5 +113,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
     await expect(
       tdb.pool.query("UPDATE interview_items SET status = 'bogus' WHERE id = $1", [id]),
     ).rejects.toThrow(/status_ck/);
+  });
+
+  it("reads only the caller's saved time zone (T-847)", async () => {
+    expect(await withUserTx(db, a, (tx) => userTimeZone(tx, a))).toBeNull();
+    await tdb.pool.query(
+      "INSERT INTO user_settings (user_id, timezone) VALUES ($1, 'America/Los_Angeles')",
+      [a],
+    );
+    expect(await withUserTx(db, a, (tx) => userTimeZone(tx, a))).toBe('America/Los_Angeles');
+    // Another user's tx cannot read it, even naming the id.
+    expect(await withUserTx(db, b, (tx) => userTimeZone(tx, a))).toBeNull();
   });
 });

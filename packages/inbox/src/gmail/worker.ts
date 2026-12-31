@@ -17,6 +17,7 @@ import {
   hasEmailEvent,
   insertEmailEvent,
   insertInterviewItem,
+  userTimeZone,
   insertUndoEntry,
   listOutcomeCandidates,
   markUndone,
@@ -133,6 +134,8 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
   async function triage(c: GmailConnectionRow, token: string, ids: readonly string[]) {
     const labels = await labelIds(token);
     const model = deps.model?.(c.userId) ?? null;
+    // T-847: a reply-by day ends at its last second in the person's zone.
+    const zone = await asUser(c.userId, 'gmail zone', (tx) => userTimeZone(tx, c.userId));
     let processed = 0;
     for (const id of ids) {
       if (await asUser(c.userId, 'gmail dedupe', (tx) => hasEmailEvent(tx, c.userId, id))) continue;
@@ -144,7 +147,7 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
       // Link and reply-by date are read here, while the text is in memory; only they are stored.
       const interview =
         cls.category === 'interview_scheduling'
-          ? interviewFacts(email.text, cls.authenticated, now())
+          ? interviewFacts(email.text, cls.authenticated, now(), zone)
           : null;
       // T-728 email outcomes: the display name and subject are read in memory only, never stored.
       const outcomeHeaders = { fromName: displayNameOf(email.from), subject: email.subject };

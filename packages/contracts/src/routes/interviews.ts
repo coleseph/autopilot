@@ -27,6 +27,8 @@ export const InterviewItem = z.object({
   thankYouSentAt: z.iso.datetime().nullable(),
   status: z.enum(['to_schedule', 'scheduled', 'done', 'dismissed']),
   createdAt: z.iso.datetime(),
+  /** The person's IANA zone (T-847): a reply-by day ends at its last second there. Null means UTC. */
+  timeZone: z.string().max(64).nullable(),
 });
 export type InterviewItem = z.infer<typeof InterviewItem>;
 
