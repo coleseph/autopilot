@@ -16,6 +16,7 @@ import {
   TEST_TERMS_FLAGS,
   type TestDatabase,
   loginDataAccess,
+  clearPostingFlagForTest,
 } from '@autopilot/db/testing';
 import { currentOrigin } from '@autopilot/observability';
 import { originIt } from '@autopilot/observability/testing';
@@ -224,15 +225,7 @@ describe.skipIf(DATABASE_URL === undefined)('start_roles (T-865 part 1)', () => 
     const role = await roleOf(jobId);
     await tx((t) => applyAutoFlag(t, jobId, 'h1', ['payment_request']));
     expect((await start(role))?.hidden).toBe(true);
-    const c = await tdb.pool.connect();
-    try {
-      await c.query('BEGIN');
-      await c.query("SELECT set_config('app.system_scope', 'posting_review', true)");
-      await c.query('SELECT app_posting_auto_clear($1)', [jobId]);
-      await c.query('COMMIT');
-    } finally {
-      c.release();
-    }
+    await clearPostingFlagForTest(tdb.pool, jobId);
     expect((await start(role))?.hidden).toBe(false);
   });
 
