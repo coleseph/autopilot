@@ -35,6 +35,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+          --shm-size=3g
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -92,6 +93,7 @@ jobs:
         env:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           T821_SIM_DAYS: '3'
+      # Its parallel index build needs 2 GB of /dev/shm: the service's --shm-size above.
       - name: Vector recall with filters, 100,000 jobs (T-831, recall at 200 of 0.95 or more)
         id: recall
         if: ${{ !cancelled() }}
