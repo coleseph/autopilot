@@ -1,5 +1,5 @@
 {
-  "id": "7a3eaf90-8e3b-4a76-9eff-06c0cdb87972",
+  "id": "e38c5132-fedb-4172-922a-8ad070823a54",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4537,6 +4537,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "listed_at": {
+          "name": "listed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "discovered_via": {
           "name": "discovered_via",
           "type": "text",
@@ -6159,21 +6165,6 @@
           "method": "btree",
           "with": {}
         },
-        "jobs_enrich_batch_id_idx": {
-          "name": "jobs_enrich_batch_id_idx",
-          "columns": [
-            {
-              "expression": "enrich_batch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "jobs_source_external_key": {
           "name": "jobs_source_external_key",
           "columns": [
@@ -6323,21 +6314,6 @@
           "method": "btree",
           "with": {}
         },
-        "jobs_dedupe_idx": {
-          "name": "jobs_dedupe_idx",
-          "columns": [
-            {
-              "expression": "dedupe_fingerprint",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "jobs_fingerprint_block_idx": {
           "name": "jobs_fingerprint_block_idx",
           "columns": [
@@ -6396,34 +6372,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "jobs_title_recall_idx": {
-          "name": "jobs_title_recall_idx",
-          "columns": [
-            {
-              "expression": "title_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_seen_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "closed_at is null and enrich_status = 'done'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -20889,6 +20837,99 @@
         "employer_answers_shape_ck": {
           "name": "employer_answers_shape_ck",
           "value": "(\"employer_answers\".\"kind\" = 'employer' and \"employer_answers\".\"answer\" is not null and \"employer_answers\".\"employer_name\" is not null and \"employer_answers\".\"name_key\" is not null)\n        or (\"employer_answers\".\"kind\" = 'none' and \"employer_answers\".\"answer\" is null and \"employer_answers\".\"employer_name\" is null and \"employer_answers\".\"name_key\" is null and \"employer_answers\".\"company_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.guest_starts": {
+      "name": "guest_starts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "enc_state": {
+          "name": "enc_state",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notice_version": {
+          "name": "notice_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resume_notice_version": {
+          "name": "resume_notice_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "guest_starts_idle_idx": {
+          "name": "guest_starts_idle_idx",
+          "columns": [
+            {
+              "expression": "last_seen_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "guest_starts_state_ck": {
+          "name": "guest_starts_state_ck",
+          "value": "octet_length(\"guest_starts\".\"enc_state\") between 34 and 16384"
+        },
+        "guest_starts_notice_ck": {
+          "name": "guest_starts_notice_ck",
+          "value": "\"guest_starts\".\"notice_version\" >= 1 and (\"guest_starts\".\"resume_notice_version\" is null or \"guest_starts\".\"resume_notice_version\" >= 1)"
+        },
+        "guest_starts_file_ck": {
+          "name": "guest_starts_file_ck",
+          "value": "\"guest_starts\".\"file_id\" is null or \"guest_starts\".\"resume_notice_version\" is not null"
         }
       },
       "isRLSEnabled": false

@@ -77,13 +77,39 @@ async function eraseIn(
         }),
       );
       // Quiet mode reports failures only; any failure fails the step and the workflow retries it.
-      if ((res.Errors ?? []).length > 0) throw new Error('S3 refused part of an account erase');
+      if ((res.Errors ?? []).length > 0) throw new Error('S3 refused part of an erase');
     }
     deleted += versions.length;
     keyMarker = page.IsTruncated === true ? page.NextKeyMarker : undefined;
     versionMarker = page.IsTruncated === true ? page.NextVersionIdMarker : undefined;
   } while (keyMarker !== undefined);
   return deleted;
+}
+
+/** One visitor's files, or every visitor's (the restore step only). */
+export interface GuestFiles {
+  /** Deletes every version of everything this visitor uploaded. */
+  readonly erase: (guestId: string) => Promise<number>;
+  readonly eraseAll: () => Promise<number>;
+}
+
+const GUEST_PREFIX = 'guests/';
+const GUEST_ID = new RegExp(`^${UUID}$`, 'u');
+
+/** T-863 D4: visitors' files live under `guests/<guest id>/` in the same buckets as users' files. */
+export function createS3GuestFiles({ client, buckets }: S3ObjectEraserOptions): GuestFiles {
+  const eraseEverywhere = async (prefix: string) => {
+    let total = 0;
+    for (const bucket of buckets) total += await eraseIn(client, bucket, prefix);
+    return total;
+  };
+  return {
+    erase: async (guestId) => {
+      if (!GUEST_ID.test(guestId)) throw new UnsafePrefixError();
+      return eraseEverywhere(`${GUEST_PREFIX}${guestId}/`);
+    },
+    eraseAll: () => eraseEverywhere(GUEST_PREFIX),
+  };
 }
 
 export function createS3ObjectEraser({ client, buckets }: S3ObjectEraserOptions): ObjectEraser {

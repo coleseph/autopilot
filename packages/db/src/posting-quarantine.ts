@@ -63,6 +63,11 @@ export async function recordQuarantine(tx: Tx, w: QuarantineWrite): Promise<numb
            AS a(external_id, reason, field_path)
     ON CONFLICT (board_id, source_id, external_id) DO UPDATE SET
       reason = EXCLUDED.reason, field_path = EXCLUDED.field_path, last_seen_at = now()`);
-  await markListedPresent(tx, { sourceId: w.sourceId, externalIds: ids });
+  await markListedPresent(tx, {
+    sourceId: w.sourceId,
+    boardId: w.boardId,
+    externalIds: ids,
+    touch: !w.complete,
+  });
   return aside.length;
 }

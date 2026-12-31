@@ -16,6 +16,7 @@ import {
   type AuthorityTier,
   type RoleEvent,
 } from './role-state.js';
+import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
 
 export interface RefreshInput {
@@ -33,6 +34,8 @@ interface CopyRow extends Record<string, unknown> {
   lane: string | null;
   board_company_id: string | null;
   company_id: string | null;
+  confirmed_via: string | null;
+  has_board: boolean;
 }
 
 /**
@@ -145,8 +148,9 @@ async function tieredCopies(
   roleIds: readonly string[],
 ): Promise<Map<string, { row: CopyRow; tier: AuthorityTier }[]>> {
   const rows = await tx.execute<CopyRow>(sql`
-    SELECT j.id, j.role_id, j.source_tier, j.closed_at, j.last_seen_at, app_crawl_lane(b.ats) AS lane,
-           b.company_id AS board_company_id, j.company_id
+    SELECT j.id, j.role_id, j.source_tier, j.closed_at, ${lastSeenJ} AS last_seen_at, app_crawl_lane(b.ats) AS lane,
+           b.company_id AS board_company_id, j.company_id,
+           b.confirmed_via, (b.id IS NOT NULL) AS has_board
       FROM jobs j LEFT JOIN company_boards b ON b.id = j.board_id
      WHERE j.role_id = ANY(${idArray(roleIds)}) ORDER BY j.id`);
   const out = new Map<string, { row: CopyRow; tier: AuthorityTier }[]>();
@@ -158,6 +162,7 @@ async function tieredCopies(
       lane: row.lane,
       boardCompanyId: row.board_company_id,
       companyId: row.company_id,
+      boardConfirmed: !row.has_board || row.confirmed_via !== null,
     });
     if (tier !== row.source_tier) {
       ids.push(row.id);

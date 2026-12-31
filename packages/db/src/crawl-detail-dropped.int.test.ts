@@ -74,7 +74,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 details dropped unread (real 
     await tdb.pool.query('DELETE FROM jobs');
     await tdb.pool.query('DELETE FROM company_boards');
     const b = await tdb.pool.query<{ id: string }>(
-      "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'acme') RETURNING id",
+      "INSERT INTO company_boards (ats, slug, confirmed_via) VALUES ('greenhouse', 'acme', 'import') RETURNING id",
     );
     boardId = b.rows[0]?.id ?? '';
     sourceId = (
@@ -132,7 +132,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 details dropped unread (real 
               first_missing_at = now() - interval '7 hours'
         WHERE external_id IN ('job-1', 'job-2')`,
     );
-    const r = await sys((tx) => reconcileBoardListing(tx, boardId));
+    const r = await sys((tx) =>
+      reconcileBoardListing(tx, boardId, [
+        { sourceId, externalIds: all.slice(2).map((n) => `job-${String(n)}`) },
+      ]),
+    );
     expect(r.closedJobIds).toHaveLength(2);
     expect(await queued()).toBe(0);
     // Job 1 waited for its detail: the next listing must queue it again. Job 2 had none waiting.

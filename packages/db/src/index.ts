@@ -131,6 +131,7 @@ export {
   type Tx,
   withEmployerTx,
   withVerifierTx,
+  withGuestTx,
   NotOrgMemberError,
   type EmployerScope,
   employerSignIn,
@@ -270,6 +271,7 @@ export * from './job-search.js';
 export * from './job-search-query.js';
 export * from './job-search-view.js';
 export * from './job-closure.js';
+export { clearBoardListed } from './last-seen.js';
 export * from './pay.js';
 export {
   DETAIL_GIVE_UP_AFTER,
@@ -284,14 +286,7 @@ export {
   type DetailState,
   type PostingFormState,
 } from './crawl-detail.js';
-export {
-  claimDetailBatch,
-  renewDetailLease,
-  type DetailBatch,
-  type DetailClaim,
-  type DetailItem,
-  type DetailLease,
-} from './crawl-detail-claim.js';
+export * from './crawl-detail-claim.js';
 export {
   commitDetailBatch,
   type DetailColumns,
@@ -299,13 +294,7 @@ export {
   type DetailResult,
 } from './crawl-detail-commit.js';
 export { refuseDetailBatch, type DetailRefusal } from './crawl-detail-pause.js';
-export {
-  DETAIL_PROMOTE_WINDOW,
-  detailBacklog,
-  promoteWantedDetails,
-  type DetailBacklog,
-  type DetailPromotion,
-} from './crawl-detail-gauges.js';
+export * from './crawl-detail-gauges.js';
 export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';
@@ -356,6 +345,7 @@ export * from './question-answers.js';
 export * from './send-facts.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
+export * from './guest-starts.js';
 export * from './system-checks.js';
 export * from './practice.js';
 export * from './cogs.js';
@@ -368,28 +358,8 @@ export * from './send-routes.js';
 export * from './route-health.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
-export {
-  claimDueJobs,
-  ensureJobRuns,
-  extendJobLease,
-  finishJobRun,
-  readJobRuns,
-  staleJobRuns,
-  type JobLease,
-  type JobRunState,
-  type StaleJob,
-  type StaleJobSpec,
-} from './job-runs.js';
-export {
-  acquireWorkerSlot,
-  claimOrphanSlot,
-  finishOrphanSweep,
-  releaseWorkerSlot,
-  renewWorkerSlot,
-  SLOT_HOLDER_MARGIN_SECONDS,
-  SLOT_TAKEOVER_GRACE_SECONDS,
-  type SlotLease,
-} from './worker-slots.js';
+export * from './job-runs.js';
+export * from './worker-slots.js';
 export {
   DEFAULT_RDS_CA_FILE,
   iamConnectionString,

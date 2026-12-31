@@ -28,7 +28,7 @@ LANES = {
   ("T-950", "land #822 (part 4; conflicts with main). Part 5 waits for the first deploy"),
   ("T-822", ""), ("T-823", ""), ("T-821", ""), ("T-832", ""),
   ("T-956", "the rest of part 3b (the confirm-mapping action and the `answers_needed` item), then parts 4 and 5 (project memory ask-once-build.md)"),
-  ("T-826", ""), ("T-831", ""),
+  ("T-826", ""), ("T-831", ""), ("T-886", "right after T-831 (#914) is on main"),
   ("T-957", "all three parts of the design"), ("T-959", "part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md)"), ("T-827", ""), ("T-978", ""), ("T-859", "")]),
  "O7": ("O", "Merge path, job processing, designs, landing page (Opus part), phone gates", [
   ("T-890", ""), ("T-861", ""), ("T-824", ""), ("T-835", ""), ("T-844", ""), ("T-969", "parts 2 to 4 of the design"),
@@ -38,7 +38,7 @@ LANES = {
   ("T-833", "all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27"),
   ("T-893", "all of it; the domutils advisories fail every pull request from about 2027-01-21"),
   ("T-989", "first: a new person cannot finish the first steps without it"), ("T-990", "build only; cole or an operator starts the live run"),
-  ("T-951", "land #819 (conflicts with main; needs a fresh review)"), ("T-894", "before anyone but cole can sign up"), ("T-830", ""), ("T-829", ""), ("T-825", ""),
+  ("T-951", "land #819 (conflicts with main; needs a fresh review)"), ("T-894", "before anyone but cole can sign up"), ("T-830", "its last part, work type in matching, after T-869 is on main"), ("T-829", ""), ("T-825", ""),
   ("T-828", "build, after its design"), ("T-834", ""), ("T-971", "all four parts of the design"), ("T-862", ""), ("T-953", "part 2d: the 14-day open-task alarm and the host check on the watcher's writers"), ("T-860", ""),
   ("T-854", ""), ("T-972", ""), ("T-973", "")]),
  "S10": ("S", "Job search and job board, then the phone app", [

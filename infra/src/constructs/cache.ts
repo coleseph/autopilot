@@ -21,6 +21,10 @@ export const KV_COMMANDS = [
   'expire',
   'pexpire',
   'pttl',
+  // T-863: sets with a size limit (which different jobs a visitor was shown).
+  'sadd',
+  'scard',
+  'sismember',
   'ping',
   // ioredis's ready check (enableReadyCheck, on by default) sends INFO before the first command.
   'info',

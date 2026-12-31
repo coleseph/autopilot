@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-149 tables, 1606 columns: 5 S3, 89 S2, 866 S1, 646 S0.
+150 tables, 1615 columns: 5 S3, 90 S2, 868 S1, 652 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -164,6 +164,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
 | [`employer_answers`](#employer_answers) | Apply engine | user | yes | S2 | T-998 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`guest_starts`](#guest_starts) | Start chat | system | yes | S2 | T-863 | 24 hours after the last action |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
 | [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
 | [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -743,6 +744,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `retired_at` | S0 |  |  |
 | `discovered_via` | S0 |  |  |
 | `listing_held_at` | S0 |  | set when a listing would have closed over half the board's jobs |
+| `listed_at` | S0 |  | the last complete listing; the last-seen time of every open job on it (T-826) |
 | `refresh_interval_s` | S0 |  | adaptive cadence, 1 h to 24 h (T-714) |
 | `due_at` | S0 |  |  |
 | `listing_hash` | S0 |  | hash of the last listing (T-714) |
@@ -2908,6 +2910,25 @@ T-998: no row means not asked yet, and an unanswered question is never read as n
 | `company_id` | S1 |  | the company once known; null for an employer with no company record yet |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+### Start chat
+
+#### guest_starts
+
+Owner **system** · RLS **yes** · item T-863 · retention: 24 hours after the last action
+
+No user_id: a visitor has no account. Read only by autopilot_guest, one row at a time. Also deleted at once on request, at sign-up, and after a database restore. No free text the visitor typed is stored.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | the guest id; never sent to the browser |
+| `enc_state` | S2 | E | StartState (titles, place, level, pay, eligibility), sealed with a key that only the shared key store holds |
+| `notice_version` | S0 |  | the notice the visitor saw before the first message (D-31) |
+| `resume_notice_version` | S0 |  | the notice at the resume button |
+| `file_id` | S1 | P | guests/<guest id>/<file id>, sealed with the same key |
+| `last_seen_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
 
 ### Identity
 

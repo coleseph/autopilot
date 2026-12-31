@@ -85,3 +85,14 @@ describe('T-961 D3 primary copy and openness', () => {
     expect(chooseRoleState([])).toEqual({ primaryId: null, open: false });
   });
 });
+
+describe('T-894 AC 2 authority tier of an unconfirmed board', () => {
+  const own = { lane: 'ats_feed', boardCompanyId: 'c1', companyId: 'c1', existing: null };
+  it("never counts as the company's own site, but an employer tier is kept", () => {
+    expect(authorityTier({ ...own, boardConfirmed: true })).toBe('company_site');
+    expect(authorityTier({ ...own, boardConfirmed: false })).toBe('job_board');
+    expect(authorityTier({ ...own, boardConfirmed: false, existing: 'employer_posted' })).toBe(
+      'employer_posted',
+    );
+  });
+});

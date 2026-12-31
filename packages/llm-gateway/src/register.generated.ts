@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'bed53104fc83de961702245e63182504a13a9ddd7cc83653c8a96a29cf8ddebc';
+export const REGISTER_HASH = 'a1656d5d526bcec4b2ec33646b256f407a179b34fd292aef82a15aa33bb4efec';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -241,6 +241,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.lease_seq': { cls: 'S0', flags: '' },
   'company_boards.lease_until': { cls: 'S0', flags: '' },
   'company_boards.leased_by': { cls: 'S0', flags: '' },
+  'company_boards.listed_at': { cls: 'S0', flags: '' },
   'company_boards.listing_hash': { cls: 'S0', flags: '' },
   'company_boards.listing_held_at': { cls: 'S0', flags: '' },
   'company_boards.pause_count': { cls: 'S0', flags: '' },
@@ -654,6 +655,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'gmail_connections.updated_at': { cls: 'S1', flags: '' },
   'gmail_connections.user_id': { cls: 'S1', flags: '' },
   'gmail_connections.watch_expires_at': { cls: 'S1', flags: '' },
+  'guest_starts.created_at': { cls: 'S0', flags: '' },
+  'guest_starts.enc_state': { cls: 'S2', flags: 'E' },
+  'guest_starts.file_id': { cls: 'S1', flags: 'P' },
+  'guest_starts.id': { cls: 'S1', flags: '' },
+  'guest_starts.last_seen_at': { cls: 'S0', flags: '' },
+  'guest_starts.notice_version': { cls: 'S0', flags: '' },
+  'guest_starts.resume_notice_version': { cls: 'S0', flags: '' },
+  'guest_starts.updated_at': { cls: 'S0', flags: '' },
   'intent_lexicon.created_at': { cls: 'S0', flags: '' },
   'intent_lexicon.id': { cls: 'S0', flags: '' },
   'intent_lexicon.intent_id': { cls: 'S0', flags: '' },

@@ -68,7 +68,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-961 pay in search', () => {
       ]);
       company = await one(`INSERT INTO companies (name) VALUES ('Acme Pay') RETURNING id`);
       board = await one(
-        `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','pyx',$1) RETURNING id`,
+        `INSERT INTO company_boards (ats, slug, company_id, confirmed_via) VALUES ('greenhouse','pyx',$1,'import') RETURNING id`,
         [company],
       );
       await job('Pyx From 250k', 250_000, null);
