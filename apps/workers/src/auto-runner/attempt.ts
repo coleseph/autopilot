@@ -392,6 +392,15 @@ async function decide(
     return f.reasons.every((r) => r === 'not_ready') ? 'skipped' : 'demoted';
   }
   if (n + 1 < MAX_ATTEMPTS) return 'retry';
+  // T-956 part 6 (W2 on #899): the click gate may have deferred the send before this last runner
+  // died. A waiting application keeps its lane and goes out on its day; it is not demoted.
+  const waiting = await ctl.step(`waiting_${k}`, async () => {
+    const app = await deps.data.withUserTx(input.userId, (tx) =>
+      loadAutoApplication(tx, input.userId, input.applicationId),
+    );
+    return app?.waiting === true;
+  });
+  if (waiting) return 'skipped';
   await move(deps, ctl, input, `demote_exhausted_${k}`, 'demote_lane', 'retries_exhausted');
   return 'demoted';
 }
