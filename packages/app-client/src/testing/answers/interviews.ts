@@ -43,6 +43,7 @@ export const fakeAnswers: readonly [RegExp, unknown][] = [
           thankYouSentAt: null,
           status: 'to_schedule',
           createdAt: '2026-12-19T00:00:00.000Z',
+          timeZone: null,
         },
       ],
       nextCursor: null,

@@ -114,11 +114,6 @@
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
   },
-  "T-991 AC 5": {
-    "kind": "later-part",
-    "reason": "T-991 builds in three parts; the last part (the operator page, for the one staff account named in the deploy configuration) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-894 AC 3": {
     "kind": "later-part",
     "reason": "T-894 lands in parts. Part 2 filters the match, the queue, the vectors and the model upgrade (tests name this criterion already); the part after it filters the search rows, the public pages and the landing page counts, and removes this entry",
@@ -149,11 +144,6 @@
     "reason": "T-975 lands in parts (part 1 is the data and the card); part 2 (the search function applies the block list and domains) proves this criterion by naming it in a test title and replaces this entry",
     "until": "2027-01-06"
   },
-  "T-991 AC 7": {
-    "kind": "later-part",
-    "reason": "T-991 builds in three parts; the last part (the operator page) lists every caller of the code creator, names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-969 AC 6": {
     "kind": "later-part",
     "reason": "the route that receives an application is built in T-969 part 2, which names this criterion in an API test title and removes this entry (moved here from T-966 AC 1)",
@@ -168,6 +158,11 @@
     "kind": "manual",
     "reason": "Proven once by hand, as the criterion says: the rehearsal was run on a checkout of the audit commit fa69299 and came out red (Greenhouse and SmartRecruiters stored nothing, the run did not end). The output is in the build's pull request and the shim that made it run is described in docs/design/T-832.md D8"
   },
+  "T-847 AC 4": {
+    "kind": "later-part",
+    "reason": "T-847 is built in parts (parts 1 to 3 are the time zone, the hand link and the invitation); part 4 (the one list and the page of one interview) names this criterion in a test title and removes this entry",
+      "until": "2027-01-06"
+    },
   "T-866 AC 2": {
     "kind": "later-part",
     "reason": "The model half (the injection set, a name that is not in the catalogue, a removal with no negation) is the route readStartMessage of part 2; the rules half is the property test in packages/core/src/start/read.test.ts (T-866 part 2)",

@@ -94,6 +94,8 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft waits for the for
     const deps: DraftDeps = {
       data,
       gateway: {} as never,
+      matcher: { match: () => Promise.resolve({ kind: 'unknown' }) },
+      routeOpen: () => Promise.resolve(false),
       // The draft itself is not under test: it stops at once, which shows that it started.
       tailor: (_d, r) => {
         tailorCalls.push(r.jobId);

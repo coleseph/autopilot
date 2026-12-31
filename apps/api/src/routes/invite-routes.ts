@@ -39,22 +39,25 @@ export async function assertMayTryInvite(
 }
 
 /**
- * No account, device or session is made for this person: the event names no one and the limiter
- * counts only the address bucket. Counted and audited before the provider call, which can fail.
+ * No account, device or session is made for this person, and the limiter counts only the address
+ * bucket. The provider has made its own user by now: the event records that user's id and nothing
+ * else, so an operator can find it. It is not deleted here, because the same provider also holds
+ * people with no consumer account. Counted and audited before the provider call, which can fail.
  */
 export async function refuseUninvited(
   svc: AuthServices,
   ctx: { readonly ip: string; readonly traceId: string; clearCookie(name: string): void },
-  sid: string,
+  who: { readonly sid: string; readonly providerUserId: string },
 ): Promise<void> {
   await svc.audit.record({
     name: 'auth.sign_in.failure',
     userId: null,
     traceId: ctx.traceId,
+    subjectId: who.providerUserId,
     outcome: 'denied',
     detail: 'invite_required',
   });
   await recordFailure(svc, RULES.inviteRefused, clientBucket(ctx.ip), () => Promise.resolve());
   ctx.clearCookie(COOKIE.invite);
-  await svc.provider.revokeSession(sid);
+  await svc.provider.revokeSession(who.sid);
 }

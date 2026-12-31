@@ -128,36 +128,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 part 2: system moves in the d
       expect(r?.state).toBe(s);
       expect(r?.lane).toBe('auto');
       expect(r?.send_after?.toISOString()).toBe((await nextUtcMidnight()).toISOString());
-      // T-956 AC 3 (later day): a waiting Auto send gets one submit that can not be claimed before
-      // its day; a drafted one is routed again by the draft step, so nothing is queued for it.
-      const queued = await tdb.pool.query<{
-        topic: string;
-        status: string;
-        at_day: boolean;
-        lane: string;
-        user_id: string;
-      }>(
+      // T-956 AC 3 (later day): a waiting application gets one row that can not be claimed before
+      // its day: an Auto send its submit, a drafted application the preparation that places it.
+      const later = s === 'auto_ready' ? 'workflow.submit' : 'workflow.prepare_answers';
+      const queued = await tdb.pool.query(
         `SELECT o.topic, o.status, o.available_at = a.send_after AS at_day, o.payload->>'lane' AS lane, o.user_id
            FROM outbox o JOIN applications a ON a.id = (o.payload->>'applicationId')::uuid
           WHERE a.id = $1 AND o.available_at > now()`,
         [id],
       );
-      expect(queued.rows).toEqual(
-        s === 'auto_ready'
-          ? [
-              {
-                topic: 'workflow.submit',
-                status: 'pending',
-                at_day: true,
-                lane: 'auto',
-                user_id: user,
-              },
-            ]
-          : [],
-      );
-      expect(await topics(id)).toEqual(
-        s === 'auto_ready' ? [...before, 'workflow.submit'] : before,
-      );
+      expect(queued.rows).toEqual([
+        {
+          topic: later,
+          status: 'pending',
+          at_day: true,
+          lane: s === 'auto_ready' ? 'auto' : null,
+          user_id: user,
+        },
+      ]);
+      expect(await topics(id)).toEqual([...before, later]);
       const ev = await tdb.pool.query<{ from_state: string; to_state: string; reason: string }>(
         "SELECT from_state, to_state, reason FROM application_events WHERE application_id = $1 AND event = 'defer_send'",
         [id],

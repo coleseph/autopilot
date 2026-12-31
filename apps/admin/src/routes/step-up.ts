@@ -1,17 +1,29 @@
 /**
- * One console action behind a fresh hardware-key touch (T-953 D4, T-968 section 5). The challenge is
- * tied to the action and everything the page showed, so a touch for one thing cannot authorise another.
- * The acting person is always the signed-in staff member. Split out of terms.ts (T-968).
+ * One console action behind a fresh security-key touch. The WebAuthn challenge is tied to the one
+ * action it was asked for and is used up whatever happens next, so a touch for one thing cannot
+ * authorise another. The acting person is always the signed-in staff member.
  */
 import { createHash } from 'node:crypto';
 import type { StaffTx } from '@autopilot/db/support';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AdminEnv, Ctx } from './env.js';
 import { WithResponse, withoutCeremony } from './util.js';
 
+export interface StepUp<B> {
+  /** Also the reason recorded when the key check fails. */
+  readonly name: string;
+  readonly allowed: (env: AdminEnv, ctx: Ctx) => boolean | Promise<boolean>;
+  readonly parse: (body: unknown) => B | null;
+  /** A status to refuse with before any challenge is issued or any action runs. */
+  readonly refuse?: (b: B) => number | null;
+  readonly bind: (b: B) => string;
+  /** An object is added to the answer of the verify call; a number is the status to refuse with. */
+  readonly run: (tx: StaffTx, actor: string, b: B) => Promise<object | number | undefined>;
+}
+
 /** The session keeps at most 80 characters of what a challenge is for, so the binding is hashed down to a tag. */
-const tied = (binding: string): string =>
-  `act:${createHash('sha256').update(binding).digest('hex').slice(0, 48)}`;
+const tied = (name: string, binding: string): string =>
+  `${name}:${createHash('sha256').update(binding).digest('hex').slice(0, 48)}`;
 
 /** The SQLSTATE of a database error, however many layers wrap it. */
 function pgCode(e: unknown): string | undefined {
@@ -32,19 +44,7 @@ const STATUS_OF: Readonly<Record<string, number>> = {
 };
 export const statusOf = (e: unknown): number => STATUS_OF[pgCode(e) ?? ''] ?? 403;
 
-/** One action behind a fresh key touch. `bind` is what the assertion's challenge is tied to. */
-export interface StepUp<B> {
-  readonly name: string;
-  readonly allowed: (env: AdminEnv, ctx: Ctx) => Promise<boolean>;
-  readonly parse: (body: unknown) => B | null;
-  /** A status to refuse with before any challenge is issued or any action runs. */
-  readonly refuse: (b: B) => number | null;
-  readonly bind: (b: B) => string;
-  /** May return a number: the status to answer with when the action was refused. */
-  readonly run: (tx: StaffTx, actor: string, b: B) => Promise<unknown>;
-}
-
-async function stepUpOptions<B>(
+export async function stepUpOptions<B>(
   s: StepUp<B>,
   env: AdminEnv,
   req: FastifyRequest,
@@ -56,16 +56,16 @@ async function stepUpOptions<B>(
   if (!(await s.allowed(env, ctx))) return jsonErr(reply, 403);
   const b = s.parse(req.body);
   if (b === null) return jsonErr(reply, 400);
-  const refusal = s.refuse(b);
+  const refusal = s.refuse?.(b) ?? null;
   if (refusal !== null) return jsonErr(reply, refusal);
   const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
   if (keys.length === 0) return jsonErr(reply, 409);
   const { options, challenge } = await deps.webauthn.authenticationOptions(keys);
-  refresh(reply, { ...ctx.session, challenge, challengeFor: tied(s.bind(b)) });
+  refresh(reply, { ...ctx.session, challenge, challengeFor: tied(s.name, s.bind(b)) });
   return { options };
 }
 
-async function stepUpVerify<B>(
+export async function stepUpVerify<B>(
   s: StepUp<B>,
   env: AdminEnv,
   req: FastifyRequest,
@@ -81,9 +81,9 @@ async function stepUpVerify<B>(
   const b = s.parse(req.body);
   const response = WithResponse.safeParse(req.body);
   if (b === null || !response.success || challenge === undefined) return jsonErr(reply, 400);
-  const refusal = s.refuse(b);
+  const refusal = s.refuse?.(b) ?? null;
   if (refusal !== null) return jsonErr(reply, refusal);
-  if (challengeFor !== tied(s.bind(b))) return jsonErr(reply, 400);
+  if (challengeFor !== tied(s.name, s.bind(b))) return jsonErr(reply, 400);
   const keys = await staffTx((tx) => tx.keys(ctx.staff.staffId));
   const result = await deps.webauthn.verifyAuthentication(response.data.response, challenge, keys);
   if (!result.ok) {
@@ -94,26 +94,11 @@ async function stepUpVerify<B>(
   }
   const advanced = await staffTx((tx) => tx.advanceCounter(result.credentialId, result.newCounter));
   if (!advanced) return jsonErr(reply, 403);
-  let refused: unknown;
   try {
     // The actor is the session's staff id. Nothing from the body can name another.
-    refused = await staffTx((tx) => s.run(tx, ctx.staff.staffId, b));
+    const out = await staffTx((tx) => s.run(tx, ctx.staff.staffId, b));
+    return typeof out === 'number' ? jsonErr(reply, out) : { ok: true, ...out };
   } catch (e) {
     return jsonErr(reply, statusOf(e));
   }
-  return typeof refused === 'number' ? jsonErr(reply, refused) : { ok: true };
-}
-
-export const adminOnly = (_env: AdminEnv, ctx: Ctx): Promise<boolean> =>
-  Promise.resolve(ctx.staff.role === 'admin');
-
-export function registerStepUp<B>(
-  app: FastifyInstance,
-  env: AdminEnv,
-  prefix: string,
-  s: StepUp<B>,
-): void {
-  const limited = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
-  app.post(`${prefix}/options`, (req, reply) => stepUpOptions(s, env, req, reply));
-  app.post(`${prefix}/verify`, limited, (req, reply) => stepUpVerify(s, env, req, reply));
 }

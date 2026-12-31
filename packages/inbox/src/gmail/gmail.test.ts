@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createGmailApi, createGoogleOAuth, GoogleHttpError, type Fetch } from './google-http.js';
 import { applyChange, CATEGORY_LABELS, planLabelChange, undoChange } from './labels.js';
-import { decodePart, htmlToText, MAX_ENCODED, MAX_PARTS, toEmailMessage } from './mime.js';
+import {
+  calendarText,
+  decodePart,
+  htmlToText,
+  MAX_ENCODED,
+  MAX_PARTS,
+  toEmailMessage,
+} from './mime.js';
 import { PushRejected, verifyPush } from './push.js';
 import {
   GrantRevokedError,
@@ -225,5 +232,37 @@ describe('consent disclosure (T-513)', () => {
     expect(d.points.join(' ')).toMatch(/Anthropic/);
     expect(d.points.join(' ')).toMatch(/never deletes/);
     expect(USER_DATA_POLICY_URL).toMatch(/^https:\/\/developers\.google\.com\//);
+  });
+});
+
+describe('calendarText (T-847)', () => {
+  const b64 = (t: string) => Buffer.from(t).toString('base64url');
+  it('finds the inline calendar part at any depth, and nothing when there is none', () => {
+    const msg = (payload: object) => ({ id: 'a', threadId: 'a', labelIds: [], payload }) as never;
+    expect(
+      calendarText(
+        msg({
+          mimeType: 'multipart/mixed',
+          parts: [
+            { mimeType: 'text/plain', body: { data: b64('hi') } },
+            {
+              mimeType: 'multipart/alternative',
+              parts: [{ mimeType: 'text/calendar; method=REQUEST', body: { data: b64('x') } }],
+            },
+          ],
+        }),
+      ),
+    ).toBeNull(); // a parameter in the type is not matched, on purpose: Gmail gives the bare type
+    expect(
+      calendarText(
+        msg({
+          mimeType: 'multipart/mixed',
+          parts: [{ mimeType: 'text/calendar', body: { data: b64('BEGIN:VCALENDAR') } }],
+        }),
+      ),
+    ).toBe('BEGIN:VCALENDAR');
+    expect(calendarText(msg({ mimeType: 'text/plain', body: { data: b64('hi') } }))).toBeNull();
+    // An attachment id with no inline data is not fetched.
+    expect(calendarText(msg({ mimeType: 'text/calendar', body: { size: 10 } }))).toBeNull();
   });
 });

@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 74 | 14 | 13 | 47 | 11 / 42 / 21 / 0 | 6 / 44 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 75 | 15 | 13 | 47 | 11 / 43 / 21 / 0 | 7 / 44 |
 | W12 — Landing page chat: matches before an account | 14 | 3 | 6 | 5 | 1 / 8 / 5 / 0 | 5 / 6 |
-| **Total** | **245** | **55** | **63** | **127** | 30 / 142 / 70 / 3 | 59 / 119 |
+| **Total** | **246** | **56** | **63** | **127** | 30 / 143 / 70 / 3 | 60 / 119 |
 
 ## Wave gates
 
@@ -2914,6 +2914,19 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Two-branch merge test | Regeneration check
 - **Files likely affected:** `tools/merge/*`, `docs/security/register/*`, `packages/*/src/*.generated.ts`
 - **Why this model:** Changes the merge path that every lane depends on.
+- **Unblocks:** T-887
+
+### T-887 — Tests run once for each change, not once for each push
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Depends on:** T-861
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `tools/merge`
+- **Delivers:** On 2026-12-31 all 40 machines were busy and 132 jobs waited, the landing job among them. Measured over 1,000 runs in 10 hours (349 machine hours): a design document ran every test, a branch that only took main ran every test again although the merge train runs them all on the files that land, the slow tests ran again for the same reason, and the phone's emulator and iOS builds, which hold nothing, ran on every push. Leave those runs out. `ci` decides with a tested rule what its change cannot affect; on any doubt it runs everything. A branch that only took main lands on the merge train and nowhere else, and the queue holds it to that without reading what `ci` left out. Nothing lands that was not tested in full on the exact files, design documents aside.
+- **Acceptance criteria:** (1) A pull request that changes only docs/design runs the document, lint, type and secret checks and no other test, and so does main after it lands on files that passed; one other file brings every job back (tests) (2) A branch that only took main since the same change passed runs the same short set, its slow tests are not started again, and it lands only on the merge train (queue tests) (3) The phone's emulator and iOS builds start once for a change, with the slow tests, and not on every push (test) (4) `ci-ok` passes a short run only when the kept jobs passed and all others were left out on purpose, and every doubt about the change or GitHub's answer brings the whole run (tests)
+- **Tests:** Tests of the deciding scripts against real git repositories | Queue tests with a stand-in for GitHub | ci-ok's own script against made-up results
+- **Files likely affected:** `.github/workflows/ci.yml`, `.github/workflows/mobile.yml`, `.github/workflows/mobile-ios.yml`, `tools/ci/light.sh`, `tools/merge/*`, `docs/runbooks/merge-queue.md`
+- **Why this model:** Changes the gate that every change passes; a mistake here lets untested code land.
 
 ### T-862 — The plan tells the truth about half-built items
 

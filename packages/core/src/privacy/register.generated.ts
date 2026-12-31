@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '0f4284599ac6a96899755e89724fb647c15af151d0230ee0f2cf567625033d7a';
+export const REGISTER_HASH = 'e0beb1217126c754181cc484d919d374a8b3f83dfcaf587abd5b376888e640ca';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -3148,6 +3148,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'placement_reasons',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -4361,6 +4366,83 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'sender_verified',
         cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cancelled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'interview_invitations',
+    owner: 'user',
+    retention: '18 months',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'interview_item_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ical_uid',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'sequence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ends_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'time_zone',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'location',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'meeting_url',
+        cls: 'S2',
+        flags: 'U',
+      },
+      {
+        name: 'format',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'interviewers',
+        cls: 'S2',
         flags: '',
       },
       {
@@ -7663,31 +7745,6 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'closed_at',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'closed_hold_codes',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'check_tried_at',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'hold_findings',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'cleared_codes',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'cleared_revision',
         cls: 'S0',
         flags: '',
       },

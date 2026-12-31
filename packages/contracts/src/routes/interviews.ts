@@ -27,6 +27,8 @@ export const InterviewItem = z.object({
   thankYouSentAt: z.iso.datetime().nullable(),
   status: z.enum(['to_schedule', 'scheduled', 'done', 'dismissed']),
   createdAt: z.iso.datetime(),
+  /** The person's IANA zone (T-847): a reply-by day ends at its last second there. Null means UTC. */
+  timeZone: z.string().max(64).nullable(),
 });
 export type InterviewItem = z.infer<typeof InterviewItem>;
 
@@ -48,6 +50,17 @@ export const interviewsSchedule = defineContract({
   path: '/v1/interviews/:itemId/schedule',
   params: Params,
   body: strict({ scheduledAt: z.iso.datetime() }),
+  response: Done,
+  auth: withMobile(OWNER),
+});
+
+/** T-847 AC 1: the person says which application an interview is for; its prep pack starts. */
+export const interviewsLink = defineContract({
+  id: 'interviews.link',
+  method: 'POST',
+  path: '/v1/interviews/:itemId/link',
+  params: Params,
+  body: strict({ applicationId: Id }),
   response: Done,
   auth: withMobile(OWNER),
 });

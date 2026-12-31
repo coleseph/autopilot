@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { html, type Raw } from '../html.js';
 import { entryRows, findEntry } from '../terms-model.js';
 import type { AdminEnv, Ctx } from './env.js';
-import { adminOnly, registerStepUp, statusOf, type StepUp } from './step-up.js';
+import { statusOf, stepUpOptions, stepUpVerify, type StepUp } from './step-up.js';
 import { termsPage, type GrantRow } from './terms-view.js';
 
 const HASH = /^[0-9a-f]{64}$/u;
@@ -128,27 +128,32 @@ const CONFIRM: StepUp<ConfirmArgs> = {
   // The page showed one hash; if the deployed register has moved on since, nothing is confirmed.
   refuse: (b) => (b.entryHash !== b.hash ? 409 : null),
   bind: (b) => `terms-confirm:${b.system}:${b.employer ?? '-'}:${b.hash}:${b.capacity}`,
-  run: (tx, actor, b) =>
-    tx.confirmTerms(actor, {
+  async run(tx, actor, b) {
+    await tx.confirmTerms(actor, {
       system: b.system,
       employer: b.employer,
       entryHash: b.hash,
       registerVersion: TERMS_REGISTER_VERSION,
       capacity: b.capacity,
       evidence: b.evidence,
-    }),
+    });
+    return undefined;
+  },
 };
 
 const GRANT: StepUp<z.infer<typeof GrantBody>> = {
   name: 'terms_grant',
-  allowed: adminOnly,
+  allowed: (_env, ctx) => ctx.staff.role === 'admin',
   parse: (body) => {
     const p = GrantBody.safeParse(body);
     return p.success ? p.data : null;
   },
   refuse: () => null,
   bind: (b) => `terms-grant:${b.target}:${String(b.on)}`,
-  run: (tx, actor, b) => tx.grantTermsConfirmer(actor, b.target, b.on),
+  async run(tx, actor, b) {
+    await tx.grantTermsConfirmer(actor, b.target, b.on);
+    return undefined;
+  },
 };
 
 async function postTermsWithdraw(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) {
@@ -184,9 +189,14 @@ async function postTermsTasksClose(env: AdminEnv, req: FastifyRequest, reply: Fa
 }
 
 export function registerTerms(app: FastifyInstance, env: AdminEnv): void {
+  const limited = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
   app.get('/terms', (req, reply) => getTerms(env, req, reply));
   app.post('/terms/withdraw', (req, reply) => postTermsWithdraw(env, req, reply));
   app.post('/terms/tasks/close', (req, reply) => postTermsTasksClose(env, req, reply));
-  registerStepUp(app, env, '/terms/confirm', CONFIRM);
-  registerStepUp(app, env, '/terms/grant', GRANT);
+  app.post('/terms/confirm/options', (req, reply) => stepUpOptions(CONFIRM, env, req, reply));
+  app.post('/terms/confirm/verify', limited, (req, reply) =>
+    stepUpVerify(CONFIRM, env, req, reply),
+  );
+  app.post('/terms/grant/options', (req, reply) => stepUpOptions(GRANT, env, req, reply));
+  app.post('/terms/grant/verify', limited, (req, reply) => stepUpVerify(GRANT, env, req, reply));
 }

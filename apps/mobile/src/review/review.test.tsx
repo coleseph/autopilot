@@ -4,7 +4,7 @@
  * #647's T-908 harness is on main.
  */
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
-import { REVIEW_DONE_TEXT } from '@autopilot/app-client/review';
+import { PLACEMENT_REASONS_HEADING, REVIEW_DONE_TEXT } from '@autopilot/app-client/review';
 import { clientKeyOf } from './copy';
 import { APPROVED, BASE, ok, review, rig } from './testing/rig';
 
@@ -19,6 +19,22 @@ describe('review screen (T-919)', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText('Are you authorized to work in the US?')).toBeOnTheScreen();
     expect(screen.queryByText(/SECRET/u)).toBeNull();
+  });
+
+  it('says why the application is with the person, one sentence a reason (T-956)', async () => {
+    await rig({
+      [`GET ${BASE}`]: ok(review({ placementReasons: ['terms_need_person', 'system_not_open'] })),
+    });
+    expect(await screen.findByText(PLACEMENT_REASONS_HEADING)).toBeOnTheScreen();
+    expect(screen.getByText('This site’s terms need you to send it yourself.')).toBeOnTheScreen();
+    expect(screen.getByText('Automatic sending is not open for this site yet.')).toBeOnTheScreen();
+    expect(screen.queryByText(/terms_need_person/u)).toBeNull();
+  });
+
+  it('shows no such section when nothing was stored', async () => {
+    await rig({ [`GET ${BASE}`]: ok(review()) });
+    await screen.findByText('Backend Engineer at Example Co');
+    expect(screen.queryByText(PLACEMENT_REASONS_HEADING)).toBeNull();
   });
 
   it('answers a missing application with the not-found page', async () => {
