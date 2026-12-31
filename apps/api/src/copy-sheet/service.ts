@@ -23,6 +23,7 @@ import { writeAudit } from '@autopilot/observability';
 import {
   isSensitive,
   needsYou,
+  openingAddresses,
   resolveAnswers,
   type ResolvedAnswer,
 } from '../answers/resolved-answer';
@@ -41,7 +42,7 @@ type Row = CopySheetView['rows'][number];
 
 export interface CopySheetService {
   /** The sheet; 404 when the application has no draft yet, 409 outside `manual_prep`. */
-  sheet(tx: UserTx, userId: string, applicationId: string): Promise<CopySheetView>;
+  sheet(userId: string, applicationId: string): Promise<CopySheetView>;
   /** One hidden (S3) row's value for its owner; 404 for any other row. */
   field(userId: string, applicationId: string, fieldId: string): Promise<string>;
 }
@@ -87,23 +88,23 @@ async function manualTarget(tx: Tx, applicationId: string) {
 
 export function createCopySheetService(opts: CopySheetServiceOptions): CopySheetService {
   return {
-    async sheet(t, userId, applicationId) {
-      const tx = db(t);
-      const target = await manualTarget(tx, applicationId);
-      const draft = await loadApplicationDraft(tx, applicationId);
-      if (draft === null) throw new AppError('not_found', 'No answers prepared yet');
-      const answers = await listReviewAnswers(tx, applicationId);
-      const rows = (await resolveAnswers(tx, userId, answers)).map((r) =>
-        toRow(r.row, r.shown, draft.fieldLabels),
-      );
-      return {
-        applicationId,
-        title: target.title,
-        company: target.company,
-        postingUrl: httpUrl(target.url),
-        rows,
-      };
-    },
+    sheet: (userId, applicationId) =>
+      openingAddresses(opts, userId, async (tx, opener) => {
+        const target = await manualTarget(tx, applicationId);
+        const draft = await loadApplicationDraft(tx, applicationId);
+        if (draft === null) throw new AppError('not_found', 'No answers prepared yet');
+        const answers = await listReviewAnswers(tx, applicationId);
+        const rows = (await resolveAnswers(tx, userId, answers, opener)).map((r) =>
+          toRow(r.row, r.shown, draft.fieldLabels),
+        );
+        return {
+          applicationId,
+          title: target.title,
+          company: target.company,
+          postingUrl: httpUrl(target.url),
+          rows,
+        };
+      }),
 
     async field(userId, applicationId, fieldId) {
       // Counted before the key is fetched: a refused reveal touches neither KMS nor the row.
@@ -127,14 +128,10 @@ export function createCopySheetService(opts: CopySheetServiceOptions): CopySheet
           userId,
           actor: `user:${userId}`,
           action: 'answers.s3.view',
-          target: { type: 'answer', id: ref?.enc?.rowId ?? row.id },
+          target: { type: 'answer', id: ref?.enc?.at.rowId ?? row.id },
         });
         if (ref?.enc != null) {
-          const v = decryptField<string | string[]>(
-            key,
-            { userId, table: 'answers', column: 'enc_value', rowId: ref.enc.rowId },
-            ref.enc.ciphertext,
-          );
+          const v = decryptField<string | string[]>(key, ref.enc.at, ref.enc.ciphertext);
           return Array.isArray(v) ? v.join(', ') : v;
         }
         return plain;

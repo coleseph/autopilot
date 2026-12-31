@@ -124,7 +124,7 @@ async function load(
       schema: parsed.data,
       companyId: app.companyId,
       inputs,
-      resolver: await loadResolverInputs(tx, req.userId, app.profileId),
+      resolver: await loadResolverInputs(tx, req.userId, app),
       typed: await typedAnswerSignatures(tx, req.applicationId),
     };
   });

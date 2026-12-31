@@ -52,10 +52,3 @@ export function newLocalPart(
   const random = [...randomBytes(size)].map((b) => ALPHABET.charAt(b % ALPHABET.length)).join('');
   return way === 'application' ? `${nameInPlainLetters(name)}.${random}` : `f-${random}`;
 }
-
-/** The person's own address with the tag `jobs`, as ADR-0005 puts it on forms; a tag of theirs goes. */
-export function jobsAddress(accountEmail: string): string {
-  const at = accountEmail.lastIndexOf('@');
-  const local = accountEmail.slice(0, at).split('+')[0] ?? '';
-  return `${local}+jobs${accountEmail.slice(at)}`;
-}

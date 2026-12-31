@@ -70,8 +70,7 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
   defineRoute(app, applicationsReview, {
     ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
     handler: async (c) => {
-      const review = await svc.review(
-        need(c.tx, 'transaction'),
+      const review = await svc.openReview(
         need(c.principal, 'principal').userId,
         c.params.applicationId,
       );

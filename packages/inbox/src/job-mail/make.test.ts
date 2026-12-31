@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { jobsAddress, newLocalPart } from './make.js';
+import { newLocalPart } from './make.js';
 
 const zeros = (n: number) => new Uint8Array(n);
 
@@ -35,10 +35,5 @@ describe('new addresses for replies (T-1014)', () => {
     for (const a of app) expect(a).toMatch(/^jane\.[a-km-np-z2-9]{8}$/u);
     // The name never shows in the address that has to stay secret.
     expect(newLocalPart('forwarding', 'Jane', randomBytes)).toMatch(/^f-[a-km-np-z2-9]{26}$/u);
-  });
-
-  it('puts the tag of ADR-0005 on the account address, in place of one it has', () => {
-    expect(jobsAddress('jane@example.com')).toBe('jane+jobs@example.com');
-    expect(jobsAddress('jane+news@example.com')).toBe('jane+jobs@example.com');
   });
 });

@@ -3,14 +3,12 @@
  * in the caller's own user transaction. Hashing and sealing happen outside: this file never sees an
  * address in the clear.
  */
+import { applicationEmail, type ReplyAddressChoice } from '@autopilot/core';
 import type { Ciphertext, FieldRef } from '@autopilot/crypto';
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
 type MailWay = 'application' | 'forwarding';
-/** What the person chose for employers' replies; null is their plain address. */
-export type ReplyAddressChoice = MailWay | null;
-
 /** Employers may still write to an old address, so five stay open; the sixth closes the oldest. */
 const LIVE_APPLICATION_ADDRESSES = 5;
 /** One rule set-up takes one address. Trying again is fine, filling the table of hashes is not. */
@@ -154,4 +152,32 @@ export async function setReplyAddressChoice(
   await tx.execute(sql`
     INSERT INTO user_settings (user_id, reply_address) VALUES (${userId}, ${choice})
     ON CONFLICT (user_id) DO UPDATE SET reply_address = excluded.reply_address`);
+}
+
+/**
+ * The reference an email field of this application gets when it is not the plain `account:email`, or
+ * null. It names a row and not "the current address", so a later choice changes no application that
+ * is already prepared.
+ */
+export async function replyEmailRef(
+  tx: Tx,
+  userId: string,
+  application: { readonly ats: string; readonly profileId: string | null },
+): Promise<string | null> {
+  const choice = await readReplyAddressChoice(tx, userId);
+  if (choice === null) return null;
+  const res = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM mail_addresses
+     WHERE user_id = ${userId} AND way = 'application' AND state = 'active' AND replaced_at IS NULL`);
+  const id = res.rows[0]?.id;
+  const kind = applicationEmail({
+    ats: application.ats,
+    choice,
+    hasApplicationAddress: id !== undefined,
+  });
+  if (kind === 'application') return `mail_address:${String(id)}`;
+  // The tag belongs to the profile, so without one there is no tag to use.
+  return kind === 'jobs' && application.profileId !== null
+    ? `jobs_email:${application.profileId}`
+    : null;
 }

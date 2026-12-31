@@ -1,6 +1,14 @@
 /** T-412 review data on real Postgres: what the route returns, who may see it, and what never leaves. */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { saveApplicationDraft, type DataAccess } from '@autopilot/db';
+import { UserKey } from '@autopilot/crypto';
+import {
+  claimMailAddress,
+  encryptField,
+  insertMailAddress,
+  mailAddressRef,
+  saveApplicationDraft,
+  type DataAccess,
+} from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -28,7 +36,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
   const b = randomUUID();
   let app = '';
   let fact1 = '';
-  const svc = createApplicationsService();
+  /** The key service is asked only for an address that is sealed; every such call is counted. */
+  let keyCalls = 0;
+  const keyOf = (id: string) => new UserKey(id, 1, Buffer.alloc(32, 7));
+  const svc = createApplicationsService(undefined, {
+    db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
+    keys: { get: (id) => Promise.resolve(((keyCalls += 1), keyOf(id))) },
+  });
   const one = async (text: string, values: unknown[] = []): Promise<string> =>
     (await tdb.pool.query<{ id: string }>(text, values)).rows[0]?.id ?? '';
 
@@ -126,7 +140,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
   });
 
   it('returns the posting, the resume, only the cited facts and every answer with its source', async () => {
-    const r = await data.withUserTx(a, (tx) => svc.review(tx, a, app));
+    const r = await svc.openReview(a, app);
     expect(r?.posting).toEqual({
       title: 'Backend Engineer',
       company: 'Example Co',
@@ -145,7 +159,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
   });
 
   it('never returns the value of a sensitive answer or of one that needs the user', async () => {
-    const r = await data.withUserTx(a, (tx) => svc.review(tx, a, app));
+    const r = await svc.openReview(a, app);
     const vet = r?.answers.find((x) => x.fieldLabel === 'Veteran status');
     expect(vet).toMatchObject({ sensitive: true, value: null });
     expect(JSON.stringify(r)).not.toContain('protected veteran');
@@ -192,7 +206,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
          VALUES ($1,$2,$3,$4,'stored','ready',$5)`,
         [a, app, sig, intent, ref],
       );
-    const r = await data.withUserTx(a, (tx) => svc.review(tx, a, app));
+    const r = await svc.openReview(a, app);
     expect(r?.answers.slice(-4).map((x) => [x.source, x.value, x.sensitive])).toEqual([
       ['bank', 'a@example.test', false],
       ['bank', '555 0100', false],
@@ -201,13 +215,46 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
     ]);
   });
 
+  it('T-1014: shows which address goes on the form, opened for its owner only', async () => {
+    const id = randomUUID();
+    const address = 'jane.doe.k7m2q9xa@replies.example.test';
+    const hash = 'ab'.repeat(32);
+    await data.withUserTx(a, async (tx) => {
+      expect(await claimMailAddress(tx, hash)).toBe(true);
+      await insertMailAddress(tx, {
+        id,
+        userId: a,
+        way: 'application',
+        domain: 'replies.example.test',
+        encAddress: encryptField(keyOf(a), mailAddressRef(a, id), address),
+        addressHash: hash,
+        mailboxHash: null,
+      });
+    });
+    expect(keyCalls).toBe(0);
+    await tdb.pool.query(
+      `UPDATE application_answers SET answer_ref = $2 WHERE application_id = $1 AND field_signature = 'z_email'`,
+      [app, `mail_address:${id}`],
+    );
+    const shown = (await svc.openReview(a, app))?.answers.filter((x) => x.value === address);
+    expect(shown).toMatchObject([{ source: 'bank', sensitive: false }]);
+    expect(keyCalls).toBe(1);
+    // A closed address takes no mail, so the form may not carry it: the person is asked again.
+    await tdb.pool.query(
+      `UPDATE mail_addresses SET state = 'closed', closed_at = now() WHERE id = $1`,
+      [id],
+    );
+    const closed = await svc.openReview(a, app);
+    expect(JSON.stringify(closed)).not.toContain(address);
+  });
+
   it('returns nothing for another user, and nothing before a draft exists', async () => {
-    expect(await data.withUserTx(b, (tx) => svc.review(tx, b, app))).toBeNull();
+    expect(await svc.openReview(b, app)).toBeNull();
     const bare = await one(
       "INSERT INTO applications (user_id, state, lane, ats) VALUES ($1,'queued','one_tap','greenhouse') RETURNING id",
       [a],
     );
-    expect(await data.withUserTx(a, (tx) => svc.review(tx, a, bare))).toBeNull();
+    expect(await svc.openReview(a, bare)).toBeNull();
   });
 
   it('refuses to save a draft for an application the user does not own', async () => {

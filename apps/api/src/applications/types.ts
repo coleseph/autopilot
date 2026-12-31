@@ -35,7 +35,7 @@ export interface ApplicationsService {
   /** The submitted snapshot (or null before submit) and the draft history. Never returns answers. */
   snapshot(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationSnapshotView>;
   /** The review screen's data (T-412), or null until the application workflow has written a draft. */
-  review(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationReview | null>;
+  openReview(userId: string, applicationId: string): Promise<ApplicationReview | null>;
   /** T-708: replace the draft with an edit that passed the provenance check; revises an approval. */
   reviewEdit(
     tx: UserTx,

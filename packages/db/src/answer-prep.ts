@@ -3,13 +3,14 @@
  * owner's transaction (`withUserTx`) and returns references, never answer values: an S3 answer is
  * only ever named by its row id (`answer:<uuid>`), so it cannot leave the database through this
  * module. Refs use the fill-session grammar (`parseAnswerRef`): `answer:`, `override:`,
- * `account:email|legal_name|phone` and `file:`.
+ * `account:email|legal_name|phone`, `mail_address:`, `jobs_email:` and `file:`.
  */
 import type { TraceOrigin } from '@autopilot/contracts';
 import type { IntentInfo, StoredAnswer } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { enqueueOutbox } from './outbox.js';
 import { FORM_USABLE_J } from './crawl-detail.js';
+import { replyEmailRef } from './mail-addresses.js';
 import type { Tx } from './tx.js';
 
 /**
@@ -23,6 +24,7 @@ export interface PrepApplication {
   readonly state: string;
   readonly profileId: string | null;
   readonly jobId: string;
+  readonly ats: string;
   /** The job's employer, or null for a job with no company (no saved answer is reused there). */
   readonly companyId: string | null;
   /** The job's stored FormSchema JSON (unparsed), or null when none was recorded. */
@@ -42,11 +44,12 @@ export async function loadPrepApplication(
     state: string;
     profile_id: string | null;
     job_id: string;
+    ats: string;
     company_id: string | null;
     schema: unknown;
     form_reading: boolean;
   }>(sql`
-    SELECT a.id, a.state, a.profile_id, a.job_id, j.company_id, fs.schema,
+    SELECT a.id, a.state, a.profile_id, a.job_id, a.ats, j.company_id, fs.schema,
            NOT (${FORM_USABLE_J}) AS form_reading
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
@@ -59,6 +62,7 @@ export async function loadPrepApplication(
     state: r.state,
     profileId: r.profile_id,
     jobId: r.job_id,
+    ats: r.ats,
     companyId: r.company_id,
     schema: r.schema,
     formBeingRead: r.form_reading,
@@ -148,18 +152,20 @@ async function queryResolverInputs(tx: Tx, userId: string, profileId: string | n
 
 /**
  * Resolver input per intent key (latest version of each intent). Only rows that hold a value (plain
- * or encrypted) count. The `resume` intent resolves to the user's newest clean resume file.
+ * or encrypted) count. The `resume` intent resolves to the user's newest clean resume file, and
+ * `email` to the address the person chose for employers' replies (T-1014).
  */
 export async function loadResolverInputs(
   tx: Tx,
   userId: string,
-  profileId: string | null,
+  application: { readonly profileId: string | null; readonly ats: string },
 ): Promise<Map<string, IntentResolverRow>> {
   const { intents, answers, overrides, user, resume } = await queryResolverInputs(
     tx,
     userId,
-    profileId,
+    application.profileId,
   );
+  const replyEmail = await replyEmailRef(tx, userId, application);
   const answerBy = new Map(answers.rows.map((a) => [a.intent_id, a]));
   const overrideBy = new Map(overrides.rows.map((o) => [o.intent_id, o]));
   const out = new Map<string, IntentResolverRow>();
@@ -171,7 +177,9 @@ export async function loadResolverInputs(
       keyof typeof ACCOUNT_FIELDS | undefined;
     const accountRef =
       field !== undefined && user?.[field] === true
-        ? `account:${field}`
+        ? field === 'email' && replyEmail !== null
+          ? replyEmail
+          : `account:${field}`
         : ans !== undefined
           ? `answer:${ans.id}`
           : undefined;

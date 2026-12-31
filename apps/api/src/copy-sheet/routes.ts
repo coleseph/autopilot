@@ -15,11 +15,7 @@ export function registerCopySheetRoutes(app: FastifyInstance): void {
   defineRoute(app, applicationsCopySheet, {
     ownership: owns,
     handler: (c) =>
-      app.autopilot.copySheet.sheet(
-        need(c.tx, 'transaction'),
-        need(c.principal, 'principal').userId,
-        c.params.applicationId,
-      ),
+      app.autopilot.copySheet.sheet(need(c.principal, 'principal').userId, c.params.applicationId),
   });
   defineRoute(app, applicationsCopySheetField, {
     ownership: owns,
