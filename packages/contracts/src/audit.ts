@@ -39,6 +39,8 @@ export const AUDIT_ACTIONS = [
   'artifact.rendered',
   /** T-704 part 2: the owner downloaded a rendered resume. */
   'artifact.downloaded',
+  /** T-741 part 2: the owner downloaded the first resume made from confirmed facts (no ids, no text). */
+  'resume.base_downloaded',
   /** CO-16: a user reported a posting (job id only; the reason and note stay in posting_reports). */
   'posting.reported',
   /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
@@ -119,6 +121,9 @@ export const AUDIT_ACTIONS = [
   'ai_consent.grant',
   'ai_consent.decline',
   'ai_consent.withdraw',
+  /** T-998: the current-employer answers. Target is the answer count by kind (`never:1,usual:0`), never a name. */
+  'employer_answers.set',
+  'employer_answers.loosen',
   /** T-955: the send approval. Target is `v<text version>` plus field names or counts, never text, companies or answers. */
   'send_approval.grant',
   'send_approval.widen',
@@ -164,6 +169,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.lane_placed': 'T-956',
   'artifact.rendered': 'T-704',
   'artifact.downloaded': 'T-704',
+  'resume.base_downloaded': 'T-741',
   'posting.reported': 'T-301',
   'application.submit.anomaly': 'T-409',
   'agent.action.approve': 'T-607',
@@ -228,6 +234,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'ai_consent.grant': 'T-924',
   'ai_consent.decline': 'T-924',
   'ai_consent.withdraw': 'T-924',
+  'employer_answers.set': 'T-998',
+  'employer_answers.loosen': 'T-998',
   'company_page.request': 'T-951',
   'company_page.decided': 'T-951',
   'send_approval.grant': 'T-955',
@@ -267,6 +275,8 @@ export const AUDIT_TARGET_TYPES = [
   'ai_consent',
   /** T-955: `v<text version>[:<field names or counts>]`; never the text, a company or an answer. */
   'send_approval',
+  /** T-998: `<kind>:<count>` pairs, never an employer name. */
+  'employer_answers',
   /** T-951: the company page request's own id; never the address. */
   'company_page',
 ] as const;

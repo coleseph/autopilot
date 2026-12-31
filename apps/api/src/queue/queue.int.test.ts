@@ -171,6 +171,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
       ageDays: 4,
       ghostScore: 0.75,
       ghostReasons: ['age_90d'],
+      companyConfirmed: true,
       knockouts: [
         { kind: 'clearance', detail: 'Active TS' },
         { kind: 'no_sponsorship', detail: null },

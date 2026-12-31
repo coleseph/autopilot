@@ -195,6 +195,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
         `w_${n}`,
         `${n}@x.test`,
       ]);
+      // T-998: the gate refuses every automatic send until the person has said who they work for now.
+      await q("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [id]);
     }
     await q(
       "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type) VALUES ('email', 1, 'email', 'safe', 'S2', 'email')",
@@ -206,7 +208,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     )[0]?.id;
     const board = (
       await q<{ id: string }>(
-        "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'greenhouse', 'acme') RETURNING id",
+        "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'greenhouse', 'acme', 'import') RETURNING id",
         [company],
       )
     )[0]?.id;
@@ -423,6 +425,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
         [appId],
       ),
     ).toEqual([{ event: 'demote_lane', reason: 'lane_policy', actor: 'worker:auto_runner' }]);
+  });
+
+  it('T-894 AC 3: re-reads the board at the click: a board that lost its confirmation is never sent automatically', async () => {
+    const { appId, token } = await setup();
+    await post('bundle', token);
+    await q('UPDATE company_boards SET confirmed_via = NULL');
+    const res = await post('submit-intent', token);
+    await q("UPDATE company_boards SET confirmed_via = 'import'");
+    expect(res.json()).toEqual({ allowed: false, reason: 'lane_not_auto' });
+    expect(await stateOf(appId)).toBe('awaiting_review');
   });
 
   it('refuses the click once the user has moved the application on', async () => {

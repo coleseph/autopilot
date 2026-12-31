@@ -15,15 +15,40 @@ import type { Tx } from './tx.js';
 /** The answer-bank intents the resume header is built from, in display order after the name. */
 export const HEADER_INTENTS = ['email', 'phone', 'linkedin_url'] as const;
 
-export interface ResumeRenderInputs {
+export interface ResumeRenderInputs extends ResumeHeaderInputs {
   readonly resume: unknown;
   readonly draftVersion: number;
   readonly citedFactIds: readonly string[];
   readonly promptVersion: string | null;
+}
+
+export interface ResumeHeaderInputs {
   /** The account's legal name, then the answer bank's `legal_name`; null when neither is set. */
   readonly name: string | null;
   /** Answer-bank values for HEADER_INTENTS that are set, in that order. */
   readonly contact: readonly string[];
+}
+
+/**
+ * The resume header for a person: the account name and the answer bank's contact lines (T-741 D9
+ * takes it out of loadResumeRenderInputs so the first resume uses the same header). Call inside
+ * `withUserTx`.
+ */
+export async function loadResumeHeader(tx: Tx, userId: string): Promise<ResumeHeaderInputs> {
+  const user = await tx.execute<{ legal_name: string | null }>(sql`
+    SELECT legal_name FROM users WHERE id = ${userId}`);
+  const bank = await tx.execute<{ key: string; value: string }>(sql`
+    SELECT q.key, s.value FROM answers s JOIN question_intents q ON q.id = s.intent_id
+     WHERE s.user_id = ${userId} AND s.value IS NOT NULL
+       AND q.key IN ('legal_name', ${sql.join(
+         HEADER_INTENTS.map((k) => sql`${k}`),
+         sql`, `,
+       )})`);
+  const byKey = new Map(bank.rows.map((r) => [r.key, r.value.trim()]));
+  return {
+    name: user.rows[0]?.legal_name?.trim() || byKey.get('legal_name') || null,
+    contact: HEADER_INTENTS.map((k) => byKey.get(k) ?? '').filter((v) => v !== ''),
+  };
 }
 
 /** Null when the application is not the caller's (RLS) or has no draft yet. */
@@ -36,32 +61,21 @@ export async function loadResumeRenderInputs(
     version: number;
     cited: string[] | null;
     prompt_version: string | null;
-    legal_name: string | null;
     user_id: string;
   }>(sql`
-    SELECT d.resume, d.version, d.cited_fact_ids AS cited, d.prompt_version, u.legal_name, a.user_id
+    SELECT d.resume, d.version, d.cited_fact_ids AS cited, d.prompt_version, a.user_id
       FROM applications a
       JOIN application_drafts d ON d.application_id = a.id
-      JOIN users u ON u.id = a.user_id
      WHERE a.id = ${applicationId}`);
   const row = res.rows[0];
   if (row === undefined) return null;
-  const bank = await tx.execute<{ key: string; value: string }>(sql`
-    SELECT q.key, s.value FROM answers s JOIN question_intents q ON q.id = s.intent_id
-     WHERE s.user_id = ${row.user_id} AND s.value IS NOT NULL
-       AND q.key IN ('legal_name', ${sql.join(
-         HEADER_INTENTS.map((k) => sql`${k}`),
-         sql`, `,
-       )})`);
-  const byKey = new Map(bank.rows.map((r) => [r.key, r.value.trim()]));
-  const name = row.legal_name?.trim() || byKey.get('legal_name') || null;
+  const header = await loadResumeHeader(tx, row.user_id);
   return {
     resume: row.resume,
     draftVersion: row.version,
     citedFactIds: row.cited ?? [],
     promptVersion: row.prompt_version,
-    name,
-    contact: HEADER_INTENTS.map((k) => byKey.get(k) ?? '').filter((v) => v !== ''),
+    ...header,
   };
 }
 

@@ -42,6 +42,7 @@ export const REASON_TEXT: Record<string, string> = {
   profile_one_tap: 'This profile asks you to review before submitting.',
   auto_unavailable: 'Automatic submission is not available yet.',
   auto_not_confirmed: 'Turn on Auto for this profile to skip review.',
+  company_unconfirmed: 'You added this page and we have not confirmed it belongs to this company.',
   ats_not_auto: 'Auto works only on Greenhouse, Lever and Ashby.',
   form_not_checked: 'We have not checked this form yet.',
   mapping_unconfirmed: 'We have not confirmed how your answers fit this form.',
@@ -56,6 +57,10 @@ export const REASON_TEXT: Record<string, string> = {
   duplicate_applied: 'You already applied to this role in another posting.',
   scam_flag: 'This posting looks unsafe.',
   company_excluded: 'You asked us never to apply to this company.',
+  // T-998: the current employer. No name here: the text is shown on lists that others may see.
+  employer_unanswered: 'Tell us who you work for now before we apply for you.',
+  employer_never: 'You asked us never to apply to your current employer.',
+  employer_uncertain: 'This may be your current employer, so it waits for you to check.',
   job_closed: 'The job has closed.',
   weak_match: 'The fit is below the minimum you set, so we do not add it for you.',
   fit_pending: 'This job has no fit score yet.',
@@ -76,6 +81,12 @@ export const REASON_TEXT: Record<string, string> = {
 
 export function reasonText(code: string): string {
   return Object.hasOwn(REASON_TEXT, code) ? (REASON_TEXT[code] ?? '') : 'Needs a closer look.';
+}
+
+/** T-894 D5: the one line on a card whose page nobody confirmed; null for every other job. */
+export function companyLine(job: Pick<QueueItem, 'company' | 'companyConfirmed'>): string | null {
+  if (job.companyConfirmed) return null;
+  return `You added this page. We have not confirmed that it belongs to ${job.company ?? 'this company'}.`;
 }
 
 /** Why Auto is not offered, for the lane line on the card. Auto items carry no reasons. */

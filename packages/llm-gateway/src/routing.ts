@@ -6,6 +6,13 @@
  */
 import type { Effort, ModelId } from './models.js';
 
+/**
+ * Whose money a route spends (T-980 D1). `people`: somebody asked for the result and waits.
+ * `background`: it runs on a schedule or on an event. The budget store looks the share up by route,
+ * so no caller can choose it, and a new route does not compile without one.
+ */
+export type RouteShare = 'people' | 'background';
+
 export interface RoutingEntry {
   readonly model: ModelId;
   readonly effort: Effort;
@@ -16,48 +23,52 @@ export interface RoutingEntry {
    * batchable-routes.test.ts fails the build for any other.
    */
   readonly batchable: boolean;
+  readonly share: RouteShare;
 }
 
-const sonnetLow = (maxTokens: number, batchable = true): RoutingEntry => ({
+const sonnetLow = (maxTokens: number, share: RouteShare, batchable = true): RoutingEntry => ({
   model: 'claude-sonnet-5-5',
   effort: 'low',
   maxTokens,
   batchable,
+  share,
 });
-const sonnet = (effort: Effort, maxTokens: number): RoutingEntry => ({
+const sonnet = (effort: Effort, maxTokens: number, share: RouteShare): RoutingEntry => ({
   model: 'claude-sonnet-5-5',
   effort,
   maxTokens,
   batchable: false,
+  share,
 });
 
 export const ROUTING_TABLE = {
-  extractRequirements: sonnetLow(4_000),
-  extractKnockouts: sonnetLow(2_000),
+  extractRequirements: sonnetLow(4_000, 'background'),
+  extractKnockouts: sonnetLow(2_000, 'background'),
   /** Combined requirements + knockouts (T-713): the two budgets summed, behind ENRICH_COMBINED_ROUTE. */
-  extractJobFacts: sonnetLow(6_000),
-  mapField: sonnetLow(1_500, false),
-  classifyIntent: sonnetLow(1_000, false),
+  extractJobFacts: sonnetLow(6_000, 'background'),
+  mapField: sonnetLow(1_500, 'people', false),
+  classifyIntent: sonnetLow(1_000, 'people', false),
   /** Reads user mail (S2): never batched, a batch has no zero data retention (T-713). */
-  classifyEmail: sonnetLow(1_000, false),
+  classifyEmail: sonnetLow(1_000, 'background', false),
   /** Reads the user's profile (S1/S2): never batched (T-713). */
-  rerankMatches: sonnetLow(3_000, false),
-  parseResume: sonnet('medium', 12_000),
-  tailorResume: sonnet('high', 12_000),
-  answerFreeText: sonnet('medium', 4_000),
-  coverLetter: sonnet('high', 6_000),
-  draftStarStories: sonnet('high', 8_000),
-  companyBrief: sonnet('medium', 2_000),
-  coachFeedback: sonnet('medium', 6_000),
-  draftOutreach: sonnet('medium', 4_000),
-  scorePracticeAnswer: sonnetLow(1_500, false),
-  draftFollowUp: sonnet('medium', 3_000),
-  draftPost: sonnet('medium', 4_000),
+  rerankMatches: sonnetLow(3_000, 'background', false),
+  parseResume: sonnet('medium', 12_000, 'people'),
+  tailorResume: sonnet('high', 12_000, 'people'),
+  answerFreeText: sonnet('medium', 4_000, 'people'),
+  coverLetter: sonnet('high', 6_000, 'people'),
+  draftStarStories: sonnet('high', 8_000, 'people'),
+  companyBrief: sonnet('medium', 2_000, 'people'),
+  coachFeedback: sonnet('medium', 6_000, 'people'),
+  draftOutreach: sonnet('medium', 4_000, 'background'),
+  scorePracticeAnswer: sonnetLow(1_500, 'people', false),
+  draftFollowUp: sonnet('medium', 3_000, 'background'),
+  draftPost: sonnet('medium', 4_000, 'background'),
   weeklyStrategyNarrative: {
     model: 'claude-opus-5-5',
     effort: 'medium',
     maxTokens: 6_000,
     batchable: true,
+    share: 'background',
   },
   /** Offline eval judge (T-113, ADR-0008 amendment). Never called by apps. */
   gradeRubric: {
@@ -66,6 +77,8 @@ export const ROUTING_TABLE = {
     maxTokens: 2_000,
     // Not batched until the nightly eval batch exists and the route has a shared cache (T-713 rule).
     batchable: false,
+    // Evals only; never called by an app, so it never spends a person's share.
+    share: 'people',
   },
 } as const satisfies Record<string, RoutingEntry>;
 

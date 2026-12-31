@@ -53,6 +53,8 @@ row("Experience bank", ["experience"],
     "T-922")
 row("Resume import", [], a("experience", "importResumeAction"),
     "files.createUpload files.complete files.get experience.importsCreate experience.importsGet", "T-922", "System document picker")
+row("First resume from confirmed facts", [], [], "experience.resumeGet experience.resumeFile", "T-922",
+    "Planned (T-741): the phone shows the lines and hands the file to the share sheet; the web page comes in T-741 part 3")
 row("Answers bank", ["answers"], a("answers", "saveAnswerAction"), "answers.list answers.put", "T-923")
 row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
     a("answers", "saveSelfIdAction requestRevealCodeAction verifyRevealCodeAction revealSelfIdAction"),
@@ -104,6 +106,8 @@ row("Send approval: status and stop", ["settings/sending"],
     "The phone shows whether automatic sending is on and one Stop button. Turning it on, widening and narrowing stay on the web until the full page lands, which needs step-up in the app")
 row("AI consent", ["settings/privacy"], [], "aiConsent.get aiConsent.put aiConsent.withdraw", "T-924",
     "The phone's Privacy and AI screen: the answer, the disclosure, Allow AI or Not now, and Turn AI off. Its first-run step is T-925")
+row("Current employer", [], [], "currentEmployer.get currentEmployer.patch currentEmployer.put", "T-931",
+    "Asked once before the first automatic send: never apply there, as usual, I have left, or no employer now. Loosening an exclusion needs step-up (the put)")
 row("Phone pairing and step-up pages", ["m/callback", "m/pair", "m/step-up"],
     a("m", "openHandoffAction approvePairAction declineAction passkeyStepUpAction codeStepUpAction completeStepUpAction codeVerifyStepUpAction"),
     "", "web-only", "The phone opens these in the system browser, where the signed-in person approves it or passes a step-up check")

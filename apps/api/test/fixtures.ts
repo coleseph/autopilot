@@ -92,6 +92,9 @@ export const fixtures: Record<string, RouteFixture> = {
   'aiConsent.get': {},
   'aiConsent.put': { body: { answer: 'granted', version: 1, client: 'web' } },
   'aiConsent.withdraw': {},
+  'currentEmployer.get': {},
+  'currentEmployer.patch': { body: { none: true, employers: [], client: 'web' } },
+  'currentEmployer.put': { body: { none: true, employers: [], client: 'web' } },
   'sendApproval.get': {},
   'sendApproval.grant': {
     body: {
@@ -175,6 +178,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'experience.importsCreate': { body: { fileId: R1 } },
   'experience.importsGet': { params: { importId: R1 } },
   'experience.get': {},
+  'experience.resumeGet': {},
+  'experience.resumeFile': { query: { format: 'pdf' } },
   'experience.factSource': { params: { factId: R1 } },
   'experience.factUpdate': { params: { factId: R1 }, body: { verified: true } },
   'experience.factDelete': { params: { factId: R1 } },

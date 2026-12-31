@@ -42,6 +42,8 @@ const it = originIt(vitestIt);
 const A = randomUUID();
 const B = randomUUID();
 const NOW = new Date('2026-12-19T12:00:00Z');
+/** Every attempt of a failing step, without the waits between them. */
+const QUICK = { intervalSeconds: 0.01, maxIntervalSeconds: 0.01 };
 const SKILL_MARKER = 'Zyxwvutsk';
 const REASON_MARKER = 'Qmodelreasonq';
 
@@ -74,6 +76,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   let lanes: ReturnType<typeof registerMatchProfile>;
   let consented: ReturnType<typeof registerMatchProfile>;
   const answer: { current: 'granted' | 'declined' | 'unreadable' } = { current: 'granted' };
+  let crashing: ReturnType<typeof registerMatchProfile>;
+  /** From this `now()` call on, counted from 1, the `crashing` copy throws; 0 is never. */
+  let crashAt = 0;
   const modelRequests: TransportRequest[] = [];
   const embedder = createEmbedder({
     consent: allowAllConsent(),
@@ -212,7 +217,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
         transport: scriptedRerank(modelRequests),
         ledger: createMemoryLedger(),
       });
-      reranking = registerMatchProfile({ data, embedder, gateway, now: () => NOW }, 'rerank');
+      reranking = registerMatchProfile(
+        { data, embedder, gateway, consent: allowAllConsent(), now: () => NOW },
+        'rerank',
+      );
       const consent = {
         isGranted: () =>
           answer.current === 'unreadable'
@@ -222,7 +230,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       consented = registerMatchProfile(
         {
           data,
+          retry: QUICK,
           now: () => NOW,
+          consent,
           embedder: createEmbedder({
             consent,
             transport: createReplayEmbeddingTransport(),
@@ -247,6 +257,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
           },
         },
         'lanes',
+      );
+      // T-956 part 5: a run whose every attempt dies inside its scoring transaction, before it saves.
+      crashing = registerMatchProfile(
+        {
+          data,
+          retry: QUICK,
+          embedder,
+          now: () => {
+            if (crashAt === 1) throw new Error('injected crash');
+            if (crashAt > 1) crashAt -= 1;
+            return NOW;
+          },
+        },
+        'crashing',
       );
       await launchEngine();
     }),
@@ -383,6 +407,93 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     await q('UPDATE jobs SET board_id = NULL WHERE id = $1', [good]);
   });
 
+  it('T-956 part 5: matches stored under lane-v1 are re-placed by the profile’s next run, and nothing the person did is undone', async () => {
+    const good = jobs['good'] ?? '';
+    const vector = jobs['vector'] ?? '';
+    // The state before the deploy: every match of the profile carries a lane-v1 decision.
+    await q(
+      "UPDATE matches SET policy_version = 'lane-v1', lane = 'one_tap', lane_reasons = ARRAY['form_not_checked', 'auto_not_confirmed'] WHERE profile_id = $1",
+      [profileA],
+    );
+    // The person skipped one job and queued another themselves.
+    await q(
+      "UPDATE matches SET status = 'skipped', skip_reason = 'skip_not_a_fit' WHERE profile_id = $1 AND job_id = $2",
+      [profileA, vector],
+    );
+    const own = await one(
+      "INSERT INTO applications (user_id, profile_id, job_id, ats, state, lane) VALUES ($1, $2, $3, 'greenhouse', 'queued', 'one_tap') RETURNING id",
+      [A, profileA, good],
+    );
+    const stale = () =>
+      q<{ n: number }>(
+        "SELECT count(*)::int AS n FROM matches WHERE profile_id = $1 AND policy_version <> 'lane-v2'",
+        [profileA],
+      );
+    expect((await stale()).rows[0]?.n).toBeGreaterThan(0);
+
+    // A match that has since fallen out of both recall sets (W2), weak under the new rules and
+    // stored as Auto by the old ones (W3 condition 1, AC 2).
+    const unrelated = jobs['unrelated'] ?? '';
+    await q(
+      "INSERT INTO matches (user_id, profile_id, job_id, score, status, lane, lane_reasons, policy_version) VALUES ($1, $2, $3, 10, 'scored', 'auto', '{}', 'lane-v1')",
+      [A, profileA, unrelated],
+    );
+    await q("UPDATE profiles SET fit_threshold = 60, autonomy = 'auto' WHERE id = $1", [profileA]);
+
+    // A run that dies in the middle leaves nothing half-placed; the next run finishes the work.
+    // The third reading of the clock is inside `score_save`, after the facts are loaded.
+    crashAt = 3;
+    await expect(run(A, profileA, crashing)).rejects.toThrow('injected crash');
+    crashAt = 0;
+    expect((await stale()).rows[0]?.n).toBeGreaterThan(0);
+    expect(await run(A, profileA, crashing)).toMatchObject({ status: 'done', placed: 0 });
+    expect((await stale()).rows[0]?.n).toBe(0);
+    const weak = await q<{ status: string; lane: string; lane_reasons: string[] }>(
+      'SELECT status, lane, lane_reasons FROM matches WHERE profile_id = $1 AND job_id = $2',
+      [profileA, unrelated],
+    );
+    // No longer Auto, so the placer cannot reserve it, and it says why. It stays in the queue.
+    expect(weak.rows[0]).toMatchObject({ status: 'scored' });
+    expect(weak.rows[0]?.lane).not.toBe('auto');
+    expect(weak.rows[0]?.lane_reasons).toContain('weak_match');
+    expect(
+      (await q('SELECT 1 FROM applications WHERE user_id = $1 AND job_id = $2', [A, unrelated]))
+        .rowCount,
+    ).toBe(0);
+    expect((await q('SELECT 1 FROM needs_you_items WHERE user_id = $1', [A])).rowCount).toBe(0);
+    const after = await q<{ status: string; skip_reason: string | null; lane_reasons: string[] }>(
+      'SELECT status, skip_reason, lane_reasons FROM matches WHERE profile_id = $1 AND job_id = $2',
+      [profileA, vector],
+    );
+    // The person's skip survives; only the lane decision is new, in lane-v2 codes.
+    expect(after.rows[0]).toMatchObject({ status: 'skipped', skip_reason: 'skip_not_a_fit' });
+    expect(after.rows[0]?.lane_reasons).not.toContain('form_not_checked');
+    // The application the person queued is neither skipped, demoted nor promoted by re-placement.
+    expect((await q('SELECT state, lane FROM applications WHERE id = $1', [own])).rows[0]).toEqual({
+      state: 'queued',
+      lane: 'one_tap',
+    });
+    expect(
+      (await q('SELECT 1 FROM application_events WHERE application_id = $1', [own])).rowCount,
+    ).toBe(0);
+    // A second run changes nothing more.
+    const snapshot = () =>
+      q(
+        'SELECT job_id, status, lane, lane_reasons, policy_version FROM matches WHERE profile_id = $1 ORDER BY job_id',
+        [profileA],
+      );
+    const first = (await snapshot()).rows;
+    await run(A, profileA);
+    expect((await snapshot()).rows).toEqual(first);
+    await q('DELETE FROM applications WHERE id = $1', [own]);
+    await q('DELETE FROM matches WHERE profile_id = $1 AND job_id = $2', [profileA, unrelated]);
+    await q('UPDATE profiles SET fit_threshold = NULL, autonomy = NULL WHERE id = $1', [profileA]);
+    await q(
+      "UPDATE matches SET status = 'scored', skip_reason = NULL WHERE profile_id = $1 AND job_id = $2",
+      [profileA, vector],
+    );
+  });
+
   it('reranks the scored top jobs only and stores the model reason (part 3)', async () => {
     const before = (await rows(profileA)).find((m) => m.jobId === jobs['good'])?.score ?? 0;
     const out = await reranking.run(
@@ -431,7 +542,37 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     answer.current = 'unreadable';
     await expect(run(A, profileA, consented)).rejects.toThrow(/could not read the AI consent/u);
     answer.current = 'granted';
-    expect(await run(A, profileA, consented)).toMatchObject({ vectorRecall: true, reranked: 2 });
+    // T-979: the earlier test left a kept answer for one job; only the other is asked again.
+    expect(await run(A, profileA, consented)).toMatchObject({ vectorRecall: true, reranked: 1 });
+  });
+
+  it('T-979 AC 1, 2, 4: a second run asks the model nothing, a new job costs one line, the kept answer stays', async () => {
+    await run(A, profileA, reranking);
+    modelRequests.length = 0;
+    expect(await run(A, profileA, reranking)).toMatchObject({ reranked: 0 });
+    expect(modelRequests).toHaveLength(0);
+    const answered = async () =>
+      (
+        await q<{ job_id: string; note: string }>(
+          "SELECT job_id, components -> 'rerank' ->> 'note' AS note FROM matches WHERE profile_id = $1 AND status = 'scored'",
+          [profileA],
+        )
+      ).rows;
+    for (const r of await answered()) expect(r.note).toMatch(new RegExp(REASON_MARKER, 'u'));
+
+    const fresh = await addJob('fresh', { titleId: titleBackend });
+    expect(await run(A, profileA, reranking)).toMatchObject({ reranked: 1 });
+    expect(modelRequests).toHaveLength(1);
+    const lines = [...(modelRequests[0]?.user ?? '').matchAll(/^j[0-9]+ \|/gmu)];
+    expect(lines).toHaveLength(1);
+    const after = await answered();
+    expect(after).toHaveLength(3);
+    for (const r of after) expect(r.note).toMatch(new RegExp(REASON_MARKER, 'u'));
+    expect(after.map((r) => r.job_id)).toContain(fresh);
+    // Leave the shared fixtures as they were for the tests that follow.
+    await q('DELETE FROM matches WHERE job_id = $1', [fresh]);
+    await q('DELETE FROM job_requirements WHERE job_id = $1', [fresh]);
+    await q('DELETE FROM jobs WHERE id = $1', [fresh]);
   });
 
   it('is idempotent, and marks a match filtered when the preferences change', async () => {

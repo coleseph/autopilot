@@ -28,6 +28,7 @@ import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { AiConsentService } from '../src/ai-consent/types';
 import type { CompanyPagesService } from '../src/company-pages/types';
+import type { CurrentEmployerService } from '../src/current-employer/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
@@ -233,6 +234,12 @@ export const fakeSendApproval: SendApprovalService = {
   grant: () => Promise.resolve(FAKE_SEND_VIEW),
   narrow: () => Promise.resolve(FAKE_SEND_VIEW),
   withdraw: () => Promise.resolve({ withdrawnAt: '2026-12-26T00:00:00.000Z', alreadySending: 0 }),
+};
+
+const FAKE_EMPLOYER_VIEW = { answered: false, none: false, employers: [] };
+export const fakeCurrentEmployer: CurrentEmployerService = {
+  view: () => Promise.resolve(FAKE_EMPLOYER_VIEW),
+  save: () => Promise.resolve(FAKE_EMPLOYER_VIEW),
 };
 
 /** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
@@ -478,6 +485,15 @@ export const fakeDocuments: DocumentsService = {
       contentBase64: 'JVBERg==',
     }),
   ensureResume: () => Promise.resolve(null),
+  firstResume: () => Promise.resolve({ sections: [], skills: [], leftOut: [] }),
+  firstResumeFile: (_u, format) =>
+    Promise.resolve({
+      filename: `resume.${format}`,
+      mimeType: 'application/pdf',
+      sha256: 'a'.repeat(64),
+      size: 4,
+      contentBase64: 'JVBERg==',
+    }),
 };
 
 export const fakeInsights: InsightsService = {
@@ -684,6 +700,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     aiConsent: fakeAiConsent,
     companyPages: fakeCompanyPages,
     sendApproval: fakeSendApproval,
+    currentEmployer: fakeCurrentEmployer,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {
       search: () => Promise.resolve({ results: [], next: null }),

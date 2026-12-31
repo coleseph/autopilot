@@ -5,6 +5,7 @@ import {
   EDIT_NOT_BACKED,
   MAX_BULLET_CHARS,
   REVIEW_DONE_TEXT,
+  UNSAVED_EDIT_SHEET_WARNING,
   applyEdit,
   saveReviewEdit,
   type BulletView,
@@ -35,6 +36,26 @@ function Issues({ bullet }: { readonly bullet: BulletView }) {
   );
 }
 
+/** The edit sheet's open state. Closing with a changed, unsaved line asks once; closing again throws the change away (T-745). */
+function useEditSheet(original: string, text: string, reset: () => void) {
+  const [open, setOpen] = useState(false);
+  const [warned, setWarned] = useState(false);
+  const start = () => {
+    reset();
+    setWarned(false);
+    setOpen(true);
+  };
+  const close = () => {
+    if (text !== original && !warned) {
+      setWarned(true);
+      return;
+    }
+    setWarned(false);
+    setOpen(false);
+  };
+  return { open, warned, start, close };
+}
+
 export function Bullet({
   bullet,
   data,
@@ -47,9 +68,11 @@ export function Bullet({
   readonly draftVersion: number;
   readonly reload: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [text, setText] = useState(bullet.text);
   const [local, setLocal] = useState<string | null>(null);
+  const sheet = useEditSheet(bullet.text, text, () => {
+    setText(bullet.text);
+  });
   const edit = useDecision(sendEdit, REVIEW_DONE_TEXT.edit, reload);
   const save = async () => {
     const result = applyEdit(data, bullet.path, text);
@@ -65,27 +88,17 @@ export function Bullet({
       <Text>{bullet.text}</Text>
       <Issues bullet={bullet} />
       <SourceFacts sources={bullet.sources} />
-      <Button
-        variant="ghost"
-        size="sm"
-        onPress={() => {
-          setText(bullet.text);
-          setOpen(true);
-        }}
-      >
+      <Button variant="ghost" size="sm" onPress={sheet.start}>
         Edit this line
       </Button>
       <DecisionStatus state={edit.state} note={edit.note} />
-      <Sheet
-        visible={open}
-        title="Edit this line"
-        onClose={() => {
-          setOpen(false);
-        }}
-      >
+      <Sheet visible={sheet.open} title="Edit this line" onClose={sheet.close}>
         <Field label="Text" name={`edit-${bullet.path}`}>
           <Textarea value={text} onChangeText={setText} maxLength={MAX_BULLET_CHARS} />
         </Field>
+        {sheet.warned ? (
+          <InlineStatus tone="danger">{UNSAVED_EDIT_SHEET_WARNING}</InlineStatus>
+        ) : null}
         {local === null ? null : <InlineStatus tone="danger">{local}</InlineStatus>}
         <DecisionStatus state={edit.state} note={edit.note} />
         <Button pending={edit.state.status === 'pending'} onPress={() => void save()}>
