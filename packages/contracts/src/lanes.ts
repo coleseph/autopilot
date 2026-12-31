@@ -57,6 +57,8 @@ export const LanePolicyInputSchema = z.strictObject({
   knockoutUnknowns: Count,
   /** Days since a challenge (captcha, email code, login wall) on this board; null if never. */
   daysSinceChallenge: z.int().min(0).max(100_000).nullable(),
+  /** The job's board belongs to the company it names (T-894 D5). False caps the job at one tap. */
+  companyConfirmed: z.boolean(),
   /** The profile's autonomy setting. */
   autonomy: LaneSchema,
   /** Auto is switched on for this deployment (off for everyone until T-409 passes its gate). */
@@ -167,6 +169,8 @@ export const LanePolicyInputV2Schema = z.strictObject({
   scam: z.boolean(),
   /** The person excluded the job's company (profile exclusions). */
   companyExcluded: z.boolean(),
+  /** The job's board belongs to the company it names; false is never sent automatically (T-894 D5). */
+  companyConfirmed: z.boolean(),
   fit: z.strictObject({
     score: z.number().min(0).max(100).nullable(),
     /** The higher of the profile's threshold and the approval's minimum fit. */

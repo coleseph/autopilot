@@ -39,6 +39,8 @@ export const AUDIT_ACTIONS = [
   'artifact.rendered',
   /** T-704 part 2: the owner downloaded a rendered resume. */
   'artifact.downloaded',
+  /** T-741 part 2: the owner downloaded the first resume made from confirmed facts (no ids, no text). */
+  'resume.base_downloaded',
   /** CO-16: a user reported a posting (job id only; the reason and note stay in posting_reports). */
   'posting.reported',
   /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
@@ -167,6 +169,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.lane_placed': 'T-956',
   'artifact.rendered': 'T-704',
   'artifact.downloaded': 'T-704',
+  'resume.base_downloaded': 'T-741',
   'posting.reported': 'T-301',
   'application.submit.anomaly': 'T-409',
   'agent.action.approve': 'T-607',

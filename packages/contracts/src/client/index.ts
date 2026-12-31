@@ -179,6 +179,10 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['experience.itemDelete'], a[0], opts),
       itemUpdate: (...a: ArgsTuple<R['experience.itemUpdate']>) =>
         callRoute(routes['experience.itemUpdate'], a[0], opts),
+      resumeFile: (...a: ArgsTuple<R['experience.resumeFile']>) =>
+        callRoute(routes['experience.resumeFile'], a[0], opts),
+      resumeGet: (...a: ArgsTuple<R['experience.resumeGet']>) =>
+        callRoute(routes['experience.resumeGet'], a[0], opts),
     },
     extension: {
       fill_session: (...a: ArgsTuple<R['extension.fill_session']>) =>

@@ -206,7 +206,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
       )
     ).id;
     const board = await one<{ id: string }>(
-      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'greenhouse', 'acme') RETURNING id",
+      "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'greenhouse', 'acme', 'import') RETURNING id",
       [company],
     );
     baseJob = (

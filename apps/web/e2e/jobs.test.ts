@@ -22,6 +22,7 @@ const base = {
   reason: 'Strong on skills (9/10 required).',
   gap: null,
   savedAt: null,
+  companyConfirmed: true,
   ageDays: 2,
 };
 const queueItem = (n: number, over: object) => ({

@@ -158,6 +158,7 @@ Tokens are kept only in `chrome.storage.session`, so closing the browser unpairs
 
 ### D-26 — Forms with only an invisible bot check
 - **Status: ACCEPTED 2026-12-25 by cole — "Yes, openly, after a pilot".** Submit without disguise, stop at any visible check, pilot on cole's own account first. Recorded in ADR-0034.
+- **Extended 2026-12-31 by cole — "Yes, fill and leave the check alone".** The extension may fill a form with only an invisible check when the person presses Submit (T-889). Recorded in the amendment to ADR-0034.
 
 ### D-27 — How employers get jobs into the app
 - **Status: ACCEPTED 2026-12-25 by cole — employers link existing postings or let us read them, and can create an application from scratch in the app.** Recorded in ADR-0035.

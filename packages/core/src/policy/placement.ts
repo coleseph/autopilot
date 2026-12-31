@@ -75,6 +75,7 @@ export const PLACEMENT_REASON_CODES = [
   'employer_unanswered',
   'employer_never',
   'employer_uncertain',
+  'company_unconfirmed',
   'company_blocked',
   'org_new',
   'review_chosen',
@@ -353,6 +354,16 @@ const RULES: readonly Rule[] = [
           'employer_uncertain',
           'click',
           'One click: this company may be your current employer. Confirm before anything is sent for you.',
+          'user_choice',
+        )
+      : null,
+  // T-894 D5: a board somebody added and nobody confirmed. Never automatic; the person may send.
+  (i) =>
+    !i.companyConfirmed
+      ? reason(
+          'company_unconfirmed',
+          'click',
+          'One click: you added this page and we have not confirmed it belongs to this company.',
           'user_choice',
         )
       : null,

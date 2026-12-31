@@ -161,6 +161,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'experience.importsCreate': { body: { fileId: R1 } },
   'experience.importsGet': { params: { importId: R1 } },
   'experience.get': {},
+  'experience.resumeGet': {},
+  'experience.resumeFile': { query: { format: 'pdf' } },
   'experience.factSource': { params: { factId: R1 } },
   'experience.factUpdate': { params: { factId: R1 }, body: { verified: true } },
   'experience.factDelete': { params: { factId: R1 } },
