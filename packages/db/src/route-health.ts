@@ -127,3 +127,12 @@ export async function recordRouteHealth(
   );
   return z.enum(ROUTE_HEALTH_OUTCOMES).parse(res.rows[0]?.outcome);
 }
+
+/**
+ * System scope `ops_metrics`: hours the longest-held open route has been held, 0 when none is
+ * (`app_send_route_hold_hours`). A number only.
+ */
+export async function readSendRouteHoldHours(tx: Tx): Promise<number> {
+  const res = await tx.execute<{ h: number }>(sql`select app_send_route_hold_hours() as h`);
+  return res.rows[0]?.h ?? 0;
+}

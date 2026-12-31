@@ -202,6 +202,8 @@ export const OUTBOX_DEAD_ALARM_THRESHOLD = 1;
 /** Share of the monthly budget the LLM may use, and the alarm point (burn) within a day. */
 export const LLM_BUDGET_SHARE = 0.5;
 export const QUEUE_STUCK_SECONDS = 900;
+/** T-959 part 3: an open send route held this long for want of its daily health check pages. */
+export const SEND_ROUTE_HELD_HOURS = 24;
 export const ERROR_RATE_THRESHOLD = 10;
 
 export function metricFilterPattern(event: string): string {
@@ -365,6 +367,7 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'api.slo.requests': [['status_class'], []],
   'api.slo.duration': [['latency_class']],
   'outbox.oldest_pending_seconds': [[]],
+  'send_route.held_hours': [[]],
   'discovery.boards_fresh_ratio': [[]],
   'review.backlog_oldest_seconds': [[]],
   'processing.oldest_waiting_seconds': [['stage']],
