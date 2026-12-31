@@ -5,6 +5,7 @@ import {
   canAdd,
   factLines,
   formLine,
+  companyLine,
   GHOST_TEXT,
   ghostDetail,
   ghostLevel,
@@ -20,6 +21,7 @@ type Common = Pick<
   ShelfItem,
   | 'title'
   | 'company'
+  | 'companyConfirmed'
   | 'location'
   | 'workStyle'
   | 'pay'
@@ -43,6 +45,7 @@ function Facts({ job }: { job: Common }) {
           </div>
         ))}
       </dl>
+      {companyLine(job) === null ? null : <p>{companyLine(job)}</p>}
       {job.reason === null ? null : <p>{job.reason}</p>}
       {job.gap === null ? null : <p>Biggest gap: {job.gap}</p>}
       {job.url === null ? null : (

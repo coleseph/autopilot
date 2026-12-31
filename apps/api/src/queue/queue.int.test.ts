@@ -178,6 +178,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     });
   });
 
+  it('T-894 AC 3: the card says whether its page is confirmed as of now, and the person who added it still sees it', async () => {
+    const p = await profile(A, 'Typed page', 10);
+    const m = await match(A, p, { fit: 90 });
+    const item = async () =>
+      (await call(A, 'GET', `/v1/profiles/${p}/queue`))
+        .json<ListOut>()
+        .items.find((i) => i.matchId === m);
+    expect(await item()).toMatchObject({ companyConfirmed: true });
+    const job = await one('SELECT job_id AS id FROM matches WHERE id = $1', [m]);
+    await tdb.pool.query(
+      'UPDATE company_boards SET confirmed_via = NULL WHERE id = (SELECT board_id FROM jobs WHERE id = $1)',
+      [job],
+    );
+    // Nobody added it, so the person does not see it at all.
+    expect(await item()).toBeUndefined();
+    await tdb.pool.query(
+      'INSERT INTO user_boards (user_id, board_id) SELECT $1, board_id FROM jobs WHERE id = $2',
+      [A, job],
+    );
+    expect(await item()).toMatchObject({ companyConfirmed: false });
+  });
+
   it('AC 1: concurrent accepts never exceed the profile cap', async () => {
     const p = await profile(A, 'Concurrent', 3);
     const ids = await Promise.all(Array.from({ length: 10 }, () => match(A, p)));
