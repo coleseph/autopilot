@@ -1,5 +1,5 @@
 {
-  "id": "3a57e0c5-44b2-42ac-b364-0260c4771334",
+  "id": "9967a179-8e2c-4baa-aab3-ace92e0a1969",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -13932,6 +13932,12 @@
         "interviewers": {
           "name": "interviewers",
           "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "organizer_hash": {
+          "name": "organizer_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
