@@ -8,7 +8,7 @@ import type { BudgetDecision } from './budget.js';
 import { NEAR_LIMIT_PERMILLE } from './pots.js';
 import type { RouteShare } from './routing.js';
 
-export const llmBudgetNearLimit = defineCounter({
+const llmBudgetNearLimit = defineCounter({
   name: 'llm.budget.near_limit',
   description: 'Holds taken while a route or a pot of the day is at 70% or more of its limit',
   unit: '1',

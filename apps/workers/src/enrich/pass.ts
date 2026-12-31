@@ -16,7 +16,6 @@ import {
   releaseClaims,
   enrichBacklog,
   meanEnrichmentCostMicros,
-  routeBudgetRemaining,
   type DataAccess,
   type EnrichmentRow,
   type PendingJob,
@@ -31,11 +30,11 @@ import {
   type BudgetLimits,
   type Gateway,
   type LlmErrorCode,
-  type RouteName,
 } from '@autopilot/llm-gateway';
 import { type Logger } from '@autopilot/observability';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { prepareJobs, type PreparedJob } from './prepare.js';
+import { remainingByRoute, type RouteLimitsFn } from './remaining.js';
 import { COMBINED_ROUTE_NAMES, ROUTE_NAMES, writeOf } from './rules.js';
 import {
   demandShare,
@@ -59,14 +58,8 @@ export interface EnrichDeps {
    */
   readonly pacing?: {
     readonly limits: BudgetLimits;
-    /**
-     * The route and pot limits as the gateway holds calls against them (T-980). Absent: each
-     * route's base from `limits`, no pot.
-     */
-    readonly routeLimits?: (route: RouteName) => Promise<{
-      readonly routeLimitMicros: number;
-      readonly potLimitMicros: number | null;
-    }>;
+    /** The route and pot limits as the gateway holds calls against them (T-980). */
+    readonly routeLimits?: RouteLimitsFn;
     readonly log: Pick<Logger, 'info' | 'warn'>;
   };
 }
@@ -190,10 +183,6 @@ function routeLimitMicros(limits: BudgetLimits, route: string): number {
   );
 }
 
-function shared<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return data.withSystemTx({ scope: 'llm_ledger_shared', reason, trace: currentOrigin() }, fn);
-}
-
 const worstPerJob = (combined: boolean): number =>
   worstCasePerJobMicros(
     pacedRoutes(combined).map((r) => ({
@@ -201,30 +190,6 @@ const worstPerJob = (combined: boolean): number =>
       maxTokens: ROUTING_TABLE[r as keyof typeof ROUTING_TABLE].maxTokens,
     })),
   );
-
-/** What is left today on each paced route; the tightest one bounds the claim. */
-async function remainingByRoute(
-  deps: EnrichDeps & { readonly pacing: NonNullable<EnrichDeps['pacing']> },
-): Promise<Record<string, number>> {
-  const out: Record<string, number> = {};
-  for (const route of pacedRoutes(deps.combinedRoute === true)) {
-    const lim =
-      deps.pacing.routeLimits === undefined
-        ? {
-            routeLimitMicros: routeLimitMicros(deps.pacing.limits, route),
-            potLimitMicros: undefined,
-          }
-        : await deps.pacing.routeLimits(route as RouteName);
-    out[route] = await shared(deps.data, `read the remaining budget of ${route}`, (tx) =>
-      routeBudgetRemaining(tx, {
-        route,
-        routeLimitMicros: lim.routeLimitMicros,
-        ...(lim.potLimitMicros === undefined ? {} : { potLimitMicros: lim.potLimitMicros }),
-      }),
-    );
-  }
-  return out;
-}
 
 /**
  * Emits `enrich.backlog` per level and `llm.route.spend_forecast` per route (design section 6).
@@ -295,7 +260,9 @@ export async function runEnrichPass(
   let remaining: Record<string, number> | undefined;
   if (paced !== undefined && options.only === undefined) {
     try {
-      remaining = await remainingByRoute(paced);
+      remaining = await remainingByRoute(paced, pacedRoutes(deps.combinedRoute === true), (route) =>
+        routeLimitMicros(paced.pacing.limits, route),
+      );
     } catch {
       // Fail closed like the gateway: an unreadable budget claims nothing this pass.
       paced.pacing.log.warn('budget unreadable; not claiming', {

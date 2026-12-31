@@ -11,7 +11,7 @@ import { ROUTING_TABLE, type RouteName, type RouteShare } from './routing.js';
 export const MAX_CEILING_USD = 1_000;
 
 /** Parts of the ceiling per pot, in percent: people 70, background 24, visitors 6. */
-export const POT_PERCENT = { people: 70, background: 24, visitors: 6 } as const;
+const POT_PERCENT = { people: 70, background: 24, visitors: 6 } as const;
 
 export interface PotLimits {
   readonly peopleMicros: number;
@@ -54,7 +54,7 @@ export const PER_ACTIVE_MICROS: Readonly<Partial<Record<RouteName, number>>> = {
   weeklyStrategyNarrative: 0,
   gradeRubric: 0,
 };
-export const DEFAULT_PER_ACTIVE_MICROS = 20_000;
+const DEFAULT_PER_ACTIVE_MICROS = 20_000;
 
 /** min(base + perActive x activeUsers, the pot of the route's share). `base` is the route's own base. */
 export function routeLimitWithUsers(
@@ -69,7 +69,7 @@ export function routeLimitWithUsers(
 }
 
 /** Names every route that the table above does not cover on purpose: a new route needs a decision. */
-export const ROUTES_WITHOUT_PER_ACTIVE: readonly RouteName[] = (
+const ROUTES_WITHOUT_PER_ACTIVE: readonly RouteName[] = (
   Object.keys(ROUTING_TABLE) as RouteName[]
 ).filter((r) => PER_ACTIVE_MICROS[r] === undefined);
 
