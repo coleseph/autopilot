@@ -321,6 +321,7 @@ export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export { loadBaseResumeInputs, type BaseResumeInputs } from './tailoring.js';
 export * from './experience-bank.js';
 export * from './experience-notes.js';
+export * from './experience-notes-ref.js';
 export * from './needs-you.js';
 export * from './match-repo.js';
 export { touchLastActive } from './activity.js';

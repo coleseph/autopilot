@@ -84,6 +84,12 @@ import {
   type PracticeInput,
 } from '../practice/index.js';
 import {
+  experienceNotePurgeHandler,
+  experienceNoteReadHandler,
+  type NotePurgeInput,
+  type NoteReadInput,
+} from '../experience-notes/index.js';
+import {
   resumeImportHandler,
   resumeImportPurgeHandler,
   type ResumeImportInput,
@@ -141,6 +147,9 @@ export interface WorkerWiring {
   /** T-728 D7, dev/test only: divides every scheduled period (SCHEDULE_SCALE). */
   readonly scheduleScale?: number;
   readonly workflows?: {
+    /** T-741: read one described experience; with its purge, 24 hours after it was started. */
+    readonly experienceNoteRead?: Def<NoteReadInput>;
+    readonly experienceNotePurge?: Def<NotePurgeInput>;
     readonly resumeImport?: Def<ResumeImportInput>;
     /** Always with resumeImport: drops staged import text after 24 hours. */
     readonly resumeImportPurge?: Def<ResumeImportPurgeInput>;
@@ -269,6 +278,12 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
   const wf = w.workflows ?? {};
   return {
     'workflow.needs_you_resolved': forwardNeedsYouResolution(w.data),
+    ...(wf.experienceNoteRead
+      ? { 'workflow.experience_note_read': experienceNoteReadHandler(wf.experienceNoteRead) }
+      : {}),
+    ...(wf.experienceNotePurge
+      ? { 'workflow.experience_note_purge': experienceNotePurgeHandler(wf.experienceNotePurge) }
+      : {}),
     ...(wf.resumeImport ? { 'workflow.resume_import': resumeImportHandler(wf.resumeImport) } : {}),
     ...(wf.resumeImportPurge
       ? { 'workflow.resume_import_purge': resumeImportPurgeHandler(wf.resumeImportPurge) }
@@ -324,6 +339,8 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'workflow.ghost_timer': 'alarm_only',
     'files.scan': 'alarm_only',
     'workflow.practice': 'alarm_only',
+    'workflow.experience_note_read': 'alarm_only',
+    'workflow.experience_note_purge': 'alarm_only',
     'workflow.resume_import': 'alarm_only',
     'workflow.resume_import_purge': 'alarm_only',
     'workflow.needs_you_resolved': 'alarm_only',
