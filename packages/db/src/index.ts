@@ -233,6 +233,7 @@ export {
 export * from './retention.js';
 export * from './board-confirmation.js';
 export * from './employer-claims.js';
+export * from './shared-copy-care.js';
 export * from './employer-job-reads.js';
 export {
   EMPLOYER_MAX_DRAFTS,

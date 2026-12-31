@@ -15,6 +15,7 @@ import type { AppSecretName } from './secrets.js';
 import {
   AUDIO_OBJECTS,
   GUEST_OBJECT_PREFIX,
+  SHARED_OBJECT_PREFIX,
   STT_OUTPUT_PREFIX,
   USER_OBJECT_PREFIXES,
 } from './storage.js';
@@ -852,6 +853,7 @@ export class Compute extends Construct {
     role.addToPolicy(this.audioVersionList('AudioSweepListVersions', buckets));
     this.addAccountDeletionObjects(role, buckets);
     this.addGuestFiles(role, buckets);
+    this.addSharedFiles(role, buckets.documents);
     // The daily AI opt-out check (privacy.ai_optout_check) runs here with the other scheduled jobs.
     role.addToPolicy(
       new iam.PolicyStatement({
@@ -927,6 +929,25 @@ export class Compute extends Construct {
         actions: ['s3:ListBucketVersions'],
         resources: guestBuckets.map((b) => b.bucketArn),
         conditions: { StringLike: { 's3:prefix': `${GUEST_OBJECT_PREFIX}*` } },
+      }),
+    );
+  }
+
+  /** T-969: the daily sweep of shared copies erases files no copy names, under `shared/` only. */
+  private addSharedFiles(role: iam.Role, documents: s3.IBucket): void {
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'SharedFilesDelete',
+        actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+        resources: [documents.arnForObjects(`${SHARED_OBJECT_PREFIX}*`)],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'SharedFilesListVersions',
+        actions: ['s3:ListBucketVersions'],
+        resources: [documents.bucketArn],
+        conditions: { StringLike: { 's3:prefix': `${SHARED_OBJECT_PREFIX}*` } },
       }),
     );
   }

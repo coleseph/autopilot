@@ -272,6 +272,15 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Delete every visitor without an account from a restored database',
   },
+  /**
+   * The copies employers received (T-969 part 3c): shreds withdrawn ones after their hold, and tells which
+   * stored files no copy names, through app_shred_shared_copies and app_unreferenced_shared_files. No
+   * policy of its own: the worker reads no copy.
+   */
+  shared_copies: {
+    subject: 'none',
+    description: 'Shred withdrawn copies after their hold; find stored files that no copy names',
+  },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;

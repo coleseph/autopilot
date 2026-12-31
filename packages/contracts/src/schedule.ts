@@ -75,6 +75,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-863',
   },
+  /**
+   * T-969: shreds withdrawn copies whose hold is over, then deletes stored files that no copy names and
+   * that are older than a day. A run that could not delete a file fails.
+   */
+  'privacy.shared_copy_sweep': {
+    role: 'privacy',
+    everyMs: DAY_MS,
+    timeoutMs: 30 * MINUTE_MS,
+    item: 'T-969',
+  },
   /** T-602 (AC 5): records whether the AWS AI services opt-out policy is in effect. */
   'privacy.ai_optout_check': {
     role: 'privacy',

@@ -92,7 +92,12 @@ import {
 import type { WorkflowDefinition } from '../workflows/define.js';
 import { runFilesSweep } from '../files/sweep.js';
 import { runGuestSweep } from '../privacy/guest-sweep.js';
-import { inAppDeliveryHandler, type InAppDeliveryInput } from '../in-app/index.js';
+import {
+  inAppDeliveryHandler,
+  runSharedCopySweep,
+  type InAppDeliveryInput,
+  type SharedFiles,
+} from '../in-app/index.js';
 import type { GuestFiles } from '../privacy/object-eraser.js';
 import type { QuarantineStore } from '../files/quarantine-store.js';
 import type { ScheduledJobs } from '../workflows/scheduled.js';
@@ -195,6 +200,8 @@ export interface WorkerWiring {
    * version of their quarantine object. Deletes user data, so only the privacy service sets it.
    */
   readonly filesSweep?: { readonly store: QuarantineStore };
+  /** T-969: the stored files of copies employers received; with it their sweep runs. */
+  readonly sharedFiles?: SharedFiles;
   /** T-863: the files of visitors without an account; with it the guest sweep runs. */
   readonly guestFiles?: GuestFiles;
   /** Turns on the hourly break-glass review (T-512, CO-15). Only the privacy service may set it. */
@@ -370,6 +377,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const breakglass = w.breakglassReview;
   const filesSweep = w.filesSweep;
   const guestFiles = w.guestFiles;
+  const sharedFiles = w.sharedFiles;
   return {
     ...(deletion
       ? {
@@ -452,6 +460,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'privacy.guest_sweep': {
             run: async () => {
               await runGuestSweep({ data: w.data, files: guestFiles });
+            },
+          },
+        }
+      : {}),
+    ...(sharedFiles
+      ? {
+          'privacy.shared_copy_sweep': {
+            run: async () => {
+              await runSharedCopySweep({ data: w.data, files: sharedFiles });
             },
           },
         }

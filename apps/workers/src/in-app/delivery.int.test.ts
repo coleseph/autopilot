@@ -16,12 +16,23 @@ import { placeDrafted, sendRouteOpen } from '../draft/place.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import { senderOf, type Sender } from './__tests__/delivery-rig.js';
 import { useInAppRig, type InAppRig } from './__tests__/in-app-rig.js';
+import { runSharedCopySweep, SHARED_FILE_MIN_AGE_MS } from './copy-sweep.js';
+import type { SharedFiles } from './shared-files.js';
 import { registerInAppDelivery, type InAppDeliveryDeps } from './workflow.js';
 
 const it = originIt(vitestIt);
 installTestTracer();
 const trace = testTraceOrigin();
 const SELF_ID = 'PLANTED-SELF-ID';
+/** The stand-in bucket, for the sweep. Everything in it was stored just now. */
+const storedFiles = (objects: Map<string, Uint8Array>): SharedFiles => ({
+  erase: async (unreferenced, before) => {
+    if (before.getTime() < Date.now()) return 0;
+    const gone = await unreferenced([...objects.keys()]);
+    for (const key of gone) objects.delete(key);
+    return gone.size;
+  },
+});
 const FORM = formOf(library('email'), library('resume'));
 
 describe.skipIf(DATABASE_URL === undefined)('T-969 sending an application inside the app', () => {
@@ -100,6 +111,24 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 sending an application inside
     // Every attempt wrote its own object; the copy names only the one it was committed with.
     expect(s.objects.size).toBe(3);
     expect((await s.open(id)).pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  it('T-969 AC 1: the daily sweep deletes what the dead attempts stored, and the copy still opens (condition 4)', async () => {
+    const { r, s, id } = await ready();
+    s.failCommits(2);
+    await run(r, id);
+    expect(s.objects.size).toBe(3);
+    const sweep = (now: Date) =>
+      runSharedCopySweep({ data: r.data, files: storedFiles(s.objects), now: () => now });
+    // Everything is young: a sweep in the middle of a send deletes nothing.
+    expect(await sweep(new Date())).toEqual({ shredded: 0, filesDeleted: 0 });
+    const later = new Date(Date.now() + SHARED_FILE_MIN_AGE_MS + 60_000);
+    expect(await sweep(later)).toEqual({ shredded: 0, filesDeleted: 2 });
+    expect([...s.objects.keys()]).toEqual((await s.open(id)).row.files);
+    const [line] = await r.q<{ target_id: string }>(
+      `SELECT target_id FROM audit_events WHERE actor = 'system:shared_copies' AND action = 'data.delete' ORDER BY created_at DESC LIMIT 1`,
+    );
+    expect(line).toEqual({ target_id: 'shared_copies:0:files2' });
   });
 
   it('T-969 AC 1: two attempts at once leave one copy, and it opens (condition 9)', async () => {

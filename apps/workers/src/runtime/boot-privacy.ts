@@ -15,7 +15,12 @@ import { LambdaClient } from '@aws-sdk/client-lambda';
 import { OrganizationsClient } from '@aws-sdk/client-organizations';
 import { stripeDeletionHook } from '../billing/index.js';
 import { createReviewWiring } from '../breakglass/aws.js';
-import { createS3SharedWriter, registerInAppDelivery, sharedWriter } from '../in-app/index.js';
+import {
+  createS3SharedFiles,
+  createS3SharedWriter,
+  registerInAppDelivery,
+  sharedWriter,
+} from '../in-app/index.js';
 import { createS3AudioStore } from '../practice/index.js';
 import {
   createMemoryDeletionLedger,
@@ -217,6 +222,15 @@ function filesSweep(ctx: WorkerCtx): WorkerWiring['filesSweep'] {
   };
 }
 
+/** T-969: dev and test keep no old files, and their store cannot list them. */
+function sharedFiles(ctx: WorkerCtx): WorkerWiring['sharedFiles'] {
+  if (!workerGroupEnabled(ctx.cfg, 'storage')) {
+    ctx.disabled.push('privacy.shared_copy_sweep');
+    return undefined;
+  }
+  return createS3SharedFiles({ client: s3Client(ctx), bucket: ctx.cfg.S3_DOCUMENTS_BUCKET ?? '' });
+}
+
 function practiceAudio(ctx: WorkerCtx): WorkerWiring['practiceAudio'] {
   const { cfg } = ctx;
   if (!workerGroupEnabled(cfg, 'storage')) {
@@ -263,6 +277,7 @@ export function buildPrivacy(ctx: WorkerCtx): WorkerWiring {
   const review = breakglass(ctx);
   const audio = practiceAudio(ctx);
   const sweep = filesSweep(ctx);
+  const shared = sharedFiles(ctx);
   return {
     data,
     workflows: {
@@ -281,6 +296,7 @@ export function buildPrivacy(ctx: WorkerCtx): WorkerWiring {
     guestFiles: stores.guests,
     ...(audio ? { practiceAudio: audio } : {}),
     ...(sweep ? { filesSweep: sweep } : {}),
+    ...(shared ? { sharedFiles: shared } : {}),
     ...(review ? { breakglassReview: review } : {}),
   };
 }

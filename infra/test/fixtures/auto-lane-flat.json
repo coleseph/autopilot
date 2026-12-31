@@ -2974,6 +2974,35 @@
               "Sid": "GuestFilesListVersions"
             },
             {
+              "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "getAtt": ["Storage/Documents/Resource", "Arn"]
+                    },
+                    "/shared/*"
+                  ]
+                ]
+              },
+              "Sid": "SharedFilesDelete"
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "shared/*"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Storage/Documents/Resource", "Arn"]
+              },
+              "Sid": "SharedFilesListVersions"
+            },
+            {
               "Action": "organizations:DescribeEffectivePolicy",
               "Effect": "Allow",
               "Resource": "*",
@@ -3104,7 +3133,25 @@
                 "getAtt": ["Breakglass/Reviewer/Resource", "Arn"]
               },
               "Sid": "InvokeBreakglassReviewer"
-            },
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "PolicyName": "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748",
+        "Roles": [
+          {
+            "ref": "Compute/PrivacyWorkersTaskRole/Resource"
+          }
+        ]
+      }
+    },
+    "Compute/PrivacyWorkersTaskRole/OverflowPolicy1/Resource": {
+      "type": "AWS::IAM::ManagedPolicy",
+      "properties": {
+        "Description": "Part of the policies for Autopilot-dev-platform/Compute/PrivacyWorkersTaskRole",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
             {
               "Action": ["logs:DescribeLogStreams", "logs:FilterLogEvents"],
               "Effect": "Allow",
@@ -3125,7 +3172,6 @@
           ],
           "Version": "2012-10-17"
         },
-        "PolicyName": "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748",
         "Roles": [
           {
             "ref": "Compute/PrivacyWorkersTaskRole/Resource"

@@ -4977,6 +4977,44 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "GuestFilesListVersions",
             },
             {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    "/shared/*",
+                  ],
+                ],
+              },
+              "Sid": "SharedFilesDelete",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "shared/*",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageDocumentsCD3FCE94",
+                  "Arn",
+                ],
+              },
+              "Sid": "SharedFilesListVersions",
+            },
+            {
               "Action": "organizations:DescribeEffectivePolicy",
               "Effect": "Allow",
               "Resource": "*",
@@ -5147,6 +5185,24 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               },
               "Sid": "InvokeBreakglassReviewer",
             },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748",
+        "Roles": [
+          {
+            "Ref": "ComputePrivacyWorkersTaskRole48638454",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ComputePrivacyWorkersTaskRoleOverflowPolicy10910FA6F": {
+      "Properties": {
+        "Description": "Part of the policies for Autopilot-dev-platform/Compute/PrivacyWorkersTaskRole",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
             {
               "Action": [
                 "logs:DescribeLogStreams",
@@ -5170,14 +5226,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "PolicyName": "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748",
         "Roles": [
           {
             "Ref": "ComputePrivacyWorkersTaskRole48638454",
           },
         ],
       },
-      "Type": "AWS::IAM::Policy",
+      "Type": "AWS::IAM::ManagedPolicy",
     },
     "ComputeScannerExecutionRole40A3B841": {
       "Properties": {
@@ -21563,6 +21618,44 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "GuestFilesListVersions",
             },
             {
+              "Action": [
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageDocumentsCD3FCE94",
+                        "Arn",
+                      ],
+                    },
+                    "/shared/*",
+                  ],
+                ],
+              },
+              "Sid": "SharedFilesDelete",
+            },
+            {
+              "Action": "s3:ListBucketVersions",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "shared/*",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageDocumentsCD3FCE94",
+                  "Arn",
+                ],
+              },
+              "Sid": "SharedFilesListVersions",
+            },
+            {
               "Action": "organizations:DescribeEffectivePolicy",
               "Effect": "Allow",
               "Resource": "*",
@@ -21733,6 +21826,24 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               },
               "Sid": "InvokeBreakglassReviewer",
             },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748",
+        "Roles": [
+          {
+            "Ref": "ComputePrivacyWorkersTaskRole48638454",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ComputePrivacyWorkersTaskRoleOverflowPolicy10910FA6F": {
+      "Properties": {
+        "Description": "Part of the policies for Autopilot-prod-platform/Compute/PrivacyWorkersTaskRole",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
             {
               "Action": [
                 "logs:DescribeLogStreams",
@@ -21756,14 +21867,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "PolicyName": "ComputePrivacyWorkersTaskRoleDefaultPolicy552AD748",
         "Roles": [
           {
             "Ref": "ComputePrivacyWorkersTaskRole48638454",
           },
         ],
       },
-      "Type": "AWS::IAM::Policy",
+      "Type": "AWS::IAM::ManagedPolicy",
     },
     "ComputeScannerExecutionRole40A3B841": {
       "Properties": {

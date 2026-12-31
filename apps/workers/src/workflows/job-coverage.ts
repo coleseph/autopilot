@@ -14,6 +14,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runAudioSweep: 'privacy.audio_sweep',
   runFilesSweep: 'privacy.files_sweep',
   runGuestSweep: 'privacy.guest_sweep',
+  runSharedCopySweep: 'privacy.shared_copy_sweep',
   pollEventsOnce: 'notify.ses_events',
   runOptOutCheck: 'privacy.ai_optout_check',
   runClosedJobSweep: 'discovery.closed_job_sweep',

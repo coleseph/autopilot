@@ -104,6 +104,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'privacy.files_sweep',
       'privacy.guest_sweep',
       'privacy.retention_purge',
+      'privacy.shared_copy_sweep',
     ]);
     expect(gmail.jobs).toEqual(['inbox.gmail_poll']);
   });

@@ -12,6 +12,8 @@ export const AUDIO_RETENTION_TAG = { key: 'retention', value: '24h' } as const;
 export const STT_OUTPUT_PREFIX = 'stt/';
 /** Files of visitors without an account (T-863), `guests/<guest id>/<file id>`. */
 export const GUEST_OBJECT_PREFIX = 'guests/';
+/** T-969: the files of the copies employers receive, in the documents bucket only. */
+export const SHARED_OBJECT_PREFIX = 'shared/';
 /** Practice audio keys in both T-109 buckets (packages/speech, apps/workers practice). */
 export const AUDIO_OBJECTS = 'users/*/audio/*';
 /**

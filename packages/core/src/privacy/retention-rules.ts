@@ -830,8 +830,7 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: {
       kind: 'keep',
       reason:
-        'belongs to the organisation; the T-969 delivery worker deletes the key and files of a withdrawn copy after its hold',
-      manual: true,
+        'belongs to the organisation; privacy.shared_copy_sweep drops the content, the key and the files of a withdrawn copy after its hold',
     },
   },
   {

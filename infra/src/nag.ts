@@ -1,7 +1,11 @@
 import { CfnElement, Names, Stack, Token, Validations } from 'aws-cdk-lib';
 import type { IConstruct } from 'constructs';
 import type { EnvName } from './config.js';
-import { GUEST_OBJECT_PREFIX, USER_OBJECT_PREFIXES } from './constructs/storage.js';
+import {
+  GUEST_OBJECT_PREFIX,
+  SHARED_OBJECT_PREFIX,
+  USER_OBJECT_PREFIXES,
+} from './constructs/storage.js';
 import { MOBILE_SYMBOLS_PREFIX, mobileSymbolsBucketName } from './names.js';
 
 interface Ack {
@@ -245,6 +249,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
         USER_OBJECT_PREFIXES.map((p) => res(`${c.arnOf(b)}/${p}*`)),
       ),
       ...guestFiles(c),
+      res(`${c.arnOf('Storage/Documents')}/${SHARED_OBJECT_PREFIX}*`), // T-969: the sweep of shared copies
       // T-512 (CO-15): the break-glass review reads the database's pgaudit log group, only that one.
       res(
         `arn:aws:logs:${c.region}:${c.account}:log-group:/aws/rds/instance/<DatabasePostgres277EF4CB>/postgresql:*`,

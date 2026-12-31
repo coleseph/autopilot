@@ -258,15 +258,18 @@ describe('T-005 security acceptance', () => {
       Resource?: unknown;
     })[];
   };
+  /** Every statement of a task role: past 10,240 characters CDK moves the rest to managed policies. */
   const policyOf = (t: Template, rolePrefix: string): Doc['Statement'] => {
-    const entries = Object.entries(t.findResources('AWS::IAM::Policy')).filter(([id]) =>
-      id.startsWith(`Compute${rolePrefix}TaskRoleDefaultPolicy`),
-    );
-    expect(entries).toHaveLength(1);
-    const [entry] = entries;
-    if (entry === undefined) throw new Error(`No policy for ${rolePrefix}`);
-    return (entry[1] as { Properties: { PolicyDocument: Doc } }).Properties.PolicyDocument
-      .Statement;
+    const of = (type: string, part: string): Doc['Statement'][] =>
+      Object.entries(t.findResources(type))
+        .filter(([id]) => id.startsWith(`Compute${rolePrefix}TaskRole${part}Policy`))
+        .map(
+          ([, p]) =>
+            (p as { Properties: { PolicyDocument: Doc } }).Properties.PolicyDocument.Statement,
+        );
+    const inline = of('AWS::IAM::Policy', 'Default');
+    expect(inline).toHaveLength(1);
+    return [...inline, ...of('AWS::IAM::ManagedPolicy', 'Overflow')].flat();
   };
 
   it('S4: a multi-region, validated, encrypted trail writes to an Object Lock bucket', () => {
@@ -471,6 +474,20 @@ describe('T-005 security acceptance', () => {
         ],
       },
     });
+  });
+
+  it('T-969: the sweep of shared copies deletes under shared/ only, and no other service may', () => {
+    const shared = (role: string) =>
+      policyOf(prod, role).filter((st) => JSON.stringify(st).includes('shared/'));
+    const found = shared('PrivacyWorkers');
+    expect(found.map((st) => asArray(st.Action))).toEqual([
+      ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+      ['s3:ListBucketVersions'],
+    ]);
+    expect(asArray(found[0]?.Resource as unknown[])).toHaveLength(1);
+    expect(JSON.stringify(found[0]?.Resource)).toMatch(/StorageDocuments.*"\/shared\/\*"/);
+    expect(found[1]?.Condition).toEqual({ StringLike: { 's3:prefix': 'shared/*' } });
+    for (const role of ['Api', 'Workers']) expect(shared(role), role).toEqual([]);
   });
 
   it('T-863 AC 4: the visitor sweep deletes under guests/ only, and no other service may', () => {
@@ -678,6 +695,7 @@ describe('T-005 security acceptance', () => {
       '/exports/*',
       '/guests/*', // T-863, pinned by its own test above
       '/review/users/*',
+      '/shared/*', // T-969, pinned by its own test above
       '/stt/*',
       '/traces/*',
       '/users/*',
@@ -788,6 +806,7 @@ describe('T-005 security acceptance', () => {
           asArray(st.Action).includes('s3:DeleteObjectVersion') &&
           st.Sid !== 'AccountDeletionObjects' &&
           st.Sid !== 'GuestFilesDelete' && // T-863, pinned by its own test above
+          st.Sid !== 'SharedFilesDelete' && // T-969, pinned by its own test above
           st.Sid !== 'ScanQuarantineVersions', // T-716, pinned by its own test below
       );
       expect(versioned).toHaveLength(1);
