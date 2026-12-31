@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1649 columns: 5 S3, 94 S2, 879 S1, 671 S0.
+153 tables, 1660 columns: 5 S3, 94 S2, 879 S1, 682 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -51,6 +51,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`seniority_levels`](#seniority_levels) | Catalog | global | no | S0 | T-201 | versioned |
 | [`companies`](#companies) | Discovery | global | no | S1 | T-304 | kept; retired flag |
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
+| [`board_proposals`](#board_proposals) | Discovery | global | no | S0 | T-829 | kept |
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
@@ -768,6 +769,26 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
 | `gone_first_at` | S0 |  | when the first of those reads happened |
 | `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
+| `move_checked_at` | S0 |  | when the search for an employer that moved ran for this retired board (T-829) |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### board_proposals
+
+Owner **global** · RLS **no** · item T-829 · retention: kept
+
+A proposal only: nothing registers or crawls the board. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `retired_board_id` | S0 |  |  |
+| `company_id` | S0 |  |  |
+| `ats` | S0 |  |  |
+| `slug` | S0 |  |  |
+| `evidence` | S0 |  | same_slug or careers_link |
+| `detail` | S0 |  | where the careers link was found; no page content |
+| `status` | S0 |  | open, accepted or dismissed |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
