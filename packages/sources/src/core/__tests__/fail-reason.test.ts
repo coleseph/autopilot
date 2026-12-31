@@ -1,5 +1,5 @@
 /** T-828 AC 1: every failed check names a reason from the closed list, and only the reason. */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { CRAWL_FAIL_REASONS } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
@@ -10,10 +10,12 @@ import { FetchPolicyError } from '../net-policy.js';
 const SRC = join(import.meta.dirname, '..', '..');
 
 function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sources(path);
-    return name.endsWith('.ts') && !name.endsWith('.test.ts') ? [readFileSync(path, 'utf8')] : [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const path = join(dir, e.name);
+    if (e.isDirectory()) return e.name === '__tests__' ? [] : sources(path);
+    return e.name.endsWith('.ts') && !e.name.endsWith('.test.ts')
+      ? [readFileSync(path, 'utf8')]
+      : [];
   });
 }
 
