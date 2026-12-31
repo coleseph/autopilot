@@ -29,6 +29,7 @@ export interface ComputeProps {
     readonly telemetry: kms.IKey;
     readonly credentials: kms.IKey;
     readonly importKey: kms.IKey;
+    readonly sharedCopies: kms.IKey;
     readonly notify: kms.IKey;
     readonly auditExport: kms.IKey;
     readonly tokenSigning: { readonly published: readonly kms.IKey[] };
@@ -181,6 +182,11 @@ const gmailTokenContext = {
 const importKeyContext = {
   StringEquals: { 'kms:EncryptionContext:purpose': 'resume_import' },
   Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:import_id': 'false' },
+};
+
+/** Copies employers receive (T-969 D8): every call names the organisation and the copy. */
+const sharedCopyContext = {
+  Null: { 'kms:EncryptionContext:org_id': 'false', 'kms:EncryptionContext:copy_id': 'false' },
 };
 
 /**
@@ -789,7 +795,7 @@ export class Compute extends Construct {
     const role = this.mkTaskRole(
       'PrivacyWorkers',
       assumedBy,
-      'Privacy workers: data export, export cleanup, account deletion; user key unwrap',
+      'Privacy workers: data export, export cleanup, account deletion, in-app sends; user key unwrap',
     );
     role.addToPolicy(dbConnect);
     // Account deletion (T-701 1e, google.revoke): opens the user's Gmail refresh token once, to
@@ -800,6 +806,15 @@ export class Compute extends Construct {
         actions: ['kms:Decrypt'],
         resources: [keys.credentials.keyArn],
         conditions: gmailTokenContext,
+      }),
+    );
+    // T-969: a fresh key for each copy it sends. It never opens one again.
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'SharedCopyKeys',
+        actions: ['kms:GenerateDataKey'],
+        resources: [keys.sharedCopies.keyArn],
+        conditions: sharedCopyContext,
       }),
     );
     role.addToPolicy(

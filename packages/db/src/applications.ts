@@ -215,6 +215,35 @@ async function systemSkipReasonOf(
 }
 
 /**
+ * The outbox row that sends an automatic application. A job an employer wrote in the app is delivered
+ * by the privacy worker, and no browser is started for it (T-969); every other one goes to the runner.
+ */
+async function enqueueSend(
+  tx: Tx,
+  row: { readonly id: string; readonly userId: string; readonly ats: string | null },
+  at: { readonly eventId: string; readonly trace: TraceOrigin; readonly availableAt?: Date },
+): Promise<void> {
+  const { eventId, ...when } = at;
+  const ids = { applicationId: row.id, userId: row.userId };
+  if (row.ats === 'autopilot')
+    await enqueueOutbox(tx, {
+      ...when,
+      userId: row.userId,
+      topic: 'workflow.deliver_in_app',
+      payload: ids,
+      idempotencyKey: `${eventId}:workflow.deliver_in_app`,
+    });
+  else
+    await enqueueOutbox(tx, {
+      ...when,
+      userId: row.userId,
+      topic: 'workflow.submit',
+      payload: { ...ids, lane: 'auto' },
+      idempotencyKey: `${eventId}:workflow.submit`,
+    });
+}
+
+/**
  * Validate and apply one transition inside `tx` (withUserTx, or withSystemTx
  * with a user-subject scope). Throws InvalidTransitionError for an illegal edge
  * and ApplicationNotFoundError when the row is missing or not visible.
@@ -231,6 +260,7 @@ export async function applyTransition(
       userId: applications.userId,
       state: applications.state,
       lane: applications.lane,
+      ats: applications.ats,
     })
     .from(applications)
     .where(eq(applications.id, input.applicationId))
@@ -321,6 +351,10 @@ export async function applyTransition(
   if (arrived && (result.to === 'awaiting_review' || result.to === 'auto_ready'))
     await observeReadyLatency(tx, row.id, result.to === 'auto_ready' ? 'auto' : 'review');
   for (const effect of result.effects) {
+    if (effect.topic === 'workflow.submit') {
+      await enqueueSend(tx, row, { eventId, trace: input.trace });
+      continue;
+    }
     await enqueueOutbox(tx, {
       userId: row.userId,
       topic: effect.topic,
@@ -334,17 +368,13 @@ export async function applyTransition(
   // that closed meanwhile. A drafted application gets its preparation, which places it again.
   if (sendAfter !== null) {
     const ids = { applicationId: row.id, userId: row.userId };
-    const later = { userId: row.userId, trace: input.trace, availableAt: sendAfter };
     if (result.to === 'auto_ready')
-      await enqueueOutbox(tx, {
-        ...later,
-        topic: 'workflow.submit',
-        payload: { ...ids, lane: 'auto' },
-        idempotencyKey: `${eventId}:workflow.submit`,
-      });
+      await enqueueSend(tx, row, { eventId, trace: input.trace, availableAt: sendAfter });
     else
       await enqueueOutbox(tx, {
-        ...later,
+        userId: row.userId,
+        trace: input.trace,
+        availableAt: sendAfter,
         topic: 'workflow.prepare_answers',
         payload: ids,
         idempotencyKey: `${eventId}:workflow.prepare_answers`,

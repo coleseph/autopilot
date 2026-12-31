@@ -135,7 +135,7 @@ export function kmsFor(
   ctx: WorkerCtx,
   keyId: string | undefined,
   tag: string,
-  label: 'data' | 'credentials' | 'notify' | 'import',
+  label: 'data' | 'credentials' | 'notify' | 'import' | 'shared',
 ) {
   if (keyId !== undefined) {
     const kms = ctx.clients.kms ?? new AwsKms(new KMSClient(ctx.region));

@@ -5,14 +5,17 @@
  */
 import { createS3QuarantineStore } from '../files/quarantine-store.js';
 import { createStripeAdapter } from '@autopilot/billing';
-import { CredentialCipher, UserKeyring } from '@autopilot/crypto';
+import { CredentialCipher, SharedCopyKeyService, UserKeyring } from '@autopilot/crypto';
 import { createWrappedKeyStore } from '@autopilot/db';
 import { createGoogleOAuth } from '@autopilot/inbox';
+import { errorClassOf } from '@autopilot/observability';
+import type { SharedObjectWriter } from '@autopilot/sending';
 import { CloudWatchLogsClient } from '@aws-sdk/client-cloudwatch-logs';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { OrganizationsClient } from '@aws-sdk/client-organizations';
 import { stripeDeletionHook } from '../billing/index.js';
 import { createReviewWiring } from '../breakglass/aws.js';
+import { createS3SharedWriter, registerInAppDelivery, sharedWriter } from '../in-app/index.js';
 import { createS3AudioStore } from '../practice/index.js';
 import {
   createMemoryDeletionLedger,
@@ -40,7 +43,12 @@ import {
   registerExportDownloadCleanup,
 } from '../privacy/workflow.js';
 import { kmsFor, localOnly, s3Client, type WorkerCtx } from './boot-context.js';
-import { createDevExportStore, createDevObjectEraser, devObjects } from './dev-objects.js';
+import {
+  createDevExportStore,
+  createDevObjectEraser,
+  createDevSharedWriter,
+  devObjects,
+} from './dev-objects.js';
 import type { WorkerWiring } from './compose.js';
 import { workerGroupEnabled } from './config.js';
 
@@ -71,6 +79,7 @@ interface Stores {
   readonly objects: ObjectEraser;
   readonly ledger: DeletionLedger;
   readonly guests: GuestFiles;
+  readonly shared: SharedObjectWriter;
 }
 
 function buildStores(ctx: WorkerCtx): Stores {
@@ -85,16 +94,19 @@ function buildStores(ctx: WorkerCtx): Stores {
       objects: createDevObjectEraser(dev),
       ledger: createMemoryDeletionLedger(),
       guests: noGuestFiles,
+      shared: createDevSharedWriter(dev),
     };
   }
   if (!workerGroupEnabled(cfg, 'storage')) {
     localOnly(ctx, 'in-memory export and deletion stores', 'memory-privacy-stores');
+    const exports = memoryExportStore();
     return {
-      exports: memoryExportStore(),
+      exports,
       // Nothing was ever uploaded to a bucket in this mode, so there is nothing to erase.
       objects: { deleteByPrefix: () => Promise.resolve(0) },
       ledger: createMemoryDeletionLedger(),
       guests: noGuestFiles,
+      shared: sharedWriter((key, sealed) => exports.put(key, sealed)),
     };
   }
   const client = s3Client(ctx);
@@ -109,6 +121,7 @@ function buildStores(ctx: WorkerCtx): Stores {
   return {
     exports: createS3ExportStore({ client, bucket: cfg.S3_DOCUMENTS_BUCKET ?? '' }),
     objects: createS3ObjectEraser({ client, buckets }),
+    shared: createS3SharedWriter({ client, bucket: cfg.S3_DOCUMENTS_BUCKET ?? '' }),
     ledger,
     // Not the traces bucket: a visitor has no applications, and the role may not list there for them.
     guests: createS3GuestFiles({
@@ -220,6 +233,24 @@ function practiceAudio(ctx: WorkerCtx): WorkerWiring['practiceAudio'] {
   };
 }
 
+/** T-969: the last check, the copy and the receipt of an automatic application inside the app. */
+function inAppDelivery(ctx: WorkerCtx, keyring: UserKeyring, store: SharedObjectWriter) {
+  const { kms, keyId } = kmsFor(ctx, ctx.cfg.KMS_SHARED_COPIES_KEY_ID, 'shared copies', 'shared');
+  return registerInAppDelivery({
+    data: ctx.data,
+    keys: keyring,
+    copyKeys: new SharedCopyKeyService(kms, keyId),
+    store,
+    onGaveUp: (applicationId, err) => {
+      ctx.log.error('in-app delivery gave up', {
+        event: 'in_app.delivery.gave_up',
+        applicationId,
+        errorClass: errorClassOf(err),
+      });
+    },
+  });
+}
+
 export function buildPrivacy(ctx: WorkerCtx): WorkerWiring {
   const { data } = ctx;
   const { kms, keyId } = kmsFor(ctx, ctx.cfg.KMS_DATA_KEY_ID, 'user data keys', 'data');
@@ -236,6 +267,7 @@ export function buildPrivacy(ctx: WorkerCtx): WorkerWiring {
     data,
     workflows: {
       dataExport: registerDataExport({ data, keyring, store: stores.exports }),
+      inAppDelivery: inAppDelivery(ctx, keyring, stores.shared),
       exportDownloadCleanup: registerExportDownloadCleanup({ store: stores.exports }),
       accountDeletion: registerAccountDeletion({
         data,

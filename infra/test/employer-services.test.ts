@@ -216,6 +216,7 @@ describe('T-965 part 5: employer services', { timeout: 120_000 }, () => {
       credentialsKeyArn: 'k',
       objectsKeyArn: 'k',
       importKeyArn: 'k',
+      sharedCopiesKeyArn: 'k',
       resumeExtractFunction: 'f',
       documentsBucket: 'b',
       quarantineBucket: 'b',

@@ -92,6 +92,7 @@ import {
 import type { WorkflowDefinition } from '../workflows/define.js';
 import { runFilesSweep } from '../files/sweep.js';
 import { runGuestSweep } from '../privacy/guest-sweep.js';
+import { inAppDeliveryHandler, type InAppDeliveryInput } from '../in-app/index.js';
 import type { GuestFiles } from '../privacy/object-eraser.js';
 import type { QuarantineStore } from '../files/quarantine-store.js';
 import type { ScheduledJobs } from '../workflows/scheduled.js';
@@ -159,6 +160,8 @@ export interface WorkerWiring {
     readonly billingSync?: Def<BillingSyncInput>;
     readonly dataExport?: Def<DataExportInput>;
     readonly exportDownloadCleanup?: Def<ExportDownloadCleanupInput>;
+    /** T-969: automatic applications to employers inside the app. */
+    readonly inAppDelivery?: Def<InAppDeliveryInput>;
     readonly accountDeletion?: Def<AccountDeletionInput>;
   };
   /** Turns on the daily retention purge (T-210). Only the privacy service may set it (CO-13). */
@@ -281,6 +284,9 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
     ...(wf.practice ? { 'workflow.practice': practiceHandler(wf.practice) } : {}),
     ...(wf.filesScan ? { 'files.scan': filesScanHandler(wf.filesScan) } : {}),
     ...(wf.autoAttempt ? { 'workflow.submit': autoAttemptHandler(wf.autoAttempt) } : {}),
+    ...(wf.inAppDelivery
+      ? { 'workflow.deliver_in_app': inAppDeliveryHandler(wf.inAppDelivery) }
+      : {}),
     ...(wf.ghostTimer ? { 'workflow.ghost_timer': ghostTimerHandler(wf.ghostTimer) } : {}),
     ...(wf.readyReminder
       ? {
@@ -317,6 +323,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
   Object.freeze({
     'workflow.draft': 'raise_needs_you',
     'workflow.submit': 'alarm_only',
+    'workflow.deliver_in_app': 'alarm_only',
     'workflow.prepare_answers': 'alarm_only',
     'workflow.agent_run': 'alarm_only',
     'workflow.ghost_timer': 'alarm_only',

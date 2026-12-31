@@ -282,6 +282,13 @@ export const OUTBOX_PAYLOADS = {
     })
     .strict(),
   /**
+   * T-969: send an automatic application to an employer inside the app. Written in place of
+   * `workflow.submit` for a job an employer wrote here; the privacy service claims it.
+   */
+  'workflow.deliver_in_app': z
+    .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
    * T-408 part 3a-2: prepare the form answers of an application that entered review
    * (`awaiting_review`) or manual prep (`manual_prep`). Ids only; the worker loads the rest.
    */

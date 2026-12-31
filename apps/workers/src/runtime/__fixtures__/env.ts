@@ -78,6 +78,7 @@ export const stagingEnv = (role: 'general' | 'privacy' | 'gmail'): Record<string
             }
           : {
               KMS_DATA_KEY_ID: 'alias/autopilot/staging/data',
+              KMS_SHARED_COPIES_KEY_ID: 'alias/autopilot/staging/sharedcopies',
               KMS_CREDENTIALS_KEY_ID: 'alias/autopilot/staging/credentials',
               WORKOS_API_KEY: fakeApiKey('workos'),
               S3_TRACES_BUCKET: 'autopilot-staging-traces',

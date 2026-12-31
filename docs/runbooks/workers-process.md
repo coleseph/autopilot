@@ -37,6 +37,7 @@ Required in staging and prod (dev and test fall back to stand-ins, each named in
 | `general` | `LLM_MODE=live`, `LLM_ALLOW_LIVE=1`, `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`                  | replayed model answers; a missing fixture fails the call                                  |
 | `general` | `CONTACT_KEYS` (`1:<base64>,...`, every retained version)                                   | ephemeral contact key                                                                     |
 | `privacy` | `KMS_DATA_KEY_ID`                                                                           | local KMS; set `LOCAL_KMS_SEED` (as `pnpm dev:stack` does) to unwrap keys the API wrapped |
+| `privacy` | `KMS_SHARED_COPIES_KEY_ID` (T-969, `alias/autopilot/<env>/sharedcopies`)                    | local KMS                                                                                 |
 | `privacy` | `S3_QUARANTINE_BUCKET`, `S3_DOCUMENTS_BUCKET`, `S3_TRACES_BUCKET`, `DELETION_LEDGER_BUCKET` | in-memory export store and ledger; nothing to erase                                       |
 | `privacy` | `BREAKGLASS_REVIEW_FUNCTION`, `BREAKGLASS_DB_LOG_GROUP`                                     | no break-glass review                                                                     |
 | `privacy` | `KMS_CREDENTIALS_KEY_ID`, `STRIPE_SECRET_KEY`, `WORKOS_API_KEY` (account deletion hooks)    | local KMS; no Stripe or WorkOS hook                                                       |

@@ -392,6 +392,7 @@ describe('services stack', { timeout: 60_000 }, () => {
       breakerFunction: 'autopilot-dev-breaker',
       reviewerFunction: 'autopilot-dev-reviewer',
       dbAuditLogGroup: '/aws/rds/instance/x/postgresql',
+      sharedCopiesKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/sharedcopies',
       notifyKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/notify',
       tokenSigning: {
         signingAlias: 'alias/autopilot/dev/token-signing-1',

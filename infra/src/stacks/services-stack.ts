@@ -117,6 +117,7 @@ export class ServicesStack extends Stack {
       credentialsKeyArn: platform.keys.credentials.keyArn,
       objectsKeyArn: platform.keys.objects.keyArn,
       importKeyArn: platform.keys.importKey.keyArn,
+      sharedCopiesKeyArn: platform.keys.sharedCopies.keyArn,
       resumeExtractFunction: platform.resumeSandbox.fn.functionName,
       documentsBucket: platform.storage.documents.bucketName,
       quarantineBucket: platform.storage.quarantine.bucketName,

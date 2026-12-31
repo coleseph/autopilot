@@ -71,6 +71,12 @@ export class Keys extends Construct {
    */
   public readonly importKey: kms.Key;
   /**
+   * The copies employers receive (T-969 D8, ADR-0026 amendment): one data key per copy, with the
+   * context {org_id, copy_id}. The privacy workers only generate; nothing that wraps a user's own key
+   * can open a copy, and this key opens nothing of a user.
+   */
+  public readonly sharedCopies: kms.Key;
+  /**
    * Web Push subscription secrets (T-717 decision 2, ADR-0026 amendment): the API may only
    * encrypt, the workers may only decrypt, both bound to `purpose=push` plus a per-row context.
    * Separate from the data key so the per-user DEK grant never opens a push secret.
@@ -111,6 +117,7 @@ export class Keys extends Construct {
     this.credentials = make('Credentials', 'third-party OAuth tokens (Gmail)');
     this.cache = make('Cache', 'shared KV store (rate limits, auth state)');
     this.importKey = make('Import', 'per-import resume staging keys');
+    this.sharedCopies = make('SharedCopies', 'applications shared with employers');
     this.notify = make('Notify', 'web push subscription secrets');
     this.auditExport = make('AuditExport', 'audit export (Object Lock) objects');
 

@@ -75,6 +75,8 @@ export const WorkerBootSchema = z.object({
   AWS_REGION: optional(z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/)),
   KMS_DATA_KEY_ID: optional(kmsKey),
   KMS_CREDENTIALS_KEY_ID: optional(kmsKey),
+  /** The shared-copies CMK (T-969 D8): one data key per copy an employer receives. Privacy role only. */
+  KMS_SHARED_COPIES_KEY_ID: optional(kmsKey),
   /** The S3 objects CMK: Transcribe writes its output under it. */
   KMS_OBJECTS_KEY_ID: optional(kmsKey),
   /** The notify CMK: the workers open push subscription secrets with it (T-717). */
@@ -234,6 +236,7 @@ export const ROLE_REQUIRED_OUTSIDE_DEV = {
   privacy: [
     'AWS_REGION',
     'KMS_DATA_KEY_ID',
+    'KMS_SHARED_COPIES_KEY_ID',
     // Account deletion hooks (T-701 1e): Gmail grant revoke, Stripe cancel, WorkOS user delete.
     'KMS_CREDENTIALS_KEY_ID',
     'STRIPE_SECRET_KEY',

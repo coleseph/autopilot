@@ -7,7 +7,8 @@
  * - `gmail`: mailbox sync, undo, disconnect and the poll (`GMAIL_TOPICS`, `inbox.gmail_poll`). Its
  *   task role (`GmailWorkers`) is the only one that opens Gmail refresh tokens in normal operation
  *   (CO-18, TM-INB-01), so a crawler, ATS or resume compromise does not reach them.
- * - `privacy`: data export, export-download cleanup, account deletion and the bulk scheduled jobs
+ * - `privacy`: data export, export-download cleanup, account deletion, sending an application to an
+ *   employer inside the app (T-969) and the bulk scheduled jobs
  *   (`SCHEDULED_JOB_ROLES`, CO-13). Its task role (`PrivacyWorkers`) is the only worker role with
  *   `EnvelopeKeysUnwrapOnly`, and opens a Gmail token only to revoke the grant on account deletion.
  * - `crawl`: the board crawl's lane loops (T-950 §D2). It claims no outbox topic, registers no
@@ -34,6 +35,8 @@ export type WorkerRole = z.infer<typeof WorkerRole>;
 export const PRIVACY_TOPICS = [
   'workflow.export',
   'workflow.export_download_cleanup',
+  // T-969: the send reads the person's own answers, so it needs their data key.
+  'workflow.deliver_in_app',
 ] as const satisfies readonly OutboxTopic[];
 
 /** Outbox topics only the gmail service may claim (CO-18): each one opens a refresh token. */
@@ -43,8 +46,8 @@ export const GMAIL_TOPICS = [
   'gmail.disconnect',
 ] as const satisfies readonly OutboxTopic[];
 
-/** Workflow name prefixes only the privacy service may register (account deletion, exports). */
-export const PRIVACY_WORKFLOW_PREFIXES = ['account.deletion', 'privacy.'] as const;
+/** Workflow name prefixes only the privacy service may register (deletion, exports, in-app sends). */
+export const PRIVACY_WORKFLOW_PREFIXES = ['account.deletion', 'privacy.', 'in_app.'] as const;
 
 /** Workflow name prefixes only the gmail service may register (none are defined today). */
 export const GMAIL_WORKFLOW_PREFIXES = ['gmail.', 'inbox.gmail'] as const;

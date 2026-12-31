@@ -501,6 +501,19 @@ export class PlatformStack extends Stack {
         'Something other than the workers or API role used the resume import key (staged resume ' +
         'text). Find the caller in CloudTrail and follow the data key exposure playbook.',
     });
+    // T-969: only the privacy workers make the keys of copies that employers receive, and nothing opens
+    // one yet: the employer API gets its own grant with the screens that show a copy.
+    new KeyUseAlarm(this, 'SharedCopiesKeyOtherCaller', {
+      ...common,
+      dataKey: this.keys.sharedCopies,
+      name: 'SharedCopiesKeyOtherCaller',
+      exceptRole: this.compute.taskRoles.privacyWorkers,
+      eventNames: ['Decrypt', 'GenerateDataKey'],
+      threshold: 1,
+      description:
+        'Something other than the privacy workers role used the shared copies key (applications that ' +
+        'employers received). Find the caller in CloudTrail and follow the data key exposure playbook.',
+    });
     // CO-20: the audit export key is used by the workers for GenerateDataKey and Encrypt (S3 PUT)
     // and, in a verification, by the MFA verifier role for Decrypt only. Two alarms, so a worker
     // Decrypt (or a verifier write) pages even though IAM blocks it today.

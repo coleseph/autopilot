@@ -66,6 +66,7 @@ export interface EnvInputs {
   readonly objectsKeyArn: string;
   /** Resume import staging keys (T-203, ADR-0026 amendment). */
   readonly importKeyArn: string;
+  readonly sharedCopiesKeyArn: string;
   /** The no-egress resume extractor Lambda (T-203 section 4.1). */
   readonly resumeExtractFunction: string;
   readonly documentsBucket: string;
@@ -229,6 +230,7 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         WORKER_MAX_SLOTS: '2',
         WEB_ORIGIN: `https://${i.hosts.app}`,
         KMS_DATA_KEY_ID: i.dataKeyArn,
+        KMS_SHARED_COPIES_KEY_ID: i.sharedCopiesKeyArn,
         KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,

@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isOwnObjectKey } from '@autopilot/crypto';
 import { openDevObjectDir, type DevObjectDir } from '@autopilot/files';
+import type { SharedObjectWriter } from '@autopilot/sending';
+import { sharedWriter } from '../in-app/index.js';
 import { UPLOAD_KEY, type ScanStore } from '../files/scan-store.js';
 import type { ObjectEraser } from '../privacy/deletion.js';
 import { isExportObjectKey } from '../privacy/export-store.js';
@@ -104,6 +106,12 @@ export function createDevExportStore(dir: () => Promise<DevObjectDir>): ExportSt
     },
   };
 }
+
+/** createS3SharedWriter over the dev directory (T-969): the same key guard. */
+export const createDevSharedWriter = (dir: () => Promise<DevObjectDir>): SharedObjectWriter =>
+  sharedWriter(async (objectKey, sealed) => {
+    await (await dir()).put('clean', objectKey, sealed);
+  });
 
 /** createS3ObjectEraser over the dev directory (T-810): same prefix check, both buckets. */
 export function createDevObjectEraser(dir: () => Promise<DevObjectDir>): ObjectEraser {
