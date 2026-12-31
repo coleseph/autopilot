@@ -32,6 +32,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runSearchReconcile: 'job_search.reconcile',
   runMatchFanout: 'match.fanout',
   runOpsSnapshot: 'ops.metrics_snapshot',
+  runCrawlMeasures: 'crawl.measures',
   runRouteHealth: 'send.route_health',
   runAuditExport: 'audit.export',
   runAuditExportReconcile: 'audit.export_reconcile',

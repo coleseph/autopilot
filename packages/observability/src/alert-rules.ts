@@ -359,6 +359,13 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'api.slo.duration': [['latency_class']],
   'outbox.oldest_pending_seconds': [[]],
   'discovery.boards_fresh_ratio': [[]],
+  'crawl.coverage_ratio': [['vendor']],
+  'crawl.coverage_change': [['vendor']],
+  'crawl.listed_change_ratio': [['vendor']],
+  'crawl.freshness_ratio': [['vendor']],
+  'crawl.searchable_ratio': [['vendor']],
+  'crawl.closed_ratio': [['vendor']],
+  'crawl.stale_hosts': [[]],
   'review.backlog_oldest_seconds': [[]],
   'processing.oldest_waiting_seconds': [['stage']],
   'workflow.runs': [['outcome', 'workflow'], ['outcome']],
@@ -387,3 +394,52 @@ export const CRAWL_SHAPE_VENDORS = [
   'recruitee',
   'workable',
 ] as const;
+
+/**
+ * T-828 D3 and D5: the four crawl measures, their targets and alarm thresholds. The pass (apps/workers/src/crawl),
+ * the page, the infra alarms and the runbook all read this one object. Alarms are tickets, not pages. Ratios are
+ * 0 to 1. A system with fewer than `minBoards` active boards publishes no ratio (one board would move it by
+ * 5 points). `jsonld` is the hiring system key of the career pages read through schema.org markup.
+ */
+export const CRAWL_MEASURES = {
+  minBoards: 20,
+  /** 1. coverage: of the postings the sites list, how many we hold. */
+  coverage: { target: 0.98, alarmBelow: 0.95, alarmDropPoints: 0.03, periodMinutes: 60 },
+  /** The sum of `listed` over boards read both now and a day ago, against that day: 20% under it alarms. */
+  listedDrop: { alarmBelow: 0.8, periodMinutes: 60 },
+  /** 2. freshness: share of active boards read well inside twice their cadence. */
+  freshness: {
+    target: 0.95,
+    alarmBelow: 0.9,
+    jsonldAlarmBelow: 0.75,
+    periodMinutes: 60,
+    periods: 2,
+  },
+  /** A host with at least `minBoards` active boards, fewer than half fresh. */
+  staleHost: { minBoards: 5, alarmAt: 1, periodMinutes: 60, periods: 1 },
+  /** 3. first seen to searchable: share of new postings findable within an hour, over 24 hours. */
+  searchable: { target: 0.95, alarmBelow: 0.8, withinHours: 1, periodMinutes: 60, periods: 2 },
+  /** 4. removed to closed: share of removed postings closed within 36 hours, over 24 hours. */
+  closed: { target: 0.95, alarmBelow: 0.8, withinHours: 36, periodMinutes: 60, periods: 6 },
+} as const;
+
+/** The metric names the `crawl.measures` pass sets (all but `crawl.stale_hosts` carry `vendor`). */
+export const CRAWL_MEASURE_METRICS = [
+  'crawl.coverage_ratio',
+  'crawl.coverage_change',
+  'crawl.listed_change_ratio',
+  'crawl.freshness_ratio',
+  'crawl.searchable_ratio',
+  'crawl.closed_ratio',
+] as const;
+export const CRAWL_STALE_HOSTS_METRIC = 'crawl.stale_hosts';
+
+/** T-828: every crawl measure alarm id (the alarm name is `autopilot-<env>-<id>`); docs/runbooks/crawl.md has a line for each. */
+export const CRAWL_ALARM_IDS: readonly string[] = [
+  ...[...CRAWL_SHAPE_VENDORS, 'jsonld'].flatMap((v) =>
+    ['coverage', 'coverage-drop', 'listed-drop', 'freshness', 'searchable', 'closed'].map(
+      (k) => `crawl-${k}-${v}`,
+    ),
+  ),
+  'crawl-stale-host',
+];

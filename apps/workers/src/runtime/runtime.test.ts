@@ -129,6 +129,7 @@ const GENERAL_JOBS = [
   'discovery.scam_score',
   'job_search.reconcile',
   'match.fanout',
+  'crawl.measures',
   'ops.metrics_snapshot',
   'send.route_health',
   'audit.export',

@@ -17,6 +17,8 @@ import {
   PROCESSING_LAG,
   PROCESSING_LAG_STAGES,
   SLO,
+  CRAWL_ALARM_IDS,
+  CRAWL_MEASURES,
   T718_ALARM_IDS,
   badMinutesAt,
 } from '@autopilot/observability/alert-rules';
@@ -45,6 +47,36 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     });
   const named = (id: string) => alarms.find((a) => a['AlarmName'] === `autopilot-dev-${id}`);
 
+  it('T-828 AC 3: every crawl alarm is deployed switched off, with the numbers of CRAWL_MEASURES', () => {
+    const m = CRAWL_MEASURES;
+    const thresholds: Record<string, number> = {
+      'crawl-coverage-greenhouse': m.coverage.alarmBelow,
+      'crawl-coverage-drop-greenhouse': -m.coverage.alarmDropPoints,
+      'crawl-listed-drop-greenhouse': m.listedDrop.alarmBelow,
+      'crawl-freshness-greenhouse': m.freshness.alarmBelow,
+      'crawl-freshness-jsonld': m.freshness.jsonldAlarmBelow,
+      'crawl-searchable-greenhouse': m.searchable.alarmBelow,
+      'crawl-closed-greenhouse': m.closed.alarmBelow,
+      'crawl-stale-host': m.staleHost.alarmAt,
+    };
+    for (const id of CRAWL_ALARM_IDS) {
+      const a = named(id);
+      expect(a, id).toBeDefined();
+      expect(a?.['ActionsEnabled'], id).toBe(false);
+    }
+    for (const [id, threshold] of Object.entries(thresholds))
+      expect(named(id)?.['Threshold'], id).toBe(threshold);
+    expect(named('crawl-closed-greenhouse')?.['EvaluationPeriods']).toBe(m.closed.periods);
+    const doc = readFileSync(
+      fileURLToPath(new URL('../../docs/runbooks/crawl.md', import.meta.url)),
+      'utf8',
+    );
+    for (const id of CRAWL_ALARM_IDS.filter(
+      (x) => x.endsWith('greenhouse') || x.endsWith('stale-host'),
+    ))
+      expect(doc, id).toContain(id.replace('greenhouse', '<system>'));
+  });
+
   it('puts the T-718 alarms in their own nested stack', () => {
     expect(sloStack).toBeDefined();
     const t = Template.fromStack(sloStack as Stack);
@@ -52,7 +84,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
     const single = 13 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
-    expect(n).toBe(single + BURN_SLOS.length * BURN_WINDOWS.length * 3);
+    expect(n).toBe(single + CRAWL_ALARM_IDS.length + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
 
   type MathAlarm = {

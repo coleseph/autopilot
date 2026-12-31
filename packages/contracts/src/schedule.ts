@@ -235,6 +235,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-705',
   },
   /**
+   * T-828 D5: every ten minutes writes the hour's row of crawl_measures per hiring system and sets the
+   * coverage, freshness, searchable, closed and stale-host gauges the crawl alarms read (scope `discovery`).
+   */
+  'crawl.measures': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 2 * MINUTE_MS,
+    item: 'T-828',
+  },
+  /**
    * T-718 D5: one aggregate read a minute sets the database gauges (outbox lag, scheduler ages,
    * board freshness, drafting backlog) through app_ops_snapshot.
    */

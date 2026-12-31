@@ -77,6 +77,8 @@ table("crawl_measures", "Discovery", "global", "T-828", "400 days", [
     ("closed_within", "S0"),
     ("closed_over", "S0"),
     ("closed_waiting", "S0"),
+    ("listed_now_cohort", "S0", "", "postings listed now by boards that also had a complete listing a day ago"),
+    ("listed_then_cohort", "S0", "", "what those same boards listed a day ago (from the ledger)"),
     ("measured_at", "S0")],
     note="Counts only, never ratios: whoever reads it divides. Holds no user data.")
 table("job_sources", "Discovery", "global", "T-301", "kept", G(

@@ -525,6 +525,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     },
     // T-718: the database gauges, read once a minute.
     opsSnapshot: { data },
+    crawlMeasures: { data },
     // T-959 part 2: the daily send route health measure; it can only close a route.
     routeHealth: { data, log: ctx.log },
     ...(auditExport ? { auditExport } : {}),

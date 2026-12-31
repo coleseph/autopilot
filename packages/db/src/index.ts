@@ -293,6 +293,14 @@ export {
 export * from './crawl-detail-claim.js';
 export { countElsewhere, NO_STATS, recordBoardRun, type RunStats } from './crawl-runs.js';
 export {
+  crawlRatios,
+  readCoverageDayAgo,
+  staleHosts,
+  writeCrawlMeasures,
+  type CrawlMeasureRow,
+  type CrawlRatios,
+} from './crawl-measures.js';
+export {
   commitDetailBatch,
   type DetailColumns,
   type DetailCommitSummary,

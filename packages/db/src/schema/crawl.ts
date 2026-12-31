@@ -148,6 +148,8 @@ export const crawlMeasures = pgTable(
     closedWithin: integer('closed_within').default(0).notNull(), // S0
     closedOver: integer('closed_over').default(0).notNull(), // S0
     closedWaiting: integer('closed_waiting').default(0).notNull(), // S0
+    listedNowCohort: integer('listed_now_cohort').default(0).notNull(), // S0
+    listedThenCohort: integer('listed_then_cohort').default(0).notNull(), // S0
     measuredAt: timestamp('measured_at', TZ).defaultNow().notNull(), // S0
   },
   (t) => [primaryKey({ columns: [t.hour, t.ats] })],

@@ -132,3 +132,31 @@ job. This is accepted: it ends by itself. The contract migration that drops `com
 ## User-added pages before the visibility filters (T-894)
 
 A careers page a person adds stays unconfirmed until an import or staff confirm it, and only that person sees its jobs. Boards written before T-894 have no record of who added them, so run `pnpm ops:backfill-user-boards` once with the worker connection before the first deploy of the filters. It gives each such board a company named from the board, moves its jobs, and records the person who added it. It is safe to run again and does not use the network. It prints `{"fixed":n,"remaining":n}`; `remaining` should be 0.
+
+## Crawl measures and their alarms (T-828)
+
+The scheduled job `crawl.measures` (general role, every 10 minutes, scope `discovery`) writes the hour's row of
+`crawl_measures` for each hiring system and sets the gauges below. Ratios are never stored: `crawlRatios`
+(`packages/db/src/crawl-measures.ts`) divides, and a system with fewer than 20 active boards, or nothing to divide
+by, publishes nothing ("no data", never 0% or 100%). Targets and thresholds live in `CRAWL_MEASURES`
+(`packages/observability/src/alert-rules.ts`); the pass, the alarms and this page read them from there.
+`crawl_latency_hourly` (kept 90 days) holds the counts of measures 3 and 4, added to by the role step and the
+closing step in their own transaction; `crawl_measures` is kept 400 days.
+
+**All of these alarms are tickets, not pages, and ship with actions switched off.** Turn them on two days after
+part 1 (the ledger and the reasons) is live everywhere: until then a board is "never read" until a new worker has
+read it, which takes up to one cadence (26.4 hours). The first load of many boards also sets off
+`crawl-searchable-<system>`; a stalled step is caught sooner by `processing-lag-*` (T-824).
+
+| Alarm                          | Fires when                                                                                  | What to look at                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `crawl-coverage-<system>`      | under 95% of the listed postings are stored (target 98%)                                    | `listed` against `stored` in `crawl_measures`; `leftover` is "open here, not on the site"        |
+| `crawl-coverage-drop-<system>` | coverage is 3 points under the same hour yesterday                                          | a bug that drops postings on the way in; compare `crawl_board_runs.written` and `quarantined`    |
+| `crawl-listed-drop-<system>`   | the same boards list 20% fewer postings than a day ago                                      | the site changed (a shape change shows in `fail_reason`) or it lists less; coverage stays fine   |
+| `crawl-freshness-<system>`     | under 90% of active boards read well inside twice their cadence, 2 hours (75% for `jsonld`) | paused and failing boards (`fail_reason`), a stale host                                          |
+| `crawl-searchable-<system>`    | under 80% of new postings are searchable within an hour, 2 hours                            | the role step: `processing-lag-roles`; jobs without `role_id` older than an hour count as misses |
+| `crawl-closed-<system>`        | under 80% of removed postings are closed within 36 hours, 6 hours                           | second listings: a board with open jobs at `missing_count >= 1` that is not read again           |
+| `crawl-stale-host`             | one host with 5 or more active boards has fewer than half of them fresh                     | the host's pause (`crawl_host_holds`), its robots.txt or a bot check; the page names the hosts   |
+
+Release order: the migration only adds. `app_ops_snapshot` keeps today's definition of a fresh board until part 4
+(it then reads `read_ok_at`, not before part 1 has been live for two days).
