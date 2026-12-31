@@ -57,10 +57,9 @@ export class JobMailService extends Construct {
     this.downAlarm(service, props.platform);
   }
 
-  private task({ config, platform, jobMail, image, version }: JobMailServiceProps) {
-    const { sorter, store, gate } = jobMail;
-    const { region } = jobMail;
-    const env = deployEnv(config);
+  private task(props: JobMailServiceProps): ecs.FargateTaskDefinition {
+    const { config, platform, image } = props;
+    const { sorter } = props.jobMail;
     // Immutable: the job mail stack owns every statement on these roles.
     const role = (name: string, r: iam.IRole) =>
       iam.Role.fromRoleArn(this, name, r.roleArn, { mutable: false });
@@ -75,9 +74,6 @@ export class JobMailService extends Construct {
       executionRole: role('Exec', sorter.executionRole),
       taskRole: role('Role', sorter.taskRole),
     });
-    // By ARN, so that ECS adds no grant of its own: the execution role in the job mail stack has it.
-    const secret = (name: string, s: secretsmanager.ISecret) =>
-      secretsmanager.Secret.fromSecretCompleteArn(this, name, s.secretArn);
     const linux = new ecs.LinuxParameters(this, 'Linux', { initProcessEnabled: true });
     linux.dropCapabilities(ecs.Capability.ALL);
     task.addContainer('mail-workers', {
@@ -88,6 +84,34 @@ export class JobMailService extends Construct {
       readonlyRootFilesystem: true,
       linuxParameters: linux,
       stopTimeout: Duration.seconds(30),
+      ...this.settings(props),
+      logging: ecs.LogDrivers.awsLogs({
+        logGroup: sorter.logGroup,
+        streamPrefix: 'mail-workers',
+      }),
+      healthCheck: {
+        command: [
+          'CMD',
+          '/nodejs/bin/node',
+          '/app/healthcheck.mjs',
+          `http://127.0.0.1:${String(WORKERS_HEALTH_PORT)}/readyz`,
+        ],
+        interval: Duration.seconds(15),
+        timeout: Duration.seconds(5),
+        retries: 3,
+        startPeriod: Duration.seconds(30),
+      },
+    });
+    return task;
+  }
+
+  private settings({ config, platform, jobMail, version }: JobMailServiceProps) {
+    const { store, gate, region } = jobMail;
+    const env = deployEnv(config);
+    // By ARN, so that ECS adds no grant of its own: the execution role in the job mail stack has it.
+    const secret = (name: string, s: secretsmanager.ISecret) =>
+      secretsmanager.Secret.fromSecretCompleteArn(this, name, s.secretArn);
+    return {
       environment: {
         ENV: env,
         AUTOPILOT_ENV: env,
@@ -110,24 +134,7 @@ export class JobMailService extends Construct {
         // The whole text, as the gate reads it: both must make the same hashes.
         JOB_MAIL_ADDRESS_KEY: ecs.Secret.fromSecretsManager(secret('AddressKey', gate.addressKey)),
       },
-      logging: ecs.LogDrivers.awsLogs({
-        logGroup: sorter.logGroup,
-        streamPrefix: 'mail-workers',
-      }),
-      healthCheck: {
-        command: [
-          'CMD',
-          '/nodejs/bin/node',
-          '/app/healthcheck.mjs',
-          `http://127.0.0.1:${String(WORKERS_HEALTH_PORT)}/readyz`,
-        ],
-        interval: Duration.seconds(15),
-        timeout: Duration.seconds(5),
-        retries: 3,
-        startPeriod: Duration.seconds(30),
-      },
-    });
-    return task;
+    };
   }
 
   /** Missing data never changes the number of tasks, so a silent metric cannot take the service down. */

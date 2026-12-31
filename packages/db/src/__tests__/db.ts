@@ -287,3 +287,4 @@ export {
   type RealClockCall,
 } from './database-clock.js';
 export { clearPostingFlagForTest } from './posting-clear.js';
+export { seedSentApplication } from './seed-sent.js';

@@ -1,6 +1,8 @@
 /** T-1014 part 3: the mail service. What it runs, what it may do, how many tasks, and what pages. */
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
+// Deploy-time contract test, as services.test.ts: it reads the process's own boot validation.
+// eslint-disable-next-line no-restricted-imports
 import { loadMailConfig } from '../../apps/workers/src/inbound/config.js';
 import { JOB_MAIL_SORTER_LOGIN } from '../src/constructs/job-mail-sorter-access.js';
 import { MAIL_SCALING } from '../src/constructs/job-mail-service.js';
@@ -26,6 +28,7 @@ if (prod.services === undefined || prod.jobMail === undefined || dev.services ==
   throw new Error('stacks not built');
 const services = Template.fromStack(prod.services);
 const access = Template.fromStack(prod.jobMail);
+const withoutDomain = Template.fromStack(dev.services);
 
 interface Container {
   Command: string[];
@@ -44,9 +47,7 @@ describe('T-1014: the mail service', () => {
   it('runs mail.js of the workers image, and only where there is a job mail domain', () => {
     expect(container?.Command).toEqual(['/app/mail.js']);
     expect(container?.ReadonlyRootFilesystem).toBe(true);
-    expect(JSON.stringify(Template.fromStack(dev.services!).toJSON())).not.toContain(
-      'mail-workers',
-    );
+    expect(JSON.stringify(withoutDomain.toJSON())).not.toContain('mail-workers');
   });
 
   it('boots with exactly what the stack gives it', () => {

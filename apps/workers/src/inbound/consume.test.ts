@@ -1,5 +1,5 @@
 /** T-1014 part 3: what the loop of the mail service takes, keeps and gives back. */
-import { DeleteMessageCommand, ReceiveMessageCommand } from '@aws-sdk/client-sqs';
+import { DeleteMessageCommand, type ReceiveMessageCommand } from '@aws-sdk/client-sqs';
 import { describe, expect, it, vi } from 'vitest';
 import { consumeJobMail, SIDE_BY_SIDE } from './consume.js';
 
@@ -50,7 +50,7 @@ describe('the loop of the mail service', () => {
       Array.from({ length: 30 }, () => '{}'),
       async () => {
         most = Math.max(most, ++now);
-        await new Promise((ok) => setTimeout(ok, 3));
+        await new Promise((ok) => setImmediate(ok));
         now--;
       },
     );
@@ -96,7 +96,7 @@ describe('the loop of the mail service', () => {
     r.abort.abort();
     let ended = false;
     void r.done.then(() => (ended = true));
-    await new Promise((ok) => setTimeout(ok, 10));
+    await new Promise((ok) => setImmediate(ok));
     expect(ended).toBe(false);
     finish();
     await r.done;

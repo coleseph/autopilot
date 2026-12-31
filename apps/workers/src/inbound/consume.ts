@@ -53,7 +53,8 @@ const pause = (ms: number, signal: AbortSignal): Promise<void> =>
 /** Runs until `signal` aborts, then lets the messages in hand finish. */
 export async function consumeJobMail(deps: ConsumeDeps, signal: AbortSignal): Promise<void> {
   const running = new Set<Promise<void>>();
-  while (!signal.aborted) {
+  const stopped = () => signal.aborted;
+  while (!stopped()) {
     const free = SIDE_BY_SIDE - running.size;
     if (free === 0) {
       await Promise.race(running);
@@ -73,7 +74,7 @@ export async function consumeJobMail(deps: ConsumeDeps, signal: AbortSignal): Pr
         running.add(work);
       }
     } catch (e) {
-      if (signal.aborted) break;
+      if (stopped()) break;
       deps.log.warn('job mail queue not read', { outcome: 'failed', errorCode: nameOf(e) });
       await pause(deps.pauseMs ?? AFTER_AN_ERROR_MS, signal);
     }

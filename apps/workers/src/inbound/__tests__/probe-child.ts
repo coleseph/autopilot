@@ -18,7 +18,9 @@ process.stdin.on('end', () => {
   void (async () => {
     const seen = [
       await tried(() => readFileSync('/etc/passwd')),
-      await tried(() => writeFileSync('/tmp/t1014-probe', 'x')),
+      await tried(() => {
+        writeFileSync('/tmp/t1014-probe', 'x');
+      }),
       await tried(() => spawnSync('/bin/true')),
       await tried(() => fetch('http://169.254.170.2/')),
       // No credential to take, whatever the parent holds.

@@ -24,7 +24,7 @@ const hex = (c: number | undefined): number => {
 };
 
 /** Quoted-printable to bytes. `word`: the form in headers, where `_` is a space. */
-export function decodeQuotedPrintable(bytes: Uint8Array, word = false): Uint8Array {
+function decodeQuotedPrintable(bytes: Uint8Array, word = false): Uint8Array {
   const out = new Uint8Array(bytes.length);
   let n = 0;
   for (let i = 0; i < bytes.length; i += 1) {

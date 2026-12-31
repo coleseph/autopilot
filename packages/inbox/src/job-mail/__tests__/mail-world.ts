@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { UserKey } from '@autopilot/crypto';
 import type { DataAccessHandle } from '@autopilot/db';
-import { insertTestSnapshot, type TestDatabase } from '@autopilot/db/testing';
+import { seedSentApplication, type TestDatabase } from '@autopilot/db/testing';
 import { makeMailAddress } from '../addresses.js';
 
 export interface MailWorld {
@@ -33,13 +33,9 @@ export const jobsOf = (id: string) => emailOf(id).replace('@', '+jobs@');
 
 /** A person with one address of ours and one application that was sent. */
 export async function seedPerson(w: MailWorld, way: 'application' | 'forwarding') {
-  const { tdb, app, key, domain } = w;
+  const { tdb, app, jobId, key, domain } = w;
   const id = randomUUID();
-  await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
-    id,
-    `wos-${id}`,
-    emailOf(id),
-  ]);
+  const application = await seedSentApplication(tdb.pool, { id, email: emailOf(id) }, jobId);
   const made = await app.withUserTx(id, (tx) =>
     makeMailAddress(
       tx,
@@ -55,32 +51,7 @@ export async function seedPerson(w: MailWorld, way: 'application' | 'forwarding'
     ),
   );
   if (!made.made) throw new Error('no address');
-  return { id, address: made.address, application: await seedSent(w, id) };
-}
-
-async function seedSent({ tdb, jobId }: MailWorld, userId: string): Promise<string> {
-  const c = await tdb.pool.connect();
-  try {
-    await c.query('BEGIN');
-    const { rows } = await c.query<{ id: string }>(
-      "INSERT INTO applications (user_id, job_id, ats, state) VALUES ($1, $2, 'ashby', 'queued') RETURNING id",
-      [userId, jobId],
-    );
-    const id = rows[0]?.id ?? '';
-    await insertTestSnapshot(c, userId, id);
-    // Test-only history: triggers off for this transaction (superuser).
-    await c.query('SET LOCAL session_replication_role = replica');
-    await c.query("UPDATE applications SET state = 'submitted' WHERE id = $1", [id]);
-    await c.query(
-      `INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor, created_at)
-       VALUES ($1, $2, 'queued', 'submitted', 'test_seed', 'system', now() - interval '2 days')`,
-      [userId, id],
-    );
-    await c.query('COMMIT');
-    return id;
-  } finally {
-    c.release();
-  }
+  return { id, address: made.address, application };
 }
 
 /** What SES would store and announce for this letter. */
