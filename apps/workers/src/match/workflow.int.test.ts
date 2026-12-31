@@ -7,14 +7,17 @@ import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { originHook, originIt } from '@autopilot/observability/testing';
 import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
+import { SEND_APPROVAL_VERSION } from '@autopilot/contracts';
 import {
   enqueueMatchRefresh,
   enqueueOnboardingMatches,
   listMatches,
+  writeGrant,
   requestMatchRefresh,
   type DataAccess,
 } from '@autopilot/db';
 import {
+  confirmTermsForTest,
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
@@ -238,7 +241,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
           data,
           embedder,
           now: () => NOW,
-          lane: { autoAvailable: true, readyAdapters: new Set(['greenhouse']) },
+          lane: {
+            readyAdapters: new Set(['greenhouse']),
+            routeOpen: () => Promise.resolve(true),
+          },
         },
         'lanes',
       );
@@ -279,9 +285,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       'SELECT components, explanation, policy_version, weights_version, lane FROM matches WHERE job_id = $1',
       [jobs['knockout']],
     );
-    // No board, so no ATS: the provisional lane is Manual (T-310).
+    // No board, so no ATS: the provisional lane is Manual (T-310, kept by lane policy v2).
     expect(stored.rows[0]).toMatchObject({
-      policy_version: 'lane-v1',
+      policy_version: 'lane-v2',
       weights_version: 'fit-w1',
       lane: 'manual',
     });
@@ -310,15 +316,46 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     await run(A, profileA, lanes);
     let byJob = await lanesOf();
     for (const m of byJob.values()) {
-      expect(m.policy_version).toBe('lane-v1');
+      expect(m.policy_version).toBe('lane-v2');
       expect(['auto', 'one_tap', 'manual']).toContain(m.lane);
     }
-    // Every Auto condition holds except the unread form: matches are never Auto.
-    expect(byJob.get(good)).toMatchObject({ lane: 'one_tap', lane_reasons: ['form_not_checked'] });
+    // T-956: no approval yet and nobody has confirmed this system's terms: one click, with both
+    // reasons. A job with no board is still done by hand.
+    expect(byJob.get(good)).toMatchObject({
+      lane: 'one_tap',
+      lane_reasons: ['terms_need_person', 'review_chosen'],
+    });
     expect(byJob.get(jobs['vector'] ?? '')).toMatchObject({ lane: 'manual' });
     expect(byJob.get(jobs['vector'] ?? '')?.lane_reasons).toContain('ats_unsupported');
 
-    // A challenge on that board three days ago, and today's Auto cap used up.
+    // The terms are confirmed and the person approves this profile: provisionally Auto, with no
+    // reason. The form is not read yet; the draft step and the send check place again.
+    await confirmTermsForTest(tdb, 'greenhouse');
+    const web = await loginDataAccess(tdb, 'app');
+    await web.withUserTx(A, (tx) =>
+      writeGrant(tx, A, {
+        approvalId: randomUUID(),
+        textVersion: SEND_APPROVAL_VERSION,
+        scope: {
+          profileIds: [profileA],
+          dailyLimit: 5,
+          minFit: 100,
+          excludedCompanyIds: [],
+          answerGroups: ['contact'],
+        },
+        client: 'web',
+        at: new Date(),
+      }),
+    );
+    await web.close();
+    await run(A, profileA, lanes);
+    byJob = await lanesOf();
+    expect(byJob.get(good)).toMatchObject({ lane: 'auto', lane_reasons: [] });
+    // The approval asks for a fit of 100, so the placer (placer.int.test.ts) reserves nothing here.
+    expect(await run(A, profileA, lanes)).toMatchObject({ status: 'done', placed: 0 });
+    expect((await q('SELECT 1 FROM applications WHERE user_id = $1', [A])).rowCount).toBe(0);
+
+    // A check only the person can pass stopped a run on that board three days ago.
     const app = await one(
       "INSERT INTO applications (user_id, profile_id, job_id, ats, state, lane, submitted_at) VALUES ($1,$2,$3,'greenhouse','queued','auto',$4) RETURNING id",
       [A, profileA, good, new Date(NOW.getTime() - 3 * 86_400_000).toISOString()],
@@ -327,26 +364,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       "INSERT INTO attempt_traces (user_id, application_id, runtime, outcome, challenge_detected, started_at) VALUES ($1,$2,'extension','aborted',true,$3)",
       [A, app, new Date(NOW.getTime() - 3 * 86_400_000).toISOString()],
     );
-    for (let i = 0; i < 5; i++)
-      await q(
-        "INSERT INTO applications (user_id, profile_id, ats, state, lane, submitted_at) VALUES ($1,$2,'greenhouse','queued','auto',$3)",
-        [A, profileA, NOW.toISOString()],
-      );
     await run(A, profileA, lanes);
     byJob = await lanesOf();
-    expect(byJob.get(good)?.lane_reasons).toEqual([
-      'form_not_checked',
-      'recent_challenge',
-      'auto_cap_reached',
-    ]);
+    expect(byJob.get(good)).toMatchObject({ lane: 'one_tap', lane_reasons: ['interactive_check'] });
 
-    // The default deployment settings keep Auto unavailable; the profile reset restores defaults.
+    // The default deployment settings read the T-959 switch, which is closed for everyone; a
+    // profile with no choice of its own is reviewed.
     await q('UPDATE profiles SET autonomy = NULL WHERE id = $1', [profileA]);
     await run(A, profileA);
     byJob = await lanesOf();
     expect(byJob.get(good)?.lane_reasons).toEqual(
-      expect.arrayContaining(['profile_one_tap', 'auto_unavailable', 'auto_not_confirmed']),
+      expect.arrayContaining(['review_chosen', 'system_not_open']),
     );
+    await q('DELETE FROM send_approval_profiles WHERE user_id = $1', [A]);
+    await q('DELETE FROM send_approvals WHERE user_id = $1', [A]);
     await q('DELETE FROM attempt_traces WHERE user_id = $1', [A]);
     await q('DELETE FROM applications WHERE user_id = $1', [A]);
     await q('UPDATE jobs SET board_id = NULL WHERE id = $1', [good]);

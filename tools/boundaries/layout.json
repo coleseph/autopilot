@@ -133,7 +133,7 @@
   },
   "packages/llm-gateway": {
     "purpose": "The only path to any model: routing, prompts, caching, budgets, ledger, replay",
-    "mayImport": ["db", "observability"]
+    "mayImport": ["db", "kv", "observability"]
   },
   "packages/observability": {
     "purpose": "OpenTelemetry setup, the redacting logger and the audit writer",

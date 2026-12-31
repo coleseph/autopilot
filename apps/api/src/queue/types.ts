@@ -8,7 +8,7 @@ import type {
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
-export interface Window {
+interface Window {
   readonly day: number;
   readonly week: number;
 }

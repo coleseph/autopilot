@@ -10,3 +10,4 @@ export {
 } from './kv.js';
 export * from './valkey.js';
 export * from './iam.js';
+export { createGuestNotice, GUEST_IDLE_SECONDS, type GuestNotice } from './guest-notice.js';
