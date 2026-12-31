@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e3bb48a14eaafaa47e501fe6ef42883595eedefc45aedf30ec4e1a574daf4ea9';
+export const REGISTER_HASH = 'fb8f77b5c768018cffdcc58de88eb31239e19c480e4f5a2925d69db0b678665a';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -254,6 +254,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.retired_at': { cls: 'S0', flags: '' },
   'company_boards.retired_reason': { cls: 'S0', flags: '' },
   'company_boards.slug': { cls: 'S0', flags: '' },
+  'company_boards.source_key': { cls: 'S0', flags: '' },
   'company_boards.updated_at': { cls: 'S0', flags: '' },
   'company_boards.url': { cls: 'S0', flags: '' },
   'company_page_requests.claimed_at': { cls: 'S1', flags: '' },
@@ -1425,6 +1426,30 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'skills.updated_at': { cls: 'S1', flags: '' },
   'skills.user_id': { cls: 'S1', flags: '' },
   'skills.years': { cls: 'S1', flags: '' },
+  'source_candidates.attempts': { cls: 'S0', flags: '' },
+  'source_candidates.board_id': { cls: 'S0', flags: '' },
+  'source_candidates.company_hint': { cls: 'S0', flags: 'U' },
+  'source_candidates.decided_at': { cls: 'S0', flags: '' },
+  'source_candidates.evidence_url': { cls: 'S0', flags: 'U' },
+  'source_candidates.finder': { cls: 'S0', flags: '' },
+  'source_candidates.found_at': { cls: 'S0', flags: '' },
+  'source_candidates.found_by_user': { cls: 'S0', flags: '' },
+  'source_candidates.id': { cls: 'S0', flags: '' },
+  'source_candidates.last_seen_at': { cls: 'S0', flags: '' },
+  'source_candidates.next_check_at': { cls: 'S0', flags: '' },
+  'source_candidates.reason': { cls: 'S0', flags: '' },
+  'source_candidates.seen_count': { cls: 'S0', flags: '' },
+  'source_candidates.source_key': { cls: 'S0', flags: '' },
+  'source_candidates.status': { cls: 'S0', flags: '' },
+  'source_candidates.url': { cls: 'S0', flags: '' },
+  'source_finder_runs.bytes': { cls: 'S0', flags: '' },
+  'source_finder_runs.cursor': { cls: 'S0', flags: '' },
+  'source_finder_runs.finder': { cls: 'S0', flags: '' },
+  'source_finder_runs.id': { cls: 'S0', flags: '' },
+  'source_finder_runs.requests': { cls: 'S0', flags: '' },
+  'source_finder_runs.started_at': { cls: 'S0', flags: '' },
+  'source_finder_runs.stop_reason': { cls: 'S0', flags: '' },
+  'source_finder_runs.stopped_at': { cls: 'S0', flags: '' },
   'staff_audit_events.action': { cls: 'S0', flags: '' },
   'staff_audit_events.created_at': { cls: 'S0', flags: '' },
   'staff_audit_events.detail': { cls: 'S1', flags: '' },
