@@ -4,7 +4,7 @@ table("matches", "Matching", "user", "T-309", "until job closes + 1 year", U(
     ("explanation", "S1", "F"), ("lane", "S1"), ("lane_reasons", "S1"), ("policy_version", "S1"),
     ("weights_version", "S1"), ("status", "S1"), ("skip_reason", "S1", "F"),
     ("saved_at", "S1"), ("skipped_at", "S1"),
-    ("rerank_key", "S1", "", "hash of what the stored model answer was about (T-979 D1); never logged or exported"),
+    ("rerank_key", "S1", "H", "hash of what the stored model answer was about (T-979 D1); never logged or exported"),
     ("rerank_tries", "S1", "", "tries for this key that brought no answer (T-979 D5)"),
     ("rerank_tried_at", "S1", "", "when the last try was, on the database clock")))
 table("posting_reports", "Matching", "user", "T-301", "with the job", U(

@@ -1032,7 +1032,7 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `skip_reason` | S1 | F |  |
 | `saved_at` | S1 |  |  |
 | `skipped_at` | S1 |  |  |
-| `rerank_key` | S1 |  | hash of what the stored model answer was about (T-979 D1); never logged or exported |
+| `rerank_key` | S1 | H | hash of what the stored model answer was about (T-979 D1); never logged or exported |
 | `rerank_tries` | S1 |  | tries for this key that brought no answer (T-979 D5) |
 | `rerank_tried_at` | S1 |  | when the last try was, on the database clock |
 | `created_at` | S1 |  |  |
