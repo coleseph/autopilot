@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-150 tables, 1615 columns: 5 S3, 90 S2, 868 S1, 652 S0.
+150 tables, 1616 columns: 5 S3, 90 S2, 869 S1, 652 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1096,6 +1096,7 @@ Owner **user** · RLS **yes** · item T-107 · retention: until the user deletes
 | `idempotency_key` | S1 |  |  |
 | `approval_inputs` | S1 | H | SHA-256 over the ids and update times of the rows an approval covers (T-708) |
 | `send_after` | S1 |  | earliest time an Auto application may be sent after a daily-limit deferral; set only by the state machine, never earlier (T-956) |
+| `placement_reasons` | S1 |  | the lane policy's reason codes for where the application was last placed; a closed list, no text the person wrote (T-956) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

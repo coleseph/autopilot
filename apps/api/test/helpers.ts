@@ -395,6 +395,7 @@ export const fakeApplications: ApplicationsService = {
       applicationId,
       state: 'awaiting_review',
       draftVersion: 1,
+      placementReasons: [],
       posting: { title: 'Engineer', company: 'Example', requirements: [] },
       resume: { summary: null, sections: [], skills: [] },
       coverLetter: null,

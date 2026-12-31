@@ -179,8 +179,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
   const click = async (m: Made) =>
     (await post('submit-intent', m.token)).json<{ allowed: boolean; reason?: string }>();
   const head = (id: string) =>
-    one<{ state: string; lane: string; waiting: boolean; send_after: Date | null }>(
-      'SELECT state, lane, coalesce(send_after > now(), false) AS waiting, send_after FROM applications WHERE id = $1',
+    one<{ state: string; lane: string; waiting: boolean; send_after: Date | null; why: string[] }>(
+      'SELECT state, lane, coalesce(send_after > now(), false) AS waiting, send_after, placement_reasons AS why FROM applications WHERE id = $1',
       [id],
     );
   const lastEvent = (id: string) =>
@@ -262,7 +262,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
   it('T-956 AC 1: a site whose terms nobody has confirmed gets one click, then sends once they are', async () => {
     const before = await make();
     expect(await click(before)).toEqual({ allowed: false, reason: 'lane_not_auto' });
-    expect(await head(before.appId)).toMatchObject({ state: 'awaiting_review', lane: 'one_tap' });
+    expect(await head(before.appId)).toMatchObject({ lane: 'one_tap', why: ['terms_need_person'] });
     expect(await lastEvent(before.appId)).toEqual({
       event: 'demote_lane',
       reason: 'lane_policy',
@@ -317,7 +317,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
     // The person's own choice is outside what they approved (fit under 50): a click, not a skip.
     const own = await make({ reserver: 'user', score: 40 });
     expect(await click(own)).toEqual({ allowed: false, reason: 'approval_not_covered' });
-    expect(await head(own.appId)).toMatchObject({ state: 'awaiting_review', lane: 'one_tap' });
+    expect(await head(own.appId)).toMatchObject({ lane: 'one_tap', why: ['not_in_approval'] });
   });
 
   it('T-956 AC 3: at today’s limit the send waits until tomorrow, and nothing goes out before then', async () => {

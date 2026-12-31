@@ -211,8 +211,6 @@ export function startsDraft(event: ApplicationEvent, to: ApplicationState): bool
 }
 
 /** Lane targets whose answers are prepared for the user (T-408 part 3a-2). */
-const PREPARE_ON: ReadonlySet<ApplicationState> = new Set(['awaiting_review', 'manual_prep']);
-
 function effectsFor(
   app: ApplicationRef,
   event: ApplicationEvent,
@@ -224,9 +222,14 @@ function effectsFor(
   const effects: Effect[] = [];
   if (startsDraft(event, to)) effects.push({ topic: 'workflow.draft', payload: ids });
   if (event === 'approve') effects.push({ topic: 'application.approved', payload: ids });
-  // Only on entering the lane: a resume after needs-you or an undo keeps the user's answers. A
-  // taken-back system skip (T-956) enters review for the first time, so its answers are prepared.
-  if ((event === 'route_to_lane' && PREPARE_ON.has(to)) || event === 'undo_system_skip')
+  // T-956 part 4: the draft step prepares the answers before it places a drafted application, so
+  // routing into a lane starts no second preparation. A taken-back system skip enters review
+  // without having been placed, so its answers are prepared here.
+  if (event === 'undo_system_skip')
+    effects.push({ topic: 'workflow.prepare_answers', payload: ids });
+  // T-956 part 4: the person answered what the draft step asked. Preparing again uses those
+  // answers, and the step that prepares a drafted application places it afterwards.
+  if (event === 'resolve_needs_you' && to === 'drafted')
     effects.push({ topic: 'workflow.prepare_answers', payload: ids });
   // A deferral (T-956) stays in auto_ready: it starts no submit; the later-day sweeper does.
   if (to === 'auto_ready' && event !== 'defer_send')
@@ -324,6 +327,9 @@ function checkDeferAndUndo(
     throw new InvalidTransitionError('reason_not_allowed', from, input.event);
   }
   if (input.event === 'undo_system_skip' && reason !== null)
+    throw new InvalidTransitionError('reason_not_allowed', from, input.event);
+  // T-956 part 4: only the draft step's ask (`raise_needs_you`) carries `answers_needed`.
+  if (reason === 'answers_needed' && input.event !== 'raise_needs_you')
     throw new InvalidTransitionError('reason_not_allowed', from, input.event);
 }
 

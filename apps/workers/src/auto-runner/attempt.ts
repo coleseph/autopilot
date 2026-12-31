@@ -196,7 +196,7 @@ async function launchAttempt(
     if (app === null || app.state !== 'auto_ready' || app.lane !== 'auto' || app.url === null)
       return { ok: false as const };
     // T-956: a deferred send waits for its day. A `workflow.submit` queued before the deferral
-    // launches nothing; the later-day sweep starts a new one when `send_after` has passed.
+    // launches nothing; the delayed outbox row written by `defer_send` starts a new one on its day.
     if (app.waiting) return { ok: false as const };
     // T-952: another copy of this role already went out; refuse before any task or form.
     if (app.roleSent) return { ok: false as const, duplicate: true as const };
