@@ -4,7 +4,7 @@
  * A change on either side shows on the other after a refetch (AC 4), and a refused permission
  * shows how to turn it on and never asks again by itself (AC 3).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import {
   FIELD,
@@ -37,6 +37,7 @@ import {
   Text,
 } from '../ui';
 import { NOTIFICATIONS_COPY } from './copy';
+import { OldDataBanner } from '../shell/notes';
 import { WriteNotice } from './write-notice';
 
 export const NOTIFICATIONS_SCREEN = '/more/settings/notifications';
@@ -80,7 +81,7 @@ const formOf = (d: Draft) => ({
 });
 
 function PushSection() {
-  const { plan, source } = usePushStatus();
+  const { plan, connected, source } = usePushStatus();
   useEffect(() => {
     void source.refresh();
     const sub = AppState.addEventListener('change', (s) => {
@@ -90,7 +91,7 @@ function PushSection() {
       sub.remove();
     };
   }, [source]);
-  const section = pushSection(plan);
+  const section = pushSection(plan, connected);
   return (
     <Card>
       <Text bold>{PUSH_SETTINGS_COPY.title}</Text>
@@ -219,13 +220,16 @@ function Preferences({ prefs, onSaved }: { prefs: Prefs; onSaved: () => void }) 
   const [draft, setDraft] = useState<Draft>(() => draftOf(prefs));
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [saved, setSaved] = useState(false);
-  // A newer copy from the server (a change made on the web) replaces what is on screen.
+  // A newer copy from the server (a change made on the web) replaces what is on screen, but only
+  // while nothing here has been edited: a late read never undoes a switch the person just changed.
+  const edited = useRef(false);
   useEffect(() => {
-    setDraft(draftOf(prefs));
+    if (!edited.current) setDraft(draftOf(prefs));
   }, [prefs]);
   const write = useWrite<SetNotificationPrefsInput, Prefs>((call, body) => savePrefs(call, body));
   const set = (name: string, value: string | boolean) => {
     setSaved(false);
+    edited.current = true;
     setDraft((d) => ({ ...d, [name]: value }));
   };
   return (
@@ -244,6 +248,7 @@ function Preferences({ prefs, onSaved }: { prefs: Prefs; onSaved: () => void }) 
           setErrors({});
           void write.run(parsed.body).then((res) => {
             if (res?.ok === true) {
+              edited.current = false;
               setSaved(true);
               onSaved();
             }
@@ -275,6 +280,9 @@ export function NotificationsScreen() {
           reference={referenceOf(s.traceId)}
           onRetry={query.refresh}
         />
+      ) : null}
+      {s.status === 'ready' && s.old ? (
+        <OldDataBanner fetchedAt={s.fetchedAt} now={Date.now()} onRetry={query.refresh} />
       ) : null}
       {s.status === 'ready' ? <Preferences prefs={s.data.prefs} onSaved={query.refresh} /> : null}
     </Page>

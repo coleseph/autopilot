@@ -68,7 +68,7 @@ function usePushStatusBinding(f: PushFlow | null): void {
         f
           .sync(false)
           .then((plan) => {
-            pushStatus.setPlan(plan);
+            pushStatus.setPlan(plan, f.connected());
             return undefined;
           })
           .catch(noop),
@@ -115,7 +115,7 @@ function usePushSync(
     void f
       .sync(open > 0)
       .then((plan) => {
-        pushStatus.setPlan(plan);
+        pushStatus.setPlan(plan, f.connected());
         if (plan.action === 'explain_then_ask' && !dismissed.current) setOffer(true);
         return f.badge(badgeCount(open));
       })
