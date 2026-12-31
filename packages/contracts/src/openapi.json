@@ -9902,6 +9902,189 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
+    "/v1/current-employer": {
+      "get": {
+        "operationId": "currentEmployer.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answered": { "type": "boolean" },
+                    "none": { "type": "boolean" },
+                    "employers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": { "type": "string" },
+                          "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                        },
+                        "required": ["name", "answer"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["answered", "none", "employers"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
+      },
+      "patch": {
+        "operationId": "currentEmployer.patch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "none": { "type": "boolean" },
+                  "employers": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+                        "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                      },
+                      "required": ["name", "answer"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "client": { "type": "string", "enum": ["web", "ios", "android"] }
+                },
+                "required": ["none", "employers", "client"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answered": { "type": "boolean" },
+                    "none": { "type": "boolean" },
+                    "employers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": { "type": "string" },
+                          "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                        },
+                        "required": ["name", "answer"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["answered", "none", "employers"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
+      },
+      "put": {
+        "operationId": "currentEmployer.put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "none": { "type": "boolean" },
+                  "employers": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+                        "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                      },
+                      "required": ["name", "answer"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "client": { "type": "string", "enum": ["web", "ios", "android"] }
+                },
+                "required": ["none", "employers", "client"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answered": { "type": "boolean" },
+                    "none": { "type": "boolean" },
+                    "employers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": { "type": "string" },
+                          "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                        },
+                        "required": ["name", "answer"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["answered", "none", "employers"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
+      }
+    },
     "/v1/send-approval": {
       "get": {
         "operationId": "sendApproval.get",
