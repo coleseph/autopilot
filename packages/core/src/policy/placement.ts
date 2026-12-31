@@ -72,6 +72,7 @@ export const PLACEMENT_REASON_CODES = [
   'interactive_check',
   'account_required',
   'certification_question',
+  'company_unconfirmed',
   'company_blocked',
   'org_new',
   'review_chosen',
@@ -319,6 +320,16 @@ const RULES: readonly Rule[] = [
           'click',
           'One click: the form asks you to certify this application.',
           'certification',
+        )
+      : null,
+  // T-894 D5: a board somebody added and nobody confirmed. Never automatic; the person may send.
+  (i) =>
+    !i.companyConfirmed
+      ? reason(
+          'company_unconfirmed',
+          'click',
+          'One click: you added this page and we have not confirmed it belongs to this company.',
+          'user_choice',
         )
       : null,
   // T-969 D11: the candidate can still apply to a company they hide from, but only by choosing to.

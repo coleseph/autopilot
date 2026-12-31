@@ -27,6 +27,7 @@ const FACTS: SendStageFacts = {
   duplicateApplied: false,
   scam: false,
   companyExcluded: false,
+  companyConfirmed: true,
   fit: { score: 82, minimum: 70 },
 };
 const place = (over: Partial<SendStageFacts> = {}) =>
