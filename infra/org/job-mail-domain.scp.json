@@ -1,0 +1,25 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyGivingUpADomain",
+      "Effect": "Deny",
+      "Action": [
+        "route53domains:DeleteDomain",
+        "route53domains:DisableDomainAutoRenew",
+        "route53domains:DisableDomainTransferLock",
+        "route53domains:TransferDomain",
+        "route53domains:TransferDomainToAnotherAwsAccount",
+        "route53domains:UpdateDomainNameservers",
+        "route53:DeleteHostedZone",
+        "route53:DisableHostedZoneDNSSEC"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": ["arn:aws:iam::*:role/autopilot-domain-owner"]
+        }
+      }
+    }
+  ]
+}

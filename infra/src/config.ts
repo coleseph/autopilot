@@ -52,6 +52,12 @@ export interface EnvConfig {
    */
   readonly mailDomain: string | undefined;
   /**
+   * The domain employers reply to (T-1013 section 9), such as `replies.example`. Unset means nothing
+   * of it is built. It is permanent once an address on it was given out, and never the product's
+   * domain or the one our notifications come from.
+   */
+  readonly jobMailDomain: string | undefined;
+  /**
    * What the services stack needs beyond the platform (T-702 part 3b). The stack is built only when
    * `domain`, `certificateArn`, `adminCertificateArn` and the WorkOS values are all set, so a synth
    * without them (tests, a fresh account) still works.
@@ -164,6 +170,10 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     autoRunnerApiUrl: lookup(`${name}AutoRunnerApiUrl`),
     autoRunnerApiCertificateArn: lookup(`${name}AutoRunnerApiCertificateArn`),
     mailDomain: mailDomainOf(lookup(`${name}MailDomain`)),
+    jobMailDomain: jobMailDomainOf(lookup(`${name}JobMailDomain`), region, {
+      Domain: lookup(`${name}Domain`),
+      MailDomain: lookup(`${name}MailDomain`),
+    }),
     services: {
       domain: lookup(`${name}Domain`),
       adminCertificateArn: lookup(`${name}AdminCertificateArn`),
@@ -256,6 +266,30 @@ function mailDomainOf(value: string | undefined): string | undefined {
   if (value === undefined || value === '') return undefined;
   if (!/^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,}$/.test(value)) {
     throw new Error(`MailDomain "${value}" must be a lowercase subdomain such as mail.example.com`);
+  }
+  return value;
+}
+
+/**
+ * The job mail domain: apart from the product's and the notifications', in both directions, so that
+ * trouble with one does not reach the others and a change of the product's name does not touch it.
+ */
+function jobMailDomainOf(
+  value: string | undefined,
+  region: string,
+  others: Record<string, string | undefined>,
+): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (!/^(?=.{4,120}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(value))
+    throw new Error(`JobMailDomain "${value}" must be a lowercase domain such as replies.example`);
+  if (region !== 'us-east-1')
+    throw new Error(
+      'JobMailDomain needs us-east-1: DNSSEC keys live there, and SES receives there',
+    );
+  for (const [key, other] of Object.entries(others)) {
+    if (other === undefined || other === '') continue;
+    if (value === other || value.endsWith(`.${other}`) || other.endsWith(`.${value}`))
+      throw new Error(`JobMailDomain must be apart from ${key}, not the same domain or below it`);
   }
   return value;
 }

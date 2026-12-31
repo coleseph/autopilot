@@ -46,6 +46,7 @@ export function allStacks(built: BuiltApp): Stack[] {
     s.ci,
     ...(s.services ? [s.services] : []),
     ...(s.mail ? [s.mail] : []),
+    ...(s.jobMail ? [s.jobMail] : []),
   ]);
 }
 

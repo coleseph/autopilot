@@ -1,9 +1,16 @@
 import { type App, Tags, Validations } from 'aws-cdk-lib';
 import { AwsSolutionsChecks } from 'cdk-nag';
-import { loadConfig, PROMOTION_ORDER, type EnvName, type Lookup } from './config.js';
+import {
+  loadConfig,
+  PROMOTION_ORDER,
+  type EnvConfig,
+  type EnvName,
+  type Lookup,
+} from './config.js';
 import { applySuppressions } from './nag.js';
 import { CiStack } from './stacks/ci-stack.js';
 import { parseImageDigests } from './constructs/registry.js';
+import { JobMailStack } from './stacks/job-mail-stack.js';
 import { MailStack } from './stacks/mail-stack.js';
 import { PlatformStack } from './stacks/platform-stack.js';
 import { ServicesStack } from './stacks/services-stack.js';
@@ -15,6 +22,8 @@ export interface BuiltStacks {
   readonly services: ServicesStack | undefined;
   /** Notification email (T-717 part 5); only when the environment names a sending domain. */
   readonly mail: MailStack | undefined;
+  /** Employers' replies (T-1014); only when the environment names a job mail domain. */
+  readonly jobMail: JobMailStack | undefined;
 }
 
 export interface BuiltApp {
@@ -76,6 +85,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
             description: `Autopilot ${name}: notification email (SES, bounce events, VAPID)`,
             terminationProtection: name !== 'dev',
           });
+    const jobMail = buildJobMail(app, config, platform);
     const { services: svc } = config;
     const ready =
       images !== undefined &&
@@ -95,12 +105,12 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
           description: `Autopilot ${name}: api, web, workers, admin and the ClamAV scanner`,
         })
       : undefined;
-    for (const stack of [platform, ci, ...(services ? [services] : []), ...(mail ? [mail] : [])]) {
+    for (const stack of [platform, ci, services, mail, jobMail].filter((s) => s !== undefined)) {
       Tags.of(stack).add('app', 'autopilot');
       Tags.of(stack).add('env', name);
       applySuppressions(stack, name, previous?.account);
     }
-    return { platform, ci, services, mail };
+    return { platform, ci, services, mail, jobMail };
   };
 
   assertDistinctAccounts(read);
@@ -109,6 +119,23 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
   const staging = read('stagingAccount') === undefined ? undefined : build('staging');
   Validations.of(app).addPlugins(new AwsSolutionsChecks(app, { verbose: true }));
   return { app, stacks, staging };
+}
+
+/** Employers' replies (T-1014), where the environment names a domain for them. */
+function buildJobMail(
+  app: App,
+  config: EnvConfig,
+  platform: PlatformStack,
+): JobMailStack | undefined {
+  if (config.jobMailDomain === undefined) return undefined;
+  const { name } = config;
+  return new JobMailStack(app, `Autopilot-${name}-job-mail`, {
+    env: { account: config.account, region: config.region },
+    config,
+    platform,
+    description: `Autopilot ${name}: receiving employers' replies (SES, gate, store)`,
+    terminationProtection: name !== 'dev',
+  });
 }
 
 /** The next (+1) or previous (-1) environment in the promotion order, if its account is configured. */

@@ -1,0 +1,201 @@
+/**
+ * The gate Lambda's own part (T-1014 part 1): what it answers SES, what it does when something
+ * fails, and what it writes to its log. The rules themselves: packages/inbox/src/job-mail.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { jobMailHash, type AddressRecord } from '@autopilot/inbox/job-mail';
+import { createGate, type GateDeps } from '../lambda/job-mail-gate/gate-handler.js';
+import { gateMetric } from '../lambda/job-mail-gate/metric.js';
+
+const DOMAIN = 'replies.example';
+const KEY = Buffer.alloc(32, 3);
+const JOBS = 'jane.planted+jobs@gmail.example';
+const ANN = `ann.planted.k7m2q9xa@${DOMAIN}`;
+const FWD = `f-planted@in.${DOMAIN}`;
+
+const records: Record<string, AddressRecord> = {
+  [jobMailHash(KEY, 'address', ANN)]: {
+    way: 'application',
+    state: 'active',
+    jobsHash: null,
+    mailboxHash: null,
+  },
+  [jobMailHash(KEY, 'address', FWD)]: {
+    way: 'forwarding',
+    state: 'active',
+    jobsHash: jobMailHash(KEY, 'mailbox', JOBS),
+    mailboxHash: jobMailHash(KEY, 'mailbox', 'jane.planted@gmail.example'),
+  },
+};
+
+const event = (
+  recipients: string[],
+  to = 'x@y.example',
+  over: { source?: string; spf?: string } = {},
+) => ({
+  Records: [
+    {
+      eventSource: 'aws:ses',
+      ses: {
+        mail: {
+          source: over.source ?? 'planted-sender@acme.example',
+          headersTruncated: false,
+          headers: [
+            { name: 'From', value: 'Planted Recruiter <planted-sender@acme.example>' },
+            { name: 'To', value: to },
+            { name: 'Subject', value: 'Planted subject: your interview' },
+          ],
+        },
+        receipt: { recipients, spfVerdict: { status: over.spf ?? 'FAIL' } },
+      },
+    },
+  ],
+});
+
+function gate(over: Partial<GateDeps> = {}) {
+  const lines: Record<string, unknown>[] = [];
+  const countDrop = vi.fn(() => Promise.resolve());
+  const run = createGate({
+    domain: DOMAIN,
+    key: () => Promise.resolve(KEY),
+    store: { find: (hash) => Promise.resolve(records[hash] ?? null), countDrop },
+    log: (line) => {
+      lines.push(line);
+    },
+    budgetMs: 200,
+    ...over,
+  });
+  return { run, lines, countDrop };
+}
+const GO = { disposition: 'CONTINUE' };
+const STOP = { disposition: 'STOP_RULE' };
+
+describe('T-1014: the gate answers SES', () => {
+  it('stores mail to an application address and stops mail to an unknown one', async () => {
+    const { run, lines } = gate();
+    expect(await run(event([ANN]))).toEqual(GO);
+    expect(await run(event([`nobody.aaaaaaaa@${DOMAIN}`]))).toEqual(STOP);
+    expect(lines).toEqual([
+      { gate: 'job_mail', way: 'application', reason: 'active' },
+      { gate: 'job_mail', way: 'application', reason: 'unknown' },
+    ]);
+  });
+
+  it('T-1014 AC 5: a copy that is not for the +jobs address is stopped before SES stores it', async () => {
+    const { run, countDrop } = gate();
+    expect(await run(event([FWD], JOBS))).toEqual(GO);
+    expect(countDrop).not.toHaveBeenCalled();
+    expect(await run(event([FWD], 'jane.planted@gmail.example'))).toEqual(STOP);
+    expect(countDrop).toHaveBeenCalledWith(jobMailHash(KEY, 'address', FWD), false);
+  });
+
+  it('T-1014 AC 9: a drop counts as the own mailbox only when SPF passes for it', async () => {
+    const { run, countDrop } = gate();
+    const source = `jane.planted+caf_=f-planted=in.${DOMAIN}@gmail.example`;
+    await run(event([FWD], 'x@y.example', { source, spf: 'PASS' }));
+    await run(event([FWD], 'x@y.example', { source, spf: 'FAIL' }));
+    await run(event([FWD], 'x@y.example', { source: 'junk@evil.example', spf: 'PASS' }));
+    expect(countDrop.mock.calls.map((c) => (c as unknown[])[1])).toEqual([true, false, false]);
+  });
+
+  it('lets a message through when one of several addresses passes, and ignores hosts not ours', async () => {
+    const { run, lines } = gate();
+    expect(await run(event([`nobody@${DOMAIN}`, ANN]))).toEqual(GO);
+    expect(await run(event(['ann@elsewhere.example']))).toEqual(STOP);
+    expect(lines).toHaveLength(2);
+  });
+});
+
+describe('T-1014: the gate when something fails', () => {
+  const broken: [string, Partial<GateDeps>][] = [
+    [
+      'the database refuses',
+      {
+        store: {
+          find: () => Promise.reject(new Error(`planted ${ANN}`)),
+          countDrop: () => Promise.resolve(),
+        },
+      },
+    ],
+    [
+      'the database does not answer in time',
+      {
+        store: { find: () => new Promise(() => undefined), countDrop: () => Promise.resolve() },
+        budgetMs: 20,
+      },
+    ],
+    ['the key cannot be read', { key: () => Promise.reject(new Error('planted')) }],
+  ];
+
+  it.each(broken)('%s: way 1 is stored, way 2 is stopped', async (_name, over) => {
+    const { run, lines } = gate(over);
+    expect(await run(event([ANN]))).toEqual(GO);
+    expect(await run(event([FWD], JOBS))).toEqual(STOP);
+    expect(lines.map((l) => l['reason'])).toEqual(['no_record_kept', 'no_record_stopped']);
+  });
+
+  it('a drop that cannot be counted is still a drop', async () => {
+    const { run, lines } = gate({
+      store: {
+        find: (hash) => Promise.resolve(records[hash] ?? null),
+        countDrop: () => Promise.reject(new Error('planted')),
+      },
+    });
+    expect(await run(event([FWD]))).toEqual(STOP);
+    expect(lines[0]).toMatchObject({ reason: 'not_addressed' });
+  });
+
+  it('never throws on an event it cannot read, and keeps what may be the only copy', async () => {
+    const { run } = gate();
+    const half = (recipient: string) => ({
+      Records: [{ ses: { receipt: { recipients: [recipient] } } }],
+    });
+    expect(await run(half(ANN))).toEqual(GO);
+    expect(await run(half(FWD))).toEqual(STOP);
+    for (const nonsense of [undefined, null, 'x', {}, { Records: [] }, { Records: [{}] }])
+      expect((await run(nonsense)).disposition).toMatch(/^(CONTINUE|STOP_RULE)$/u);
+  });
+
+  it('answers within its budget for a message with many of our addresses', async () => {
+    const { run } = gate({
+      store: { find: () => new Promise(() => undefined), countDrop: () => Promise.resolve() },
+      budgetMs: 50,
+    });
+    const many = Array.from({ length: 400 }, (_, i) => `a${String(i)}@${DOMAIN}`);
+    const started = performance.now();
+    expect(await run(event(many))).toEqual(GO);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('T-1014: the gate writes no mail to its log', () => {
+  it('whatever happens, only counts and enums: no header, address, sender or error text', async () => {
+    const cases = [
+      gate(),
+      gate({ key: () => Promise.reject(new Error('planted secret text')) }),
+      gate({
+        store: {
+          find: () => Promise.reject(new Error('planted row')),
+          countDrop: () => Promise.resolve(),
+        },
+      }),
+    ];
+    const consoles = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => undefined),
+    );
+    try {
+      for (const { run, lines } of cases) {
+        await run(event([ANN, FWD], JOBS));
+        await run(event([FWD], 'x@y.example'));
+        await run({ Records: [{ planted: ANN }] });
+        const text = JSON.stringify(lines.map((l) => gateMetric(l, 1)));
+        expect(text).not.toMatch(/planted|interview|gmail\.example|acme|@/iu);
+        for (const line of lines)
+          expect(Object.keys(line).sort()).toEqual(['gate', 'reason', 'way']);
+      }
+      for (const spy of consoles) expect(spy).not.toHaveBeenCalled();
+    } finally {
+      for (const spy of consoles) spy.mockRestore();
+    }
+  });
+});

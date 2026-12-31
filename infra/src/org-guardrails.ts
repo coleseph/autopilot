@@ -95,3 +95,42 @@ export function databaseAccessScp(): ScpDocument {
 export function databaseAccessScpJson(): string {
   return `${JSON.stringify(databaseAccessScp(), null, 2)}\n`;
 }
+
+/** The one role that may give the job mail domain up; made by hand and only when needed. */
+const DOMAIN_OWNER_ROLE_NAME = 'autopilot-domain-owner';
+
+/**
+ * T-1013 section 9: employers keep writing to the job mail domain for years, and whoever took it over
+ * would read their replies. Nobody but the domain owner role may delete the domain, its zone or its
+ * DNSSEC, move it, or let it lapse. Applied by hand like the policy above.
+ */
+export function jobMailDomainScp(): ScpDocument {
+  return {
+    Version: '2012-10-17',
+    Statement: [
+      {
+        Sid: 'DenyGivingUpADomain',
+        Effect: 'Deny',
+        Action: [
+          'route53domains:DeleteDomain',
+          'route53domains:DisableDomainAutoRenew',
+          'route53domains:DisableDomainTransferLock',
+          'route53domains:TransferDomain',
+          'route53domains:TransferDomainToAnotherAwsAccount',
+          'route53domains:UpdateDomainNameservers',
+          'route53:DeleteHostedZone',
+          'route53:DisableHostedZoneDNSSEC',
+        ],
+        Resource: '*',
+        Condition: {
+          ArnNotLike: { 'aws:PrincipalArn': [`arn:aws:iam::*:role/${DOMAIN_OWNER_ROLE_NAME}`] },
+        },
+      },
+    ],
+  };
+}
+
+/** The document committed at infra/org/job-mail-domain.scp.json (prettier formats the file). */
+export function jobMailDomainScpJson(): string {
+  return `${JSON.stringify(jobMailDomainScp(), null, 2)}\n`;
+}

@@ -1,0 +1,148 @@
+/**
+ * The gate as SES calls it (T-1013 section 3.1): one event in, one disposition out. SES waits for the
+ * answer before it runs the next action of the rule, which stores the message.
+ *
+ * It holds the rules together and nothing else: judging is `@autopilot/inbox/job-mail`, the database
+ * and the clock come in from outside. It never throws, because what SES does with a failed function
+ * is not documented, and it writes counts and enums to its log, never a header or an address.
+ */
+import {
+  jobMailHash,
+  judge,
+  judgeWithoutRecord,
+  wayOfAddress,
+  type AddressRecord,
+  type GateMail,
+  type Verdict,
+  type Way,
+} from '@autopilot/inbox/job-mail';
+import { z } from 'zod';
+
+/** What SES sends (Record version 1.0); everything else in the event is ignored. */
+const SesEvent = z.object({
+  Records: z
+    .array(
+      z.object({
+        ses: z.object({
+          mail: z.object({
+            source: z.string().max(1000).default(''),
+            headersTruncated: z.boolean(),
+            headers: z.array(z.object({ name: z.string(), value: z.string() })).max(2000),
+          }),
+          receipt: z.object({
+            recipients: z.array(z.string().max(1000)).min(1).max(500),
+            spfVerdict: z.object({ status: z.string() }),
+          }),
+        }),
+      }),
+    )
+    .length(1),
+});
+
+type Disposition = { readonly disposition: 'CONTINUE' | 'STOP_RULE' };
+
+interface GateStore {
+  /** `app_mail_gate`: what we know of an address, or null. */
+  find(addressHash: string): Promise<AddressRecord | null>;
+  /** `app_mail_gate_drop`: adds one to the count of a forwarding address. */
+  countDrop(addressHash: string, ownMailbox: boolean): Promise<void>;
+}
+
+export interface GateDeps {
+  readonly domain: string;
+  readonly key: () => Promise<Uint8Array>;
+  readonly store: GateStore;
+  readonly log: (line: Record<string, unknown>) => void;
+  /** For the whole event, all recipients together. SES waits for it. */
+  readonly budgetMs: number;
+}
+
+/** Addresses judged for one message; mail with more of ours than this is not a reply to anyone. */
+const MAX_RECIPIENTS = 20;
+
+class OutOfTime extends Error {}
+
+async function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new OutOfTime());
+    }, ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+    // The loser may still fail later; that must not become an unhandled rejection with its text.
+    work.catch(() => undefined);
+  }
+}
+
+/** Finds an address of the application way in an event that did not parse. */
+const namesApplicationAddress = (event: unknown, domain: string): boolean => {
+  const found = z
+    .object({
+      Records: z.array(
+        z.object({ ses: z.object({ receipt: z.object({ recipients: z.array(z.string()) }) }) }),
+      ),
+    })
+    .safeParse(event);
+  // An event we cannot read at all is let through: ours may be the only copy.
+  if (!found.success) return true;
+  return found.data.Records.flatMap((r) => r.ses.receipt.recipients).some(
+    (a) => wayOfAddress(a, domain) === 'application',
+  );
+};
+
+export function createGate(deps: GateDeps): (event: unknown) => Promise<Disposition> {
+  const { domain, store } = deps;
+
+  const judgeOne = async (mail: GateMail, address: string, way: Way): Promise<Verdict> => {
+    const key = await deps.key();
+    const hash = jobMailHash(key, 'address', address);
+    const verdict = judge(mail, way, await store.find(hash), key);
+    // The count decides nothing about this message, so a failure to count is not a failure.
+    if (verdict.drop !== undefined)
+      await store.countDrop(hash, verdict.drop.ownMailbox).catch(() => undefined);
+    return verdict;
+  };
+
+  const report = (way: Way | 'none', verdict: Verdict | 'event_unreadable'): void => {
+    const reason = verdict === 'event_unreadable' ? verdict : verdict.reason;
+    deps.log({ gate: 'job_mail', way, reason });
+  };
+
+  return async (event) => {
+    const parsed = SesEvent.safeParse(event);
+    if (!parsed.success) {
+      report('none', 'event_unreadable');
+      return namesApplicationAddress(event, domain)
+        ? { disposition: 'CONTINUE' }
+        : { disposition: 'STOP_RULE' };
+    }
+    const [record] = parsed.data.Records;
+    if (record === undefined) return { disposition: 'CONTINUE' };
+    const { mail: m, receipt } = record.ses;
+    const mail: GateMail = {
+      envelopeFrom: m.source,
+      headers: m.headers,
+      headersTruncated: m.headersTruncated,
+      spfPass: receipt.spfVerdict.status === 'PASS',
+    };
+    const until = Date.now() + deps.budgetMs;
+    let pass = false;
+    for (const address of receipt.recipients.slice(0, MAX_RECIPIENTS)) {
+      const way = wayOfAddress(address, domain);
+      if (way === null) continue;
+      let verdict: Verdict;
+      try {
+        verdict = await within(Math.max(until - Date.now(), 1), judgeOne(mail, address, way));
+      } catch {
+        verdict = judgeWithoutRecord(way);
+      }
+      report(way, verdict);
+      pass ||= verdict.pass;
+    }
+    return { disposition: pass ? 'CONTINUE' : 'STOP_RULE' };
+  };
+}
