@@ -22,7 +22,7 @@ const NOW = /^\s?(?:a year |per year |yearly )?(?:now|today|at the moment|right 
 const FOREIGN = /^\s?(?:eur|euros?|gbp|pounds?|cad|inr|rupees?|aud|yen|jpy|cny|mxn|chf)\b/u;
 
 /** A figure is pay by its shape: a pay word in its clause, or nothing else in the clause. */
-const CLAUSE_END = /[,;.!?]|\band\b|\bbut\b/u;
+const CLAUSE_END_ALL = /[,;.!?]|\band\b|\bbut\b/gu;
 const PAY_WORD =
   /\b(?:pay|paid|paying|salary|salaries|base|comp|compensation|ote|earn\w*|make|making|want|wants|wanting|need|looking for|at least|minimum|min|no less than|over|above|wage|wages|rate|starting|offer|offers|lowest|floor|target|expect\w*)\b/u;
 // Words that may stand next to a figure in a clause that is only a figure; and after a pay figure.
@@ -84,20 +84,34 @@ function notAWish(lower: string, start: number, end: number): boolean {
 
 const wordsOf = (s: string): string[] => s.split(/[^a-z']+/u).filter((w) => w !== '');
 
+type Breaks = readonly (readonly [number, number])[];
+
+/** Where the clauses end (once per message, so that a message full of figures stays linear). */
+function clauseBreaks(lower: string): Breaks {
+  return [...lower.matchAll(CLAUSE_END_ALL)].map((m) => [m.index, m.index + m[0].length]);
+}
+
 /** The clause that holds a figure, as the words before it and the words after it. */
 function clauseAround(
   lower: string,
+  breaks: Breaks,
   start: number,
   end: number,
 ): { before: string; after: string } {
-  return {
-    before: lower.slice(0, start).split(CLAUSE_END).at(-1) ?? '',
-    after: lower.slice(end).split(CLAUSE_END)[0] ?? '',
-  };
+  let from = 0;
+  let to = lower.length;
+  for (const [a, b] of breaks) {
+    if (b <= start) from = b;
+    else if (a >= end) {
+      to = a;
+      break;
+    }
+  }
+  return { before: lower.slice(from, start), after: lower.slice(end, to) };
 }
 
-function bareFigureOk(lower: string, start: number, end: number): boolean {
-  const { before, after } = clauseAround(lower, start, end);
+function bareFigureOk(lower: string, breaks: Breaks, start: number, end: number): boolean {
+  const { before, after } = clauseAround(lower, breaks, start, end);
   const after$ = after.replace(/^\s*\+/u, '');
   const outside = [...wordsOf(before), ...wordsOf(after$)];
   if (outside.every((w) => FIGURE_ONLY.has(w))) return true;
@@ -129,10 +143,11 @@ export function readPay(text: string): PayRead {
     pay = { amount: 100_000, period: 'year', currency: 'USD' };
     ranges.push([six.index, six.index + six[0].length]);
   }
+  const breaks = clauseBreaks(hidden);
   for (const m of hidden.matchAll(PAY)) {
     if (!looksLikePay(m)) continue;
     const end = m.index + m[0].length;
-    if (!bareFigureOk(hidden, m.index, end) || first401(m)) continue;
+    if (!bareFigureOk(hidden, breaks, m.index, end) || first401(m)) continue;
     ranges.push([m.index, end]);
     if (pay === null && !notAWish(hidden, m.index, end)) pay = payOf(m);
   }
