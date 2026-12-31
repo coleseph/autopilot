@@ -1072,6 +1072,13 @@
       "when": 1798745588994,
       "tag": "0156_t847_organizer",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1798745648994,
+      "tag": "0157_t759_runner_slots",
+      "breakpoints": true
     }
   ]
 }

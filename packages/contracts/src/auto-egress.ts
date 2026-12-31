@@ -65,12 +65,10 @@ export const AUTO_VENDOR_EGRESS: Readonly<Record<AutoVendor, VendorEgress>> = {
 
 /**
  * The most attempts of one vendor running at once. Every task takes one address in its vendor's
- * subnet of one AZ, so each such subnet must hold this many (infra test); past it RunTask fails
- * and the attempt fails closed (no task, the hand-off file deleted).
- *
- * NOT ENFORCED YET: only infra tests read this number. Nothing in the launcher or the API counts
- * running attempts, so until T-759 AC 3 is built the real stop is the subnet size (about 251 per
- * zone). AC 3 must be built before the first run against a real hiring system, pilot included.
+ * subnet of one AZ, so each such subnet must hold this many (infra test). The cap is held in the
+ * database (T-759 AC 3): `auto_runner_slots` has this many places a vendor, an attempt runs only
+ * while it holds one, and an attempt that finds none waits its turn. Changing the number needs a
+ * migration that adds or removes places (a test pins the two).
  */
 export const AUTO_MAX_CONCURRENT_ATTEMPTS_PER_VENDOR = 25;
 

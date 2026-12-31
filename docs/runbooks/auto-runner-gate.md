@@ -56,3 +56,12 @@ With one zone, an outage of that zone pauses automatic sending; nothing is sent 
 
 - `fixtureSoak.commit` must be the commit that is then deployed. Re-soak after any runner or adapter change.
 - The JSON file is evidence, not enforcement. TODO(T-409): when `autoAvailable` for users other than the owner is built, it must read an ops DB flag (for example `auto.open_to_all`, written through `app_set_global_flag` and added to its allowlist then), set only after `gate.ts check` passes.
+
+## The cap on attempts at once (T-759)
+
+At most 25 runner attempts run at once on one hiring system. The cap is held in the database, not by the network: the table `auto_runner_slots` has 25 places a system, an attempt takes one in the same transaction that issues its token, and gives it back when its task is released. No free place means no token and no task.
+
+- **At the cap an attempt waits.** It asks again every 30 seconds for up to 6 hours, holding nothing meanwhile, and each time checks the application, the person's setting and the kill switch again. It is not demoted and no press is asked for. The worker logs `auto.launch_waits_at_cap` once per waiting attempt. After 6 hours at the cap it ends as a launch that failed, which is the old behaviour; a system that stays at its cap that long needs a person to look.
+- **A place frees itself** 15 minutes after it was taken (the attempt token's lifetime), so a worker that died holding one cannot lower the cap for good.
+- **To see the places in use:** `SELECT vendor, count(*) FROM auto_runner_slots WHERE attempt_id IS NOT NULL AND held_until > now() GROUP BY vendor;`
+- **To change the cap:** change `AUTO_MAX_CONCURRENT_ATTEMPTS_PER_VENDOR` and add or remove places in a migration in the same pull request. A test fails while the two differ. The runner's subnets must hold the new number (infra test).

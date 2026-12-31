@@ -867,6 +867,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
   },
   {
+    table: 'auto_runner_slots',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'a fixed set of places per hiring system (T-759); no user data' },
+  },
+  {
     table: 'send_routes',
     register: 'kept',
     rule: { kind: 'keep', reason: 'one row per hiring system and route; no user data' },
