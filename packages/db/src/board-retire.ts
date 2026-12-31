@@ -26,8 +26,10 @@ export const GONE_READ_SET = sql`health = 'gone', failure_count = failure_count 
   gone_count = gone_count + 1, gone_first_at = coalesce(gone_first_at, now())`;
 
 /** SET fragment for a clean read: the board is back, so every count and the retirement go. */
-export const CLEAN_READ_SET = sql`gone_count = 0, gone_first_at = NULL, retired_at = NULL,
-  retired_reason = NULL`;
+export const CLEAN_READ_SET = sql`gone_count = 0, gone_first_at = NULL,
+  retired_at = CASE WHEN retired_by = 'operator' THEN retired_at END,
+  retired_reason = CASE WHEN retired_by = 'operator' THEN retired_reason END,
+  retired_by = CASE WHEN retired_by = 'operator' THEN retired_by END`;
 
 /** T-828 D2: a listing was read, so the board was last read well now and nothing is failing. */
 export const READ_OK_SET = (at: ReturnType<typeof clockAt>, l?: ListingNamed) =>
@@ -102,7 +104,7 @@ export async function settleRetirement(
       ? sql`b.gone_count >= ${GONE_READS} AND b.gone_first_at <= now() - make_interval(days => ${GONE_DAYS})`
       : sql`b.failure_count >= ${RETIRE_AFTER_ERRORS}`;
   const r = await tx.execute(sql`UPDATE company_boards b
-    SET retired_at = now(), retired_reason = ${kind}
+    SET retired_at = now(), retired_reason = ${kind}, retired_by = 'health'
     WHERE b.id = ${boardId} AND b.retired_at IS NULL AND ${due} AND ${HOST_ANSWERS}`);
   if ((r.rowCount ?? 0) === 0) return NOT_RETIRED;
   const closed = await closeGoneJobs(tx, boardId);
