@@ -18,11 +18,16 @@ import { createTestAuth, realResolver } from './auth-helpers';
 import { testConfig, testDeps } from './helpers';
 import { breakable } from './start-rig';
 
-export async function offerRig(data: DataAccessHandle, over: Partial<AppDeps> = {}) {
+export async function offerRig(
+  data: DataAccessHandle,
+  over: Partial<AppDeps> = {},
+  signUp: 'open' | 'invited' = 'open',
+) {
   const auth = createTestAuth();
   const memory = new MemoryKv(() => auth.now());
   const { kv, broken } = breakable(memory);
-  const services = { ...auth.services, kv, identities: createDbIdentityStore(data) };
+  const identities = createDbIdentityStore(data, { PUBLIC_SIGNUP: String(signUp === 'open') });
+  const services = { ...auth.services, kv, identities };
   const base = testDeps({ config: testConfig() });
   const logger = over.logger ?? base.logger;
   const profiles = createProfilesService();
@@ -54,6 +59,7 @@ export async function offerRig(data: DataAccessHandle, over: Partial<AppDeps> = 
     memory,
     broken,
     provider: auth.provider,
+    inviteKey: services.secrets.inviteKey,
     advance: (ms: number) => {
       auth.advance(ms);
     },

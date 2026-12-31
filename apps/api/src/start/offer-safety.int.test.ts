@@ -5,6 +5,7 @@
 import { DATABASE_URL } from '@autopilot/db/testing';
 import type { DataAccessHandle } from '@autopilot/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { inviteHash } from '../auth/invites';
 import { offerRig, Person } from '../../test/offer-rig';
 import { offerWorld, type OfferWorld } from '../../test/offer-world';
 
@@ -61,6 +62,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-869 a claim is all or nothing, an
     expect((await late.claim(old)).body).toEqual({ is: 'nothing' });
     expect(await written(late)).toBe(0);
     await signedIn(late);
+  });
+
+  it('T-869 AC 2: an invitation asked for on the way (T-991) loses nothing, and a refused sign-in binds nothing', async () => {
+    const rig = await offerRig(w.data, {}, 'invited');
+    const person = await w.newcomer(rig);
+    expect((await person.signIn()).body).toEqual({ status: 'invite_required', keep: false });
+    expect((await person.send('GET', '/v1/guest-offer')).status).toBe(401);
+
+    await w.q(
+      'INSERT INTO invites (id, code_hash, expires_at) VALUES (gen_random_uuid(), $1, $2)',
+      [inviteHash(rig.inviteKey, 'KEEP-IT'), new Date(Date.now() + 86_400_000)],
+    );
+    expect((await person.send('POST', '/v1/auth/invite', { code: 'keep-it' })).status).toBe(200);
+    expect((await person.signIn()).body).toEqual({ status: 'signed_in', keep: true });
+    const { seen } = await w.seen(person);
+    expect((await person.claim(seen)).body.is).toBe('claimed');
   });
 
   it('T-869 AC 2: two claims at once make one profile', async () => {
