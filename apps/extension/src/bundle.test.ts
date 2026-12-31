@@ -1,6 +1,7 @@
 /**
- * What ships (T-408 §8.2, AC 1, S1): the built background and content bundles contain no code
- * that submits a form or listens to other extensions or web pages, and no dynamic code.
+ * What ships (T-408 §8.2, S1; T-957 section 7): the built bundles hold one way to press Submit, the
+ * send module's, and no other code that submits a form, listens to other extensions or web pages,
+ * or runs dynamic code.
  */
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -79,7 +80,19 @@ describe('built bundles (T-408 §8)', () => {
     }
   });
 
-  it('no content script reaches the shared submit step', () => {
+  it('T-957 AC 6: the press is in the content scripts, its message in the background, and nowhere else', () => {
+    const count = (name: string, needle: string) => (files[name] ?? '').split(needle).length - 1;
+    for (const [name, text] of Object.entries(files)) {
+      const script = name.startsWith('content/');
+      // The page reads it (its schema and its case), the background sends it once.
+      const times = script ? 2 : name === 'background.js' ? 1 : 0;
+      expect(count(name, '"send.click"'), name).toBe(times);
+      if (script) expect(text, name).toContain('src/content/send-click.ts');
+      else expect(text, name).not.toContain('src/content/send-click.ts');
+    }
+  });
+
+  it('no content script reaches the submit step of the runner', () => {
     for (const [name, text] of Object.entries(files)) {
       expect(text.includes('ats-core/src/run/submit.ts'), name).toBe(false);
     }

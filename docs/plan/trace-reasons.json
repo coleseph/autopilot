@@ -227,25 +227,5 @@
     "kind": "later-part",
     "reason": "No text before the account and consent, and the delete scan, are part 1 (the draft table and routes); part 1 names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
-  },
-  "T-957 AC 1": {
-    "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b and part 2 add the routes and the send module; the extension e2e names this criterion, and removes this entry",
-    "until": "2027-01-07"
-  },
-  "T-957 AC 2": {
-    "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b adds the server rule and part 2 the per-build guard, and removes this entry",
-    "until": "2027-01-07"
-  },
-  "T-957 AC 6": {
-    "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 2 replaces the three guards, and removes this entry",
-    "until": "2027-01-07"
-  },
-  "T-957 AC 7": {
-    "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b refuses a signed-in page and part 2 detects it, and removes this entry",
-    "until": "2027-01-07"
   }
 }

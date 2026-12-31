@@ -153,9 +153,9 @@ module.exports = {
       },
     },
     {
-      name: 'extension-never-submits',
+      name: 'extension-never-reaches-the-submit-step',
       comment:
-        'T-408 §8 (AC 1): the browser extension never reaches the shared submit step, and holds no server code (database, keys, model gateway). The built-bundle test checks what ships.',
+        'T-408 §8, T-957 section 7: the browser extension never reaches the submit step of the cloud runner, and holds no server code (database, keys, model gateway). The built-bundle test checks what ships.',
       severity: 'error',
       from: { path: '(^|/)apps/extension/', pathNot: '\\.test\\.ts$' },
       to: {
@@ -166,6 +166,28 @@ module.exports = {
           `${PKG}llm-gateway/`,
         ],
       },
+    },
+    {
+      name: 'extension-submits-only-from-send-click',
+      comment:
+        'T-957 section 7 (AC 6): content/send-click.ts presses Submit, and only the content script entries load it.',
+      severity: 'error',
+      from: {
+        path: '(^|/)apps/extension/',
+        pathNot: '(^|/)src/content/(greenhouse|lever|ashby)\\.ts$|\\.test\\.ts$',
+      },
+      to: { path: '(^|/)apps/extension/src/content/send-click\\.ts$' },
+    },
+    {
+      name: 'extension-asks-for-a-press-only-after-go',
+      comment:
+        'T-957 section 7 (AC 6): background/send/redeem.ts asks for the press right after the server says go, and only the send worker loads it.',
+      severity: 'error',
+      from: {
+        path: '(^|/)apps/extension/',
+        pathNot: '(^|/)src/background/send/run\\.ts$|\\.test\\.ts$',
+      },
+      to: { path: '(^|/)apps/extension/src/background/send/redeem\\.ts$' },
     },
     {
       name: 'copy-sheet-never-reaches-a-model',

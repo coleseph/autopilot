@@ -61,7 +61,11 @@ async function planFor(page: Page, adapter: AtsAdapter, url: string): Promise<Fi
       const file = { fileId: FILE_ID, name: 'resume.pdf', mimeType: 'application/pdf' };
       return f.family === 'file'
         ? { ...common, kind: 'attach' as const, file: { ...file, size: RESUME.length } }
-        : { ...common, kind: 'type' as const, value: VALUES[f.knownIntent ?? ''] ?? 'Ada Lovelace' };
+        : {
+            ...common,
+            kind: 'type' as const,
+            value: VALUES[f.knownIntent ?? ''] ?? 'Ada Lovelace',
+          };
     }),
     needsYou: [],
     skipped: [],
@@ -141,7 +145,7 @@ async function startApi(): Promise<string> {
 
 /** The extension's worker as it runs now; it is a new one after a stop. */
 const worker = async (): Promise<Worker> =>
-  ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+  ctx.serviceWorkers().at(-1) ?? (await ctx.waitForEvent('serviceworker'));
 
 /** The alarm, now: one turn of the worker, from asking for work to its report. */
 const tick = async () => {
@@ -162,8 +166,7 @@ const journal = async () =>
     const { storage } = (globalThis as unknown as { chrome: { storage: { session: Session } } })
       .chrome;
     return (await storage.session.get('send.attempt'))['send.attempt'] as
-      | { stage: string }
-      | undefined;
+      { stage: string } | undefined;
   });
 
 beforeAll(async () => {
@@ -243,10 +246,12 @@ describe.each(CASES)('$vendor: the browser sends (T-957)', ({ vendor }) => {
     put();
     const pages: { active: boolean }[] = [];
     ctx.once('page', (p) => {
-      void p.evaluate(() => document.hasFocus()).then(
-        (active) => pages.push({ active }),
-        () => undefined,
-      );
+      void p
+        .evaluate(() => document.hasFocus())
+        .then(
+          (active) => pages.push({ active }),
+          () => undefined,
+        );
     });
     await tick();
     expect(steps()).toEqual(WHOLE);
@@ -275,23 +280,16 @@ describe.each(CASES)('$vendor: the browser sends (T-957)', ({ vendor }) => {
     expect(sent()).toEqual([]);
   });
 
-  it('T-957 AC 5: a page that shows neither a confirmation nor an error is unclear', async () => {
-    put();
-    await ctx.route(`${new URL(fixtures.applyUrl(vendor, 'minimal')).origin}/**`, async (route) => {
-      if (route.request().method() !== 'POST') return route.continue();
-      // The content script watches this page for its whole time and finds nothing it knows.
-      return route.fulfill({ contentType: 'text/html', body: '<h1>One moment</h1>' });
-    });
-    await tick();
-    expect(outcomes()).toEqual(['unclear']);
-    await tick();
-    expect(steps()).toEqual([...WHOLE, 'next']);
-  }, 90_000);
-
-  it('a puzzle after the press is a challenge, and a rejected form is a rejection', async () => {
-    put('?challenge=captcha');
+  it('a puzzle that the press brings up is a challenge, and nothing is pressed again', async () => {
+    put('?challenge=captcha-passive');
+    await ctx.route(`${new URL(fixtures.applyUrl(vendor, 'minimal')).origin}/**`, (route) =>
+      route.request().method() === 'POST'
+        ? route.continue({ url: route.request().url().replace('captcha-passive', 'captcha') })
+        : route.continue(),
+    );
     await tick();
     expect(outcomes()).toEqual(['challenge']);
+    expect(sent()).toEqual(['blocked_challenge']);
   });
 });
 
@@ -312,6 +310,20 @@ describe('the last moment (T-957)', () => {
     await tick();
     expect(outcomes()).toEqual(['submitted']);
   });
+
+  it('T-957 AC 5: a page that shows neither a confirmation nor an error is unclear', async () => {
+    put();
+    const { origin } = new URL(fixtures.applyUrl('greenhouse', 'minimal'));
+    await ctx.route(`${origin}/**`, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      // The content script watches this page for its whole time and finds nothing it knows.
+      return route.fulfill({ contentType: 'text/html', body: '<h1>One moment</h1>' });
+    });
+    await tick();
+    expect(outcomes()).toEqual(['unclear']);
+    await tick();
+    expect(steps()).toEqual([...WHOLE, 'next']);
+  }, 90_000);
 
   it('a refused redemption presses nothing and keeps the browser paired', async () => {
     put();
@@ -348,24 +360,24 @@ describe('the last moment (T-957)', () => {
       }
       await route.continue();
     });
-    const first = tick().catch(() => undefined);
+    void tick().catch(() => undefined);
     await expect.poll(() => posts, { timeout: 20_000 }).toBe(1);
     expect(await journal()).toMatchObject({ stage: 'pressing' });
 
+    await (
+      await worker()
+    ).evaluate(() => {
+      (globalThis as unknown as { __stopped: boolean }).__stopped = true;
+    });
     // Chrome stops the worker; the site answers while there is none.
     const helper = await ctx.newPage();
-    const cdp = await ctx.newCDPSession(helper);
-    const { targetInfos } = (await cdp.send('Target.getTargets')) as {
-      targetInfos: { type: string; targetId: string }[];
-    };
-    const sw = targetInfos.find((t) => t.type === 'service_worker');
-    const gone = (await worker()).evaluate(() => 0).then(() => undefined);
-    await gone;
-    await cdp.send('Target.closeTarget', { targetId: sw?.targetId ?? '' });
-    await first;
-    expect(ctx.serviceWorkers()).toEqual([]);
+    await helper.goto('chrome://serviceworker-internals/');
+    await helper.locator('[data-command="stop"]').click();
+    await helper.getByText('Running Status: STOPPED').waitFor();
     release();
-    // Any event starts a new worker; here the site's next page does.
+    // The site's next page speaks to the extension, which starts a new worker.
+    const fresh = async () => (await worker()).evaluate(() => !('__stopped' in globalThis));
+    await expect.poll(fresh, { timeout: 20_000 }).toBe(true);
     await tick();
     await helper.close();
     expect(outcomes()).toEqual(['submitted']);

@@ -29,7 +29,7 @@
     "mayImport": ["contracts", "core", "ui"]
   },
   "apps/extension": {
-    "purpose": "MV3 browser extension: content scripts per ATS and the review panel; never submits",
+    "purpose": "MV3 browser extension: content scripts per ATS and the review panel; submits only through its send module (T-957)",
     "mayImport": ["ats-adapters", "ats-core", "contracts"]
   },
   "apps/mobile": {
