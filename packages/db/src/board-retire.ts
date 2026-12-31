@@ -3,8 +3,9 @@
  * crawl's own, or the health pass's probe) counts in `gone_count`; the board is retired when three
  * such reads in a row span at least three days, and only while its hiring system still answers other
  * boards (a host outage, or one that answers 404 to everything, retires nothing). Retiring closes
- * the board's open jobs with the reason `board_gone`, except a job that is the original of an open
- * copy on a live board: that one stays open, because people can still apply through the copy.
+ * the board's open jobs with the reason `board_gone`; a job with an open copy on a live, confirmed
+ * board is first handed over to the newest such copy, so the posting people see still has a working
+ * apply address.
  * A transient error never counts as gone: it is not a 404.
  */
 import { sql } from 'drizzle-orm';
@@ -27,11 +28,13 @@ export const CLEAN_READ_SET = sql`gone_count = 0, gone_first_at = NULL, retired_
 export interface RetireResult {
   readonly retired: boolean;
   readonly closed: number;
-  /** Open jobs left open because a live board still lists a copy of them. */
+  /** Jobs whose copy on a live board took over as the original. */
+  readonly promoted: number;
+  /** Open jobs left on the retired board; always 0. */
   readonly kept: number;
 }
 
-const NOT_RETIRED: RetireResult = { retired: false, closed: 0, kept: 0 };
+const NOT_RETIRED: RetireResult = { retired: false, closed: 0, promoted: 0, kept: 0 };
 
 /** True condition (SQL over the board aliased `b`): another board of the system read fine today. */
 const HOST_ANSWERS = sql`EXISTS (
@@ -60,20 +63,46 @@ export async function settleRetirement(
   return { retired: true, ...closed };
 }
 
-async function closeGoneJobs(tx: Tx, boardId: string): Promise<{ closed: number; kept: number }> {
+/**
+ * Hands each open job whose copy a live, confirmed board still lists over to that copy (#884 D8):
+ * the newest such copy becomes the original (no `duplicate_of`, no fingerprint, a fresh
+ * `content_changed_at`), the other copies point at it, and only then is the dead board's job closed,
+ * so people see the posting whose apply address still works. A copy on an unconfirmed or retired
+ * board does not count (#884 condition 1).
+ */
+async function handOverToCopies(tx: Tx, boardId: string): Promise<number> {
+  const picked = await tx.execute<{ copy_id: string; orig: string }>(sql`
+    SELECT DISTINCT ON (c.duplicate_of) c.id AS copy_id, c.duplicate_of AS orig
+      FROM jobs c
+      JOIN jobs j ON j.id = c.duplicate_of
+      JOIN company_boards cb ON cb.id = c.board_id
+     WHERE j.board_id = ${boardId} AND j.closed_at IS NULL
+       AND c.closed_at IS NULL AND c.board_id <> ${boardId}
+       AND cb.retired_at IS NULL AND cb.confirmed_via IS NOT NULL
+     ORDER BY c.duplicate_of, c.first_seen_at DESC NULLS LAST, c.id DESC`);
+  for (const { copy_id, orig } of picked.rows) {
+    await tx.execute(sql`UPDATE jobs SET duplicate_of = NULL, dedupe_fingerprint = NULL,
+        content_changed_at = now() WHERE id = ${copy_id}`);
+    await tx.execute(sql`UPDATE jobs SET duplicate_of = ${copy_id}
+        WHERE duplicate_of = ${orig} AND id <> ${copy_id}`);
+  }
+  return picked.rows.length;
+}
+
+async function closeGoneJobs(
+  tx: Tx,
+  boardId: string,
+): Promise<{ closed: number; promoted: number; kept: number }> {
+  const promoted = await handOverToCopies(tx, boardId);
   const closed = await tx.execute<{ id: string }>(sql`
-    UPDATE jobs j SET closed_at = now(), closed_reason = 'board_gone'
-    WHERE j.board_id = ${boardId} AND j.closed_at IS NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM jobs c JOIN company_boards cb ON cb.id = c.board_id
-         WHERE c.duplicate_of = j.id AND c.closed_at IS NULL AND c.board_id <> ${boardId}
-           AND cb.retired_at IS NULL)
-    RETURNING j.id`);
+    UPDATE jobs SET closed_at = now(), closed_reason = 'board_gone'
+    WHERE board_id = ${boardId} AND closed_at IS NULL
+    RETURNING id`);
   await dropUnreadDetails(
     tx,
     closed.rows.map((x) => x.id),
   );
   const kept = await tx.execute<{ n: string }>(sql`
     SELECT count(*)::text AS n FROM jobs WHERE board_id = ${boardId} AND closed_at IS NULL`);
-  return { closed: closed.rows.length, kept: Number(kept.rows[0]?.n ?? 0) };
+  return { closed: closed.rows.length, promoted, kept: Number(kept.rows[0]?.n ?? 0) };
 }

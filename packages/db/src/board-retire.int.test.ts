@@ -1,6 +1,7 @@
 /** T-829, real Postgres: when a board that answers 404 is retired, what closes, and what never does. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { settleRetirement } from './board-retire.js';
 import { type Database } from './client.js';
 import { recordBoardCheck } from './discovery.js';
 import { claimBoardsForHealthProbe, recordHealthProbe, RETIRE_AFTER_ERRORS } from './registry.js';
@@ -133,19 +134,60 @@ describe.skipIf(DATABASE_URL === undefined)('T-829 a board that is gone', () => 
     expect(await state(c)).toMatchObject({ retired_reason: 'errors' });
   });
 
-  it('T-829 AC 2: a job whose copy a live board still lists stays open when its board is retired', async () => {
+  /** The third read of three days: the state a gone read leaves, then the retirement rule. */
+  const retire = async (id: string) => {
+    await tdb.pool.query(
+      "UPDATE company_boards SET health = 'gone', gone_count = 3, gone_first_at = now() - interval '4 days' WHERE id = $1",
+      [id],
+    );
+    return sys((tx) => settleRetirement(tx, id, 'gone'));
+  };
+  const jobRow = async (id: string) =>
+    (
+      await tdb.pool.query<{ duplicate_of: string | null; fp: string | null; changed: boolean }>(
+        `SELECT duplicate_of, dedupe_fingerprint AS fp, content_changed_at IS NOT NULL AS changed
+           FROM jobs WHERE id = $1`,
+        [id],
+      )
+    ).rows[0];
+
+  it('T-829 AC 2: a job with a copy on a live, confirmed board hands over to the newest copy, and is then closed', async () => {
     await healthy('lever');
     const dead = await board('lever', 'old');
     const live = await board('greenhouse', 'new');
     const original = await job(dead);
-    await job(live, original);
-    const alone = await job(dead);
-    await gone(dead, 'probe');
-    await gone(dead, 'probe');
-    await ageGone(dead, 4);
-    await gone(dead, 'probe');
-    expect((await closed(original))?.closed_at).toBeNull();
-    expect(await closed(alone)).toMatchObject({ closed_reason: 'board_gone' });
+    const older = await job(live, original);
+    const newest = await job(live, original);
+    await tdb.pool.query(
+      "UPDATE jobs SET first_seen_at = now() - interval '2 days', dedupe_fingerprint = 'f' WHERE id IN ($1, $2)",
+      [older, original],
+    );
+    await tdb.pool.query('UPDATE jobs SET first_seen_at = now() WHERE id = $1', [newest]);
+    await tdb.pool.query("UPDATE jobs SET dedupe_fingerprint = 'f' WHERE id = $1", [newest]);
+    expect(await retire(dead)).toEqual({ retired: true, closed: 1, promoted: 1, kept: 0 });
+    expect(await closed(original)).toMatchObject({ closed_reason: 'board_gone' });
+    expect(await jobRow(newest)).toEqual({ duplicate_of: null, fp: null, changed: true });
+    expect((await jobRow(older))?.duplicate_of).toBe(newest);
+    expect((await closed(newest))?.closed_at).toBeNull();
+    const left = await tdb.pool.query(
+      'SELECT count(*)::int AS n FROM jobs WHERE board_id = $1 AND closed_at IS NULL',
+      [dead],
+    );
+    expect(left.rows[0]).toEqual({ n: 0 });
+  });
+
+  it('T-829 AC 2: a copy on an unconfirmed board does not count; the original closes with nothing handed over', async () => {
+    await healthy('lever');
+    const dead = await board('lever', 'old');
+    const unconfirmed = await one(
+      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'ashby', 'typed') RETURNING id",
+      [company],
+    );
+    const original = await job(dead);
+    const copy = await job(unconfirmed, original);
+    expect(await retire(dead)).toEqual({ retired: true, closed: 1, promoted: 0, kept: 0 });
+    expect(await closed(original)).toMatchObject({ closed_reason: 'board_gone' });
+    expect((await jobRow(copy))?.duplicate_of).toBe(original);
   });
 
   it('T-829 AC 2: a retired board is probed once a month, and a clean answer brings it back', async () => {

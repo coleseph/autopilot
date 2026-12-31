@@ -38,6 +38,14 @@ describe('T-829 probes for every hiring system', () => {
   it('T-829 AC 2: a Recruitee company with no host is gone, as an unknown account is a 404 elsewhere', async () => {
     const dns: Fetcher = () => Promise.reject(new FetchPolicyError('dns_no_answer', 'no answer'));
     expect(await probeBoard(dns, { ats: 'recruitee', slug: 'acme' })).toEqual({ kind: 'gone' });
+    const lookup: Fetcher = () =>
+      Promise.reject(Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }));
+    expect(await probeBoard(lookup, { ats: 'recruitee', slug: 'acme' })).toEqual({ kind: 'gone' });
+    // A temporary DNS failure, or the same on another system, is never gone.
+    const again: Fetcher = () =>
+      Promise.reject(Object.assign(new Error('getaddrinfo EAI_AGAIN'), { code: 'EAI_AGAIN' }));
+    expect((await probeBoard(again, { ats: 'recruitee', slug: 'acme' })).kind).toBe('error');
+    expect((await probeBoard(lookup, { ats: 'workable', slug: 'acme' })).kind).toBe('error');
   });
 
   it('T-829 AC 2: the crawl counts the same three stored errors as gone, and nothing else', () => {

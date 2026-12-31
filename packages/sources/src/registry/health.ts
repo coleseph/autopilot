@@ -50,6 +50,11 @@ function probeUrlOf(ats: string, slug: string): string | undefined {
   }
 }
 
+function noSuchHost(err: unknown): boolean {
+  if (err instanceof FetchPolicyError) return err.code === 'dns_no_answer';
+  return err instanceof Error && (err as { code?: unknown }).code === 'ENOTFOUND';
+}
+
 export async function probeBoard(
   fetcher: Fetcher,
   board: { readonly ats: string; readonly slug: string; readonly etag?: string | null },
@@ -67,13 +72,11 @@ export async function probeBoard(
     if (res.status === 404 || res.status === 410) return { kind: 'gone' };
     return { kind: 'error', reason: `status_${String(res.status)}` };
   } catch (err) {
-    // A Recruitee company that does not exist has no host: the same fact as a 404 elsewhere.
-    if (
-      board.ats === 'recruitee' &&
-      err instanceof FetchPolicyError &&
-      err.code === 'dns_no_answer'
-    )
-      return { kind: 'gone' };
+    // A Recruitee company that does not exist has no host: the same fact as a 404 elsewhere. Only a
+    // definite "no such name" counts: `dns.lookup` (the system resolver) answers ENOTFOUND for a name
+    // or address that does not exist, and a resolver that returns nothing gives `dns_no_answer`. A
+    // temporary failure (EAI_AGAIN, a timeout) is a different code and stays an error.
+    if (board.ats === 'recruitee' && noSuchHost(err)) return { kind: 'gone' };
     return { kind: 'error', reason: err instanceof Error ? err.name : 'error' };
   }
 }
