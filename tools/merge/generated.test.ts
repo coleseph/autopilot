@@ -43,7 +43,9 @@ beforeAll(() => {
   ])
     symlinkSync(join(root, dir), join(copy, dir));
 }, 60_000);
-afterAll(() => { rmSync(copy, { recursive: true, force: true }); });
+afterAll(() => {
+  rmSync(copy, { recursive: true, force: true });
+});
 
 describe('generated files are what their generators write (T-887)', () => {
   it('names every file that was changed by hand, also when its register hash is still right', () => {
