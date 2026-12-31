@@ -143,13 +143,28 @@ async function reviseApproved(
   }
 }
 
+/**
+ * A client that does not know `header.kind` (T-844) leaves it out. The stored kind is filled in, so
+ * saving an edit never turns a project into a job; a kind that is given is checked like the title.
+ */
+function withKinds(resume: TailoredResume, roles: TailoringInputs['roles']): TailoredResume {
+  const kinds = new Map(roles.map((r) => [r.id, r.kind]));
+  return {
+    ...resume,
+    sections: resume.sections.map((s) => {
+      const kind = s.header.kind ?? kinds.get(s.roleId);
+      return kind === undefined || kind === 'role' ? s : { ...s, header: { ...s.header, kind } };
+    }),
+  };
+}
+
 export async function reviewEdit(
   tx: Tx,
   userId: string,
   applicationId: string,
   input: EditInput,
 ): Promise<ReviewDraftSaved> {
-  const resume: TailoredResume = { ...input.resume, summary: input.resume.summary ?? null };
+  const edited: TailoredResume = { ...input.resume, summary: input.resume.summary ?? null };
   const target = await lockTarget(tx, applicationId);
   if (target.state !== 'awaiting_review' && target.state !== 'approved')
     throw stateRefusal(target.state);
@@ -174,6 +189,7 @@ export async function reviewEdit(
   const inputs = job?.jobId == null ? null : await loadTailoringInputs(tx, userId, job.jobId);
   if (inputs === null) throw new AppError('not_found', 'the posting for this application is gone');
   const provenance = buildProvenanceContext(inputs);
+  const resume = withKinds(edited, inputs.roles);
 
   const details = editIssues(resume, input.coverLetter, inputs, provenance);
   if (details.length > 0)

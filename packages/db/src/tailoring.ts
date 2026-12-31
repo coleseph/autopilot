@@ -1,16 +1,24 @@
 /**
  * Tailoring inputs (T-401). Reads, inside the user's RLS transaction, everything the tailoring
- * step may use: the user's roles, their citable facts (verified and not never-use, T-203 section
- * 12), skills and voice profile, plus the posting's title, company and validated requirements
- * (global S0 tables). Pure reads: nothing here calls a model or writes.
+ * step may use: the user's roles, projects, education and volunteering, each with its true kind
+ * (T-844), their citable facts (verified and not never-use, T-203 section 12), skills and voice
+ * profile, plus the posting's title, company and validated requirements (global S0 tables). Pure
+ * reads: nothing here calls a model or writes.
  */
-import type { CitableFact, RequirementLike, SourceRole, StyleFeatures } from '@autopilot/core';
+import type {
+  CitableFact,
+  EvidenceKind,
+  RequirementLike,
+  SourceRole,
+  StyleFeatures,
+} from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
 export interface TailoringInputs {
-  readonly roles: SourceRole[];
-  readonly facts: CitableFact[];
+  /** Jobs first, newest first; then everything else that counts as evidence. */
+  readonly roles: (SourceRole & { readonly kind: EvidenceKind })[];
+  readonly facts: (CitableFact & { readonly kind: EvidenceKind })[];
   readonly skills: string[];
   readonly posting: {
     readonly title: string;
@@ -30,6 +38,7 @@ type RoleRow = {
   start_date: string | null;
   end_date: string | null;
   is_current: boolean;
+  kind: EvidenceKind;
 };
 type FactRow = {
   id: string;
@@ -37,6 +46,7 @@ type FactRow = {
   text: string;
   metric_value: number | null;
   tools: string[] | null;
+  kind: EvidenceKind;
 };
 type JobRow = {
   title: string;
@@ -44,6 +54,60 @@ type JobRow = {
   requirements: RequirementLike[] | null;
 };
 type VoiceRow = { style_features: StyleFeatures | null; banned_phrases: string[] | null };
+
+/** Every entry that counts as evidence with its citable facts, under its true kind (T-844). */
+async function loadEvidence(
+  tx: Tx,
+  userId: string,
+): Promise<Pick<TailoringInputs, 'roles' | 'facts'>> {
+  // RLS already limits these to the user; the user_id predicate keeps the intent explicit.
+  // An imported project is a `projects` row that lists its facts; one typed by hand is an item.
+  const roles = await tx.execute<RoleRow>(sql`
+    SELECT id, title, employer, start_date::text AS start_date, end_date::text AS end_date,
+           is_current, kind
+      FROM (SELECT id, title, employer, start_date, end_date, is_current, kind
+              FROM experience_items WHERE user_id = ${userId}
+            UNION ALL
+            SELECT id, name, NULL, NULL, NULL, false, 'project'
+              FROM projects WHERE user_id = ${userId}) AS e
+     ORDER BY (kind = 'role') DESC, is_current DESC, end_date DESC NULLS FIRST,
+              start_date DESC NULLS LAST, id`);
+  // A fact two projects list belongs to the first of them, so it is offered once.
+  const facts = await tx.execute<FactRow>(sql`
+    SELECT f.id, coalesce(i.id, p.id) AS item_id, coalesce(i.kind, 'project') AS kind,
+           f.text, f.metric_value, f.tools
+      FROM experience_facts f
+      LEFT JOIN experience_items i ON i.id = f.experience_item_id AND i.user_id = ${userId}
+      LEFT JOIN LATERAL (
+             SELECT id FROM projects
+              WHERE user_id = ${userId} AND f.id = ANY (fact_ids)
+              ORDER BY id LIMIT 1) p ON f.experience_item_id IS NULL
+     WHERE f.user_id = ${userId}
+       AND coalesce(i.id, p.id) IS NOT NULL
+       AND f.user_verified_at IS NOT NULL
+       AND f.never_use = false
+       AND f.text IS NOT NULL AND f.text <> ''
+     ORDER BY f.id`);
+  return {
+    roles: roles.rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      employer: r.employer,
+      startDate: r.start_date,
+      endDate: r.end_date,
+      isCurrent: r.is_current,
+      kind: r.kind,
+    })),
+    facts: facts.rows.map((f) => ({
+      id: f.id,
+      itemId: f.item_id,
+      text: f.text,
+      metricValue: f.metric_value,
+      tools: f.tools ?? [],
+      kind: f.kind,
+    })),
+  };
+}
 
 /** Null when the job does not exist. The caller's transaction must be the user's (`withUserTx`). */
 export async function loadTailoringInputs(
@@ -61,21 +125,7 @@ export async function loadTailoringInputs(
   const j = job.rows[0];
   if (j === undefined) return null;
 
-  // RLS already limits these to the user; the user_id predicate keeps the intent explicit.
-  const roles = await tx.execute<RoleRow>(sql`
-    SELECT id, title, employer, start_date::text AS start_date, end_date::text AS end_date, is_current
-      FROM experience_items
-     WHERE user_id = ${userId} AND kind = 'role'
-     ORDER BY is_current DESC, end_date DESC NULLS FIRST, start_date DESC NULLS LAST, id`);
-  const facts = await tx.execute<FactRow>(sql`
-    SELECT f.id, f.experience_item_id AS item_id, f.text, f.metric_value, f.tools
-      FROM experience_facts f
-      JOIN experience_items i ON i.id = f.experience_item_id AND i.kind = 'role'
-     WHERE f.user_id = ${userId}
-       AND f.user_verified_at IS NOT NULL
-       AND f.never_use = false
-       AND f.text IS NOT NULL AND f.text <> ''
-     ORDER BY f.id`);
+  const { roles, facts } = await loadEvidence(tx, userId);
   const skills = await tx.execute<{ name: string }>(sql`
     SELECT name FROM skills WHERE user_id = ${userId} ORDER BY lower(name)`);
   const voice = await tx.execute<VoiceRow>(sql`
@@ -84,21 +134,8 @@ export async function loadTailoringInputs(
   const v = voice.rows[0];
 
   return {
-    roles: roles.rows.map((r) => ({
-      id: r.id,
-      title: r.title,
-      employer: r.employer,
-      startDate: r.start_date,
-      endDate: r.end_date,
-      isCurrent: r.is_current,
-    })),
-    facts: facts.rows.map((f) => ({
-      id: f.id,
-      itemId: f.item_id,
-      text: f.text,
-      metricValue: f.metric_value,
-      tools: f.tools ?? [],
-    })),
+    roles,
+    facts,
     skills: skills.rows.map((s) => s.name),
     posting: { title: j.title, company: j.company, requirements: j.requirements ?? [] },
     voice: { styleFeatures: v?.style_features ?? null, bannedPhrases: v?.banned_phrases ?? [] },

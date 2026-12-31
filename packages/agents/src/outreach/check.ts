@@ -4,9 +4,13 @@
  * supplied, every number and proper noun in it appears in a cited fact or in the job context, it
  * has exactly one greeting token and nothing else templated, and it carries no address or link.
  */
+import { employmentWords } from '@autopilot/core';
+
 export interface OutreachFact {
   readonly id: string;
   readonly text: string;
+  /** Given only when the fact is not from a job (T-844). */
+  readonly kind?: 'project' | 'education' | 'volunteer';
 }
 
 export interface GeneratedOutreach {
@@ -20,6 +24,7 @@ export type OutreachProblem =
   | 'unknown_fact'
   | 'unsupported_number'
   | 'unsupported_term'
+  | 'unsupported_job'
   | 'greeting_token'
   | 'stray_token'
   | 'address_or_link'
@@ -98,6 +103,17 @@ export function checkOutreachDraft(
   const evidenceLower = evidence.toLowerCase();
   if (namedTerms(text).some((t) => !evidenceLower.includes(t.toLowerCase()))) {
     problems.push('unsupported_term');
+  }
+  // Nothing cited is a job, so the note may not speak of one. Naming the job they ask about is
+  // allowed; its words support no claim.
+  const facts = cited.map((f) => f.text).join('\n');
+  if (
+    cited.length > 0 &&
+    cited.every((f) => f.kind !== undefined) &&
+    (employmentWords(draft.subject, facts, context, true).length > 0 ||
+      employmentWords(draft.body, facts, context).length > 0)
+  ) {
+    problems.push('unsupported_job');
   }
   const tokenCount = draft.body.split(GREETING_TOKEN).length - 1;
   if (tokenCount !== 1 || draft.subject.includes(GREETING_TOKEN)) problems.push('greeting_token');

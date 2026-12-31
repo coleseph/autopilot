@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   dateFromInput,
   dateRange,
+  EVIDENCE_IDEAS,
   experienceFailure,
   factBadges,
+  KIND_TEXT,
   monthValue,
   toReview,
 } from './view.js';
@@ -23,6 +25,17 @@ const fact = (over: Partial<ExperienceFact> = {}): ExperienceFact => ({
   userEdited: false,
   hasSource: false,
   ...over,
+});
+
+describe('T-844: prompts for someone with little paid work', () => {
+  it('points every idea at a kind the form offers, and only paid work at a job', () => {
+    for (const i of EVIDENCE_IDEAS) expect(KIND_TEXT[i.kind]).toBeDefined();
+    expect(EVIDENCE_IDEAS.filter((i) => i.kind === 'role').map((i) => i.title)).toEqual([
+      'Part-time and summer work',
+    ]);
+    // Caring for someone is private: the prompt says it is a choice.
+    expect(EVIDENCE_IDEAS.find((i) => i.title.startsWith('Caring'))?.prompt).toMatch(/^Only if/);
+  });
 });
 
 describe('experience bank view (T-721)', () => {

@@ -56,6 +56,22 @@ describe('buildReviewView (T-905 AC 3)', () => {
     expect(view.approved).toBe(false);
   });
 
+  it('T-844: names a project, a course and volunteering for what they are, never "at" a place', async () => {
+    const data = await load();
+    const heading = (kind?: 'project' | 'education' | 'volunteer') =>
+      buildReviewView({
+        ...data,
+        resume: {
+          ...data.resume,
+          sections: data.resume.sections.map((s) => ({ ...s, header: { ...s.header, kind } })),
+        },
+      }).sections[0]?.heading;
+    expect(heading()).toBe('Software Engineer at Acme');
+    expect(heading('project')).toBe('Project: Software Engineer, Acme');
+    expect(heading('education')).toBe('Education: Software Engineer, Acme');
+    expect(heading('volunteer')).toBe('Volunteering: Software Engineer, Acme');
+  });
+
   it('never shows the value of a sensitive answer', async () => {
     const data = await load();
     const leaked: ReviewData = {

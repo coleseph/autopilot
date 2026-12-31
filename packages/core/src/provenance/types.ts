@@ -4,6 +4,17 @@
  * the caller (the tailoring worker) loads them; the validator itself is pure.
  */
 
+/**
+ * What a piece of evidence really is (T-844). Only `role` is paid work or an internship: a project,
+ * a course or volunteering counts as evidence under its own name and is never written as a job.
+ * Where a type below leaves `kind` out, the evidence is a job: that is what every document stored
+ * before T-844 holds. `loadTailoringInputs` always sets it.
+ */
+export type EvidenceKind = 'role' | 'project' | 'education' | 'volunteer';
+
+export const isJob = (x: { readonly kind?: EvidenceKind | undefined }): boolean =>
+  x.kind === undefined || x.kind === 'role';
+
 /** A fact the tailoring step may cite: verified by the user and not marked never-use (T-203 section 12). */
 export interface CitableFact {
   readonly id: string;
@@ -14,9 +25,11 @@ export interface CitableFact {
   readonly metricValue?: number | null;
   /** Tools the fact names (already checked against its source by T-203). */
   readonly tools?: readonly string[];
+  /** The kind of the item the fact belongs to; absent means a job. */
+  readonly kind?: EvidenceKind | undefined;
 }
 
-/** The stored role a resume section is about. Header fields are copied from here, never generated. */
+/** The stored role (or project, course, volunteering) a resume section is about. Header fields are copied from here, never generated. */
 export interface SourceRole {
   readonly id: string;
   readonly title: string;
@@ -25,6 +38,8 @@ export interface SourceRole {
   readonly startDate: string | null;
   readonly endDate: string | null;
   readonly isCurrent: boolean;
+  /** Absent means a job. */
+  readonly kind?: EvidenceKind | undefined;
 }
 
 /** One generated claim (a resume bullet, a cover-letter sentence, a free-text answer) and its citations. */
@@ -42,6 +57,8 @@ export interface TailoredSection {
     readonly startDate: string | null;
     readonly endDate: string | null;
     readonly isCurrent: boolean;
+    /** Absent means a job. The section prints under this kind's own heading. */
+    readonly kind?: EvidenceKind | undefined;
   };
   readonly bullets: readonly Claim[];
 }
@@ -86,6 +103,7 @@ export const PROVENANCE_ISSUE_CODES = [
   'title_mismatch',
   'employer_mismatch',
   'date_mismatch',
+  'kind_mismatch',
   'unsupported_skill',
   'keyword_repetition',
   'voice',

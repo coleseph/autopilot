@@ -17,7 +17,7 @@ import {
   type OutreachRunEvent,
   type StoredContact,
 } from '@autopilot/agents';
-import { postingTermsFrom, selectFacts } from '@autopilot/core';
+import { kindLabel, postingTermsFrom, selectFacts } from '@autopilot/core';
 import {
   OUTREACH_CRAWL_COOLDOWN_MS,
   contactEmailHash,
@@ -96,7 +96,11 @@ function citableFacts(
   return selectFacts(inputs.facts, inputs.roles, terms, { maxRoles: 3, maxFactsPerRole: 2 })
     .flatMap((s) => s.facts)
     .slice(0, OUTREACH_MAX_FACTS)
-    .map((f): OutreachFact => ({ id: f.id, text: f.text.slice(0, FACT_TEXT_MAX) }));
+    .map((f): OutreachFact => ({
+      id: f.id,
+      text: f.text.slice(0, FACT_TEXT_MAX),
+      ...kindLabel(f),
+    }));
 }
 
 /** A crawl that spends from one budget of fetches across every domain of the run. */
