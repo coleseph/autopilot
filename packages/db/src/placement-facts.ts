@@ -7,6 +7,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Reserver } from '@autopilot/contracts';
+import { companyExcludedBy } from './company-exclusions.js';
 import type { Tx } from './tx.js';
 
 /** The automatic placer's actor on the `queue` event of an application it reserved. */
@@ -52,8 +53,8 @@ export async function loadPlacementFacts(
                     WHERE f.job_id IN (a.job_id, j.duplicate_of)
                       AND (f.flagged_at IS NOT NULL
                            OR (f.auto_flagged_at IS NOT NULL AND f.auto_cleared_at IS NULL))) AS scam,
-           coalesce(j.company_id = ANY (pp.excluded_company_ids), false)
-             OR coalesce(dj.company_id = ANY (pp.excluded_company_ids), false) AS excluded,
+           ${companyExcludedBy(sql`j.company_id`, sql`pp.excluded_company_ids`)}
+             OR ${companyExcludedBy(sql`dj.company_id`, sql`pp.excluded_company_ids`)} AS excluded,
            (SELECT e.actor FROM application_events e
              WHERE e.application_id = a.id AND e.event = 'queue'
              ORDER BY e.created_at, e.id LIMIT 1) AS reserver,
@@ -116,4 +117,27 @@ export async function loadMatchJobFacts(
   for (const r of res.rows)
     out.set(r.id, { boardSlug: r.slug, companyId: r.company_id, companyExcluded: r.excluded });
   return out;
+}
+
+/**
+ * Open matches of a profile whose stored placement is not from the current lane policy (T-956
+ * part 5): scored, on an open job. The match run adds them to its candidates, so a match that fell
+ * out of recall is still placed again and no row keeps an old policy's lane for ever.
+ */
+export async function staleLaneMatchJobs(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  opts: { readonly currentVersion: string; readonly limit: number },
+): Promise<string[]> {
+  const res = await tx.execute<{ job_id: string }>(sql`
+    SELECT m.job_id
+      FROM matches m
+      JOIN jobs j ON j.id = m.job_id
+     WHERE m.user_id = ${userId} AND m.profile_id = ${profileId}
+       AND m.status = 'scored' AND m.policy_version <> ${opts.currentVersion}
+       AND j.closed_at IS NULL
+     ORDER BY m.id
+     LIMIT ${opts.limit}`);
+  return res.rows.map((r) => r.job_id);
 }

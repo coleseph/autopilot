@@ -10,6 +10,8 @@ import {
   experienceItemCreate,
   experienceItemDelete,
   experienceItemUpdate,
+  experienceResumeFile,
+  experienceResumeGet,
 } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
@@ -67,5 +69,15 @@ export function registerExperienceRoutes(app: FastifyInstance): void {
       await svc.deleteItem(tx(c), uid(c), c.params.itemId);
       return { deleted: true as const };
     },
+  });
+  // T-741 part 2: the first resume from confirmed facts. Rendered on request, never stored.
+  const documents = (): NonNullable<typeof app.autopilot.documents> => {
+    const d = app.autopilot.documents;
+    if (d === undefined) throw new AppError('unavailable', 'documents are not configured');
+    return d;
+  };
+  defineRoute(app, experienceResumeGet, { handler: (c) => documents().firstResume(uid(c)) });
+  defineRoute(app, experienceResumeFile, {
+    handler: (c) => documents().firstResumeFile(uid(c), c.query.format),
   });
 }
