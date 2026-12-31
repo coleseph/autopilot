@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
 import { defineContract, withMobile, type AuthPolicy } from '../route';
+import { MAX_RENDERED_RESUME_BYTES, ResumeFormat } from './review';
 
 /**
  * Experience bank contracts (docs/design/T-203.md section 3.2). The import routes start and report
@@ -289,4 +290,56 @@ export const experienceItemDelete = defineContract({
   params: ItemParams,
   response: z.object({ deleted: z.literal(true) }),
   auth: withMobile(itemOwner),
+});
+
+/**
+ * The first resume, put together by code from the person's confirmed facts (T-741 part 2,
+ * docs/design/T-741.md D9). Each line is one fact's text with that fact's id. `leftOut` lists the
+ * facts that did not become a line and the reason code, never their text.
+ */
+export const FirstResume = z.object({
+  sections: z.array(
+    z.object({
+      itemId: Id,
+      kind: ItemKind,
+      title: z.string(),
+      employer: z.string().nullable(),
+      startDate: z.iso.date().nullable(),
+      endDate: z.iso.date().nullable(),
+      isCurrent: z.boolean(),
+      lines: z.array(z.object({ factId: Id, text: z.string() })),
+    }),
+  ),
+  skills: z.array(z.string()),
+  leftOut: z.array(z.object({ factId: Id, code: z.string() })),
+});
+export type FirstResume = z.infer<typeof FirstResume>;
+
+export const experienceResumeGet = defineContract({
+  id: 'experience.resumeGet',
+  method: 'GET',
+  path: '/v1/experience/resume',
+  response: FirstResume,
+  auth: WEB_AUTH,
+});
+
+/**
+ * The first resume as a PDF or Word file, rendered on request and not stored, so a deleted fact is
+ * not still in a file of ours. 409 `no_confirmed_facts` when no fact is confirmed, 409
+ * `name_missing` when the account has no name to put at the top.
+ */
+export const experienceResumeFile = defineContract({
+  id: 'experience.resumeFile',
+  method: 'GET',
+  path: '/v1/experience/resume/file',
+  query: strict({ format: ResumeFormat }),
+  response: z.object({
+    filename: z.string().min(1).max(255),
+    mimeType: z.string().min(1).max(127),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    size: z.number().int().positive().max(MAX_RENDERED_RESUME_BYTES),
+    contentBase64: z.base64(),
+  }),
+  auth: WEB_AUTH,
+  rateLimit: 'render',
 });
