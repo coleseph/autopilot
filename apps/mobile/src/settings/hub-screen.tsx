@@ -8,6 +8,7 @@ export const MOBILE_SETTINGS_PAGES = [
   'data',
   'support',
   'billing',
+  'privacy',
   'sending',
   'notifications',
 ] as const;
