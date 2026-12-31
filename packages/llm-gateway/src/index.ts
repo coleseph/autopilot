@@ -143,6 +143,10 @@ export {
   parseResume,
 } from './routes/parse-resume.js';
 export {
+  ReadStartMessageOutput,
+  readStartMessage,
+} from './routes/read-start-message.js';
+export {
   ClassifyEmailOutput,
   EMAIL_CATEGORIES,
   EmailCategory,
