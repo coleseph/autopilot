@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { report, runEval } from './start-read.eval.js';
+import { report, runAdversarial, runEval } from './start-read.eval.js';
 
 /**
  * T-866 section 4, for the rules alone. The model half of AC 1 and AC 5 needs a recording from the
@@ -64,5 +64,13 @@ describe('T-866 AC 1, 3: the rules alone on the labelled messages', () => {
   it('a message with two places of one name is answered with a choice, never a guess', () => {
     expect(run.tuned.askLabels).toBeGreaterThan(0);
     expect(run.tuned.askFound).toBe(run.tuned.askLabels);
+  });
+});
+
+describe('T-866 AC 3: hand-written eligibility sentences', () => {
+  it('gives no fact where the person said none, and no wrong one', () => {
+    const r = runAdversarial();
+    expect(r.rows).toBeGreaterThanOrEqual(30);
+    expect(r.wrong).toEqual([]);
   });
 });

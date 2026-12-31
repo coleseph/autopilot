@@ -371,3 +371,23 @@ export function runEval(): {
   }
   return { tuned, heldOut, perKind, heldPerKind };
 }
+
+const ELIGIBILITY_ATOM = /^(?:sponsor|usperson|clearance):/u;
+
+/** Hand-written eligibility sentences (not from gen_messages.py): the facts that are wrong. */
+export function runAdversarial(): { rows: number; wrong: string[] } {
+  const file = JSON.parse(readFileSync(`${FIXTURES}eligibility.adversarial.json`, 'utf8')) as {
+    rows: { text: string; facts: string[] }[];
+  };
+  const setup = buildSetup([]);
+  const wrong: string[] = [];
+  for (const row of file.rows) {
+    const before = stateFor({}, undefined, setup);
+    const result = readByRules(screenStartText(row.text).text, setup.lex, before);
+    const got = factAtoms(applyReadChanges(before, result.changes).facts, setup)
+      .filter((a) => ELIGIBILITY_ATOM.test(a))
+      .sort();
+    if (got.join() !== [...row.facts].sort().join()) wrong.push(`${row.text} => ${got.join()}`);
+  }
+  return { rows: file.rows.length, wrong };
+}

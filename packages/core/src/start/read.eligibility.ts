@@ -24,6 +24,18 @@ const TOPIC =
 const NEGATING =
   /\b(?:not|no|never|without|don't|dont|doesn't|won't|can't|cant|isn't|cannot|non)\b/u;
 const HEDGE = /\b(?:if|might|may|maybe|possibly|unless|whether)\b/u;
+// Words that say the clause is about someone else, another time or a plan, not what the person is.
+const SILENT =
+  /\b(?:appl(?:y|ying|ied|ication)|wait(?:ing)?|soon|pending|lost|used to|before|previously|formerly|once|hoping|hope|planning|travel\w*|requirements?|husband|wife|spouse|partner|married|friends?|parents?|brother|sister|son|daughter|was|were|had|abroad)\b/u;
+const OTHER_COUNTRY = /^\s*(?:of|in|from)\s+(?!the\b|us\b|u\.s|united|america)\w/u;
+// Only these words may come before a phrase, so that the person is the one it speaks of.
+const SUBJECTS = new Set(['i', "i'm", 'im', "i've", 'ive', 'we', "we're"]);
+const FILLERS = new Set(
+  'am have hold got currently also now really just will do a an the my valid active current yes and so ok yeah well still'.split(
+    ' ',
+  ),
+);
+
 const COULD_GET = /\b(?:can|could|able to|willing to|eligible to|will)\s+(?:get|obtain|apply)\b/u;
 
 const TABLE: readonly { key: Key; yes: RegExp[]; no: RegExp[] }[] = [
@@ -31,8 +43,8 @@ const TABLE: readonly { key: Key; yes: RegExp[]; no: RegExp[] }[] = [
     key: 'needsSponsorship',
     yes: [
       new RegExp(String.raw`\b${NEED}\s+${ANY}(?:sponsorship|visa)\b`, 'u'),
-      /\bon (?:an? )?(?:h-?1b|opt|stem opt|f-?1|tn|l-?1)\b/u,
-      /\b(?:have|hold) (?:an? )?(?:h-?1b|opt|f-?1)\b/u,
+      /\bon (?:an? )?(?:h-?1b|opt|stem opt|f-?1|tn|l-?1)(?![\w-])/u,
+      /\b(?:have|hold) (?:an? )?(?:h-?1b|opt|f-?1)(?![\w-])/u,
     ],
     no: [
       new RegExp(String.raw`\b${DONT}\s+${NEED}\s+${ANY}(?:sponsorship|visa)\b`, 'u'),
@@ -52,7 +64,7 @@ const TABLE: readonly { key: Key; yes: RegExp[]; no: RegExp[] }[] = [
   {
     key: 'clearance',
     yes: [
-      /\b(?:have|hold|got|with) (?:an? )?(?:active |current )?(?:(?:secret|top secret|ts) )?clearance\b/u,
+      /\b(?:have|hold|got) (?:an? )?(?:active |current )?(?:(?:secret|top secret|ts) )?clearance\b/u,
       /\bactive (?:security )?clearance\b/u,
       /\bts\/sci\b/u,
       /\b(?:i am|i'm|im) cleared\b/u,
@@ -77,6 +89,12 @@ function firstMatch(res: readonly RegExp[], text: string): RegExpExecArray | nul
 
 type Facts = Record<string, boolean | 'none' | 'held'>;
 
+function aboutSpeaker(before: string, after: string, key: Key): boolean {
+  const words = before.split(/\s+/u).filter((w) => w !== '');
+  if (!words.every((w) => FILLERS.has(w) || SUBJECTS.has(w))) return false;
+  return !(key === 'usPerson' && OTHER_COUNTRY.test(after));
+}
+
 function applyRow(
   row: (typeof TABLE)[number],
   clause: string,
@@ -88,6 +106,8 @@ function applyRow(
   const yes = no === null && !NEGATING.test(clause) ? firstMatch(row.yes, clause) : null;
   const hit = no ?? yes;
   if (hit === null) return;
+  const end = hit.index + hit[0].length;
+  if (!aboutSpeaker(clause.slice(0, hit.index), clause.slice(end), row.key)) return;
   ranges.push([offset + hit.index, offset + hit.index + hit[0].length]);
   const said = no === null;
   facts[row.key] = row.key === 'clearance' ? (said ? 'held' : 'none') : said;
@@ -102,7 +122,7 @@ function readClause(
   const topics = [...clause.matchAll(TOPIC_ALL)];
   // Only the words of the topic are used up, so that a title in the same clause is still read.
   for (const t of topics) ranges.push([offset + t.index, offset + t.index + t[0].length]);
-  if (topics.length === 0 || HEDGE.test(clause)) return;
+  if (topics.length === 0 || HEDGE.test(clause) || SILENT.test(clause)) return;
   for (const row of TABLE) applyRow(row, clause, facts, ranges, offset);
 }
 
@@ -116,7 +136,13 @@ export function readEligibility(text: string): EligibilityRead {
   const ranges: [number, number][] = [];
   for (const sentence of lower.matchAll(/[^.!?;]+/gu)) {
     const kept = facts.clearance;
+    let skip = false;
     for (const part of sentence[0].matchAll(/[^,]+/gu)) {
+      // "No, I am a US citizen" is a reply that turns the next clause round: it gives nothing.
+      const bare = /^\s*(?:no|nope|nah)\s*$/u.test(part[0]);
+      const was = skip;
+      skip = bare;
+      if (bare || was) continue;
       readClause(part[0], facts, ranges, sentence.index + part.index);
     }
     // "No clearance, but I can get one" says nothing about holding one.

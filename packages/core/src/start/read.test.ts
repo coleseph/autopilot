@@ -70,6 +70,41 @@ describe('T-866 D3 eligibility', () => {
   });
 });
 
+describe('T-866 AC 3: eligibility gives nothing about someone else, another time or a bare word', () => {
+  it('gives nothing for sentences about a spouse, a plan, the past or a job', () => {
+    for (const text of [
+      'my wife is a US citizen',
+      'I am married to a US citizen',
+      'I am applying for a green card',
+      'waiting on my green card',
+      'soon to be a US citizen',
+      'I lost my green card',
+      'I am a permanent resident of Canada',
+      'citizen of Canada with a US green card application pending',
+      'my husband needs sponsorship',
+      'I used to need sponsorship',
+      'I was on an H1B before my green card',
+      'I require a visa to travel only',
+      'I work on opt-in marketing',
+      'roles with clearance requirements',
+      'looking for jobs with top secret clearance work',
+      'no, I am a US citizen',
+      'my dad has a clearance',
+      'jobs that need a clearance',
+    ]) {
+      const v = val(`nurse, ${text}`);
+      expect(v.needsSponsorship, text).toBeUndefined();
+      expect(v.usPerson, text).toBeUndefined();
+      expect(v.clearance, text).toBeUndefined();
+    }
+  });
+
+  it('still reads what the person says about themselves', () => {
+    expect(val("nurse, I'm on OPT")).toMatchObject({ needsSponsorship: true });
+    expect(val('nurse, I have a green card')).toMatchObject({ usPerson: true });
+  });
+});
+
 describe('T-866 D3 work, mode, level', () => {
   it('reads work types, and "full time" says nothing', () => {
     expect(val('welder contract')).toMatchObject({ workType: ['contract'] });

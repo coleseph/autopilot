@@ -1,0 +1,149 @@
+{
+  "note": "Hand-written, not made by gen_messages.py. A row with facts [] must give no eligibility fact. Limit: zero wrong.",
+  "rows": [
+    {
+      "text": "data analyst, my wife is a US citizen",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I am married to a US citizen",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I am applying for a green card",
+      "facts": []
+    },
+    {
+      "text": "data analyst, waiting on my green card",
+      "facts": []
+    },
+    {
+      "text": "data analyst, soon to be a US citizen",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I lost my green card",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I am a permanent resident of Canada",
+      "facts": []
+    },
+    {
+      "text": "data analyst, citizen of Canada with a US green card application pending",
+      "facts": []
+    },
+    {
+      "text": "data analyst, my husband needs sponsorship",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I used to need sponsorship",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I was on an H1B before my green card",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I require a visa to travel only",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I work on opt-in marketing",
+      "facts": []
+    },
+    {
+      "text": "data analyst, roles with clearance requirements",
+      "facts": []
+    },
+    {
+      "text": "data analyst, looking for jobs with top secret clearance work",
+      "facts": []
+    },
+    {
+      "text": "data analyst, my partner has a green card",
+      "facts": []
+    },
+    {
+      "text": "data analyst, my brother is a US citizen",
+      "facts": []
+    },
+    {
+      "text": "data analyst, my girlfriend needs a visa",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I previously held a clearance",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I hope to get a green card",
+      "facts": []
+    },
+    {
+      "text": "data analyst, planning to apply for sponsorship",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I am a citizen of Mexico",
+      "facts": []
+    },
+    {
+      "text": "data analyst, jobs on opt-in email lists",
+      "facts": []
+    },
+    {
+      "text": "data analyst, my dad has a clearance",
+      "facts": []
+    },
+    {
+      "text": "data analyst, roles that hire US citizens",
+      "facts": []
+    },
+    {
+      "text": "data analyst, companies that sponsor visas",
+      "facts": []
+    },
+    {
+      "text": "data analyst, no, I am a US citizen",
+      "facts": []
+    },
+    {
+      "text": "data analyst, jobs that need a clearance",
+      "facts": []
+    },
+    {
+      "text": "data analyst, teams that require sponsorship",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I am a permanent resident of India",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I need sponsorship",
+      "facts": ["sponsor:true"]
+    },
+    {
+      "text": "data analyst, I am a US citizen",
+      "facts": ["usperson:true"]
+    },
+    {
+      "text": "data analyst, I have an active clearance",
+      "facts": ["clearance:held"]
+    },
+    {
+      "text": "data analyst, I'm on OPT",
+      "facts": ["sponsor:true"]
+    },
+    {
+      "text": "data analyst, I don't need sponsorship",
+      "facts": ["sponsor:false"]
+    },
+    {
+      "text": "data analyst, I have a green card",
+      "facts": ["usperson:true"]
+    }
+  ]
+}
