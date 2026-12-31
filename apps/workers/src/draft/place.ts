@@ -44,6 +44,7 @@ import {
 } from '@autopilot/db';
 import { checkSendCover, sendTermsFor } from '@autopilot/intents';
 import { createLogger, type Logger } from '@autopilot/observability';
+import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 
 const PLACE_ACTOR = 'worker:draft';
 
@@ -221,7 +222,7 @@ let defaultLog: Pick<Logger, 'error'> | undefined;
 export const PREPARE_RETRY = { retry: { maxAttempts: 3 } } as const;
 
 /** Log event of a preparation that failed for good (alarm it with the other draft events). */
-const PREPARE_FAILED_EVENT = 'draft.prepare_failed';
+const PREPARE_FAILED_EVENT = METRIC_EVENTS.draftPrepareFailed;
 
 /**
  * Runs a workflow's `prepare` step. A preparation that still throws after its retries (the

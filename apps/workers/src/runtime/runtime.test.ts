@@ -59,6 +59,7 @@ const full: WorkerWiring = {
   },
   retentionPurge: true,
   closedJobSweep: true,
+  draftedRecovery: true,
   cardStats: true,
   jobArchive: true,
   intentSeed: true,
@@ -115,6 +116,7 @@ const GMAIL_JOBS = ['inbox.gmail_poll'];
 const GENERAL_JOBS = [
   'discovery.closed_job_sweep',
   'discovery.archive_jobs',
+  'applications.drafted_recovery',
   'notify.ses_events',
   'intents.seed_catalog',
   'titles.seed_catalog',

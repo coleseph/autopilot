@@ -141,6 +141,16 @@ export const SYSTEM_SCOPES = {
     description: 'Find applications that point at a closed job, and archive jobs nobody uses',
   },
   /**
+   * Lists applications (any user) left in `drafted` with no workflow to move them on (T-956 part
+   * 6): the app_stuck_drafted_applications() SECURITY DEFINER function (migration 0136, gate
+   * app.drafted_recovery) returns user and application ids only. The worker then acts per user
+   * under `workflow_step`.
+   */
+  drafted_recovery: {
+    subject: 'none',
+    description: 'Find applications whose preparation stopped before they were placed',
+  },
+  /**
    * Match fan-out (T-705 section 5): turns requested profiles and profiles with a newly enriched
    * job on one of their titles into match runs (per profile and database hour, at most one edit run
    * and one cycle run), through the app_match_fanout SECURITY DEFINER function (gate

@@ -291,6 +291,23 @@ export class Observability extends Construct {
       'NotifySenderUnavailable',
       { workersOnly: true },
     );
+    // T-956 part 6: applications left in `drafted`, and preparations that failed for good.
+    filter(
+      'DraftedStuck',
+      metricFilterPattern(METRIC_EVENTS.draftedStuck),
+      NS.workers,
+      'DraftedStuck',
+      {
+        workersOnly: true,
+      },
+    );
+    filter(
+      'DraftPrepareFailed',
+      metricFilterPattern(METRIC_EVENTS.draftPrepareFailed),
+      NS.workers,
+      'DraftPrepareFailed',
+      { workersOnly: true },
+    );
 
     filter(
       'KvUnavailable',
@@ -927,6 +944,29 @@ export class Observability extends Construct {
       description:
         'SES refused to send for an account or setup reason (T-717): mail is held and retried. Check the SES account status and the verified sender.',
     });
+
+    for (const [id, metricName, description] of [
+      [
+        'drafted-stuck',
+        'DraftedStuck',
+        'An application was left drafted with nothing running (T-956): the recovery job queued it again or told the person. See docs/runbooks/drafted-recovery.md.',
+      ],
+      [
+        'draft-prepare-failed',
+        'DraftPrepareFailed',
+        'A preparation failed after its retries (T-956): the application went to review unprepared. See docs/runbooks/drafted-recovery.md.',
+      ],
+    ] as const)
+      alarm(
+        id,
+        new cw.Metric({
+          namespace: NS.workers,
+          metricName,
+          statistic: 'Sum',
+          period: Duration.minutes(5),
+        }),
+        { threshold: 1, description },
+      );
 
     // LLM budget burn: more than the share of the monthly budget in one day means a runaway.
     const dailyLlmBudget = (config.monthlyBudgetUsd * LLM_BUDGET_SHARE) / 30;

@@ -18,6 +18,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runOptOutCheck: 'privacy.ai_optout_check',
   runClosedJobSweep: 'discovery.closed_job_sweep',
   runJobArchive: 'discovery.archive_jobs',
+  runDraftedRecovery: 'applications.drafted_recovery',
   runIntentSeed: 'intents.seed_catalog',
   runTitleSeed: 'titles.seed_catalog',
   runTermsWatch: 'terms.watch',

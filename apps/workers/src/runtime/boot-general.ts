@@ -480,6 +480,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     // Scheduled work (T-703 part 2).
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
+    draftedRecovery: true,
     cardStats: true,
     jobArchive: true,
     intentSeed: true,

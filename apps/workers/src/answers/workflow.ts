@@ -17,14 +17,25 @@ import { step } from '../workflows/steps.js';
 import { placeDrafted, preparedOrLogged, PREPARE_RETRY, type PlaceDeps } from '../draft/place.js';
 import { prepareApplicationAnswers, type PrepareFlowDeps, type PrepareOutcome } from './flow.js';
 
-export const PrepareAnswersInput = z.object({ applicationId: z.uuid(), userId: z.uuid() });
+export const PrepareAnswersInput = z.object({
+  applicationId: z.uuid(),
+  userId: z.uuid(),
+  /** T-956 part 6: the recovery's last try. Nothing is prepared; `place` goes straight to review. */
+  unprepared: z.literal(true).optional(),
+});
 export type PrepareAnswersInput = z.infer<typeof PrepareAnswersInput>;
 
 export function registerPrepareAnswers(deps: PrepareFlowDeps & PlaceDeps) {
   return defineWorkflow(
     'application.prepare_answers',
     PrepareAnswersInput,
-    async (input): Promise<PrepareOutcome> => {
+    async ({ unprepared, ...input }): Promise<PrepareOutcome> => {
+      if (unprepared === true) {
+        await step('place', () =>
+          placeDrafted(deps, { ...input, trace: currentOrigin(), unprepared: true }),
+        );
+        return { status: 'skipped', reason: 'failed' };
+      }
       // A preparation that fails for good is contained: a drafted application is still placed,
       // into the person's review (W2 on #905). In any other state `place` writes nothing.
       const prepared = await preparedOrLogged(input, () =>
@@ -47,4 +58,5 @@ export const prepareAnswersHandler = (workflow: WorkflowDefinition<PrepareAnswer
   startsWorkflow('workflow.prepare_answers', workflow, (p) => ({
     applicationId: p.applicationId,
     userId: p.userId,
+    ...(p.mode === 'unprepared' ? { unprepared: true as const } : {}),
   }));
