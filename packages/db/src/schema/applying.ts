@@ -329,6 +329,10 @@ export const autoAttempts = pgTable(
     result: jsonb('result'), // S1
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     settledAt: timestamp('settled_at', TZ), // S1
+    /** 'runner' or 'extension' (T-957); immutable. */
+    channel: text('channel').default('runner').notNull(), // S1
+    /** The paired browser of an extension attempt (`extension_pairings.pairing_id`); immutable. */
+    pairingId: uuid('pairing_id'), // S1
     ...timestamps(),
   },
   (t) => [
@@ -337,10 +341,20 @@ export const autoAttempts = pgTable(
     index('auto_attempts_application_idx').on(t.applicationId),
     uniqueIndex('auto_attempts_active_key')
       .on(t.applicationId)
-      .where(sql`${t.state} in ('issued', 'bundle_served', 'submit_intent')`),
+      .where(sql`${t.state} in ('issued', 'bundle_served', 'permit_issued', 'submit_intent')`),
+    // T-957: a person's browser runs one send at a time.
+    uniqueIndex('auto_attempts_extension_active_key')
+      .on(t.userId)
+      .where(
+        sql`${t.channel} = 'extension' AND ${t.state} in ('issued', 'bundle_served', 'permit_issued', 'submit_intent')`,
+      ),
     check(
       'auto_attempts_state_ck',
-      sql`${t.state} in ('issued', 'bundle_served', 'submit_intent', 'settled', 'expired')`,
+      sql`${t.state} in ('issued', 'bundle_served', 'permit_issued', 'submit_intent', 'settled', 'expired')`,
+    ),
+    check(
+      'auto_attempts_channel_ck',
+      sql`${t.channel} in ('runner', 'extension') AND (${t.channel} = 'extension') = (${t.pairingId} is not null)`,
     ),
     check('auto_attempts_token_hash_ck', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
     check(

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-151 tables, 1636 columns: 5 S3, 92 S2, 872 S1, 667 S0.
+152 tables, 1652 columns: 5 S3, 93 S2, 884 S1, 670 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -78,6 +78,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`needs_you_items`](#needs_you_items) | Applying | user | yes | S2 | T-410 | resolved items kept 1 year |
 | [`attempt_traces`](#attempt_traces) | Applying | user | yes | S3 | T-405 | 30 days (D-16), S3 lifecycle rule |
 | [`auto_attempts`](#auto_attempts) | Applying | user | yes | S2 | T-409 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`send_permits`](#send_permits) | Applying | user | yes | S2 | T-957 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`gmail_connections`](#gmail_connections) | Inbox | user | yes | S2 | T-504 | purged on disconnect |
 | [`email_rules`](#email_rules) | Inbox | user | yes | S2 | T-501 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`email_events`](#email_events) | Inbox | user | yes | S2 | T-504 | 18 months |
@@ -1309,12 +1310,35 @@ Owner **user** · RLS **yes** · item T-409 · retention: until the user deletes
 | `application_id` | S1 |  |  |
 | `token_hash` | S2 |  | sha256 of a 256-bit one-time token; the token is never stored and expires in 15 minutes |
 | `target_host` | S0 |  | the one ATS host the runner may reach |
-| `state` | S1 |  | issued \| bundle_served \| submit_intent \| settled \| expired |
+| `state` | S1 |  | issued \| bundle_served \| permit_issued \| submit_intent \| settled \| expired |
 | `submit_intent_at` | S1 |  | set when the click gate passed; after it the attempt is never retried |
 | `task_arn` | S0 |  | the runner task, for the stop event |
 | `result` | S1 |  | closed shape: outcome, challenge kind, counts; no field values |
 | `expires_at` | S1 |  |  |
 | `settled_at` | S1 |  |  |
+| `channel` | S1 |  | runner \| extension (T-957); immutable |
+| `pairing_id` | S1 |  | the paired browser of an extension attempt; immutable |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### send_permits
+
+Owner **user** · RLS **yes** · item T-957 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `attempt_id` | S1 |  |  |
+| `pairing_id` | S1 |  | the paired browser the permit was given to |
+| `permit_hash` | S2 |  | sha256 of 32 random bytes; the permit is never stored, lasts 60 seconds and works once |
+| `target_host` | S0 |  | the one host the click may happen on |
+| `path_prefix` | S1 |  | the posting's apply path on that host |
+| `env` | S0 |  | the deployment that issued it |
+| `check_class` | S0 |  | none \| passive: the bot check the server saw at the permit |
+| `state` | S1 |  | issued \| used \| revoked \| expired |
+| `expires_at` | S1 |  |  |
+| `used_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

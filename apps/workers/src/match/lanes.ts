@@ -29,23 +29,27 @@ export interface LaneSettings {
   /** ATS kinds with a shipped fill adapter (packages/ats-adapters). */
   readonly readyAdapters: ReadonlySet<string>;
   /**
-   * Whether this person may send automatically on this hiring system by the runner route (T-959).
+   * Whether this person may send automatically on this hiring system by any route (T-959, T-957).
    * Production passes `sendRouteOpen`, the database switch; a throw counts as closed.
    */
-  readonly routeOpen: (tx: Tx, ats: string) => Promise<boolean>;
+  readonly routeOpen: (tx: Tx, ats: string, userId: string) => Promise<boolean>;
 }
 
 /** A job the lane loader did not find has no board, so no ATS: by hand. */
 const NO_JOB_CONTEXT: JobLaneContext = { ats: null, adapterReady: false, daysSinceChallenge: null };
 
 /** The T-959 switch, asked once per hiring system in a run. */
-function routeReader(tx: Tx, settings: LaneSettings): (ats: string | null) => Promise<boolean> {
+function routeReader(
+  tx: Tx,
+  settings: LaneSettings,
+  userId: string,
+): (ats: string | null) => Promise<boolean> {
   const seen = new Map<string, Promise<boolean>>();
   return (ats) => {
     if (ats === null) return Promise.resolve(false);
     let open = seen.get(ats);
     if (open === undefined) {
-      open = settings.routeOpen(tx, ats).catch(() => false);
+      open = settings.routeOpen(tx, ats, userId).catch(() => false);
       seen.set(ats, open);
     }
     return open;
@@ -69,7 +73,7 @@ export async function decideLanes(
   const facts = await loadMatchJobFacts(tx, input.userId, input.profileId, ids);
   const approval = await readSendApproval(tx, input.userId);
   const termsFor = await loadTermsReader(tx, at);
-  const routeOpen = routeReader(tx, settings);
+  const routeOpen = routeReader(tx, settings, input.userId);
   const { settings: profile } = ctx.profile;
   const out: { jobId: string; result: ScoredResult; lane: Placement }[] = [];
   for (const j of jobs) {

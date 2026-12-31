@@ -22,6 +22,9 @@ import {
   TEST_TERMS_FLAGS,
   type TestDatabase,
   loginDataAccess,
+  browserAttempt,
+  pairBrowser,
+  setRouteAudience,
 } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import {
@@ -286,6 +289,35 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
     const b = await newApp();
     expect(await run(b)).toBe('demoted');
     expect(launches).toBe(0);
+  });
+
+  it('T-957: closed to the runner but open to the paired browser, the application waits for it', async () => {
+    await setRouteAudience(tdb.pool, 'extension', 'everyone');
+    await pairBrowser(tdb.pool, U);
+    reset();
+    available = false;
+    try {
+      const id = await newApp();
+      expect(await run(id)).toBe('skipped');
+      expect(await stateOf(id)).toBe('auto_ready');
+      // The kill switch stops the browser too: the application goes to one click.
+      killed = true;
+      expect(await run(id)).toBe('demoted');
+      reset();
+      // An attempt the browser holds is never closed or replaced by the runner.
+      const held = await newApp();
+      await browserAttempt(tdb.pool, U, held);
+      expect(await run(held)).toBe('skipped');
+      expect(launches).toBe(0);
+      expect(
+        (await q<{ n: number }>("SELECT 1 AS n FROM auto_attempts WHERE state = 'bundle_served'"))
+          .length,
+      ).toBe(1);
+    } finally {
+      reset();
+      await setRouteAudience(tdb.pool, 'extension', 'nobody');
+      await q('DELETE FROM extension_pairings');
+    }
   });
 
   it('CO-17: a target host on no vendor exact list gets no token or task, is audited and demoted', async () => {

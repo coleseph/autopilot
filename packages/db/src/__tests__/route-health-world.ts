@@ -88,6 +88,8 @@ export function routeHealthWorld() {
       emailAfterHours?: number;
       ats?: SendAts;
       job?: string;
+      /** Which route the automatic arm used (T-957); the runner when absent. */
+      channel?: SendRoute;
     } = {},
   ): Promise<{ id: string; user_id: string }[]> {
     const age = opts.ageHours ?? 96;
@@ -108,11 +110,12 @@ export function routeHealthWorld() {
     const apps = rows as { id: string; user_id: string }[];
     if (arm === 'auto')
       await q(
-        `INSERT INTO auto_attempts (user_id, application_id, token_hash, target_host, state, result, settled_at, expires_at, submit_intent_at)
+        `INSERT INTO auto_attempts (user_id, application_id, token_hash, target_host, state, result, settled_at, expires_at, submit_intent_at, channel, pairing_id)
          SELECT user_id, id, $2, 'boards.greenhouse.io', 'settled', '{"outcome":"submitted"}',
-                now() - make_interval(hours => $3::int), now(), now() - make_interval(hours => $3::int)
+                now() - make_interval(hours => $3::int), now(), now() - make_interval(hours => $3::int),
+                $4::text, CASE WHEN $4::text = 'extension' THEN gen_random_uuid() END
            FROM applications WHERE id = ANY ($1::uuid[])`,
-        [apps.map((a) => a.id), 'c'.repeat(64), age],
+        [apps.map((a) => a.id), 'c'.repeat(64), age, opts.channel ?? 'runner'],
       );
     await q(
       `INSERT INTO email_events (user_id, linked_application_id, category, method, received_at)

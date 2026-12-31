@@ -225,6 +225,7 @@ export const TABLE_OWNERS: Readonly<
   saved_links: { side: 'candidate', why: 'Discovery: the candidate’s own rows (T-408)' },
   send_approval_profiles: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-955)' },
   send_approvals: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-955)' },
+  send_permits: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-957)' },
   send_pilot_census: { side: 'system', why: 'Platform: pilot evidence, platform-internal (T-959)' },
   send_pilot_owner: { side: 'system', why: 'Platform: pilot evidence, platform-internal (T-959)' },
   send_pilot_reviews: {

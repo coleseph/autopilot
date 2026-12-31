@@ -11,6 +11,7 @@ export * from './crawl.js';
 export * from './job-roles.js';
 export * from './matching.js';
 export * from './applying.js';
+export * from './send-permits.js';
 export * from './inbox.js';
 export * from './insights.js';
 export * from './coach.js';

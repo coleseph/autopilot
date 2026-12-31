@@ -183,6 +183,15 @@ export const SYSTEM_SCOPES = {
       'Measure automatic sends against hand sends per hiring system, and close a failing one',
   },
   /**
+   * Extension sends nobody reported on (T-957 D6): the app_silent_extension_attempts() SECURITY
+   * DEFINER function (migration t957_extension_sends, gate app.send_health) returns user and attempt
+   * ids only. The worker then acts per user under `workflow_step`.
+   */
+  extension_sends: {
+    subject: 'none',
+    description: 'Find sends from a browser extension that stopped without a report',
+  },
+  /**
    * Audit export (CO-20, TM-OBS-02): copies audit_events and staff_audit_events to the Object Lock
    * store. Reads and moves the cursor only through the app_audit_export_* SECURITY DEFINER
    * functions (gate app.audit_export); the worker never sees a user id (the functions return

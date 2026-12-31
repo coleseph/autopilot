@@ -80,8 +80,20 @@ table("auto_attempts", "Applying", "user", "T-409", KEEP, U(
     ("application_id", "S1"),
     ("token_hash", "S2", "", "sha256 of a 256-bit one-time token; the token is never stored and expires in 15 minutes"),
     ("target_host", "S0", "", "the one ATS host the runner may reach"),
-    ("state", "S1", "", "issued | bundle_served | submit_intent | settled | expired"),
+    ("state", "S1", "", "issued | bundle_served | permit_issued | submit_intent | settled | expired"),
     ("submit_intent_at", "S1", "", "set when the click gate passed; after it the attempt is never retried"),
     ("task_arn", "S0", "", "the runner task, for the stop event"),
     ("result", "S1", "", "closed shape: outcome, challenge kind, counts; no field values"),
-    ("expires_at", "S1"), ("settled_at", "S1")))
+    ("expires_at", "S1"), ("settled_at", "S1"),
+    ("channel", "S1", "", "runner | extension (T-957); immutable"),
+    ("pairing_id", "S1", "", "the paired browser of an extension attempt; immutable")))
+table("send_permits", "Applying", "user", "T-957", KEEP, U(
+    ("attempt_id", "S1"),
+    ("pairing_id", "S1", "", "the paired browser the permit was given to"),
+    ("permit_hash", "S2", "", "sha256 of 32 random bytes; the permit is never stored, lasts 60 seconds and works once"),
+    ("target_host", "S0", "", "the one host the click may happen on"),
+    ("path_prefix", "S1", "", "the posting's apply path on that host"),
+    ("env", "S0", "", "the deployment that issued it"),
+    ("check_class", "S0", "", "none | passive: the bot check the server saw at the permit"),
+    ("state", "S1", "", "issued | used | revoked | expired"),
+    ("expires_at", "S1"), ("used_at", "S1")))

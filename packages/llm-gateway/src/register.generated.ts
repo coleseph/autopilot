@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'bf4897597813c79b854c4b0bc67c75c683e0300d26a4ab4fb7e0f8d941c8a6dc';
+export const REGISTER_HASH = '9683db0112cff76a3d488c12d0b9d870dff40c51054ec3a929c2de9f3f872558';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -170,9 +170,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'audit_export_days.stream': { cls: 'S0', flags: '' },
   'audit_export_days.updated_at': { cls: 'S0', flags: '' },
   'auto_attempts.application_id': { cls: 'S1', flags: '' },
+  'auto_attempts.channel': { cls: 'S1', flags: '' },
   'auto_attempts.created_at': { cls: 'S1', flags: '' },
   'auto_attempts.expires_at': { cls: 'S1', flags: '' },
   'auto_attempts.id': { cls: 'S1', flags: '' },
+  'auto_attempts.pairing_id': { cls: 'S1', flags: '' },
   'auto_attempts.result': { cls: 'S1', flags: '' },
   'auto_attempts.settled_at': { cls: 'S1', flags: '' },
   'auto_attempts.state': { cls: 'S1', flags: '' },
@@ -1308,6 +1310,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'send_approvals.updated_at': { cls: 'S1', flags: '' },
   'send_approvals.user_id': { cls: 'S1', flags: '' },
   'send_approvals.withdrawn_at': { cls: 'S1', flags: '' },
+  'send_permits.attempt_id': { cls: 'S1', flags: '' },
+  'send_permits.check_class': { cls: 'S0', flags: '' },
+  'send_permits.created_at': { cls: 'S1', flags: '' },
+  'send_permits.env': { cls: 'S0', flags: '' },
+  'send_permits.expires_at': { cls: 'S1', flags: '' },
+  'send_permits.id': { cls: 'S1', flags: '' },
+  'send_permits.pairing_id': { cls: 'S1', flags: '' },
+  'send_permits.path_prefix': { cls: 'S1', flags: '' },
+  'send_permits.permit_hash': { cls: 'S2', flags: '' },
+  'send_permits.state': { cls: 'S1', flags: '' },
+  'send_permits.target_host': { cls: 'S0', flags: '' },
+  'send_permits.updated_at': { cls: 'S1', flags: '' },
+  'send_permits.used_at': { cls: 'S1', flags: '' },
+  'send_permits.user_id': { cls: 'S1', flags: '' },
   'send_pilot_census.ats': { cls: 'S0', flags: '' },
   'send_pilot_census.id': { cls: 'S0', flags: '' },
   'send_pilot_census.measured_on': { cls: 'S0', flags: '' },

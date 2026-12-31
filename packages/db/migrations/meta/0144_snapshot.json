@@ -1,5 +1,5 @@
 {
-  "id": "dc0d7e0d-fc6d-4bb1-bbc5-bcb653dcb4ed",
+  "id": "1e671972-3d1d-4941-a724-2ba41f63e22e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -9934,6 +9934,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'runner'"
+        },
+        "pairing_id": {
+          "name": "pairing_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9991,7 +10004,23 @@
             }
           ],
           "isUnique": true,
-          "where": "\"auto_attempts\".\"state\" in ('issued', 'bundle_served', 'submit_intent')",
+          "where": "\"auto_attempts\".\"state\" in ('issued', 'bundle_served', 'permit_issued', 'submit_intent')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "auto_attempts_extension_active_key": {
+          "name": "auto_attempts_extension_active_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"auto_attempts\".\"channel\" = 'extension' AND \"auto_attempts\".\"state\" in ('issued', 'bundle_served', 'permit_issued', 'submit_intent')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -10031,7 +10060,11 @@
       "checkConstraints": {
         "auto_attempts_state_ck": {
           "name": "auto_attempts_state_ck",
-          "value": "\"auto_attempts\".\"state\" in ('issued', 'bundle_served', 'submit_intent', 'settled', 'expired')"
+          "value": "\"auto_attempts\".\"state\" in ('issued', 'bundle_served', 'permit_issued', 'submit_intent', 'settled', 'expired')"
+        },
+        "auto_attempts_channel_ck": {
+          "name": "auto_attempts_channel_ck",
+          "value": "\"auto_attempts\".\"channel\" in ('runner', 'extension') AND (\"auto_attempts\".\"channel\" = 'extension') = (\"auto_attempts\".\"pairing_id\" is not null)"
         },
         "auto_attempts_token_hash_ck": {
           "name": "auto_attempts_token_hash_ck",
@@ -10775,6 +10808,202 @@
         "send_approvals_withdrawn_ck": {
           "name": "send_approvals_withdrawn_ck",
           "value": "(\"send_approvals\".\"status\" = 'withdrawn') = (\"send_approvals\".\"withdrawn_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.send_permits": {
+      "name": "send_permits",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pairing_id": {
+          "name": "pairing_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permit_hash": {
+          "name": "permit_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_host": {
+          "name": "target_host",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path_prefix": {
+          "name": "path_prefix",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "env": {
+          "name": "env",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_class": {
+          "name": "check_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'issued'"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "send_permits_user_id_idx": {
+          "name": "send_permits_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "send_permits_attempt_idx": {
+          "name": "send_permits_attempt_idx",
+          "columns": [
+            {
+              "expression": "attempt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "send_permits_issued_key": {
+          "name": "send_permits_issued_key",
+          "columns": [
+            {
+              "expression": "attempt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"send_permits\".\"state\" = 'issued'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "send_permits_user_id_users_id_fk": {
+          "name": "send_permits_user_id_users_id_fk",
+          "tableFrom": "send_permits",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "send_permits_attempt_id_auto_attempts_id_fk": {
+          "name": "send_permits_attempt_id_auto_attempts_id_fk",
+          "tableFrom": "send_permits",
+          "tableTo": "auto_attempts",
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "send_permits_hash_ck": {
+          "name": "send_permits_hash_ck",
+          "value": "\"send_permits\".\"permit_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "send_permits_state_ck": {
+          "name": "send_permits_state_ck",
+          "value": "\"send_permits\".\"state\" in ('issued', 'used', 'revoked', 'expired')"
+        },
+        "send_permits_check_class_ck": {
+          "name": "send_permits_check_class_ck",
+          "value": "\"send_permits\".\"check_class\" in ('none', 'passive')"
+        },
+        "send_permits_used_ck": {
+          "name": "send_permits_used_ck",
+          "value": "(\"send_permits\".\"state\" = 'used') = (\"send_permits\".\"used_at\" is not null)"
+        },
+        "send_permits_life_ck": {
+          "name": "send_permits_life_ck",
+          "value": "\"send_permits\".\"expires_at\" <= \"send_permits\".\"created_at\" + interval '60 seconds'"
         }
       },
       "isRLSEnabled": false

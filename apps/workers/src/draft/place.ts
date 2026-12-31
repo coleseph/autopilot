@@ -35,10 +35,8 @@ import {
   loadSubmitFacts,
   placeDraftedLane,
   storePlacementReasons,
-  SEND_ATS,
-  sendRouteAllows,
+  anySendRouteOpen,
   type DataAccess,
-  type SendAts,
   type SubmitFacts,
   type Tx,
 } from '@autopilot/db';
@@ -53,10 +51,11 @@ export interface PlaceDeps {
   /** ATS kinds with a shipped fill adapter (packages/ats-adapters). */
   readonly readyAdapters?: ReadonlySet<string>;
   /**
-   * Whether this person may send automatically on this hiring system by the runner route (T-959).
+   * Whether this person may send automatically on this hiring system by any route (T-959):
+   * the runner, or their own paired browser (T-957).
    * Production passes `sendRouteOpen`, the database switch; a throw counts as closed.
    */
-  readonly routeOpen: (tx: Tx, ats: string) => Promise<boolean>;
+  readonly routeOpen: (tx: Tx, ats: string, userId: string) => Promise<boolean>;
   readonly now?: () => Date;
 }
 
@@ -70,10 +69,9 @@ export type PlaceOutcome =
 
 const DEFAULT_ADAPTERS: ReadonlySet<string> = new Set(['greenhouse']);
 
-/** The T-959 switch for the runner route, read in the placing transaction. */
-export async function sendRouteOpen(tx: Tx, ats: string): Promise<boolean> {
-  if (!(SEND_ATS as readonly string[]).includes(ats)) return false;
-  return (await sendRouteAllows(tx, ats as SendAts, 'runner')).allowed;
+/** The T-959 switches, read in the placing transaction. */
+export async function sendRouteOpen(tx: Tx, ats: string, userId: string): Promise<boolean> {
+  return anySendRouteOpen(tx, userId, ats);
 }
 
 function utcDayStart(now: Date): Date {
@@ -108,7 +106,8 @@ async function place(
   if (lane === null || more === null || head === null || job === undefined)
     return placeApplication(null);
   const { settings } = lane.profile;
-  const routeOpen = job.ats !== null && (await deps.routeOpen(tx, job.ats).catch(() => false));
+  const routeOpen =
+    job.ats !== null && (await deps.routeOpen(tx, job.ats, req.userId).catch(() => false));
   return placeApplication(
     draftStagePlacementInput({
       ats: { kind: job.ats, adapterReady: job.adapterReady },
