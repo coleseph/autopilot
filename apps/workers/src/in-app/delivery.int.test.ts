@@ -6,7 +6,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { SharedApplicationPayload } from '@autopilot/contracts';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { setDeployEnv, writeWithdraw } from '@autopilot/db';
+import { setDeployEnv } from '@autopilot/db';
 import { DATABASE_URL } from '@autopilot/db/testing';
 import { installTestTracer, originIt } from '@autopilot/observability/testing';
 import { sendInApp, type InAppSendOutcome } from '@autopilot/sending';
@@ -14,7 +14,7 @@ import { afterAll, describe, expect, it as vitestIt } from 'vitest';
 import { formOf, library } from '../employer-listing/listing-rig.js';
 import { placeDrafted, sendRouteOpen } from '../draft/place.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
-import { senderOf, type Sender } from './__tests__/delivery-rig.js';
+import { forwarded, senderOf, type Sender } from './__tests__/delivery-rig.js';
 import { useInAppRig, type InAppRig } from './__tests__/in-app-rig.js';
 import { registerInAppDelivery, type InAppDeliveryDeps } from './workflow.js';
 
@@ -41,10 +41,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 sending an application inside
       logLevel: 'error',
     });
     workflow = registerInAppDelivery({
-      data: { withUserTx: (user, fn) => deps().data.withUserTx(user, fn) },
-      keys: { get: (user) => deps().keys.get(user) },
-      copyKeys: { create: (org, copy) => deps().copyKeys.create(org, copy) },
-      store: { put: (key, sealed) => deps().store.put(key, sealed) },
+      ...forwarded(deps),
       deployment: { env: 'prod', isProd: true, reasons: [] },
       logger: { info: () => undefined, warn: () => undefined },
       onGaveUp: (id) => gaveUp.push(id),
@@ -188,10 +185,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 sending an application inside
   it.each([
     ['the switch is closed', (r: InAppRig) => r.route('nobody')],
     ['the emergency stop is on', (_: InAppRig, s: Sender) => s.killSwitch()],
-    [
-      'the approval is taken back',
-      (r: InAppRig) => r.web.withUserTx(r.user, (tx) => writeWithdraw(tx, r.user, new Date())),
-    ],
+    ['the approval is taken back', (r: InAppRig) => r.takeBackApproval()],
     [
       'the terms are withdrawn',
       (r: InAppRig) =>
