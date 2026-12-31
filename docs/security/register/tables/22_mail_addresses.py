@@ -19,3 +19,10 @@ table("mail_rule_targets", "Inbox", "user", "T-1014", KEEP, U(
 table("mail_address_hashes", "Inbox", "system", "T-1014", "for good: an address is never given twice", [
     ("address_hash", "S2", "H", "keyed hash of an address we gave out; no person, no time")], rls=True,
     note="Written only by app_mail_address_claim. No application role reads it.")
+table("inbound_messages", "Inbox", "user", "T-1014", "18 months", U(
+    ("email_event_id", "S1", "", "what the message was"), ("mail_address_id", "S1"),
+    ("state", "S1", "", "sorted (nothing of it is left) | waiting (to be sent on, T-1016) | held (until the person was told)"),
+    ("held_reason", "S1", "", "spam | virus | old_address"),
+    ("object_key", "S1", "", "SES message id under the prefix of its way; null once the message is gone")),
+    analytics=False,
+    note="No sender, subject or text. The message itself is in the job mail bucket, under its own key.")

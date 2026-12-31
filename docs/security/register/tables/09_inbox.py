@@ -13,7 +13,9 @@ table("email_events", "Inbox", "user", "T-504", "18 months", U(
     ("gmail_message_id", "S2"), ("gmail_thread_id", "S2"), ("sender_domain", "S1"),
     ("sender_address", "S2", "N"), ("subject_hash", "S2", "H"),
     ("category", "S1"), ("confidence", "S1"), ("method", "S1", "", "rule | model"),
-    ("action_taken", "S1"), ("linked_application_id", "S1"), ("received_at", "S1"), ("dry_run", "S1")),
+    ("action_taken", "S1"), ("linked_application_id", "S1"), ("received_at", "S1"), ("dry_run", "S1"),
+    ("source", "S1", "", "gmail | address (an employer wrote to our address) | forwarded (the person's own rule)"),
+    ("message_key", "S2", "H", "T-1014: the same for every copy of one message; null for gmail")),
     note="No bodies or subjects stored (D-16). Verification-code mail is categorised and never actioned.")
 table("undo_log", "Inbox", "user", "T-504", "30 days", U(
     ("email_event_id", "S1"), ("action", "S1"), ("labels_before", "S1"), ("labels_after", "S1"),

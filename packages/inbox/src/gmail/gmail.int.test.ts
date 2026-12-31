@@ -756,6 +756,27 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
       await connect(svc, alice, 'alice@gmail.test');
     });
 
+    it('T-1014: leaves mail that came to an address of ours, and its undo', async () => {
+      const { rows } = await tdb.pool.query<{ id: string }>(
+        `INSERT INTO email_events (user_id, source, message_key, category)
+         VALUES ($1, 'address', decode(repeat('ab', 32), 'hex'), 'rejection') RETURNING id`,
+        [alice],
+      );
+      await tdb.pool.query(
+        "INSERT INTO undo_log (user_id, email_event_id, action, expires_at) VALUES ($1, $2, 'x', now() + interval '1 day')",
+        [alice, rows[0]?.id],
+      );
+      expect((await svc.activity(alice)).map((e) => e.id)).not.toContain(rows[0]?.id);
+      await svc.disconnect(alice);
+      expect(await drain()).toContain('gmail.disconnect');
+      const left = await tdb.pool.query(
+        'SELECT 1 FROM email_events e JOIN undo_log u ON u.email_event_id = e.id WHERE e.user_id = $1',
+        [alice],
+      );
+      expect(left.rowCount).toBe(1);
+      await connect(svc, alice, 'alice@gmail.test');
+    });
+
     it('purges even when Google keeps failing, after the retry budget', async () => {
       await svc.disconnect(alice);
       const flaky = createGmailWorker({

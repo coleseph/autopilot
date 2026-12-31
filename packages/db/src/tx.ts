@@ -144,9 +144,15 @@ export function assertNotInDbTx(operation: string): void {
  * `autopilot_app`. The worker logins are members of `autopilot_worker` only (migration 0057) and
  * cannot SET ROLE `autopilot_app`, so workers run user transactions as `autopilot_worker`, whose
  * policies key on `app_current_user_id()` exactly as the app role's do. The Gmail fleet runs as
- * `autopilot_gmail` (CO-28): its own narrow group role, with parallel policies of the same shape.
+ * `autopilot_gmail` (CO-28) and the sorter of employers' replies as `autopilot_mail` (T-1014): narrow
+ * group roles of their own, with parallel policies of the same shape.
  */
-export const USER_TX_ROLES = ['autopilot_app', 'autopilot_worker', 'autopilot_gmail'] as const;
+export const USER_TX_ROLES = [
+  'autopilot_app',
+  'autopilot_worker',
+  'autopilot_gmail',
+  'autopilot_mail',
+] as const;
 export type UserTxRole = (typeof USER_TX_ROLES)[number];
 
 export async function withUserTx<T>(
@@ -195,6 +201,7 @@ export const SYSTEM_TX_ROLES = [
   'autopilot_worker',
   'autopilot_api_system',
   'autopilot_gmail',
+  'autopilot_mail',
 ] as const;
 export type SystemTxRole = (typeof SYSTEM_TX_ROLES)[number];
 
@@ -223,6 +230,7 @@ export const SYSTEM_ROLE_SCOPES: Readonly<Record<SystemTxRole, readonly SystemSc
   // The Gmail fleet's role (CO-28): a scope it has no policy for finds no rows, so no allow-list here;
   // gmail-group.int.test.ts proves exactly which scopes its policies name.
   autopilot_gmail: null,
+  autopilot_mail: ['job_mail', 'job_mail_lookup'],
 };
 
 function validateSystemRequest(request: SystemTxRequest, role: SystemTxRole): string | null {
@@ -256,7 +264,13 @@ export async function withSystemTx<T>(
  * a reviewed edit here. Every scope on it must only claim rows, so a poll that claims none has
  * touched nothing.
  */
-export const POLLING_SCOPES = ['outbox_drain', 'job_scheduler', 'worker_slots'] as const;
+export const POLLING_SCOPES = [
+  'outbox_drain',
+  'job_scheduler',
+  'worker_slots',
+  // T-1014: mail to an address nobody has touches no person.
+  'job_mail_lookup',
+] as const;
 export type PollingScope = (typeof POLLING_SCOPES)[number];
 export type PollingTxRequest = SystemTxRequest & { readonly scope: PollingScope };
 

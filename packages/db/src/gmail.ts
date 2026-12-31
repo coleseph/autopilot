@@ -3,7 +3,7 @@
  * body or sender address is ever written (TM-INB-02). Cross-user questions go through the
  * SECURITY DEFINER functions in migration 0020 and return a count or user ids, never rows.
  */
-import { and, desc, eq, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Ciphertext } from '@autopilot/crypto';
 import { interviewItems } from './schema/coach.js';
 import { emailEvents, gmailConnections, undoLog } from './schema/inbox.js';
@@ -141,12 +141,17 @@ export async function updateGmailConnection(
 
 /** Purges everything derived from the mailbox (AC 3): undo log, events and the connection row. */
 export async function deleteGmailData(tx: Tx, userId: string): Promise<void> {
-  await tx.delete(undoLog).where(eq(undoLog.userId, userId));
+  // Only what was read from the mailbox: mail that came to an address of ours stays (T-1014).
+  const mailbox = and(eq(emailEvents.userId, userId), eq(emailEvents.source, 'gmail'));
+  const events = tx.select({ id: emailEvents.id }).from(emailEvents).where(mailbox);
+  await tx
+    .delete(undoLog)
+    .where(and(eq(undoLog.userId, userId), inArray(undoLog.emailEventId, events)));
   // Interview items made from mailbox events go with them (they reference email_events).
   await tx
     .delete(interviewItems)
-    .where(and(eq(interviewItems.userId, userId), isNotNull(interviewItems.emailEventId)));
-  await tx.delete(emailEvents).where(eq(emailEvents.userId, userId));
+    .where(and(eq(interviewItems.userId, userId), inArray(interviewItems.emailEventId, events)));
+  await tx.delete(emailEvents).where(mailbox);
   await tx.delete(gmailConnections).where(eq(gmailConnections.userId, userId));
 }
 
@@ -251,7 +256,7 @@ export async function listEmailActivity(
           ne(undoLog.action, EMAIL_OUTCOME_UNDO_ACTION),
         ),
       )
-      .where(eq(emailEvents.userId, userId))
+      .where(and(eq(emailEvents.userId, userId), eq(emailEvents.source, 'gmail')))
       .orderBy(desc(emailEvents.createdAt))
       .limit(Math.min(Math.max(limit, 1), 200))
   );

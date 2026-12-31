@@ -382,3 +382,4 @@ export * from './email-outcomes.js';
 export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
 export * from './mail-addresses.js';
+export * from './job-mail.js';

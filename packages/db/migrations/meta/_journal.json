@@ -1044,6 +1044,13 @@
       "when": 1798747200000,
       "tag": "0152_t1014_mail_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1798750800000,
+      "tag": "0153_t1014_job_mail",
+      "breakpoints": true
     }
   ]
 }

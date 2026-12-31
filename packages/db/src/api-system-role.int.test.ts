@@ -100,6 +100,7 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_api_system', () => {
       'autopilot_worker',
       'autopilot_api_system',
       'autopilot_gmail',
+      'autopilot_mail',
     ]);
     expect(SYSTEM_ROLE_SCOPES.autopilot_worker).toBeNull();
     for (const scope of API_SYSTEM_SCOPES) expect(scope in SYSTEM_SCOPES).toBe(true);

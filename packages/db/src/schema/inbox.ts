@@ -87,11 +87,22 @@ export const emailEvents = pgTable(
     linkedApplicationId: uuid('linked_application_id').references(() => applications.id), // S1
     receivedAt: timestamp('received_at', TZ), // S1
     dryRun: boolean('dry_run').default(true).notNull(), // S1
+    /** T-1014: read from their mailbox, or sent to an address of ours by the employer or by their rule. */
+    source: text('source').$type<'gmail' | 'address' | 'forwarded'>().notNull().default('gmail'), // S1
+    messageKey: hmac('message_key'), // S2 H
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('email_events_user_message_key').on(t.userId, t.gmailMessageId),
+    uniqueIndex('email_events_source_key')
+      .on(t.userId, t.source, t.messageKey)
+      .where(sql`message_key IS NOT NULL`),
     index('email_events_application_idx').on(t.linkedApplicationId),
+    check('email_events_source_ck', sql`${t.source} in ('gmail', 'address', 'forwarded')`),
+    check(
+      'email_events_message_key_ck',
+      sql`(${t.source} = 'gmail') = (${t.messageKey} is null) and octet_length(${t.messageKey}) = 32`,
+    ),
     check('email_events_method_ck', sql`${t.method} in ('rule', 'model')`),
   ],
 );

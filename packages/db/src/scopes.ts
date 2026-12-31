@@ -27,6 +27,16 @@ export const SYSTEM_SCOPES = {
   },
   /** Gmail sync and triage for one connected mailbox (T-504). */
   gmail_sync: { subject: 'user', description: 'Sync and classify one user’s job-search mail' },
+  /** Sorts a message that came to one person's address of ours (T-1014). */
+  job_mail: { subject: 'user', description: 'Sort one message an employer sent to a user' },
+  /**
+   * Finds whose address a keyed hash belongs to (T-1014), through app_mail_recipient (SECURITY
+   * DEFINER, gate app.mail_gate). Only the sorter's role may run it; no cross-user policy.
+   */
+  job_mail_lookup: {
+    subject: 'none',
+    description: 'Find which user an address for employers’ replies belongs to',
+  },
   /** Matching and ranking for one user (T-309, T-311). */
   matching: { subject: 'user', description: 'Score and rank jobs for a user' },
   /**

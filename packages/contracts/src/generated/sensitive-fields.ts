@@ -27,6 +27,7 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'jobs_hash',
   'legal_name',
   'mailbox_hash',
+  'message_key',
   'name',
   'name_key',
   'phone',

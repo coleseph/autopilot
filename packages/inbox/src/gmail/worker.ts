@@ -16,14 +16,9 @@ import {
   gmailDueSyncs,
   hasEmailEvent,
   insertEmailEvent,
-  findInvitationItem,
-  insertInterviewItem,
-  recordInvitation,
   userTimeZone,
   insertUndoEntry,
-  listOutcomeCandidates,
   markUndone,
-  recordEmailOutcome,
   updateGmailConnection,
   type DataAccess,
   type GmailConnectionRow,
@@ -31,7 +26,8 @@ import {
 } from '@autopilot/db';
 import { currentOrigin, withSpan, type Logger } from '@autopilot/observability';
 import { classifyMessage, type EmailModel } from '../classifier/classify.js';
-import { displayNameOf, matchOutcome } from '../outcomes/match.js';
+import { displayNameOf } from '../outcomes/match.js';
+import { recordConsequences } from '../outcomes/record.js';
 import { interviewFacts } from '../scheduling/facts.js';
 import { parseInvitation } from '../scheduling/ics.js';
 import { refreshTokenRef } from './connect.js';
@@ -184,38 +180,18 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
           dryRun: !live,
           receivedAt: receivedMs === null ? null : new Date(receivedMs),
         });
-        // Only on a new insert (design E4): a replayed message is never matched twice.
-        const match =
-          eventId === null
-            ? null
-            : matchOutcome(cls, outcomeHeaders, await listOutcomeCandidates(tx, c.userId));
-        if (eventId !== null && match?.kind === 'transition') {
-          const outcome = await recordEmailOutcome(tx, {
-            userId: c.userId,
-            emailEventId: eventId,
-            applicationId: match.applicationId,
-            event: match.event,
-            live,
-            trace: currentOrigin(),
-          });
+        const outcome = await recordConsequences(tx, {
+          userId: c.userId,
+          eventId,
+          cls,
+          headers: outcomeHeaders,
+          interview,
+          invitation,
+          live,
+          trace: currentOrigin(),
+        });
+        if (outcome !== null)
           deps.logger?.info('gmail email outcome', { userId: c.userId, outcome });
-        }
-        // T-847 AC 3: an invitation for a calendar event the person already has updates that item;
-        // it never adds a second one. Only then is a new item made, from the interview request.
-        let itemId =
-          invitation === null
-            ? null
-            : ((await findInvitationItem(tx, c.userId, invitation.uid))?.itemId ?? null);
-        if (eventId !== null && interview !== null && itemId === null)
-          itemId = await insertInterviewItem(tx, {
-            userId: c.userId,
-            emailEventId: eventId,
-            applicationId: match?.kind === 'transition' ? match.applicationId : null,
-            ...interview,
-            trace: currentOrigin(),
-          });
-        if (invitation !== null && itemId !== null)
-          await recordInvitation(tx, c.userId, itemId, invitation);
         if (eventId !== null && live && change.action !== 'none')
           await insertUndoEntry(tx, {
             userId: c.userId,

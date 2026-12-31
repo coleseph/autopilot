@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
 import { claimDueJobs, ensureJobRuns, finishJobRun, readJobRuns } from './job-runs.js';
+import { loadEntitlements } from './billing.js';
 import { readAiConsent, writeAiConsent } from './ai-consent.js';
 import { claimOutbox } from './outbox.js';
 import { releaseBudget, reserveUserBudget, settleBudget } from './llm-budget.js';
@@ -46,6 +47,8 @@ const TABLES: Record<string, string> = {
   job_runs: 'INSERT,SELECT,UPDATE',
   audit_events: 'INSERT',
   llm_calls: 'INSERT,SELECT',
+  // T-980: the plan's model limits, own row only, which the gateway asks for before every call.
+  entitlements: 'SELECT',
 };
 
 /** Column-only grants, by table: what the email-outcome linker reads and writes, nothing wider. */
@@ -82,6 +85,7 @@ const POLICIES = [
   'audit_events.audit_events_system_insert_gmail INSERT',
   'audit_events.audit_events_user_insert_gmail INSERT',
   'email_events.email_events_user_isolation_gmail ALL',
+  'entitlements.entitlements_read_mail SELECT',
   'gmail_connections.gmail_connections_user_isolation_gmail ALL',
   'interview_invitations.interview_invitations_user_isolation_gmail ALL',
   'interview_items.interview_items_user_isolation_gmail ALL',
@@ -233,6 +237,16 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
           'autopilot_gmail',
         ),
       ).rejects.toThrow();
+    });
+
+    it("reads the plan's limits, or the gateway refuses every model call (T-980)", async () => {
+      const plan = await withUserTx(
+        db,
+        alice,
+        (tx) => loadEntitlements(tx, alice),
+        'autopilot_gmail',
+      );
+      expect(plan.planKey).toBe('free');
     });
 
     it('a worker slot is leased, renewed and released', async () => {

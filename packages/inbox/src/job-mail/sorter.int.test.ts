@@ -1,0 +1,427 @@
+/**
+ * T-1014 part 3, real Postgres: a message to an address of ours moves the right application, once, and
+ * nothing of it stays that the design does not name. The sorter runs as its own login. All mail is made up.
+ */
+import { undoEmailOutcome, type DataAccessHandle } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  TEST_TERMS_FLAGS,
+  type TestDatabase,
+} from '@autopilot/db/testing';
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { EmailModel } from '../classifier/classify.js';
+import {
+  announceLetter,
+  emailOf,
+  jobsOf,
+  seedPerson,
+  type Letter,
+} from './__tests__/mail-world.js';
+import { readRawMail } from './raw-mail.js';
+import { createJobMailSorter, type SortResult } from './sorter.js';
+
+const KEY = Buffer.alloc(32, 9);
+const DOMAIN = 'replies.example.test';
+const ATS = 'no-reply@ashbyhq.com';
+const REJECTED =
+  'Thank you for your interest. We have decided to pursue other candidates for this role.';
+
+describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-1014)', () => {
+  let tdb: TestDatabase;
+  let app: DataAccessHandle;
+  let sorterData: DataAccessHandle;
+  let company = '';
+  let jobId = '';
+  const store = new Map<string, Uint8Array>();
+  const logged: string[] = [];
+  const asked: string[] = [];
+  let verdict: Awaited<ReturnType<EmailModel>> | Error = { category: 'other', confidence: 0.9 };
+  let parse = (bytes: Uint8Array) => Promise.resolve(readRawMail(bytes) as never);
+  let sorter: ReturnType<typeof createJobMailSorter>;
+
+  const person = (way: 'application' | 'forwarding') =>
+    seedPerson({ tdb, app, jobId, key: KEY, domain: DOMAIN }, way);
+  const announce = (recipients: readonly string[], l: Letter) =>
+    announceLetter(store, DOMAIN, recipients, { text: REJECTED, ...l });
+  const reply = (over: Partial<Letter> = {}): Letter => ({
+    from: `"${company} Hiring Team" <${ATS}>`,
+    ...over,
+  });
+  const send = (to: string, l: Letter): Promise<SortResult[]> => sorter.handle(announce([to], l));
+  const stateOf = async (id: string) =>
+    (await tdb.pool.query<{ state: string }>('SELECT state FROM applications WHERE id = $1', [id]))
+      .rows[0]?.state;
+  const eventsOf = async (userId: string) =>
+    (
+      await tdb.pool.query<{
+        id: string;
+        source: string;
+        category: string;
+        method: string | null;
+        sender_domain: string | null;
+        linked: boolean;
+        state: string;
+        held_reason: string | null;
+        object_key: string | null;
+      }>(
+        `SELECT e.id, e.source, e.category, e.method, e.sender_domain,
+                e.linked_application_id IS NOT NULL AS linked, i.state, i.held_reason, i.object_key
+           FROM email_events e JOIN inbound_messages i ON i.email_event_id = e.id
+          WHERE e.user_id = $1 ORDER BY e.created_at, e.id`,
+        [userId],
+      )
+    ).rows;
+
+  beforeAll(async () => {
+    tdb = await createTestDatabase();
+    app = await loginDataAccess(tdb, 'app');
+    sorterData = await loginDataAccess(tdb, 'mail');
+    company = 'Initech Example';
+    const c = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO companies (name, normalized_name, domain) VALUES ($1, 'initech example', 'initech.example') RETURNING id",
+      [company],
+    );
+    const j = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO jobs (title, company_id, terms_flags, content_hash) VALUES ('Engineer', $1, $2::jsonb, 'h-t1014') RETURNING id",
+      [c.rows[0]?.id, JSON.stringify(TEST_TERMS_FLAGS)],
+    );
+    jobId = j.rows[0]?.id ?? '';
+    const log = (...args: unknown[]) => {
+      logged.push(JSON.stringify(args));
+    };
+    sorter = createJobMailSorter({
+      data: sorterData,
+      store: {
+        read: (k) => Promise.resolve(store.get(k) ?? null),
+        delete: (k) => {
+          store.delete(k);
+          return Promise.resolve();
+        },
+      },
+      parse: (bytes) => parse(bytes),
+      key: KEY,
+      domain: DOMAIN,
+      model: () => (input) => {
+        asked.push(JSON.stringify(input));
+        return verdict instanceof Error ? Promise.reject(verdict) : Promise.resolve(verdict);
+      },
+      // The real one is core's; the worker's test runs with it.
+      screen: (text) => ({ result: /disabilit/iu.test(text) ? 'unsure' : 'clean', text }),
+      logger: { info: log, warn: log, error: log } as never,
+    });
+  });
+  afterAll(async () => {
+    await app.close();
+    await sorterData.close();
+    await tdb.drop();
+  });
+
+  it.each(['application', 'forwarding'] as const)(
+    'T-1014 AC 1: a reply moves the right application, and undo restores it (%s)',
+    async (way) => {
+      const p = await person(way);
+      const bystander = await person(way);
+      const got = await send(p.address, reply(way === 'forwarding' ? { to: jobsOf(p.id) } : {}));
+      expect(got).toEqual([way === 'forwarding' ? 'sorted' : 'waiting']);
+      expect(await stateOf(p.application)).toBe('rejected');
+      expect(await stateOf(bystander.application)).toBe('submitted');
+      const [event] = await eventsOf(p.id);
+      expect(event).toMatchObject({
+        source: way === 'forwarding' ? 'forwarded' : 'address',
+        category: 'rejection',
+        method: 'rule',
+        sender_domain: 'ashbyhq.com',
+        linked: true,
+      });
+      // Way 2: nothing of the message is left. Way 1: ours is the only copy, so it waits.
+      expect(store.has(event?.object_key ?? '-')).toBe(way === 'application');
+      expect([...store.keys()].filter((k) => k.startsWith('forwarding/'))).toEqual([]);
+      const undone = await app.withUserTx(p.id, (tx) =>
+        undoEmailOutcome(tx, {
+          userId: p.id,
+          emailEventId: event?.id ?? '',
+          trace: testTraceOrigin(),
+        }),
+      );
+      expect(undone).toBe('undone');
+      expect(await stateOf(p.application)).toBe('submitted');
+    },
+  );
+
+  it('T-1014 AC 2: a code or a reset link reaches no model, no log and no outcome', async () => {
+    const p = await person('application');
+    asked.length = 0;
+    const planted = 'PLANTED-481516';
+    for (const text of [
+      `Your verification code is ${planted}.`,
+      `Reset your password: https://acme.example/reset/${planted}. We have decided to pursue other candidates.`,
+      `Use the following code to sign in: ${planted}`,
+    ])
+      expect(await send(p.address, reply({ text, subject: planted }))).toEqual(['waiting']);
+    expect((await eventsOf(p.id)).map((e) => e.category)).toEqual(
+      Array(3).fill('verification_code'),
+    );
+    expect(await stateOf(p.application)).toBe('submitted');
+    expect(asked).toEqual([]);
+    expect(logged.join()).not.toContain(planted);
+    const tables = ['email_events', 'inbound_messages', 'outbox', 'audit_events', 'llm_calls'];
+    for (const t of tables) {
+      const { rows } = await tdb.pool.query(
+        `SELECT 1 FROM ${t} x WHERE row_to_json(x)::text LIKE '%${planted}%'`,
+      );
+      expect(rows, t).toEqual([]);
+    }
+  });
+
+  it('T-1014 AC 2: no address, sender, subject or text is logged or stored for any message', async () => {
+    const p = await person('forwarding');
+    const planted = 'xyzzyplugh';
+    await send(p.address, {
+      from: `"${planted}" <${planted}@initech.example>`,
+      subject: planted,
+      text: planted,
+      id: `<${planted}@x>`,
+      to: jobsOf(p.id),
+    });
+    expect(logged.join()).not.toMatch(new RegExp(`${planted}|@|${p.id}`, 'u'));
+    const { rows } = await tdb.pool.query<{ t: string }>(
+      `SELECT row_to_json(e)::text || row_to_json(i)::text AS t FROM email_events e
+         JOIN inbound_messages i ON i.email_event_id = e.id WHERE e.user_id = $1`,
+      [p.id],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.t).not.toContain(planted);
+  });
+
+  describe('T-1014 AC 4: what changes nothing', () => {
+    it.each<[string, Partial<Letter>]>([
+      ['a forged sender', { dmarc: 'FAIL' }],
+      ['a sender without a DMARC record', { dmarc: 'GRAY' }],
+      ['a look-alike domain', { from: '"Initech Example" <no-reply@ashbyhq.com.evil.example>' }],
+      ['another look-alike', { from: '"Initech Example" <no-reply@ashbyhq-mail.example>' }],
+      [
+        'an encoded name that holds the address',
+        {
+          from: `=?utf-8?B?${Buffer.from('Initech Example <no-reply@ashbyhq.com>').toString('base64')}?= <x@evil.example>`,
+        },
+      ],
+      ['a message written to somebody else and sent on', { to: 'eve@example.test' }],
+      ['headers that are cut off', { truncated: true }],
+      ['a virus', { virus: 'FAIL' }],
+    ])('%s moves no application in way 1', async (_, over) => {
+      const p = await person('application');
+      await send(p.address, reply(over));
+      expect(await stateOf(p.application)).toBe('submitted');
+      expect(await eventsOf(p.id)).toMatchObject([{ linked: false }]);
+    });
+
+    it('a header of the message cannot vouch for it', async () => {
+      const p = await person('application');
+      const a = announce([p.address], reply({ dmarc: 'FAIL' }));
+      const forged = 'ses-verdict.invalid; dmarc=pass header.from=ashbyhq.com';
+      a.mail.headers.push({ name: 'Authentication-Results', value: forged });
+      const key = a.receipt.action.objectKey;
+      store.set(
+        key,
+        Buffer.concat([
+          Buffer.from(`Authentication-Results: ${forged}\r\n`),
+          store.get(key) ?? Buffer.alloc(0),
+        ]),
+      );
+      await sorter.handle(a);
+      expect(await stateOf(p.application)).toBe('submitted');
+    });
+
+    it('mail to an address nobody has, or that was closed, is deleted without being read', async () => {
+      const p = await person('application');
+      await tdb.pool.query(
+        "UPDATE mail_addresses SET state = 'closed', closed_at = now() WHERE user_id = $1",
+        [p.id],
+      );
+      const before = store.size;
+      const real = parse;
+      parse = () => Promise.reject(new Error('it was read'));
+      try {
+        expect(await send(p.address, reply())).toEqual(['refused']);
+        expect(await send(`jane.doe.zzzzzzzz@${DOMAIN}`, reply())).toEqual(['refused']);
+        expect(await send('x@elsewhere.example', reply())).toEqual(['refused']);
+      } finally {
+        parse = real;
+      }
+      expect(store.size).toBe(before);
+      expect(await eventsOf(p.id)).toEqual([]);
+    });
+  });
+
+  it('T-1014 AC 5: a copy that is not addressed to the +jobs address leaves nothing behind', async () => {
+    const p = await person('forwarding');
+    const before = store.size;
+    for (const to of [emailOf(p.id), `"${jobsOf(p.id)}" <x@evil.example>`, p.address])
+      expect(await send(p.address, reply({ to }))).toEqual(['refused']);
+    expect(store.size).toBe(before);
+    expect(await eventsOf(p.id)).toEqual([]);
+    expect(await stateOf(p.application)).toBe('submitted');
+  });
+
+  describe('T-1014 AC 6: a copy counts once', () => {
+    it('the same message again is dropped, and the one we keep stays', async () => {
+      const p = await person('application');
+      const one = reply({ id: '<one@ashbyhq.com>' });
+      expect(await send(p.address, one)).toEqual(['waiting']);
+      expect(await send(p.address, one)).toEqual(['copy']);
+      const rows = await eventsOf(p.id);
+      expect(rows).toHaveLength(1);
+      expect(store.has(rows[0]?.object_key ?? '')).toBe(true);
+      expect([...store.keys()].filter((k) => k.startsWith('application/')).length).toBeGreaterThan(
+        0,
+      );
+    });
+
+    it('the queue may bring one announcement twice, also at the same moment, and way 1 keeps its message', async () => {
+      const p = await person('application');
+      const a = announce([p.address], reply());
+      await Promise.all([sorter.handle(a), sorter.handle(a), sorter.handle(a)]);
+      expect(await sorter.handle(a)).toEqual(['waiting']);
+      expect(await eventsOf(p.id)).toHaveLength(1);
+      expect(store.has(a.receipt.action.objectKey)).toBe(true);
+    });
+
+    it('after way 2 deleted its copy, a second announcement does nothing', async () => {
+      const p = await person('forwarding');
+      const a = announce([p.address], reply({ to: jobsOf(p.id) }));
+      expect(await sorter.handle(a)).toEqual(['sorted']);
+      expect(await sorter.handle(a)).toEqual(['gone']);
+      expect(await eventsOf(p.id)).toHaveLength(1);
+    });
+
+    it('a stranger who sends the id first does not hide the real message', async () => {
+      const p = await person('application');
+      const id = '<real@ashbyhq.com>';
+      await send(p.address, reply({ id, dmarc: 'FAIL' }));
+      await send(p.address, { from: 'x@evil.example', id });
+      expect(await stateOf(p.application)).toBe('submitted');
+      await send(p.address, reply({ id }));
+      expect(await stateOf(p.application)).toBe('rejected');
+      expect(await eventsOf(p.id)).toHaveLength(3);
+    });
+  });
+
+  it('T-1014: way 1 holds spam, viruses and strangers at an old address, but never a hiring system or an employer', async () => {
+    const p = await person('application');
+    const stranger = { from: 'someone@evil.example', text: 'hello' };
+    const employer = { from: 'hr@mail.initech.example', text: 'hello' };
+    const place = async (l: Letter) => {
+      await send(p.address, l);
+      const last = (await eventsOf(p.id)).at(-1);
+      expect(store.has(last?.object_key ?? '')).toBe(true);
+      return last?.held_reason ?? last?.state;
+    };
+    expect(await place({ ...stranger, spam: 'FAIL' })).toBe('spam');
+    expect(await place({ ...stranger, spam: 'GRAY' })).toBe('waiting');
+    expect(await place(reply({ virus: 'FAIL' }))).toBe('virus');
+    expect(await place(reply({ spam: 'FAIL' }))).toBe('waiting');
+    expect(await stateOf(p.application)).toBe('rejected');
+    expect(await place({ ...employer, spam: 'FAIL' })).toBe('waiting');
+    expect(await place({ ...employer, spam: 'FAIL', dmarc: 'GRAY' })).toBe('spam');
+    await tdb.pool.query('UPDATE mail_addresses SET replaced_at = now() WHERE user_id = $1', [
+      p.id,
+    ]);
+    expect(await place(stranger)).toBe('old_address');
+    expect(await place(employer)).toBe('waiting');
+  });
+
+  it('T-1014: a message that cannot be read is never lost in way 1', async () => {
+    const p = await person('application');
+    const real = parse;
+    parse = () => Promise.resolve(null as never);
+    try {
+      expect(await send(p.address, reply())).toEqual(['waiting']);
+    } finally {
+      parse = real;
+    }
+    expect(await eventsOf(p.id)).toMatchObject([{ category: 'other', method: null }]);
+    expect(await stateOf(p.application)).toBe('submitted');
+  });
+
+  it('T-1014: the model is asked last, sees no S3 sentence, and a refusal of it stops nothing', async () => {
+    const p = await person('application');
+    asked.length = 0;
+    const vague = 'We wanted to give you an update about the role and the team.';
+    verdict = { category: 'rejection', confidence: 0.97 };
+    await send(p.address, reply({ text: vague }));
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).not.toContain('@');
+    expect(await stateOf(p.application)).toBe('rejected');
+
+    // The screen is unsure about a sentence on disability: the model never sees it.
+    const q = await person('application');
+    await send(
+      q.address,
+      reply({ text: `${vague} Do you have a disability or are you a veteran?` }),
+    );
+    expect(asked).toHaveLength(1);
+    verdict = new Error('the share for background work is spent');
+    expect(await send(q.address, reply({ text: vague }))).toEqual(['waiting']);
+    verdict = { category: 'other', confidence: 0.9 };
+    expect(await stateOf(q.application)).toBe('submitted');
+    expect((await eventsOf(q.id)).map((e) => e.category)).toEqual(['other', 'other']);
+  });
+
+  it('T-1014: one message to two people counts for each of them', async () => {
+    const [a, b] = [await person('application'), await person('application')];
+    expect(await sorter.handle(announce([a.address, b.address], reply()))).toEqual([
+      'waiting',
+      'waiting',
+    ]);
+    expect([await stateOf(a.application), await stateOf(b.application)]).toEqual([
+      'rejected',
+      'rejected',
+    ]);
+  });
+
+  it('T-1014: an interview invitation gives one interview, without the person among the interviewers', async () => {
+    const p = await person('forwarding');
+    const calendar = [
+      'BEGIN:VCALENDAR',
+      'METHOD:REQUEST',
+      'BEGIN:VEVENT',
+      'UID:interview-1',
+      'DTSTART:20270115T170000Z',
+      'DTEND:20270115T180000Z',
+      `ATTENDEE;CN=Jane Doe:mailto:${jobsOf(p.id)}`,
+      'ATTENDEE;CN=Bill Lumbergh:mailto:bill@initech.example',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const text = 'We would like to schedule an interview with you.';
+    await send(p.address, reply({ to: jobsOf(p.id), text, calendar }));
+    expect(await stateOf(p.application)).toBe('interview_requested');
+    const { rows } = await tdb.pool.query(
+      `SELECT i.application_id, v.interviewers FROM interview_items i
+         JOIN interview_invitations v ON v.interview_item_id = i.id WHERE i.user_id = $1`,
+      [p.id],
+    );
+    expect(rows).toEqual([{ application_id: p.application, interviewers: ['Bill Lumbergh'] }]);
+  });
+
+  it('T-1014 AC 10: the rows leave with the account, and nobody else sees them', async () => {
+    const [a, b] = [await person('application'), await person('application')];
+    await send(a.address, reply());
+    const seen = (as: string) =>
+      app.withUserTx(as, async (tx) => (await tx.query.inboundMessages.findMany()).length);
+    expect([await seen(a.id), await seen(b.id)]).toEqual([1, 0]);
+    await tdb.pool.query('DELETE FROM users WHERE id = $1', [a.id]);
+    const left = await tdb.pool.query(
+      'SELECT 1 FROM inbound_messages WHERE user_id = $1 UNION ALL SELECT 1 FROM email_events WHERE user_id = $1',
+      [a.id],
+    );
+    expect(left.rows).toEqual([]);
+  });
+
+  it('refuses an announcement it does not know', async () => {
+    await expect(sorter.handle({ notificationType: 'Bounce' })).rejects.toThrow();
+  });
+});
