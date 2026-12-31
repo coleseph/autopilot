@@ -30,7 +30,7 @@ Option 1, "Cloud now, test sign-in after launch".
 
 ## Consequences
 
-- **Cost (estimates, not measured):** about $1,050 a month fixed in production with three zones, or about $375 with one, plus 1 to 3 cents an attempt. Each environment that has the runner on pays for the network again. So dev, staging and the production pilot run in one zone. A zone outage then pauses sending and sends nothing wrongly. Three zones is a named step before a system opens to everyone.
+- **Cost (estimates, not measured):** about $1,050 a month fixed in production with three zones, or about $375 with one, plus 1 to 3 cents an attempt. Each environment that has the runner on pays for the network again. So dev, staging and the production pilot run in one zone, which comes to about $1,100 a month for all three before anyone is served. A zone outage then pauses sending and sends nothing wrongly. Three zones is a named step before a system opens to everyone.
 - **The network is sized before the first deploy,** because a later change replaces it. At the cap, attempts wait their turn.
 - Some sites trust a server's address less than a person's own browser. We do not disguise ourselves, so some forms will be stopped or marked as spam without a word. Success is counted from employers' confirmations (T-959).
 - Unchanged: SubmitGate, the approval, the terms register, the per-system switch and pilot, one attempt per application, and no second click after an unclear result.
