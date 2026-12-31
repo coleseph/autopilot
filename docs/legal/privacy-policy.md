@@ -103,7 +103,7 @@ You can apply with an address from us, or with your own address and a rule in yo
 **How long we keep it.**
 
 - The message as we received it: until it is sorted or sent on, normally a few minutes. If your own rule forwarded it, 7 days at most.
-- A message to an address from us that we hold back or cannot deliver, for example because it looks like spam: we tell you which domain sent it and on which day it goes. You then have 7 days to have it sent to you. We keep it encrypted, for 21 days at most, and nobody can read it with us.
+- A message to an address from us that we hold back or cannot deliver, for example because it looks like spam: we tell you which domain sent it and on which day it goes. You then have 7 days to have it sent to you. We keep it encrypted, and nobody can read it with us. That is normally 14 days at most, and longer only when our notice to you was late.
 - If it came to an address from us, a text copy that only you can open: 7 days.
 - The category, the sender's domain, the time and the application it belongs to: 18 months.
 - Mail that your rule forwards by mistake and that is not addressed to your job address: we discard it without storing it.
