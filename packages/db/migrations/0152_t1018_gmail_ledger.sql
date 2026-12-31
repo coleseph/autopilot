@@ -9,6 +9,7 @@ CREATE TABLE "gmail_connect_ledger" (
   "connected_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
 REVOKE ALL ON "gmail_connect_ledger" FROM PUBLIC;--> statement-breakpoint
+GRANT SELECT ("connection_id", "connected_at") ON "gmail_connect_ledger" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON COLUMN "gmail_connect_ledger"."connection_id" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "gmail_connect_ledger"."connected_at" IS 'class=S0 flags=';--> statement-breakpoint
 -- app_gmail_ledger_admit: takes one place for a new connection, or refuses when p_cap places are used.

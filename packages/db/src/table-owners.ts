@@ -125,6 +125,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-306)',
   },
+  gmail_connect_ledger: {
+    side: 'candidate',
+    why: 'Inbox: the lifetime count of Gmail connections, read by definer functions only (T-1018)',
+  },
   gmail_connections: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
   intent_lexicon: {
     side: 'candidate',
