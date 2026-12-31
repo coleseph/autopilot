@@ -6,6 +6,10 @@
   ],
   "exclude": [
     {
+      "path": "packages/db/src/api-system-policies.int.test.ts",
+      "reason": "Compares every policy of the API's system role with the scope list of that release; a newer migration that adds a scope, such as T-863's llm_guest, is meant to differ. The new release's own copy of the test still runs in CI."
+    },
+    {
       "path": "packages/db/src/definer-gates.int.test.ts",
       "reason": "Lists, by name, which definer functions may read each gate (gatesOwnedBy, the employer function list); a newer migration that adds a gate's owner, such as T-965's app_current_employer_role, is meant to differ. The new release's own copy of the test still runs in CI."
     },

@@ -1,0 +1,5 @@
+{
+  "feature": "AI consent",
+  "screen": "apps/mobile/src/app/(tabs)/more/settings/privacy.tsx",
+  "test": "apps/mobile/src/settings/ai-consent.test.tsx"
+}

@@ -67,7 +67,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 closing postings that leave a
   const listing = (ids: readonly number[]) =>
     sys(async (tx) => {
       await upsertDiscoveredJobs(tx, { sourceId, boardId, jobs: ids.map(job) });
-      return reconcileBoardListing(tx, boardId);
+      return reconcileBoardListing(tx, boardId, [
+        { sourceId, externalIds: ids.map((n) => job(n).externalId) },
+      ]);
     });
   /** Moves the first absence of every counting job back in time, as if `hours` had passed. */
   const age = (hours: number) =>
