@@ -84,3 +84,37 @@ export async function loadPlacementFacts(
     sentToday: { user: r.sent_user, profile: r.sent_profile },
   };
 }
+
+export interface MatchJobFacts {
+  /** The job's board slug in lower case; null without a board. */
+  readonly boardSlug: string | null;
+  readonly companyId: string | null;
+  /** The profile's own exclusion list names the job's company. */
+  readonly companyExcluded: boolean;
+}
+
+/** Per job, what the lane policy v2 reads at the match stage beyond the lane context. */
+export async function loadMatchJobFacts(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  jobIds: readonly string[],
+): Promise<Map<string, MatchJobFacts>> {
+  const out = new Map<string, MatchJobFacts>();
+  if (jobIds.length === 0) return out;
+  const res = await tx.execute<{
+    id: string;
+    slug: string | null;
+    company_id: string | null;
+    excluded: boolean;
+  }>(sql`
+    SELECT j.id, lower(cb.slug) AS slug, j.company_id,
+           coalesce(j.company_id = ANY (pp.excluded_company_ids), false) AS excluded
+      FROM jobs j
+      LEFT JOIN company_boards cb ON cb.id = j.board_id
+      LEFT JOIN profile_preferences pp ON pp.profile_id = ${profileId} AND pp.user_id = ${userId}
+     WHERE j.id = ANY (${`{${jobIds.join(',')}}`}::uuid[])`);
+  for (const r of res.rows)
+    out.set(r.id, { boardSlug: r.slug, companyId: r.company_id, companyExcluded: r.excluded });
+  return out;
+}

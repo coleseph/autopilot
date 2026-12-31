@@ -173,16 +173,19 @@ async function placeDraftedIn(tx: Tx, deps: PlaceDeps, req: PlaceRequest): Promi
     ? { kind: 'route', lane: 'one_tap' }
     : draftStageMove(placement, { openQuestions });
   const codes = unprepared ? [UNPREPARED_REASON] : placement.reasons.map((r) => r.code);
-  // D1: the reasons are stored with the move they cause, so the review screen can say them.
-  await storePlacementReasons(tx, req.applicationId, codes);
-  const apply = (event: 'route_to_lane' | 'skip' | 'defer_send' | 'raise_needs_you') =>
-    applyTransition(tx, {
+  // D1: the reasons are stored once the move they caused went through, in its transaction, so a
+  // move the state machine refuses leaves no reasons behind.
+  const apply = async (event: 'route_to_lane' | 'skip' | 'defer_send' | 'raise_needs_you') => {
+    const out = await applyTransition(tx, {
       applicationId: req.applicationId,
       event,
       actor: PLACE_ACTOR,
       ...(move.kind === 'move' ? { reason: move.reason } : {}),
       trace: req.trace,
     });
+    await storePlacementReasons(tx, req.applicationId, codes);
+    return out;
+  };
   try {
     if (move.kind === 'move') {
       await apply(move.event);
