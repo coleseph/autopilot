@@ -125,6 +125,8 @@ BEGIN
   IF NOT FOUND THEN RETURN 'not_found'; END IF;
   IF v_row.status NOT IN ('pending', 'review', 'lapsed') THEN RETURN 'not_checkable'; END IF;
   IF v_row.last_checked_at IS NOT NULL AND v_row.last_checked_at > now() - interval '1 minute' THEN RETURN 'too_soon'; END IF;
+  -- The write below clears last_checked_at, so the limit also reads the newest request in the audit trail.
+  IF EXISTS (SELECT 1 FROM employer_audit_events e WHERE e.action = 'verification.check_requested' AND e.subject_id = p_claim::text AND e.employer_user_id = v_user AND e.created_at > now() - interval '1 minute') THEN RETURN 'too_soon'; END IF;
   UPDATE employer_domain_claims SET last_checked_at = NULL WHERE id = p_claim;
   INSERT INTO employer_audit_events (org_id, employer_user_id, action, subject_kind, subject_id, trace_id)
     VALUES (v_org, v_user, 'verification.check_requested', 'domain_claim', p_claim::text, p_trace);
@@ -194,7 +196,7 @@ GRANT SELECT, INSERT, DELETE ON "employer_domain_claims" TO autopilot_migrator;
 GRANT UPDATE ("last_checked_at") ON "employer_domain_claims" TO autopilot_migrator;
 --> statement-breakpoint
 CREATE POLICY "employer_domain_claims_definer" ON "employer_domain_claims" AS PERMISSIVE FOR ALL TO autopilot_migrator
-  USING (true) WITH CHECK (true);
+  USING (org_id = app_current_employer_org()) WITH CHECK (org_id = app_current_employer_org());
 --> statement-breakpoint
 GRANT UPDATE ("verification_status") ON "employer_orgs" TO autopilot_migrator;
 --> statement-breakpoint
@@ -206,7 +208,7 @@ CREATE POLICY "employer_verification_disputes_definer" ON "employer_verification
 GRANT SELECT ON "employer_audit_events" TO autopilot_migrator;
 --> statement-breakpoint
 CREATE POLICY "employer_audit_events_definer_read" ON "employer_audit_events" AS PERMISSIVE FOR SELECT TO autopilot_migrator
-  USING (true);
+  USING (employer_user_id = app_current_employer_user());
 --> statement-breakpoint
 ALTER FUNCTION employer_claim_create(text, text, bytea, text) OWNER TO autopilot_migrator;
 --> statement-breakpoint

@@ -215,6 +215,34 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 domain claims at the API', ()
     expect((await file('free.example')).status).toBe(200);
   });
 
+  it('T-966 AC 5: two re-checks in a row get 429 on the second, though the first cleared the last check', async () => {
+    await reset();
+    const id = (await file('twice.example')).body.id;
+    expect((await call(owner, 'POST', `${base}/${id}/check`)).status).toBe(200);
+    expect((await call(owner, 'POST', `${base}/${id}/check`)).status).toBe(429);
+    const audits = await tdb.pool.query(
+      "SELECT 1 FROM employer_audit_events WHERE action = 'verification.check_requested' AND subject_id = $1",
+      [id],
+    );
+    expect(audits.rowCount).toBe(1);
+  });
+
+  it('T-966 AC 5: a migrator-owned function with no employer settings sees no claim and no employer audit row', async () => {
+    await reset();
+    await file('seen.example');
+    const client = await tdb.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE autopilot_migrator');
+      const claims = await client.query('SELECT 1 FROM employer_domain_claims');
+      const audits = await client.query('SELECT 1 FROM employer_audit_events');
+      expect([claims.rowCount, audits.rowCount]).toEqual([0, 0]);
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+  });
+
   it('T-966 AC 5: a re-check clears the last check so the verifier takes it next, at most once a minute, and only while it can pass', async () => {
     await reset();
     const id = (await file('check.example')).body.id;
@@ -235,7 +263,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 domain claims at the API', ()
     expect((await call(owner, 'POST', `${base}/${id}/check`)).status).toBe(409);
     expect((await call(owner, 'POST', `${base}/${randomUUID()}/check`)).status).toBe(404);
     const audits = await tdb.pool.query(
-      "SELECT action FROM employer_audit_events WHERE action = 'verification.check_requested'",
+      "SELECT action FROM employer_audit_events WHERE action = 'verification.check_requested' AND subject_id = $1",
+      [id],
     );
     expect(audits.rowCount).toBe(1);
   });
