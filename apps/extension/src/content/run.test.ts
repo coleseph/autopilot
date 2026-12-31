@@ -33,8 +33,12 @@ const control = (over: Partial<Control>): Control =>
     empty: true,
     ...over,
   }) as Control;
-const frame = (over: Partial<Frame>): Frame =>
-  ({ src: 'about:blank', title: '', visible: true, ...over }) as Frame;
+const frame = (over: Partial<Frame>): Frame => ({
+  src: 'about:blank',
+  title: '',
+  visible: true,
+  ...over,
+});
 
 /** Each vendor's invisible check, as the snapshot shows it. */
 const PASSIVE: [string, Partial<DomSnapshot>][] = [
@@ -43,7 +47,6 @@ const PASSIVE: [string, Partial<DomSnapshot>][] = [
     {
       challengeMarkers: ['grecaptcha-badge'],
       frames: [frame({ title: 'reCAPTCHA', within: ['grecaptcha-logo', 'grecaptcha-badge'] })],
-      controls: [control({ name: 'g-recaptcha-response', visible: false })],
     },
   ],
   [

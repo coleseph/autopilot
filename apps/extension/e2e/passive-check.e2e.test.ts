@@ -25,10 +25,10 @@ const VALUES: Record<string, string> = {
   last_name: 'Lovelace',
   email: 'ada@example.com',
 };
-const CASES: { vendor: 'greenhouse' | 'lever' | 'ashby'; adapter: AtsAdapter; token: string }[] = [
-  { vendor: 'greenhouse', adapter: greenhouse, token: 'g-recaptcha-response' },
-  { vendor: 'lever', adapter: lever, token: 'h-captcha-response' },
-  { vendor: 'ashby', adapter: ashby, token: 'g-recaptcha-response' },
+const CASES: { vendor: 'greenhouse' | 'lever' | 'ashby'; adapter: AtsAdapter }[] = [
+  { vendor: 'greenhouse', adapter: greenhouse },
+  { vendor: 'lever', adapter: lever },
+  { vendor: 'ashby', adapter: ashby },
 ];
 
 let fixtures: FixtureServer;
@@ -211,6 +211,15 @@ const typedValues = (page: Page) =>
       .map((i) => i.value),
   );
 
+/** Hidden controls and text areas the plan does not name: how many of them hold anything. */
+const untouched = (page: Page) =>
+  page.evaluate(
+    () =>
+      [...document.querySelectorAll<HTMLInputElement>('textarea, input[type="hidden"]')].filter(
+        (e) => e.value !== '',
+      ).length,
+  );
+
 /** Opens a form and waits until the extension has finished with it (it draws its overlay last). */
 async function openAndFill(url: string, prepare?: (p: Page) => Promise<unknown>): Promise<Page> {
   const page = await ctx.newPage();
@@ -228,7 +237,7 @@ describe.each(CASES)('$vendor form with a bot check (T-889)', (c) => {
     `${fixtures.applyUrl(c.vendor, 'minimal')}${flag === undefined ? '' : `?challenge=${flag}`}`;
   const fields = () => (plans.get(c.vendor)?.ops ?? []).filter((o) => o.kind === 'type').length;
 
-  it('T-889 AC 1, AC 4: a passive check changes nothing: same values, same events, no submit', async () => {
+  it('T-889 AC 1, T-889 AC 4: a passive check changes nothing: same values, same events, no submit', async () => {
     const plain = await openAndFill(url());
     const without = { values: await typedValues(plain), events: await eventsOf(plain) };
     expect(without.values).toHaveLength(fields());
@@ -239,7 +248,7 @@ describe.each(CASES)('$vendor form with a bot check (T-889)', (c) => {
     const events = await eventsOf(page);
     expect(events).toEqual(without.events);
     expect(events.filter((e) => /captcha|turnstile/i.test(e))).toEqual([]);
-    expect(await page.locator(`[name="${c.token}"]`).inputValue()).toBe('');
+    expect(await untouched(page)).toEqual(await untouched(plain));
 
     // It fills and waits: nothing was sent, and no outcome was reported.
     await page.waitForTimeout(500);
