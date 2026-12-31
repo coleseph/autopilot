@@ -915,6 +915,13 @@
     {
       "idx": 130,
       "version": "7",
+      "when": 1798674340806,
+      "tag": "0134_t894_board_confirmation",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
       "when": 1798674266952,
       "tag": "0134_t863_guest_starts",
       "breakpoints": true

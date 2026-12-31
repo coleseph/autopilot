@@ -1,7 +1,13 @@
 /** The user-added-company store on the worker role (T-304), apart from the jobs that use it. */
-import { countCompaniesAddedBy, upsertBoards, type DataAccess, type Tx } from '@autopilot/db';
+import {
+  addUserBoardRow,
+  countUnconfirmedBoardsOf,
+  upsertBoards,
+  type DataAccess,
+  type Tx,
+} from '@autopilot/db';
 import { currentOrigin } from '@autopilot/observability';
-import { normalizeCompanyName, type RegistryStore } from '@autopilot/sources';
+import { boardCompanyName, normalizeCompanyName, type RegistryStore } from '@autopilot/sources';
 
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
@@ -17,6 +23,17 @@ export function dbRegistryStore(data: DataAccess): RegistryStore {
         ),
       ),
     countAddedBy: (userId) =>
-      sys(data, 'count user-added companies', (tx) => countCompaniesAddedBy(tx, userId)),
+      sys(data, 'count unconfirmed boards a user added', (tx) =>
+        countUnconfirmedBoardsOf(tx, userId),
+      ),
+    addUserBoard: (input) =>
+      sys(data, 'add a board for a user', (tx) => {
+        const company = boardCompanyName({ slug: input.slug });
+        return addUserBoardRow(tx, {
+          ...input,
+          company,
+          normalizedName: normalizeCompanyName(company),
+        });
+      }),
   };
 }

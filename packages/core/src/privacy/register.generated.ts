@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'd1ba9e3593e1c75b30f7cf5ae51a4421d846b563c7ce0efae248449c00913140';
+export const REGISTER_HASH = '4e49e50ce7df64ff6974025fa9b0f0f3f0bbf37afd45e8b9c8b25b5543d168c7';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1967,6 +1967,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'pause_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_via',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirm_checked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirm_blocked_at',
         cls: 'S0',
         flags: '',
       },
@@ -8742,9 +8757,9 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
-    name: 'guest_starts',
-    owner: 'system',
-    retention: '24 hours after the last action',
+    name: 'user_boards',
+    owner: 'user',
+    retention: 'with the account',
     columns: [
       {
         name: 'id',
@@ -8752,38 +8767,18 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
-        name: 'enc_state',
-        cls: 'S2',
-        flags: 'E',
-      },
-      {
-        name: 'notice_version',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'resume_notice_version',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'file_id',
+        name: 'user_id',
         cls: 'S1',
-        flags: 'P',
+        flags: '',
       },
       {
-        name: 'last_seen_at',
-        cls: 'S0',
+        name: 'board_id',
+        cls: 'S1',
         flags: '',
       },
       {
         name: 'created_at',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S0',
+        cls: 'S1',
         flags: '',
       },
     ],

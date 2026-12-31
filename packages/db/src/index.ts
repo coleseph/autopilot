@@ -225,10 +225,10 @@ export {
   type LeasedClaim,
 } from './crawl-lease.js';
 export * from './retention.js';
+export * from './board-confirmation.js';
 export {
   boardHealthCounts,
   claimBoardsForHealthProbe,
-  countCompaniesAddedBy,
   recordHealthProbe,
   RETIRE_AFTER_ERRORS,
   RETIRE_AFTER_GONE,

@@ -15,6 +15,10 @@ class MemoryStore implements RegistryStore {
   countAddedBy() {
     return Promise.resolve(0);
   }
+  addUserBoard(input: { ats: string; slug: string; url?: string | undefined }) {
+    this.boards.push({ company: input.slug, discoveredVia: 'directory', ...input } as BoardInput);
+    return Promise.resolve({ created: true, confirmed: false });
+  }
 }
 
 const LD = '<script type="application/ld+json">{"@type":"JobPosting","title":"x"}</script>';
@@ -39,7 +43,7 @@ function runtime() {
   return { rt, transport };
 }
 
-const input = (url: string) => ({ userId: 'u1', company: 'Acme', url });
+const input = (url: string) => ({ userId: 'u1', url });
 
 describe('a page a user adds is refused when it is private or forbidden (T-951)', () => {
   it('T-951 AC 3: private and loopback addresses, by name or by number, are refused and never requested', async () => {

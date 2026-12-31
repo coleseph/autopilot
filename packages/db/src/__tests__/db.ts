@@ -274,3 +274,5 @@ export const TEST_TERMS_FLAGS = {
   rawRetentionDays: 90,
   reviewedAt: '2026-12-19',
 } as const;
+
+export { confirmTermsForTest } from './terms.js';

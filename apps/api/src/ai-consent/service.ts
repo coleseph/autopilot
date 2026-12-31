@@ -8,6 +8,7 @@ import {
 } from '@autopilot/contracts';
 import {
   readAiConsent,
+  requestMatchRefresh,
   withdrawAiConsent,
   writeAiConsent,
   type AiConsentRecord,
@@ -82,6 +83,8 @@ export function createAiConsentService(): AiConsentService {
       if (!(await writeAiConsent(db(tx), userId, input.answer, input.version, at))) {
         throw new AppError('not_found', 'Not found');
       }
+      // Matches made without the model get their vector recall and rerank on the next run.
+      if (input.answer === 'granted') await requestMatchRefresh(db(tx), userId, 'all');
       await audit(
         tx,
         userId,
