@@ -43,7 +43,7 @@ describe('the mail parser child', () => {
     });
   }, 20_000);
 
-  it('T-1014 AC 6: a taken-over parser reaches no file, process, network or credential', async () => {
+  it('T-1014 AC 7: a taken-over parser reaches no file, process, network or credential', async () => {
     vi.stubEnv('T1014_PLANTED', 'secret');
     const out = await createMailParser(probe)(Buffer.from('x'));
     vi.unstubAllEnvs();

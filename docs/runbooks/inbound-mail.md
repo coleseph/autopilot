@@ -9,7 +9,7 @@ Two kinds of address, on two hosts, so that SES keeps them apart before any code
 | `<domain>`    | employers (way 1). Ours is the **only** copy      | `application/` | 21 days  |
 | `in.<domain>` | the person's own rule, which sends a copy (way 2) | `forwarding/`  | 7 days   |
 
-**What is not there yet.** The gate's database login and its two functions come with T-1014 part 2, the sorter and the test message with part 3, limits and the pause with part 4, forwarding with T-1016. Do not do step 4 before part 3 is deployed: nothing would read the queue.
+**What is not there yet.** Limits, the pause, deletion and the test message from outside come with T-1014 part 4, forwarding with T-1016. Do not do step 4 before part 4 is deployed: nothing would notice that mail no longer reaches us.
 
 ## 1. The domain
 
@@ -29,7 +29,7 @@ cd infra
 pnpm exec cdk deploy Autopilot-dev-job-mail -c devJobMailDomain=<domain>
 ```
 
-It depends on the platform stack and never the reverse. The pipeline does not deploy it. After it is up, set the repository variable `AWS_<ENV>_JOB_MAIL_DOMAIN` (deploy.md, Configuration). Then set the output `NameServers` at the registrar and wait until SES shows the identity as verified.
+It depends on the platform stack and never the reverse. The pipeline does not deploy it, but the services stack imports from it: it runs the mail service. So deploy this stack first, and again before a release that changes it. After it is up, set the repository variable `AWS_<ENV>_JOB_MAIL_DOMAIN` (deploy.md, Configuration). Then set the output `NameServers` at the registrar and wait until SES shows the identity as verified.
 
 DNSSEC: when the zone answers from the new name servers, take the DS record from the Route 53 console (hosted zone, "DNSSEC signing", "Establish chain of trust") and add it at the registrar. A wrong DS record makes the domain unreachable, so check with `dig +dnssec MX <domain> @8.8.8.8` within the hour.
 
@@ -51,22 +51,34 @@ Running it without a name stops receiving. As far as we know SES then refuses ma
 
 AWS does not document these, and the code must not rest on a guess. Write the date and the answer in the table.
 
-| Question                                                                   | Answer      |
-| -------------------------------------------------------------------------- | ----------- |
-| The gate throws. Does SES store the message, drop it or try again?         | not yet run |
-| The gate runs out of time (10 seconds)                                     | not yet run |
-| The gate is switched off (`put-function-concurrency` 0)                    | not yet run |
-| The envelope sender of a copy that a Gmail rule forwards                   | not yet run |
-| The same from Outlook.com                                                  | not yet run |
-| Is SPF `PASS` in SES's verdict for both?                                   | not yet run |
-| Does the employer's DKIM signature survive in both? Count 20 messages each | not yet run |
+| Question                                                                                     | Answer      |
+| -------------------------------------------------------------------------------------------- | ----------- |
+| The gate throws. Does SES store the message, drop it or try again?                           | not yet run |
+| The gate runs out of time (10 seconds)                                                       | not yet run |
+| The gate is switched off (`put-function-concurrency` 0)                                      | not yet run |
+| The envelope sender of a copy that a Gmail rule forwards                                     | not yet run |
+| The same from Outlook.com                                                                    | not yet run |
+| Is SPF `PASS` in SES's verdict for both?                                                     | not yet run |
+| Does the employer's DKIM signature survive in both? Count 20 messages each                   | not yet run |
+| Is SES's **DMARC** verdict `PASS` for those copies? Only then may a copy move an application | not yet run |
+| The announcement of a message with 100 KB of headers: is `headersTruncated` true?            | not yet run |
 
 **No address may pause by itself before the three rows about the envelope are filled in** (T-1013 section 7). The gate counts drops from the first day, and nothing acts on them.
 
-## 6. Alarms
+## 6. The mail service
 
-- **`autopilot-<env>-job-mail-oldest`** (over 5 minutes): the sorter is down or behind. Look at the mail workers' service first. No way 1 message is lost for 21 days.
-- **`autopilot-<env>-job-mail-dlq`**: a message failed five times. It is still in the bucket. Find the cause in the sorter's log (it names the SES message id, never the sender), fix it, then `aws sqs start-message-move-task --source-arn <dlq arn>`. The queue keeps the announcement for 7 days.
+`autopilot-<env>-mail-workers` runs `mail.js` of the workers image: a program of its own, not a `WORKER_ROLE`, because the worker runtime opens the workflow tables and this login may not. Its login is `autopilot_mail_login` (db-iam.md). It takes up to eight messages at a time, reads each in a child process without rights, and takes a message off the queue only when it is sorted. In production one to six tasks run, by the age of the oldest message.
+
+- One line `job mail sorted` for each message, with what became of it: `sorted` (a copy, deleted), `waiting` or `held` (way 1, ours is the only copy), `copy` (had it before), `refused` (the gate's checks failed the second time), `gone` (the object was deleted before).
+- `job mail not sorted` names the class of the error and nothing else. The queue brings the message again after two minutes, five times at most.
+- **Stopping it loses nothing.** Set the desired count to 0 to stop sorting; the queue keeps announcements for 7 days and the bucket keeps way 1 mail for 21.
+- **Measured** on 2026-12-31 with made-up mail and no model call: 20 messages a second for 30 seconds in one process on 4 processors, half of them done in 0.10 seconds and the slowest in 0.15. Reading one message costs about 0.1 seconds of processor time, so one task with one processor carries about 8 a second, and six carry the target twice over.
+
+## 7. Alarms
+
+- **`autopilot-<env>-job-mail-oldest`** (over 5 minutes): the sorter is down or behind. Look at the mail service first (section 6). No way 1 message is lost for 21 days.
+- **Fewer than one mail task for five minutes** (`JobMailDown` in the services stack): look at the service events. A wrong setting ends the task at once with exit code 78 and names the setting.
+- **`autopilot-<env>-job-mail-dlq`**: a message failed five times. It is still in the bucket. Find the cause in the sorter's log (it names the class of the error, never the sender), fix it, then `aws sqs start-message-move-task --source-arn <dlq arn>`. The queue keeps the announcement for 7 days.
 - **`autopilot-<env>-job-mail-gate-errors`**: the gate failed or found no free instance. What SES did with the mail stands in section 5.
 - **`autopilot-<env>-job-mail-gate-slow`** and **`-gate-blind`**: the database is slow or away. Application mail goes through, forwarded copies are stopped, and the people have the originals. Fix the database.
 - **`autopilot-<env>-job-mail-unknown`** (over 2,000 in an hour): someone may be trying out addresses. SES can block a server by IP (`create-receipt-filter`). We never answer such mail.

@@ -87,7 +87,7 @@ GitHub **repository** variables, all plain, none secret (the account ids must no
 
 Gmail with all four set gives the api and workers the Gmail group (redirect URI `https://api.<domain>/v1/inbox/gmail/callback`, push audience `https://api.<domain>/v1/webhooks/gmail`) and the client secret from `google-oauth-client` (JSON `{GOOGLE_OAUTH_CLIENT_SECRET}`, set before the deploy). A partial Gmail or FCM set fails synth. The services stack is built only when the domain, both certificates and the three WorkOS values are all set; without them the deploy updates the platform stack and the migrate task but has no services to roll out, and the services step fails.
 
-The pipeline deploys only the platform and services stacks. The job mail stack (`Autopilot-<env>-job-mail`, inbound-mail.md) is deployed by hand. So is the mail stack (`Autopilot-<env>-mail`), and the services stack imports from it: deploy it (notify-mail.md) **before** setting `AWS_<ENV>_MAIL_DOMAIN`, or the next pipeline run fails at the services step.
+The pipeline deploys only the platform and services stacks. The job mail stack (`Autopilot-<env>-job-mail`, inbound-mail.md) and the mail stack (`Autopilot-<env>-mail`, notify-mail.md) are deployed by hand, and the services stack imports from both: deploy each **before** setting `AWS_<ENV>_JOB_MAIL_DOMAIN` or `AWS_<ENV>_MAIL_DOMAIN`, or the next pipeline run fails at the services step.
 
 Secrets are never workflow variables: they are Secrets Manager entries set once per account (docs/runbooks/infra.md, "Set secret values"; JSON formats under "Services").
 

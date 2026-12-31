@@ -154,7 +154,7 @@ describe.skipIf(DATABASE_URL === undefined)('the mail service (T-1014 part 3)', 
     expect(res.status).toBe(200);
   });
 
-  it('T-1014 AC 6: a reply is sorted, and nothing it says is written anywhere', async () => {
+  it('T-1014 AC 3: a reply is sorted, its object goes, and nothing it says is written anywhere', async () => {
     const p = await person();
     const PLANTED = 'quokka-7731';
     post(p, {

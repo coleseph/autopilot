@@ -14,6 +14,7 @@ import {
   FORWARDING_PREFIX,
   JobMailStore,
 } from '../constructs/job-mail-store.js';
+import { JobMailSorterAccess } from '../constructs/job-mail-sorter-access.js';
 import { KeyUseAlarm } from '../constructs/key-use-alarm.js';
 import { taskRoleName } from '../org-guardrails.js';
 import type { PlatformStack } from './platform-stack.js';
@@ -35,12 +36,16 @@ const UNKNOWN_PER_HOUR = 2000;
  * which CloudFormation cannot do (docs/runbooks/inbound-mail.md).
  *
  * Its own stack, deployed by hand, because the platform stack is at CloudFormation's resource limit
- * and must never depend on it. Built only when the environment names a job mail domain.
+ * and must never depend on it. The services stack
+ * does: it runs the mail service with the image of the deploy. Built only when the environment names a job mail domain.
  */
 export class JobMailStack extends Stack {
   public readonly dns: JobMailDns;
   public readonly gate: JobMailGate;
   public readonly store: JobMailStore;
+  /** The mail service's roles; the services stack runs it with the image of the deploy. */
+  public readonly sorter: JobMailSorterAccess;
+  public readonly domain: string;
 
   constructor(scope: Construct, id: string, props: JobMailStackProps) {
     super(scope, id, props);
@@ -48,6 +53,7 @@ export class JobMailStack extends Stack {
     const domain = config.jobMailDomain;
     if (domain === undefined) throw new Error('JobMailStack needs config.jobMailDomain');
     const { name: envName } = config;
+    this.domain = domain;
     const ruleSetName = `autopilot-${envName}-job-mail`;
     const receiptRuleArn = `arn:aws:ses:${this.region}:${this.account}:receipt-rule-set/${ruleSetName}:receipt-rule/*`;
 
@@ -69,6 +75,17 @@ export class JobMailStack extends Stack {
       databaseResourceId: database.instanceResourceId ?? '',
       logKey: platform.keys.telemetry,
       secretsKey: platform.keys.secrets,
+      retainData: config.retainData,
+    });
+    this.sorter = new JobMailSorterAccess(this, 'Sorter', {
+      envName,
+      vpc: platform.network.vpc,
+      store: this.store,
+      databaseSecurityGroupId: platform.database.securityGroup.securityGroupId,
+      databaseResourceId: database.instanceResourceId ?? '',
+      logKey: platform.keys.telemetry,
+      secretsKey: platform.keys.secrets,
+      secrets: [this.gate.addressKey, platform.appSecrets.secrets['anthropic-api-key']],
       retainData: config.retainData,
     });
     this.receive(domain, ruleSetName, receiptRuleArn);

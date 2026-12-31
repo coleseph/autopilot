@@ -10,6 +10,7 @@ import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { SERVICE_NAMESPACE, forService, type ServiceName } from '../constructs/compute.js';
 import type { ImageDigests, ImageName } from '../constructs/registry.js';
+import { JobMailService } from '../constructs/job-mail-service.js';
 import { CRAWL_SCALING, crawlMetric } from '../constructs/crawl-metrics.js';
 import { enableServiceConnectTls } from '../constructs/service-connect-tls.js';
 import { emfMetric } from '../constructs/slo-alarms.js';
@@ -30,6 +31,7 @@ import {
   type AppService,
   type EnvInputs,
 } from '../constructs/service-env.js';
+import type { JobMailStack } from './job-mail-stack.js';
 import type { MailStack } from './mail-stack.js';
 import type { PlatformStack } from './platform-stack.js';
 
@@ -40,6 +42,8 @@ export interface ServicesStackProps extends StackProps {
   readonly images: ImageDigests;
   /** Present when the environment sends notifications (T-717 part 5c). */
   readonly mail?: MailStack;
+  /** Present when the environment receives employers' replies (T-1014). */
+  readonly jobMail?: JobMailStack;
 }
 
 /** The scanner is infrastructure other services depend on: it never runs fewer than one task. */
@@ -99,7 +103,7 @@ export class ServicesStack extends Stack {
 
   constructor(scope: Construct, id: string, props: ServicesStackProps) {
     super(scope, id, props);
-    const { config, platform, images, mail } = props;
+    const { config, platform, images, mail, jobMail } = props;
     const { domain } = config.services;
     if (domain === undefined) throw new Error(`${config.name}: services need ${config.name}Domain`);
     this.platform = platform;
@@ -205,6 +209,14 @@ export class ServicesStack extends Stack {
     this.crawlAlarms(crawlWorkers);
     this.scannerAlarm(scanner);
     if (gmailWorkers !== undefined) this.gmailWorkersAlarm(gmailWorkers);
+    if (jobMail !== undefined)
+      new JobMailService(this, 'JobMail', {
+        config,
+        platform,
+        jobMail,
+        image: images.workers,
+        version: this.inputs.version,
+      });
   }
 
   private get prod(): boolean {

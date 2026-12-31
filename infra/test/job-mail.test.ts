@@ -34,15 +34,17 @@ type Statement = {
   Condition?: Record<string, Record<string, unknown>>;
   Principal?: unknown;
 };
-const statementsOf = (type: string, field: string): Statement[] =>
-  Object.values(prod.findResources(type)).flatMap((r) =>
-    asArray(
-      (
-        (r as { Properties: Record<string, { Statement: Statement[] }> }).Properties[field] ?? {
-          Statement: [],
-        }
-      ).Statement,
-    ),
+const statementsOf = (type: string, field: string, of = ''): Statement[] =>
+  Object.entries(prod.findResources(type)).flatMap(([id, r]) =>
+    !id.startsWith(of)
+      ? []
+      : asArray(
+          (
+            (r as { Properties: Record<string, { Statement: Statement[] }> }).Properties[field] ?? {
+              Statement: [],
+            }
+          ).Statement,
+        ),
   );
 
 describe('T-1014: no domain, no job mail', () => {
@@ -157,7 +159,7 @@ describe('T-1014 AC 5: the gate runs before a message is stored', () => {
   });
 
   it('T-1014 AC 7: the gate holds its log, one secret and one login; no bucket, queue or sending', () => {
-    const allowed = statementsOf('AWS::IAM::Policy', 'PolicyDocument').filter(
+    const allowed = statementsOf('AWS::IAM::Policy', 'PolicyDocument', 'GateRole').filter(
       (s) => s.Effect === 'Allow',
     );
     expect(allowed.map((s) => s.Sid).sort()).toEqual([
@@ -289,10 +291,10 @@ describe('T-1014 AC 8: what pages', () => {
 });
 
 describe('T-1014: the stack stands alone', () => {
-  it('nothing in it may send mail, and no other stack depends on it', () => {
+  it('nothing in it may send mail, and only the services stack may depend on it', () => {
     expect(JSON.stringify(prod.toJSON())).not.toMatch(/ses:Send/u);
     for (const s of allStacks(built))
-      if (!s.stackName.endsWith('-job-mail'))
+      if (!/-(job-mail|services)$/u.test(s.stackName))
         expect(s.dependencies.map((d) => d.stackName).join()).not.toContain('job-mail');
   });
 
