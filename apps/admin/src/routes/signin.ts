@@ -96,7 +96,12 @@ async function getAuthCallback(env: AdminEnv, req: FastifyRequest, reply: Fastif
     reply,
     newSession(
       'sso',
-      { staffId: staff.staffId, authSubject: identity.authSubject, epoch: staff.sessionEpoch },
+      {
+        staffId: staff.staffId,
+        authSubject: identity.authSubject,
+        epoch: staff.sessionEpoch,
+        verifiedEmail: identity.email,
+      },
       now(),
     ),
   );
@@ -187,6 +192,7 @@ async function postMfaRegisterVerify(env: AdminEnv, req: FastifyRequest, reply: 
         staffId: ctx.staff.staffId,
         authSubject: ctx.session.authSubject,
         epoch: ctx.staff.sessionEpoch,
+        verifiedEmail: ctx.session.verifiedEmail,
       },
       now(),
     ),
@@ -234,6 +240,7 @@ async function postMfaAssertVerify(env: AdminEnv, req: FastifyRequest, reply: Fa
         staffId: ctx.staff.staffId,
         authSubject: ctx.session.authSubject,
         epoch: ctx.staff.sessionEpoch,
+        verifiedEmail: ctx.session.verifiedEmail,
       },
       now(),
     ),

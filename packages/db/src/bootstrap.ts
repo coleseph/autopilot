@@ -28,6 +28,9 @@ export function bootstrapStatements(db: string): string[] {
     // here, and the migrations' CREATE EXTENSION IF NOT EXISTS become no-ops.
     'CREATE EXTENSION IF NOT EXISTS vector',
     'CREATE EXTENSION IF NOT EXISTS pg_trgm',
+    // A database made before pgvector 0.8 is brought up to the installed version (T-831's search
+    // needs 0.8.0). Only the extension's owner may do this, so it cannot be a migration's job.
+    'ALTER EXTENSION vector UPDATE',
     // rds_iam turns the password off for the login. ADMIN OPTION lets migration 0057 grant it to the
     // service logins: on PG16 CREATEROLE alone cannot grant a role it has no admin right on.
     `GRANT rds_iam TO ${MIGRATOR_LOGIN} WITH ADMIN OPTION`,
