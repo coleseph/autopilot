@@ -203,8 +203,10 @@ async function removeClosedMatches(tx: Tx, userId: string, profileId: string): P
              row_number() OVER (
                PARTITION BY j.duplicate_of, EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id)
                ORDER BY (m.status = 'skipped') DESC, m.id) AS rn
-        FROM matches m JOIN jobs j ON j.id = m.job_id
-       WHERE m.profile_id = ${profileId} AND m.user_id = ${userId} AND j.duplicate_of IS NOT NULL),
+        -- T-894 D3: a copy of an original the person cannot see is left alone, whole: nothing moves,
+        -- folds or carries until they can see it.
+        FROM matches m JOIN jobs j ON j.id = m.job_id JOIN jobs rj ON rj.id = j.duplicate_of AND ${boardVisibleTo('rj', userId)}
+       WHERE m.profile_id = ${profileId} AND m.user_id = ${userId}),
     -- What the user did on any copy lands on the original's match in one update: two updates of
     -- one row in one statement would lose one of them.
     intent AS (
@@ -232,8 +234,6 @@ async function removeClosedMatches(tx: Tx, userId: string, profileId: string): P
              saved_at = coalesce(m.saved_at, i.saved_at), updated_at = now()
         FROM copies c JOIN intent i ON i.root = c.root
        WHERE m.id = c.id AND NOT c.has_root AND NOT c.applied AND c.rn = 1
-         -- T-894 D3: never onto an original the person may not see (a board nobody confirmed).
-         AND EXISTS (SELECT 1 FROM jobs rj WHERE rj.id = c.root AND ${boardVisibleTo('rj', userId)})
       RETURNING 1),
     folded AS (
       DELETE FROM matches m USING copies c
