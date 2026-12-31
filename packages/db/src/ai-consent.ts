@@ -27,12 +27,18 @@ export function aiConsentAllows(record: AiConsentRecord, currentVersion: number)
 }
 
 /** The user's recorded answer. A missing row (a deleted user) reads as never asked. */
-export async function readAiConsent(tx: Tx, userId: string): Promise<AiConsentRecord> {
-  const [row] = await tx
+export async function readAiConsent(
+  tx: Tx,
+  userId: string,
+  /** `FOR SHARE` on the user's row: a withdrawal (an update of that row) waits for this transaction. */
+  lockShare = false,
+): Promise<AiConsentRecord> {
+  const q = tx
     .select({ a: users.aiConsent, v: users.aiConsentVersion, at: users.aiConsentAt })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
+  const [row] = await (lockShare ? q.for('share') : q);
   if (row === undefined || row.a === null) return NO_AI_CONSENT;
   return { answer: row.a as AiConsentAnswer, version: row.v, at: row.at };
 }

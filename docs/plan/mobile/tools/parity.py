@@ -55,6 +55,9 @@ row("Resume import", [], a("experience", "importResumeAction"),
     "files.createUpload files.complete files.get experience.importsCreate experience.importsGet", "T-922", "System document picker")
 row("First resume from confirmed facts", [], [], "experience.resumeGet experience.resumeFile", "T-922",
     "Planned (T-741): the phone shows the lines and hands the file to the share sheet; the web page comes in T-741 part 3")
+row("Start without a resume: the note and its lines", [], [],
+    "experience.notesCreate experience.notesCurrent experience.notesAnswer experience.notesConfirm experience.notesDelete", "T-922",
+    "Planned (T-741): the phone note screen comes after the web pages of part 3")
 row("Answers bank", ["answers"], a("answers", "saveAnswerAction"), "answers.list answers.put", "T-923")
 row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
     a("answers", "saveSelfIdAction requestRevealCodeAction verifyRevealCodeAction revealSelfIdAction"),

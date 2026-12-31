@@ -64,6 +64,13 @@ import {
   experienceResumeGet,
   experienceScreen,
 } from './experience';
+import {
+  experienceNotesAnswer,
+  experienceNotesConfirm,
+  experienceNotesCreate,
+  experienceNotesCurrent,
+  experienceNotesDelete,
+} from './experience-notes';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -211,6 +218,11 @@ export const routes = {
   'experience.resumeGet': experienceResumeGet,
   'experience.resumeFile': experienceResumeFile,
   'experience.screen': experienceScreen,
+  'experience.notesCreate': experienceNotesCreate,
+  'experience.notesCurrent': experienceNotesCurrent,
+  'experience.notesAnswer': experienceNotesAnswer,
+  'experience.notesConfirm': experienceNotesConfirm,
+  'experience.notesDelete': experienceNotesDelete,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
   'files.get': filesGet,

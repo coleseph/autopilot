@@ -341,7 +341,7 @@ export const OUTBOX_PAYLOADS = {
     .object({
       noteId: UUID,
       userId: UUID,
-      round: z.union([z.literal(1), z.literal(2)]),
+      round: z.int().min(1).max(2),
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),

@@ -140,12 +140,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-741 experience note writers', () 
       }),
     );
     expect(await app.withUserTx(a, (tx) => takeReadyNote(tx, n2, 1))).toBe(false);
-    expect(await app.withUserTx(a, (tx) => skipQuestion(tx, n2))).toBe(true);
-    expect(await app.withUserTx(a, (tx) => skipQuestion(tx, n2))).toBe(false);
+    expect(await app.withUserTx(a, (tx) => skipQuestion(tx, n2, true))).toBe(true);
+    expect(await app.withUserTx(a, (tx) => skipQuestion(tx, n2, true))).toBe(false);
     expect(await app.withUserTx(a, (tx) => takeReadyNote(tx, n2, 1))).toBe(false);
     expect(await app.withUserTx(a, (tx) => takeReadyNote(tx, n2, 2))).toBe(true);
     expect(await app.withUserTx(a, (tx) => takeReadyNote(tx, n2, 2))).toBe(false);
     expect(await app.withUserTx(a, (tx) => loadCurrentNote(tx, a))).toBeNull();
+    // "I'd rather not say" with no line read at all ends as nothing_found, with no model call.
+    const n3 = randomUUID();
+    await put(a, n3);
+    await worker.withSystemTx({ scope: 'workflow_step', userId: a, reason: 'test', trace }, (tx) =>
+      finishNoteRead(tx, n3, 1, {
+        status: 'question',
+        asked: 'did',
+        encReading: enc('r'),
+        promptVersion: 'p',
+      }),
+    );
+    expect(await app.withUserTx(a, (tx) => skipQuestion(tx, n3, false))).toBe(true);
+    const failed = await app.withUserTx(a, (tx) => loadCurrentNote(tx, a));
+    expect([failed?.status, failed?.errorCode, failed?.round]).toEqual([
+      'failed',
+      'nothing_found',
+      2,
+    ]);
   });
 
   it('the purge deletes only a note past its 24 hours, and a person deletes only their own', async () => {

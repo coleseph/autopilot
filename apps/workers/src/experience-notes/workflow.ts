@@ -63,7 +63,7 @@ class ReadFailure extends Error {
 }
 
 /** What the page shows and the confirm step reads: only values that passed `validateNote`. */
-export interface StoredReading {
+interface StoredReading {
   readonly title: string | null;
   readonly organisation: string | null;
   readonly start: { date: string; precision: string } | null;

@@ -213,11 +213,18 @@ export async function answerNote(
   return true;
 }
 
-/** "I'd rather not say" (D6): goes on with what there is, with no model call. */
-export async function skipQuestion(tx: Tx, noteId: string): Promise<boolean> {
+/**
+ * "I'd rather not say" (D6): goes on with what there is, with no model call. With no line read at
+ * all there is nothing to go on with, so it ends as `nothing_found` (the page offers the by-hand form).
+ */
+export async function skipQuestion(tx: Tx, noteId: string, hasLines: boolean): Promise<boolean> {
   const rows = await tx
     .update(experienceNotes)
-    .set({ round: 2, status: 'ready', asked: null })
+    .set(
+      hasLines
+        ? { round: 2, status: 'ready', asked: null }
+        : { round: 2, status: 'failed', asked: null, errorCode: 'nothing_found' },
+    )
     .where(
       and(
         eq(experienceNotes.id, noteId),

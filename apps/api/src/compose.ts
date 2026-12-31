@@ -22,7 +22,13 @@ import {
   type FlagDefinition,
 } from '@autopilot/config';
 import type { UserKeyring } from '@autopilot/crypto';
-import { AwsKms, ImportKeyService, LocalKms, type KeyManagementService } from '@autopilot/crypto';
+import {
+  AwsKms,
+  ImportKeyService,
+  NoteKeyService,
+  LocalKms,
+  type KeyManagementService,
+} from '@autopilot/crypto';
 import {
   createDataAccess,
   createWrappedKeyStore,
@@ -68,6 +74,7 @@ import type { AuthProvider } from './auth/types.js';
 import { WorkOsProvider } from './auth/workos.js';
 import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js';
 import type { AppDeps, Database, Logger, UserTx } from './deps.js';
+import { createNotesService } from './experience/notes.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
 import { createDocumentsService } from './applications/documents.js';
@@ -384,6 +391,15 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
         : { importKeys: new ImportKeyService(keys.kms, keys.importKeyId) }),
       logger: obs,
     }),
+    ...(keys.importKeyId === undefined
+      ? {}
+      : {
+          experienceNotes: createNotesService({
+            db,
+            noteKeys: new NoteKeyService(keys.kms, keys.importKeyId),
+            logger: obs,
+          }),
+        }),
     profiles: createProfilesService({ emailReuse }),
     preferences: createPreferencesService(),
     aiConsent,

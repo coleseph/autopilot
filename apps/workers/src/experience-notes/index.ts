@@ -7,8 +7,6 @@ export {
   NoteReadInput,
   registerExperienceNotePurge,
   registerExperienceNoteRead,
-  type NoteReadDeps,
-  type NoteReadOutcome,
 } from './workflow.js';
 
 /** Outbox handler for `workflow.experience_note_read`: the outbox idempotency key is the workflow id. */

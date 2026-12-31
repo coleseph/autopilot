@@ -22,6 +22,7 @@ import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
 import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
+import type { NotesService } from './experience/notes';
 import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { CopySheetService } from './copy-sheet/service';
@@ -140,6 +141,8 @@ export interface AppDeps {
   gmail: GmailConnectService;
   answers: AnswersService;
   experience: ExperienceService;
+  /** T-741 part 1c: the draft note. Absent when no import key is configured. */
+  experienceNotes?: NotesService;
   applications: ApplicationsService;
   /** Rendered resume files (T-704 part 2). Absent in tests that fake the stores; the route is then 503. */
   documents?: DocumentsService;
