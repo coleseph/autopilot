@@ -73,6 +73,7 @@ import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
+import { runSavedSearchMatch } from '../saved-search/match.js';
 import { runCardStats } from '../visibility/stats.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -131,6 +132,17 @@ function termsWatchJob(
   };
 }
 
+function savedSearchJob(w: Pick<WorkerWiring, 'data' | 'savedSearchMatch'>): ScheduledJobs {
+  if (w.savedSearchMatch !== true) return {};
+  return {
+    'saved_search.match': {
+      run: async (signal) => {
+        await runSavedSearchMatch({ data: w.data }, { signal });
+      },
+    },
+  };
+}
+
 export interface WorkerWiring {
   readonly data: DataAccess;
   /**
@@ -167,6 +179,8 @@ export interface WorkerWiring {
   readonly closedJobSweep?: boolean;
   /** T-975: the 15-minute recount of shared candidate cards. General service only. */
   readonly cardStats?: boolean;
+  /** T-963: match new jobs to saved searches (every 10 minutes). */
+  readonly savedSearchMatch?: boolean;
   /** Turns on the daily archive of closed jobs (T-827). */
   readonly jobArchive?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
@@ -432,6 +446,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
       : {}),
     ...titleSeedJob(w),
     ...termsWatchJob(w),
+    ...savedSearchJob(w),
     ...(w.cardStats === true
       ? {
           'visibility.card_stats': {

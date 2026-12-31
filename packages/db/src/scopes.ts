@@ -219,6 +219,16 @@ export const SYSTEM_SCOPES = {
     description: 'Refresh the counts of shared candidate cards',
   },
   /**
+   * Saved-search matching (T-963 part 2): reads every live saved search, records the alerts found
+   * and moves each search's `seen_seq`, in one transaction with one audit row. Scope policies on
+   * saved_searches (select, update of seen_seq only) and saved_search_alerts (select, insert); the
+   * names and the text of a search are never read.
+   */
+  saved_search_match: {
+    subject: 'none',
+    description: 'Match new jobs to saved searches and record the alerts',
+  },
+  /**
    * The weekly terms watcher (T-953 part 2b): calls only terms_watch_last, terms_watch_record and
    * terms_watch_open_task (SECURITY DEFINER). It reads no row of its own and can reach no register
    * entry, confirmation or grant.
