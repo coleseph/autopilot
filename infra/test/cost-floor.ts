@@ -8,7 +8,7 @@ import type { Stack } from 'aws-cdk-lib';
 import { allResources, type CfnResource } from './helpers.js';
 
 const H = 730; // hours in a month, as AWS prices it
-export const PRICE = {
+const PRICE = {
   natGatewayHour: 0.045,
   interfaceEndpointHourPerZone: 0.01,
   loadBalancerHour: 0.0225,
@@ -34,7 +34,7 @@ const EC2_HOUR: Record<string, number> = {
 };
 const RDS_GP3_GIB_MONTH = 0.115;
 
-export interface Line {
+interface Line {
   readonly what: string;
   readonly usd: number;
 }
