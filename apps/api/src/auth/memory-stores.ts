@@ -1,4 +1,5 @@
 /** In-memory IdentityStore and PairingStore for tests and local development. Semantics match packages/db auth-repo. */
+import { InviteRequired } from './services.js';
 import { randomUUID } from 'node:crypto';
 import type { DeviceSummary, MobilePlatform } from '@autopilot/contracts';
 import type { AccountStatus } from '@autopilot/db';
@@ -27,7 +28,18 @@ export class MemoryIdentities implements IdentityStore {
     return Promise.resolve(this.byProvider.get(providerUserId) ?? null);
   }
 
-  createUser(input: { providerUserId: string }): Promise<string> {
+  /** T-991: false makes this store need an invitation, as the database store does. */
+  publicSignup = true;
+  /** Live invitation hashes, as hex. */
+  readonly invites = new Set<string>();
+
+  createUser(input: {
+    providerUserId: string;
+    inviteHash?: Uint8Array | undefined;
+  }): Promise<string> {
+    const hex = input.inviteHash && Buffer.from(input.inviteHash).toString('hex');
+    if (!this.publicSignup && !(hex !== undefined && this.invites.delete(hex)))
+      return Promise.reject(new InviteRequired());
     const id = uuidv7();
     this.byProvider.set(input.providerUserId, id);
     return Promise.resolve(id);

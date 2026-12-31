@@ -110,6 +110,7 @@ function apiSpec(common: Record<string, string>, secrets: Secrets): ProcessSpec 
       PORT: String(PORTS.api),
       API_ORIGIN: API,
       AUTH_PROVIDER: 'fake',
+      PUBLIC_SIGNUP: 'true',
       AUTH_DEV_EMAIL: DEV_EMAIL,
       AUTH_GRANT_KEY: secrets.AUTH_GRANT_KEY,
       AUTH_CSRF_KEY: secrets.AUTH_CSRF_KEY,

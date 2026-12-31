@@ -32,6 +32,16 @@ export type { OrgRole, RouteContract };
 /** What a contract's response parses to. */
 export type ResponseOf<C extends RouteContract> = z.infer<C['response']>;
 
+/**
+ * A path whose route publishes or reopens a job, receives an application, searches or invites
+ * candidates, or joins a fair (T-966 D6). It is the second check: the router already refuses an
+ * `org_member` route that does not state `requiresVerifiedOrg`, and refuses `false` on these paths.
+ * Team invitations (`/invitations`) are not here: an unverified organisation may invite its own
+ * members (D6), and T-977's candidate invitations state `true` on their own contract.
+ */
+export const REACHES_CANDIDATES_PATH =
+  /\/(publish|reopen|applications|candidates|candidate-invites|search|fairs|booths)(\/|$)/u;
+
 /** Paths of the employer process reachable without a session (sign-in and its callback). */
 export const EMPLOYER_PUBLIC_PATHS = ['/v1/employer/auth/*', '/healthz', '/readyz'] as const;
 
@@ -123,6 +133,7 @@ export const employerMembersList = defineContract({
   params: OrgParams,
   response: z.object({ items: z.array(EmployerMember) }),
   auth: ANY_MEMBER,
+  requiresVerifiedOrg: false, // team management stays open to an unverified organisation (T-966 D6)
 });
 
 export const employerMembersUpdate = defineContract({
@@ -133,6 +144,7 @@ export const employerMembersUpdate = defineContract({
   body: strict({ role: OrgRoleSchema }),
   response: Ok,
   auth: OWNER,
+  requiresVerifiedOrg: false, // team management stays open to an unverified organisation (T-966 D6)
 });
 
 export const employerMembersRemove = defineContract({
@@ -142,6 +154,7 @@ export const employerMembersRemove = defineContract({
   params: MemberParams,
   response: Ok,
   auth: OWNER,
+  requiresVerifiedOrg: false, // team management stays open to an unverified organisation (T-966 D6)
 });
 
 export const employerInvitationsList = defineContract({
@@ -151,6 +164,7 @@ export const employerInvitationsList = defineContract({
   params: OrgParams,
   response: z.object({ items: z.array(EmployerInvitation) }),
   auth: OWNER,
+  requiresVerifiedOrg: false, // team management stays open to an unverified organisation (T-966 D6)
 });
 
 export const employerInvitationsCreate = defineContract({
@@ -163,6 +177,7 @@ export const employerInvitationsCreate = defineContract({
   response: z.object({ id: Id, token: InvitationToken, expiresAt: z.iso.datetime() }),
   auth: OWNER,
   rateLimit: 'employer_invite',
+  requiresVerifiedOrg: false, // team management stays open to an unverified organisation (T-966 D6)
 });
 
 export const employerInvitationsRevoke = defineContract({
@@ -172,6 +187,7 @@ export const employerInvitationsRevoke = defineContract({
   params: InvitationParams,
   response: Ok,
   auth: OWNER,
+  requiresVerifiedOrg: false, // team management stays open to an unverified organisation (T-966 D6)
 });
 
 export const employerInvitationsAccept = defineContract({

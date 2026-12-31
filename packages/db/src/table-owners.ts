@@ -131,6 +131,10 @@ export const TABLE_OWNERS: Readonly<
     why: 'Answers: reference data the candidate product reads (T-205)',
   },
   interview_items: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-506)' },
+  invites: {
+    side: 'candidate',
+    why: 'Identity: sign-up invitations, the inviter’s own rows (T-991)',
+  },
   job_embeddings: {
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-308)',
