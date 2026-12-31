@@ -21,6 +21,7 @@
       "intents",
       "kv",
       "observability",
+      "sending",
       "sources"
     ]
   },
@@ -64,6 +65,7 @@
       "kv",
       "llm-gateway",
       "observability",
+      "sending",
       "sources",
       "speech"
     ]
@@ -139,6 +141,19 @@
   "packages/observability": {
     "purpose": "OpenTelemetry setup, the redacting logger and the audit writer",
     "mayImport": ["contracts", "core", "db"]
+  },
+  "packages/sending": {
+    "purpose": "What every send of an application shares: the last check, the plan of answers, the record of what went out; and the send to an employer inside the app",
+    "mayImport": [
+      "ats-core",
+      "contracts",
+      "core",
+      "crypto",
+      "db",
+      "documents",
+      "intents",
+      "observability"
+    ]
   },
   "packages/sources": {
     "purpose": "Discovery connectors, the crawler policy and the job resolver",

@@ -1,0 +1,23 @@
+{
+  "name": "@autopilot/sending",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@autopilot/ats-core": "workspace:*",
+    "@autopilot/contracts": "workspace:*",
+    "@autopilot/core": "workspace:*",
+    "@autopilot/crypto": "workspace:*",
+    "@autopilot/db": "workspace:*",
+    "@autopilot/documents": "workspace:*",
+    "@autopilot/intents": "workspace:*",
+    "@autopilot/observability": "workspace:*"
+  }
+}

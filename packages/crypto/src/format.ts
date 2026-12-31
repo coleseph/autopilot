@@ -9,8 +9,10 @@
  *                                   wrapped by the import CMK; ADR-0026 amendment)
  *                              0x04 AES-256-GCM with a visitor's key, which exists only in the
  *                                   shared key store (T-863)
+ *                              0x05 AES-256-GCM with the key of one copy an employer holds, wrapped by
+ *                                   the shared-copies CMK (T-969)
  *          4  key version      uint16 big-endian (users.dek_version for alg 0x01)
- *          6  body             alg 0x01, 0x03, 0x04: 12-byte IV || ciphertext || 16-byte tag
+ *          6  body             alg 0x01, 0x03 to 0x05: 12-byte IV || ciphertext || 16-byte tag
  *                              alg 0x02: KMS ciphertext blob
  *
  * The 6-byte header is part of the associated data, so the algorithm and key
@@ -28,6 +30,7 @@ export const Alg = {
   KMS_DIRECT: 0x02,
   AES_256_GCM_STAGING: 0x03,
   AES_256_GCM_GUEST: 0x04,
+  AES_256_GCM_SHARED: 0x05,
 } as const;
 export type AlgId = (typeof Alg)[keyof typeof Alg];
 
@@ -73,7 +76,8 @@ export function decodeHeader(bytes: Uint8Array): Header {
     alg !== Alg.AES_256_GCM_DEK &&
     alg !== Alg.KMS_DIRECT &&
     alg !== Alg.AES_256_GCM_STAGING &&
-    alg !== Alg.AES_256_GCM_GUEST
+    alg !== Alg.AES_256_GCM_GUEST &&
+    alg !== Alg.AES_256_GCM_SHARED
   ) {
     throw new CiphertextFormatError(`unsupported algorithm ${String(alg)}`);
   }

@@ -6,5 +6,6 @@ export * from './import-key.js';
 export * from './keyring.js';
 export * from './kms.js';
 export * from './objects.js';
+export * from './shared-copy-key.js';
 export * from './user-key.js';
 export { LocalKms } from './local-kms.js';

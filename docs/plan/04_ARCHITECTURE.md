@@ -34,13 +34,13 @@ Every app and package, with what it may import. The table is generated from `too
 | Unit | Purpose | May import (workspace packages) |
 |---|---|---|
 | `apps/admin` | Support console: audited, ticketed staff actions with no standing data access (T-512) | `ats-core`, `config`, `contracts`, `core`, `db`, `intents`, `observability` |
-| `apps/api` | Fastify API: routes, services, repositories; the only writer of user data | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `files`, `inbox`, `intents`, `kv`, `observability`, `sources` |
+| `apps/api` | Fastify API: routes, services, repositories; the only writer of user data | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `files`, `inbox`, `intents`, `kv`, `observability`, `sending`, `sources` |
 | `apps/employer` | Next.js employer app on its own origin: renders and forwards to the employer API; no candidate code (T-965 D1, D11) | `contracts`, `core`, `ui` |
 | `apps/extension` | MV3 browser extension: content scripts per ATS and the review panel; never submits | `ats-adapters`, `ats-core`, `contracts` |
 | `apps/mobile` | Expo (React Native) phone app: a viewing and approving companion, never submits an application (T-903) | `app-client`, `contracts`, `core` |
 | `apps/runner` | Headless-browser runner for the Auto lane (off by default) and the soak harness | `ats-adapters`, `ats-core`, `contracts` |
 | `apps/web` | Next.js UI: renders and forwards to the API; no business logic (ADR-0029) | `app-client`, `contracts`, `core`, `db`, `llm-gateway`, `observability`, `ui` |
-| `apps/workers` | Worker processes per role: discovery, enrichment, matching, drafting, inbox, privacy, billing | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `evals`, `files`, `inbox`, `intents`, `kv`, `llm-gateway`, `observability`, `sources`, `speech` |
+| `apps/workers` | Worker processes per role: discovery, enrichment, matching, drafting, inbox, privacy, billing | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `evals`, `files`, `inbox`, `intents`, `kv`, `llm-gateway`, `observability`, `sending`, `sources`, `speech` |
 | `packages/agents` | Draft-only agents (outreach and others) with kill switches and per-run budgets | `config`, `contracts`, `core`, `db`, `llm-gateway`, `observability`, `sources` |
 | `packages/app-client` | Platform-neutral client shared by web and mobile: transport port, outcomes, view models | `contracts`, `core` |
 | `packages/ats-adapters` | Per-ATS adapters (Greenhouse, Lever, Ashby): form parsing and field mapping | `ats-core`, `core` |
@@ -59,6 +59,7 @@ Every app and package, with what it may import. The table is generated from `too
 | `packages/kv` | Shared key-value store (Valkey) for auth state and rate limits, fail-closed | `contracts` |
 | `packages/llm-gateway` | The only path to any model: routing, prompts, caching, budgets, ledger, replay | `db`, `observability` |
 | `packages/observability` | OpenTelemetry setup, the redacting logger and the audit writer | `contracts`, `core`, `db` |
+| `packages/sending` | What every send of an application shares: the last check, the plan of answers, the record of what went out; and the send to an employer inside the app | `ats-core`, `contracts`, `core`, `crypto`, `db`, `documents`, `intents`, `observability` |
 | `packages/sources` | Discovery connectors, the crawler policy and the job resolver | `contracts`, `kv` |
 | `packages/speech` | Speech-to-text and text-to-speech ports for interview practice | nothing in the workspace |
 | `packages/ui` | Design-system components | nothing in the workspace |

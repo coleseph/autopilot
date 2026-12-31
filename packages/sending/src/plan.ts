@@ -115,6 +115,11 @@ export interface PlanOptions {
    * old upload, so a required resume field becomes needs-you.
    */
   readonly resume?: FileHandle | null;
+  /**
+   * True for the in-app send (T-969 D12): no S3 answer is opened at all, so none can reach the copy.
+   * An optional field with such an answer stays empty, a required one becomes needs-you.
+   */
+  readonly withoutS3?: boolean;
 }
 
 /** Everything the plan reads, in one RLS transaction, returning the context too (the Auto preflight reads its trust levels). */
@@ -136,7 +141,8 @@ export async function planWithContext(
   const refList = answers.flatMap((a) => (a.answerRef === null ? [] : [a.answerRef]));
   const rows = await loadRefRows(tx, userId, refList);
   const fileRows = await loadFileRows(tx, userId, refList);
-  const refs = await decryptRefs(tx, userId, key, rows, exactRefs(formSchema, answers, mappings));
+  const s3 = opts.withoutS3 === true ? new Set<string>() : exactRefs(formSchema, answers, mappings);
+  const refs = await decryptRefs(tx, userId, key, rows, s3);
   const override = opts.resume;
   const files = new Map<string, FileHandle>(
     fileRows.flatMap((f): [string, FileHandle][] =>

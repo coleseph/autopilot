@@ -1,6 +1,6 @@
 /**
  * The lane policy v2 at the click (T-956 part 4, docs/design/T-956.md section 6, "Submit stage").
- * The Auto runner's `submit-intent` step calls this inside its transaction, after it has taken the
+ * The Auto runner's `submit-intent` step and the in-app send (T-969) call this inside their transaction, after it has taken the
  * person's approval row lock and then the application row (D10 order), so everything read here is
  * what the `start_submit` write is decided on:
  *
@@ -82,6 +82,7 @@ export async function placeSend(tx: Tx, input: SendCheckInput): Promise<Placemen
           system: input.target.ats,
           applyUrl: input.target.applyUrl,
           boardSlug: more.boardSlug,
+          applicationId,
         },
         at,
         { allowFixtureHosts: input.allowFixtureHosts },
@@ -108,6 +109,7 @@ export async function placeSend(tx: Tx, input: SendCheckInput): Promise<Placemen
 export async function applySendMove(
   tx: Tx,
   applicationId: string,
+  actor: `worker:${string}`,
   move: Exclude<SendStageMove, { kind: 'send' }>,
   /** The placement's reason codes (D1), stored with the move; absent when nothing was placed. */
   reasons?: readonly string[],
@@ -116,7 +118,7 @@ export async function applySendMove(
     await applyTransition(tx, {
       applicationId,
       event: move.event,
-      actor: 'worker:auto_runner',
+      actor,
       reason: move.reason,
       trace: currentOrigin(),
     });

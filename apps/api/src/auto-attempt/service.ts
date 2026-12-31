@@ -43,10 +43,13 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
-import { planWithContext } from '../fill/plan';
-import { snapshotSubmittedApplication } from '../fill/snapshot';
+import {
+  applySendMove,
+  placeSend,
+  planWithContext,
+  snapshotSubmittedApplication,
+} from '@autopilot/sending';
 import { checkSendCover } from '../send-approval/cover';
-import { applySendMove, placeSend } from './send-check';
 import type { AutoAttemptOptions, AutoAttemptService, IntentDecision } from './types';
 
 const db = (tx: object): Tx => tx as Tx;
@@ -54,6 +57,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const SCHEME = 'Attempt ';
 /** The settings the Auto preflight reads. Both default off and nothing here turns them on yet. */
 const AUTO_SETTINGS = { useDraftedAnswers: false, schemaConfirmed: false } as const;
+const RUNNER = 'worker:auto_runner';
 const TO_REVIEW = { kind: 'move', event: 'demote_lane', reason: 'lane_policy' } as const;
 
 function unauthorized(): AppError {
@@ -334,7 +338,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       if (facts === null || facts.state !== 'auto_ready') return refusal('not_ready');
       if (await killed(opts, tx)) return refusal('kill_switch');
       const review = async (): Promise<IntentDecision> => {
-        await applySendMove(tx, applicationId, TO_REVIEW);
+        await applySendMove(tx, applicationId, RUNNER, TO_REVIEW);
         return refusal(cover.covered ? 'lane_not_auto' : 'approval_not_covered');
       };
       const app = await loadApplication(tx, userId, applicationId, opts, true).catch(
@@ -368,6 +372,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         await applySendMove(
           tx,
           applicationId,
+          RUNNER,
           move,
           placement.reasons.map((r) => r.code),
         );

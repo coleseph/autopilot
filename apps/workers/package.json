@@ -26,6 +26,7 @@
     "@autopilot/kv": "workspace:*",
     "@autopilot/llm-gateway": "workspace:*",
     "@autopilot/observability": "workspace:*",
+    "@autopilot/sending": "workspace:*",
     "@autopilot/sources": "workspace:*",
     "@autopilot/speech": "workspace:*",
     "@aws-sdk/client-cloudwatch-logs": "^3.1194.0",

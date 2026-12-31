@@ -24,6 +24,9 @@ export interface ResumeRenderInputs {
   readonly name: string | null;
   /** Answer-bank values for HEADER_INTENTS that are set, in that order. */
   readonly contact: readonly string[];
+  /** The same bank values by name, for the copy an employer receives (T-969). */
+  readonly email: string | null;
+  readonly phone: string | null;
 }
 
 /** Null when the application is not the caller's (RLS) or has no draft yet. */
@@ -62,6 +65,8 @@ export async function loadResumeRenderInputs(
     promptVersion: row.prompt_version,
     name,
     contact: HEADER_INTENTS.map((k) => byKey.get(k) ?? '').filter((v) => v !== ''),
+    email: byKey.get('email') || null,
+    phone: byKey.get('phone') || null,
   };
 }
 

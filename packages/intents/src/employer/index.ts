@@ -6,6 +6,7 @@ export {
   compileNativeForm,
   CUSTOM_TYPES,
   NATIVE_FORM_CAPS,
+  nativeFormHash,
   NativeFormDraftSchema,
   type CompiledNativeForm,
   type CustomType,

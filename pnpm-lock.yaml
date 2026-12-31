@@ -169,6 +169,9 @@ importers:
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@autopilot/sending':
+        specifier: workspace:*
+        version: link:../../packages/sending
       '@autopilot/sources':
         specifier: workspace:*
         version: link:../../packages/sources
@@ -487,6 +490,9 @@ importers:
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@autopilot/sending':
+        specifier: workspace:*
+        version: link:../../packages/sending
       '@autopilot/sources':
         specifier: workspace:*
         version: link:../../packages/sources
@@ -954,6 +960,33 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+
+  packages/sending:
+    dependencies:
+      '@autopilot/ats-core':
+        specifier: workspace:*
+        version: link:../ats-core
+      '@autopilot/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../core
+      '@autopilot/crypto':
+        specifier: workspace:*
+        version: link:../crypto
+      '@autopilot/db':
+        specifier: workspace:*
+        version: link:../db
+      '@autopilot/documents':
+        specifier: workspace:*
+        version: link:../documents
+      '@autopilot/intents':
+        specifier: workspace:*
+        version: link:../intents
+      '@autopilot/observability':
+        specifier: workspace:*
+        version: link:../observability
 
   packages/sources:
     dependencies:
