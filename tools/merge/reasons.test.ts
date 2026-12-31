@@ -14,6 +14,13 @@ describe('mergeReasons', () => {
       file({ 'T-1 AC 1': 'a', 'T-4 AC 1': 'main', 'T-5 AC 1': 'mine' }),
     );
   });
+  it('leaves a new entry below the one it was put under', () => {
+    const mine = file({ 'T-1 AC 1': 'a', 'T-5 AC 1': 'mine', 'T-2 AC 1': 'b', 'T-3 AC 1': 'c' });
+    const main = file({ 'T-0 AC 1': 'main', 'T-1 AC 1': 'a', 'T-3 AC 1': 'c' });
+    expect(mergeReasons(base, main, mine)).toBe(
+      file({ 'T-0 AC 1': 'main', 'T-1 AC 1': 'a', 'T-5 AC 1': 'mine', 'T-3 AC 1': 'c' }),
+    );
+  });
   it('takes a change that only one side made, or both made alike', () => {
     const one = file({ 'T-1 AC 1': 'new', 'T-2 AC 1': 'b', 'T-3 AC 1': 'c' });
     expect(mergeReasons(base, one, base)).toBe(one);
@@ -29,8 +36,19 @@ describe('mergeReasons', () => {
     const same = file({ 'T-1 AC 1': 'a', 'T-9 AC 1': 'x' });
     expect(mergeReasons(base, same, same.replace('"x"', '"y"'))).toBeUndefined();
   });
+  it('keeps the spaces of an entry that neither side is about', () => {
+    const odd = base.replace('    "reason": "b"', '      "reason": "b"');
+    const mine = file({ 'T-1 AC 1': 'a', 'T-2 AC 1': 'b', 'T-3 AC 1': 'c', 'T-5 AC 1': 'mine' });
+    expect(mergeReasons(base, odd, mine)).toBe(
+      mine.replace('    "reason": "b"', '      "reason": "b"'),
+    );
+  });
+  it('reads a file without its last line break, and ends it as main does', () => {
+    expect(mergeReasons(base, base, base.trimEnd())).toBe(base);
+    expect(mergeReasons(base, base.trimEnd(), base)).toBe(base.trimEnd());
+  });
   it('leaves a file alone that is not plain entries', () => {
-    expect(mergeReasons(base, base, `${base}\n`)).toBeUndefined();
+    expect(mergeReasons(base, base, `${base}x\n`)).toBeUndefined();
     expect(mergeReasons(base, '[]\n', base)).toBeUndefined();
     expect(mergeReasons(base, base, '{')).toBeUndefined();
   });

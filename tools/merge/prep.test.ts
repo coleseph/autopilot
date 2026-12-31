@@ -189,7 +189,12 @@ describe('merge:prep', { timeout: 60_000 }, () => {
 
   it('merges trace reasons by criterion, and stops on two reasons for one (T-887)', () => {
     const reasons = 'docs/plan/trace-reasons.json';
-    const file = (e: Record<string, string>): string => `${JSON.stringify(e, null, 2)}\n`;
+    const file = (e: Record<string, string>): string =>
+      `${JSON.stringify(
+        Object.fromEntries(Object.entries(e).map(([k, reason]) => [k, { reason }])),
+        null,
+        2,
+      )}\n`;
     put(reasons, file({ 'T-1 AC 1': 'a', 'T-2 AC 1': 'b' }));
     save();
     sh('checkout', '-q', 'main');
