@@ -84,8 +84,13 @@ export async function loadLaneContext(
       jobIds.map((id) => sql`${id}::uuid`),
       sql`, `,
     );
-    const rows = await tx.execute<{ id: string; ats: string | null; last: string | null }>(sql`
-      SELECT j.id, cb.ats,
+    const rows = await tx.execute<{
+      id: string;
+      ats: string | null;
+      confirmed: boolean;
+      last: string | null;
+    }>(sql`
+      SELECT j.id, cb.ats, (j.board_id IS NULL OR cb.confirmed_via IS NOT NULL) AS confirmed,
              (SELECT max(t.started_at)::text
                 FROM attempt_traces t
                 JOIN applications a ON a.id = t.application_id
@@ -105,6 +110,7 @@ export async function loadLaneContext(
         ats: kind,
         adapterReady: kind !== null && opts.readyAdapters.has(kind),
         daysSinceChallenge: days,
+        companyConfirmed: r.confirmed,
       });
     }
   }

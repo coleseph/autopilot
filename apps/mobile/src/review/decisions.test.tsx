@@ -1,6 +1,11 @@
 // T-919 decisions: approve names the version on screen, refusals use web's words, writes never retry.
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
-import { HANDOFF_PHONE, REVIEW_DONE_TEXT, refusalText } from '@autopilot/app-client/review';
+import {
+  HANDOFF_PHONE,
+  REVIEW_DONE_TEXT,
+  UNSAVED_EDIT_SHEET_WARNING,
+  refusalText,
+} from '@autopilot/app-client/review';
 import { UNKNOWN_OUTCOME } from '../data';
 import { DRAFT_CHANGED_PHONE } from './copy';
 import { APPROVED, BASE, conflict, ok, review, rig } from './testing/rig';
@@ -175,5 +180,26 @@ describe('edit a line (T-919 AC 2)', () => {
     await waitFor(() => {
       expect(calls.filter((c) => c.key === `GET ${BASE}`)).toHaveLength(2);
     });
+  });
+});
+
+describe('unsaved edit on the phone (T-745 part 2)', () => {
+  it('closing a changed, unsaved line warns once, then drops the change', async () => {
+    await rig({ [`GET ${BASE}`]: ok(review()) });
+    await userEvent.press(await screen.findByRole('button', { name: 'Edit this line' }));
+    await userEvent.type(screen.getByLabelText('Text'), ' and more');
+    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByText(UNSAVED_EDIT_SHEET_WARNING)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Check and save' })).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Check and save' })).toBeNull();
+  });
+
+  it('closing an untouched line asks nothing', async () => {
+    await rig({ [`GET ${BASE}`]: ok(review()) });
+    await userEvent.press(await screen.findByRole('button', { name: 'Edit this line' }));
+    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(UNSAVED_EDIT_SHEET_WARNING)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check and save' })).toBeNull();
   });
 });
