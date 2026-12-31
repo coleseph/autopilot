@@ -6,3 +6,4 @@ export * from './name-check.js';
 export * from './normalize.js';
 export * from './redact.js';
 export * from './validate.js';
+export * from './note.js';

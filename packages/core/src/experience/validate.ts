@@ -92,7 +92,7 @@ export interface ValidatedImport {
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const PRESENT = /\b(?:present|current|currently|now|today|ongoing)\b/iu;
+export const PRESENT = /\b(?:present|current|currently|now|today|ongoing)\b/iu;
 
 interface Ctx {
   red: Redaction;
@@ -138,7 +138,7 @@ function locateRed(quote: string, from: number, ctx: Ctx): Span | null {
   return locateQuote(ctx.red.text, quote, from, ctx.view);
 }
 
-function looselyIn(value: string, quote: string): boolean {
+export function looselyIn(value: string, quote: string): boolean {
   const v = normalizeLoose(value);
   return v.length > 0 && normalizeLoose(quote).includes(v);
 }
@@ -191,7 +191,7 @@ function dateWindow(text: string, header: Span): string {
 }
 
 /** A date is kept only if its year (and month, when given) is written near the header. */
-function checkedDate(d: ProposedYearMonth, window: string): ValidDate | null {
+export function checkedDate(d: ProposedYearMonth, window: string): ValidDate | null {
   const year = String(d.year);
   if (!new RegExp(`(?<!\\d)(?:${year}|'${year.slice(2)})(?!\\d)`, 'u').test(window)) return null;
   const month = d.month === null ? null : monthWritten(d.month, d.year, window) ? d.month : null;
