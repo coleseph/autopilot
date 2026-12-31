@@ -118,11 +118,12 @@ describe('buildReviewView (T-905 AC 3)', () => {
     expect(view.sections[0]?.bullets[0]?.issues.length).toBeGreaterThan(0);
   });
 
-  it('blocks approval until the first cover letter is approved, and shows its known sources', async () => {
+  it('T-745: the first cover letter does not block approval (one press), and shows its known sources', async () => {
     const data = await load();
     const pending = buildReviewView(withCover(data, true));
-    expect(pending.canApprove).toBe(false);
-    expect(pending.approveBlocker).toContain('cover letter');
+    expect(pending.canApprove).toBe(true);
+    expect(pending.approveBlocker).toBeNull();
+    expect(pending.coverLetter?.firstApprovalPending).toBe(true);
     expect(pending.coverLetter?.sources.map((s) => s.id)).toEqual(['fact-1']);
     expect(buildReviewView(withCover(data, false)).canApprove).toBe(true);
   });

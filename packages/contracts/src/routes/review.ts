@@ -171,7 +171,15 @@ export const applicationsReviewApprove = defineContract({
   method: 'POST',
   path: '/v1/applications/:applicationId/review/approve',
   params: strict({ applicationId: Id }),
-  body: strict({ clientKey: ClientKey, draftVersion: z.number().int().positive() }),
+  body: strict({
+    clientKey: ClientKey,
+    draftVersion: z.number().int().positive(),
+    /**
+     * T-745: the one press. True also approves the letter as this profile's template, in the same
+     * transaction, when that approval is still open. It never touches automatic sending (T-955).
+     */
+    approveCoverTemplate: z.boolean().optional(),
+  }),
   response: z.object({ state: z.literal('approved'), approvedAt: z.iso.datetime() }),
   auth: withMobile(applicationOwner),
 });

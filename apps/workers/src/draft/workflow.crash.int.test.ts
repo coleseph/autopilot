@@ -72,7 +72,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-704 draft workflow crash resume',
     await tdb.drop();
   });
 
-  it.each(['draft', 'draft_ready'])(
+  it.each(['draft', 'draft_ready', 'prepare'])(
     'killed after %s committed, recovery ends placed with one event per edge and one draft',
     async (crashAt) => {
       const app = (
