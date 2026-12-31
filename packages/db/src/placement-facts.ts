@@ -117,3 +117,26 @@ export async function loadMatchJobFacts(
     out.set(r.id, { boardSlug: r.slug, companyId: r.company_id, companyExcluded: r.excluded });
   return out;
 }
+
+/**
+ * Open matches of a profile whose stored placement is not from the current lane policy (T-956
+ * part 5): scored, on an open job. The match run adds them to its candidates, so a match that fell
+ * out of recall is still placed again and no row keeps an old policy's lane for ever.
+ */
+export async function staleLaneMatchJobs(
+  tx: Tx,
+  userId: string,
+  profileId: string,
+  opts: { readonly currentVersion: string; readonly limit: number },
+): Promise<string[]> {
+  const res = await tx.execute<{ job_id: string }>(sql`
+    SELECT m.job_id
+      FROM matches m
+      JOIN jobs j ON j.id = m.job_id
+     WHERE m.user_id = ${userId} AND m.profile_id = ${profileId}
+       AND m.status = 'scored' AND m.policy_version <> ${opts.currentVersion}
+       AND j.closed_at IS NULL
+     ORDER BY m.id
+     LIMIT ${opts.limit}`);
+  return res.rows.map((r) => r.job_id);
+}

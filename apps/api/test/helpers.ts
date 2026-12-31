@@ -477,6 +477,15 @@ export const fakeDocuments: DocumentsService = {
       contentBase64: 'JVBERg==',
     }),
   ensureResume: () => Promise.resolve(null),
+  firstResume: () => Promise.resolve({ sections: [], skills: [], leftOut: [] }),
+  firstResumeFile: (_u, format) =>
+    Promise.resolve({
+      filename: `resume.${format}`,
+      mimeType: 'application/pdf',
+      sha256: 'a'.repeat(64),
+      size: 4,
+      contentBase64: 'JVBERg==',
+    }),
 };
 
 export const fakeInsights: InsightsService = {

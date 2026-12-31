@@ -17,6 +17,7 @@
  */
 import {
   applyRerank,
+  LANE_POLICY_V2_VERSION,
   recallFilterFor,
   rerankRef,
   scoreFit,
@@ -33,6 +34,7 @@ import {
   onePerRole,
   recallJobs,
   saveMatches,
+  staleLaneMatchJobs,
   titleCandidates,
   type DataAccess,
   type ScoredResult,
@@ -59,6 +61,8 @@ import { currentOrigin } from '@autopilot/observability';
 /** Recall sizes (design section 1): title hits plus the nearest vectors. */
 export const TITLE_RECALL = 300;
 export const VECTOR_RECALL = 200;
+/** Most matches placed by an older lane policy that one run places again (T-956 part 5). */
+const STALE_LANE_RECALL = 500;
 
 /**
  * The run goes on without the model: the budget is used up, or the person has not allowed AI use
@@ -190,8 +194,15 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
                   filter,
                 })
               ).map((h) => h.jobId);
-        const ids = await onePerRole(tx, [...new Set([...byTitle, ...byVector])]);
-        return { ids, byVector };
+        // T-956 part 5: open matches placed by an older lane policy are scored and placed again,
+        // also when they fell out of both recall sets. They are added after the one-per-role
+        // choice, so a stored match is never left on the old policy because a copy was chosen.
+        const stale = await staleLaneMatchJobs(tx, input.userId, input.profileId, {
+          currentVersion: LANE_POLICY_V2_VERSION,
+          limit: STALE_LANE_RECALL,
+        });
+        const chosen = await onePerRole(tx, [...new Set([...byTitle, ...byVector])]);
+        return { ids: [...new Set([...chosen, ...stale])], byVector };
       });
       const ids = found.ids;
       return { jobIds: ids, byVector: found.byVector, vectorRecall: vector !== null, startedAtMs };
