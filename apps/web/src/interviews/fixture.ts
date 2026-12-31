@@ -23,6 +23,8 @@ export const FIXTURE_INTERVIEWS: readonly InterviewItem[] = [
   item(3, { senderVerified: false, schedulingUrl: null, provider: null }),
   item(4, { status: 'scheduled', scheduledAt: '2099-12-30T15:00:00.000Z' }),
   item(5, { status: 'scheduled', scheduledAt: '2026-12-10T15:00:00.000Z' }),
+  // The matcher was not sure which application this is (T-847 AC 1).
+  item(6, { applicationId: null, schedulingUrl: null, provider: null }),
 ];
 
 export function createFixtureInterviewSource(): InterviewSource {

@@ -58,6 +58,10 @@ export const ALLOWED_CORE_NAMES: Readonly<Record<string, string>> = {
   compareScope:
     'picks grant or narrow for a send approval edit; the API repeats the comparison and refuses a mismatch (T-955)',
   reminderFor: 'display text for an interview reminder',
+  stageOf: 'names the stage of an interview for its next-step line (T-847)',
+  nextStepOf: 'the one next step shown for an interview stage (T-847)',
+  InterviewStage: 'type',
+  StageFacts: 'type',
   validateTailoredResume:
     'form pre-check in the review edit view; the API re-runs provenance validation (ADR-0029, T-708)',
   QueueItemFacts: 'type',
