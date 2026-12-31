@@ -284,6 +284,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
     expect(await place(who)).toEqual({ status: 'placed', reserved: 0, refused: 0 });
   });
 
+  it('T-894 D4: a same-named company of an excluded one is not reserved either', async () => {
+    const who = await person();
+    const excluded = await match(who, { score: 97 });
+    const name = await one('SELECT normalized_name AS id FROM companies WHERE id = $1', [
+      excluded.company,
+    ]);
+    const twin = await one(
+      'INSERT INTO companies (name, normalized_name) VALUES ($1, $1) RETURNING id',
+      [name],
+    );
+    await match(who, { score: 96, company: twin });
+    const other = await match(who, { score: 95 });
+    await approve(who, { excludedCompanyIds: [excluded.company] });
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 1, refused: 0 });
+    expect((await reserved(who.user)).map((r) => r.match_id)).toEqual([other.id]);
+  });
+
   it('two runs at once reserve a role once', async () => {
     const who = await person();
     await match(who);
