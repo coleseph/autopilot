@@ -104,7 +104,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filter
     data.withSystemTx(
       { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
       async (tx) =>
-        (await recallJobs(tx, QUERY, { model: 'm', limit, filter, userId: USER })).map((h) => keyOf(h.jobId)),
+        (await recallJobs(tx, QUERY, { model: 'm', limit, filter, userId: USER })).map((h) =>
+          keyOf(h.jobId),
+        ),
     );
 
   beforeAll(async () => {

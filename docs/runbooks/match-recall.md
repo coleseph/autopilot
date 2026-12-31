@@ -12,7 +12,7 @@ Matching finds a person's jobs two ways: by the titles they target, and by the j
 
 ## Needs
 
-- pgvector 0.8.0 or later (`hnsw.iterative_scan`). Migration 0136 updates the extension and stops if it is older.
+- pgvector 0.8.0 or later (`hnsw.iterative_scan`). Migration 0137 updates the extension and stops if it is older.
 - The index `job_embeddings_vector_ef200_idx` (`m = 16`, `ef_construction = 200`). With the default `ef_construction` of 64 the same search stays at 0.945 recall however wide it looks.
 
 ## Recorded run, 500,000 jobs

@@ -165,7 +165,7 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
           );
         }
         for (const statement of ATTRIBUTES) await db.query(statement);
-        // The index as migration 0136 defines it. A build that fits in memory is many times faster.
+        // The index as migration 0137 defines it. A build that fits in memory is many times faster.
         await db.query(`SET maintenance_work_mem = '2GB'`);
         await db.query('SET max_parallel_maintenance_workers = 3');
         await db.query(
@@ -193,7 +193,9 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
       });
     const search = (q: readonly number[], filter: RecallFilterSpec): Promise<string[]> =>
       data.withSystemTx(sys, async (tx) =>
-        (await recallJobs(tx, q, { model: 'bench', limit: LIMIT, filter, userId: USER })).map((h) => h.jobId),
+        (await recallJobs(tx, q, { model: 'bench', limit: LIMIT, filter, userId: USER })).map(
+          (h) => h.jobId,
+        ),
       );
 
     it(`T-831 AC 1: with 15% enriched, recall at 200 against the exact search with the same filters is 0.95 or more for 20 profiles, inside ${String(BUDGET_MS)} ms`, async () => {
