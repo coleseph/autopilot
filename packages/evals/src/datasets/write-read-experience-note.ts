@@ -56,7 +56,7 @@ function fixtureFor(input: { words: string }, output: unknown): Fixture {
 }
 
 /** Every output file, keyed by absolute path. */
-export function readExperienceNoteFiles(): Map<string, string> {
+function readExperienceNoteFiles(): Map<string, string> {
   const files = new Map<string, string>();
   const jsonl = (rows: string[]) => `${rows.join('\n')}\n`;
   files.set(

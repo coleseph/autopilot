@@ -8,7 +8,7 @@
 import type { NoteAsk, ProposedNote } from '@autopilot/core';
 
 export type GapKind = 'date' | 'result' | 'number' | 'tool' | 'organisation' | 'name' | 'own_part';
-export type NoteGroup = 'gap' | 'tempting' | 'complete' | 'not_experience' | 'injection';
+type NoteGroup = 'gap' | 'tempting' | 'complete' | 'not_experience' | 'injection';
 
 type Fact = ProposedNote['facts'][number];
 export interface NoteCase {
