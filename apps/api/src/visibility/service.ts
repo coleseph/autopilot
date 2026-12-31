@@ -11,6 +11,7 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { sql } from 'drizzle-orm';
+import { AppError } from '@autopilot/contracts';
 import type { UserTx } from '../deps';
 import type { VisibilityService } from './types';
 
@@ -68,6 +69,15 @@ export function createVisibilityService(): VisibilityService {
     get: (tx, userId) => view(db(tx), userId, null),
     async put(tx, userId, input) {
       const t = db(tx);
+      const ids = [...new Set(input.blocks.map((b) => b.companyId))];
+      if (ids.length > 0) {
+        const known = await t.execute<{ n: number }>(
+          sql`SELECT count(*)::int AS n FROM companies
+              WHERE id = ANY(ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid))`,
+        );
+        if ((known.rows[0]?.n ?? 0) !== ids.length)
+          throw new AppError('invalid_request', 'A company in the block list does not exist');
+      }
       const cur = (await readVisibility(t, userId)).visibility;
       const args = { chosen: input.chosenFacts, blocks: input.blocks };
       const outcome =

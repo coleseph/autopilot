@@ -230,16 +230,18 @@ export async function suggestBlocks(tx: Tx, userId: string): Promise<BlockSugges
   if (wanted.size === 0) return { matches: [], unmatched: [] };
   const keys = [...wanted.keys()];
   const found = await tx.execute<{ id: string; name: string; normalized_name: string }>(sql`
-    SELECT DISTINCT ON (normalized_name) id, name, normalized_name FROM companies
+    SELECT id, name, normalized_name FROM companies
     WHERE normalized_name = ANY(ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb)))
     ORDER BY normalized_name, id`);
-  const byKey = new Map(found.rows.map((r) => [r.normalized_name, r]));
+  // Every company of the name, twins included: a twin without a domain must not hide the real one (D6).
+  const byKey = new Map<string, { id: string; name: string }[]>();
+  for (const r of found.rows) byKey.set(r.normalized_name, [...(byKey.get(r.normalized_name) ?? []), r]);
   const matches: BlockSuggestion[] = [];
   const unmatched: string[] = [];
   for (const [key, w] of wanted) {
-    const c = byKey.get(key);
-    if (c === undefined) unmatched.push(w.text);
-    else
+    const cs = byKey.get(key) ?? [];
+    if (cs.length === 0) unmatched.push(w.text);
+    for (const c of cs)
       matches.push({
         companyId: c.id,
         name: c.name,

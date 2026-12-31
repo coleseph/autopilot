@@ -133,6 +133,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 visibility API (real Postgres
     await tdb.drop();
   });
 
+  it('T-975: a block on a company that does not exist is a 400, not a database error', async () => {
+    const res = await put(A, [
+      { companyId: '00000000-0000-4000-8000-000000000000', source: 'added' },
+    ]);
+    expect(res.statusCode).toBe(400);
+  });
+
   it('T-975 AC 1: a person who has not opted in is off and has no card', async () => {
     const res = await call(A, 'GET', '/v1/visibility');
     expect(res.statusCode).toBe(200);

@@ -283,6 +283,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 part 3: the candidate side', 
     expect(s.unmatched).toEqual(['TinyCo']);
   });
 
+  it('T-975 AC 4: same-name twins are all suggested, so a twin without a domain cannot hide the real one', async () => {
+    const id = await person();
+    const bare = await company('Qux', 'qux');
+    const real = await company('Qux', 'qux');
+    const s = await withUserTx(app, id, (tx) => suggestBlocks(tx, id));
+    expect(s.matches).toEqual([]);
+    await pool.query(
+      `INSERT INTO experience_items (user_id, employer, title, is_current) VALUES ($1, 'Qux', 'Dev', false)`,
+      [id],
+    );
+    const t = await withUserTx(app, id, (tx) => suggestBlocks(tx, id));
+    expect(t.matches.map((m) => m.companyId).sort()).toEqual([bare, real].sort());
+  });
+
   it('T-975: the preview is the caller’s own card only, and carries no id or user', async () => {
     const mine = await person();
     const other = await person();
