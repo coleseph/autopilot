@@ -380,3 +380,4 @@ export * from './email-outcomes.js';
 export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
 export * from './employer-search.js';
+export * from './visibility-settings.js';

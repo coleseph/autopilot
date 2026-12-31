@@ -214,6 +214,16 @@ export const SYSTEM_SCOPES = {
     description: 'Refresh the counts of shared candidate cards',
   },
   /**
+   * The every-minute expiry sweep and the reminder finder (T-975 part 3): calls only
+   * app_visibility_expire and app_visibility_due_reminders (SECURITY DEFINER). They read no fact of a
+   * candidate; the second returns user ids and a step number so the worker can notify each in their
+   * own transaction.
+   */
+  visibility_expire: {
+    subject: 'none',
+    description: 'Remove expired shared candidate cards and find due reminders',
+  },
+  /**
    * The weekly terms watcher (T-953 part 2b): calls only terms_watch_last, terms_watch_record and
    * terms_watch_open_task (SECURITY DEFINER). It reads no row of its own and can reach no register
    * entry, confirmation or grant.
