@@ -46,7 +46,7 @@ export async function withdrawBoardConfirmation(
     RETURNING id`);
   const companyId = own.rows[0]?.id ?? null;
   await tx.execute(sql`
-    UPDATE company_boards SET company_id = ${companyId}, confirmed_via = NULL,
+    UPDATE company_boards SET company_id = ${companyId}, confirmed_via = NULL, confirm_pending_at = NULL,
            confirm_blocked_at = CASE WHEN ${w.blockedByStaff} THEN now() ELSE confirm_blocked_at END
      WHERE id = ${boardId}`);
   await tx.execute(sql`UPDATE jobs SET company_id = ${companyId} WHERE board_id = ${boardId}`);

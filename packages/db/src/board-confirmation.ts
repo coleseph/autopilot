@@ -34,7 +34,8 @@ export async function setBoardConfirmation(
   const company = companyId ?? row.company_id;
   const left = row.company_id;
   await tx.execute(sql`
-    UPDATE company_boards SET company_id = ${company}, confirmed_via = ${via} WHERE id = ${boardId}`);
+    UPDATE company_boards SET company_id = ${company}, confirmed_via = ${via},
+           confirm_pending_at = NULL WHERE id = ${boardId}`);
   // W2 (T-894): somebody may have excluded the company this board left. It takes the real
   // company's normalized name, so the same-name widening of an exclusion still covers the moved
   // jobs. Only when no other board is on it: a company with other boards keeps its own name.
@@ -85,6 +86,10 @@ export async function addUserBoardRow(
       : await boardFor(tx, input.ats, input.slug);
   }
   if (board === undefined) return { created: false, confirmed: false };
+  // D6: a board the weekly check retired because nobody had it comes back when somebody adds it.
+  await tx.execute(sql`
+    UPDATE company_boards SET retired_at = NULL, retired_reason = NULL, confirm_checked_at = NULL
+     WHERE id = ${board.id} AND retired_reason = 'unclaimed'`);
   await tx.execute(sql`
     INSERT INTO user_boards (user_id, board_id) VALUES (${input.userId}, ${board.id})
     ON CONFLICT DO NOTHING`);

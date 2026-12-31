@@ -148,6 +148,10 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
         if (e.failed) ctx.log.warn('company pages check failed');
         else ctx.log.info('company pages checked', { count: e.checked });
         return;
+      case 'board_confirmation':
+        if (e.failed) ctx.log.warn('board confirmation pass failed');
+        else ctx.log.info('board confirmation changed boards', { count: e.changed });
+        return;
       case 'backlog':
         ctx.log.info('crawl lane backlog', {
           event: METRIC_EVENTS.crawlLaneDueBacklog,

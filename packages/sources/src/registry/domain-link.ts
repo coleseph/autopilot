@@ -57,6 +57,9 @@ export interface DomainLinkDeps {
 }
 
 /** Lower case letters and digits only, so punctuation and spaces do not matter. */
+/** One normal form for a board's address: hiring systems treat these slugs without case. */
+const boardKey = (ats: string, slug: string): string => `${ats}/${slug.toLowerCase()}`;
+
 const squashName = (s: string): string =>
   s
     .normalize('NFKC')
@@ -109,7 +112,7 @@ function boardsOn(html: string, pageUrl: string): Set<string> {
       continue;
     }
     const b = boardFromUrl(abs);
-    if (b !== undefined) found.add(`${b.ats}/${b.slug}`);
+    if (b !== undefined) found.add(boardKey(b.ats, b.slug));
   }
   return found;
 }
@@ -168,7 +171,7 @@ export async function checkDomainLink(
     .filter((c) => c.domain !== '' && names.has(squashName(c.normalizedName)))
     .slice(0, DOMAIN_LINK_MAX_COMPANIES);
   if (tried.length === 0) return { kind: 'not_confirmed', reason: 'no_company' };
-  const target = `${input.board.ats}/${input.board.slug}`;
+  const target = boardKey(input.board.ats, input.board.slug);
   const passed: string[] = [];
   let reason: DomainLinkRefusal = 'no_link';
   for (const company of tried) {

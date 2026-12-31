@@ -414,6 +414,7 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     ).toBe(403);
     // T-950: support staff cannot see or lift a crawl pause either.
     expect((await call('GET', '/crawl')).statusCode).toBe(403);
+    expect((await call('GET', '/boards')).statusCode).toBe(403);
     expect(
       (await call('POST', '/crawl/clear', { form: { id: grantId, ticketRef: 'X-1' } })).statusCode,
     ).toBe(403);
@@ -611,6 +612,37 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     ).toBe(404);
     const audited = await ctx.pool.query(
       "SELECT 1 FROM audit_events WHERE user_id IS NULL AND action = 'crawl.pause_cleared' AND target_id = $1 AND actor = $2",
+      [id, `support:${adminId}`],
+    );
+    expect(audited.rowCount).toBe(1);
+  });
+
+  it('T-894 AC 4: an admin lists unconfirmed boards and withdraws one with a ticket; support staff cannot', async () => {
+    const made = await ctx.pool.query<{ id: string }>(
+      `INSERT INTO company_boards (ats, slug, confirmed_via, discovered_via)
+       VALUES ('greenhouse', 'admin-unconfirmed', 'domain_link', 'user') RETURNING id`,
+    );
+    const id = made.rows[0]?.id ?? '';
+    await ctx.pool.query(`UPDATE company_boards SET confirmed_via = NULL WHERE id = $1`, [id]);
+    await signInThroughSso('admin');
+    const csrf0 = await csrfFromMfa();
+    nextCounter = 900;
+    await call('POST', '/mfa/assert/options', { csrf: csrf0 });
+    await call('POST', '/mfa/assert/verify', {
+      body: { response: { id: await keyId() } },
+      csrf: csrf0,
+    });
+    const list = await call('GET', '/boards');
+    expect(list.statusCode).toBe(200);
+    expect(list.body).toContain(id);
+    const csrf = list.body.match(/name="_csrf" value="([^"]+)"/)?.[1] ?? '';
+    const form = { id, ticketRef: 'SUP-94' };
+    expect((await call('POST', '/boards/unconfirm', { form })).statusCode).toBe(400);
+    const ok = await call('POST', '/boards/unconfirm', { form: { ...form, _csrf: csrf } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).toContain('withdrawn by staff');
+    const audited = await ctx.pool.query(
+      "SELECT 1 FROM audit_events WHERE user_id IS NULL AND action = 'board.unconfirmed' AND target_id = $1 AND actor = $2",
       [id, `support:${adminId}`],
     );
     expect(audited.rowCount).toBe(1);

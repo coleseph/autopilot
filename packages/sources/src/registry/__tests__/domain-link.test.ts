@@ -55,6 +55,11 @@ describe('T-894 domain_link check', () => {
     expect(w.requests).toEqual(['https://acme.com/', 'https://acme.com/careers']);
   });
 
+  it('T-894 AC 4: compares the board address in one normal form, without letter case', async () => {
+    const w = world({ 'https://acme.com/': { body: link('ACME') } });
+    expect(await run(w)).toEqual({ kind: 'confirmed', companyId: 'c1' });
+  });
+
   it('starts at the front door: nothing the user typed is fetched', async () => {
     const w = world({ 'https://acme.com/': { body: link('other') } });
     expect(await run(w)).toEqual({ kind: 'not_confirmed', reason: 'no_link' });

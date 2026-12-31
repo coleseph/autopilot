@@ -22,6 +22,7 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("confirmed_via", "S0", "", "import, domain_link or staff; null means not confirmed (T-894)"),
     ("confirm_checked_at", "S0", "", "the weekly domain check"),
     ("confirm_blocked_at", "S0", "", "set by a staff withdrawal; import and domain_link may not confirm while set"),
+    ("confirm_pending_at", "S0", "", "a staff decision whose jobs the worker has not moved yet"),
     ("gone_count", "S0", "", "reads in a row that found the board gone (404 or 410); a clean read clears it (T-829)"),
     ("gone_first_at", "S0", "", "when the first of those reads happened"),
     ("retired_reason", "S0", "", "gone or errors; null for a board retired before T-829")))
