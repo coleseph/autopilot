@@ -304,7 +304,15 @@ export async function recordFormSchema(
     UNION ALL
     SELECT id FROM form_schemas WHERE ats = ${input.ats} AND signature = ${input.signature} AND version = 1
     LIMIT 1`);
-  const id = res.rows[0]?.id;
+  // Another writer's row, committed while the insert above waited for it, is invisible to that
+  // statement: its snapshot is older. A second statement sees it (found by the T-832 rehearsal).
+  const id =
+    res.rows[0]?.id ??
+    (
+      await tx.execute<{ id: string }>(
+        sql`SELECT id FROM form_schemas WHERE ats = ${input.ats} AND signature = ${input.signature} AND version = 1`,
+      )
+    ).rows[0]?.id;
   if (id === undefined) throw new Error('form_schemas upsert returned no row');
   await tx.execute(
     sql`UPDATE jobs SET form_schema_id = ${id} WHERE id = ${input.jobId} AND form_schema_id IS DISTINCT FROM ${id}`,

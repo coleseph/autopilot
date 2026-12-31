@@ -112,6 +112,7 @@ describe('mutation run checks (T-816)', () => {
       'state-machine',
       'policy',
       'provenance',
+      'provenance-checks',
       'submit-guard',
       'crypto',
       'api-authz',
