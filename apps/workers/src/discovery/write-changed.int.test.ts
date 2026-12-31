@@ -257,20 +257,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-826 a refresh writes only what ch
     expect(await seen('acme-2')).toEqual({ own: '0', board: null, missing: 0, open: true });
   });
 
-  it('T-826: a posting another board owns is marked each time a board lists it', async () => {
+  it('T-826: a posting whose owner is retired is taken over, and marked, when another board lists it', async () => {
     await board('acme');
     const shared = { externalId: 'shared', canonicalUrl: 'https://boards.example/shared' };
     const list = () => refresh((b) => [record(b, 1, shared)]);
     await list();
-    // The board that stored the posting is not read any more; a second one lists the same posting.
-    const first = await q<{ id: string }>(
-      "UPDATE company_boards SET slug = 'old', retired_at = now() RETURNING id",
-    );
+    // The board that stored the posting is retired; a second one lists the same posting. T-828 part 1c (D8): an
+    // owner that no longer vouches for a job loses it. A job whose owner is active stays with it
+    // (packages/db/src/board-owner.int.test.ts).
+    await q("UPDATE company_boards SET slug = 'old', retired_at = now()");
     await board('acme');
     await passed(48);
     await list();
-    expect(await seen('shared')).toMatchObject({ own: '0', board: '48', open: true });
-    expect(await q('SELECT board_id AS id FROM jobs')).toEqual(first);
+    expect(await seen('shared')).toMatchObject({ own: '0', board: '0', open: true });
+    const owner = await q<{ same: boolean }>(
+      "SELECT j.board_id = b.id AS same FROM jobs j, company_boards b WHERE b.slug = 'acme'",
+    );
+    expect(owner).toEqual([{ same: true }]);
   });
 
   it('T-826: a held mass close leaves no job seen that the listing did not name', async () => {
