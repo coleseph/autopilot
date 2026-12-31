@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '66b7bf4a5a2413e78385e5023a892372e798570b9a9725a16e029942ce979b09';
+export const REGISTER_HASH = 'dcbaef4da20f27345a4321256fd3bb0b657f3fd7356da36d78d0a58b169ff80b';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2136,7 +2136,8 @@ export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'jobs',
     owner: 'global',
-    retention: 'closed jobs kept 2 years for analytics',
+    retention:
+      'closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827)',
     columns: [
       {
         name: 'id',
@@ -2537,7 +2538,7 @@ export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'job_enrichments',
     owner: 'global',
-    retention: 'unreferenced rows deleted after 90 days (T-307 sweep)',
+    retention: 'unreferenced rows deleted after 90 days (T-827)',
     columns: [
       {
         name: 'id',
@@ -8595,7 +8596,8 @@ export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'posting_quarantine',
     owner: 'global',
-    retention: 'until the posting reads again, leaves the listing, or its board is removed',
+    retention:
+      'until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed',
     columns: [
       {
         name: 'id',
