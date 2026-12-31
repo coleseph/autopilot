@@ -95,6 +95,10 @@ export const fakeAnswers: readonly [RegExp, unknown][] = [
     /^POST \/v1\/applications\/[^/]+\/review\/approve$/u,
     { state: 'approved', approvedAt: '2026-12-19T10:00:00.000Z' },
   ],
+  [
+    /^POST \/v1\/applications\/[^/]+\/review\/send$/u,
+    { state: 'submitted', sentAt: '2026-12-31T10:00:00.000Z' },
+  ],
   [/^POST \/v1\/applications\/[^/]+\/review\/skip$/u, { state: 'skipped' }],
   [/^GET \/v1\/applications\/[^/]+\/review\/resume$/u, RESUME_FILE_ANSWER],
 ];

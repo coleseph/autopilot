@@ -43,6 +43,11 @@ export function createApiReviewSource(): ReviewSource {
       decide((c) =>
         api.approveReview(c, applicationId, draftVersion, clientKey, withCoverTemplate === true),
       ),
+    async send(press) {
+      const d = await deps();
+      const res = await api.sendReview((fn) => call(d, fn), press);
+      return res.ok ? res.value : null;
+    },
     skip: (applicationId, reason, clientKey) =>
       decide((c) => api.skipReview(c, applicationId, reason, clientKey)),
     async resumeFile(applicationId, format) {

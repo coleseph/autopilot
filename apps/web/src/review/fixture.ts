@@ -6,6 +6,22 @@ import type { ReviewData } from './view.js';
 export const FIXTURE_APPLICATION_ID = '11111111-1111-4111-8111-111111111111';
 export const FIXTURE_NEEDS_YOU_ID = '22222222-2222-4222-8222-222222222222';
 export const FIXTURE_FIRST_COVER_ID = '33333333-3333-4333-8333-333333333333';
+/** A job an employer wrote in the app (T-969): Send in place of Approve. */
+export const FIXTURE_IN_APP_ID = '44444444-4444-4444-8444-444444444444';
+export const FIXTURE_IN_APP_CLOSED_ID = '55555555-5555-4555-8555-555555555555';
+export const FIXTURE_CERTIFICATION =
+  'I certify that everything in this application is true and complete.';
+
+const inApp = (id: string, takingApplications: boolean): ReviewData => ({
+  ...base(id, false),
+  state: 'awaiting_review',
+  draftVersion: 1,
+  inApp: {
+    formVersionId: '66666666-6666-4666-8666-666666666666',
+    takingApplications,
+    certifications: [FIXTURE_CERTIFICATION],
+  },
+});
 
 function base(id: string, needsYou: boolean): ReviewData {
   return {
@@ -134,6 +150,8 @@ export function createFixtureReviewSource(): ReviewSource & {
   readonly decisions: string[];
 } {
   const store = new Map<string, ReviewData>([
+    [FIXTURE_IN_APP_ID, inApp(FIXTURE_IN_APP_ID, true)],
+    [FIXTURE_IN_APP_CLOSED_ID, inApp(FIXTURE_IN_APP_CLOSED_ID, false)],
     [FIXTURE_APPLICATION_ID, base(FIXTURE_APPLICATION_ID, false)],
     [FIXTURE_NEEDS_YOU_ID, base(FIXTURE_NEEDS_YOU_ID, true)],
     [
@@ -178,6 +196,14 @@ export function createFixtureReviewSource(): ReviewSource & {
         store.set(id, { ...data, ...letter, state: 'approved' });
       }
       return Promise.resolve(OK);
+    },
+    send: ({ applicationId: id, formVersionId }) => {
+      const data = store.get(id);
+      if (data?.inApp?.formVersionId !== formVersionId)
+        return Promise.resolve({ ok: false, kind: 'form_changed' });
+      decisions.push(`send:${id}`);
+      store.set(id, { ...data, state: 'submitted' });
+      return Promise.resolve({ ok: true, sentAt: '2026-12-31T10:00:00.000Z' });
     },
     skip: (id, reason) => {
       decisions.push(`skip:${id}:${reason}`);

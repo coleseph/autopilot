@@ -9,7 +9,10 @@ import { type Browser, chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   FIXTURE_APPLICATION_ID,
+  FIXTURE_CERTIFICATION,
   FIXTURE_FIRST_COVER_ID,
+  FIXTURE_IN_APP_CLOSED_ID,
+  FIXTURE_IN_APP_ID,
   FIXTURE_NEEDS_YOU_ID,
 } from '../src/review/fixture.js';
 import { PHONE_CONTEXT } from './phone-checks.js';
@@ -34,7 +37,7 @@ afterAll(async () => {
 describe('review and approve screen (T-412)', () => {
   const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-  it.each([FIXTURE_APPLICATION_ID, FIXTURE_NEEDS_YOU_ID])(
+  it.each([FIXTURE_APPLICATION_ID, FIXTURE_NEEDS_YOU_ID, FIXTURE_IN_APP_ID])(
     '/review/%s has no axe violations',
     async (id) => {
       const page = await (await browser.newContext()).newPage();
@@ -144,6 +147,30 @@ describe('review and approve screen (T-412)', () => {
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await approve.click();
     await page.getByRole('status').getByText('Approved, ready to submit').first().waitFor();
+    await page.close();
+  });
+
+  it('a job in the app shows what Send certifies in full, and one press sends it (T-969)', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_IN_APP_ID}`);
+    const decide = page.locator('section[aria-labelledby="decide-h"]');
+    await decide.getByText(FIXTURE_CERTIFICATION, { exact: true }).waitFor();
+    await decide.getByText('This goes straight to Example Co', { exact: false }).waitFor();
+    expect(await page.getByRole('button', { name: /^Approve/u }).count()).toBe(0);
+    await decide.getByRole('button', { name: 'Send', exact: true }).click();
+    await decide.getByRole('status').getByText('not waiting for your review').waitFor();
+    expect(await decide.getByRole('button').count()).toBe(0);
+    expect(await decide.getByRole('link', { name: 'See where it is' }).getAttribute('href')).toBe(
+      `/applications/${FIXTURE_IN_APP_ID}`,
+    );
+    await page.close();
+  });
+
+  it('a job that stopped taking applications says so and keeps Send off (T-969)', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_IN_APP_CLOSED_ID}`);
+    await page.getByText('This job is not taking applications right now.').waitFor();
+    expect(await page.getByRole('button', { name: 'Send', exact: true }).isDisabled()).toBe(true);
     await page.close();
   });
 

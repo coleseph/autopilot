@@ -1,7 +1,7 @@
 /** In-memory pipeline source for browser tests: one application per state. Test-session flag only. */
 import { APPLICATION_STATES, type ApplicationState } from '@autopilot/contracts';
 import type { PipelineSource } from './source.js';
-import type { PipelineApplication } from './view.js';
+import type { PipelineApplication, Receipt } from './view.js';
 
 const idOf = (i: number): string => `50000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
 
@@ -44,6 +44,7 @@ function make(state: ApplicationState, i: number): PipelineApplication {
           ]
         : [],
     postingUnderReview: false,
+    hasReceipt: state === 'submitted',
   };
 }
 
@@ -51,7 +52,22 @@ export const FIXTURE_PIPELINE: readonly PipelineApplication[] = APPLICATION_STAT
   make(s, i + 1),
 );
 
+const receiptOf = (a: PipelineApplication): Receipt => ({
+  orgName: a.company,
+  jobTitle: a.title,
+  sentAt: a.updatedAt,
+  sentBy: 'you',
+  sharedFields: ['Full name', 'Email', 'Why do you want to work here?', 'resume.pdf'],
+  openedOn: ['2026-12-20', '2026-12-21'],
+  withdrawnAt: null,
+});
+
 export function createFixturePipelineSource(): PipelineSource {
+  const withdrawn = new Map<string, string>();
+  const find = (id: string): PipelineApplication | null => {
+    const app = FIXTURE_PIPELINE.find((a) => a.id === id) ?? null;
+    return app !== null && withdrawn.has(id) ? { ...app, state: 'withdrawn' } : app;
+  };
   return {
     list: () => Promise.resolve([...FIXTURE_PIPELINE]),
     ready: () =>
@@ -63,6 +79,15 @@ export function createFixturePipelineSource(): PipelineSource {
           approvedAt: a.updatedAt,
         })),
       ),
-    get: (id) => Promise.resolve(FIXTURE_PIPELINE.find((a) => a.id === id) ?? null),
+    get: (id) => Promise.resolve(find(id)),
+    receipt: (id) => {
+      const app = find(id);
+      if (app?.hasReceipt !== true) return Promise.resolve(null);
+      return Promise.resolve({ ...receiptOf(app), withdrawnAt: withdrawn.get(id) ?? null });
+    },
+    withdraw: (id) => {
+      withdrawn.set(id, '2026-12-31T11:00:00.000Z');
+      return Promise.resolve({ ok: true });
+    },
   };
 }

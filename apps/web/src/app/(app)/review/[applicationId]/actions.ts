@@ -12,8 +12,12 @@ import {
   REVIEW_DONE_TEXT,
   REVIEW_NOT_FOUND as NOT_FOUND,
   REVIEW_OUTCOME_TEXT as OUTCOME_TEXT,
+  SEND_CLOSED,
+  SEND_UNKNOWN,
+  SENT,
   matchesDigest,
   refusalText,
+  sendRefusalText,
 } from '@autopilot/app-client/review';
 import type { ResumeFormat, ReviewOutcome } from '../../../../review/source-types.js';
 import { applyEdit, buildReviewView } from '../../../../review/view.js';
@@ -100,6 +104,34 @@ export async function approveAction(
   if (refused) return refused;
   // The where-to-submit copy is the page's width-only success note (T-732 §5).
   return done(id, REVIEW_DONE_TEXT.approve);
+}
+
+/** Approves and sends to an employer in the app: one press, on exactly what was on screen (T-969). */
+export async function sendAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  await requireSession();
+  const id = idOf(form);
+  if (id === null) return fail(NOT_FOUND);
+  const source = getReviewSource();
+  const data = await source.load(id);
+  if (!data) return fail(NOT_FOUND);
+  const { send } = buildReviewView(data);
+  if (send === null) return fail(SEND_CLOSED);
+  // A repeat of a press that went through reaches the API, which answers it with the first send.
+  if (send.waiting && send.blocker !== null) return fail(send.blocker);
+  const seen = seenVersion(form);
+  const formVersionId = field(form, 'formVersionId');
+  if (seen === null || !UUID.test(formVersionId)) return fail(OUTCOME_TEXT.draft_changed);
+  const out = await source.send({
+    applicationId: id,
+    draftVersion: seen,
+    formVersionId,
+    clientKey: clientKeyOf(form),
+    withCoverTemplate: data.coverLetter?.firstApprovalPending === true,
+  });
+  if (out === null) return fail(SEND_UNKNOWN);
+  if (!out.ok) return fail(sendRefusalText(out.kind));
+  revalidatePath(`/applications/${id}`);
+  return done(id, SENT);
 }
 
 export async function skipAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {

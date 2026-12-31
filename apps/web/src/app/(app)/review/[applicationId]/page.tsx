@@ -1,11 +1,16 @@
 import {
+  CERTIFY_HEADING,
   HANDOFF_DESKTOP,
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
   FIRST_COVER_NOTE,
+  SEND_MOVED_ON,
+  sendNote,
+  type SendView,
 } from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { TurnOnAi } from '../../../../components/turn-on-ai.js';
 import { getSession } from '../../../../lib/session.js';
@@ -16,7 +21,13 @@ import {
   type BulletView,
   type ReviewView,
 } from '../../../../review/view.js';
-import { approveAction, downloadResumeAction, editBulletAction, skipAction } from './actions.js';
+import {
+  approveAction,
+  downloadResumeAction,
+  editBulletAction,
+  sendAction,
+  skipAction,
+} from './actions.js';
 
 export const metadata: Metadata = { title: 'Review application' };
 export const dynamic = 'force-dynamic';
@@ -86,10 +97,103 @@ function Bullet({
   );
 }
 
+/** Approve for a job on another system; where to submit it once approved (T-732 section 5). */
+function ApproveOutside({ view }: { view: ReviewView }) {
+  if (view.approved)
+    return (
+      <>
+        <p role="status">Approved, ready to submit. Editing a line sends it back for review.</p>
+        {/* Where to submit, by screen width only, never the user agent (T-732 §5). */}
+        <p className="ap-phone-only">{HANDOFF_PHONE}</p>
+        <p className="ap-desktop-only">{HANDOFF_DESKTOP}</p>
+      </>
+    );
+  return (
+    <>
+      {view.approveBlocker !== null ? <p>{view.approveBlocker}</p> : null}
+      <ActionForm
+        action={approveAction}
+        submitLabel="Approve and open in extension"
+        pendingText="Approving…"
+        disabled={!view.canApprove}
+      >
+        <DecisionFields view={view} />
+      </ActionForm>
+    </>
+  );
+}
+
+/** Send for a job an employer wrote in the app, with what the person certifies in full (T-969 D5). */
+function SendInApp({ view, send }: { view: ReviewView; send: SendView }) {
+  return (
+    <>
+      <p>{sendNote(view.company)}</p>
+      {send.certifications.length > 0 ? (
+        <>
+          <h3 id="certify-h">{CERTIFY_HEADING}</h3>
+          <ul aria-labelledby="certify-h">
+            {send.certifications.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {send.blocker !== null ? <p>{send.blocker}</p> : null}
+      <ActionForm
+        action={sendAction}
+        submitLabel="Send"
+        pendingText="Sending…"
+        disabled={send.blocker !== null}
+      >
+        <DecisionFields view={view} />
+        <input type="hidden" name="formVersionId" value={send.formVersionId ?? ''} />
+      </ActionForm>
+    </>
+  );
+}
+
+/** One client key per rendered form, so a retry of the same press is the same decision. */
+function DecisionFields({ view }: { view: ReviewView }) {
+  return (
+    <>
+      <input type="hidden" name="applicationId" value={view.applicationId} />
+      <input type="hidden" name="clientKey" value={crypto.randomUUID()} />
+      <input type="hidden" name="draftVersion" value={view.draftVersion} />
+    </>
+  );
+}
+
+function Decide({ view }: { view: ReviewView }) {
+  const { send } = view;
+  if (send !== null && !send.waiting)
+    return (
+      <section aria-labelledby="decide-h">
+        <h2 id="decide-h">Decide</h2>
+        <p role="status">{SEND_MOVED_ON}</p>
+        <p>
+          <Link href={`/applications/${view.applicationId}`}>See where it is</Link>
+        </p>
+      </section>
+    );
+  return (
+    <section aria-labelledby="decide-h">
+      <h2 id="decide-h">Decide</h2>
+      {send === null ? <ApproveOutside view={view} /> : <SendInApp view={view} send={send} />}
+      <ActionForm
+        action={skipAction}
+        submitLabel="Skip"
+        variant="secondary"
+        pendingText="Skipping…"
+      >
+        <DecisionFields view={view} />
+        <input type="hidden" name="reason" value="skip_other" />
+      </ActionForm>
+    </section>
+  );
+}
+
 function ReviewBody({ view }: { view: ReviewView }) {
   const editKey = crypto.randomUUID();
-  const approveKey = crypto.randomUUID();
-  const skipKey = crypto.randomUUID();
   return (
     <>
       <PageHeader title={view.heading} />
@@ -216,41 +320,7 @@ function ReviewBody({ view }: { view: ReviewView }) {
           </ActionForm>
         ))}
       </section>
-      <section aria-labelledby="decide-h">
-        <h2 id="decide-h">Decide</h2>
-        {view.approved ? (
-          <>
-            <p role="status">Approved, ready to submit. Editing a line sends it back for review.</p>
-            {/* Where to submit, by screen width only, never the user agent (T-732 §5). */}
-            <p className="ap-phone-only">{HANDOFF_PHONE}</p>
-            <p className="ap-desktop-only">{HANDOFF_DESKTOP}</p>
-          </>
-        ) : (
-          <>
-            {view.approveBlocker !== null ? <p>{view.approveBlocker}</p> : null}
-            <ActionForm
-              action={approveAction}
-              submitLabel="Approve and open in extension"
-              pendingText="Approving…"
-              disabled={!view.canApprove}
-            >
-              <input type="hidden" name="applicationId" value={view.applicationId} />
-              <input type="hidden" name="clientKey" value={approveKey} />
-              <input type="hidden" name="draftVersion" value={view.draftVersion} />
-            </ActionForm>
-          </>
-        )}
-        <ActionForm
-          action={skipAction}
-          submitLabel="Skip"
-          variant="secondary"
-          pendingText="Skipping…"
-        >
-          <input type="hidden" name="applicationId" value={view.applicationId} />
-          <input type="hidden" name="clientKey" value={skipKey} />
-          <input type="hidden" name="reason" value="skip_other" />
-        </ActionForm>
-      </section>
+      <Decide view={view} />
     </>
   );
 }

@@ -139,6 +139,8 @@ export interface PipelineApplication {
   readonly emails: readonly LinkedEmail[];
   /** CO-16: the posting is under review; the page says so and offers no way to fill it. */
   readonly postingUnderReview: boolean;
+  /** Sent to the employer in the app (T-969): the detail page reads the receipt. */
+  readonly hasReceipt: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;

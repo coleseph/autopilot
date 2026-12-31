@@ -38,6 +38,7 @@ export type ReviewOutcome =
         | 'no_cover_letter'
         | 'state'
         | 'client_key_reused'
+        | 'send_in_app'
         | 'unavailable';
     }
   | { readonly ok: false; readonly kind: 'needs_you_open'; readonly items: readonly string[] }
@@ -84,7 +85,8 @@ export function outcomeOf(err: unknown): ReviewOutcome {
     first === 'draft_changed' ||
     first === 'cover_template_pending' ||
     first === 'no_cover_letter' ||
-    first === 'client_key_reused'
+    first === 'client_key_reused' ||
+    first === 'send_in_app'
   )
     return { ok: false, kind: first };
   return { ok: false, kind: 'state' };

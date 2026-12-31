@@ -12,6 +12,7 @@ import {
   nextStepOf,
   stateTone,
 } from '../../../../pipeline/view.js';
+import { ReceiptSection } from './receipt.js';
 
 export const metadata: Metadata = { title: 'Application' };
 export const dynamic = 'force-dynamic';
@@ -26,6 +27,7 @@ export default async function ApplicationPage({ params }: Props) {
   try {
     const app = await getPipelineSource().get(applicationId);
     if (app === null) notFound();
+    const receipt = app.hasReceipt ? await getPipelineSource().receipt(app.id) : null;
     // CO-16 and the state rule live in app-client, so the phone offers the same next step.
     const next = nextStepOf(app);
     return (
@@ -61,6 +63,7 @@ export default async function ApplicationPage({ params }: Props) {
           <p>
             <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
           </p>
+          {app.hasReceipt ? <ReceiptSection app={app} receipt={receipt} /> : null}
           <Section id="strength" title="Strength">
             {app.strength === null ? (
               <p>Not scored yet.</p>

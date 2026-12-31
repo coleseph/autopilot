@@ -17,6 +17,7 @@ import {
   type TailoredSection,
 } from '@autopilot/core';
 import { REASON_TEXT } from '../jobs/view.js';
+import { sendView, type SendView } from './send.js';
 
 export type AnswerSource = 'bank' | 'pack' | 'derived' | 'composed' | 'needs_you';
 
@@ -59,6 +60,15 @@ export interface ReviewData {
   readonly draftVersion?: number;
   /** The lane policy's reason codes for where the application was placed (T-956); absent in fixtures. */
   readonly placementReasons?: readonly string[];
+  /** Set for a job an employer wrote in the app (T-969): Send in place of Approve. */
+  readonly inApp?:
+    | {
+        readonly formVersionId: string | null;
+        readonly takingApplications: boolean;
+        readonly certifications: readonly string[];
+      }
+    | null
+    | undefined;
 }
 
 export const MAX_BULLET_CHARS = 400;
@@ -133,6 +143,7 @@ export interface AnswerView {
 export interface ReviewView {
   readonly applicationId: string;
   readonly heading: string;
+  readonly company: string;
   readonly requirements: readonly RequirementView[];
   readonly summary: BulletView | null;
   readonly sections: readonly SectionView[];
@@ -154,6 +165,8 @@ export interface ReviewView {
   readonly approveBlocker: string | null;
   /** Why this application is with the person and was not sent for them, one sentence a reason (T-956). */
   readonly placementReasons: readonly string[];
+  /** Set for a job in the app: the screen offers Send in place of Approve (T-969). */
+  readonly send: SendView | null;
 }
 
 export const SOURCE_LABEL: Readonly<Record<AnswerSource, string>> = {
@@ -268,6 +281,7 @@ export function buildReviewView(data: ReviewData): ReviewView {
   return {
     applicationId: data.applicationId,
     heading: `${data.posting.title} at ${data.posting.company}`,
+    company: data.posting.company,
     requirements: data.posting.requirements.map((text) => ({
       text,
       covered: mentions(hay, text),
@@ -295,6 +309,7 @@ export function buildReviewView(data: ReviewData): ReviewView {
     canApprove: approveBlocker === null,
     approveBlocker,
     placementReasons: placementReasonLines(data.placementReasons ?? []),
+    send: sendView(data, approveBlocker),
   };
 }
 
