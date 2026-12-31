@@ -58,6 +58,12 @@ export interface EnvConfig {
   /** ACM certificate (for the host in `autoRunnerApiUrl`) terminated by the internal attempt ALB. */
   readonly autoRunnerApiCertificateArn: string | undefined;
   /**
+   * How many zones the runner network is built in (T-759): 1 until a hiring system opens to
+   * everyone, then 3 in prod (docs/runbooks/auto-runner-gate.md). Never more than the
+   * environment's own zones. The blocks of three zones are reserved either way.
+   */
+  readonly autoRunnerZones: number;
+  /**
    * The sending domain for email (T-717 part 5), such as `mail.example.com`. Unset means no SES
    * identity is created and the workers keep the memory sender (staging before DNS is ready).
    * Alerts and notices are sent from `notify@<mailDomain>`; bounces return to `bounce.<mailDomain>`.
@@ -201,9 +207,13 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       ),
     },
   };
+  const zones = (available: number) => ({
+    autoRunnerZones: runnerZonesOf(lookup(`${name}AutoRunnerZones`), name, available),
+  });
   if (name === 'prod') {
     return {
       ...base,
+      ...zones(3),
       vpcCidr: '10.20.0.0/16',
       availabilityZones: azs(region, 3),
       natGateways: 3,
@@ -228,6 +238,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     // deletion protection on. Log objects use governance mode so a mistake can still be cleaned up.
     return {
       ...base,
+      ...zones(2),
       vpcCidr: '10.15.0.0/16',
       availabilityZones: azs(region, 2),
       natGateways: 2,
@@ -249,6 +260,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
   }
   return {
     ...base,
+    ...zones(2),
     vpcCidr: '10.10.0.0/16',
     availabilityZones: azs(region, 2),
     natGateways: 1,
@@ -355,6 +367,18 @@ function vapidPublicKeyOf(value: string | undefined): string | undefined {
     throw new Error('VapidPublicKey must be the 87-character base64url public key');
   }
   return value;
+}
+
+/** `<env>AutoRunnerZones`: a whole number from 1 to the environment's zones; unset means 1. */
+function runnerZonesOf(raw: string | undefined, name: EnvName, available: number): number {
+  if (raw === undefined) return 1;
+  const zones = /^[1-3]$/u.test(raw) ? Number(raw) : Number.NaN;
+  if (!(zones >= 1 && zones <= available)) {
+    throw new Error(
+      `${name}AutoRunnerZones must be a whole number from 1 to ${String(available)}, the zones ${name} has.`,
+    );
+  }
+  return zones;
 }
 
 function azs(region: string, count: number): string[] {
