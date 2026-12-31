@@ -33,22 +33,31 @@ export function ownEntries(base: string, sha: string, cwd?: string): string[] | 
   return after.entries.slice(before.entries.length).map((e) => e.tag.slice(5));
 }
 
+/** A commit, and the main (or the train so far) that its change is measured from. */
+export interface Change {
+  readonly base: string;
+  readonly head: string;
+}
+
 /**
- * True when `newHead` changes exactly what `oldHead` did: the same reviewed lines after the migration
- * numbers are left out, the same migrations (their SQL is part of the reviewed lines, byte for byte),
- * and the same journal entries, appended to main's. A commit that is gone counts as different.
+ * True when both change exactly the same: the same reviewed lines after the migration numbers are left
+ * out, the same migrations (their SQL is part of the reviewed lines, byte for byte), and the same journal
+ * entries, appended to their base's. A commit that is gone counts as different.
  */
-export function isRenumberOnly(
-  base: string,
-  oldHead: string,
-  newHead: string,
-  cwd?: string,
-): boolean {
+export function sameWork(a: Change, b: Change, cwd?: string): boolean {
   try {
-    if (reviewedWork(base, oldHead, cwd) !== reviewedWork(base, newHead, cwd)) return false;
-    const [was, now] = [ownEntries(base, oldHead, cwd), ownEntries(base, newHead, cwd)];
+    if (reviewedWork(a.base, a.head, cwd) !== reviewedWork(b.base, b.head, cwd)) return false;
+    const [was, now] = [a, b].map((c) => ownEntries(c.base, c.head, cwd));
     return was !== undefined && now !== undefined && was.join('\n') === now.join('\n');
   } catch {
     return false;
   }
 }
+
+/** True when `newHead` changes exactly what `oldHead` did. */
+export const isRenumberOnly = (
+  base: string,
+  oldHead: string,
+  newHead: string,
+  cwd?: string,
+): boolean => sameWork({ base, head: oldHead }, { base, head: newHead }, cwd);
