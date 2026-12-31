@@ -3244,6 +3244,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "ImportStagingOpen",
             },
             {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": [
+                    "purpose",
+                    "user_id",
+                    "note_id",
+                  ],
+                },
+                "Null": {
+                  "kms:EncryptionContext:note_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "NoteKeyMintAndOpen",
+            },
+            {
               "Action": "kms:Encrypt",
               "Condition": {
                 "Null": {
@@ -6356,6 +6386,33 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "ImportStagingKeys",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": [
+                    "purpose",
+                    "user_id",
+                    "note_id",
+                  ],
+                },
+                "Null": {
+                  "kms:EncryptionContext:note_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "NoteKeyOpen",
             },
             {
               "Action": "kms:Decrypt",
@@ -19665,6 +19722,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "ImportStagingOpen",
             },
             {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": [
+                    "purpose",
+                    "user_id",
+                    "note_id",
+                  ],
+                },
+                "Null": {
+                  "kms:EncryptionContext:note_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "NoteKeyMintAndOpen",
+            },
+            {
               "Action": "kms:Encrypt",
               "Condition": {
                 "Null": {
@@ -22777,6 +22864,33 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "ImportStagingKeys",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": [
+                    "purpose",
+                    "user_id",
+                    "note_id",
+                  ],
+                },
+                "Null": {
+                  "kms:EncryptionContext:note_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "NoteKeyOpen",
             },
             {
               "Action": "kms:Decrypt",

@@ -40,6 +40,7 @@ describe('dev worker composition', () => {
     expect(general.composed.fallbacks).toEqual([
       'replay-llm',
       'memory-notify-senders',
+      'local-kms',
       'ephemeral-contact-key',
     ]);
     expect(general.topics).toContain('notify.needs_you');

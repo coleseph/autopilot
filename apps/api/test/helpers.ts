@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
 import type { InsightsService } from '../src/insights/types';
 import type { DocumentsService } from '../src/applications/documents-types';
+import type { NotesService } from '../src/experience/notes';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
@@ -472,6 +473,26 @@ const FAKE_ITEM = {
   isCurrent: false,
   facts: [],
 };
+const fakeNote = {
+  id: R1,
+  label: 'volunteering' as const,
+  status: 'question' as const,
+  round: 1 as const,
+  question: 'When was this?',
+  errorCode: null,
+  text: 'I ran the chess club.',
+  reading: null,
+  expiresAt: '2027-01-01T00:00:00.000Z',
+};
+/** Static notes service for route-level tests; the real one is exercised in notes.int.test.ts. */
+export const fakeExperienceNotes: NotesService = {
+  ownsNote: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  create: () => Promise.resolve(fakeNote),
+  current: () => Promise.resolve(fakeNote),
+  answer: () => Promise.resolve(fakeNote),
+  confirm: () => Promise.resolve({ itemId: R1, factIds: [R1] }),
+  delete: () => Promise.resolve(),
+};
 /** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
 /** Static needs-you service for route-level tests; the real one is exercised in needs-you.int.test.ts. */
 export const fakeDocuments: DocumentsService = {
@@ -687,6 +708,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     gmail: fakeGmail,
     answers: fakeAnswers,
     experience: fakeExperience,
+    experienceNotes: fakeExperienceNotes,
     applications: fakeApplications,
     copySheet: fakeCopySheet,
     needsYou: fakeNeedsYou,
