@@ -7,7 +7,6 @@ import { startEligibilityFlags } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { chunks } from './batch.js';
 import { jsonRows } from './json-rows.js';
-import type { SearchRow } from './job-search.js';
 import { idArray } from './processing-stages.js';
 import type { Tx } from './tx.js';
 
@@ -26,6 +25,21 @@ const LEVELS: ReadonlySet<string> = new Set([
   'vp',
   'c_level',
 ]);
+
+/** The part of a search row the start page reads (job-search.ts passes its whole row). */
+interface SearchRow {
+  readonly titleId: string | null;
+  readonly seniority: string | null;
+  readonly sponsorship: string;
+  readonly payMin: number | null;
+  readonly payMax: number | null;
+  readonly payCurrency: string | null;
+  readonly remoteType: string | null;
+  readonly remoteCountries: readonly string[];
+  readonly placeIds: readonly string[];
+  readonly countries: readonly string[];
+  readonly firstListedAt: string;
+}
 
 export interface StartRoleInput {
   readonly roleId: string;
