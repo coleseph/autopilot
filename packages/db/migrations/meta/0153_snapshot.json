@@ -1,5 +1,5 @@
 {
-  "id": "cdc0c0b1-5da9-4fb6-b102-62611fff3907",
+  "id": "8c37040d-6a89-4981-8fa0-ee77a1d25dd1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2613,6 +2613,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "about_work_hash": {
+          "name": "about_work_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "user_edited_at": {
           "name": "user_edited_at",
           "type": "timestamp with time zone",
@@ -2895,6 +2901,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "about_work_hash": {
+          "name": "about_work_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -8285,6 +8297,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "rerank_key": {
+          "name": "rerank_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rerank_tries": {
+          "name": "rerank_tries",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rerank_tried_at": {
+          "name": "rerank_tried_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -8447,6 +8477,10 @@
         "matches_lane_ck": {
           "name": "matches_lane_ck",
           "value": "\"matches\".\"lane\" in ('auto', 'one_tap', 'manual')"
+        },
+        "matches_rerank_tries_ck": {
+          "name": "matches_rerank_tries_ck",
+          "value": "\"matches\".\"rerank_tries\" is null or \"matches\".\"rerank_tries\" between 0 and 3"
         }
       },
       "isRLSEnabled": false
@@ -13999,6 +14033,12 @@
         "interviewers": {
           "name": "interviewers",
           "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "organizer_hash": {
+          "name": "organizer_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

@@ -4,6 +4,8 @@
  */
 import { AppError, type InterviewItem } from '@autopilot/contracts';
 import {
+  listInvitationDetails,
+  type InvitationDetails,
   dismissInterviewItem,
   interviewItemOwned,
   linkInterviewItem,
@@ -37,7 +39,11 @@ function done(itemId: string, ok: boolean, status: InterviewResult['status']): I
 
 type ItemRow = Awaited<ReturnType<typeof listInterviewItems>>[number];
 
-function itemView(r: ItemRow, timeZone: string | null): InterviewItem {
+function itemView(
+  r: ItemRow,
+  timeZone: string | null,
+  details: InvitationDetails | undefined,
+): InterviewItem {
   return {
     id: r.id,
     applicationId: r.applicationId,
@@ -50,6 +56,18 @@ function itemView(r: ItemRow, timeZone: string | null): InterviewItem {
     status: r.status,
     createdAt: r.createdAt.toISOString(),
     timeZone,
+    cancelledAt: r.cancelledAt?.toISOString() ?? null,
+    invitation:
+      details === undefined
+        ? null
+        : {
+            endsAt: details.endsAt?.toISOString() ?? null,
+            timeZone: details.timeZone,
+            location: details.location,
+            meetingUrl: details.meetingUrl,
+            format: details.format,
+            interviewers: [...details.interviewers],
+          },
   };
 }
 
@@ -64,7 +82,12 @@ export function createInterviewsService(opts: { now?: () => Date } = {}): Interv
         limit: page.limit + 1,
         offset: page.offset,
       });
-      return rows.map((r) => itemView(r, timeZone));
+      const details = await listInvitationDetails(
+        db(tx),
+        userId,
+        rows.map((r) => r.id),
+      );
+      return rows.map((r) => itemView(r, timeZone, details.get(r.id)));
     },
 
     async schedule(tx, userId, itemId, scheduledAt) {

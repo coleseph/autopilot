@@ -215,7 +215,10 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
             trace: currentOrigin(),
           });
         if (invitation !== null && itemId !== null)
-          await recordInvitation(tx, c.userId, itemId, invitation);
+          await recordInvitation(tx, c.userId, itemId, {
+            ...invitation,
+            authenticated: cls.authenticated,
+          });
         if (eventId !== null && live && change.action !== 'none')
           await insertUndoEntry(tx, {
             userId: c.userId,

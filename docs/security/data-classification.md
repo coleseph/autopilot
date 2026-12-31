@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1655 columns: 5 S3, 94 S2, 880 S1, 676 S0.
+152 tables, 1661 columns: 5 S3, 96 S2, 884 S1, 676 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`profile_resume_variants`](#profile_resume_variants) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`profile_answer_overrides`](#profile_answer_overrides) | Profiles | user | yes | S3 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`experience_items`](#experience_items) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`experience_facts`](#experience_facts) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`experience_facts`](#experience_facts) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`projects`](#projects) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`skills`](#skills) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`resume_imports`](#resume_imports) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -418,6 +418,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `start_precision` | S1 |  | year \| month |
 | `end_precision` | S1 |  |  |
 | `is_current` | S1 |  |  |
+| `about_work_hash` | S2 |  | hash of the title and employer the person confirmed to be about their work after the screen was unsure (T-741 D11); never the text |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -444,6 +445,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `span_start` | S1 |  | offsets into the import's normalized text |
 | `span_end` | S1 |  |  |
 | `text_hash` | S1 |  | sha256 of the normalized fact text, for dedupe |
+| `about_work_hash` | S2 |  | hash of the text the person confirmed to be about their work after the screen was unsure (T-741 D11); an edit clears it |
 | `user_edited_at` | S1 |  | merges never overwrite an edited fact |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -1041,6 +1043,9 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `skip_reason` | S1 | F |  |
 | `saved_at` | S1 |  |  |
 | `skipped_at` | S1 |  |  |
+| `rerank_key` | S1 | F | hash of what the stored model answer was about (T-979 D1); never logged or exported |
+| `rerank_tries` | S1 |  | tries for this key that brought no answer (T-979 D5) |
+| `rerank_tried_at` | S1 |  | when the last try was, on the database clock |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1495,6 +1500,7 @@ Invitation content follows the email data's retention (T-847 AC 5).
 | `meeting_url` | S2 | U | https link on a known video host; opened by the person, never fetched by us |
 | `format` | S1 |  |  |
 | `interviewers` | S2 |  | names only, at most five, never addresses |
+| `organizer_hash` | S1 |  | salt and HMAC-SHA256 of the ORGANIZER address; the address is never stored; a later invitation may move or cancel only if it matches |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
