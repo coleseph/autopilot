@@ -4,7 +4,7 @@ A restore from an RDS snapshot or point-in-time copy taken before an account del
 
 ## The deletion ledger
 
-Every completed deletion writes `deletion-ledger/<userId>.json` (`{ userId, requestId, completedAt }`, ids and a time only) to the `Storage/DeletionLedger` bucket. The bucket has Object Lock in compliance mode (governance in dev) for `RETENTION.deletionLedgerDays` (40 days), longer than any RDS backup or point-in-time window (35 days at most), so every deletion a restore can undo is still in the ledger. Workers may only put; nobody can delete or shorten an entry. The `Storage/RestoreOperatorRole` (MFA required, one-hour sessions) may list and read it, nothing else.
+Every completed deletion writes `deletion-ledger/<userId>.json` (`{ userId, requestId, completedAt }`, ids and a time only) to the `Storage/DeletionLedger` bucket. The bucket has Object Lock in compliance mode (governance in dev) for `RETENTION.deletionLedgerDays` (40 days), longer than any RDS backup or point-in-time window (35 days at most), so every deletion a restore can undo is still in the ledger. Workers may only put; nobody can delete or shorten an entry. The `Storage/RestoreOperatorRole` (MFA required, one-hour sessions) may list and read it. Its only other permission is to list and delete visitors' files under `guests/` (T-863).
 
 ## When
 
@@ -19,10 +19,12 @@ After every restore of the application database, in every environment. No except
    ```sh
    DATABASE_URL=postgres://autopilot_worker@<restored-host>/<db> \
    DELETION_LEDGER_BUCKET=<Storage/DeletionLedger bucket name> \
+   S3_DOCUMENTS_BUCKET=<Storage/Documents bucket name> \
+   S3_QUARANTINE_BUCKET=<Storage/Quarantine bucket name> \
    pnpm privacy:reapply-deletions [--source-database-url=postgres://autopilot_worker@<old-host>/<db>]
    ```
 
-   Pass `--source-database-url` when the pre-restore primary still answers: its `completed` requests are added to the union. The script prints `{"checked", "sources": {"ledger", "restored", "source"}, "redeleted", "users", "rescheduled"}`. It is idempotent, so run it a second time and confirm `redeleted` is `0` and `rescheduled` is empty.
+   Pass `--source-database-url` when the pre-restore primary still answers: its `completed` requests are added to the union. The script prints `{"checked", "sources": {"ledger", "restored", "source"}, "redeleted", "users", "rescheduled", "guests": {"rows", "files"}}`. It is idempotent, so run it a second time and confirm `redeleted` is `0`, `rescheduled` is empty and both `guests` counts are `0`.
 
 4. Only then switch traffic to the restored instance and start the workers. Requests listed in `rescheduled` were cut mid-run by the snapshot; the deletion scheduler re-runs their whole workflow (external hooks cancel Auto, sessions and provider accounts again). Within the hour, confirm none of them is still `scheduled` (step "Verify").
 
@@ -31,6 +33,7 @@ After every restore of the application database, in every environment. No except
 - It unions three lists of deleted users: the ledger, `deletion_requests` rows with `status = 'completed'` in the restored database (under the `deletion_scheduler` scope), and the same rows in the optional source database.
 - For each listed user that exists again, it destroys the wrapped data key, then in one transaction closes the user's open requests as `completed` (inserting the ledger's request row if the restore predates it, so the 3-year proof survives), writes a `data.delete` audit event with no subject user, and deletes the `users` row. The foreign-key cascade removes everything the user owned.
 - Requests still `running` afterwards belong to users in no list: it sets them back to `scheduled`.
+- It deletes every row of `guest_starts` and every file under `guests/` in the two buckets (T-863): what visitors without an account said, active ones included. Their keys were never in the backup, so nobody could read the rows, and a visitor who is still there starts again.
 - It does not touch S3 user objects: object deletions are not undone by a database restore.
 - `--no-ledger` exists only for local runs; never use it against a restored production database.
 

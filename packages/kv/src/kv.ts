@@ -66,6 +66,29 @@ export class MemoryKv implements KvStore {
     this.data.set(key, { value: String(count), expires });
     return Promise.resolve({ count, ttlMs: expires - now });
   }
+
+  touch(key: string, ttlSeconds: number): Promise<boolean> {
+    const live = this.live(key);
+    if (live) live.expires = this.now() + ttlSeconds * 1000;
+    return Promise.resolve(live !== undefined);
+  }
+
+  claimMembers(
+    key: string,
+    members: readonly string[],
+    max: number,
+    windowMs: number,
+  ): Promise<string[]> {
+    const live = this.live(key);
+    const set = new Set(live ? (JSON.parse(live.value) as string[]) : []);
+    const mine = members.filter((m) => {
+      if (!set.has(m) && set.size < max) set.add(m);
+      return set.has(m);
+    });
+    const expires = live ? live.expires : this.now() + windowMs;
+    if (set.size > 0) this.data.set(key, { value: JSON.stringify([...set]), expires });
+    return Promise.resolve(mine);
+  }
 }
 
 /** Keys of the shared store: a fixed prefix and an HMAC of the logical key (T-709 AC 5). */
@@ -100,5 +123,8 @@ export function hashKeys(inner: KvStore, secret: string | Buffer, prefix = 'ap:'
     incr: (key, ttl) => inner.incr(k(key), ttl),
     take: (key) => inner.take(k(key)),
     hit: (key, windowMs) => inner.hit(k(key), windowMs),
+    touch: (key, ttl) => inner.touch(k(key), ttl),
+    claimMembers: (key, members, max, windowMs) =>
+      inner.claimMembers(k(key), members, max, windowMs),
   };
 }

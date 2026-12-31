@@ -13,11 +13,16 @@
  * `running` by the snapshot whose user is in no source are put back to `scheduled`, so the
  * scheduler re-runs the whole workflow (hooks cancel Auto, sessions and external accounts again).
  * Idempotent: users that are already gone are skipped.
+ *
+ * First of all it drops every visitor without an account (T-863 D10), rows and files: their keys were
+ * never in the database, so what the restore brought back is of no use to anybody.
  */
 import type { UserKeyring } from '@autopilot/crypto';
 import { auditEvents, deletionRequests, users, type DataAccess } from '@autopilot/db';
 import { and, eq, inArray } from 'drizzle-orm';
+import { dropAllGuests } from './guest-sweep.js';
 import type { DeletionLedgerReader } from './ledger.js';
+import type { GuestFiles } from './object-eraser.js';
 
 import { currentOrigin } from '@autopilot/observability';
 export interface ReapplyDeps {
@@ -27,6 +32,8 @@ export interface ReapplyDeps {
   readonly ledger?: DeletionLedgerReader | undefined;
   /** Another database whose completed deletions also count (e.g. the pre-restore primary). */
   readonly sourceData?: DataAccess | undefined;
+  /** Visitors' files. Required in production runs, like the ledger. */
+  readonly guestFiles?: Pick<GuestFiles, 'eraseAll'> | undefined;
 }
 
 export interface ReapplyResult {
@@ -36,6 +43,8 @@ export interface ReapplyResult {
   readonly redeleted: readonly string[];
   /** Requests the snapshot caught mid-run, put back to `scheduled` for the workflow to re-run. */
   readonly rescheduled: readonly string[];
+  /** Visitors without an account, and object versions of theirs, that were dropped. */
+  readonly guests: { readonly rows: number; readonly files: number };
   /** How many users each source listed (the union is `checked`). */
   readonly sources: { readonly ledger: number; readonly restored: number; readonly source: number };
 }
@@ -151,6 +160,10 @@ async function rescheduleRunning(data: DataAccess): Promise<string[]> {
 }
 
 export async function reapplyCompletedDeletions(deps: ReapplyDeps): Promise<ReapplyResult> {
+  const guests = {
+    rows: await dropAllGuests(deps.data),
+    files: (await deps.guestFiles?.eraseAll()) ?? 0,
+  };
   const ledgerEntries = (await deps.ledger?.list()) ?? [];
   const restored = await completedDeletionUserIds(deps.data);
   const source =
@@ -173,6 +186,7 @@ export async function reapplyCompletedDeletions(deps: ReapplyDeps): Promise<Reap
     checked: all.size,
     redeleted,
     rescheduled,
+    guests,
     sources: {
       ledger: new Set(ledgerEntries.map((e) => e.userId)).size,
       restored: restored.length,

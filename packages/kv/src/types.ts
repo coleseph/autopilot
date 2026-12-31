@@ -18,6 +18,21 @@ export interface KvStore {
    * milliseconds left in the window, which starts on the first hit.
    */
   hit(key: string, windowMs: number): Promise<{ count: number; ttlMs: number }>;
+  /**
+   * Starts a key's TTL again without writing its value, and says whether the key was there. A key
+   * that is gone stays gone, so a late `touch` can never undo a `delete` (T-863).
+   */
+  touch(key: string, ttlSeconds: number): Promise<boolean>;
+  /**
+   * A set with a size limit (T-863): adds the members that still fit and returns, in the order given,
+   * those that are in the set afterwards. Atomic; the window starts with the first member.
+   */
+  claimMembers(
+    key: string,
+    members: readonly string[],
+    max: number,
+    windowMs: number,
+  ): Promise<string[]>;
 }
 
 export type Clock = () => number;
