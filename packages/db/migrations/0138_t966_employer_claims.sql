@@ -65,7 +65,8 @@ BEGIN
     RETURN QUERY SELECT 'daily_cap'::text, NULL::uuid, NULL::timestamptz;
     RETURN;
   END IF;
-  IF EXISTS (SELECT 1 FROM employer_domain_claims c WHERE c.org_id = v_org AND c.domain = p_domain AND c.status IN ('pending', 'review', 'verified', 'disputed')) THEN
+  -- A domain with an open dispute takes no new claim (build condition 7 on #744); the answer is the same as for a live claim, so it says nothing about who holds it.
+  IF EXISTS (SELECT 1 FROM employer_verification_disputes d WHERE d.domain = p_domain AND d.status = 'open') OR EXISTS (SELECT 1 FROM employer_domain_claims c WHERE c.org_id = v_org AND c.domain = p_domain AND c.status IN ('pending', 'review', 'verified', 'disputed')) THEN
     RETURN QUERY SELECT 'exists'::text, NULL::uuid, NULL::timestamptz;
     RETURN;
   END IF;
@@ -196,6 +197,11 @@ CREATE POLICY "employer_domain_claims_definer" ON "employer_domain_claims" AS PE
   USING (true) WITH CHECK (true);
 --> statement-breakpoint
 GRANT UPDATE ("verification_status") ON "employer_orgs" TO autopilot_migrator;
+--> statement-breakpoint
+GRANT SELECT ("domain", "status") ON "employer_verification_disputes" TO autopilot_migrator;
+--> statement-breakpoint
+CREATE POLICY "employer_verification_disputes_definer" ON "employer_verification_disputes" AS PERMISSIVE FOR SELECT TO autopilot_migrator
+  USING (true);
 --> statement-breakpoint
 GRANT SELECT ON "employer_audit_events" TO autopilot_migrator;
 --> statement-breakpoint

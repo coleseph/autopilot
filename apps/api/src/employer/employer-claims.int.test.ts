@@ -198,6 +198,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 domain claims at the API', ()
     expect((await file('late.example')).status).toBe(429);
   });
 
+  it('T-966 AC 5: a domain with an open dispute takes no new claim, and the answer does not say who holds it', async () => {
+    await reset();
+    const holder = randomUUID();
+    await tdb.pool.query("INSERT INTO employer_orgs (id, name, created_by) VALUES ($1, 'H', $2)", [
+      holder,
+      owner,
+    ]);
+    await tdb.pool.query(
+      "INSERT INTO employer_verification_disputes (domain, holder_org_id, claimant_org_id) VALUES ('held.example', $1, $2)",
+      [holder, otherOrg],
+    );
+    const refused = await file('held.example');
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(refused.body)).not.toContain(holder);
+    expect((await file('free.example')).status).toBe(200);
+  });
+
   it('T-966 AC 5: a re-check clears the last check so the verifier takes it next, at most once a minute, and only while it can pass', async () => {
     await reset();
     const id = (await file('check.example')).body.id;
