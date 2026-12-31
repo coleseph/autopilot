@@ -23,7 +23,7 @@ const LEVEL: Readonly<Record<StartLevel, string>> = {
   c_level: 'C-level',
 };
 const MODE = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site' } as const;
-export const WORK_TYPE: Readonly<Record<WorkType, string>> = {
+const WORK_TYPE: Readonly<Record<WorkType, string>> = {
   permanent: 'Permanent',
   contract: 'Contract',
   internship: 'Internship',

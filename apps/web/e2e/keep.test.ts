@@ -19,7 +19,11 @@ const OFFER: GuestOffer = {
   atProfileLimit: false,
   titles: [{ id: TITLE, name: 'Registered Nurse' }],
   level: 'senior',
-  where: { modes: ['onsite'], places: [{ id: TITLE, name: 'Round Rock, TX', radiusKm: 50 }] },
+  where: {
+    modes: ['onsite'],
+    places: [{ id: TITLE, name: 'Round Rock, TX', radiusKm: 50 }],
+    states: ['Vermont'],
+  },
   lowestPay: { amount: 45, period: 'hour', currency: 'USD' },
   workType: ['contract'],
   needsSponsorship: { value: false, saved: false },
