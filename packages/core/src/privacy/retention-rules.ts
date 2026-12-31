@@ -428,6 +428,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'decided_at', duration: { amount: 30, unit: 'days' } },
   },
   {
+    table: 'user_boards',
+    register: 'with the account',
+    rule: {
+      kind: 'on_event',
+      event: 'account deletion removes the row through the users foreign key (cascade)',
+    },
+  },
+  {
     table: 'send_approvals',
     register: 'with the account; the history is send_approval.* rows in audit_events',
     rule: {

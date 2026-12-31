@@ -28,6 +28,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDeps } from '../../test/helpers';
+import { confirmTermsForTest } from '../../test/terms';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
 import { createAutoAttemptService } from './service';
@@ -179,6 +180,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
+    // T-956: without a confirmed reading of the site's terms every send is one click.
+    await confirmTermsForTest(tdb, 'greenhouse');
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
     data = await loginDataAccess(tdb, 'app');
@@ -365,7 +368,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     const { appId, token, attemptId } = await setup();
     await post('bundle', token);
     const res = await post('submit-intent', token);
-    expect(res.json()).toEqual({ allowed: true, policyVersion: 'lane-v1' });
+    expect(res.json()).toEqual({ allowed: true, policyVersion: 'lane-v2' });
     expect(await stateOf(appId)).toBe('submitting');
     expect(await attemptState(attemptId)).toBe('submit_intent');
     expect((await post('submit-intent', token)).statusCode).toBe(401);
@@ -402,7 +405,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     const res = await post('submit-intent', token);
     state.routeThrows = false;
     expect(res.json()).toEqual({ allowed: false, reason: 'lane_not_auto' });
-    expect(await stateOf(appId)).toBe('auto_ready');
+    // T-956: a send that may not go out automatically goes to the person's review in the same step.
+    expect(await stateOf(appId)).toBe('awaiting_review');
   });
 
   it('re-runs the lane policy at the click: Auto turned off since the bundle', async () => {
@@ -412,7 +416,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     const res = await post('submit-intent', token);
     state.available = true;
     expect(res.json()).toEqual({ allowed: false, reason: 'lane_not_auto' });
-    expect(await stateOf(appId)).toBe('auto_ready');
+    expect(await stateOf(appId)).toBe('awaiting_review');
+    expect(
+      await q(
+        "SELECT event, reason, actor FROM application_events WHERE application_id = $1 AND event = 'demote_lane'",
+        [appId],
+      ),
+    ).toEqual([{ event: 'demote_lane', reason: 'lane_policy', actor: 'worker:auto_runner' }]);
   });
 
   it('refuses the click once the user has moved the application on', async () => {

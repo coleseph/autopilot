@@ -31,6 +31,7 @@ import { installTestTracer } from '@autopilot/observability/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDeps } from '../../test/helpers';
+import { confirmTermsForTest } from '../../test/terms';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
 import { createAutoAttemptService } from '../auto-attempt/service';
@@ -178,6 +179,8 @@ describe.skipIf(DATABASE_URL === undefined)(
 
     beforeAll(async () => {
       tdb = await createTestDatabase();
+      // T-956: without a confirmed reading of the site's terms every send is one click.
+      await confirmTermsForTest(tdb, 'greenhouse');
       const url = new URL(DATABASE_URL ?? '');
       url.pathname = `/${tdb.name}`;
       data = await loginDataAccess(tdb, 'app');
@@ -297,7 +300,7 @@ describe.skipIf(DATABASE_URL === undefined)(
           )
         )[0]?.approval_id;
         const { appId, body } = await click();
-        expect(body).toEqual({ allowed: true, policyVersion: 'lane-v1' });
+        expect(body).toEqual({ allowed: true, policyVersion: 'lane-v2' });
         const ev = await q<{ approval_id: string | null }>(
           "SELECT approval_id FROM application_events WHERE application_id = $1 AND event = 'start_submit'",
           [appId],
@@ -305,14 +308,14 @@ describe.skipIf(DATABASE_URL === undefined)(
         expect(ev).toEqual([{ approval_id: id }]);
       });
 
-      it('T-955 AC 1: refuses with approval_not_covered and changes nothing when withdrawn', async () => {
+      it('T-955 AC 1: refuses with approval_not_covered when withdrawn, and the send goes to review (T-956)', async () => {
         await grant();
         const { appId, token, attemptId } = await setup();
         await post('bundle', token);
         await withdraw();
         const res = await post('submit-intent', token);
         expect(res.json()).toEqual({ allowed: false, reason: 'approval_not_covered' });
-        expect(await stateOf(appId)).toBe('auto_ready');
+        expect(await stateOf(appId)).toBe('awaiting_review');
         expect(await attemptState(attemptId)).toBe('bundle_served');
       });
 
@@ -344,7 +347,7 @@ describe.skipIf(DATABASE_URL === undefined)(
           allowed: false,
           reason: 'approval_not_covered',
         });
-        expect(await stateOf(appId)).toBe('auto_ready');
+        expect(await stateOf(appId)).toBe('awaiting_review');
       });
 
       it('T-955 AC 4: a certification question is never covered, whatever the approval ticks', async () => {
@@ -371,7 +374,7 @@ describe.skipIf(DATABASE_URL === undefined)(
           allowed: false,
           reason: 'approval_not_covered',
         });
-        expect(await stateOf(appId)).toBe('auto_ready');
+        expect(await stateOf(appId)).toBe('awaiting_review');
       });
 
       it('T-955 AC 4: a form field with no saved answer row is never covered, so a certification with no row cannot slip through', async () => {
@@ -413,7 +416,7 @@ describe.skipIf(DATABASE_URL === undefined)(
           allowed: false,
           reason: 'approval_not_covered',
         });
-        expect(await stateOf(appId)).toBe('auto_ready');
+        expect(await stateOf(appId)).toBe('awaiting_review');
       });
 
       it('T-955 AC 4: a form whose fields cannot be read is not covered', async () => {
@@ -439,13 +442,18 @@ describe.skipIf(DATABASE_URL === undefined)(
 
       it('T-821 AC 4: nothing is sent while the crawl has not read the form of the listing now stored, and the #781 rule still holds', async () => {
         await grant();
-        const { appId, token } = await setup();
-        await post('bundle', token);
-        const job =
-          (await q<{ job_id: string }>('SELECT job_id FROM applications WHERE id = $1', [appId]))[0]
-            ?.job_id ?? '';
         const refused = { allowed: false, reason: 'approval_not_covered' };
-        const row = (reason: string, state: string) =>
+        // One application per case: since T-956 a refused send goes to the person's review at once.
+        const served = async () => {
+          const { appId, token } = await setup();
+          await post('bundle', token);
+          const job =
+            (
+              await q<{ job_id: string }>('SELECT job_id FROM applications WHERE id = $1', [appId])
+            )[0]?.job_id ?? '';
+          return { appId, token, job };
+        };
+        const row = (job: string, reason: string, state: string) =>
           q(
             `INSERT INTO posting_detail_queue (job_id, board_id, crawl_lane, host_key, detail_ref,
                                                listing_hash, reason, state, priority, queued_at, claim_at, lease_seq)
@@ -462,25 +470,22 @@ describe.skipIf(DATABASE_URL === undefined)(
           ['changed', 'given_up'],
           ['new', 'gone'],
         ] as const) {
-          await row(reason, state);
+          const { appId, token, job } = await served();
+          await row(job, reason, state);
           expect((await post('submit-intent', token)).json()).toEqual(refused);
-          expect(await stateOf(appId)).toBe('auto_ready');
+          expect(await stateOf(appId)).toBe('awaiting_review');
         }
-        // A sweep of a form that was read before blocks nothing; neither does no row at all.
-        await row('sweep', 'waiting');
-        await q('DELETE FROM posting_detail_queue WHERE job_id = $1', [job]);
         // #781: a job with no form stored is still one unmapped field, which nothing covers.
-        const kept = (
-          await q<{ form_schema_id: string }>('SELECT form_schema_id FROM jobs WHERE id = $1', [
-            job,
-          ])
-        )[0]?.form_schema_id;
-        await q('UPDATE jobs SET form_schema_id = NULL WHERE id = $1', [job]);
-        expect((await post('submit-intent', token)).json()).toEqual(refused);
-        await q('UPDATE jobs SET form_schema_id = $1 WHERE id = $2', [kept, job]);
-        expect((await post('submit-intent', token)).json<{ allowed: boolean }>().allowed).toBe(
-          true,
-        );
+        const none = await served();
+        await q('UPDATE jobs SET form_schema_id = NULL WHERE id = $1', [none.job]);
+        expect((await post('submit-intent', none.token)).json()).toEqual(refused);
+        expect(await stateOf(none.appId)).toBe('awaiting_review');
+        // A sweep of a form that was read before blocks nothing.
+        const swept = await served();
+        await row(swept.job, 'sweep', 'waiting');
+        expect(
+          (await post('submit-intent', swept.token)).json<{ allowed: boolean }>().allowed,
+        ).toBe(true);
       });
 
       it('T-955 AC 2: a withdrawal reports the send already past its click and queues the step for the rest (D9, D10, condition 7)', async () => {
@@ -508,7 +513,7 @@ describe.skipIf(DATABASE_URL === undefined)(
           allowed: false,
           reason: 'approval_not_covered',
         });
-        expect(await stateOf(late.appId)).toBe('auto_ready');
+        expect(await stateOf(late.appId)).toBe('awaiting_review');
         expect(await stateOf(past.appId)).toBe('submitting');
       });
 

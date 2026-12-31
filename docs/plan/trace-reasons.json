@@ -93,16 +93,6 @@
     "reason": "T-928 is built in three parts (part 1 is the pure recorder machine); the part that builds the typed fallback on the practice screen names this criterion in a test title and removes this entry. Extended on 12-30: that part has not merged yet",
     "until": "2027-01-06"
   },
-  "T-956 AC 3": {
-    "kind": "later-part",
-    "reason": "Part 2 adds the defer_send edge and applications.send_after (next UTC midnight, never earlier); part 4 adds the later-day sender that checks everything again, and its test names this criterion",
-    "until": "2027-01-01"
-  },
-  "T-956 AC 4": {
-    "kind": "later-part",
-    "reason": "Part 3 adds question_answers and the ask-once key; this PR only places new or unconfirmed questions as ask",
-    "until": "2027-01-01"
-  },
   "T-968 AC 2": {
     "kind": "later-part",
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); parts 3 and 4 (the publish route refuses a blocked question, and the listing worker's embedding pass catches rewordings; part 1 only adds the register and its save-path test) names it in a test title and replaces this entry",
@@ -153,6 +143,21 @@
   "T-991 AC 5": {
     "kind": "later-part",
     "reason": "T-991 builds in three parts; the last part (the operator page, for the one staff account named in the deploy configuration) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-894 AC 3": {
+    "kind": "later-part",
+    "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the visibility filters of D3, the copy key of D4, the lane and send of D5) proves this criterion by naming it in a test title and replaces this entry",
+    "until": "2027-01-06"
+  },
+  "T-894 AC 4": {
+    "kind": "later-part",
+    "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the domain check and the staff functions) proves this criterion by naming it in a test title and replaces this entry",
+    "until": "2027-01-06"
+  },
+  "T-894 AC 2": {
+    "kind": "later-part",
+    "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the copy key of D4, so that a posting is not deduped with the real company's, and the exclusion widening) proves the dedupe half of this criterion by naming it in a test title and replaces this entry",
     "until": "2027-01-06"
   },
   "T-975 AC 2": {

@@ -26,10 +26,18 @@ class MemoryStore implements RegistryStore {
     }
     return Promise.resolve({ created, existing });
   }
+  readonly added = new Map<string, Set<string>>();
+  readonly confirmed = new Set<string>();
   countAddedBy(userId: string) {
     return Promise.resolve(
-      [...this.boards.values()].filter((b) => b.addedByUserId === userId).length,
+      [...this.added].filter(([k, who]) => who.has(userId) && !this.confirmed.has(k)).length,
     );
+  }
+  addUserBoard(input: { userId: string; ats: string; slug: string }) {
+    const k = `${input.ats}/${input.slug}`;
+    const created = !this.added.has(k);
+    this.added.set(k, (this.added.get(k) ?? new Set<string>()).add(input.userId));
+    return Promise.resolve({ created, confirmed: this.confirmed.has(k) });
   }
 }
 
@@ -276,19 +284,26 @@ describe('user-added boards (AB-04)', () => {
     const { rt, requested } = runtimeFor({});
     const r = await addUserBoard(
       { ...rt, store },
-      { userId: USER, company: 'Acme', url: 'https://boards.greenhouse.io/acme' },
+      { userId: USER, url: 'https://boards.greenhouse.io/acme' },
     );
     expect(r).toMatchObject({ status: 'added', ats: 'greenhouse', slug: 'acme' });
     expect(requested).toEqual([]);
-    expect(store.boards.get('greenhouse/acme')).toMatchObject({
-      discoveredVia: 'user',
-      addedByUserId: USER,
-    });
+    expect(store.added.get('greenhouse/acme')).toEqual(new Set([USER]));
+    // T-894 D6: while nobody has confirmed the board, a second add also ends as added
     expect(
       (
         await addUserBoard(
           { ...rt, store },
-          { userId: USER, company: 'Acme', url: 'https://boards.greenhouse.io/acme' },
+          { userId: USER, url: 'https://boards.greenhouse.io/acme' },
+        )
+      ).status,
+    ).toBe('added');
+    store.confirmed.add('greenhouse/acme');
+    expect(
+      (
+        await addUserBoard(
+          { ...rt, store },
+          { userId: 'u9', url: 'https://boards.greenhouse.io/acme' },
         )
       ).status,
     ).toBe('exists');
@@ -304,12 +319,12 @@ describe('user-added boards (AB-04)', () => {
     });
     const ok = await addUserBoard(
       { ...rt, store },
-      { userId: USER, company: 'Self Hosted', url: 'https://self.example/jobs' },
+      { userId: USER, url: 'https://self.example/jobs' },
     );
     expect(ok).toMatchObject({ status: 'added', ats: 'jsonld', slug: 'self.example' });
     const no = await addUserBoard(
       { ...rt, store },
-      { userId: USER, company: 'Blog', url: 'https://blog.example/blog' },
+      { userId: USER, url: 'https://blog.example/blog' },
     );
     expect(no).toEqual({ status: 'rejected', reason: 'not_a_board' });
   });
@@ -322,22 +337,20 @@ describe('user-added boards (AB-04)', () => {
     expect(
       await addUserBoard(
         { ...rt, store },
-        { userId: USER, company: 'L', url: 'https://www.linkedin.com/jobs/view/123' },
+        { userId: USER, url: 'https://www.linkedin.com/jobs/view/123' },
       ),
     ).toEqual({
       status: 'rejected',
       reason: 'aggregator',
     });
     expect(
-      await addUserBoard(
-        { ...rt, store },
-        { userId: USER, company: 'R', url: 'https://r.example/jobs' },
-      ),
+      await addUserBoard({ ...rt, store }, { userId: USER, url: 'https://r.example/jobs' }),
     ).toEqual({ status: 'rejected', reason: 'robots' });
     expect(requested).toEqual(['/robots.txt']);
-    expect(
-      await addUserBoard({ ...rt, store }, { userId: USER, company: 'B', url: 'not a url' }),
-    ).toEqual({ status: 'rejected', reason: 'invalid_url' });
+    expect(await addUserBoard({ ...rt, store }, { userId: USER, url: 'not a url' })).toEqual({
+      status: 'rejected',
+      reason: 'invalid_url',
+    });
   });
 
   it('caps boards per user', async () => {
@@ -348,7 +361,6 @@ describe('user-added boards (AB-04)', () => {
         { ...rt, store },
         {
           userId: USER,
-          company: `C${String(i)}`,
           url: `https://boards.greenhouse.io/c${String(i)}`,
         },
       );
@@ -357,14 +369,14 @@ describe('user-added boards (AB-04)', () => {
     expect(
       await addUserBoard(
         { ...rt, store },
-        { userId: USER, company: 'Extra', url: 'https://boards.greenhouse.io/extra' },
+        { userId: USER, url: 'https://boards.greenhouse.io/extra' },
       ),
     ).toEqual({ status: 'rejected', reason: 'limit' });
     expect(
       (
         await addUserBoard(
           { ...rt, store },
-          { userId: 'u2', company: 'Other', url: 'https://boards.greenhouse.io/other' },
+          { userId: 'u2', url: 'https://boards.greenhouse.io/other' },
         )
       ).status,
     ).toBe('added');

@@ -286,13 +286,17 @@ export async function applyTransition(
     .where(eq(applications.id, row.id));
   // T-956 deferral: wait until the next UTC midnight, never earlier than an existing wait (the
   // guard trigger refuses that too).
+  let sendAfter: Date | null = null;
   if (event === 'defer_send') {
-    await tx.execute(sql`
+    const waited = await tx.execute<{ send_after: Date | string }>(sql`
       UPDATE applications a
          SET send_after = GREATEST(
                coalesce(a.send_after, '-infinity'::timestamptz),
                (date_trunc('day', now() AT TIME ZONE 'UTC') + interval '1 day') AT TIME ZONE 'UTC')
-       WHERE a.id = ${row.id}`);
+       WHERE a.id = ${row.id}
+       RETURNING a.send_after`);
+    const at = waited.rows[0]?.send_after;
+    sendAfter = at === undefined ? null : new Date(at);
   }
   await tx.execute(sql`SELECT set_config('app.state_transition', '', true)`);
   // T-708: an approval stores the fingerprint of everything the fill reads, so approvalIsCurrent
@@ -322,6 +326,19 @@ export async function applyTransition(
       payload: effect.payload,
       trace: input.trace,
       idempotencyKey: `${eventId}:${effect.topic}`,
+    });
+  }
+  // T-956 AC 3 (later day): a waiting Auto send gets one submit that can not be claimed before its
+  // day. The send path then checks everything again, and skips a job that closed meanwhile. A
+  // drafted application queues nothing here: the draft step routes it again.
+  if (sendAfter !== null && result.to === 'auto_ready') {
+    await enqueueOutbox(tx, {
+      userId: row.userId,
+      topic: 'workflow.submit',
+      payload: { applicationId: row.id, userId: row.userId, lane: 'auto' },
+      trace: input.trace,
+      idempotencyKey: `${eventId}:workflow.submit`,
+      availableAt: sendAfter,
     });
   }
   // An email-outcome undo returns to `submitted` without a new submit: nothing to meter.

@@ -5,7 +5,6 @@ import { claimDueBoards } from './discovery.js';
 import {
   boardHealthCounts,
   claimBoardsForHealthProbe,
-  countCompaniesAddedBy,
   recordHealthProbe,
   RETIRE_AFTER_GONE,
   upsertBoards,
@@ -67,9 +66,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry persistence', () => 
   it('reuses a company for several boards and dedupes inside one batch', async () => {
     const r = await sys((tx) =>
       upsertBoards(tx, [
-        board(1, { ats: 'greenhouse', slug: 'acme' }),
-        board(1, { ats: 'lever', slug: 'acme' }),
-        board(1, { ats: 'lever', slug: 'acme' }),
+        board(1, { ats: 'greenhouse', slug: 'acme', domain: 'company-1.example' }),
+        board(1, { ats: 'lever', slug: 'acme', domain: 'company-1.example' }),
+        board(1, { ats: 'lever', slug: 'acme', domain: 'company-1.example' }),
       ]),
     );
     expect(r.created).toBe(2);
@@ -77,16 +76,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry persistence', () => 
     expect(c.rows[0]).toEqual({ n: 1 });
   });
 
-  it('counts companies a user added', async () => {
-    const uid = (
-      await tdb.pool.query<{ id: string }>(
-        "INSERT INTO users (workos_user_id, email) VALUES ('wk_t304', 't304@example.com') RETURNING id",
-      )
-    ).rows[0]?.id as string;
+  it('T-894 D2: two boards with the same name and no domain do not share a company', async () => {
     await sys((tx) =>
-      upsertBoards(tx, [board(1, { addedByUserId: uid, discoveredVia: 'user' }), board(2)]),
+      upsertBoards(tx, [
+        board(1, { ats: 'greenhouse', slug: 'one' }),
+        board(1, { ats: 'lever', slug: 'two' }),
+      ]),
     );
-    expect(await sys((tx) => countCompaniesAddedBy(tx, uid))).toBe(1);
+    const c = await tdb.pool.query('SELECT count(*)::int AS n FROM companies');
+    expect(c.rows[0]).toEqual({ n: 2 });
   });
 
   it('retires a board after repeated 404s and revives it when it answers again', async () => {

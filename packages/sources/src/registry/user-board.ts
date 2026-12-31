@@ -34,10 +34,8 @@ export type BoardJobCheck = (board: {
 
 export async function addUserBoard(
   deps: DiscoverDeps & { readonly store: RegistryStore; readonly hasJobs?: BoardJobCheck },
-  input: { readonly userId: string; readonly company: string; readonly url: string },
+  input: { readonly userId: string; readonly url: string },
 ): Promise<UserBoardResult> {
-  const company = input.company.trim().slice(0, 200);
-  if (company === '') return { status: 'rejected', reason: 'invalid_url' };
   if ((await deps.store.countAddedBy(input.userId)) >= MAX_USER_COMPANIES) {
     return { status: 'rejected', reason: 'limit' };
   }
@@ -78,15 +76,11 @@ export async function addUserBoard(
     if (seen === 'unreachable') return { status: 'rejected', reason: 'unreachable' };
     if (seen === 'none') return { status: 'rejected', reason: 'no_jobs' };
   }
-  const r = await deps.store.upsertBoards([
-    {
-      company,
-      ats: ats as 'greenhouse',
-      slug,
-      url,
-      discoveredVia: 'user',
-      addedByUserId: input.userId,
-    },
-  ]);
-  return { status: r.created > 0 ? 'added' : 'exists', ats, slug };
+  const r = await deps.store.addUserBoard({
+    userId: input.userId,
+    ats: ats as 'greenhouse',
+    slug,
+    url,
+  });
+  return { status: r.created || !r.confirmed ? 'added' : 'exists', ats, slug };
 }

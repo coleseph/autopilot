@@ -68,6 +68,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-924 AI consent (real Postgres)', 
         `w_${n}`,
         `${n}@x.test`,
       ]);
+      await tdb.pool.query("INSERT INTO profiles (user_id, name) VALUES ($1, 'Nurse')", [id]);
     }
     app = await buildApp(
       testDeps({
@@ -172,6 +173,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-924 AI consent (real Postgres)', 
     // Never the disclosure text.
     for (const sentence of [...AI_DISCLOSURE.sent, ...AI_DISCLOSURE.neverSent])
       expect(JSON.stringify(rows)).not.toContain(sentence);
+  });
+
+  it('asks for a fresh match on a grant, and only for that person', async () => {
+    const { rows } = await tdb.pool.query<{ user_id: string; asked: boolean }>(
+      `SELECT user_id, match_requested_at IS NOT NULL AS asked FROM profiles ORDER BY asked`,
+    );
+    expect(rows).toEqual([
+      { user_id: B, asked: false },
+      { user_id: A, asked: true },
+    ]);
   });
 
   it("keeps each user's answer to themselves", async () => {

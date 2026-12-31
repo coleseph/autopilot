@@ -190,3 +190,6 @@ export async function countSendingUnder(
        AND e.event = 'start_submit' AND e.approval_id = ${approvalId}`);
   return Number(res.rows[0]?.n ?? 0);
 }
+
+// Read with the send facts at the click and at the draft step (T-956 part 4).
+export * from './placement-facts.js';
