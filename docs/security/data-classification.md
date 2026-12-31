@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-151 tables, 1636 columns: 5 S3, 92 S2, 872 S1, 667 S0.
+154 tables, 1670 columns: 5 S3, 92 S2, 898 S1, 675 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -172,6 +172,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
+| [`employer_permissions`](#employer_permissions) | Employer | system | yes | S1 | T-967 | kept as proof after withdrawal, removed with the organisation, by hand |
+| [`employer_claimed_jobs`](#employer_claimed_jobs) | Employer | system | yes | S1 | T-967 | kept with the organisation, removed with it, by hand |
+| [`employer_link_requests`](#employer_link_requests) | Employer | system | yes | S1 | T-967 | 90 days after it ends, then removed |
 
 ## 3. Columns by table
 
@@ -3067,4 +3070,67 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `states` | S0 |  |  |
 | `first_listed_at` | S0 |  |  |
 | `hidden` | S0 |  |  |
+
+### Employer
+
+#### employer_permissions
+
+Owner **system** · RLS **yes** · item T-967 · retention: kept as proof after withdrawal, removed with the organisation, by hand
+
+RLS: the current organisation reads; written only by the employer definers (T-967 D5).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `company_id` | S0 |  | the crawled company the permission covers; no foreign key across the T-965 wall |
+| `granted_by` | S1 |  |  |
+| `text_version` | S0 |  |  |
+| `consent_text` | S0 |  | the exact public text shown at the tap |
+| `shows_description` | S0 |  | whether the shown text included the full description |
+| `previous_interval_s` | S0 |  | the board cadence before the first claim, restored on withdrawal |
+| `granted_at` | S1 |  |  |
+| `withdrawn_at` | S1 |  |  |
+| `withdrawn_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_claimed_jobs
+
+Owner **system** · RLS **yes** · item T-967 · retention: kept with the organisation, removed with it, by hand
+
+RLS: the current organisation reads. One active claim per job (partial unique index). Written only by definers.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `job_id` | S0 |  | the crawled jobs row; no foreign key across the wall |
+| `permission_id` | S1 |  |  |
+| `claimed_at` | S1 |  |  |
+| `released_at` | S1 |  |  |
+| `release_reason` | S1 |  | a code: withdrawn, org_unverified, domain_lapsed, job_duplicate, job_closed, board_unconfirmed, board_unchecked |
+| `delivery_choice` | S1 |  | null until answered \| in_app \| email \| hiring_system |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_link_requests
+
+Owner **system** · RLS **yes** · item T-967 · retention: 90 days after it ends, then removed
+
+RLS: the current organisation reads. Read by the link worker (T-967 part 2).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `created_by` | S1 |  |  |
+| `url` | S1 |  | a pasted link; may name a competitor's board, so never logged |
+| `status` | S1 |  | pending \| reading \| listing \| listed \| refused \| failed |
+| `code` | S1 |  | a refusal code such as not_your_domain |
+| `board_id` | S0 |  |  |
+| `job_count` | S0 |  |  |
+| `terminal_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
