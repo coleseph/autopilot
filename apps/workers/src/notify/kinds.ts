@@ -29,6 +29,7 @@ export const KINDS = [
   'ready_on_computer',
   'new_sign_in',
   'send_route_paused',
+  'employer_unverified',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -41,6 +42,7 @@ export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>([
   'billing_blocked',
   'new_sign_in',
   'send_route_paused',
+  'employer_unverified',
 ]);
 
 /** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
@@ -239,6 +241,23 @@ export function sendRoutePausedContent(ats: AtsKind, count: number): Notificatio
     title: 'Automatic sending is paused',
     body: `Automatic sending to job sites run on ${ATS_NAMES[ats]} is paused while we check its results. ${what} that were queued to send now need one click from you.`,
     link: '/applications',
+  };
+}
+
+/**
+ * T-969 AC 7: the organisation is no longer verified, so it can open nothing it received until it is.
+ * The body does not name it: the notice can be read on a lock screen or in a forwarded email.
+ */
+export function employerUnverifiedContent(
+  applicationId: string,
+  count: number,
+): NotificationContent {
+  const what = count === 1 ? 'the application' : `the ${String(count)} applications`;
+  return {
+    kind: 'employer_unverified',
+    title: 'A company you applied to is no longer verified',
+    body: `We can no longer confirm that a company you applied to controls its website. Until it passes our check again, it takes no new applications and cannot open ${what} you sent it. You do not have to do anything. You can also withdraw.`,
+    link: count === 1 ? `/applications/${applicationId}` : '/applications',
   };
 }
 

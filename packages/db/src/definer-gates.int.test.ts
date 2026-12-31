@@ -55,6 +55,9 @@ export const DEFINER_GATES = [
   // T-969: opens the employer copies, the receipts and what the delivery checks to app_deliver_in_app,
   // app_withdraw_shared, candidate_copy_reads and app_set_org_test.
   'app.in_app_delivery',
+  // T-969 AC 7: opens receipts, copies and the notice's outbox rows to app_employer_org_unverified, which
+  // runs for no user.
+  'app.org_unverified',
 ] as const;
 
 /**
@@ -257,6 +260,7 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'app_current_employer_org()',
       'app_current_employer_role()',
       'employer_accept_invitation(bytea,text)',
+      'employer_accept_terms(integer,text)',
       'employer_claim_check(uuid,text)',
       'employer_claim_create(text,text,bytea,text)',
       'employer_claim_withdraw(uuid,text)',

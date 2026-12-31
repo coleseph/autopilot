@@ -66,3 +66,15 @@ export async function employerApplicationRead(
   );
   return row ?? null;
 }
+
+/** An owner accepts a version of the employer terms (condition 15). False when it was already accepted. */
+export async function employerTermsAccept(
+  tx: Tx,
+  a: { readonly version: number; readonly traceId: string },
+): Promise<boolean> {
+  const [row] = await employerRows<{ accepted: boolean }>(
+    tx,
+    sql`SELECT employer_accept_terms(${a.version}, ${a.traceId}) AS accepted`,
+  );
+  return row?.accepted === true;
+}

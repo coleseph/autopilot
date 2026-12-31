@@ -487,6 +487,19 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /**
+   * T-969 AC 7: an organisation lost its verification while this user has open applications there.
+   * Queued by the database trigger that follows the status change, one row per user and lapse. An id
+   * and a count, never the organisation.
+   */
+  'notify.employer_unverified': z
+    .object({
+      userId: UUID,
+      applicationId: UUID,
+      count: z.int().min(1).max(10_000),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
   /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
   'gmail.sync': z
     .object({

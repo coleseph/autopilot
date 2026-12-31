@@ -50,7 +50,9 @@ const ALLOWED = new Set([
   'apps/workers/src/send/route-closed.int.test.ts',
   // T-969: defines and tests the environment record; it writes no pilot row.
   IN_APP_MIGRATION,
+  'packages/db/src/__tests__/in-app-world.ts',
   'packages/db/src/in-app-delivery.int.test.ts',
+  'packages/db/src/in-app-recipient.int.test.ts',
   'docs/security/register/tables/21_in_app.py',
 ]);
 

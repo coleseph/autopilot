@@ -11,6 +11,9 @@ import { sql } from 'drizzle-orm';
 import { auditEvents } from './schema/platform.js';
 import type { Tx } from './tx.js';
 
+/** The employer's half: the list, one application, the terms. */
+export * from './employer-applications.js';
+
 /** The rules `app_deliver_in_app` refuses with, as the exception's message. */
 export const DELIVERY_REFUSALS = [
   'application_not_found',
@@ -106,6 +109,33 @@ export async function closeSharedCopy(
     traceId,
   });
   return true;
+}
+
+export interface InAppRecipientRow {
+  readonly orgId: string;
+  readonly employerJobId: string;
+  readonly formVersionId: string | null;
+  /** The organisation is verified and the job is listed and not past its closing date. */
+  readonly takingApplications: boolean;
+  readonly isTest: boolean;
+  readonly senderIsOwner: boolean;
+  /** Whole days since the oldest domain claim that still holds; null when the organisation is not verified. */
+  readonly verifiedDaysAgo: number | null;
+  readonly termsVersion: number | null;
+}
+
+/** Who would receive this user's application; null when its job is not an in-app one. Read it in the send transaction. */
+export async function inAppRecipient(
+  tx: Tx,
+  applicationId: string,
+): Promise<InAppRecipientRow | null> {
+  const res = await tx.execute<InAppRecipientRow & Record<string, unknown>>(sql`
+    SELECT org_id AS "orgId", employer_job_id AS "employerJobId", form_version_id AS "formVersionId",
+           taking_applications AS "takingApplications", is_test AS "isTest",
+           sender_is_owner AS "senderIsOwner", verified_days_ago AS "verifiedDaysAgo",
+           terms_version AS "termsVersion"
+      FROM app_in_app_recipient(${applicationId}::uuid)`);
+  return res.rows[0] ?? null;
 }
 
 /** The days (UTC, `YYYY-MM-DD`) on which the employer opened this user's application. Never who. */

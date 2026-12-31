@@ -114,6 +114,7 @@ const FUNCTION_ALLOWLIST = [
   'app_current_employer_role()',
   'app_current_employer_user()',
   'employer_accept_invitation(bytea,text)',
+  'employer_accept_terms(integer,text)',
   'employer_claim_check(uuid,text)',
   'employer_claim_create(text,text,bytea,text)',
   'employer_claim_withdraw(uuid,text)',

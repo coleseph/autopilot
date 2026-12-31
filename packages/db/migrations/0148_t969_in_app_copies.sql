@@ -19,7 +19,9 @@
 -- - candidate_copy_reads: the days on which the employer opened the copy, with no name.
 -- - deploy_environment and app_deploy_env(): which environment this database serves, recorded by every
 --   migrate run. No row means "not prod" (condition 1).
--- - employer_orgs.is_test, set by staff only.
+-- - employer_orgs.is_test, set by staff only, and terms_version, accepted by an owner.
+-- - app_in_app_recipient: what the send check needs to know about the organisation.
+-- - app_employer_org_unverified: tells candidates when an organisation loses its verification (AC 7).
 --> statement-breakpoint
 CREATE TABLE "deploy_environment" (
 	"singleton" boolean DEFAULT true NOT NULL,
@@ -31,6 +33,14 @@ CREATE TABLE "deploy_environment" (
 );
 --> statement-breakpoint
 ALTER TABLE "employer_orgs" ADD COLUMN "is_test" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "employer_orgs" ADD COLUMN "terms_version" integer;
+--> statement-breakpoint
+ALTER TABLE "employer_orgs" ADD COLUMN "terms_accepted_at" timestamp with time zone;
+--> statement-breakpoint
+ALTER TABLE "employer_orgs" ADD COLUMN "terms_accepted_by" uuid;
+--> statement-breakpoint
+ALTER TABLE "employer_orgs" ADD CONSTRAINT "employer_orgs_terms_ck" CHECK (("terms_version" IS NULL) = ("terms_accepted_at" IS NULL) AND ("terms_version" IS NULL) = ("terms_accepted_by" IS NULL) AND "terms_version" >= 1);
 --> statement-breakpoint
 CREATE TABLE "shared_applications" (
 	"id" uuid PRIMARY KEY NOT NULL,
@@ -190,7 +200,31 @@ CREATE POLICY "employer_jobs_in_app_delivery" ON "employer_jobs" AS PERMISSIVE F
 CREATE POLICY "employer_orgs_in_app_delivery" ON "employer_orgs" AS PERMISSIVE FOR ALL TO autopilot_migrator
   USING (coalesce(current_setting('app.in_app_delivery', true), '') = 'on') WITH CHECK (coalesce(current_setting('app.in_app_delivery', true), '') = 'on');
 --> statement-breakpoint
-GRANT UPDATE ("is_test") ON "employer_orgs" TO autopilot_migrator;
+GRANT UPDATE ("is_test", "terms_version", "terms_accepted_at", "terms_accepted_by") ON "employer_orgs" TO autopilot_migrator;
+--> statement-breakpoint
+-- Any owner of the current organisation, not only the person who created it, may be behind an update a
+-- definer makes (terms here, the first domain claim in 0143).
+CREATE POLICY "employer_orgs_definer_update" ON "employer_orgs" AS PERMISSIVE FOR UPDATE TO autopilot_migrator
+  USING (id = app_current_employer_org()) WITH CHECK (id = app_current_employer_org());
+--> statement-breakpoint
+CREATE POLICY "employer_domain_claims_in_app_delivery" ON "employer_domain_claims" AS PERMISSIVE FOR SELECT TO autopilot_migrator
+  USING (coalesce(current_setting('app.in_app_delivery', true), '') = 'on');
+--> statement-breakpoint
+-- The lapse notice (AC 7): what it reads, and the one topic it may queue.
+CREATE POLICY "shared_applications_org_unverified" ON "shared_applications" AS PERMISSIVE FOR SELECT TO autopilot_migrator
+  USING (coalesce(current_setting('app.org_unverified', true), '') = 'on' AND "share_state" = 'shared');
+--> statement-breakpoint
+CREATE POLICY "application_receipts_org_unverified" ON "application_receipts" AS PERMISSIVE FOR SELECT TO autopilot_migrator
+  USING (coalesce(current_setting('app.org_unverified', true), '') = 'on');
+--> statement-breakpoint
+CREATE POLICY "applications_org_unverified" ON "applications" AS PERMISSIVE FOR SELECT TO autopilot_migrator
+  USING (coalesce(current_setting('app.org_unverified', true), '') = 'on');
+--> statement-breakpoint
+CREATE POLICY "outbox_employer_unverified" ON "outbox" AS PERMISSIVE FOR SELECT TO autopilot_migrator
+  USING (coalesce(current_setting('app.org_unverified', true), '') = 'on' AND "topic" = 'notify.employer_unverified');
+--> statement-breakpoint
+CREATE POLICY "outbox_employer_unverified_insert" ON "outbox" AS PERMISSIVE FOR INSERT TO autopilot_migrator
+  WITH CHECK (coalesce(current_setting('app.org_unverified', true), '') = 'on' AND "topic" = 'notify.employer_unverified' AND "status" = 'pending');
 --> statement-breakpoint
 -- A withdrawal is the candidate's act, so no employer user is on the row.
 CREATE POLICY "employer_audit_events_withdrawn" ON "employer_audit_events" AS PERMISSIVE FOR INSERT TO autopilot_migrator
@@ -243,6 +277,7 @@ CREATE FUNCTION app_set_deploy_env(p_env text) RETURNS void
   SET app.invite_redeem = ''
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -287,6 +322,7 @@ CREATE FUNCTION app_deploy_env() RETURNS text
   SET app.invite_redeem = ''
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -326,6 +362,7 @@ CREATE FUNCTION app_set_org_test(p_org uuid, p_is_test boolean, p_staff uuid, p_
   SET app.invite_redeem = ''
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -376,6 +413,7 @@ CREATE FUNCTION app_deliver_in_app(p_application uuid, p_copy uuid, p_form_versi
   SET app.invite_redeem = ''
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -483,6 +521,7 @@ CREATE FUNCTION app_withdraw_shared(p_application uuid, p_trace text) RETURNS bo
   SET app.invite_redeem = ''
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -542,6 +581,7 @@ CREATE FUNCTION app_receipt_deleted() RETURNS trigger
   SET app.invite_redeem = ''
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -590,6 +630,7 @@ CREATE FUNCTION candidate_copy_reads(p_application uuid) RETURNS SETOF date
   SET app.invite_redeem = ''
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -599,6 +640,168 @@ BEGIN
       FROM application_receipts r JOIN employer_audit_events e ON e.subject_id = r.copy_id::text AND e.action = 'application.read'
      WHERE r.application_id = p_application AND r.user_id = app_current_user_id()
      ORDER BY 1;
+END $$;
+--> statement-breakpoint
+-- Who would receive this user's application, read fresh for the send check (T-969 D2, conditions 2 and
+-- 15). No row when the job is not an in-app one. An organisation that is not verified has no days.
+CREATE FUNCTION app_in_app_recipient(p_application uuid) RETURNS TABLE (org_id uuid, employer_job_id uuid, form_version_id uuid, taking_applications boolean, is_test boolean, sender_is_owner boolean, verified_days_ago integer, terms_version integer)
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.auth_lookup = ''
+  SET app.billing_lookup = ''
+  SET app.gmail_lookup = ''
+  SET app.support_user = ''
+  SET app.support_scope = ''
+  SET app.support_check = ''
+  SET app.audio_sweep = ''
+  SET app.job_closure = ''
+  SET app.llm_budget = ''
+  SET app.enrich_demand = ''
+  SET app.notify_lookup = ''
+  SET app.files_sweep = ''
+  SET app.outbox_admin = ''
+  SET app.match_fanout = ''
+  SET app.ops_metrics = ''
+  SET app.email_fingerprint = ''
+  SET app.audit_export = ''
+  SET app.account_flags = ''
+  SET app.posting_clear = ''
+  SET app.push_token_claim = ''
+  SET app.employer_user_id = ''
+  SET app.employer_org_id = ''
+  SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
+  SET app.send_health = ''
+  SET app.crawl_demand = ''
+  SET app.detail_request = ''
+  SET app.invite_redeem = ''
+  SET app.employer_listing = ''
+  SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
+AS $$
+#variable_conflict use_column
+BEGIN
+  PERFORM set_config('app.in_app_delivery', 'on', true);
+  RETURN QUERY
+    SELECT o.id, j.id, j.live_form_version_id,
+           o.verification_status = 'verified' AND j.status = 'listed' AND (j.closing_at IS NULL OR j.closing_at > now()),
+           o.is_test, EXISTS (SELECT 1 FROM send_pilot_owner p WHERE p.pilot_user_id = a.user_id),
+           CASE WHEN o.verification_status = 'verified' THEN
+             (SELECT floor(extract(epoch FROM now() - min(c.verified_at)) / 86400)::integer FROM employer_domain_claims c
+               WHERE c.org_id = o.id AND c.status = 'verified') END,
+           o.terms_version
+      FROM applications a JOIN employer_jobs j ON j.job_id = a.job_id JOIN employer_orgs o ON o.id = j.org_id
+     WHERE a.id = p_application AND a.user_id = app_current_user_id();
+END $$;
+--> statement-breakpoint
+-- AC 7: an organisation that stops being verified, for whatever reason, takes no new application (the
+-- delivery refuses it) and its candidates are told. One row per candidate and lapse, queued with the
+-- status change itself. The payload names no organisation.
+CREATE FUNCTION app_employer_org_unverified() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.auth_lookup = ''
+  SET app.billing_lookup = ''
+  SET app.gmail_lookup = ''
+  SET app.support_user = ''
+  SET app.support_scope = ''
+  SET app.support_check = ''
+  SET app.audio_sweep = ''
+  SET app.job_closure = ''
+  SET app.llm_budget = ''
+  SET app.enrich_demand = ''
+  SET app.notify_lookup = ''
+  SET app.files_sweep = ''
+  SET app.outbox_admin = ''
+  SET app.match_fanout = ''
+  SET app.ops_metrics = ''
+  SET app.email_fingerprint = ''
+  SET app.audit_export = ''
+  SET app.account_flags = ''
+  SET app.posting_clear = ''
+  SET app.push_token_claim = ''
+  SET app.employer_user_id = ''
+  SET app.employer_org_id = ''
+  SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
+  SET app.send_health = ''
+  SET app.crawl_demand = ''
+  SET app.detail_request = ''
+  SET app.invite_redeem = ''
+  SET app.employer_listing = ''
+  SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
+AS $$
+#variable_conflict use_column
+BEGIN
+  PERFORM set_config('app.org_unverified', 'on', true);
+  INSERT INTO outbox (user_id, topic, payload, idempotency_key, status)
+    SELECT r.user_id, 'notify.employer_unverified',
+           jsonb_build_object('userId', r.user_id, 'applicationId', (array_agg(r.application_id ORDER BY r.sent_at DESC, r.id DESC))[1], 'count', count(*)),
+           'notify.employer_unverified:' || NEW.id::text || ':' || r.user_id::text || ':' || to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYYMMDD"T"HH24MISS.US'),
+           'pending'
+      FROM shared_applications s JOIN application_receipts r ON r.copy_id = s.id JOIN applications a ON a.id = r.application_id
+     WHERE s.org_id = NEW.id AND s.share_state = 'shared'
+       AND a.state IN ('submitted', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'offer')
+     GROUP BY r.user_id
+    ON CONFLICT (idempotency_key) DO NOTHING;
+  RETURN NULL;
+END $$;
+--> statement-breakpoint
+-- Condition 15: an owner accepts a version of the employer terms; never an older one than before.
+CREATE FUNCTION employer_accept_terms(p_version integer, p_trace text) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.auth_lookup = ''
+  SET app.billing_lookup = ''
+  SET app.gmail_lookup = ''
+  SET app.support_user = ''
+  SET app.support_scope = ''
+  SET app.support_check = ''
+  SET app.audio_sweep = ''
+  SET app.job_closure = ''
+  SET app.llm_budget = ''
+  SET app.enrich_demand = ''
+  SET app.notify_lookup = ''
+  SET app.files_sweep = ''
+  SET app.outbox_admin = ''
+  SET app.match_fanout = ''
+  SET app.ops_metrics = ''
+  SET app.email_fingerprint = ''
+  SET app.audit_export = ''
+  SET app.account_flags = ''
+  SET app.posting_clear = ''
+  SET app.push_token_claim = ''
+  SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
+  SET app.send_health = ''
+  SET app.crawl_demand = ''
+  SET app.detail_request = ''
+  SET app.invite_redeem = ''
+  SET app.employer_listing = ''
+  SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
+  SET app.user_id = ''
+  SET app.system_scope = ''
+  SET app.staff_id = ''
+  SET app.state_transition = ''
+  SET app.trace_id = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_org uuid := app_current_employer_org();
+BEGIN
+  IF v_org IS NULL OR app_current_employer_role() IS DISTINCT FROM 'owner' THEN
+    RAISE EXCEPTION 'an owner of the organisation is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE employer_orgs SET terms_version = p_version, terms_accepted_at = now(), terms_accepted_by = app_current_employer_user()
+   WHERE id = v_org AND coalesce(terms_version, 0) < p_version;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  INSERT INTO employer_audit_events (org_id, employer_user_id, action, subject_kind, subject_id, trace_id)
+    VALUES (v_org, app_current_employer_user(), 'org.terms_accepted', 'employer_terms', p_version::text, p_trace);
+  RETURN true;
 END $$;
 --> statement-breakpoint
 -- Newest day first; inside a day the order is the random id, so it says nothing about the time. A
@@ -634,6 +837,7 @@ CREATE FUNCTION employer_list_applications(p_job uuid, p_before_day date, p_befo
   SET app.invite_redeem = ''
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
   SET app.user_id = ''
   SET app.system_scope = ''
   SET app.staff_id = ''
@@ -696,6 +900,7 @@ CREATE FUNCTION employer_read_application(p_copy uuid, p_trace text) RETURNS TAB
   SET app.invite_redeem = ''
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
+  SET app.org_unverified = ''
   SET app.user_id = ''
   SET app.system_scope = ''
   SET app.staff_id = ''
@@ -761,6 +966,22 @@ REVOKE ALL ON FUNCTION candidate_copy_reads(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION candidate_copy_reads(uuid) TO autopilot_app;
 --> statement-breakpoint
+ALTER FUNCTION app_in_app_recipient(uuid) OWNER TO autopilot_migrator;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_in_app_recipient(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app_in_app_recipient(uuid) TO autopilot_app, autopilot_worker;
+--> statement-breakpoint
+ALTER FUNCTION app_employer_org_unverified() OWNER TO autopilot_migrator;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_employer_org_unverified() FROM PUBLIC;
+--> statement-breakpoint
+ALTER FUNCTION employer_accept_terms(integer, text) OWNER TO autopilot_migrator;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION employer_accept_terms(integer, text) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION employer_accept_terms(integer, text) TO autopilot_employer;
+--> statement-breakpoint
 ALTER FUNCTION employer_list_applications(uuid, date, uuid, integer, text) OWNER TO autopilot_migrator;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION employer_list_applications(uuid, date, uuid, integer, text) FROM PUBLIC;
@@ -781,6 +1002,9 @@ REVOKE ALL ON FUNCTION app_application_receipt_guard() FROM PUBLIC;
 --> statement-breakpoint
 CREATE TRIGGER "application_receipts_deleted" BEFORE DELETE ON "application_receipts" FOR EACH ROW EXECUTE FUNCTION app_receipt_deleted();
 --> statement-breakpoint
+CREATE TRIGGER "employer_orgs_unverified" AFTER UPDATE OF "verification_status" ON "employer_orgs" FOR EACH ROW
+  WHEN (OLD.verification_status = 'verified' AND NEW.verification_status <> 'verified') EXECUTE FUNCTION app_employer_org_unverified();
+--> statement-breakpoint
 COMMENT ON COLUMN "deploy_environment"."singleton" IS 'class=S0 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "deploy_environment"."env" IS 'class=S0 flags=';
@@ -788,6 +1012,12 @@ COMMENT ON COLUMN "deploy_environment"."env" IS 'class=S0 flags=';
 COMMENT ON COLUMN "deploy_environment"."set_at" IS 'class=S0 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "employer_orgs"."is_test" IS 'class=S1 flags=';
+--> statement-breakpoint
+COMMENT ON COLUMN "employer_orgs"."terms_version" IS 'class=S1 flags=';
+--> statement-breakpoint
+COMMENT ON COLUMN "employer_orgs"."terms_accepted_at" IS 'class=S1 flags=';
+--> statement-breakpoint
+COMMENT ON COLUMN "employer_orgs"."terms_accepted_by" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "shared_applications"."id" IS 'class=S1 flags=';
 --> statement-breakpoint
@@ -849,9 +1079,9 @@ COMMENT ON COLUMN "application_receipts"."created_at" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "application_receipts"."updated_at" IS 'class=S1 flags=';
 --> statement-breakpoint
--- The new gate is pinned on every definer function that exists.
+-- The two new gates are pinned on every definer function that exists.
 DO $$
-DECLARE r record;
+DECLARE r record; g text;
 BEGIN
   FOR r IN
     SELECT p.oid::regprocedure::text AS fn
@@ -859,6 +1089,8 @@ BEGIN
      WHERE n.nspname = 'public' AND p.prosecdef
        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
   LOOP
-    EXECUTE format('ALTER FUNCTION %s SET app.in_app_delivery = ''''', r.fn);
+    FOREACH g IN ARRAY ARRAY['app.in_app_delivery', 'app.org_unverified'] LOOP
+      EXECUTE format('ALTER FUNCTION %s SET %s = ''''', r.fn, g);
+    END LOOP;
   END LOOP;
 END $$;

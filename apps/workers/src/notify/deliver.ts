@@ -37,6 +37,7 @@ import {
   needsYouContent,
   newPhoneContent,
   sendRoutePausedContent,
+  employerUnverifiedContent,
   newSignInContent,
   newSignInSummaryContent,
   NOTIFY_STATES,
@@ -470,15 +471,13 @@ export async function sendNewSignInSummary(
 /** Outbox handlers for the notify topics. Wire into `drainOutboxOnce`. */
 export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
   return {
-    'notify.needs_you': (message: OutboxMessage<'notify.needs_you'>) => {
-      const p: OutboxPayload<'notify.needs_you'> = message.payload;
-      return deliverNotification(
+    'notify.needs_you': ({ payload: p, idempotencyKey }) =>
+      deliverNotification(
         deps,
         p.userId,
-        message.idempotencyKey,
+        idempotencyKey,
         needsYouContent(p.applicationId, p.reason),
-      );
-    },
+      ),
     'notify.export_ready': (message: OutboxMessage<'notify.export_ready'>) =>
       deliverNotification(
         deps,
@@ -504,6 +503,13 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
     },
     'notify.send_route_paused': ({ payload: p, idempotencyKey }) =>
       deliverNotification(deps, p.userId, idempotencyKey, sendRoutePausedContent(p.ats, p.count)),
+    'notify.employer_unverified': ({ payload: p, idempotencyKey }) =>
+      deliverNotification(
+        deps,
+        p.userId,
+        idempotencyKey,
+        employerUnverifiedContent(p.applicationId, p.count),
+      ),
     'notify.new_phone': (message: OutboxMessage<'notify.new_phone'>) =>
       deliverNotification(deps, message.payload.userId, message.idempotencyKey, newPhoneContent()),
     'notify.new_sign_in_summary': async (message: OutboxMessage<'notify.new_sign_in_summary'>) => {

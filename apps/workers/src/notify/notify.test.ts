@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { APPLICATION_STATES, TRANSITION_REASONS } from '@autopilot/contracts';
 import {
   digestContent,
+  employerUnverifiedContent,
   exportReadyContent,
   needsYouContent,
   newPhoneContent,
@@ -92,6 +93,8 @@ describe('content (T-005 S1: no S2/S3 in bodies)', () => {
     ...APPLICATION_STATES.map((s) => statusContent(APP, s)),
     digestContent({ submitted: 3, interview_requested: 1 }),
     exportReadyContent(),
+    employerUnverifiedContent(APP, 1),
+    employerUnverifiedContent(APP, 3),
   ];
   it('every body passes the tripwire and links stay inside the app', () => {
     for (const c of all) {
@@ -116,6 +119,17 @@ describe('content (T-005 S1: no S2/S3 in bodies)', () => {
       action: 'send',
       channels: ['email'],
     });
+  });
+  it('an employer that lost its check: one notice, not to be switched off, to the application or the list (T-969 AC 7)', () => {
+    const one = employerUnverifiedContent(APP, 1);
+    expect(one.link).toBe(`/applications/${APP}`);
+    expect(one.body).toContain('cannot open the application you sent');
+    const more = employerUnverifiedContent(APP, 3);
+    expect(more.link).toBe('/applications');
+    expect(more.body).toContain('the 3 applications');
+    const quiet = defaults({ notificationPrefs: { kinds: {} } });
+    expect(quiet.channels.employer_unverified.email).toBe(true);
+    expect(ACCOUNT_KINDS.has('employer_unverified')).toBe(true);
   });
   it('maps interview states to the urgent interview kind', () => {
     expect(statusContent(APP, 'interview_requested').kind).toBe('interview');

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-153 tables, 1660 columns: 5 S3, 95 S2, 903 S1, 657 S0.
+153 tables, 1663 columns: 5 S3, 95 S2, 906 S1, 657 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -2447,6 +2447,9 @@ RLS: the current organisation only, through app_current_employer_org().
 | `verification_status` | S1 |  | unverified \| pending \| verified \| rejected; shared reads need verified (D12, T-966) |
 | `created_by` | S1 |  |  |
 | `is_test` | S1 |  | a staff test organisation (T-969); written by staff only, not readable by the employer role |
+| `terms_version` | S1 |  | the employer terms version an owner accepted (T-969) |
+| `terms_accepted_at` | S1 |  |  |
+| `terms_accepted_by` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

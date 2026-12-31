@@ -53,6 +53,10 @@ export const employerOrgs = pgTable(
       .references(() => employerUsers.id), // S1
     /** T-969 D9: a staff test organisation, set by app_set_org_test only. */
     isTest: boolean('is_test').notNull().default(false), // S1
+    /** The employer terms version an owner accepted; null counts as none (T-969 condition 15). */
+    termsVersion: integer('terms_version'), // S1
+    termsAcceptedAt: timestamp('terms_accepted_at', TZ), // S1
+    termsAcceptedBy: uuid('terms_accepted_by'), // S1
     ...timestamps(),
   },
   (t) => [index('employer_orgs_created_by_idx').on(t.createdBy)],

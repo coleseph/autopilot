@@ -70,6 +70,12 @@ export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
     web: '/settings',
     channel: 'account',
   },
+  employer_unverified: {
+    title: 'News about an application you sent',
+    body: 'Open Autopilot to read it. You do not have to do anything.',
+    web: '/applications',
+    channel: 'account',
+  },
   send_route_paused: {
     title: 'Automatic sending is paused',
     body: 'Some applications need one click from you.',

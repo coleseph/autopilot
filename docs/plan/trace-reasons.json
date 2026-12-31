@@ -136,12 +136,7 @@
   },
   "T-969 AC 6": {
     "kind": "later-part",
-    "reason": "no route delivers an application yet: part 2a has the refusal in the delivery function with its database test; the send route of T-969 part 3 names this criterion in an API test title and removes this entry (moved here from T-966 AC 1)",
-    "until": "2027-01-06"
-  },
-  "T-969 AC 7": {
-    "kind": "later-part",
-    "reason": "part 2a makes the delivery function refuse a lapsed organisation; the one outbox event and the notice to candidates with open applications are T-969 part 2b, which names this criterion in a test title and removes this entry (moved here from T-966 AC 4)",
+    "reason": "no route delivers an application yet: part 2 has the refusal in the delivery function with its database test; the send route of T-969 part 3 names this criterion in an API test title and removes this entry (moved here from T-966 AC 1)",
     "until": "2027-01-06"
   },
   "T-832 AC 1": {

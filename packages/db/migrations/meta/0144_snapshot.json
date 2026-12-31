@@ -1,5 +1,5 @@
 {
-  "id": "46c75198-473f-496d-aaca-28a0215a4abe",
+  "id": "abaa353c-c7c7-4ac3-beb7-709fbbeaf9b1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -19275,6 +19275,24 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_accepted_by": {
+          "name": "terms_accepted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

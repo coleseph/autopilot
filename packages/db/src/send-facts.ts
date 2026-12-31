@@ -10,6 +10,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { FORM_USABLE_J } from './crawl-detail.js';
+import { inAppRecipient } from './in-app-delivery.js';
 import type { Tx } from './tx.js';
 
 export interface SendFactRow {
@@ -37,11 +38,11 @@ export interface RawSendFacts {
    * listing and is not loaded, so the missing-form rule above refuses the send as well.
    */
   readonly formBeingRead: boolean;
-  /** The T-975 block list is not built yet, so no company is blocked; T-975 wires it here (T-969 D11). */
+  /** The person hides their profile from the job's company, or the original posting's (T-975, T-969 D11). */
   readonly companyBlocked: boolean;
   /**
-   * Set for an in-app job (form host `autopilot`, T-969). Until T-969 part 2 reads the organisation's
-   * verification date, every in-app organisation counts as new: one-click sends only (condition 2).
+   * Set for an in-app job (form host `autopilot`, T-969). Null days (not verified, or the job is no
+   * longer the organisation's listed one) count as new: one-click sends only (condition 2).
    */
   readonly employerOrg: { readonly verifiedDaysAgo: number | null } | null;
 }
@@ -58,6 +59,7 @@ interface Head extends Record<string, unknown> {
   duplicate: boolean;
   provenance: boolean;
   native: boolean;
+  blocked: boolean;
   form_reading: boolean;
 }
 
@@ -145,6 +147,8 @@ export async function loadSendFacts(
                         SELECT 1 FROM unnest(d.cited_fact_ids) AS cf(id)
                          LEFT JOIN experience_facts x ON x.id = cf.id AND x.user_id = a.user_id
                          WHERE x.id IS NULL OR x.never_use OR x.updated_at > d.updated_at)) AS provenance,
+           EXISTS (SELECT 1 FROM candidate_visibility_blocks b WHERE b.user_id = a.user_id
+                    AND b.company_id IN (j.company_id, dj.company_id)) AS blocked,
            coalesce(fs.schema ->> 'ats' = 'autopilot', false) AS native,
            NOT (${FORM_USABLE_J}) AS form_reading
       FROM applications a
@@ -168,8 +172,10 @@ export async function loadSendFacts(
     scamFlag: h.scam,
     duplicate: h.duplicate,
     formBeingRead: h.form_reading,
-    companyBlocked: false,
-    employerOrg: h.native ? { verifiedDaysAgo: null } : null,
+    companyBlocked: h.blocked,
+    employerOrg: h.native
+      ? { verifiedDaysAgo: (await inAppRecipient(tx, applicationId))?.verifiedDaysAgo ?? null }
+      : null,
   };
 }
 
