@@ -7000,6 +7000,74 @@
                           },
                           "timeZone": {
                             "anyOf": [{ "type": "string", "maxLength": 64 }, { "type": "null" }]
+                          },
+                          "cancelledAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "invitation": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "endsAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "timeZone": {
+                                    "anyOf": [
+                                      { "type": "string", "maxLength": 64 },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "location": {
+                                    "anyOf": [
+                                      { "type": "string", "maxLength": 200 },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "meetingUrl": {
+                                    "anyOf": [
+                                      { "type": "string", "format": "uri" },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "format": {
+                                    "anyOf": [
+                                      { "type": "string", "enum": ["video", "phone", "onsite"] },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "interviewers": {
+                                    "maxItems": 5,
+                                    "type": "array",
+                                    "items": { "type": "string", "maxLength": 80 }
+                                  }
+                                },
+                                "required": [
+                                  "endsAt",
+                                  "timeZone",
+                                  "location",
+                                  "meetingUrl",
+                                  "format",
+                                  "interviewers"
+                                ],
+                                "additionalProperties": false
+                              },
+                              { "type": "null" }
+                            ]
                           }
                         },
                         "required": [

@@ -207,11 +207,6 @@
     "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
     "until": "2027-01-06"
   },
-  "T-847 AC 4": {
-    "kind": "later-part",
-    "reason": "T-847 is built in parts (parts 1 to 3 are the time zone, the hand link and the invitation); part 4 (the one list and the page of one interview) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-980 AC 3": {
     "kind": "later-part",
     "reason": "T-980 is built in two parts (part 1: shares, plan limits and the v2 functions; part 2: the ceiling, the pots and the route limits that follow active users); part 2 names this criterion in a test title and removes this entry",
