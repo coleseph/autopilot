@@ -12,6 +12,7 @@ import { chunks } from './batch.js';
 import { paySql } from './pay.js';
 import { idArray } from './processing-stages.js';
 import { writeStartRoles, type StartRoleInput } from './start-roles.js';
+import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
 
 const DESCRIPTION_CHARS = 8_000;
@@ -151,12 +152,14 @@ interface LiveRole {
 
 async function loadCopies(tx: Tx, roleIds: readonly string[]): Promise<Map<string, CopyRow[]>> {
   const res = await tx.execute<CopyRow & { role_id: string }>(sql`
-    SELECT j.role_id, j.id, j.posted_at::text, j.first_seen_at::text, j.last_seen_at::text,
+    SELECT j.role_id, j.id, j.posted_at::text, j.first_seen_at::text,
+           ${lastSeenJ}::text AS last_seen_at,
            j.ghost_score, j.source_tier, s.key AS source_key,
            (SELECT array_agg(l.geo_place_id::text) FROM job_locations l
              WHERE l.job_id = j.id AND l.geo_place_id IS NOT NULL) AS place_ids,
            (SELECT array_agg(l.country) FROM job_locations l WHERE l.job_id = j.id) AS countries
     FROM jobs j LEFT JOIN job_sources s ON s.id = j.source_id
+    LEFT JOIN company_boards b ON b.id = j.board_id
     WHERE j.role_id = ANY(${idArray(roleIds)})`);
   const out = new Map<string, CopyRow[]>();
   for (const row of res.rows) {

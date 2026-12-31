@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-150 tables, 1620 columns: 5 S3, 88 S2, 861 S1, 666 S0.
+149 tables, 1606 columns: 5 S3, 88 S2, 861 S1, 652 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -170,7 +170,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
-| [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
 
 ## 3. Columns by table
 
@@ -744,6 +743,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `retired_at` | S0 |  |  |
 | `discovered_via` | S0 |  |  |
 | `listing_held_at` | S0 |  | set when a listing would have closed over half the board's jobs |
+| `listed_at` | S0 |  | the last complete listing; the last-seen time of every open job on it (T-826) |
 | `refresh_interval_s` | S0 |  | adaptive cadence, 1 h to 24 h (T-714) |
 | `due_at` | S0 |  |  |
 | `listing_hash` | S0 |  | hash of the last listing (T-714) |
@@ -3015,30 +3015,4 @@ Counts only; holds no card and no user id.
 | `region_code` | S0 |  |  |
 | `card_count` | S0 |  |  |
 | `refreshed_at` | S0 |  |  |
-
-### Discovery
-
-#### start_roles
-
-Owner **global** · RLS **no** · item T-865 · retention: with its search row; deleted when the role closes
-
-One narrow row for each role that may be counted for a visitor of the start page. Holds no text and nothing a visitor said (T-865 D2).
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `role_id` | S0 |  |  |
-| `title_id` | S0 |  |  |
-| `level` | S0 |  |  |
-| `work_type` | S0 |  |  |
-| `refuses_sponsor` | S0 |  |  |
-| `needs_us_person` | S0 |  |  |
-| `needs_clearance` | S0 |  |  |
-| `pay_top_usd` | S0 |  |  |
-| `mode` | S0 |  |  |
-| `remote_us` | S0 |  |  |
-| `in_us` | S0 |  |  |
-| `place_ids` | S0 |  |  |
-| `states` | S0 |  |  |
-| `first_listed_at` | S0 |  |  |
-| `hidden` | S0 |  |  |
 

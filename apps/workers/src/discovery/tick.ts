@@ -7,6 +7,7 @@ import { GreenhouseJobSchema, greenhouseApiToSchema } from '@autopilot/ats-adapt
 import type { FormSchema } from '@autopilot/ats-core';
 import {
   claimLeasedBoards,
+  clearBoardListed,
   ensureFeedBoards,
   ensureJobSources,
   LeaseLost,
@@ -45,6 +46,7 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { retryDeadlock } from './deadlock.js';
 import { detailsPart, queueListedDetails, storeListedJobs } from './detail-queue.js';
+import { listedPostings } from './listed-postings.js';
 import { listingPart, writeQuarantine } from './quarantine.js';
 import { releaseWithDeferral } from './release.js';
 
@@ -371,7 +373,12 @@ export async function writeListing(
   for (const u of unchanged) {
     seenBySource.set(u.sourceKey, [...(seenBySource.get(u.sourceKey) ?? []), u]);
   }
-  await storeListedJobs(tx, { boardId, sourceId, jobs, toDiscovered });
+  // T-826: a complete listing leaves one mark on the board, a cut one a mark on every posting.
+  const whole =
+    write.complete && jobs.length + unchanged.length + (write.quarantined?.length ?? 0) > 0;
+  const touch = !write.complete;
+  if (!whole) await clearBoardListed(tx, boardId);
+  await storeListedJobs(tx, { boardId, sourceId, jobs, toDiscovered, touch });
   for (const j of jobs) {
     const schema = formSchemaOf(j);
     if (schema === null) continue;
@@ -386,7 +393,7 @@ export async function writeListing(
   // T-714 §4: postings listed again with the same list entry are only marked seen, in the
   // same transaction, so the closure check below sees the whole listing.
   for (const [key, seen] of seenBySource) {
-    await markPostingsSeen(tx, { sourceId: sourceId(key), seen });
+    await markPostingsSeen(tx, { sourceId: sourceId(key), boardId, seen, touch });
   }
   // T-821: the details this listing wants are queued here, inside the fenced commit.
   await queueListedDetails(tx, { boardId, sourceId, write });
@@ -395,10 +402,9 @@ export async function writeListing(
   // hours apart, and a mass close (over max(5, half the board)) is held until a later listing confirms it. An empty list is
   // treated as an outage, not as "every job closed". Failed, blocked and not-modified listings
   // never reach this sink at all, and a listing cut short at a page cap closes nothing.
-  const closed =
-    write.complete && jobs.length + unchanged.length + (write.quarantined?.length ?? 0) > 0
-      ? (await reconcileBoardListing(tx, boardId)).closedJobIds
-      : [];
+  const closed = whole
+    ? (await reconcileBoardListing(tx, boardId, listedPostings(write, sourceId))).closedJobIds
+    : [];
   // T-961 D4: in the same transaction, so a closed job leaves search within this crawl cycle.
   await refreshRolesAfterListing(tx, {
     boardId,

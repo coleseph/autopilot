@@ -334,7 +334,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 posting detail queue (real Po
           ),
           now: at,
         });
-        await reconcileBoardListing(tx, boardId);
+        await reconcileBoardListing(tx, boardId, [
+          { sourceId, externalIds: ids.map((n) => `job-${String(n)}`) },
+        ]);
         await recordLeasedBoardCheck(
           tx,
           lease,

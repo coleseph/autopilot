@@ -160,7 +160,7 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
       [jobId],
     );
     await tx(async (t) => {
-      const { closedJobIds } = await reconcileBoardListing(t, ownBoard);
+      const { closedJobIds } = await reconcileBoardListing(t, ownBoard, []);
       await refreshRolesAfterListing(t, {
         boardId: ownBoard,
         closedJobIds,
