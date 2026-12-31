@@ -54,7 +54,14 @@ function applyChanges(state: StartState, input: StartFactsInput): StartState {
   next = input.skip.reduce(skipFact, next);
   next = input.decline.reduce(declineWidening, next);
   for (const key of FACT_KEYS) next = tapped(next, key, input.set);
-  return next;
+  return payAnswered(next, input.payBasis);
+}
+
+/** "Base pay": the figure is saved as the lowest pay. "With commission": it is not used (T-867 AC 6). */
+function payAnswered(state: StartState, answer: StartFactsInput['payBasis']): StartState {
+  if (answer === undefined) return state;
+  if (answer.basis === 'total') return skipFact(state, 'lowestPay');
+  return setFact(state, 'lowestPay', { value: answer.pay, origin: 'tapped', confirmed: true });
 }
 
 function tapped(state: StartState, key: FactKey, set: StartFactValues): StartState {
@@ -66,6 +73,7 @@ function tapped(state: StartState, key: FactKey, set: StartFactValues): StartSta
 }
 
 const changesNothing = (input: StartFactsInput): boolean =>
+  input.payBasis === undefined &&
   input.remove.length + input.skip.length + input.decline.length === 0 &&
   Object.values(input.set).every((v) => v === undefined);
 
@@ -141,6 +149,7 @@ export function createStartService(deps: StartDeps): StartService {
         return finish(cookie, guest, state, tail, {
           noticeVersion: input.noticeVersion,
           shown: input.shown,
+          before: input.payBasis?.basis === 'total' ? reply({ is: 'pay_total_unused' }) : [],
         });
       }),
 

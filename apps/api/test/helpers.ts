@@ -228,6 +228,8 @@ const NO_START: StartAnswer = {
   choice: null,
   lines: [],
   next: null,
+  panel: [],
+  payCheck: null,
 };
 /** Static start service (T-863); the real one is exercised in start.int.test.ts. */
 export const fakeStart: StartService = {

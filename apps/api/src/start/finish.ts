@@ -6,10 +6,12 @@
 import {
   type FactKey,
   type StartAnswer,
+  type StartLine,
+  type StartPay,
   type StartShown,
   type StartState,
 } from '@autopilot/contracts';
-import { markAsked } from '@autopilot/core';
+import { markAsked, panelLines, reply, type PanelNames, type StartLexicon } from '@autopilot/core';
 import type { Tail } from './counter';
 import { explain } from './lines';
 import type { StartWordsHolder } from './lexicon-load';
@@ -28,12 +30,29 @@ export interface FinishArgs {
   /** A typed message was read without a model: say so in words. */
   readonly rulesOnlyNote?: boolean;
   readonly leftOut?: 'cut' | 'unsure' | null;
+  /** Sentences that come first (the answer to the pay question). */
+  readonly before?: readonly StartLine[];
+  /** A pay figure held back until the person says base or total. */
+  readonly payCheck?: StartPay | null;
 }
 
 export interface FinishDeps {
   readonly sessions: GuestSessions;
   readonly words: StartWordsHolder;
   readonly cookie: StartCookie;
+}
+
+/** Names for the panel from the word lists; a name the lists do not know is left out. */
+function namesOf(lex: StartLexicon | null): PanelNames {
+  const titles = new Map<string, string>();
+  const places = new Map<string, string>();
+  for (const e of lex?.titles.values() ?? []) titles.set(e.id, e.name);
+  for (const rows of lex?.places.values() ?? []) for (const r of rows) places.set(r.id, r.name);
+  return {
+    title: (id) => titles.get(id) ?? null,
+    place: (id) => places.get(id) ?? null,
+    state: (code) => code.replace('US-', ''),
+  };
 }
 
 export async function finishAnswer(deps: FinishDeps, args: FinishArgs): Promise<StartAnswer> {
@@ -66,13 +85,24 @@ export async function finishAnswer(deps: FinishDeps, args: FinishArgs): Promise<
       next = null;
     }
   }
+  const check = args.payCheck ?? null;
+  const ask =
+    check === null
+      ? []
+      : reply({ is: 'ask_pay_basis', amount: check.amount, period: check.period });
   return {
     state,
+    panel: panelLines(state.facts, namesOf(words?.lexicon ?? null)),
+    payCheck: check,
     count: tail.count,
     jobs: tail.jobs,
     rulesOnly: args.rulesOnly,
     choice: args.choice,
-    lines: explained.lines,
+    lines: [
+      ...(args.before ?? []),
+      ...explained.lines,
+      ...ask.map((l) => ({ id: l.id, text: l.text })),
+    ],
     next,
   };
 }

@@ -13569,9 +13569,64 @@
                         },
                         { "type": "null" }
                       ]
+                    },
+                    "panel": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          },
+                          "label": { "type": "string", "maxLength": 40 },
+                          "text": { "type": "string", "maxLength": 300 }
+                        },
+                        "required": ["fact", "label", "text"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "payCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amount": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "period": { "type": "string", "enum": ["year", "hour"] },
+                            "currency": { "type": "string", "const": "USD" }
+                          },
+                          "required": ["amount", "period", "currency"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["state", "count", "jobs", "rulesOnly", "choice", "lines", "next"],
+                  "required": [
+                    "state",
+                    "count",
+                    "jobs",
+                    "rulesOnly",
+                    "choice",
+                    "lines",
+                    "next",
+                    "panel",
+                    "payCheck"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -14231,9 +14286,64 @@
                         },
                         { "type": "null" }
                       ]
+                    },
+                    "panel": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          },
+                          "label": { "type": "string", "maxLength": 40 },
+                          "text": { "type": "string", "maxLength": 300 }
+                        },
+                        "required": ["fact", "label", "text"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "payCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amount": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "period": { "type": "string", "enum": ["year", "hour"] },
+                            "currency": { "type": "string", "const": "USD" }
+                          },
+                          "required": ["amount", "period", "currency"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["state", "count", "jobs", "rulesOnly", "choice", "lines", "next"],
+                  "required": [
+                    "state",
+                    "count",
+                    "jobs",
+                    "rulesOnly",
+                    "choice",
+                    "lines",
+                    "next",
+                    "panel",
+                    "payCheck"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -14264,6 +14374,28 @@
                     "type": "object",
                     "properties": { "fits": { "type": "integer", "minimum": 0, "maximum": 10000 } },
                     "required": ["fits"],
+                    "additionalProperties": false
+                  },
+                  "payBasis": {
+                    "type": "object",
+                    "properties": {
+                      "pay": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "period": { "type": "string", "enum": ["year", "hour"] },
+                          "currency": { "type": "string", "const": "USD" }
+                        },
+                        "required": ["amount", "period", "currency"],
+                        "additionalProperties": false
+                      },
+                      "basis": { "type": "string", "enum": ["base", "total"] }
+                    },
+                    "required": ["pay", "basis"],
                     "additionalProperties": false
                   },
                   "noticeVersion": {
@@ -15130,9 +15262,64 @@
                         },
                         { "type": "null" }
                       ]
+                    },
+                    "panel": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          },
+                          "label": { "type": "string", "maxLength": 40 },
+                          "text": { "type": "string", "maxLength": 300 }
+                        },
+                        "required": ["fact", "label", "text"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "payCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amount": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "period": { "type": "string", "enum": ["year", "hour"] },
+                            "currency": { "type": "string", "const": "USD" }
+                          },
+                          "required": ["amount", "period", "currency"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["state", "count", "jobs", "rulesOnly", "choice", "lines", "next"],
+                  "required": [
+                    "state",
+                    "count",
+                    "jobs",
+                    "rulesOnly",
+                    "choice",
+                    "lines",
+                    "next",
+                    "panel",
+                    "payCheck"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -15820,9 +16007,64 @@
                         },
                         { "type": "null" }
                       ]
+                    },
+                    "panel": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          },
+                          "label": { "type": "string", "maxLength": 40 },
+                          "text": { "type": "string", "maxLength": 300 }
+                        },
+                        "required": ["fact", "label", "text"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "payCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amount": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "period": { "type": "string", "enum": ["year", "hour"] },
+                            "currency": { "type": "string", "const": "USD" }
+                          },
+                          "required": ["amount", "period", "currency"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
                     }
                   },
-                  "required": ["state", "count", "jobs", "rulesOnly", "choice", "lines", "next"],
+                  "required": [
+                    "state",
+                    "count",
+                    "jobs",
+                    "rulesOnly",
+                    "choice",
+                    "lines",
+                    "next",
+                    "panel",
+                    "payCheck"
+                  ],
                   "additionalProperties": false
                 }
               }
