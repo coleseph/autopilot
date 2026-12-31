@@ -79,6 +79,10 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
       'the employer verification tick connects as its own database login (autopilot_verifier_login), so it needs a verifier worker role and service before any schedule can run it (T-966 part 2b)',
     owner: 'T-966',
   },
+  runRetiredBoardClose: {
+    reason: 'a step of the crawl.measures job, run after the measures pass',
+    owner: 'T-828',
+  },
   runRoleBackfill: {
     reason: 'runs in the discovery.dedupe task, after the pass and under its per-root locks',
     owner: 'T-961',
