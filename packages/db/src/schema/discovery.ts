@@ -81,6 +81,8 @@ export const companyBoards = pgTable(
     failureCount: integer('failure_count').default(0).notNull(), // S0
     retiredAt: timestamp('retired_at', TZ), // S0
     listingHeldAt: timestamp('listing_held_at', TZ), // S0
+    /** T-826: the last complete listing. Every open job it did not miss was seen then (last-seen.ts). */
+    listedAt: timestamp('listed_at', TZ), // S0
     discoveredVia: text('discovered_via'), // S0
     // T-714 §3, §4: adaptive cadence, conditional requests, detail sweep.
     refreshIntervalS: integer('refresh_interval_s').default(3600).notNull(), // S0
@@ -225,7 +227,6 @@ export const jobs = pgTable(
       .where(sql`role_id is not null`),
     index('jobs_role_id_idx').on(t.roleId),
     sourceTierCheck(t.sourceTier),
-    index('jobs_enrich_batch_id_idx').on(t.enrichBatchId),
 
     uniqueIndex('jobs_source_external_key').on(t.sourceId, t.externalId),
     index('jobs_enrich_pending_idx')
@@ -251,7 +252,6 @@ export const jobs = pgTable(
       ),
     index('jobs_company_idx').on(t.companyId),
     index('jobs_board_idx').on(t.boardId),
-    index('jobs_dedupe_idx').on(t.dedupeFingerprint),
     index('jobs_fingerprint_block_idx').on(sql`left(${t.dedupeFingerprint}, 16)`),
     index('jobs_duplicate_of_idx')
       .on(t.duplicateOf)
@@ -268,9 +268,6 @@ export const jobs = pgTable(
       .on(t.postedAt)
       .where(sql`closed_at is null`),
     index('jobs_title_idx').on(t.titleId),
-    index('jobs_title_recall_idx')
-      .on(t.titleId, t.lastSeenAt.desc().nullsLast(), t.id)
-      .where(sql`closed_at is null and enrich_status = 'done'`),
     index('jobs_title_recall_full_idx')
       .on(t.titleId, t.lastSeenAt.desc().nullsLast(), t.id)
       .where(sql`closed_at is null and enrich_level = 'full'`),
