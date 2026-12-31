@@ -21,6 +21,9 @@ export const AUTO_EGRESS_DOMAINS: readonly string[] = [
  * subnets, and the Network Firewall lets those subnets reach only that vendor's exact hosts (plus
  * the shared asset domains). SNI names a host, not a tenant, so this is the finest pin TLS allows;
  * another tenant's board on the same host stays covered by the browser host pin and SubmitGate.
+ *
+ * Add a vendor at the END only: the runner network hands out address blocks in this order, and a
+ * vendor put in the middle moves the subnets of those after it (T-759; infra layout test).
  */
 export const AUTO_VENDORS = ['greenhouse', 'lever', 'ashby'] as const;
 export type AutoVendor = (typeof AUTO_VENDORS)[number];

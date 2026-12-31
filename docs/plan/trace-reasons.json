@@ -92,6 +92,46 @@
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); part 4 (the listing worker runs the scam score, which part 1 moved to packages/core) names it in a test title and replaces this entry",
     "until": "2027-01-02"
   },
+  "T-759 AC 1": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the route order (the runner first, with or without a paired extension) and the fixture sends on the three systems, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 2": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the closed or unreadable switch and the reason shown, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 3": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the launcher's waiting line at the cap, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 4": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the stop at a visible check, an emailed code or a login, with the link and the prepared answers, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 7": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the runner's share in each environment's AWS budget (T-981), names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 8": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the pilot record's minutes, image size and checks met, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 9": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the route change, which must leave the existing T-959 record test unchanged, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-759 AC 10": {
+    "kind": "later-part",
+    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the browser journey from sign-up to the first send without the extension, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
   "T-969 AC 1": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 3 (the delivery worker's kill-and-rerun integration test, on the part 2 unique copy and receipt) names it in a test title and replaces this entry",
