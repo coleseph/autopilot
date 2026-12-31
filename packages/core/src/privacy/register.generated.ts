@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '93d61be6d9dd79ca44ff7a31d21038222037ca8dc599ce628c4cde0d3366cd87';
+export const REGISTER_HASH = 'dcbaef4da20f27345a4321256fd3bb0b657f3fd7356da36d78d0a58b169ff80b';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2136,7 +2136,8 @@ export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'jobs',
     owner: 'global',
-    retention: 'closed jobs kept 2 years for analytics',
+    retention:
+      'closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827)',
     columns: [
       {
         name: 'id',
@@ -2537,7 +2538,7 @@ export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'job_enrichments',
     owner: 'global',
-    retention: 'unreferenced rows deleted after 90 days (T-307 sweep)',
+    retention: 'unreferenced rows deleted after 90 days (T-827)',
     columns: [
       {
         name: 'id',
@@ -4366,6 +4367,83 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'sender_verified',
         cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cancelled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'interview_invitations',
+    owner: 'user',
+    retention: '18 months',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'interview_item_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ical_uid',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'sequence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ends_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'time_zone',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'location',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'meeting_url',
+        cls: 'S2',
+        flags: 'U',
+      },
+      {
+        name: 'format',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'interviewers',
+        cls: 'S2',
         flags: '',
       },
       {
@@ -8518,7 +8596,8 @@ export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'posting_quarantine',
     owner: 'global',
-    retention: 'until the posting reads again, leaves the listing, or its board is removed',
+    retention:
+      'until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed',
     columns: [
       {
         name: 'id',
@@ -9085,6 +9164,88 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'start_roles',
+    owner: 'global',
+    retention: 'with its search row; deleted when the role closes',
+    columns: [
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'title_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'level',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'work_type',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refuses_sponsor',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'needs_us_person',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'needs_clearance',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_top_usd',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'mode',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_us',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'in_us',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'place_ids',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'states',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_listed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'hidden',
         cls: 'S0',
         flags: '',
       },

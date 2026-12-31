@@ -1,6 +1,7 @@
 import {
   AppError,
   interviewsDismiss,
+  interviewsLink,
   interviewsList,
   interviewsPrepPack,
   interviewsPrepPackRegenerate,
@@ -36,6 +37,10 @@ export function registerInterviewRoutes(app: FastifyInstance): void {
   defineRoute(app, interviewsSchedule, {
     ownership,
     handler: (c) => svc().schedule(tx(c), uid(c), c.params.itemId, new Date(c.body.scheduledAt)),
+  });
+  defineRoute(app, interviewsLink, {
+    ownership,
+    handler: (c) => svc().link(tx(c), uid(c), c.params.itemId, c.body.applicationId),
   });
   defineRoute(app, interviewsThankYou, {
     ownership,

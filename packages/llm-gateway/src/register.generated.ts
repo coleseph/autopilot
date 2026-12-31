@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b7abda1777cd6e5a88753c064828a108682144a08b8f8bc1b909d2da816656bc';
+export const REGISTER_HASH = 'bf4897597813c79b854c4b0bc67c75c683e0300d26a4ab4fb7e0f8d941c8a6dc';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -663,7 +663,21 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'intent_lexicon.updated_at': { cls: 'S0', flags: '' },
   'intent_lexicon.version': { cls: 'S0', flags: '' },
   'intent_lexicon.weight': { cls: 'S0', flags: '' },
+  'interview_invitations.created_at': { cls: 'S1', flags: '' },
+  'interview_invitations.ends_at': { cls: 'S1', flags: '' },
+  'interview_invitations.format': { cls: 'S1', flags: '' },
+  'interview_invitations.ical_uid': { cls: 'S2', flags: '' },
+  'interview_invitations.id': { cls: 'S1', flags: '' },
+  'interview_invitations.interview_item_id': { cls: 'S1', flags: '' },
+  'interview_invitations.interviewers': { cls: 'S2', flags: '' },
+  'interview_invitations.location': { cls: 'S2', flags: '' },
+  'interview_invitations.meeting_url': { cls: 'S2', flags: 'U' },
+  'interview_invitations.sequence': { cls: 'S1', flags: '' },
+  'interview_invitations.time_zone': { cls: 'S1', flags: '' },
+  'interview_invitations.updated_at': { cls: 'S1', flags: '' },
+  'interview_invitations.user_id': { cls: 'S1', flags: '' },
   'interview_items.application_id': { cls: 'S1', flags: '' },
+  'interview_items.cancelled_at': { cls: 'S1', flags: '' },
   'interview_items.created_at': { cls: 'S1', flags: '' },
   'interview_items.deadline_at': { cls: 'S1', flags: '' },
   'interview_items.email_event_id': { cls: 'S1', flags: '' },
@@ -1432,6 +1446,21 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'staff_users.session_epoch': { cls: 'S0', flags: '' },
   'staff_users.terms_confirmer': { cls: 'S0', flags: '' },
   'staff_users.updated_at': { cls: 'S0', flags: '' },
+  'start_roles.first_listed_at': { cls: 'S0', flags: '' },
+  'start_roles.hidden': { cls: 'S0', flags: '' },
+  'start_roles.in_us': { cls: 'S0', flags: '' },
+  'start_roles.level': { cls: 'S0', flags: '' },
+  'start_roles.mode': { cls: 'S0', flags: '' },
+  'start_roles.needs_clearance': { cls: 'S0', flags: '' },
+  'start_roles.needs_us_person': { cls: 'S0', flags: '' },
+  'start_roles.pay_top_usd': { cls: 'S0', flags: '' },
+  'start_roles.place_ids': { cls: 'S0', flags: '' },
+  'start_roles.refuses_sponsor': { cls: 'S0', flags: '' },
+  'start_roles.remote_us': { cls: 'S0', flags: '' },
+  'start_roles.role_id': { cls: 'S0', flags: '' },
+  'start_roles.states': { cls: 'S0', flags: '' },
+  'start_roles.title_id': { cls: 'S0', flags: '' },
+  'start_roles.work_type': { cls: 'S0', flags: '' },
   'story_bank.action': { cls: 'S1', flags: 'F' },
   'story_bank.competencies': { cls: 'S1', flags: '' },
   'story_bank.created_at': { cls: 'S1', flags: '' },

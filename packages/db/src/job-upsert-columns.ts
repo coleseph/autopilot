@@ -64,6 +64,24 @@ export const WHOLE_POSTING = sql`
                                ELSE jobs.enrich_attempts END`;
 
 /**
+ * Pay read out of the posting's text (`comp_source = 'text'`) is no part of what a list states, so a
+ * list entry without pay has nothing to say about it. It stays until the detail or the rules that
+ * read the new text settle it.
+ */
+const textPayOnly = sql`jobs.comp_source = 'text'
+  AND EXCLUDED.pay_min IS NULL AND EXCLUDED.pay_max IS NULL`;
+
+const listed = (column: string): SQL => {
+  const c = sql.raw(column);
+  return sql`${c} = CASE WHEN ${textPayOnly} THEN jobs.${c} ELSE EXCLUDED.${c} END`;
+};
+
+const listPay = sql`${listed('comp_min')}, ${listed('comp_max')}, ${listed('pay_min')},
+  ${listed('pay_max')}, ${listed('comp_currency')},
+  comp_source = CASE WHEN EXCLUDED.pay_min IS NOT NULL OR EXCLUDED.pay_max IS NOT NULL
+                     THEN 'ats' ELSE jobs.comp_source END`;
+
+/**
  * T-821 D2, list mode: on a posting already stored, the list step writes only what the list
  * carries. The columns the detail owns are kept, and the content hash, version, fingerprint and
  * enrichment state are left alone: they move once, when the posting's queue row ends
@@ -71,13 +89,7 @@ export const WHOLE_POSTING = sql`
  * (T-961 D4): a changed list entry or a reopen marks the change, the same entry again does not.
  */
 export function listColumns(adds: DetailAdds) {
-  const payColumns = adds.includes('pay')
-    ? sql`pay_min = jobs.pay_min`
-    : sql`comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max,
-        pay_min = EXCLUDED.pay_min, pay_max = EXCLUDED.pay_max,
-        comp_source = CASE WHEN EXCLUDED.pay_min IS NOT NULL OR EXCLUDED.pay_max IS NOT NULL
-                           THEN 'ats' ELSE jobs.comp_source END,
-        comp_currency = EXCLUDED.comp_currency`;
+  const payColumns = adds.includes('pay') ? sql`pay_min = jobs.pay_min` : listPay;
   const text = adds.includes('text')
     ? sql`description_text = jobs.description_text`
     : sql`description_text = EXCLUDED.description_text,

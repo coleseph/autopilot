@@ -29,6 +29,13 @@ export const REVIEW_DONE_TEXT = {
   approveCover: 'Cover letter approved. Later letters for this profile will not ask again.',
 } as const;
 
+/**
+ * T-745: beside a profile's first letter. One press approves the application and this letter as the
+ * template that later applications of the profile reuse.
+ */
+export const FIRST_COVER_NOTE =
+  'This is the first cover letter for this profile. Approving below approves it too, and later letters for this profile will reuse it as their template. Editing any part afterwards asks you again.';
+
 /** After approving on a phone, or at phone width: where to submit (T-732 section 5). */
 export const HANDOFF_PHONE =
   "Open Autopilot in Chrome on your computer to submit. It's at the top of your list.";

@@ -34,7 +34,7 @@ Every app and package, with what it may import. The table is generated from `too
 | Unit | Purpose | May import (workspace packages) |
 |---|---|---|
 | `apps/admin` | Support console: audited, ticketed staff actions with no standing data access (T-512) | `ats-core`, `config`, `contracts`, `core`, `db`, `observability` |
-| `apps/api` | Fastify API: routes, services, repositories; the only writer of user data | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `files`, `inbox`, `intents`, `kv`, `observability` |
+| `apps/api` | Fastify API: routes, services, repositories; the only writer of user data | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `files`, `inbox`, `intents`, `kv`, `observability`, `sources` |
 | `apps/employer` | Next.js employer app on its own origin: renders and forwards to the employer API; no candidate code (T-965 D1, D11) | `contracts`, `core`, `ui` |
 | `apps/extension` | MV3 browser extension: content scripts per ATS and the review panel; never submits | `ats-adapters`, `ats-core`, `contracts` |
 | `apps/mobile` | Expo (React Native) phone app: a viewing and approving companion, never submits an application (T-903) | `app-client`, `contracts`, `core` |
@@ -57,7 +57,7 @@ Every app and package, with what it may import. The table is generated from `too
 | `packages/inbox` | Email triage: classifier, rules, linking to applications and undo | `contracts`, `crypto`, `db`, `llm-gateway`, `observability` |
 | `packages/intents` | Question Intent Library: taxonomy, lexicon and matcher | `ats-core`, `contracts`, `core`, `db`, `llm-gateway`, `observability` |
 | `packages/kv` | Shared key-value store (Valkey) for auth state and rate limits, fail-closed | `contracts` |
-| `packages/llm-gateway` | The only path to any model: routing, prompts, caching, budgets, ledger, replay | `db`, `observability` |
+| `packages/llm-gateway` | The only path to any model: routing, prompts, caching, budgets, ledger, replay | `db`, `kv`, `observability` |
 | `packages/observability` | OpenTelemetry setup, the redacting logger and the audit writer | `contracts`, `core`, `db` |
 | `packages/sources` | Discovery connectors, the crawler policy and the job resolver | `contracts`, `kv` |
 | `packages/speech` | Speech-to-text and text-to-speech ports for interview practice | nothing in the workspace |
