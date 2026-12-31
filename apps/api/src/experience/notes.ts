@@ -4,9 +4,6 @@ import {
   AppError,
   type ExperienceNote,
   type NoteReading,
-  type experienceNotesAnswer,
-  type experienceNotesConfirm,
-  type experienceNotesCreate,
 } from '@autopilot/contracts';
 import { experienceMatchKey, NOTE_QUESTIONS, screenStartText } from '@autopilot/core';
 import { NoteKeyService, type NoteKey, type KeyManagementService } from '@autopilot/crypto';
@@ -34,32 +31,17 @@ import {
 import { currentOrigin, writeAudit, type Logger } from '@autopilot/observability';
 import { z } from 'zod';
 import type { Database, UserTx } from '../deps';
+import type { Answer, Confirm, Create, NotesService } from './notes-types';
 import { checkDates, factHash, screenedMark } from './service';
 
-const db = (tx: UserTx): Tx => tx as Tx;
+export type { NotesService } from './notes-types';
 
-type Create = z.infer<typeof experienceNotesCreate.body>;
-type Answer = z.infer<typeof experienceNotesAnswer.body>;
-type Confirm = z.infer<typeof experienceNotesConfirm.body>;
+const db = (tx: UserTx): Tx => tx as Tx;
 
 /** The per-note key service: the API makes the key and opens it (ADR-0026 amendment). */
 interface NoteKeys {
   create(userId: string, noteId: string): Promise<{ key: NoteKey; wrapped: Uint8Array }>;
   open(userId: string, noteId: string, wrapped: Uint8Array): Promise<NoteKey>;
-}
-
-/** The seam the note routes use; tests may inject a fake. */
-export interface NotesService {
-  ownsNote(tx: UserTx, userId: string, noteId: string): Promise<boolean>;
-  create(userId: string, input: Create): Promise<ExperienceNote>;
-  current(userId: string): Promise<ExperienceNote | null>;
-  answer(userId: string, noteId: string, input: Answer): Promise<ExperienceNote>;
-  confirm(
-    userId: string,
-    noteId: string,
-    input: Confirm,
-  ): Promise<{ itemId: string; factIds: string[] }>;
-  delete(tx: UserTx, userId: string, noteId: string): Promise<void>;
 }
 
 export interface NotesServiceOptions {

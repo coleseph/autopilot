@@ -22,7 +22,7 @@ import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
 import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
-import type { NotesService } from './experience/notes';
+import type { NotesService } from './experience/notes-types';
 import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { CopySheetService } from './copy-sheet/service';

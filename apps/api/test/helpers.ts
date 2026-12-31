@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
 import type { InsightsService } from '../src/insights/types';
 import type { DocumentsService } from '../src/applications/documents-types';
-import type { NotesService } from '../src/experience/notes';
+import type { NotesService } from '../src/experience/notes-types';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
