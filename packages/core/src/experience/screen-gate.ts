@@ -41,17 +41,32 @@ export function screenForOffer(text: string): { result: 'clean' | 'cut' | 'unsur
 export const aboutWorkMark = (texts: readonly (string | null | undefined)[]): string =>
   sha256Hex(texts.map((t) => t ?? '').join('\n'));
 
+type Screen = (text: string) => { readonly result: 'clean' | 'cut' | 'unsure' };
+
 /**
- * True when a stored text may go to an embedder or a model: the screen says `clean`, or the mark
- * fits it exactly. Rows from before the gate have no mark and are checked here on every use.
+ * True when a stored text may go to an embedder or a model: the screen says `clean`, or says
+ * `unsure` and the mark fits it exactly. A mark only lifts `unsure`: a text that the screen cuts
+ * today never goes, with or without a mark, because the word lists grow after the mark was given.
+ * Rows from before the gate have no mark and are checked here on every use.
  */
 export function mayLeaveForModel(
   texts: readonly (string | null | undefined)[],
   mark: string | null,
+  screen: Screen = screenStartText,
 ): boolean {
   const present = texts.filter(
     (t): t is string => t !== null && t !== undefined && t.trim() !== '',
   );
-  if (present.every((t) => screenStartText(t).result === 'clean')) return true;
+  const results = present.map((t) => screen(t).result);
+  if (results.includes('cut')) return false;
+  if (results.every((r) => r === 'clean')) return true;
   return mark !== null && mark === aboutWorkMark(texts);
+}
+
+/**
+ * The words (a fact's tools, a skill name) that the screen calls clean. There is no question to ask
+ * about a single word, so `unsure` and `cut` words are left out where they are saved and where they are used.
+ */
+export function cleanWords(words: readonly string[], screen: Screen = screenStartText): string[] {
+  return words.filter((w) => screen(w).result === 'clean');
 }

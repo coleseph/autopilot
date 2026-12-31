@@ -6,6 +6,7 @@
  * reads: nothing here calls a model or writes.
  */
 import {
+  cleanWords,
   mayLeaveForModel,
   type CitableFact,
   type EvidenceKind,
@@ -116,7 +117,7 @@ async function loadEvidence(
       itemId: f.item_id,
       text: f.text,
       metricValue: f.metric_value,
-      tools: f.tools ?? [],
+      tools: forModel ? cleanWords(f.tools ?? []) : (f.tools ?? []),
       kind: f.kind,
     })),
   };

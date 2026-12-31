@@ -9,6 +9,7 @@ import {
 import {
   ABOUT_WORK_QUESTION,
   aboutWorkMark,
+  cleanWords,
   experienceMatchKey,
   gateSavedTexts,
   normalizeFactText,
@@ -328,6 +329,13 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
     async createFact(tx, userId, fact) {
       const t = db(tx);
       const aboutWorkHash = screenedMark([fact.text], fact.aboutWork, 'text');
+      // A tool or a unit is a word, not a story: there is no question to ask, so the screen must
+      // call each clean. Nothing says which one failed or why (T-741 D11 review).
+      const words = [...(fact.tools ?? []), ...(fact.metric ? [fact.metric.unit] : [])];
+      if (cleanWords(words).length !== words.length)
+        throw new AppError('invalid_request', 'Part of this text cannot be saved as written', [
+          { path: 'tools', code: 'screen_cut' },
+        ]);
       try {
         const id = await createManualFact(t, userId, {
           itemId: fact.itemId,

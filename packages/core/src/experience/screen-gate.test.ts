@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ABOUT_WORK_QUESTION,
   aboutWorkMark,
+  cleanWords,
   gateSavedTexts,
   mayLeaveForModel,
   screenForOffer,
@@ -102,5 +103,37 @@ describe('T-741 D11: the screen on every saved line', () => {
     const entry = ['Volunteer', 'a veterans charity'];
     expect(mayLeaveForModel(entry, aboutWorkMark(entry))).toBe(true);
     expect(mayLeaveForModel(['Volunteer', 'adults with autism'], aboutWorkMark(entry))).toBe(false);
+  });
+});
+
+describe('T-741 D11 review: a mark only lifts unsure, never cut', () => {
+  const unsureNow = (t: string) => ({
+    result: t === 'x' ? ('unsure' as const) : ('clean' as const),
+  });
+  const cutLater = () => ({ result: 'cut' as const });
+  const mark = aboutWorkMark(['x']);
+
+  it('lets a marked unsure text through while the screen says unsure', () => {
+    expect(mayLeaveForModel(['x'], mark, unsureNow)).toBe(true);
+  });
+
+  it('refuses a marked text once a later screen cuts it, with or without the mark', () => {
+    expect(mayLeaveForModel(['x'], mark, cutLater)).toBe(false);
+    expect(mayLeaveForModel(['x'], null, cutLater)).toBe(false);
+    // One cut text among others also refuses the whole write.
+    expect(
+      mayLeaveForModel(['fine', 'x'], aboutWorkMark(['fine', 'x']), (t) => ({
+        result: t === 'x' ? ('cut' as const) : ('clean' as const),
+      })),
+    ).toBe(false);
+  });
+
+  it('keeps only the words the screen calls clean', () => {
+    expect(
+      cleanWords(['Excel', 'x', 'Python'], (t) => ({
+        result: t === 'x' ? ('unsure' as const) : ('clean' as const),
+      })),
+    ).toEqual(['Excel', 'Python']);
+    expect(cleanWords(['Excel', 'a wheelchair basketball team'])).toEqual(['Excel']);
   });
 });

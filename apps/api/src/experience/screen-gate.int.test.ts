@@ -4,7 +4,7 @@
  * goes to a model is screened again (rows from before the gate have no mark).
  */
 import { aboutWorkMark } from '@autopilot/core';
-import { loadTailoringInputs, type DataAccess } from '@autopilot/db';
+import { loadSeekerFacts, loadTailoringInputs, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -199,5 +199,47 @@ describe.skipIf(DATABASE_URL === undefined)('T-741 D11 the screen on every saved
     expect(texts).not.toContain('adults with autism');
     expect(texts).toContain('a veterans charity'); // the mark fits this exact text
     expect(texts).not.toContain('a veterans charity twice a week'); // an edit left the mark behind
+  });
+
+  it('refuses a by-hand fact whose tool the screen does not call clean', async () => {
+    const bad = await call('POST', '/v1/experience/facts', {
+      itemId: null,
+      text: 'Ran the sorting table at the food bank.',
+      tools: ['Excel', 'a veterans charity'],
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(errorOf(bad.body).error.details).toEqual([{ path: 'tools', code: 'screen_cut' }]);
+    const ok = await call('POST', '/v1/experience/facts', {
+      itemId: null,
+      text: 'Tracked the stock count in a sheet.',
+      tools: ['Excel'],
+    });
+    expect(ok.statusCode, ok.body).toBe(200);
+  });
+
+  it('a tool from before the gate reaches neither the tailoring inputs nor the seeker facts', async () => {
+    const item = (
+      await rows(
+        "INSERT INTO experience_items (user_id, title, kind) VALUES ($1, 'Tools job', 'volunteer') RETURNING id",
+        [USER],
+      )
+    )[0]?.['id'] as string;
+    await tdb.pool.query(
+      `INSERT INTO experience_facts (user_id, experience_item_id, text, user_verified_at, tools)
+       VALUES ($1, $2, 'Kept the shelves stocked.', now(), ARRAY['Excel','adults with autism'])`,
+      [USER, item],
+    );
+    const profile = (
+      await rows("INSERT INTO profiles (user_id, name) VALUES ($1, 'P') RETURNING id", [USER])
+    )[0]?.['id'] as string;
+    const inputs = await data.withUserTx(USER, (tx) => loadTailoringInputs(tx, USER, job));
+    const tools = inputs?.facts.flatMap((f) => f.tools) ?? [];
+    expect(tools).toContain('Excel');
+    expect(tools).not.toContain('adults with autism');
+    const seeker = await data.withUserTx(USER, (tx) =>
+      loadSeekerFacts(tx, USER, profile, new Date()),
+    );
+    expect(seeker?.facts.skills).toContain('Excel');
+    expect(seeker?.facts.skills).not.toContain('adults with autism');
   });
 });
