@@ -18,7 +18,7 @@ def a(folder, names):
     return [f"{folder}:{n}" for n in names.split()]
 
 
-row("Sign in and sign up", ["login"], a("auth/login", "GET") + a("auth/callback", "GET"), "auth.me", "T-910",
+row("Sign in and sign up", ["login"], a("auth/login", "GET") + a("auth/invite", "POST") + a("auth/callback", "GET"), "auth.me", "T-910",
     "System browser session with PKCE; new token routes come from T-901")
 row("Sign out", [], a("auth/logout", "POST"), "", "T-910", "Revokes this phone's pairing (new route in T-901)")
 row("Navigation, More menu, section shells", ["menu", "[section]"], [], "", "T-912", "Tab bar plus More")
@@ -120,6 +120,7 @@ row("Health checks", [], a("healthz", "GET") + a("readyz", "GET"), "", "web-only
 WEB_ONLY_ROUTES = {
     "auth.sign_in": "web session cookie flow; the app uses T-901's routes",
     "auth.callback": "web session cookie flow",
+    "auth.invite": "web cookie for the sign-in that follows; the app signs in through that web page",
     "auth.extension_pair": "desktop extension pairing",
     "auth.step_up_challenge": "runs on the web step-up page the app opens (T-902)",
     "auth.step_up_verify": "runs on the web step-up page the app opens (T-902)",

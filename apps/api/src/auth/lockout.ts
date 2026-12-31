@@ -17,6 +17,8 @@ export const RULES = {
   /** Per pairing: bad refresh proofs (T-901 T2b). A stolen token cannot be tried forever. */
   mobileProof: { scope: 'mobproof', limit: 10, windowSeconds: 3600 },
   callbackFailure: { scope: 'cbfail', limit: 10, windowSeconds: 3600 },
+  /** T-991: sign-ups refused for want of a code. Checked only when no account was found. */
+  inviteRefused: { scope: 'invitefail', limit: 10, windowSeconds: 3600 },
 } as const satisfies Record<string, LimitRule>;
 
 const BASE_LOCK_SECONDS = 15 * 60;

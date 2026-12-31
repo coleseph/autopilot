@@ -1,3 +1,4 @@
+import { publicSignup } from '../launch-gate.js';
 import type { EnvConfig, GmailInputs } from '../config.js';
 import { DB_LOGIN_BY_SERVICE, SERVICE_NAMESPACE } from './compute.js';
 import type { AppSecretName } from './secrets.js';
@@ -141,6 +142,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         HOST: '0.0.0.0',
         PORT: String(API_PORT),
         TRUST_PROXY_HOPS: '1',
+        // T-991: `true` only when the deployed commit's launch gate is go.
+        PUBLIC_SIGNUP: publicSignup(),
         API_ORIGIN: `https://${i.hosts.api}`,
         WEB_ORIGIN: `https://${i.hosts.app}`,
         WORKOS_CLIENT_ID: services.workosClientId ?? '',
