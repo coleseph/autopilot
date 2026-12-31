@@ -7,3 +7,4 @@ export * from './html.js';
 export * from './identity.js';
 export * from './types.js';
 export * from './user-board.js';
+export * from './domain-link.js';

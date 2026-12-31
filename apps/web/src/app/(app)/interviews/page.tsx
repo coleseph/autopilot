@@ -1,11 +1,12 @@
 import type { InterviewItem } from '@autopilot/contracts';
-import { bucketOf, reminderFor, type QueueBucket } from '@autopilot/core';
+import { bucketOf, nextStepOf, reminderFor, stageOf, type QueueBucket } from '@autopilot/core';
 import { ActionForm, Badge, EmptyState, ErrorState, Input, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { factsOf, reminderText } from '../../../lib/interviews-view.js';
+import { factsOf, reminderText, stageFactsOf, whenInZone } from '../../../lib/interviews-view.js';
 import { InterviewsUnavailableError, getInterviewSource } from '../../../interviews/source.js';
 import { interviewAction } from './actions.js';
+import { Action } from './parts.js';
 
 export const metadata: Metadata = { title: 'Interviews' };
 export const dynamic = 'force-dynamic';
@@ -20,35 +21,21 @@ const BUCKETS: readonly { id: QueueBucket; label: string; empty: string }[] = [
   { id: 'follow_up', label: 'Follow-ups', empty: 'No thank-you notes are due.' },
 ];
 
-function Action({ id, action, label }: { id: string; action: string; label: string }) {
-  return (
-    <ActionForm
-      action={interviewAction}
-      submitLabel={label}
-      variant="secondary"
-      pendingText="Saving…"
-    >
-      <input type="hidden" name="itemId" value={id} />
-      <input type="hidden" name="action" value={action} />
-    </ActionForm>
-  );
-}
-
 /** The item's heading line, with the prep link when it is tied to an application (T-601). */
-function ItemTitle({ i }: { i: InterviewItem }) {
-  return i.applicationId === null ? (
+function ItemTitle({ i, now }: { i: InterviewItem; now: Date }) {
+  const step = nextStepOf(stageOf(stageFactsOf(i, now)));
+  return (
     <>
-      <p>Interview request</p>
-      <p>Link to an application to get a prep pack.</p>
-    </>
-  ) : (
-    <>
-      <Link className="ap-link-target" href={`/applications/${i.applicationId}`}>
-        Interview request: open the application
-      </Link>{' '}
-      <Link className="ap-link-target" href={`/interviews/${i.id}/prep`}>
-        Prep for this interview
-      </Link>
+      <p>
+        <Link className="ap-link-target" href={`/interviews/${i.id}`}>
+          {i.applicationId === null ? 'Interview request' : 'Interview'}: {step.label}
+        </Link>
+      </p>
+      {i.cancelledAt == null ? null : (
+        <p>
+          <Badge tone="attention">Cancelled by the employer</Badge>
+        </p>
+      )}
     </>
   );
 }
@@ -59,7 +46,7 @@ function Item({ i, now, bucket }: { i: InterviewItem; now: Date; bucket: QueueBu
   const pick = `when-${i.id}`;
   return (
     <li>
-      <ItemTitle i={i} />
+      <ItemTitle i={i} now={now} />
       {reminder === null ? null : (
         <p>
           <Badge tone="attention">{reminderText(reminder)}</Badge>
@@ -68,7 +55,7 @@ function Item({ i, now, bucket }: { i: InterviewItem; now: Date; bucket: QueueBu
       {i.scheduledAt === null ? null : (
         <p>
           Scheduled for{' '}
-          <time dateTime={i.scheduledAt}>{i.scheduledAt.slice(0, 16).replace('T', ' ')} UTC</time>
+          <time dateTime={i.scheduledAt}>{whenInZone(i.scheduledAt, i.timeZone)}</time>
         </p>
       )}
       {facts.replyBy === null || i.scheduledAt !== null ? null : <p>Reply by {facts.replyBy}.</p>}

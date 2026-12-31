@@ -198,6 +198,10 @@ Options: (a) **sales in any field** (recommended: many people, similar roles, an
 - **Status: ACCEPTED 2026-12-31 by cole — option (a), "Cloud now, test sign-in after launch".** The same day: build the cloud and the extension in parallel, and retire the extension if the cloud is enough. Recorded in ADR-0042.
 Options: (a) **our cloud sends on Greenhouse, Lever and Ashby, the extension is optional, and after a lawyer's yes we test accounts we make on Workday, on cole first** (recommended: nobody installs anything, launch does not wait, and signing in stays possible without betting on it); (b) the same, and never sign in for people; (c) no extension at all; (d) the extension first, as ADR-0033 had it. Blocks T-759, T-1011 and T-1012.
 
+### D-37 — How employers' replies reach us before Google approves the Gmail connection
+- **Status: ACCEPTED 2026-12-31 by cole — (a) and (c), "We're gonna have to build both. We cant delay launch waiting for google approval".** Recorded in ADR-0043.
+Options: (a) **an application address on our own domain for each person** (recommended: nothing to set up, and Google leaves the launch path); (b) keep connecting Gmail; (c) the person's own address, with a rule that forwards a copy to us. Amends D-04 and D-04b, and reverses the brief's rule against addresses on our domain. Blocks T-1013 to T-1018.
+
 ## D. Setup questions for cole (not design, but blocking)
 
 ### D-17 — Local storage

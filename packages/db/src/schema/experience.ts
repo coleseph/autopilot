@@ -119,6 +119,7 @@ export const experienceItems = pgTable(
     startPrecision: text('start_precision'), // S1
     endPrecision: text('end_precision'), // S1
     isCurrent: boolean('is_current').notNull().default(false), // S1
+    aboutWorkHash: text('about_work_hash'), // S1
     ...timestamps(),
   },
   (t) => [
@@ -170,6 +171,7 @@ export const experienceFacts = pgTable(
     spanStart: integer('span_start'), // S1
     spanEnd: integer('span_end'), // S1
     textHash: text('text_hash'), // S1
+    aboutWorkHash: text('about_work_hash'), // S1
     userEditedAt: timestamp('user_edited_at', TZ), // S1
     ...timestamps(),
   },

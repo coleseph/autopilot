@@ -55,6 +55,8 @@ export const interviewsQueue = defineScenario({
       items: state.items.filter((i) => i.status !== 'dismissed'),
       nextCursor: null,
     }),
+    // T-847 AC 1: an unlinked item asks which application it is, and reads the list to offer.
+    'applications.list': { items: [], nextCursor: null, total: 0 },
     'interviews.schedule': (req, state) => {
       const item = find(state.items, req.params.itemId);
       if (!item) return fail('not_found');

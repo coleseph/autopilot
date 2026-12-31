@@ -32,8 +32,18 @@ export async function setBoardConfirmation(
   if (row === undefined) return 'missing';
   if (via !== 'staff' && row.confirm_blocked_at !== null) return 'blocked';
   const company = companyId ?? row.company_id;
+  const left = row.company_id;
   await tx.execute(sql`
     UPDATE company_boards SET company_id = ${company}, confirmed_via = ${via} WHERE id = ${boardId}`);
+  // W2 (T-894): somebody may have excluded the company this board left. It takes the real
+  // company's normalized name, so the same-name widening of an exclusion still covers the moved
+  // jobs. Only when no other board is on it: a company with other boards keeps its own name.
+  if (left !== null && company !== null && left !== company) {
+    await tx.execute(sql`
+      UPDATE companies SET normalized_name = (SELECT normalized_name FROM companies WHERE id = ${company})
+       WHERE id = ${left} AND coalesce((SELECT normalized_name FROM companies WHERE id = ${company}), '') <> ''
+         AND NOT EXISTS (SELECT 1 FROM company_boards WHERE company_id = ${left} AND id <> ${boardId})`);
+  }
   await tx.execute(sql`
     UPDATE jobs SET company_id = ${company}, dedupe_fingerprint = NULL, content_changed_at = now()
     WHERE board_id = ${boardId}`);
