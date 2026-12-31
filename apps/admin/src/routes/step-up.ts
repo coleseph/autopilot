@@ -94,11 +94,12 @@ export async function stepUpVerify<B>(
   }
   const advanced = await staffTx((tx) => tx.advanceCounter(result.credentialId, result.newCounter));
   if (!advanced) return jsonErr(reply, 403);
+  let out: object | number | undefined;
   try {
     // The actor is the session's staff id. Nothing from the body can name another.
-    const out = await staffTx((tx) => s.run(tx, ctx.staff.staffId, b));
-    return typeof out === 'number' ? jsonErr(reply, out) : { ok: true, ...out };
+    out = await staffTx((tx) => s.run(tx, ctx.staff.staffId, b));
   } catch (e) {
     return jsonErr(reply, statusOf(e));
   }
+  return typeof out === 'number' ? jsonErr(reply, out) : { ok: true, ...out };
 }
