@@ -127,7 +127,13 @@ export async function completeSignIn(request: Request, deps: AuthFlowDeps): Prom
     // Back to the hand-off page, unless the account link must be confirmed first.
     if (handoff !== null && parsed.data.status !== 'link_pending')
       return redirect(resumeLocation(handoff), request, cookies);
-    return redirect(DESTINATIONS[parsed.data.status], request, cookies);
+    // T-869: this browser said something before signing in, so the person decides about it first.
+    const { status, keep } = parsed.data;
+    return redirect(
+      status === 'signed_in' && keep ? '/keep' : DESTINATIONS[status],
+      request,
+      cookies,
+    );
   } catch {
     return failed(request, 'unavailable');
   }

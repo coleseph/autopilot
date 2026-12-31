@@ -33,12 +33,17 @@ describe('T-510 ASVS logout evidence', () => {
     // Sidebar menu, drawer and top-bar menu each carry the account actions.
     expect(shell.match(/<AccountActions \/>/gu)?.length).toBe(3);
 
+    // (plain) is the same layout without the loading screen (T-869).
+    expect(read('../app/(plain)/layout.tsx')).toContain(
+      "export { default } from '../(app)/layout.js';",
+    );
+
     // No page outside (app) reads the session: they are public (login, auth callback, opt-out,
     // published sites, health), so none of them can be a signed-in page without Sign out. The one
     // exception is the phone hand-off (T-902): its actions read the session, and both of its cards
     // carry Sign out.
     const outside = sources(appDir).filter(
-      (f) => !relative(appDir, f).split(sep).includes('(app)'),
+      (f) => !['(app)', '(plain)'].includes(relative(appDir, f).split(sep)[0] ?? ''),
     );
     expect(outside.length).toBeGreaterThan(0);
     const reading = outside.filter((f) =>

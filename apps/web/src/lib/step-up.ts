@@ -6,9 +6,8 @@
  * action sends the visitor back with `?stepup=<action>`, which shows the code box, and the visitor
  * submits the same action again (resume). No step-up decision is made here; the API decides.
  */
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { parseSetCookie } from './set-cookie.js';
+import { keepApiCookies } from './api-cookies.js';
 import { verifyStepUp, type SupportApiDeps } from './support-api.js';
 
 const text = (form: FormData, key: string): string => {
@@ -27,17 +26,6 @@ export async function redeemStepUp(
   if (challenge === '' || !/^\d{6}$/.test(code)) return '';
   const verified = await verifyStepUp(deps, challenge, code);
   if (!verified.ok) redirect(`${page}?error=${verified.reason}`);
-  const jar = await cookies();
-  for (const raw of verified.value.setCookies) {
-    const c = parseSetCookie(raw);
-    if (c === null) continue;
-    jar.set(c.name, c.value, {
-      path: c.path,
-      httpOnly: c.httpOnly,
-      secure: c.secure,
-      ...(c.sameSite ? { sameSite: c.sameSite } : {}),
-      ...(c.maxAge === undefined ? {} : { maxAge: c.maxAge }),
-    });
-  }
+  await keepApiCookies(verified.value.setCookies);
   return verified.value.cookieHeader;
 }

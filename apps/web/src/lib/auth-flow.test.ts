@@ -157,6 +157,17 @@ describe('completeSignIn', () => {
     expect(res.headers.get('location')).toBe(`https://app.test${path}`);
   });
 
+  it.each([
+    [{ status: 'signed_in', keep: true }, '/keep'],
+    [{ status: 'link_pending', keep: true }, '/'],
+  ])('T-869 AC 3: %o goes to %s, where nothing is saved yet', async (body, path) => {
+    const res = await completeSignIn(reqUrl('/auth/callback?code=a&state=b'), {
+      apiOrigin: API,
+      fetch: () => Promise.resolve(apiReply(body, 200)),
+    });
+    expect(res.headers.get('location')).toBe(`https://app.test${path}`);
+  });
+
   it('sends a failed sign-in to /login without echoing any API detail, and still clears cookies', async () => {
     const clear = '__Host-ap_state=; Max-Age=0; Path=/; Secure';
     const res = await completeSignIn(reqUrl('/auth/callback?code=a&state=b'), {

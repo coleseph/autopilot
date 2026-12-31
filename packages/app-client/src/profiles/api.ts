@@ -133,7 +133,12 @@ export function searchTitles(call: Call, q: string): Promise<Outcome<TitleSearch
 }
 
 export function loadPreferences(call: Call, profileId: string): Promise<Outcome<Preferences>> {
-  return call((opts) => callRoute(preferencesGet, { params: { profileId } }, opts));
+  return call(async (opts) => {
+    const p: Omit<Preferences, 'workTypes'> & Partial<Pick<Preferences, 'workTypes'>> =
+      await callRoute(preferencesGet, { params: { profileId } }, opts);
+    // T-869: an API from before the work types does not send them, and responses are not parsed.
+    return { ...p, workTypes: p.workTypes ?? [] };
+  });
 }
 
 export function savePreferences(

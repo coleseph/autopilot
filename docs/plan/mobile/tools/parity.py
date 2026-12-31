@@ -110,6 +110,8 @@ row("Phone Gmail connect pages", ["m/gmail-refused", "m/gmail-return"], a("m/gma
     "The app opens the start link in the system browser; the web callback hands Google's answer to the API (T-926)")
 row("App link files", [], a(".well-known/apple-app-site-association", "GET") + a(".well-known/assetlinks.json", "GET"), "",
     "web-only", "Files the phone's operating system reads to open links in the app")
+row("Keep what you said before signing in", ["keep"], a("keep", "keepAction discardAction pickTitleAction"), "", "web-only",
+    "What a browser's visitor said is kept in that browser (T-869); the chat in the app starts signed in (T-873)")
 row("Browser error beacon", [], a("beacon/error", "POST"), "", "web-only", "Web crash reports; the phone reports through T-936")
 row("End-to-end test page", ["e2e-throw"], [], "", "web-only", "Test fixture that throws on purpose")
 row("Health checks", [], a("healthz", "GET") + a("readyz", "GET"), "", "web-only", "Server probes, not a feature")
