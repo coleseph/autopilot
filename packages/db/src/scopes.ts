@@ -138,7 +138,7 @@ export const SYSTEM_SCOPES = {
    */
   job_closure: {
     subject: 'none',
-    description: 'Find applications that point at a closed job',
+    description: 'Find applications that point at a closed job, and archive jobs nobody uses',
   },
   /**
    * Match fan-out (T-705 section 5): turns requested profiles and profiles with a newly enriched

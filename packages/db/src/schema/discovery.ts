@@ -142,7 +142,7 @@ export const companyBoards = pgTable(
   ],
 );
 
-/** jobs (global, T-306). Retention: closed jobs kept 2 years for analytics. */
+/** jobs (global, T-306). Retention: closed jobs kept 2 years for analytics, their text for 30 days (T-827). */
 export const jobs = pgTable(
   'jobs',
   {
@@ -325,7 +325,7 @@ export const jobLocations = pgTable(
   ],
 );
 
-/** job_enrichments (global, T-306): shared cache keyed by content hash. Retention: 90 days unreferenced. */
+/** job_enrichments (global, T-306): shared cache keyed by content hash. Retention: 90 days unreferenced (T-827). */
 export const jobEnrichments = pgTable(
   'job_enrichments',
   {

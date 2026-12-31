@@ -477,6 +477,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
     cardStats: true,
+    jobArchive: true,
     intentSeed: true,
     titleSeed: { load: () => ctx.data.loadTitleCatalog() },
     ...termsWatchWiring(ctx),

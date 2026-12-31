@@ -49,6 +49,8 @@ export const DEFINER_GATES = [
   'app.detail_request',
   // T-991: opens one live invite code to app_invite_redeem (migration 0130).
   'app.invite_redeem',
+  // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
+  'app.job_archive',
 ] as const;
 
 /**
