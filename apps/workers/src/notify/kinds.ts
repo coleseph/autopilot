@@ -108,6 +108,7 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   duplicate_applied: 'was skipped',
   scam_flag: 'was skipped',
   daily_limit: 'will be sent on a later day',
+  answers_needed: 'has questions only you can answer: we ask each one once',
   send_route_closed: 'needs one click to send: automatic sending is paused on this site',
 };
 
