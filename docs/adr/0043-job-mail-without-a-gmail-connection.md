@@ -17,14 +17,22 @@ ADR-0004 made the Gmail connection the way we read employers' replies and a cond
 
 ## Decision
 
-Options 1 and 3 together, and Gmail later. cole: "We're gonna have to build both. We cant delay launch waiting for google approval. We'll match the tablestakes demand now for users that dont want to apply with our domain and want to use their own, and those users will need to set up rules or other things for enabling rejection filtering. And then hopefully one day we get the gmail connector approved and we can simplify".
+Options 1 and 3 together, and Gmail later. cole: "We're gonna have to build both. We cant delay launch waiting for google approval. We'll match the tablestakes demand now for users that dont want to apply with our domain and want to use their own, and those users will need to set up rules or other things for enabling rejection filtering (can we solve this problem somehow with the browser extension?). And then hopefully one day we get the gmail connector approved and we can simplify" (message `cmsg_012TUKQvKZnsendvkXPtrai9TNQXXQnjaD35z6t6TgFvE3`).
+
+**What cole decided:**
 
 - **Our address:** we receive, sort and forward. Nothing to set up.
 - **Their own address:** +jobs as in ADR-0005, and the person's own rule forwards a copy of that mail to a private address with us. We send nothing back. Rejections leave their inbox only by their own filter, which we help to make.
-- **Forms with an account** always get the person's plain address, so no password reset reaches us.
-- **Codes:** we never extract, use, show or log a sign-in code from an employer. The one exception is Gmail's own confirmation of a forwarding address, during a set-up the person started: it is shown to them once, and they confirm it themselves.
-- **The extension does not read Gmail's page.** That access would cover the whole mailbox, password resets included.
 - **The Gmail connection** stays in the code, switched off in production until Google has approved it and the question about the addendum is answered.
+- **One address per person for forwarded mail,** not one central address. cole asked about a central one and answered "Okay approved" to one hard-to-guess address per person (message `cmsg_012TUKQvKZnsendvkXPtrai99yRBTddUyoN3C87ywDzxri`).
+
+**Limits set by Security:**
+
+- **Forms with an account** always get the person's plain address, so no password reset reaches us.
+- **Codes:** we never extract, use, show or log a sign-in code from an employer.
+- **The extension does not read Gmail's page.** That access would cover the whole mailbox, password resets included. This is the answer to cole's question above, and cole was told on 2026-12-31.
+
+**Proposed, not decided:** one exception to the rule that we never handle an emailed code. Gmail sends its confirmation of a forwarding address to that address, so to us. During a set-up the person started, we would show it to them once and delete it, and they confirm it themselves. This changes a hard rule, so it was put to cole on a card on 2026-12-31. It is not built before cole's yes.
 
 ## Consequences
 
