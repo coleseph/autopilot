@@ -83,3 +83,20 @@ export const NOTICE: Readonly<Record<string, string>> = {
   voice_on: 'Voice practice is on. You can switch it off at any time.',
   voice_off: 'Voice practice is off. Typing still works.',
 };
+
+/** The voice-practice words, one text for the website and the phone (T-928). */
+export const VOICE_TEXT = {
+  notOn:
+    'Voice practice is not switched on yet. Typing works the same way and stays available afterwards.',
+  offerHeading: 'Practice out loud',
+  offer:
+    'If you turn this on, you can speak your answer. Your recording is sent to Amazon Transcribe to turn it into text, then deleted. Recordings are deleted after transcription, within 24 hours; we keep only the text. The microphone is never opened until you press record, and you can type instead at any time.',
+  onHeading: 'Voice practice is on',
+  /** Phone only, until the recorder screen lands (T-928 part 3b): voice is allowed but answering is typed. */
+  phoneTypedForNow: 'Speaking your answer is not on the phone yet. Type it for now.',
+  allow: 'Allow voice practice',
+  switchOff: 'Switch voice practice off',
+} as const;
+
+export const voiceMinutesLeft = (secondsLeft: number): string =>
+  `You have about ${String(Math.floor(secondsLeft / 60))} minutes of spoken practice left this month. Typing is always available.`;

@@ -53,7 +53,7 @@
         ],
         "SecurityGroupIngress": [
           {
-            "CidrIp": "10.30.0.0/23",
+            "CidrIp": "10.30.0.0/19",
             "Description": "HTTPS from runner tasks",
             "FromPort": 443,
             "IpProtocol": "tcp",
@@ -81,7 +81,7 @@
         "GroupDescription": "Attempt API NLB: HTTPS from the runner endpoint, to the internal ALB only",
         "SecurityGroupIngress": [
           {
-            "CidrIp": "10.30.0.0/23",
+            "CidrIp": "10.30.0.0/19",
             "Description": "HTTPS from the runner VPC endpoint (PrivateLink)",
             "FromPort": 443,
             "IpProtocol": "tcp",
@@ -5529,29 +5529,6 @@
         ]
       }
     },
-    "RunnerNetwork/EndpointOf1/CustomResourcePolicy/Resource": {
-      "type": "AWS::IAM::Policy",
-      "properties": {
-        "PolicyDocument": {
-          "Statement": [
-            {
-              "Action": "network-firewall:DescribeFirewall",
-              "Effect": "Allow",
-              "Resource": {
-                "ref": "RunnerNetwork/Firewall"
-              }
-            }
-          ],
-          "Version": "2012-10-17"
-        },
-        "PolicyName": "RunnerNetworkEndpointOf1CustomResourcePolicy4F93344B",
-        "Roles": [
-          {
-            "ref": "AWS679f53fac002430cb0da5b7982bd2287/ServiceRole/Resource"
-          }
-        ]
-      }
-    },
     "RunnerNetwork/EndpointSg/Resource": {
       "type": "AWS::EC2::SecurityGroup",
       "properties": {
@@ -5567,7 +5544,7 @@
         ],
         "SecurityGroupIngress": [
           {
-            "CidrIp": "10.30.0.0/23",
+            "CidrIp": "10.30.0.0/19",
             "Description": "HTTPS in VPC",
             "FromPort": 443,
             "IpProtocol": "tcp",
@@ -5602,11 +5579,6 @@
           {
             "SubnetId": {
               "ref": "RunnerNetwork/Vpc/firewallSubnet1/Subnet"
-            }
-          },
-          {
-            "SubnetId": {
-              "ref": "RunnerNetwork/Vpc/firewallSubnet2/Subnet"
             }
           }
         ],
@@ -5731,13 +5703,13 @@
           "RuleVariables": {
             "IPSets": {
               "GREENHOUSE_NET": {
-                "Definition": ["10.30.0.0/27", "10.30.0.32/27"]
+                "Definition": ["10.30.1.0/24"]
               },
               "LEVER_NET": {
-                "Definition": ["10.30.0.64/27", "10.30.0.96/27"]
+                "Definition": ["10.30.4.0/24"]
               },
               "ASHBY_NET": {
-                "Definition": ["10.30.0.128/27", "10.30.0.160/27"]
+                "Definition": ["10.30.7.0/24"]
               }
             }
           },
@@ -6422,7 +6394,7 @@
     "AttemptApi/Alias/Resource": "AWS::Route53::RecordSet 95811b1271378fa4",
     "AttemptApi/ApiTargets/Resource": "AWS::ElasticLoadBalancingV2::TargetGroup 40abb38b1a9bbdfd",
     "AttemptApi/AttemptRoute/Resource": "AWS::ElasticLoadBalancingV2::ListenerRule 95cb3798625fd150",
-    "AttemptApi/Endpoint/Resource": "AWS::EC2::VPCEndpoint 50d3118e03fce4c3",
+    "AttemptApi/Endpoint/Resource": "AWS::EC2::VPCEndpoint 39e496c14f41df82",
     "AttemptApi/Nlb/Resource": "AWS::ElasticLoadBalancingV2::LoadBalancer 19ef6a1040b92322",
     "AttemptApi/Nlb/Tcp/Resource": "AWS::ElasticLoadBalancingV2::Listener 000d7d745260dac7",
     "AttemptApi/Service/Permissions": "AWS::EC2::VPCEndpointServicePermissions 00f7c1aa622f23c8",
@@ -6866,76 +6838,49 @@
     "RunnerNetwork/DnsQueryLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "RunnerNetwork/DnsRules": "AWS::Route53Resolver::FirewallRuleGroup e8d6315fc6011f6d",
     "RunnerNetwork/EndpointOf0/Resource/Default": "Custom::AWS 3a1697a7f1676300",
-    "RunnerNetwork/EndpointOf1/Resource/Default": "Custom::AWS bba1b39fd0043dea",
     "RunnerNetwork/FirewallAlerts/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "RunnerNetwork/FirewallDrops/Resource": "AWS::Logs::MetricFilter 63dc3a782087e1d1",
     "RunnerNetwork/FirewallDropsAlarm/Resource": "AWS::CloudWatch::Alarm 13fe29b3bf260e1c",
     "RunnerNetwork/FirewallFlows/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "RunnerNetwork/FirewallLogging": "AWS::NetworkFirewall::LoggingConfiguration 68621828492a6595",
     "RunnerNetwork/FlowLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
-    "RunnerNetwork/NatReturnAshby0": "AWS::EC2::Route 2a9614482f5a3be1",
-    "RunnerNetwork/NatReturnAshby1": "AWS::EC2::Route ebac162f215b54a2",
-    "RunnerNetwork/NatReturnGreenhouse0": "AWS::EC2::Route 14529572a39a9072",
-    "RunnerNetwork/NatReturnGreenhouse1": "AWS::EC2::Route 929cef9c8dc52a53",
-    "RunnerNetwork/NatReturnLever0": "AWS::EC2::Route 058809f52d630cfd",
-    "RunnerNetwork/NatReturnLever1": "AWS::EC2::Route 187e88ee9abd4625",
+    "RunnerNetwork/NatReturnAshby0": "AWS::EC2::Route b910c39998105a5d",
+    "RunnerNetwork/NatReturnGreenhouse0": "AWS::EC2::Route 93414fa4c8a31bc3",
+    "RunnerNetwork/NatReturnLever0": "AWS::EC2::Route 495ab06426c904b2",
     "RunnerNetwork/RunnerDefaultAshby0": "AWS::EC2::Route 3319de3e288fe0a8",
-    "RunnerNetwork/RunnerDefaultAshby1": "AWS::EC2::Route f88aa14e8d7a0610",
     "RunnerNetwork/RunnerDefaultGreenhouse0": "AWS::EC2::Route 063e5d0e876157e3",
-    "RunnerNetwork/RunnerDefaultGreenhouse1": "AWS::EC2::Route ca02ae87d30e414d",
     "RunnerNetwork/RunnerDefaultLever0": "AWS::EC2::Route e631659cddc68459",
-    "RunnerNetwork/RunnerDefaultLever1": "AWS::EC2::Route 8cf6449615dffb25",
-    "RunnerNetwork/Vpc/EcrApi/Resource": "AWS::EC2::VPCEndpoint 93ae4d3bcbedc648",
-    "RunnerNetwork/Vpc/EcrDocker/Resource": "AWS::EC2::VPCEndpoint 5b34b668007b261b",
+    "RunnerNetwork/Vpc/EcrApi/Resource": "AWS::EC2::VPCEndpoint fa282f85ab01e2c6",
+    "RunnerNetwork/Vpc/EcrDocker/Resource": "AWS::EC2::VPCEndpoint a94a8553a1078100",
     "RunnerNetwork/Vpc/endpointsSubnet1/RouteTable": "AWS::EC2::RouteTable 29e6ebad3893cdff",
     "RunnerNetwork/Vpc/endpointsSubnet1/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation e2303473d728b809",
-    "RunnerNetwork/Vpc/endpointsSubnet1/Subnet": "AWS::EC2::Subnet 4cc41af852ea908d",
-    "RunnerNetwork/Vpc/endpointsSubnet2/RouteTable": "AWS::EC2::RouteTable b2db6a86aebd9364",
-    "RunnerNetwork/Vpc/endpointsSubnet2/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation 1d229cb698aad25a",
-    "RunnerNetwork/Vpc/endpointsSubnet2/Subnet": "AWS::EC2::Subnet b0e31cce786cea85",
+    "RunnerNetwork/Vpc/endpointsSubnet1/Subnet": "AWS::EC2::Subnet 5fbe3dfe72942ce4",
     "RunnerNetwork/Vpc/firewallSubnet1/DefaultRoute": "AWS::EC2::Route aaa19334a3fdece2",
     "RunnerNetwork/Vpc/firewallSubnet1/RouteTable": "AWS::EC2::RouteTable beee6772376dd44b",
     "RunnerNetwork/Vpc/firewallSubnet1/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation d6ff222433306d8c",
-    "RunnerNetwork/Vpc/firewallSubnet1/Subnet": "AWS::EC2::Subnet 452140caf337b844",
-    "RunnerNetwork/Vpc/firewallSubnet2/DefaultRoute": "AWS::EC2::Route f68b316ca58ea5a4",
-    "RunnerNetwork/Vpc/firewallSubnet2/RouteTable": "AWS::EC2::RouteTable c2d0848fff50cf55",
-    "RunnerNetwork/Vpc/firewallSubnet2/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation 759e204da0ff728f",
-    "RunnerNetwork/Vpc/firewallSubnet2/Subnet": "AWS::EC2::Subnet 084bedeb76a07e4f",
+    "RunnerNetwork/Vpc/firewallSubnet1/Subnet": "AWS::EC2::Subnet fe56ab2ffb854f07",
     "RunnerNetwork/Vpc/FlowLog/FlowLog": "AWS::EC2::FlowLog eaad7f2a629430f9",
     "RunnerNetwork/Vpc/IGW": "AWS::EC2::InternetGateway 7979efc340303fc9",
-    "RunnerNetwork/Vpc/Kms/Resource": "AWS::EC2::VPCEndpoint 755dc1792e19b97f",
-    "RunnerNetwork/Vpc/Logs/Resource": "AWS::EC2::VPCEndpoint b398f20598d3a752",
+    "RunnerNetwork/Vpc/Kms/Resource": "AWS::EC2::VPCEndpoint 22052e785d12a5db",
+    "RunnerNetwork/Vpc/Logs/Resource": "AWS::EC2::VPCEndpoint 3e5101ff494424ed",
     "RunnerNetwork/Vpc/publicSubnet1/DefaultRoute": "AWS::EC2::Route ec8d0dcac4283cfa",
     "RunnerNetwork/Vpc/publicSubnet1/EIP": "AWS::EC2::EIP 4de2ae5312d66d01",
     "RunnerNetwork/Vpc/publicSubnet1/NATGateway": "AWS::EC2::NatGateway 32ed1003cde39694",
     "RunnerNetwork/Vpc/publicSubnet1/RouteTable": "AWS::EC2::RouteTable 37462a989056583b",
     "RunnerNetwork/Vpc/publicSubnet1/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation 732019ef55ab9181",
-    "RunnerNetwork/Vpc/publicSubnet1/Subnet": "AWS::EC2::Subnet d1343e048994eec4",
-    "RunnerNetwork/Vpc/publicSubnet2/DefaultRoute": "AWS::EC2::Route 7bda6efdb0679d30",
-    "RunnerNetwork/Vpc/publicSubnet2/RouteTable": "AWS::EC2::RouteTable 5f6bc229437b9040",
-    "RunnerNetwork/Vpc/publicSubnet2/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation 9b36057974f7d51f",
-    "RunnerNetwork/Vpc/publicSubnet2/Subnet": "AWS::EC2::Subnet 71a353afcf66f120",
-    "RunnerNetwork/Vpc/Resource": "AWS::EC2::VPC afb5a5b4bca82897",
+    "RunnerNetwork/Vpc/publicSubnet1/Subnet": "AWS::EC2::Subnet 1c391de82ab2cdfc",
+    "RunnerNetwork/Vpc/Resource": "AWS::EC2::VPC b3a8fbecca942ed6",
     "RunnerNetwork/Vpc/RestrictDefaultSecurityGroupCustomResource/Default": "Custom::VpcRestrictDefaultSG 52c4b65f59ce1f2b",
     "RunnerNetwork/Vpc/runner-ashbySubnet1/RouteTable": "AWS::EC2::RouteTable 940df0ff94236da6",
     "RunnerNetwork/Vpc/runner-ashbySubnet1/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation 040afcb1e41cd7df",
-    "RunnerNetwork/Vpc/runner-ashbySubnet1/Subnet": "AWS::EC2::Subnet 68129c5f3dec1294",
-    "RunnerNetwork/Vpc/runner-ashbySubnet2/RouteTable": "AWS::EC2::RouteTable 34b31faf2f023e6d",
-    "RunnerNetwork/Vpc/runner-ashbySubnet2/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation f368e764b3f3ffaf",
-    "RunnerNetwork/Vpc/runner-ashbySubnet2/Subnet": "AWS::EC2::Subnet af80dc9496abde18",
+    "RunnerNetwork/Vpc/runner-ashbySubnet1/Subnet": "AWS::EC2::Subnet 796b3956d77b4e3e",
     "RunnerNetwork/Vpc/runner-greenhouseSubnet1/RouteTable": "AWS::EC2::RouteTable 6e24caf0b329a91e",
     "RunnerNetwork/Vpc/runner-greenhouseSubnet1/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation 60bce8539b527b08",
-    "RunnerNetwork/Vpc/runner-greenhouseSubnet1/Subnet": "AWS::EC2::Subnet 3586c111e55b2131",
-    "RunnerNetwork/Vpc/runner-greenhouseSubnet2/RouteTable": "AWS::EC2::RouteTable 290cb432cdcce06b",
-    "RunnerNetwork/Vpc/runner-greenhouseSubnet2/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation 640e2f2419f091c6",
-    "RunnerNetwork/Vpc/runner-greenhouseSubnet2/Subnet": "AWS::EC2::Subnet 45469db354eecdfa",
+    "RunnerNetwork/Vpc/runner-greenhouseSubnet1/Subnet": "AWS::EC2::Subnet 20c3c200736bc183",
     "RunnerNetwork/Vpc/runner-leverSubnet1/RouteTable": "AWS::EC2::RouteTable 21b54bc3419f5158",
     "RunnerNetwork/Vpc/runner-leverSubnet1/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation 891716b3cca083b5",
-    "RunnerNetwork/Vpc/runner-leverSubnet1/Subnet": "AWS::EC2::Subnet bd9702aca5c433b8",
-    "RunnerNetwork/Vpc/runner-leverSubnet2/RouteTable": "AWS::EC2::RouteTable 4b963ec5f1d63a6c",
-    "RunnerNetwork/Vpc/runner-leverSubnet2/RouteTableAssociation": "AWS::EC2::SubnetRouteTableAssociation 59cc33acac61b0da",
-    "RunnerNetwork/Vpc/runner-leverSubnet2/Subnet": "AWS::EC2::Subnet b99e23d5de297f11",
-    "RunnerNetwork/Vpc/S3/Resource": "AWS::EC2::VPCEndpoint fb12ab719f2b139b",
+    "RunnerNetwork/Vpc/runner-leverSubnet1/Subnet": "AWS::EC2::Subnet 70ff63aa1e800015",
+    "RunnerNetwork/Vpc/S3/Resource": "AWS::EC2::VPCEndpoint c984f13c9c116c9e",
     "RunnerNetwork/Vpc/VPCGW": "AWS::EC2::VPCGatewayAttachment 13c816c5c5dfea00",
     "Secrets/admin-session-secret/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 08ce3ca4f17d3842",
     "Secrets/admin-session-secret/Resource": "AWS::SecretsManager::Secret 5975a7fec8b96623",

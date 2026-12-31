@@ -116,6 +116,8 @@ export const AUDIT_ACTIONS = [
   'application.review.edit',
   'application.cover_template.approve',
   'application.approve',
+  /** T-998 AC 9: approved by hand after the warning that the job is at an excluded employer. */
+  'application.approve_excluded_employer',
   'application.skip',
   /** T-728 email outcomes (E5): an employer email moved the application. Target is the email event. */
   'application.email_outcome',
@@ -232,6 +234,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.review.edit': 'T-708',
   'application.cover_template.approve': 'T-708',
   'application.approve': 'T-708',
+  'application.approve_excluded_employer': 'T-998',
   'application.skip': 'T-708',
   'application.email_outcome': 'T-728',
   'ai_consent.grant': 'T-924',
