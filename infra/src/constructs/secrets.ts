@@ -15,6 +15,8 @@ export const APP_SECRET_NAMES = [
   'stripe-billing-hmac-key',
   // T-709: HMAC key for the shared store's keys (32+ random bytes; ADR-0027).
   'kv-key-secret',
+  // T-991: JSON `{INVITE_CODE_KEY}`, hashes sign-up codes; the API and the admin console only.
+  'invite-code-key',
   // T-717: K_notify, the HMAC key for unsubscribe tokens and email suppression hashes (32+ bytes).
   'notify-hmac-key',
   // CO-24 (AB-06): K_email_fp, the HMAC key for email fingerprints (`1:<base64>`, 32+ random bytes).

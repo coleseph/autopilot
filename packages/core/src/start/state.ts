@@ -67,9 +67,10 @@ type Where = NonNullable<StartFacts['where']>['value'];
 function whereWidenings(where: Where): Widening[] {
   const out: Widening[] = [];
   if (!where.modes.includes('remote')) out.push({ kind: 'add_remote' });
-  if (where.places.length === 0) return out;
+  if (where.places.length === 0 && where.states.length === 0) return out;
   if (!where.modes.includes('hybrid')) out.push({ kind: 'add_hybrid' });
   if (!where.modes.includes('onsite')) out.push({ kind: 'add_onsite' });
+  if (where.places.length === 0) return out;
   const next = nextRadius(Math.min(...where.places.map((p) => p.radiusKm)));
   if (next !== null) out.push({ kind: 'wider_radius', radiusKm: next });
   return out;

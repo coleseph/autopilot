@@ -153,7 +153,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
         'notify.status_change',
         'workflow.draft',
         'workflow.ghost_timer',
-        'workflow.prepare_answers',
       ].sort(),
     );
   });

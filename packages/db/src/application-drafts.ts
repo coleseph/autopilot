@@ -253,10 +253,28 @@ export async function loadCopySheetTarget(
 export async function loadApplicationTarget(
   tx: Tx,
   applicationId: string,
-): Promise<{ jobId: string | null; profileId: string | null; state: string } | null> {
-  const res = await tx.execute<{ job_id: string | null; profile_id: string | null; state: string }>(
-    sql`SELECT job_id, profile_id, state FROM applications WHERE id = ${applicationId}`,
+): Promise<{
+  jobId: string | null;
+  profileId: string | null;
+  state: string;
+  /** The lane policy's reason codes for where it was last placed (T-956); empty when none. */
+  placementReasons: string[];
+} | null> {
+  const res = await tx.execute<{
+    job_id: string | null;
+    profile_id: string | null;
+    state: string;
+    placement_reasons: string[] | null;
+  }>(
+    sql`SELECT job_id, profile_id, state, placement_reasons FROM applications WHERE id = ${applicationId}`,
   );
   const r = res.rows[0];
-  return r === undefined ? null : { jobId: r.job_id, profileId: r.profile_id, state: r.state };
+  return r === undefined
+    ? null
+    : {
+        jobId: r.job_id,
+        profileId: r.profile_id,
+        state: r.state,
+        placementReasons: r.placement_reasons ?? [],
+      };
 }

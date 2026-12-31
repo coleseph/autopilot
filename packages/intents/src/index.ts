@@ -50,6 +50,8 @@ export {
   type SendGroupOrNever,
 } from './answer-groups.js';
 export { taxonomyExemplars } from './exemplars.js';
+export { checkSendCover } from './send-cover.js';
+export { sendTermsFor } from './send-terms.js';
 export type * from './types.js';
 export {
   loadPacks,

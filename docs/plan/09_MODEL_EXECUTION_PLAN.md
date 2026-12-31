@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **55** items
+- Pure Opus 5.5: **56** items
 - Opus 5.5 design → Sonnet 5.5 implementation: **63** items
 - Pure Sonnet 5.5: **127** items
 - Sonnet work that gets an Opus 5.5 review before merge: **123** items
-- Sonnet writes the code for **190 of 245** items; Opus designs or owns **118**.
+- Sonnet writes the code for **190 of 246** items; Opus designs or owns **119**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 145 Opus 5.5 sessions, 239 Sonnet 5.5 sessions, and 123 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 146 Opus 5.5 sessions, 239 Sonnet 5.5 sessions, and 123 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -314,6 +314,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-859 | Exit gate: each persona finishes their journey | Opus 5.5 | L | HIGH | The wave's exit gate; decides what good looks like for each person. |
 | T-860 | One work queue for operators | Sonnet 5.5 (Opus review) | M | MEDIUM | Follows the operator console patterns; Opus reviews staff access. |
 | T-861 | Generated files stop blocking merges | Opus 5.5 | M | HIGH | Changes the merge path that every lane depends on. |
+| T-887 | Tests run once for each change, not once for each push | Opus 5.5 | M | CRITICAL | Changes the gate that every change passes; a mistake here lets untested code land. |
 | T-862 | The plan tells the truth about half-built items | Sonnet 5.5 | S | MEDIUM | Small tool change every runner relies on. |
 | T-890 | The production API can sign tokens with KMS and start | Opus 5.5 | M | HIGH | Token signing is an invariant carrier; a wrong fallback here signs for every user. |
 | T-891 | A first-deploy guide that works in order, with a tested permissions file | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | HIGH | Opus sets the permission boundary of the deploy role and the order; Sonnet writes the file, test and guide. |
