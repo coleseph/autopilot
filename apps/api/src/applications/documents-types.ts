@@ -1,5 +1,5 @@
 /** Rendered resume files (T-704 part 2); the service is in documents.ts. */
-import type { ResumeFormat } from '@autopilot/contracts';
+import type { FirstResume, ResumeFormat } from '@autopilot/contracts';
 
 export interface ResumeFile {
   readonly filename: string;
@@ -11,6 +11,10 @@ export interface ResumeFile {
 
 export interface DocumentsService {
   resumeFile(userId: string, applicationId: string, format: ResumeFormat): Promise<ResumeFile>;
+  /** T-741 part 2: the first resume from confirmed facts, as lines with fact ids. */
+  firstResume(userId: string): Promise<FirstResume>;
+  /** The same resume as a file, rendered on request and not stored (409 without facts or name). */
+  firstResumeFile(userId: string, format: ResumeFormat): Promise<ResumeFile>;
 }
 
 /** A rendered resume recorded as an artifact, with its bytes (T-704 §8). */

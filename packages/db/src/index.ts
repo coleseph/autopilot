@@ -314,6 +314,7 @@ export {
 } from './pool-wait.js';
 export * from './application-drafts.js';
 export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
+export { loadBaseResumeInputs, type BaseResumeInputs } from './tailoring.js';
 export * from './experience-bank.js';
 export * from './needs-you.js';
 export * from './match-repo.js';
