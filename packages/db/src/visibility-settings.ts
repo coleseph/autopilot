@@ -235,7 +235,8 @@ export async function suggestBlocks(tx: Tx, userId: string): Promise<BlockSugges
     ORDER BY normalized_name, id`);
   // Every company of the name, twins included: a twin without a domain must not hide the real one (D6).
   const byKey = new Map<string, { id: string; name: string }[]>();
-  for (const r of found.rows) byKey.set(r.normalized_name, [...(byKey.get(r.normalized_name) ?? []), r]);
+  for (const r of found.rows)
+    byKey.set(r.normalized_name, [...(byKey.get(r.normalized_name) ?? []), r]);
   const matches: BlockSuggestion[] = [];
   const unmatched: string[] = [];
   for (const [key, w] of wanted) {
