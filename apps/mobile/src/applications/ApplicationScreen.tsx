@@ -19,6 +19,7 @@ import { MOBILE_SCREENS, applicationsDetail } from '@autopilot/contracts';
 import { keyOf, useQuery } from '../data';
 import { OldDataBanner } from '../shell/notes';
 import { StateView, stateKindFor } from '../shell/state-view';
+import { ReceiptSection } from './receipt';
 import { Badge, Button, Card, Page, PageHeader, Section, Stack, Text } from '../ui';
 
 export const detailKey = (applicationId: string): string =>
@@ -67,7 +68,13 @@ function NotFound({ onBack }: { readonly onBack: () => void }) {
 }
 
 /** Status, strength, the timeline and the linked emails, as web's detail page shows them. */
-function DetailBody({ app }: { readonly app: PipelineApplication }) {
+function DetailBody({
+  app,
+  reload,
+}: {
+  readonly app: PipelineApplication;
+  readonly reload: () => void;
+}) {
   return (
     <>
       {app.postingUnderReview ? (
@@ -80,6 +87,7 @@ function DetailBody({ app }: { readonly app: PipelineApplication }) {
         </Card>
       ) : null}
       <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
+      {app.hasReceipt ? <ReceiptSection app={app} reload={reload} /> : null}
       <Section title="Strength">
         {app.strength === null ? (
           <Text>Not scored yet.</Text>
@@ -162,7 +170,7 @@ function Detail({
           )
         }
       />
-      <DetailBody app={app} />
+      <DetailBody app={app} reload={q.refresh} />
     </Page>
   );
 }

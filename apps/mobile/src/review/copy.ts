@@ -7,6 +7,15 @@
 export const DRAFT_CHANGED_PHONE =
   'This draft changed since you opened it. The new version is shown now. Look again, then approve.';
 
+/** Refusals of Send after which the phone has already loaded the current state (T-969). */
+export const SEND_CHANGED_PHONE = {
+  draft_changed:
+    'This draft changed since you opened it. The new version is shown now. Look again, then send.',
+  form_changed:
+    'The company changed its form since you opened this. The new one is shown now. Look again, then send.',
+  state: 'This application had already moved on. Nothing new was sent.',
+} as const;
+
 /** Web's approved note, shown with HANDOFF_PHONE: a phone never submits (T-732). */
 export const APPROVED_NOTE = 'Approved, ready to submit. Editing a line sends it back for review.';
 

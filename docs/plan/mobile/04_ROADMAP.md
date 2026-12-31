@@ -440,7 +440,7 @@ Web's board becomes a column pager and its table a sortable, filterable list (pr
 
 The posting with highlighted requirements, the tailored resume with source facts per bullet (tap instead of hover), the cover letter and its one-time template approval, and every form answer with its source. Edit a bullet, approve, skip, download the resume PDF to the share sheet. After approving a One-tap job, say it is ready to submit on the computer.
 
-**Parity rows:** Review, edit, approve, skip.
+**Parity rows:** Review, edit, approve, skip; Send to an employer in the app, what you shared, withdraw.
 
 **Acceptance**
 

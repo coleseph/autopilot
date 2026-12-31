@@ -1,19 +1,18 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * The candidate's side of an application to a job an employer wrote in the app (T-969 part 4,
  * docs/design/T-969.md D5 and section 7): send it with one press, see what the employer received and
  * when they opened it, and take it back. An application on another system answers 409 `not_in_app`.
- * Web only until the phone has its screens (part 4c).
  */
-const applicationOwner: AuthPolicy = {
+const applicationOwner: AuthPolicy = withMobile({
   kind: 'owner',
   audiences: ['web'],
   resource: 'application',
   idParam: 'applicationId',
-};
+});
 const params = strict({ applicationId: Id });
 
 /**

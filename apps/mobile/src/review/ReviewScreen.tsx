@@ -2,8 +2,9 @@
  * Review an application on the phone (T-919): the posting's requirements, the tailored resume with
  * the facts behind every line, the cover letter and its one-time approval, every answer with its
  * source, and the decisions. The rules are web's, from `@autopilot/app-client/review`. Approve names
- * the draft version on screen (AC 1). Nothing here submits to an employer (AC 3): approving makes it
- * ready on the computer, as web's phone-width note says.
+ * the draft version on screen (AC 1). Nothing here submits to another system (AC 3): approving makes
+ * it ready on the computer, as web's phone-width note says. A job an employer wrote in the app is sent
+ * from here with one press (T-969).
  */
 import { RefreshControl } from 'react-native';
 import type { Call } from '@autopilot/app-client';
@@ -28,6 +29,7 @@ import { APPROVED_NOTE } from './copy';
 import { useDecision } from './decision';
 import { Bullet } from './edit';
 import { Answers, DecisionStatus, Requirements, SourceFacts } from './parts';
+import { SendInApp } from './send';
 
 export const reviewKey = (applicationId: string): string =>
   keyOf(applicationsReview.id, { params: { applicationId } });
@@ -125,11 +127,13 @@ const sendApprove = (call: Call, a: ApproveArgs, key: string) =>
   approveReview(call, a.id, a.draftVersion, key, a.withCover);
 const sendSkip = (call: Call, id: string, key: string) => skipReview(call, id, 'skip_other', key);
 
-function Decide({ view, reload }: { readonly view: ReviewView; readonly reload: () => void }) {
+type DecideProps = { readonly view: ReviewView; readonly reload: () => void };
+
+/** Approve, for a job on another system: a phone never submits there (T-732). */
+function ApproveOutside({ view, reload }: DecideProps) {
   const approve = useDecision(sendApprove, REVIEW_DONE_TEXT.approve, reload);
-  const skip = useDecision(sendSkip, REVIEW_DONE_TEXT.skip, reload);
   return (
-    <Section title="Decide">
+    <>
       {view.approved ? (
         <Stack gap="2">
           <Text accessibilityLiveRegion="polite">{APPROVED_NOTE}</Text>
@@ -154,6 +158,14 @@ function Decide({ view, reload }: { readonly view: ReviewView; readonly reload: 
         </Stack>
       )}
       <DecisionStatus state={approve.state} note={approve.note} />
+    </>
+  );
+}
+
+function Skip({ view, reload }: DecideProps) {
+  const skip = useDecision(sendSkip, REVIEW_DONE_TEXT.skip, reload);
+  return (
+    <>
       <Button
         variant="secondary"
         pending={skip.state.status === 'pending'}
@@ -162,6 +174,20 @@ function Decide({ view, reload }: { readonly view: ReviewView; readonly reload: 
         Skip
       </Button>
       <DecisionStatus state={skip.state} note={skip.note} />
+    </>
+  );
+}
+
+function Decide({ view, reload }: DecideProps) {
+  const { send } = view;
+  return (
+    <Section title="Decide">
+      {send === null ? (
+        <ApproveOutside view={view} reload={reload} />
+      ) : (
+        <SendInApp view={view} send={send} reload={reload} />
+      )}
+      {send === null || send.waiting ? <Skip view={view} reload={reload} /> : null}
     </Section>
   );
 }

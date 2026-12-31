@@ -12,7 +12,8 @@ export const REVIEW_OUTCOME_TEXT = {
   no_cover_letter: 'This application has no cover letter to approve.',
   state: 'This application has already moved on. Reload the page to see where it is.',
   client_key_reused: 'That request was already used for something else. Reload and try again.',
-  send_in_app: 'This company takes applications inside Autopilot. Open it on the web to send it.',
+  send_in_app:
+    'This company takes applications inside Autopilot. Open the application again to send it.',
   unavailable: 'Review is not available right now. Nothing was changed.',
 } as const;
 
