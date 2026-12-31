@@ -32,7 +32,7 @@ export async function matchFanoutBatch(
     skipped_budget: number;
   }>(sql`
     SELECT enqueued, skipped_inactive, skipped_budget
-      FROM app_match_fanout(${Math.trunc(opts.batch)}::int, ${Math.trunc(opts.inactiveDays)}::int,
+      FROM app_match_fanout_v2(${Math.trunc(opts.batch)}::int, ${Math.trunc(opts.inactiveDays)}::int,
                             ${Math.trunc(opts.userLimitMicros)}::bigint)`);
   const row = res.rows[0];
   return {
