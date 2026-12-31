@@ -92,6 +92,8 @@ export const VOICE_TEXT = {
   offer:
     'If you turn this on, you can speak your answer. Your recording is sent to Amazon Transcribe to turn it into text, then deleted. Recordings are deleted after transcription, within 24 hours; we keep only the text. The microphone is never opened until you press record, and you can type instead at any time.',
   onHeading: 'Voice practice is on',
+  /** Phone only, until the recorder screen lands (T-928 part 3b): voice is allowed but answering is typed. */
+  phoneTypedForNow: 'Speaking your answer is not on the phone yet. Type it for now.',
   allow: 'Allow voice practice',
   switchOff: 'Switch voice practice off',
 } as const;

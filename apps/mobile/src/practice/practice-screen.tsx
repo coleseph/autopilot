@@ -7,7 +7,6 @@
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import {
   ERROR,
-  NOTICE,
   REASON_LABEL,
   VOICE_TEXT,
   voiceMinutesLeft,
@@ -55,7 +54,7 @@ function Voice({
         </Text>
         <Text>
           {status.consented
-            ? `${voiceMinutesLeft(status.secondsLeft)} ${NOTICE.voice_off}`
+            ? `${voiceMinutesLeft(status.secondsLeft)} ${VOICE_TEXT.phoneTypedForNow}`
             : VOICE_TEXT.offer}
         </Text>
         <Button

@@ -129,6 +129,8 @@ describe('practice list (T-928 part 3)', () => {
     await wrap(r, <PracticeScreen onBack={() => undefined} onOpenSession={() => undefined} />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Allow voice practice' }));
     expect(await screen.findByText('Voice practice is on')).toBeTruthy();
+    expect(screen.getByText(/Speaking your answer is not on the phone yet/u)).toBeTruthy();
+    expect(screen.queryByText(/Voice practice is off/u)).toBeNull();
     expect(r.seen.find((s) => s.key === CONSENT)?.body).toEqual({ granted: true });
     expect(screen.getByRole('button', { name: 'Switch voice practice off' })).toBeTruthy();
   });
