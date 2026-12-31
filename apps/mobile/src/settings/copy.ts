@@ -63,3 +63,13 @@ export const SENDING_COPY = {
   onWeb:
     'To turn automatic sending on, or to change its limits, use Settings, Sending on the website. Stopping always works from here.',
 } as const;
+
+/** Settings > Notifications on the phone (T-935 part 3). */
+export const NOTIFICATIONS_COPY = {
+  title: 'Notifications',
+  intro: 'What reaches you by push and email, quiet hours and your time zone.',
+  quietHint:
+    'No push or email in this window. Sign-in alerts and other account notices still arrive.',
+  save: 'Save',
+  saved: 'Saved. The website shows the same choices.',
+} as const;

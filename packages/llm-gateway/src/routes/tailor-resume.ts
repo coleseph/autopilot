@@ -14,6 +14,7 @@
 import * as z from 'zod/v4';
 import { loadPrompt } from '../prompts.js';
 import { defineLlmRoute } from '../route.js';
+import { evidenceKind } from './evidence-kind.js';
 
 const FactIds = (max: number) => z.array(z.uuid()).min(1).max(max);
 const Claim = (maxIds: number) =>
@@ -56,11 +57,15 @@ export const tailorResume = defineLlmRoute({
             id: z.uuid(),
             title: z.string().min(1).max(200),
             employer: z.string().max(200).nullable(),
+            kind: evidenceKind(),
           }),
         )
         .min(1)
         .max(TAILOR_LIMITS.roles),
-      source: { derived: 'experience_items title and employer of the selected roles', cls: 'S1' },
+      source: {
+        derived: 'title, employer and kind of the selected experience_items and projects',
+        cls: 'S1',
+      },
     },
     facts: {
       schema: z

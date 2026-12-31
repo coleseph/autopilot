@@ -43,30 +43,9 @@
     "kind": "manual",
     "reason": "Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body before the change merges"
   },
-  "T-905 AC 1": {
-    "kind": "later-part",
-    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
   "T-905 AC 2": {
-    "kind": "later-part",
-    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
-  "T-905 AC 3": {
-    "kind": "later-part",
-    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
-  "T-935 AC 3": {
-    "kind": "later-part",
-    "reason": "T-935 lands in parts (part 1 is the pure logic: kinds, permission plan, badge); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
-  "T-935 AC 4": {
-    "kind": "later-part",
-    "reason": "T-935 lands in parts (part 1 is the pure logic: kinds, permission plan, badge); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
+    "kind": "manual",
+    "reason": "Web e2e passes unchanged: proved by the existing web e2e suite in CI (the e2e job), which this change leaves as it was; no web e2e file is edited"
   },
   "T-928 AC 4": {
     "kind": "later-part",
@@ -117,7 +96,7 @@
   },
   "T-894 AC 3": {
     "kind": "later-part",
-    "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the visibility filters of D3, the copy key of D4, the lane and send of D5) proves this criterion by naming it in a test title and replaces this entry",
+    "reason": "T-894 lands in parts. Part 2 filters the match, the queue, the vectors and the model upgrade (tests name this criterion already); the part after it filters the search rows, the public pages and the landing page counts, and removes this entry",
     "until": "2027-01-06"
   },
   "T-894 AC 4": {
@@ -169,5 +148,9 @@
     "kind": "later-part",
     "reason": "T-966 part 3 built the router's verified-organisation check; part 3b builds the claim routes (create, list, re-check, withdraw), their employer definer and the \"Verify your company\" page, names this criterion in an API test title and removes this entry",
     "until": "2027-01-06"
+  },
+  "T-832 AC 1": {
+    "kind": "manual",
+    "reason": "Proven once by hand, as the criterion says: the rehearsal was run on a checkout of the audit commit fa69299 and came out red (Greenhouse and SmartRecruiters stored nothing, the run did not end). The output is in the build's pull request and the shim that made it run is described in docs/design/T-832.md D8"
   }
 }

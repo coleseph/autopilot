@@ -95,6 +95,75 @@ jobs:
           # A shared runner with the image's small buffer: the 50 ms budget is judged on the recorded run.
           BENCH_MATCH_BUDGET_MS: '200'
 
+  # T-832: the crawl rehearsal (docs/design/T-832.md, docs/runbooks/capacity.md). Real lanes,
+  # connectors, budgets and processing against simulated hiring systems on a simulated clock.
+  # Two runs: a whole week with every planned event at 1,000 boards, and the first load and one
+  # day of upkeep at the full 10,000 boards and over 300,000 jobs. Each fails on a red gate.
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      failed: ${{ steps.week.outcome == 'failure' && 'Crawl rehearsal, a week at 1,000 boards' || steps.full.outcome == 'failure' && 'Crawl rehearsal, full size' || '' }}
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: autopilot
+          POSTGRES_PASSWORD: autopilot
+          POSTGRES_DB: autopilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autopilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 pkg-containers.githubusercontent.com:443 production.cloudflare.docker.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Crawl rehearsal, a week at 1,000 boards
+        id: week
+        timeout-minutes: 75
+        run: pnpm crawl:rehearsal
+        env:
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          CRAWL_SIM_BOARDS: '1000'
+          CRAWL_SIM_DAYS: '8'
+          CRAWL_SIM_OUT: crawl-rehearsal/week
+      # Runs when the week failed too, so one red run does not hide the other.
+      - name: Crawl rehearsal, full size (first load and one day of upkeep)
+        id: full
+        if: ${{ !cancelled() }}
+        timeout-minutes: 260
+        run: pnpm crawl:rehearsal
+        env:
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          CRAWL_SIM_DAYS: '2'
+          CRAWL_SIM_OUT: crawl-rehearsal/full
+          NODE_OPTIONS: --max-old-space-size=6000
+      - name: Reports on the job page
+        if: ${{ !cancelled() }}
+        run: |
+          for report in crawl-rehearsal/week/report.md crawl-rehearsal/full/report.md; do
+            if [ -f "$report" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: crawl-rehearsal
+          path: crawl-rehearsal
+          retention-days: 30
+          if-no-files-found: warn
+
   # T-809: failed runs open or update one issue; the next green run closes it.
   report:
     if: ${{ always() }}
@@ -119,3 +188,27 @@ jobs:
           RESULT: ${{ needs.load.result }}
           FAILED_STEP: ${{ needs.load.outputs.failed }}
         run: bash tools/ci/scheduled-issue.sh "nightly load" "$RESULT" "$FAILED_STEP"
+
+  rehearsal-report:
+    if: ${{ always() }}
+    needs: rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.rehearsal.result }}
+          FAILED_STEP: ${{ needs.rehearsal.outputs.failed }}
+        run: bash tools/ci/scheduled-issue.sh "nightly crawl rehearsal" "$RESULT" "$FAILED_STEP"

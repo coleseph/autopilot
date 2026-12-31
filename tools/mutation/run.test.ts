@@ -104,6 +104,12 @@ describe('mutation run checks (T-816)', () => {
     ).toBe(false);
   });
 
+  it('leaves an excluded file out of the module that excludes it (T-816 AC 3)', () => {
+    expect(changedModules(['packages/core/src/provenance/claims.ts'])).toEqual(['provenance']);
+    expect(changedModules(['packages/core/src/policy/approval.ts'])).toEqual(['policy-rules']);
+    expect(changedModules(['packages/core/src/policy/lane.ts'])).toEqual(['policy']);
+  });
+
   it('selects only modules whose source or guarding tests changed (T-816 AC 3)', () => {
     expect(changedModules(['packages/core/src/policy/lane.ts', 'README.md'])).toEqual(['policy']);
     expect(changedModules(['apps/api/test/authz-matrix.test.ts'])).toEqual(['api-routing']);
@@ -111,6 +117,7 @@ describe('mutation run checks (T-816)', () => {
     expect(changedModules(['tools/mutation/survivors.json'])).toEqual([
       'state-machine',
       'policy',
+      'policy-rules',
       'provenance',
       'provenance-checks',
       'submit-guard',

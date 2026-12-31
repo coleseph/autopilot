@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "22cc1f925795a932835826aa",
+  "route": "tailorResume",
+  "promptVersion": "tailor-resume@e6a6765ecc2b",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"summary\":null,\"sections\":[{\"roleId\":\"0190f000-0000-7000-8000-00000000ea60\",\"bullets\":[{\"text\":\"Built a React page that shows the next campus bus, used by 200 students\",\"factIds\":[\"0190f000-0000-7000-8000-00000000ea61\"]},{\"text\":\"Asked 15 students which stops they needed first\",\"factIds\":[\"0190f000-0000-7000-8000-00000000ea63\"]},{\"text\":\"Wrote the Python script that reads the bus feed\",\"factIds\":[\"0190f000-0000-7000-8000-00000000ea62\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-00000000eac4\",\"bullets\":[{\"text\":\"Stored 900 recipes in a SQL database\",\"factIds\":[\"0190f000-0000-7000-8000-00000000eac6\"]},{\"text\":\"Designed the search screens in Figma\",\"factIds\":[\"0190f000-0000-7000-8000-00000000eac5\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-00000000eb8c\",\"bullets\":[{\"text\":\"Kept the accounts of a club with 60 members\",\"factIds\":[\"0190f000-0000-7000-8000-00000000eb8d\"]}]},{\"roleId\":\"0190f000-0000-7000-8000-00000000eb28\",\"bullets\":[{\"text\":\"Finished a thesis on caching web pages\",\"factIds\":[\"0190f000-0000-7000-8000-00000000eb29\"]},{\"text\":\"Took a course in databases and SQL\",\"factIds\":[\"0190f000-0000-7000-8000-00000000eb2a\"]}]}],\"skills\":[\"Python\",\"React\",\"SQL\",\"Figma\"]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 1318,
+      "outputTokens": 1794,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

@@ -1,7 +1,13 @@
 import type { ExperienceFact, ExperienceItem } from '@autopilot/contracts';
 import { Badge, Button } from '@autopilot/ui';
 import Link from 'next/link';
-import { dateRange, factBadges, KIND_TEXT, monthValue } from '../../../lib/experience-view.js';
+import {
+  dateRange,
+  EVIDENCE_IDEAS,
+  factBadges,
+  KIND_TEXT,
+  monthValue,
+} from '../../../lib/experience-view.js';
 import { Field, describedBy } from '../profiles/field.js';
 import {
   addFactAction,
@@ -70,7 +76,7 @@ export function ItemForm({
   return (
     <form action={item === null ? addItemAction : saveItemAction} noValidate>
       {item === null ? null : <input type="hidden" name="itemId" value={item.id} />}
-      <Field id={`${p}title`} label="Title or degree" error={err('title')}>
+      <Field id={`${p}title`} label="Title, degree or project name" error={err('title')}>
         <input
           id={`${p}title`}
           name="title"
@@ -81,7 +87,7 @@ export function ItemForm({
           aria-describedby={describedBy(`${p}title`, false, err('title'))}
         />
       </Field>
-      <Field id={`${p}employer`} label="Employer or school" error={undefined}>
+      <Field id={`${p}employer`} label="Employer, school or group" error={undefined}>
         <input
           id={`${p}employer`}
           name="employer"
@@ -93,7 +99,8 @@ export function ItemForm({
         <select id={`${p}kind`} name="kind" defaultValue={item?.kind ?? 'role'}>
           <option value="role">Job</option>
           <option value="education">Education</option>
-          <option value="volunteer">Volunteering</option>
+          <option value="project">Project</option>
+          <option value="volunteer">Volunteering or activity</option>
         </select>
       </Field>
       <DateFields prefix={p} item={item} errors={errors} />
@@ -213,6 +220,26 @@ export function FactRow({
       </div>
       <FactEditor fact={fact} error={err} />
     </li>
+  );
+}
+
+/** Where to look for evidence when there is little or no paid work yet (T-844). All optional. */
+export function EvidenceIdeas({ open }: { open: boolean }) {
+  return (
+    <details open={open}>
+      <summary>Not much paid work yet? Here is what counts</summary>
+      <p>
+        Autopilot uses all of these, and always says what they are. A project is shown as a project,
+        never as a job. Add only what you want to share.
+      </p>
+      <ul aria-label="What counts as experience">
+        {EVIDENCE_IDEAS.map((i) => (
+          <li key={i.title}>
+            <strong>{i.title}:</strong> {i.prompt} Choose &ldquo;{KIND_TEXT[i.kind]}&rdquo;.
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

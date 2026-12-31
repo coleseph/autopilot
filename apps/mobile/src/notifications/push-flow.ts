@@ -64,6 +64,8 @@ export interface PushFlow {
   /** Removes this phone's token. Best effort: sign-out never waits on it for long. */
   signOut(): Promise<void>;
   showSettings(): Promise<void>;
+  /** True while the server holds this phone's current token (it took the last registration). */
+  connected(): boolean;
 }
 
 /** The request body for a token, checked against the contract; null when it does not fit. */
@@ -127,6 +129,7 @@ export function createPushFlow(deps: PushFlowDeps): PushFlow {
         stopTokens();
       };
     },
+    connected: () => lastSent !== null,
     async badge(count) {
       if (granted) await port.setBadge(count);
     },

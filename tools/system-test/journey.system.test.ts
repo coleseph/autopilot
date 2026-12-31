@@ -383,7 +383,7 @@ run('core journey (T-728)', () => {
       `INSERT INTO companies (name, normalized_name) VALUES ('Initrode', 'initrode') RETURNING id`,
     );
     await db.query(
-      `INSERT INTO company_boards (company_id, ats, slug, due_at) VALUES ($1, 'greenhouse', $2, now())`,
+      `INSERT INTO company_boards (company_id, ats, slug, due_at, confirmed_via) VALUES ($1, 'greenhouse', $2, now(), 'import')`,
       [company.rows[0]?.id, FIXTURE_BOARD],
     );
     await waitFor('posting discovered', {

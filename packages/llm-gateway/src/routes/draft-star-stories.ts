@@ -8,6 +8,7 @@
 import * as z from 'zod/v4';
 import { loadPrompt } from '../prompts.js';
 import { defineLlmRoute } from '../route.js';
+import { evidenceKind } from './evidence-kind.js';
 
 export const STAR_LIMITS = {
   items: 10,
@@ -71,6 +72,7 @@ export const draftStarStories = defineLlmRoute({
             role: z.strictObject({
               title: z.string().min(1).max(200),
               employer: z.string().max(200).nullable(),
+              kind: evidenceKind(),
             }),
             facts: z
               .array(

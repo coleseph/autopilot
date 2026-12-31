@@ -6,8 +6,15 @@
 import { contentWords, numbersIn, toolInQuotes } from '../experience/faithfulness.js';
 import { normalizeLoose } from '../experience/normalize.js';
 import { findBannedPhrases } from '../voice/banned.js';
-import { trimEnd, trimStart } from './text.js';
-import type { CitableFact, Claim, ProvenanceIssue, VoiceRules } from './types.js';
+import { employmentWords } from './employment.js';
+import { trimEnd, trimStart, wordTokens } from './text.js';
+import {
+  isJob,
+  type CitableFact,
+  type Claim,
+  type ProvenanceIssue,
+  type VoiceRules,
+} from './types.js';
 
 export const MAX_CLAIM_CHARS = 400;
 
@@ -75,16 +82,6 @@ const NEUTRAL = new Set(
   ),
 );
 
-/** Lowercased word tokens of `s`, hyphenated words kept whole, plus two-word sequences. */
-function wordTokens(s: string): Set<string> {
-  const words = normalizeLoose(s)
-    .split(/[^\p{L}\p{N}-]+/u)
-    .filter((w) => w !== '');
-  const out = new Set(words);
-  for (let i = 0; i + 1 < words.length; i++) out.add(`${words[i] ?? ''} ${words[i + 1] ?? ''}`);
-  return out;
-}
-
 export function claimGroupsIn(s: string): Set<string> {
   const tokens = wordTokens(s);
   const hits = new Set<string>();
@@ -106,6 +103,19 @@ export function claimGroupsIn(s: string): Set<string> {
 function claimedNumbers(text: string): number[] {
   // Split rather than strip, so the pieces are scanned separately and nothing is rejoined.
   return text.split(/(?<![\p{L}\p{N}])one(?![\p{L}\p{N}])/iu).flatMap((part) => numbersIn(part));
+}
+
+/** Blocks a claim of employment when nothing cited comes from a job. */
+function checkEmployment(
+  text: string,
+  cited: readonly CitableFact[],
+  supportText: string,
+  named: readonly string[],
+  add: Add,
+): void {
+  if (cited.some(isJob)) return;
+  if (employmentWords(text, supportText, named).length > 0)
+    add('unsupported_claim', 'block', 'employment');
 }
 
 export interface ClaimCheckOptions {
@@ -415,6 +425,7 @@ export function checkClaim(
   );
   checkAllowedEntityUse(text, supportText, opts.allowedEntities ?? [], add);
   checkCurrency(text, supportText, add);
+  checkEmployment(text, cited, supportText, opts.allowedEntities ?? [], add);
   for (const p of findBannedPhrases(text, opts.bannedPhrases)) add('banned_phrase', 'block', p);
   checkVoice(text, opts.voice, add);
   return issues;

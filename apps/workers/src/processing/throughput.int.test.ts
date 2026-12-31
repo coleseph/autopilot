@@ -60,7 +60,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-824 processing keeps up with the 
     const boards = await tdb.pool.query<{ id: string }>(
       `WITH c AS (INSERT INTO companies (name)
                   SELECT 'Company ' || n FROM generate_series(1, $1::int) n RETURNING id, name)
-       INSERT INTO company_boards (company_id, ats, slug) SELECT id, 'fixture', name FROM c
+       INSERT INTO company_boards (company_id, ats, slug, confirmed_via) SELECT id, 'fixture', name, 'import' FROM c
        RETURNING id`,
       [Math.ceil(JOBS / PER_BOARD)],
     );

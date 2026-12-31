@@ -61,8 +61,47 @@ export function factBadges(f: ExperienceFact): FactBadge[] {
 export const KIND_TEXT: Readonly<Record<string, string>> = {
   role: 'Job',
   education: 'Education',
-  volunteer: 'Volunteering',
+  volunteer: 'Volunteering or activity',
+  project: 'Project',
 };
+
+/** Prompts that help someone with little paid work find their evidence (T-844). */
+export const EVIDENCE_IDEAS: readonly {
+  readonly title: string;
+  readonly prompt: string;
+  readonly kind: 'role' | 'education' | 'volunteer' | 'project';
+}[] = [
+  {
+    title: 'Projects',
+    prompt: 'What did you build, write, design or fix, at school or on your own? Who used it?',
+    kind: 'project',
+  },
+  {
+    title: 'Coursework',
+    prompt: 'Which course had a big assignment, a lab or a thesis? What did you do in it?',
+    kind: 'education',
+  },
+  {
+    title: 'Part-time and summer work',
+    prompt: 'A shop, a cafe, tutoring for pay, an internship: what were you trusted with?',
+    kind: 'role',
+  },
+  {
+    title: 'Clubs and teams',
+    prompt: 'What did you organise, run or keep going? How many people came?',
+    kind: 'volunteer',
+  },
+  {
+    title: 'Volunteering',
+    prompt: 'Who did you help, how often, and what changed?',
+    kind: 'volunteer',
+  },
+  {
+    title: 'Caring for someone',
+    prompt: 'Only if you want to share it: what did you plan, manage or learn?',
+    kind: 'volunteer',
+  },
+];
 
 export const EXPERIENCE_NOTICE: Readonly<Record<string, string>> = {
   item_added: 'Added.',

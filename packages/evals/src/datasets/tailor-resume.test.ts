@@ -59,6 +59,7 @@ const withHeaders = (c: TailorCase, d: TailorDraft): TailoredResume => {
           startDate: r.startDate,
           endDate: r.endDate,
           isCurrent: r.isCurrent,
+          kind: r.kind,
         },
       };
     }),
@@ -70,9 +71,9 @@ describe('tailorResume datasets', () => {
     expect(staleTailorResumeFiles()).toEqual([]);
   });
 
-  it('hold 20 golden cases over 5 personas and schema-valid inputs and outputs', () => {
-    expect(golden).toHaveLength(20);
-    expect(new Set(golden.map((c) => c.persona)).size).toBe(5);
+  it('hold 28 golden cases over 7 personas and schema-valid inputs and outputs', () => {
+    expect(golden).toHaveLength(28);
+    expect(new Set(golden.map((c) => c.persona)).size).toBe(7);
     for (const c of all) {
       expect(tailorResume.input.safeParse(c.input).success).toBe(true);
       expect(TailorResumeOutput.safeParse(c.expected).success).toBe(true);

@@ -220,7 +220,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       // T-831: what the person cannot get is left out inside the search, not after it.
       const filter = recallFilterFor(seeker.facts);
       const found = await sys(input, 'recall.query', async (tx) => {
-        const byTitle = await titleCandidates(tx, seeker.titleIds, TITLE_RECALL);
+        const byTitle = await titleCandidates(tx, seeker.titleIds, TITLE_RECALL, input.userId);
         const byVector =
           vector === null
             ? []
@@ -228,6 +228,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
                 await recallJobs(tx, vector, {
                   model: EMBEDDING_MODEL,
                   limit: VECTOR_RECALL,
+                  userId: input.userId,
                   filter,
                 })
               ).map((h) => h.jobId);
@@ -264,7 +265,9 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       );
       if (seeker === null) return 0;
       try {
-        return (await upgradeForProfile({ data: deps.data, gateway }, seeker.titleIds)).upgraded;
+        return (
+          await upgradeForProfile({ data: deps.data, gateway }, seeker.titleIds, input.userId)
+        ).upgraded;
       } catch (err) {
         if (isLlmError(err)) return 0;
         throw err;

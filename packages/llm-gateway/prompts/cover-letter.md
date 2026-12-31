@@ -24,6 +24,9 @@ Rules:
   facts, then close briefly. Use a posting term only where a cited fact names it.
 - Use at least two `experience` sentences when the facts allow, and no more `context` sentences than
   `experience` ones.
+- A fact with a `kind` (`project`, `education` or `volunteer`) did not happen in a job. Say it was a
+  project, a course or volunteering when that matters, and never write it as employment, a job title
+  or years of experience.
 - Never use any phrase from `voice.bannedPhrases`. Follow `voice.styleHints` where they do not
   conflict with these rules.
 - If the facts do not support a letter, set `declined` to `insufficient_facts` and return one

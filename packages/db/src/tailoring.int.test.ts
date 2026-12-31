@@ -1,5 +1,5 @@
 /**
- * T-401 tailoring inputs: only citable facts (verified, not never-use) of the user's own roles,
+ * T-401 tailoring inputs: only citable facts (verified, not never-use) of the user's own entries,
  * the user's skills and voice, and the posting's latest enrichment. RLS keeps another user's rows
  * out even when the query is asked for them.
  */
@@ -24,11 +24,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-401 loadTailoringInputs', () => {
   let jobId = '';
   let current = '';
   let past = '';
+  let typed = '';
+  let school = '';
+  const imported: string[] = [];
   const ids: Record<string, string> = {};
 
   const one = async (text: string, values: unknown[] = []) =>
     (await tdb.pool.query<{ id: string }>(text, values)).rows[0]?.id ?? '';
-  const fact = (user: string, item: string, text: string, verified: boolean, neverUse = false) =>
+  const fact = (
+    user: string,
+    item: string | null,
+    text: string,
+    verified: boolean,
+    neverUse = false,
+  ) =>
     one(
       `INSERT INTO experience_facts (user_id, experience_item_id, text, tools, metric_value, user_verified_at, never_use)
        VALUES ($1, $2, $3, ARRAY['Redis'], 40, ${verified ? 'now()' : 'NULL'}, $4) RETURNING id`,
@@ -56,7 +65,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-401 loadTailoringInputs', () => {
       "INSERT INTO experience_items (user_id, title, employer, start_date, is_current) VALUES ($1, 'Senior Engineer', 'Northwind', '2021-03-01', true) RETURNING id",
       [a],
     );
-    const school = await one(
+    school = await one(
       "INSERT INTO experience_items (user_id, title, kind) VALUES ($1, 'BSc', 'education') RETURNING id",
       [a],
     );
@@ -69,6 +78,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-401 loadTailoringInputs', () => {
     ids['neverUse'] = await fact(a, past, 'Hidden by the user', true, true);
     ids['pastVerified'] = await fact(a, past, 'Built the ETL pipeline', true);
     ids['education'] = await fact(a, school, 'Thesis on caching', true);
+    // T-844: a project typed by hand is an item; an imported one lists its facts.
+    typed = await one(
+      "INSERT INTO experience_items (user_id, title, kind) VALUES ($1, 'Bus tracker', 'project') RETURNING id",
+      [a],
+    );
+    ids['course'] = await fact(a, typed, 'Built a bus tracker', true);
+    ids['demo'] = await fact(a, null, 'Showed the demo to 30 people', true);
+    ids['loose'] = await fact(a, null, 'Tied to nothing', true);
+    ids['projectUnverified'] = await fact(a, null, 'Project claim not verified', false);
+    const listed = [ids['demo'], ids['projectUnverified'], ids['verified']];
+    for (const name of ['Demo day', 'Demo day again'])
+      imported.push(
+        await one(
+          'INSERT INTO projects (user_id, name, fact_ids) VALUES ($1, $2, $3::uuid[]) RETURNING id',
+          [a, name, listed],
+        ),
+      );
+    // Another user's project that names a's fact brings nothing to b, and nothing to a.
+    await one(
+      "INSERT INTO projects (user_id, name, fact_ids) VALUES ($1, 'Not yours', $2::uuid[]) RETURNING id",
+      [b, [ids['loose']]],
+    );
     ids['otherUser'] = await fact(b, other, 'Belongs to b', true);
     await tdb.pool.query(
       "INSERT INTO skills (user_id, name) VALUES ($1, 'TypeScript'), ($1, 'go'), ($2, 'Rust')",
@@ -100,11 +131,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-401 loadTailoringInputs', () => {
     await tdb.drop();
   });
 
-  it('returns only citable facts of the user roles, roles newest first', async () => {
+  it('returns only citable facts of the user, roles newest first', async () => {
     const r = await withUserTx(db, a, (tx) => loadTailoringInputs(tx, a, jobId));
-    expect(r?.roles.map((x) => x.id)).toEqual([current, past]);
+    expect(r?.roles.slice(0, 2).map((x) => x.id)).toEqual([current, past]);
     expect(r?.roles[0]).toMatchObject({ startDate: '2021-03-01', endDate: null, isCurrent: true });
-    expect(r?.facts.map((f) => f.id).sort()).toEqual([ids['verified'], ids['pastVerified']].sort());
+    expect(r?.facts.map((f) => f.id).sort()).toEqual(
+      [ids['verified'], ids['pastVerified'], ids['education'], ids['course'], ids['demo']].sort(),
+    );
     expect(r?.facts.find((f) => f.id === ids['verified'])).toMatchObject({
       itemId: current,
       metricValue: 40,
@@ -112,6 +145,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-401 loadTailoringInputs', () => {
     });
     expect(r?.skills).toEqual(['go', 'TypeScript']);
     expect(r?.voice).toEqual({ styleFeatures: null, bannedPhrases: ['rockstar'] });
+  });
+
+  it('T-844: brings projects, education and volunteering under their true kind, after the jobs', async () => {
+    const r = await withUserTx(db, a, (tx) => loadTailoringInputs(tx, a, jobId));
+    const kinds = new Map(r?.roles.map((x) => [x.id, x.kind]));
+    expect(kinds.get(current)).toBe('role');
+    expect(kinds.get(school)).toBe('education');
+    expect(kinds.get(typed)).toBe('project');
+    for (const id of imported) expect(kinds.get(id)).toBe('project');
+    expect(kinds.size).toBe(6);
+    const fact = (id: string | undefined) => r?.facts.find((f) => f.id === id);
+    expect(fact(ids['education'])).toMatchObject({ itemId: school, kind: 'education' });
+    expect(fact(ids['course'])).toMatchObject({ itemId: typed, kind: 'project' });
+    // Listed by two projects: offered once, under the first.
+    expect(fact(ids['demo'])).toMatchObject({ itemId: [...imported].sort()[0], kind: 'project' });
+    // A job's fact stays with the job, whatever project also names it.
+    expect(fact(ids['verified'])).toMatchObject({ itemId: current, kind: 'role' });
+    expect(fact(ids['loose'])).toBeUndefined();
+    expect(fact(ids['projectUnverified'])).toBeUndefined();
   });
 
   it('reads the posting with its latest enrichment', async () => {

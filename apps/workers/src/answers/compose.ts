@@ -6,6 +6,7 @@
  */
 import {
   checkComposedAnswer,
+  kindLabel,
   RiskyComposeError,
   type CitableFact,
   type ComposeResult,
@@ -99,7 +100,7 @@ function modelInput(
   return {
     question: input.questionText.slice(0, 1_000),
     intent: input.intent.key,
-    facts: facts.map((f) => ({ id: f.id, text: f.text })),
+    facts: facts.map((f) => ({ id: f.id, text: f.text, ...kindLabel(f) })),
     posting: input.posting,
     voice: {
       styleHints: input.voice.styleHints.slice(0, 8),

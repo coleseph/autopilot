@@ -192,6 +192,51 @@ describe.skipIf(DATABASE_URL === undefined)('T-708 review actions', () => {
       expect(text.slice(d?.span?.start, d?.span?.end)).toBe('90');
     });
 
+    it('T-844: an edit keeps a project a project, also from a client that leaves the kind out', async () => {
+      const app = await makeApp();
+      const project = await one(
+        "INSERT INTO experience_items (user_id, title, kind) VALUES ($1,'Bus tracker','project') RETURNING id",
+        [a],
+      );
+      const built = await one(
+        "INSERT INTO experience_facts (user_id, experience_item_id, text, user_verified_at) VALUES ($1,$2,'Built a bus tracker',now()) RETURNING id",
+        [a, project],
+      );
+      const header = {
+        title: 'Bus tracker',
+        employer: null,
+        startDate: null,
+        endDate: null,
+        isCurrent: false,
+      };
+      const edit = (baseVersion: number, kind?: 'role') =>
+        as(a, (tx) =>
+          svc.reviewEdit(tx, a, app, {
+            clientKey: key(),
+            baseVersion,
+            resume: {
+              summary: null,
+              sections: [
+                {
+                  roleId: project,
+                  header: { ...header, kind },
+                  bullets: [{ text: 'Built a bus tracker', factIds: [built] }],
+                },
+              ],
+              skills: [],
+            },
+          }),
+        );
+      const err = await detailsOf(edit(1, 'role'));
+      expect(err.details?.map((d) => d.code)).toEqual(['kind_mismatch']);
+      await edit(1);
+      const [draft] = await q<{ resume: { sections: { header: { kind?: string } }[] } }>(
+        'SELECT resume FROM application_drafts WHERE application_id = $1',
+        [app],
+      );
+      expect(draft?.resume.sections[0]?.header.kind).toBe('project');
+    });
+
     it('saves a supported edit as the next version, leaves the state, and audits it', async () => {
       const app = await makeApp();
       const k = key();

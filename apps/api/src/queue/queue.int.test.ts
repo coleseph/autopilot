@@ -56,7 +56,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
   const company = (name: string) =>
     one('INSERT INTO companies (name) VALUES ($1) RETURNING id', [name]);
   const board = (slug: string) =>
-    one("INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', $1) RETURNING id", [slug]);
+    one(
+      "INSERT INTO company_boards (ats, slug, confirmed_via) VALUES ('greenhouse', $1, 'import') RETURNING id",
+      [slug],
+    );
 
   /** A scored match on a fresh job; distinct company and board unless given. */
   const match = async (
