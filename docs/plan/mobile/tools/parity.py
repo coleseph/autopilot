@@ -51,7 +51,7 @@ row("Profile targets and preferences", ["profiles/[profileId]/preferences"], [],
 row("Profile answer overrides", ["profiles/[profileId]/answers"], [], "profiles.putOverride profiles.deleteOverride profiles.resolved", "T-921")
 row("Experience bank", ["experience"],
     a("experience", "addItemAction saveItemAction deleteItemAction addFactAction saveFactAction setFactFlagAction deleteFactAction"),
-    "experience.get experience.itemCreate experience.itemUpdate experience.itemDelete experience.factCreate experience.factUpdate experience.factDelete experience.factSource",
+    "experience.get experience.itemCreate experience.itemUpdate experience.itemDelete experience.factCreate experience.factUpdate experience.factDelete experience.factSource experience.screen",
     "T-922")
 row("Resume import", [], a("experience", "importResumeAction"),
     "files.createUpload files.complete files.get experience.importsCreate experience.importsGet", "T-922", "System document picker")
@@ -70,7 +70,7 @@ row("Connect Gmail", [], a("inbox", "connectAction") + a("inbox/callback", "GET"
     "inbox.gmail_connect_start inbox.gmail_connect_complete", "T-926", "Google consent in the system browser")
 row("Interview queue", ["interviews"], a("interviews", "interviewAction"),
     "interviews.list interviews.schedule interviews.link interviews.thankYou interviews.dismiss", "T-927")
-row("Prep pack and stories", ["interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
+row("Prep pack and stories", ["interviews/[itemId]", "interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
     "interviews.prepPack interviews.prepPackRegenerate stories.edit stories.hide", "T-927")
 row("Practice sessions", ["interviews/practice", "interviews/practice/[sessionId]"],
     a("interviews/practice", "startPractice typeInstead setVoiceConsent answerPractice deletePractice") + a("interviews/practice/[sessionId]/voice", "POST"),
