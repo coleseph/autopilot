@@ -36,11 +36,14 @@ export function authorityTier(input: {
   readonly lane: string | null;
   readonly boardCompanyId: string | null;
   readonly companyId: string | null;
+  /** T-894 D4: a board nobody confirmed is a third party whatever its company is called. */
+  readonly boardConfirmed?: boolean;
 }): AuthorityTier {
   if (input.existing === 'employer_posted' || input.existing === 'employer_claimed') {
     return input.existing;
   }
   const own =
+    input.boardConfirmed !== false &&
     input.lane !== null &&
     input.lane !== 'job_board' &&
     input.boardCompanyId !== null &&

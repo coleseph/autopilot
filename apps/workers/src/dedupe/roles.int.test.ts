@@ -114,13 +114,13 @@ describe.skipIf(DATABASE_URL === undefined)('job roles (T-961 part 1)', () => {
     ).id;
     ownBoard = (
       await one<{ id: string }>(
-        `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','acme',$1) RETURNING id`,
+        `INSERT INTO company_boards (ats, slug, company_id, confirmed_via) VALUES ('greenhouse','acme',$1,'import') RETURNING id`,
         [company],
       )
     ).id;
     aggregatorBoard = (
       await one<{ id: string }>(
-        `INSERT INTO company_boards (ats, slug, company_id) VALUES ('the_muse','muse',$1) RETURNING id`,
+        `INSERT INTO company_boards (ats, slug, company_id, confirmed_via) VALUES ('the_muse','muse',$1,'import') RETURNING id`,
         [company],
       )
     ).id;
