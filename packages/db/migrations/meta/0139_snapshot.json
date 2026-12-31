@@ -1,5 +1,5 @@
 {
-  "id": "be89c3a1-d1ce-4f7e-87ec-7321923bdf01",
+  "id": "b89afc2f-6385-433a-b06f-452fe3fd7d99",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -12363,6 +12363,12 @@
           "notNull": true,
           "default": false
         },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -13831,6 +13837,174 @@
         "system_checks_detail_ck": {
           "name": "system_checks_detail_ck",
           "value": "\"system_checks\".\"detail_code\" IS NULL OR \"system_checks\".\"detail_code\" ~ '^[a-z][a-z0-9_]{0,63}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.interview_invitations": {
+      "name": "interview_invitations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interview_item_id": {
+          "name": "interview_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ical_uid": {
+          "name": "ical_uid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meeting_url": {
+          "name": "meeting_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "interviewers": {
+          "name": "interviewers",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "interview_invitations_item_idx": {
+          "name": "interview_invitations_item_idx",
+          "columns": [
+            {
+              "expression": "interview_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "interview_invitations_user_uid_key": {
+          "name": "interview_invitations_user_uid_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ical_uid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "interview_invitations_user_id_users_id_fk": {
+          "name": "interview_invitations_user_id_users_id_fk",
+          "tableFrom": "interview_invitations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "interview_invitations_interview_item_id_interview_items_id_fk": {
+          "name": "interview_invitations_interview_item_id_interview_items_id_fk",
+          "tableFrom": "interview_invitations",
+          "tableTo": "interview_items",
+          "columnsFrom": [
+            "interview_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "interview_invitations_format_ck": {
+          "name": "interview_invitations_format_ck",
+          "value": "\"interview_invitations\".\"format\" is null or \"interview_invitations\".\"format\" in ('video', 'phone', 'onsite')"
+        },
+        "interview_invitations_interviewers_ck": {
+          "name": "interview_invitations_interviewers_ck",
+          "value": "\"interview_invitations\".\"interviewers\" is null or cardinality(\"interview_invitations\".\"interviewers\") <= 5"
         }
       },
       "isRLSEnabled": false

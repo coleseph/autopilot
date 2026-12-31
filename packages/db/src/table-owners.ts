@@ -131,6 +131,10 @@ export const TABLE_OWNERS: Readonly<
     why: 'Answers: reference data the candidate product reads (T-205)',
   },
   interview_items: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-506)' },
+  interview_invitations: {
+    side: 'candidate',
+    why: 'Coach/agents: what the candidate’s interview invitations said (T-847)',
+  },
   guest_starts: {
     side: 'system',
     why: 'Start chat: a visitor without an account, sealed; only autopilot_guest reads it (T-863)',
