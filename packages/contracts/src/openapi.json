@@ -7697,6 +7697,7 @@
                                 "(tabs)/more/settings/billing",
                                 "(tabs)/more/settings/sending",
                                 "(tabs)/more/settings/notifications",
+                                "(tabs)/more/settings/privacy",
                                 "review/[applicationId]"
                               ]
                             },
@@ -7778,6 +7779,7 @@
                                 "(tabs)/more/settings/billing",
                                 "(tabs)/more/settings/sending",
                                 "(tabs)/more/settings/notifications",
+                                "(tabs)/more/settings/privacy",
                                 "review/[applicationId]"
                               ]
                             },
@@ -9451,8 +9453,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "put": {
         "operationId": "aiConsent.put",
@@ -9551,8 +9553,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "delete": {
         "operationId": "aiConsent.withdraw",
@@ -9650,8 +9652,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/send-approval": {

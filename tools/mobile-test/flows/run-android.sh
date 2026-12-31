@@ -9,6 +9,10 @@ FLOWS="apps/mobile/e2e/flows"
 OUT="out"
 mkdir -p "$OUT/videos" "$OUT/junit"
 
+# The emulator's own launcher can hang while it boots. Its "isn't responding" dialog then covers the
+# app in every flow. Android closes what hung instead of asking; the app itself, if it hangs or
+# crashes, is closed too, so its flow still fails and the device log below names it.
+adb shell settings put global hide_error_dialogs 1
 adb install -r apk/*.apk
 # The e2e build claims the fake host without verification (T-915); this marks it as the user's
 # choice for the app, so an opened link goes to the app and not to a chooser. Android 12 and later.
@@ -46,7 +50,7 @@ adb logcat -d > "$OUT/logcat.txt"
 if [ "$status" -ne 0 ]; then
   # The uploaded artifacts hold everything; this puts the app's own errors in the job log too.
   echo "== app errors from the device log"
-  grep -E "AndroidRuntime|FATAL|ReactNativeJS|ReactNative:|Unable to load script" "$OUT/logcat.txt" | tail -60 || echo "(none)"
+  grep -E "ANR in |AndroidRuntime|FATAL|ReactNativeJS|ReactNative:|Unable to load script" "$OUT/logcat.txt" | tail -60 || echo "(none)"
 fi
 curl -fsS "$CONTROL/calls" > "$OUT/fake-api-calls.json"
 curl -fsS "$CONTROL/violations" > "$OUT/fake-api-violations.json"
