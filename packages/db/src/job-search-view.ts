@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import { linkOnSourceHost } from './job-link-host.js';
 import { uuidArray } from './sql-arrays.js';
+import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
 
 // The facet counts (part 4) ride on this barrel line: db/src/index.ts is at the max-lines limit.
@@ -154,7 +155,7 @@ export async function hydrateRoles(
     WHERE s.role_id = ANY(${uuidArray(roleIds)})`);
   const copies = await tx.execute<CopyRow>(sql`
     SELECT j.role_id, j.source_tier AS tier, so.name AS source_name, j.canonical_url AS url,
-           j.last_seen_at::text AS last_seen_at, j.location, j.first_seen_at::text AS first_seen_at,
+           ${lastSeenJ}::text AS last_seen_at, j.location, j.first_seen_at::text AS first_seen_at,
            j.board_id, b.ats AS board_ats, b.url AS board_url
     FROM jobs j LEFT JOIN job_sources so ON so.id = j.source_id
     LEFT JOIN company_boards b ON b.id = j.board_id
