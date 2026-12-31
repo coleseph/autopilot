@@ -27,6 +27,8 @@ export interface InterviewItemRow {
   readonly thankYouSentAt: Date | null;
   readonly status: InterviewStatus;
   readonly createdAt: Date;
+  /** Set when the employer cancelled the calendar event (T-847); the item stays, marked. */
+  readonly cancelledAt: Date | null;
 }
 
 export interface NewInterviewItem {
@@ -88,6 +90,7 @@ const columns = {
   thankYouSentAt: interviewItems.thankYouSentAt,
   status: interviewItems.status,
   createdAt: interviewItems.createdAt,
+  cancelledAt: interviewItems.cancelledAt,
 };
 
 /** Open items, newest first. Dismissed and finished items are not listed. */
@@ -109,6 +112,58 @@ export async function listInterviewItems(
     .limit(page.limit)
     .offset(page.offset);
   return rows as InterviewItemRow[];
+}
+
+/** What the calendar part of the latest invitation said about one item (T-847); no address, ever. */
+export interface InvitationDetails {
+  readonly endsAt: Date | null;
+  readonly timeZone: string | null;
+  readonly location: string | null;
+  readonly meetingUrl: string | null;
+  readonly format: 'video' | 'phone' | 'onsite' | null;
+  readonly interviewers: readonly string[];
+}
+
+/** The stored invitation details of the person's own items, by item id (one query for a list). */
+export async function listInvitationDetails(
+  tx: Tx,
+  userId: string,
+  itemIds: readonly string[],
+): Promise<ReadonlyMap<string, InvitationDetails>> {
+  if (itemIds.length === 0) return new Map();
+  const rows = await tx
+    .select({
+      itemId: interviewInvitations.interviewItemId,
+      endsAt: interviewInvitations.endsAt,
+      timeZone: interviewInvitations.timeZone,
+      location: interviewInvitations.location,
+      meetingUrl: interviewInvitations.meetingUrl,
+      format: interviewInvitations.format,
+      interviewers: interviewInvitations.interviewers,
+    })
+    .from(interviewInvitations)
+    .where(
+      and(
+        eq(interviewInvitations.userId, userId),
+        sql`${interviewInvitations.interviewItemId} in (${sql.join(
+          itemIds.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`,
+      ),
+    );
+  return new Map(
+    rows.map((r) => [
+      r.itemId,
+      {
+        endsAt: r.endsAt,
+        timeZone: r.timeZone,
+        location: r.location,
+        meetingUrl: r.meetingUrl,
+        format: r.format as InvitationDetails['format'],
+        interviewers: r.interviewers ?? [],
+      },
+    ]),
+  );
 }
 
 export async function interviewItemOwned(tx: Tx, userId: string, id: string): Promise<boolean> {

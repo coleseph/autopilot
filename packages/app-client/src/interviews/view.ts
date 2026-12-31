@@ -33,6 +33,7 @@ export function factsOf(i: InterviewItem, now: Date): QueueItemFacts {
     replyBy: replyByDay(i.replyBy, i.timeZone),
     timeZone: i.timeZone,
     hasSchedulingLink: i.schedulingUrl !== null,
+    cancelled: i.cancelledAt != null,
   };
 }
 
