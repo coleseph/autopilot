@@ -1,5 +1,5 @@
 {
-  "id": "c64c2685-651a-4ce4-8cd7-c1d80bea6276",
+  "id": "ca6a90b0-22b3-4fa1-a093-db85cad33e26",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5045,6 +5045,16 @@
           "type": "vector(1024)",
           "primaryKey": false,
           "notNull": false
+        },
+        "half": {
+          "name": "half",
+          "type": "halfvec(1024)",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "(\"vector\")::halfvec(1024)",
+            "type": "stored"
+          }
         },
         "content_hash": {
           "name": "content_hash",
@@ -15995,6 +16005,19 @@
           "notNull": true,
           "default": false
         },
+        "share": {
+          "name": "share",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'people'"
+        },
+        "pot": {
+          "name": "pot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -16093,6 +16116,14 @@
         "llm_reservations_state_ck": {
           "name": "llm_reservations_state_ck",
           "value": "\"llm_reservations\".\"state\" IN ('open', 'settled', 'released')"
+        },
+        "llm_reservations_share_ck": {
+          "name": "llm_reservations_share_ck",
+          "value": "\"llm_reservations\".\"share\" IN ('people', 'background')"
+        },
+        "llm_reservations_pot_ck": {
+          "name": "llm_reservations_pot_ck",
+          "value": "\"llm_reservations\".\"pot\" IS NULL OR \"llm_reservations\".\"pot\" IN ('people', 'background')"
         },
         "llm_reservations_micros_ck": {
           "name": "llm_reservations_micros_ck",
@@ -16216,6 +16247,13 @@
           "notNull": true,
           "default": 0
         },
+        "background_micros": {
+          "name": "background_micros",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -16318,6 +16356,10 @@
         "llm_spend_days_spent_ck": {
           "name": "llm_spend_days_spent_ck",
           "value": "\"llm_spend_days\".\"spent_micros\" >= 0"
+        },
+        "llm_spend_days_background_ck": {
+          "name": "llm_spend_days_background_ck",
+          "value": "\"llm_spend_days\".\"background_micros\" >= 0"
         }
       },
       "isRLSEnabled": false
