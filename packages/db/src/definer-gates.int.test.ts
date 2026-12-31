@@ -51,6 +51,8 @@ export const DEFINER_GATES = [
   'app.invite_redeem',
   // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
   'app.job_archive',
+  // T-967: opens the employer claim tables and the verified domain claims to the claim definers only.
+  'app.employer_claims',
 ] as const;
 
 /**

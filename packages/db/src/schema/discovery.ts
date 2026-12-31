@@ -88,6 +88,8 @@ export const companyBoards = pgTable(
     // T-714 §3, §4: adaptive cadence, conditional requests, detail sweep.
     refreshIntervalS: integer('refresh_interval_s').default(3600).notNull(), // S0
     dueAt: timestamp('due_at', TZ), // S0
+    /** T-967 D8: the cadence before the first live claim on the board; NULL while it is not pinned. */
+    claimPreviousIntervalS: integer('claim_previous_interval_s'), // S0
     listingHash: text('listing_hash'), // S0
     lastChangedAt: timestamp('last_changed_at', TZ), // S0
     lastModified: text('last_modified'), // S0

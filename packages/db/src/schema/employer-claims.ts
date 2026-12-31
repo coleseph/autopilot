@@ -36,7 +36,6 @@ export const employerPermissions = pgTable(
     textVersion: text('text_version').notNull(), // S0
     consentText: text('consent_text').notNull(), // S0, public copy shown at the tap
     showsDescription: boolean('shows_description').notNull().default(false), // S0
-    previousIntervalS: integer('previous_interval_s'), // S0, the board cadence before the claim (D8)
     grantedAt: timestamp('granted_at', TZ).notNull().defaultNow(), // S1
     withdrawnAt: timestamp('withdrawn_at', TZ), // S1
     withdrawnBy: uuid('withdrawn_by'), // S1

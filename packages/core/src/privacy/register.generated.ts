@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'fc0755b4267a3d02098d0fae0afcac82082c6531f0406a483e7c370b56c5631e';
+export const REGISTER_HASH = '1ac697916bee637e1713f42221bbcb317bd4e261107cd4c2df79bec173ac3ffc';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1907,6 +1907,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'due_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'claim_previous_interval_s',
         cls: 'S0',
         flags: '',
       },
@@ -9288,11 +9293,6 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'shows_description',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'previous_interval_s',
         cls: 'S0',
         flags: '',
       },
