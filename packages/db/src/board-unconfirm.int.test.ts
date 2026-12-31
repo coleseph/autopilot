@@ -90,6 +90,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 a board loses its confirmatio
       null,
     ]);
     expect(await fp(ids.other)).toBe('b'.repeat(16) + '4');
+    // W2 (#971): no copy keeps pointing at a job of the hidden board (someone could be told they
+    // already applied); the next dedupe pass sets the links again.
+    const links = await tdb.pool.query<{ id: string; d: string | null }>(
+      'SELECT id, duplicate_of AS d FROM jobs WHERE id = ANY($1)',
+      [[ids.typed, ids.original, ids.sibling]],
+    );
+    expect(links.rows.map((x) => x.d)).toEqual([null, null, null]);
     const vectors = await tdb.pool.query('SELECT 1 FROM job_embeddings WHERE job_id = $1', [
       ids.typed,
     ]);
