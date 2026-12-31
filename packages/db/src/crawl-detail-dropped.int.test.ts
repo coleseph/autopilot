@@ -355,4 +355,42 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 details dropped unread (real 
     expect((await jobRow(1)).pay_min).toBeNull();
     expect(await source()).toBeNull();
   });
+
+  it('a board refresh that states no pay leaves pay read from the text, in either upsert mode', async () => {
+    const refresh = (over: Partial<DiscoveredJob> = {}, detailAdds?: readonly 'text'[]) =>
+      sys((tx) =>
+        upsertDiscoveredJobs(tx, {
+          sourceId,
+          boardId,
+          jobs: [{ ...job(1), ...over }],
+          ...(detailAdds === undefined ? {} : { detailAdds }),
+        }),
+      );
+    const pay = () =>
+      tx1<Record<string, unknown>>(
+        'SELECT pay_min, pay_max, comp_min, comp_max, comp_currency, comp_source FROM jobs',
+        [],
+      );
+    const fromText = {
+      pay_min: '120000',
+      pay_max: '150000',
+      comp_min: 120_000,
+      comp_max: 150_000,
+      comp_currency: 'USD',
+      comp_source: 'text',
+    };
+    await refresh();
+    await tdb.pool.query(
+      `UPDATE jobs SET pay_min = 120000, pay_max = 150000, comp_min = 120000, comp_max = 150000,
+         comp_currency = 'USD', comp_source = 'text'`,
+    );
+    await refresh();
+    expect(await pay()).toEqual(fromText);
+    // A changed list entry is written, and it states no pay.
+    await refresh({ title: 'Engineer 1, platform', listingHash: 'h-1b' }, ['text']);
+    expect(await pay()).toEqual(fromText);
+    // New posting text is read again, so the old figure goes.
+    await refresh({ descriptionText: 'Another role altogether' });
+    expect(await pay()).toMatchObject({ pay_min: null, comp_min: null, comp_currency: null });
+  });
 });

@@ -6,6 +6,10 @@
 import { createHash } from 'node:crypto';
 import { AppError, type RouteContract } from '@autopilot/contracts';
 import {
+  employerClaimsCheck,
+  employerClaimsCreate,
+  employerClaimsList,
+  employerClaimsWithdraw,
   employerInvitationsAccept,
   employerInvitationsCreate,
   employerInvitationsList,
@@ -19,6 +23,10 @@ import {
 } from '@autopilot/contracts/employer';
 import {
   employerAcceptInvitation,
+  employerClaimCheck,
+  employerClaimCreate,
+  employerClaimList,
+  employerClaimWithdraw,
   employerCreateInvitation,
   employerCreateOrg,
   employerMe as loadMe,
@@ -30,6 +38,7 @@ import {
   employerSetMemberRole,
 } from '@autopilot/db';
 import { EMPLOYER_AUTH_HANDLERS } from './auth-routes';
+import { claimDomain, claimInstructions, claimToken, claimTokenHash } from './claims';
 import type { FastifyInstance } from 'fastify';
 import { defineEmployerRoute } from './routing';
 import type { EmployerDeps } from './types';
@@ -53,6 +62,84 @@ async function keepingAnOwner<T>(run: () => Promise<T>): Promise<T> {
 }
 
 type Register = (app: FastifyInstance, deps: EmployerDeps) => void;
+
+const iso = (d: Date | null) => (d === null ? null : d.toISOString());
+
+/** T-966 part 3b: the owner's four routes on a domain claim (D1, D9, D11). */
+const CLAIM_HANDLERS: Readonly<Record<string, Register>> = {
+  [employerClaimsList.id]: (app, deps) => {
+    defineEmployerRoute(app, deps, employerClaimsList, {
+      handler: async ({ tx }) => ({
+        items: (await employerClaimList(tx)).map((c) => ({
+          ...c,
+          flags: [...c.flags] as (
+            'free_mail' | 'look_alike' | 'new_domain' | 'no_business_record' | 'already_claimed'
+          )[],
+          lastCheckedAt: iso(c.lastCheckedAt),
+          verifiedAt: iso(c.verifiedAt),
+          expiresAt: c.expiresAt.toISOString(),
+          createdAt: c.createdAt.toISOString(),
+        })),
+      }),
+    });
+  },
+  [employerClaimsCreate.id]: (app, deps) => {
+    defineEmployerRoute(app, deps, employerClaimsCreate, {
+      handler: async ({ tx, body, traceId }) => {
+        const domain = claimDomain(body.domain);
+        if (domain === null)
+          throw new AppError('invalid_request', 'That is not a company domain', [
+            { path: 'domain', code: 'not_a_domain' },
+          ]);
+        const token = claimToken(deps.randomBytes(32));
+        const made = await employerClaimCreate(
+          tx,
+          { domain, method: body.method, tokenHash: claimTokenHash(token) },
+          traceId,
+        );
+        if (made.kind !== 'created') {
+          if (made.kind === 'too_many_open')
+            throw new AppError('conflict', 'This organisation has three open claims already');
+          if (made.kind === 'daily_cap')
+            throw new AppError('rate_limited', 'You have filed your claims for today');
+          throw new AppError('conflict', 'This organisation already has a claim on that domain');
+        }
+        return {
+          id: made.id,
+          domain,
+          method: body.method,
+          token,
+          instructions: claimInstructions(domain, body.method, token),
+          expiresAt: made.expiresAt.toISOString(),
+        };
+      },
+    });
+  },
+  [employerClaimsCheck.id]: (app, deps) => {
+    defineEmployerRoute(app, deps, employerClaimsCheck, {
+      handler: async ({ tx, params, traceId }) => {
+        const r = await employerClaimCheck(tx, params.claimId, traceId);
+        if (r === 'not_found') throw notFound();
+        if (r === 'too_soon')
+          throw new AppError('rate_limited', 'A check was asked for a moment ago');
+        if (r === 'not_checkable')
+          throw new AppError('conflict', 'This claim is not waiting for a check');
+        return OK;
+      },
+    });
+  },
+  [employerClaimsWithdraw.id]: (app, deps) => {
+    defineEmployerRoute(app, deps, employerClaimsWithdraw, {
+      handler: async ({ tx, params, traceId }) => {
+        const r = await employerClaimWithdraw(tx, params.claimId, traceId);
+        if (r === 'not_found') throw notFound();
+        if (r === 'verified')
+          throw new AppError('conflict', 'A verified claim is ended by our team, not here');
+        return OK;
+      },
+    });
+  },
+};
 
 const HANDLERS: Readonly<Record<string, Register>> = {
   [employerMe.id]: (app, deps) => {
@@ -171,7 +258,8 @@ export function registerEmployerRoutes(
   extra: Readonly<Record<string, Register>> = {},
 ): void {
   for (const c of Object.values(routes)) {
-    const register = HANDLERS[c.id] ?? EMPLOYER_AUTH_HANDLERS[c.id] ?? extra[c.id];
+    const register =
+      HANDLERS[c.id] ?? CLAIM_HANDLERS[c.id] ?? EMPLOYER_AUTH_HANDLERS[c.id] ?? extra[c.id];
     if (register === undefined) throw new Error(`employer route ${c.id} has no handler`);
     register(app, deps);
   }

@@ -49,6 +49,8 @@ export const DEFINER_GATES = [
   'app.detail_request',
   // T-991: opens one live invite code to app_invite_redeem (migration 0130).
   'app.invite_redeem',
+  // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
+  'app.job_archive',
 ] as const;
 
 /**
@@ -251,6 +253,9 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'app_current_employer_org()',
       'app_current_employer_role()',
       'employer_accept_invitation(bytea,text)',
+      'employer_claim_check(uuid,text)',
+      'employer_claim_create(text,text,bytea,text)',
+      'employer_claim_withdraw(uuid,text)',
       'employer_create_org(text,text)',
       'employer_membership_role(uuid)',
       'employer_orgs_of()',
