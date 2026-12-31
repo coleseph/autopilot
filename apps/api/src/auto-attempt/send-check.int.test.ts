@@ -204,7 +204,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
       )
     ).id;
     const board = await one<{ id: string }>(
-      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'greenhouse', 'acme') RETURNING id",
+      "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'greenhouse', 'acme', 'import') RETURNING id",
       [company],
     );
     baseJob = (
@@ -270,6 +270,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
     const after = await make();
     expect(await click(after)).toEqual({ allowed: true, policyVersion: 'lane-v2' });
     expect((await head(after.appId)).state).toBe('submitting');
+  });
+
+  it('T-894 AC 3: a board that lost its confirmation after the lane was set is never sent automatically, then sends once confirmed again', async () => {
+    const m = await make();
+    await q("UPDATE company_boards SET confirmed_via = NULL WHERE slug = 'acme'");
+    expect(await click(m)).toEqual({ allowed: false, reason: 'lane_not_auto' });
+    expect(await head(m.appId)).toMatchObject({ state: 'awaiting_review', lane: 'one_tap' });
+    await q("UPDATE company_boards SET confirmed_via = 'import' WHERE slug = 'acme'");
+    const again = await make();
+    expect(await click(again)).toEqual({ allowed: true, policyVersion: 'lane-v2' });
   });
 
   it('T-956 AC 2: a closed job, an unsafe posting and an excluded company are skipped with their reason, never sent', async () => {

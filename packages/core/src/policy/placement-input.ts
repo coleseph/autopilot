@@ -49,6 +49,8 @@ export interface SendStageFacts {
   readonly duplicateApplied: boolean;
   readonly scam: boolean;
   readonly companyExcluded: boolean;
+  /** The job's board is confirmed as the company's (T-894 D5). */
+  readonly companyConfirmed: boolean;
   /** `minimum` is the profile's threshold; the approval's own minimum is checked in `cover`. */
   readonly fit: { readonly score: number | null; readonly minimum: number };
 }
@@ -76,6 +78,7 @@ export function sendStagePlacementInput(f: SendStageFacts): LanePolicyInputV2 {
     duplicateApplied: f.duplicateApplied,
     scam: f.scam,
     companyExcluded: f.companyExcluded,
+    companyConfirmed: f.companyConfirmed,
     fit: { score: f.fit.score, minimum: f.fit.minimum },
   };
 }

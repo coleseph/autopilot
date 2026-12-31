@@ -206,7 +206,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     )[0]?.id;
     const board = (
       await q<{ id: string }>(
-        "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'greenhouse', 'acme') RETURNING id",
+        "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'greenhouse', 'acme', 'import') RETURNING id",
         [company],
       )
     )[0]?.id;

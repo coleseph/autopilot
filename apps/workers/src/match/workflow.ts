@@ -81,7 +81,12 @@ export const DEFAULT_LANE_SETTINGS: LaneSettings = {
 };
 
 /** A job the lane loader did not find has no board, so no ATS: Manual. */
-const NO_JOB_CONTEXT: JobLaneContext = { ats: null, adapterReady: false, daysSinceChallenge: null };
+const NO_JOB_CONTEXT: JobLaneContext = {
+  ats: null,
+  adapterReady: false,
+  daysSinceChallenge: null,
+  companyConfirmed: false,
+};
 
 /**
  * Lane decisions for scored jobs at the `match` stage (provisional until the form is read).

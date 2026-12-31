@@ -121,6 +121,7 @@ export async function placeSend(tx: Tx, input: SendCheckInput): Promise<Placemen
       duplicateApplied: facts.roleSent,
       scam: more.scam,
       companyExcluded: more.companyExcluded,
+      companyConfirmed: job.companyConfirmed,
       fit: { score: facts.fitScore, minimum: settings.fitThreshold },
     }),
   );
