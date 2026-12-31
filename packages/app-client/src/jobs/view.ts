@@ -51,6 +51,28 @@ export const REASON_TEXT: Record<string, string> = {
   auto_cap_reached: 'Today’s Auto limit is reached.',
   fit_unscored: 'This job has no fit score yet.',
   fit_below_threshold: 'The fit is below your threshold for Auto.',
+  // Lane policy v2 (T-956): the codes stored on a match since `lane-v2`.
+  terms_bar_automation: 'This site’s terms do not allow automated applications.',
+  draft_not_checked: 'The draft has not passed its checks yet.',
+  duplicate_applied: 'You already applied to this role in another posting.',
+  scam_flag: 'This posting looks unsafe.',
+  company_excluded: 'You asked us never to apply to this company.',
+  job_closed: 'The job has closed.',
+  weak_match: 'The fit is below the minimum you set, so we do not add it for you.',
+  fit_pending: 'This job has no fit score yet.',
+  daily_limit: 'Today’s limit is reached. It goes out tomorrow if the job is still open.',
+  knockout: 'A question that could end the application has no answer yet.',
+  confirm_mapping: 'We ask you once what a question on the form means.',
+  new_question: 'The form has a question we ask you once.',
+  risky_answer: 'A question that can change how you are judged needs your saved answer.',
+  terms_need_person: 'This site’s terms need you to send it yourself.',
+  interactive_check: 'This site recently asked for a check only you can do.',
+  certification_question: 'The form asks you to certify this application.',
+  company_blocked: 'You hide your profile from this company.',
+  org_new: 'This employer joined recently, so you send to it yourself for now.',
+  review_chosen: 'You chose to review applications before they are sent.',
+  not_in_approval: 'This is outside what you approved for automatic sending.',
+  system_not_open: 'Automatic sending is not open for this site yet.',
 };
 
 export function reasonText(code: string): string {

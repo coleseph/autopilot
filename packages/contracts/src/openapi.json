@@ -1125,6 +1125,12 @@
                       "exclusiveMinimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "placementReasons": {
+                      "default": [],
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": { "type": "string", "maxLength": 64 }
+                    },
                     "posting": {
                       "type": "object",
                       "properties": {
@@ -1354,6 +1360,7 @@
                     "applicationId",
                     "state",
                     "draftVersion",
+                    "placementReasons",
                     "posting",
                     "resume",
                     "coverLetter",

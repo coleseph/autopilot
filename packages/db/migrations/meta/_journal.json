@@ -950,7 +950,14 @@
     {
       "idx": 135,
       "version": "7",
-      "when": 1798705128360,
+      "when": 1798705041072,
+      "tag": "0139_t956_placement_reasons",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798705042072,
       "tag": "0139_t894_verifier_confirmed",
       "breakpoints": true
     }

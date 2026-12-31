@@ -31,21 +31,19 @@ describe('trace step (T-805 AC 2)', () => {
     expect(traceGaps(found)).toEqual([]);
   });
 
+  it('T-956: an accept needs no preparation row of its own, the draft workflow prepares', async () => {
+    const outbox = (t: string) =>
+      Promise.resolve(
+        t === IDS.accept
+          ? [{ topic: 'workflow.draft', key: 'k1' }]
+          : [{ topic: 'application.approved', key: 'k2' }],
+      );
+    expect(traceGaps(await findByTrace(db({ outbox }), IDS))).toEqual([]);
+  });
+
   it.each([
     ['events', { events: () => Promise.resolve([]) }, 'application_events'],
     ['audit', { audit: () => Promise.resolve(['other']) }, 'audit_events'],
-    [
-      'accept outbox without prepare_answers',
-      {
-        outbox: (t: string) =>
-          Promise.resolve(
-            t === IDS.accept
-              ? [{ topic: 'workflow.draft', key: 'k1' }]
-              : [{ topic: 'application.approved', key: 'k2' }],
-          ),
-      },
-      'workflow.prepare_answers',
-    ],
     [
       'accept outbox with an unrelated row',
       {

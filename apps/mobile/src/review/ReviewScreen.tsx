@@ -9,6 +9,7 @@ import { RefreshControl } from 'react-native';
 import type { Call } from '@autopilot/app-client';
 import {
   HANDOFF_PHONE,
+  PLACEMENT_REASONS_HEADING,
   REVIEW_DONE_TEXT,
   approveCoverTemplate,
   approveReview,
@@ -88,6 +89,18 @@ function Resume({
 }
 
 const sendCover = (call: Call, id: string) => approveCoverTemplate(call, id);
+
+/** Why the application is with the person and was not sent for them (T-956). */
+function PlacementReasons({ view }: { view: ReviewView }) {
+  if (view.placementReasons.length === 0) return null;
+  return (
+    <Section title={PLACEMENT_REASONS_HEADING}>
+      {view.placementReasons.map((line) => (
+        <Text key={line}>{line}</Text>
+      ))}
+    </Section>
+  );
+}
 
 function CoverLetter({ view, reload }: { readonly view: ReviewView; readonly reload: () => void }) {
   const cover = useDecision(sendCover, REVIEW_DONE_TEXT.approveCover, reload);
@@ -187,6 +200,7 @@ function Review({
     <Page refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={q.refresh} />}>
       {s.old ? <OldDataBanner fetchedAt={s.fetchedAt} now={now()} onRetry={q.refresh} /> : null}
       <PageHeader title={view.heading} onBack={onBack} backLabel={BACK} />
+      <PlacementReasons view={view} />
       <Requirements view={view} />
       <Resume view={view} data={s.data} reload={q.refresh} />
       <CoverLetter view={view} reload={q.refresh} />
