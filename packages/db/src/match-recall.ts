@@ -273,14 +273,17 @@ export async function areaExact(
       ORDER BY distance, job_id
       LIMIT ${options.limit}`);
   // Compiling these queries costs more than running them (measured: 90 to 240 ms against 50).
-  await tx.execute(sql`SELECT set_config('jit', 'off', true)`);
+  // Put back as it was: a caller's own queries may be on a server that has it off.
+  const before = await tx.execute<{ jit: string }>(
+    sql`SELECT current_setting('jit') AS jit, set_config('jit', 'off', true)`,
+  );
   let res = await rankFirst();
   const fitted = (res.rows[0]?.area ?? 0) <= max;
   const found = res.rows.filter((r) => r.job_id !== null).length;
   if (fitted && found < options.limit && (res.rows[0]?.ranked ?? 0) >= first) {
     res = await filterFirst();
   }
-  await tx.execute(sql`SELECT set_config('jit', 'on', true)`);
+  await tx.execute(sql`SELECT set_config('jit', ${before.rows[0]?.jit ?? 'on'}, true)`);
   if (!fitted) return null;
   return res.rows.flatMap((r) =>
     r.job_id === null || r.distance === null ? [] : [{ job_id: r.job_id, distance: r.distance }],
@@ -290,7 +293,8 @@ export async function areaExact(
 /**
  * Up to `limit` jobs nearest to `query` among those the filter allows, nearest first. A person
  * limited to places with at most LOCAL_EXACT_MAX located jobs also gets the nearest `limit` of
- * those, ranked exactly, so the list can be up to twice `limit` long.
+ * those, ranked exactly, so the list can be up to twice `limit` long. Their similarity comes from
+ * the half-precision vectors and differs from the full-precision one by about a thousandth.
  */
 export async function recallJobs(
   tx: Tx,
