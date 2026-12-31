@@ -6,13 +6,17 @@ import { type Database } from './client.js';
 import {
   dismissInterviewItem,
   insertInterviewItem,
+  findInvitationItem,
   interviewItemOwned,
+  recordInvitation,
+  type InvitationFacts,
   linkInterviewItem,
   listInterviewItems,
   markInterviewScheduled,
   markInterviewThankYouSent,
   userTimeZone,
 } from './interview-items.js';
+import { sql } from 'drizzle-orm';
 import { withUserTx } from './tx.js';
 import {
   createTestDatabase,
@@ -216,6 +220,123 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
       expect(
         await withUserTx(db, a, (tx) => linkInterviewItem(tx, a, id, first, testTraceOrigin())),
       ).toBe('closed');
+    });
+  });
+
+  describe('T-847 AC 3: a moved or cancelled invitation updates the one item', () => {
+    const inv = (over: Partial<InvitationFacts> = {}): InvitationFacts => ({
+      uid: 'evt-1@cal.example',
+      sequence: 0,
+      cancelled: false,
+      startsAt: new Date('2026-12-30T17:00:00Z'),
+      endsAt: new Date('2026-12-30T17:45:00Z'),
+      timeZone: 'America/Los_Angeles',
+      location: 'https://meet.google.com/abc-defg-hij',
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+      format: 'video',
+      interviewers: ['Dana Recruiter'],
+      ...over,
+    });
+    const count = async (table: string): Promise<number> =>
+      Number(
+        (await tdb.pool.query(`SELECT count(*) FROM ${table} WHERE user_id = $1`, [a])).rows[0]
+          .count,
+      );
+    const itemRow = async (id: string) =>
+      (
+        await tdb.pool.query(
+          'SELECT status, scheduled_at, cancelled_at FROM interview_items WHERE id = $1',
+          [id],
+        )
+      ).rows[0];
+    const newItem = async (n: number): Promise<string> => {
+      const ev = (
+        await tdb.pool.query<{ id: string }>(
+          "INSERT INTO email_events (user_id, gmail_message_id, category) VALUES ($1, $2, 'interview_scheduling') RETURNING id",
+          [a, `inv${String(n)}`],
+        )
+      ).rows[0]?.id as string;
+      return (await withUserTx(db, a, (tx) => insertInterviewItem(tx, item(ev)))) ?? '';
+    };
+
+    it('stores the details, moves the item to the invited time and finds it again by UID', async () => {
+      const id = await newItem(1);
+      expect(await withUserTx(db, a, (tx) => recordInvitation(tx, a, id, inv()))).toBe('recorded');
+      expect((await itemRow(id)).scheduled_at).toEqual(new Date('2026-12-30T17:00:00Z'));
+      expect((await itemRow(id)).status).toBe('scheduled');
+      expect(
+        await withUserTx(db, a, (tx) => findInvitationItem(tx, a, 'evt-1@cal.example')),
+      ).toEqual({
+        itemId: id,
+        sequence: 0,
+      });
+      expect(
+        await withUserTx(db, b, (tx) => findInvitationItem(tx, b, 'evt-1@cal.example')),
+      ).toBeNull();
+    });
+
+    it('a rescheduled invitation changes the same item and adds no second one', async () => {
+      const id =
+        (await withUserTx(db, a, (tx) => findInvitationItem(tx, a, 'evt-1@cal.example')))?.itemId ??
+        '';
+      const items = await count('interview_items');
+      const moved = inv({
+        sequence: 1,
+        startsAt: new Date('2026-12-31T19:00:00Z'),
+        location: 'Room 4',
+      });
+      expect(await withUserTx(db, a, (tx) => recordInvitation(tx, a, id, moved))).toBe('recorded');
+      expect(await count('interview_items')).toBe(items);
+      expect(await count('interview_invitations')).toBe(1);
+      expect((await itemRow(id)).scheduled_at).toEqual(new Date('2026-12-31T19:00:00Z'));
+      // An older message arriving late changes nothing.
+      expect(
+        await withUserTx(db, a, (tx) => recordInvitation(tx, a, id, inv({ sequence: 0 }))),
+      ).toBe('stale');
+      expect((await itemRow(id)).scheduled_at).toEqual(new Date('2026-12-31T19:00:00Z'));
+    });
+
+    it('a cancellation marks the item, keeps it, and a later higher invitation revives it', async () => {
+      const id =
+        (await withUserTx(db, a, (tx) => findInvitationItem(tx, a, 'evt-1@cal.example')))?.itemId ??
+        '';
+      expect(
+        await withUserTx(db, a, (tx) =>
+          recordInvitation(tx, a, id, inv({ sequence: 2, cancelled: true })),
+        ),
+      ).toBe('cancelled');
+      expect((await itemRow(id)).cancelled_at).not.toBeNull();
+      expect((await itemRow(id)).status).toBe('scheduled');
+      await withUserTx(db, a, (tx) =>
+        recordInvitation(
+          tx,
+          a,
+          id,
+          inv({ sequence: 3, startsAt: new Date('2027-01-05T17:00:00Z') }),
+        ),
+      );
+      expect((await itemRow(id)).cancelled_at).toBeNull();
+      expect((await itemRow(id)).scheduled_at).toEqual(new Date('2027-01-05T17:00:00Z'));
+    });
+
+    it('does not reopen an item the person closed, and keeps invitations per person', async () => {
+      const id = await newItem(2);
+      await withUserTx(db, a, (tx) => dismissInterviewItem(tx, a, id));
+      await withUserTx(db, a, (tx) =>
+        recordInvitation(tx, a, id, inv({ uid: 'evt-2@cal.example' })),
+      );
+      expect((await itemRow(id)).status).toBe('dismissed');
+      expect((await itemRow(id)).scheduled_at).toBeNull();
+      // The other person cannot see or write these rows.
+      expect(
+        await withUserTx(db, b, (tx) => findInvitationItem(tx, b, 'evt-2@cal.example')),
+      ).toBeNull();
+      const seen = await withUserTx(
+        db,
+        b,
+        async (tx) => (await tx.execute(sql`SELECT 1 FROM interview_invitations`)).rows.length,
+      );
+      expect(seen).toBe(0);
     });
   });
 });

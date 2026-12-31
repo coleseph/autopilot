@@ -39,6 +39,8 @@ export const interviewItems = pgTable(
     thankYouSentAt: timestamp('thank_you_sent_at', TZ), // S1
     provider: text('provider'), // S0
     senderVerified: boolean('sender_verified').default(false).notNull(), // S1
+    /** When the organizer cancelled the invitation (T-847); the item stays so the person sees it. */
+    cancelledAt: timestamp('cancelled_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [
@@ -428,4 +430,43 @@ export const portfolioSites = pgTable(
     ...timestamps(),
   },
   (t) => [index('portfolio_sites_user_idx').on(t.userId)],
+);
+
+/**
+ * interview_invitations (user, T-847). What an interview invitation's calendar part said: the
+ * place, link, format and interviewers. One row per interview item, replaced by a later invitation
+ * for the same event. Retention: 18 months, like the email it came from (email_events).
+ */
+export const interviewInvitations = pgTable(
+  'interview_invitations',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    interviewItemId: uuid('interview_item_id')
+      .notNull()
+      .references(() => interviewItems.id, { onDelete: 'cascade' }), // S1
+    icalUid: text('ical_uid').notNull(), // S2
+    sequence: integer('sequence').default(0).notNull(), // S1
+    endsAt: timestamp('ends_at', TZ), // S1
+    timeZone: text('time_zone'), // S1
+    location: text('location'), // S2
+    meetingUrl: text('meeting_url'), // S2 U
+    format: text('format'), // S1
+    interviewers: text('interviewers').array(), // S2
+    ...timestamps(),
+  },
+  (t) => [
+    index('interview_invitations_item_idx').on(t.interviewItemId),
+    uniqueIndex('interview_invitations_user_uid_key').on(t.userId, t.icalUid),
+    check(
+      'interview_invitations_format_ck',
+      sql`${t.format} is null or ${t.format} in ('video', 'phone', 'onsite')`,
+    ),
+    check(
+      'interview_invitations_interviewers_ck',
+      sql`${t.interviewers} is null or cardinality(${t.interviewers}) <= 5`,
+    ),
+  ],
 );

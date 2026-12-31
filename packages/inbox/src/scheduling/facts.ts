@@ -21,7 +21,7 @@ export function interviewFacts(
   zone: string | null = null,
 ): InterviewFacts {
   const link = senderAuthenticated ? (extractSchedulingLinks(text)[0] ?? null) : null;
-  const day = extractDeadline(text, receivedAt);
+  const day = extractDeadline(text, receivedAt, zone);
   return {
     schedulingUrl: link?.url ?? null,
     provider: link?.provider ?? null,

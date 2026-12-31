@@ -52,6 +52,23 @@ describe('deadlines', () => {
   });
 });
 
+describe('deadlines count from the day it arrived where the person is (T-847 AC 2)', () => {
+  // 03:00 UTC on 14 December is 19:00 on 13 December in Los Angeles.
+  const at = new Date('2026-12-14T03:00:00Z');
+  it.each([
+    ['within 2 days', 'America/Los_Angeles', '2026-12-15'],
+    ['within 2 days', null, '2026-12-16'],
+    ['by Monday', 'America/Los_Angeles', '2026-12-14'],
+    ['by Monday', null, '2026-12-21'],
+    ['by Friday', 'America/Los_Angeles', '2026-12-18'],
+    ['by December 11', 'America/Los_Angeles', '2027-12-11'],
+    ['by December 18', 'America/Los_Angeles', '2026-12-18'],
+    ['within 2 days', 'Mars/Olympus', '2026-12-16'],
+  ])('%s in %s is %s', (body, zone, expected) => {
+    expect(extractDeadline(`Please reply ${body}.`, at, zone)).toBe(expected);
+  });
+});
+
 describe('interviewFacts', () => {
   const text =
     'Pick a time: https://calendly.com/a/30min?utm_source=x. Please reply by December 18.';
