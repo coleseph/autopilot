@@ -94,7 +94,10 @@ describe('T-864 facts and state', () => {
   });
 
   it('stages go titles, place, count', () => {
-    const where = { ...said, value: { modes: ['remote'], places: [] } } as Facts['where'];
+    const where = {
+      ...said,
+      value: { modes: ['remote'], places: [], states: [] },
+    } as Facts['where'];
     expect(stageOf({})).toBe('needs_titles');
     expect(stageOf({ titles: { ...said, value: [ID] } })).toBe('needs_where');
     expect(stageOf({ titles: { ...said, value: [ID] }, where })).toBe('can_count');

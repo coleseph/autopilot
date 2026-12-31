@@ -3,3 +3,19 @@ export * from './state.js';
 export * from './table.js';
 export * from './replies.js';
 export * from './screen.js';
+export {
+  buildLexicon,
+  type LexiconOptions,
+  type PlaceRow,
+  type StartLexicon,
+  type TitleEntry,
+  type TitleRow,
+} from './lexicon.js';
+export {
+  applyReadChanges,
+  readByRules,
+  type ReadChange,
+  type ReadChoice,
+  type ReadResult,
+  type UnreadWord,
+} from './read.js';
