@@ -88,3 +88,31 @@ export async function replaceEmployerAnswers(
       VALUES (${userId}, 'employer', ${r.answer}, ${r.name}, ${r.nameKey})`);
   }
 }
+
+/**
+ * The verdict for one application's job, for the review screen's approve (T-998 AC 9). Reads the job's
+ * company and the company its duplicate points to, as the send gate does. `clear` when the job has none.
+ */
+export async function loadApplicationEmployerVerdict(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+): Promise<EmployerVerdict> {
+  const res = await tx.execute<{
+    company_id: string | null;
+    dup_company_id: string | null;
+    company_name: string | null;
+    dup_company_name: string | null;
+  }>(sql`
+    SELECT j.company_id, dj.company_id AS dup_company_id, co.name AS company_name, dco.name AS dup_company_name
+      FROM applications a JOIN jobs j ON j.id = a.job_id
+      LEFT JOIN jobs dj ON dj.id = j.duplicate_of
+      LEFT JOIN companies co ON co.id = j.company_id LEFT JOIN companies dco ON dco.id = dj.company_id
+     WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
+  const h = res.rows[0];
+  if (h === undefined) return 'clear';
+  return loadEmployerVerdict(tx, userId, {
+    companyIds: [h.company_id, h.dup_company_id].filter((x): x is string => x !== null),
+    companyNames: [h.company_name, h.dup_company_name].filter((x): x is string => x !== null),
+  });
+}
