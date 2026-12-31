@@ -1,6 +1,7 @@
 import { Link, Redirect } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { isFakeApiBuild } from '../config/fake-call';
+import { noticeText } from '../session/notice-copy';
 import { isSessionReady } from '../session/ready';
 import { useOptionalSession } from '../shell/session-binding';
 
@@ -36,6 +37,11 @@ export default function Index() {
           Today
         </Link>
       ) : null}
+      {session?.view.state === 'signed_out' && noticeText(session.view.notice) !== null ? (
+        <Text accessibilityRole="alert" testID="signed-out-notice" style={styles.notice}>
+          {noticeText(session.view.notice)}
+        </Text>
+      ) : null}
       {isSessionReady() && session?.signIn != null && session.view.state === 'signed_out' ? (
         <Pressable
           accessibilityRole="button"
@@ -52,6 +58,7 @@ export default function Index() {
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24 },
   title: { fontSize: 24, fontWeight: '600' },
+  notice: { fontSize: 16, textAlign: 'center', paddingHorizontal: 32 },
   button: {
     paddingHorizontal: 24,
     paddingVertical: 12,

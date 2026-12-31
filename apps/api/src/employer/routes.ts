@@ -168,9 +168,10 @@ export function registerEmployerRoutes(
   app: FastifyInstance,
   deps: EmployerDeps,
   routes: Readonly<Record<string, RouteContract>>,
+  extra: Readonly<Record<string, Register>> = {},
 ): void {
   for (const c of Object.values(routes)) {
-    const register = HANDLERS[c.id] ?? EMPLOYER_AUTH_HANDLERS[c.id];
+    const register = HANDLERS[c.id] ?? EMPLOYER_AUTH_HANDLERS[c.id] ?? extra[c.id];
     if (register === undefined) throw new Error(`employer route ${c.id} has no handler`);
     register(app, deps);
   }
