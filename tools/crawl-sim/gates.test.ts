@@ -162,6 +162,24 @@ describe('T-832 the gates a rehearsal is judged by', () => {
     expect(watch.filter((v) => !v.pass).map((v) => v.gate)).toEqual([false]);
   });
 
+  it('fails a run of four days or more that judged no removal at 60 hours, and passes a shorter one', () => {
+    const name = 'Removed posting to closed within 60 hours, on boards free to be read';
+    const none = { ...goodDay(3).closing, judged60h: 0, within60h: 0 };
+    // Two or three days: no removal is 60 hours old yet, so there is nothing to judge.
+    const short = run({ closing: none });
+    expect(redNames(short)).toEqual([]);
+    expect(judge(short).find((v) => v.name === name)?.value).toBe('none old enough to judge');
+    // A week: removals that old exist, so judging none means the measure is broken.
+    const week: RunRecord = {
+      ...short,
+      days: [...short.days.slice(0, 2), goodDay(3), goodDay(4), goodDay(8, { closing: none })],
+    };
+    expect(redNames(week)).toEqual([name]);
+    expect(judge(week).find((v) => v.name === name)?.value).toContain('the measure is broken');
+    const judged: RunRecord = { ...week, days: [...week.days.slice(0, 4), goodDay(8)] };
+    expect(redNames(judged)).toEqual([]);
+  });
+
   it('fails when the steps after the crawl cost over two real hours for the first load', () => {
     const processing = {
       ...goodDay(3).processing,

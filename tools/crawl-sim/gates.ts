@@ -118,17 +118,21 @@ function closing(last: DayRecord): Verdict {
   };
 }
 
-function closed60(last: DayRecord): Verdict {
+/** A run of this many days has removals over 60 hours old: judging none of them is a broken measure. */
+export const CLOSING_JUDGED_FROM_DAYS = 4;
+
+function closed60(last: DayRecord, days: number): Verdict {
   const c = last.closing;
   const share = c.judged60h === 0 ? 0 : c.within60h / c.judged60h;
+  const mustJudge = days >= CLOSING_JUDGED_FROM_DAYS;
+  const none = mustJudge
+    ? `none judged in a run of ${String(days)} days: the measure is broken`
+    : 'none old enough to judge';
   return {
     name: 'Removed posting to closed within 60 hours, on boards free to be read',
     target: `${pct(TARGETS.closedWithin60h)} (T-828 part 2 makes it 36 hours)`,
-    value:
-      c.judged60h === 0
-        ? 'none old enough to judge'
-        : `${pct(share)} of ${c.judged60h.toLocaleString('en-US')}`,
-    pass: c.judged60h === 0 || share >= TARGETS.closedWithin60h,
+    value: c.judged60h === 0 ? none : `${pct(share)} of ${c.judged60h.toLocaleString('en-US')}`,
+    pass: c.judged60h === 0 ? !mustJudge : share >= TARGETS.closedWithin60h,
     gate: true,
   };
 }
@@ -164,7 +168,10 @@ export function judge(record: RunRecord): Verdict[] {
   const day1 = record.days[0];
   const last = record.days.at(-1);
   if (day1 === undefined || last === undefined) return [];
-  const upkeep = record.days.length > 1 ? [searchable(last), closed60(last), closing(last)] : [];
+  const upkeep =
+    record.days.length > 1
+      ? [searchable(last), closed60(last, record.days.length), closing(last)]
+      : [];
   return [
     finished(record),
     firstLoad(record, day1),
