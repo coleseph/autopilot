@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-149 tables, 1606 columns: 5 S3, 88 S2, 861 S1, 652 S0.
+149 tables, 1607 columns: 5 S3, 88 S2, 861 S1, 653 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -989,6 +989,7 @@ Owner **global** · RLS **no** · item T-308 · retention: with the job
 | `job_id` | S0 |  |  |
 | `model` | S0 |  |  |
 | `vector` | S0 |  |  |
+| `half` | S0 |  | the vector at half precision, filled by the database (T-886) |
 | `content_hash` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |

@@ -164,8 +164,12 @@ export function eligible(filter: RecallFilter = {}, outsideAreas = false): SQL {
  * and at times reads every vector instead (a second, measured). Local to the transaction, and put
  * back before this returns so the caller's other queries are planned as usual. "Back" is `on`, the
  * default, not the value before: no caller sets these switches itself.
+ *
+ * `jit` is among them since T-886: a filter with a country or a place makes the plan's estimated
+ * cost cross the point where Postgres compiles the query first, which takes 40 ms for a search of
+ * 20 (measured: 56 to 63 ms at the median against 18 to 24).
  */
-const PINS = ['enable_seqscan', 'enable_hashjoin', 'enable_mergejoin', 'enable_bitmapscan'];
+const PINS = ['jit', 'enable_seqscan', 'enable_hashjoin', 'enable_mergejoin', 'enable_bitmapscan'];
 
 async function pinned<T>(
   tx: Tx,
@@ -326,7 +330,8 @@ export async function recallJobs(
     // The areas are done: the index is searched for what lies outside them, if that is enough.
     const outside = sql`${eligible(options.filter, true)} ${rest}`;
     near = await nearest(false, outside);
-    if (near.rows.length >= OUTSIDE_DENSE_MIN) near = await nearest(true, outside);
+    const n = near.rows.length;
+    if (n < options.limit && n >= OUTSIDE_DENSE_MIN) near = await nearest(true, outside);
   }
   const seen = new Set(near.rows.map((r) => r.job_id));
   const rows = [...near.rows, ...(exact ?? []).filter((r) => !seen.has(r.job_id))];

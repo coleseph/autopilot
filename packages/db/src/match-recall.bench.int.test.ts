@@ -1,11 +1,14 @@
 /**
  * T-831 benchmark (closes F-58 and the run T-308 AC 1 left open): the vector search with its
- * filters inside, against an exact search with the same filters, for 20 seeded profiles.
+ * filters inside, against an exact search with the same filters, for 20 seeded profiles. T-886
+ * added two kinds of profile whose filter leaves a few percent of the jobs: three states, and 25
+ * miles around one large city.
  *
  * It builds BENCH_MATCH_JOBS open jobs with clustered 1024-d vectors: 15% fully enriched and the
  * rest with rule-based fields only, 8% second postings of another job's role, a level and a work
- * mode each, places in five countries, and one small town. Skipped unless BENCH_MATCH_JOBS is set.
- * The nightly run uses 50,000; the recorded run at 500,000 is in docs/runbooks/match-recall.md:
+ * mode each, places in five countries, one small town and one large city. Skipped unless
+ * BENCH_MATCH_JOBS is set.
+ * The nightly run uses 100,000; the recorded run at 500,000 is in docs/runbooks/match-recall.md:
  *
  *   BENCH_MATCH_JOBS=500000 BENCH_MATCH_OUT=/tmp/match-recall.json DATABASE_URL=... \
  *     pnpm exec vitest run --project integration match-recall.bench
@@ -148,8 +151,11 @@ const NARROW: readonly { readonly name: string; readonly filter: RecallFilterSpe
     },
   },
 ];
-/** T-886 AC 1: the time a search with a narrow filter may take, 95th percentile. */
-const NARROW_BUDGET_MS = Number(process.env['BENCH_MATCH_NARROW_BUDGET_MS'] ?? 200);
+/**
+ * T-886 AC 1: the time a search with a narrow filter may take, 95th percentile: 200 ms, four times
+ * the budget of the others, also where the nightly runner gets a wider one.
+ */
+const NARROW_BUDGET_MS = 4 * BUDGET_MS;
 const TOWN: RecallFilterSpec = {
   workModes: ['onsite'],
   countries: ['US'],
@@ -203,7 +209,9 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
           `CREATE INDEX job_embeddings_vector_ef200_idx ON job_embeddings
              USING hnsw (vector vector_cosine_ops) WITH (m = 16, ef_construction = 200)`,
         );
-        await db.query('ANALYZE job_embeddings');
+        // As a table in use is: rows marked visible, statistics current. Without it the first
+        // searches after the load also do that work, and autovacuum runs beside the timed ones.
+        await db.query('VACUUM (ANALYZE) jobs, job_embeddings, job_locations, job_roles');
       } finally {
         db.release();
       }
@@ -238,7 +246,7 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
 
     type Kind = (typeof FILTERS)[number];
     interface Measured {
-      readonly rows: { name: string; recall: number; pool: number; p95: number }[];
+      readonly rows: { name: string; recall: number; pool: number; p50: number; p95: number }[];
       readonly times: number[];
       readonly enrichedShare: number;
     }
@@ -288,6 +296,7 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
           name: kind.name,
           pool,
           recall: Math.round((hit / Math.max(1, want)) * 1000) / 1000,
+          p50: Math.round((own[Math.floor(0.5 * own.length)] ?? 0) * 10) / 10,
           p95: Math.round((own[Math.floor(0.95 * own.length)] ?? 0) * 10) / 10,
         });
       }
@@ -345,7 +354,7 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
       }
     }, 600_000);
 
-    it(`T-886 AC 1: three states without relocation, and 25 miles around one large city, each reach a recall at 200 of 0.95 or more inside ${String(NARROW_BUDGET_MS)} ms`, async () => {
+    it(`T-886 AC 1, 3: three states without relocation, and 25 miles around one large city, each reach a recall at 200 of 0.95 or more inside ${String(NARROW_BUDGET_MS)} ms`, async () => {
       const m = await measure(NARROW);
       const narrow = { p95Ms: at(m.times, 0.95), kinds: m.rows };
       console.log(`match recall bench, narrow filters: ${JSON.stringify(narrow)}`);
