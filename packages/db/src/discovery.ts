@@ -10,15 +10,16 @@ import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import * as retire from './board-retire.js';
 import type { ListingNamed } from './crawl-runs.js';
+import { moveDetailRows, takeOverColumns } from './board-owner.js';
 import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { keptRemoteType, listColumns, needsWrite, WHOLE_POSTING } from './job-upsert-columns.js';
 import { int4OrNull } from './pay.js';
-import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 import { clockAt, holdHost, type PauseReason } from './crawl-hold.js';
 
 export { clockAt, holdHost } from './crawl-hold.js';
+export { markPostingsSeen } from './postings-seen.js';
 
 export interface JobSourceDef {
   readonly key: string;
@@ -393,38 +394,6 @@ export async function loadListingHashes(tx: Tx, boardId: string): Promise<Map<st
   return new Map(r.rows.map((row) => [row.external_id, row.listing_hash]));
 }
 
-/**
- * T-714 §4, T-826: postings that were listed again with an unchanged list entry. On a complete
- * listing the board's own mark says they were seen (last-seen.ts), so only a job that had been
- * closed or was counting absences, or that another board owns, is written: it is open again, as the
- * full upsert would make it.
- * With `touch` (a listing cut short) every one is marked on its own. Only rows whose stored listing
- * hash still matches are touched, so a concurrent change is never hidden. Returns the rows written.
- */
-export async function markPostingsSeen(
-  tx: Tx,
-  input: {
-    readonly sourceId: string;
-    /** The board that was listed. */
-    readonly boardId: string;
-    readonly seen: readonly SeenPosting[];
-    readonly touch?: boolean | undefined;
-  },
-): Promise<number> {
-  if (input.seen.length === 0) return 0;
-  const r = await tx.execute(sql`
-    UPDATE jobs j SET last_seen_at = now(), closed_at = NULL, closed_reason = NULL, missing_count = 0,
-                      first_missing_at = NULL,
-                      content_changed_at = CASE WHEN j.closed_at IS NULL THEN j.content_changed_at ELSE now() END
-    FROM unnest(${textArray(input.seen.map((p) => p.externalId))},
-                ${textArray(input.seen.map((p) => p.listingHash))}) AS s(external_id, listing_hash)
-    WHERE j.source_id = ${input.sourceId} AND j.external_id = s.external_id
-      AND j.listing_hash = s.listing_hash
-      AND (${input.touch === true} OR j.closed_at IS NOT NULL OR j.missing_count > 0
-           OR j.board_id IS DISTINCT FROM ${input.boardId}::uuid)`);
-  return r.rowCount ?? 0;
-}
-
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
 
 /** One row per posting for the bulk upsert: a posting listed twice keeps its last entry. */
@@ -520,6 +489,7 @@ export async function upsertDiscoveredJobs(
         LEFT JOIN jobs j ON j.source_id = ${input.sourceId}::uuid AND j.external_id = r.external_id
        WHERE j.id IS NULL OR ${input.touch === true} OR ${needsWrite(input.boardId, input.detailAdds === undefined)}
       ON CONFLICT (source_id, external_id) DO UPDATE SET
+        ${takeOverColumns('jobs', input.boardId)},
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = ${keptRemoteType(input.detailAdds)},
         posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL, closed_reason = NULL,
@@ -528,6 +498,11 @@ export async function upsertDiscoveredJobs(
         normalized_title = EXCLUDED.normalized_title,
         listing_hash = EXCLUDED.listing_hash,
         ${input.detailAdds === undefined ? WHOLE_POSTING : listColumns(input.detailAdds)}`);
+    await moveDetailRows(tx, {
+      sourceId: input.sourceId,
+      boardId: input.boardId,
+      externalIds: chunk.map((r) => r.external_id),
+    });
   }
   return rows.length;
 }
