@@ -20,11 +20,15 @@ BEGIN
   -- the master owns the extension and updates it in the bootstrap, so the migrator never runs this.
   IF (SELECT string_to_array(split_part(extversion, '-', 1), '.')::int[] < ARRAY[0, 8, 0]
         FROM pg_extension WHERE extname = 'vector') THEN
-    ALTER EXTENSION vector UPDATE;
+    BEGIN
+      ALTER EXTENSION vector UPDATE;
+    EXCEPTION WHEN insufficient_privilege THEN
+      NULL; -- not the owner: the check below says what to run
+    END;
   END IF;
   IF (SELECT string_to_array(split_part(extversion, '-', 1), '.')::int[] < ARRAY[0, 8, 0]
         FROM pg_extension WHERE extname = 'vector') THEN
-    RAISE EXCEPTION 'T-831 needs pgvector 0.8.0 or later; this database has %',
+    RAISE EXCEPTION 'T-831 needs pgvector 0.8.0 or later; this database has %. As the owner of the extension (the RDS master), run the database bootstrap or ALTER EXTENSION vector UPDATE, then migrate again',
       (SELECT extversion FROM pg_extension WHERE extname = 'vector');
   END IF;
 END $$;--> statement-breakpoint

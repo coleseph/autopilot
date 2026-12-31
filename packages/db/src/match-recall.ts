@@ -16,7 +16,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from './tx.js';
-import { boardVisibleTo } from './board-visibility.js';
+import { boardVisibleTo, onUnconfirmedBoard } from './board-visibility.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import { textArray, uuidArray } from './sql-arrays.js';
 import { toVectorLiteral, type RecallHit } from './vector.js';
@@ -130,7 +130,8 @@ export function eligible(filter: RecallFilter = {}): SQL {
 /**
  * The plan is fixed for these searches: the planner has no statistics for "nearest with a filter"
  * and at times reads every vector instead (a second, measured). Local to the transaction, and put
- * back before this returns so the caller's other queries are planned as usual.
+ * back before this returns so the caller's other queries are planned as usual. "Back" is `on`, the
+ * default, not the value before: no caller sets these switches itself.
  */
 const PINS = ['enable_seqscan', 'enable_hashjoin', 'enable_mergejoin', 'enable_bitmapscan'];
 
@@ -166,6 +167,7 @@ interface Row extends Record<string, unknown> {
 async function localJobs(tx: Tx, areas: readonly RecallArea[]): Promise<string[] | null> {
   const res = await tx.execute<{ job_id: string }>(sql`
     SELECT DISTINCT l.job_id FROM job_locations l
+    JOIN jobs j ON j.id = l.job_id AND j.closed_at IS NULL
     WHERE ${US_PLACE} AND ${inAreas(areas)}
     LIMIT ${LOCAL_EXACT_MAX + 1}`);
   return res.rows.length > LOCAL_EXACT_MAX ? null : res.rows.map((r) => r.job_id);
@@ -218,11 +220,14 @@ export async function recallJobs(
 }
 
 /** Recalled jobs one run may send back for the model's fields. */
-export const RECALL_UPGRADE_CAP = 100;
+export const RECALL_UPGRADE_CAP = 40;
 
 /**
  * Marks those of `jobIds` that have only rule-based fields for the model's pass (first given, first
- * taken), and returns their ids. They stay in the results as they are meanwhile.
+ * taken), and returns their ids. They stay in the results as they are meanwhile. The caller runs the
+ * pass on exactly these ids at once (apps/workers match/recall-upgrade.ts): the regular pass gives
+ * the model's fields only to titles in demand, and would write them back as they were. A job on a
+ * board nobody confirmed is never marked: it keeps rule-based fields whatever the demand (T-894).
  */
 export async function markRecalledForUpgrade(
   tx: Tx,
@@ -236,7 +241,7 @@ export async function markRecalledForUpgrade(
       SELECT j.id FROM unnest(${uuids(jobIds)}) WITH ORDINALITY AS p(id, at)
       JOIN jobs j ON j.id = p.id
       WHERE j.enrich_level = 'basic' AND j.enrich_status = 'done' AND j.closed_at IS NULL
-        AND j.content_hash IS NOT NULL
+        AND j.content_hash IS NOT NULL AND NOT ${onUnconfirmedBoard('j')}
       ORDER BY p.at
       LIMIT ${Math.trunc(cap)}
       FOR UPDATE OF j SKIP LOCKED)

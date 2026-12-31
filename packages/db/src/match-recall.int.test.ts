@@ -163,6 +163,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filter
     expect(await recall(20)).toContain('rules-only');
   });
 
+  it('a rule-only job on a board nobody confirmed is not marked: it never gets the model fields', async () => {
+    await seed([{ key: 'on-own-board', angle: 0.061, level: 'basic' }]);
+    const company = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO companies (name) VALUES ('T-831 own board') RETURNING id",
+    );
+    const board = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'fixture', 't831-own') RETURNING id",
+      [company.rows[0]?.id],
+    );
+    await tdb.pool.query('UPDATE jobs SET board_id = $2 WHERE id = $1', [
+      id('on-own-board'),
+      board.rows[0]?.id,
+    ]);
+    const mark = () =>
+      data.withSystemTx({ scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, (tx) =>
+        markRecalledForUpgrade(tx, [id('on-own-board')]),
+      );
+    expect(await mark()).toEqual([]);
+    await tdb.pool.query("UPDATE company_boards SET confirmed_via = 'import' WHERE id = $1", [
+      board.rows[0]?.id,
+    ]);
+    expect((await mark()).map(keyOf)).toEqual(['on-own-board']);
+  });
+
   it('the query admits exactly the jobs the reference rule admits, for every filter', async () => {
     const WA = { region: 'US-WA', country: 'US' };
     const places: Record<string, Place[]> = {

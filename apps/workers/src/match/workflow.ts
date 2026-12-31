@@ -34,7 +34,6 @@ import {
   loadLaneContext,
   loadSeekerFacts,
   markMatched,
-  markRecalledForUpgrade,
   matchRunStartMs,
   onePerRole,
   recallJobs,
@@ -54,6 +53,7 @@ import {
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { upgradeForProfile } from '../enrich/upgrade.js';
+import { upgradeRecalled } from './recall-upgrade.js';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
 
@@ -235,20 +235,25 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
         const ids = await onePerRole(tx, [...new Set([...byTitle, ...byVector])]);
         return { ids, byVector };
       });
-      // A recalled job that has only its rule-based fields is sent for the model's fields; it stays
-      // in this run's results as it is.
-      if (found.byVector.length > 0) {
-        await deps.data.withSystemTx(
-          {
-            scope: 'discovery',
-            reason: `workflow ${DBOS.workflowID ?? ''} match_profile.recall.upgrade`.trim(),
-            trace: currentOrigin(),
-          },
-          (tx) => markRecalledForUpgrade(tx, found.byVector),
-        );
-      }
       const ids = found.ids;
-      return { jobIds: ids, vectorRecall: vector !== null, startedAtMs };
+      return { jobIds: ids, byVector: found.byVector, vectorRecall: vector !== null, startedAtMs };
+    });
+
+  /**
+   * Step 1b (T-831). The vector hits that have only rule-based fields get the model's fields before
+   * scoring. Without a gateway, on a budget stop or a model failure they stay as they are and
+   * are scored on their rule-based fields.
+   */
+  const recallUpgrade = (jobIds: readonly string[]) =>
+    step('recall_upgrade', async () => {
+      const gateway = deps.gateway;
+      if (gateway === undefined || jobIds.length === 0) return 0;
+      try {
+        return (await upgradeRecalled({ data: deps.data, gateway }, jobIds)).upgraded;
+      } catch (err) {
+        if (isLlmError(err)) return 0;
+        throw err;
+      }
     });
 
   /**
@@ -372,6 +377,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       await upgrade(input);
       const r = await recall(input);
       if ('skip' in r) return { status: 'skipped' };
+      await recallUpgrade(r.byVector);
       const counts = await scoreSave(input, r.jobIds, r.startedAtMs);
       if (counts === null) return { status: 'skipped' };
       const { top, ...rest } = counts;
