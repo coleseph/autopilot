@@ -198,14 +198,18 @@ const Run = z.object({
 });
 export type Run = z.infer<typeof Run>;
 
-/** The newest run of a workflow on a commit. */
-export function runOf(workflow: string, sha: string): Run | undefined {
+/** The runs of a workflow on a commit, oldest first. */
+export function runsOn(workflow: string, sha: string): Run[] {
   const { workflow_runs } = api(
     z.object({ workflow_runs: z.array(Run) }),
     `actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=20`,
   );
-  return workflow_runs.sort((a, b) => a.id - b.id).at(-1);
+  return workflow_runs.sort((a, b) => a.id - b.id);
 }
+
+/** The newest run of a workflow on a commit. */
+export const runOf = (workflow: string, sha: string): Run | undefined =>
+  runsOn(workflow, sha).at(-1);
 
 /** Runs the failed jobs of a run again. */
 export function rerun(id: number): void {
@@ -220,8 +224,20 @@ export function cancelRun(id: number): void {
   }
 }
 
-/** Stops the `ci` runs on main that test another commit than its newest one. */
-export function cancelRunsBefore(tip: string): void {
+/** Pushes `commit`, which is here only, to a branch. Never forced, so it only ever adds. */
+export function push(commit: string, branch: string): void {
+  execFileSync(
+    'git',
+    [
+      ...['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'],
+      ...['push', '-q', 'origin', `${commit}:refs/heads/${branch}`],
+    ],
+    { env: writerEnv(), stdio: 'inherit' },
+  );
+}
+
+/** Stops the `ci` runs on main that test another commit than `tip`; all of them without one. */
+export function cancelRunsBefore(tip?: string): void {
   const Runs = z.object({ workflow_runs: z.array(Run.extend({ head_sha: z.string() })) });
   const { workflow_runs } = api(Runs, 'actions/workflows/ci.yml/runs?branch=main&per_page=20');
   for (const r of workflow_runs)

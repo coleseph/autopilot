@@ -26,7 +26,12 @@ export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
 // committed matrix, and on a conflict prep gives them main's copy.
 const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
-const MAIN = 'origin/main';
+/**
+ * What the branch is prepared for. The merge train prepares one for main as it will be once the pull
+ * requests ahead of it have landed (stack.ts), and names that commit here.
+ */
+export const ONTO = 'MERGE_PREP_ONTO';
+const MAIN = process.env[ONTO] ?? 'origin/main';
 /** What to do about a conflict that a move on main causes, for branches from before it. */
 const HINTS: ReadonlyMap<string, string> = new Map([
   [

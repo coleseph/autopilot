@@ -7,7 +7,6 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { git } from './diff.ts';
 import * as github from './github.ts';
@@ -68,14 +67,7 @@ export function publish(number: number, sha: string, dir: string): string {
   // but the rebuilt migration and trace files with what was approved (`ownWork` in queue.ts).
   // Throws unless the result only adds to what was there. The push is not forced either.
   git(['merge-base', '--is-ancestor', sha, 'refs/merge-prep/new']);
-  execFileSync(
-    'git',
-    [
-      ...['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'],
-      ...['push', '-q', 'origin', `refs/merge-prep/new:refs/heads/${ref}`],
-    ],
-    { env: github.writerEnv(), stdio: 'inherit' },
-  );
+  github.push('refs/merge-prep/new', ref);
   return `#${number} holds main again`;
 }
 

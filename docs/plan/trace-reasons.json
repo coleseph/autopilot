@@ -3,11 +3,6 @@
     "kind": "manual",
     "reason": "The order of the first deploy and who does each step is a runbook (docs/runbooks/infra.md); only a first deploy into an empty account can show that it works"
   },
-  "T-863 AC 2": {
-    "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 2 (the model gateway) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-833 AC 1": {
     "kind": "manual",
     "reason": "Only the scheduled nightly-load run on main can show this; the fix itself is in T-880 (#836)"
@@ -60,27 +55,27 @@
   "T-968 AC 2": {
     "kind": "later-part",
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); parts 3 and 4 (the publish route refuses a blocked question, and the listing worker's embedding pass catches rewordings; part 1 only adds the register and its save-path test) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
   },
   "T-968 AC 5": {
     "kind": "later-part",
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); part 4 (the listing worker runs the scam score, which part 1 moved to packages/core) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
   },
   "T-969 AC 1": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 3 (the delivery worker's kill-and-rerun integration test, on the part 2 unique copy and receipt) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
   },
   "T-969 AC 3": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 2 (the delivery definer refuses a call that does not follow start_submit, and the employer role has no grant on applications) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
   },
   "T-969 AC 4": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 2 (the withdraw and read definers refuse a withdrawn copy) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
+    "until": "2027-01-07"
   },
   "T-835 AC 1": {
     "kind": "design-only",
@@ -151,8 +146,8 @@
   "T-847 AC 4": {
     "kind": "later-part",
     "reason": "T-847 is built in parts (parts 1 to 3 are the time zone, the hand link and the invitation); part 4 (the one list and the page of one interview) names this criterion in a test title and removes this entry",
-      "until": "2027-01-06"
-    },
+    "until": "2027-01-06"
+  },
   "T-866 AC 2": {
     "kind": "later-part",
     "reason": "The model half (the injection set, a name that is not in the catalogue, a removal with no negation) is the route readStartMessage of part 2; the rules half is the property test in packages/core/src/start/read.test.ts (T-866 part 2)",

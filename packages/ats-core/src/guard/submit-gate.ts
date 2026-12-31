@@ -12,6 +12,7 @@
  *   application. The switch is closed by default and a throw counts as closed.
  * - Every decision is logged with its trace id. There is no bypass.
  */
+import type { RegisteredHiringSystem as RegisteredSystem } from '@autopilot/core';
 import { currentDeployment, type Deployment } from './deployment.js';
 import type { ChallengeClass } from '../dom/challenges.js';
 import { consoleGuardLogger, type GuardLogger } from './log.js';
@@ -20,10 +21,14 @@ import { isFixtureHost, matchesDomain, normalizedHost } from './hosts.js';
 /** ATS domains the Auto lane may submit to (D-02: Greenhouse, Lever, Ashby). */
 export const AUTO_SUBMIT_DOMAINS: readonly string[] = ['greenhouse.io', 'lever.co', 'ashbyhq.com'];
 
-/** The hiring system a target belongs to, for the per-system passive-check switch. */
-export type HiringSystem = 'greenhouse' | 'lever' | 'ashby' | 'fixture';
+/**
+ * The hiring system a target belongs to, for the per-system passive-check switch: a system of the
+ * terms register (T-953, the contracts enum, through core) or our own fixture pages. T-956: one list of systems,
+ * so the gate, the T-959 switch and the terms register cannot name a system differently.
+ */
+export type HiringSystem = RegisteredSystem | 'fixture';
 
-const SYSTEM_BY_DOMAIN: Readonly<Record<string, Exclude<HiringSystem, 'fixture'>>> = {
+const SYSTEM_BY_DOMAIN: Readonly<Record<string, RegisteredSystem>> = {
   'greenhouse.io': 'greenhouse',
   'lever.co': 'lever',
   'ashbyhq.com': 'ashby',
