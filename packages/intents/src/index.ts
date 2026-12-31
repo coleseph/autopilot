@@ -63,6 +63,7 @@ export {
 } from './packs.js';
 export { interviewPacksFor, InterviewPackSchema, loadInterviewPacks } from './interview-packs.js';
 export {
+  hasCertificationWords,
   answerReach,
   isQuestionAnswerFamily,
   mayReuseAt,

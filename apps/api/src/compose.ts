@@ -35,6 +35,7 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
+import { sendPressDeps } from './applications/send-press-wiring.js';
 import { createApplicationsService } from './applications/service.js';
 import { createRevealBudget } from './answers/reveal-budget.js';
 import { createCopySheetService } from './copy-sheet/service.js';
@@ -402,6 +403,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     applications: createApplicationsService({
       adapters: [greenhouse, lever, ashby],
       allowFixtureHosts: isLocal(cfg.ENV),
+      sendPress: sendPressDeps(switches.autoKilled, isLocal(cfg.ENV)),
     }),
     documents,
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),

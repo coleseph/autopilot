@@ -36,6 +36,7 @@ import {
   lockReviewTarget,
   openNeedsYouRefs,
   saveDraftEdit,
+  voidPendingPress,
   type Tx,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
@@ -137,6 +138,8 @@ async function reviseApproved(
       trace: trace(),
       clientKey,
     });
+    // T-1011: a press covered the old draft only.
+    await voidPendingPress(tx, applicationId, 'revised');
     return r.to;
   } catch (err) {
     return mapRefusal(err);

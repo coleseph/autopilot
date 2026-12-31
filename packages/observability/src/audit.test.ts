@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('audit catalog (AC 3)', () => {
   it('every action names an emitting item', () => {
-    for (const a of AUDIT_ACTIONS) expect(AUDIT_EMITTERS[a]).toMatch(/^T-\d{3}$/);
+    for (const a of AUDIT_ACTIONS) expect(AUDIT_EMITTERS[a]).toMatch(/^T-\d{3,4}$/);
     expect(Object.keys(AUDIT_EMITTERS).sort()).toEqual([...AUDIT_ACTIONS].sort());
   });
 

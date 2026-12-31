@@ -389,6 +389,16 @@ export const fakeApplications: ApplicationsService = {
   reviewApproveCover: () => Promise.resolve({ firstApprovalPending: false }),
   reviewApprove: () =>
     Promise.resolve({ state: 'approved', approvedAt: new Date(0).toISOString() }),
+  sendView: () =>
+    Promise.resolve({
+      offered: false,
+      refusal: 'route_closed' as const,
+      draftVersion: 1,
+      statements: [],
+      viewHash: null,
+      press: null,
+    }),
+  sendPress: () => Promise.resolve({ state: 'approved', pressedAt: new Date(0).toISOString() }),
   reviewSkip: () => Promise.resolve({ state: 'skipped' }),
   review: (_tx, _userId, applicationId) =>
     Promise.resolve({

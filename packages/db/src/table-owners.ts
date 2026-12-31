@@ -244,6 +244,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Apply engine: the person’s own current employer and whether to apply there (T-998)',
   },
+  send_presses: {
+    side: 'candidate',
+    why: 'Apply engine: the person’s own press of Send for one application (T-1011)',
+  },
   candidate_visibility: {
     side: 'candidate',
     why: 'Visibility: the candidate’s own opt-in row (T-975)',

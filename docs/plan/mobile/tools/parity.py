@@ -38,6 +38,8 @@ row("Review, edit, approve, skip", ["review/[applicationId]"],
     a("review/[applicationId]", "editBulletAction approveAction skipAction approveCoverAction downloadResumeAction"),
     "applications.review applications.reviewEdit applications.reviewApprove applications.reviewSkip applications.reviewApproveCover applications.resumeFile",
     "T-919", "Source facts open on tap instead of hover")
+row("Press Send in our app", [], [], "applications.pressOffer applications.sendPress", "T-919",
+    "On the review screen: the statements to certify, word for word, and one Send press. Offered only where the cloud's switch is open for the person; the screens come with T-1011 part 2")
 row("Copy sheet for manual jobs", ["applications/[applicationId]/copy", "applications/[applicationId]/copy/[fieldId]"],
     a("applications/[applicationId]/copy", "requestFieldCodeAction verifyFieldCodeAction revealFieldAction"),
     "applications.copySheet applications.copySheetField", "T-920")

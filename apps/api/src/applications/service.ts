@@ -25,6 +25,7 @@ import { and, eq } from 'drizzle-orm';
 import { needsYou, resolveAnswers } from '../answers/resolved-answer';
 import type { UserTx } from '../deps';
 import { checkApplyUrl, type ReadyUrlOptions } from './ready';
+import { sendPress, sendView, type SendPressDeps } from './send-press';
 import { reviewApprove, reviewApproveCover, reviewEdit, reviewSkip } from './review-actions';
 import type { ApplicationsService } from './types';
 
@@ -35,8 +36,17 @@ const db = (tx: UserTx): Tx => tx as Tx;
  * adapters the ready list returns no `applyUrl` (default deny); production passes the API's own.
  */
 export function createApplicationsService(
-  opts: ReadyUrlOptions = { adapters: [], allowFixtureHosts: false },
+  opts: ReadyUrlOptions & { readonly sendPress?: SendPressDeps } = {
+    adapters: [],
+    allowFixtureHosts: false,
+  },
 ): ApplicationsService {
+  // Without wiring, Send is never offered: the switch reads closed and sending reads stopped.
+  const press: SendPressDeps = opts.sendPress ?? {
+    runnerOpen: () => Promise.resolve(false),
+    autoKilled: () => Promise.resolve(true),
+    allowFixtureHosts: false,
+  };
   const owns = async (tx: UserTx, userId: string, applicationId: string): Promise<boolean> => {
     const [row] = await db(tx)
       .select({ id: applications.id })
@@ -87,6 +97,9 @@ export function createApplicationsService(
       reviewApproveCover(db(tx), userId, applicationId),
     reviewApprove: (tx, userId, applicationId, input) =>
       reviewApprove(db(tx), userId, applicationId, input),
+    sendView: (tx, userId, applicationId) => sendView(db(tx), userId, applicationId, press),
+    sendPress: (tx, userId, applicationId, input) =>
+      sendPress(db(tx), userId, applicationId, input, press),
     reviewSkip: (tx, userId, applicationId, input) =>
       reviewSkip(db(tx), userId, applicationId, input),
     async prepareAnswers(tx, userId, applicationId) {

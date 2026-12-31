@@ -139,6 +139,16 @@ export const fixtures: Record<string, RouteFixture> = {
     params: { applicationId: R1 },
     body: { clientKey: '11111111-1111-4111-8111-111111111111', draftVersion: 1 },
   },
+  'applications.pressOffer': { params: { applicationId: R1 } },
+  'applications.sendPress': {
+    params: { applicationId: R1 },
+    body: {
+      clientKey: '11111111-1111-4111-8111-111111111111',
+      draftVersion: 1,
+      viewHash: 'a'.repeat(64),
+      statements: [],
+    },
+  },
   'applications.reviewSkip': {
     params: { applicationId: R1 },
     body: { clientKey: '11111111-1111-4111-8111-111111111111', reason: 'skip_other' },

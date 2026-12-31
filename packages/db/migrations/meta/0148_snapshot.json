@@ -1,5 +1,5 @@
 {
-  "id": "ca6a90b0-22b3-4fa1-a093-db85cad33e26",
+  "id": "2776c262-f965-4008-8b06-ebd17bc8b0fd",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -21186,6 +21186,306 @@
         "employer_answers_shape_ck": {
           "name": "employer_answers_shape_ck",
           "value": "(\"employer_answers\".\"kind\" = 'employer' and \"employer_answers\".\"answer\" is not null and \"employer_answers\".\"employer_name\" is not null and \"employer_answers\".\"name_key\" is not null)\n        or (\"employer_answers\".\"kind\" = 'none' and \"employer_answers\".\"answer\" is null and \"employer_answers\".\"employer_name\" is null and \"employer_answers\".\"name_key\" is null and \"employer_answers\".\"company_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.send_presses": {
+      "name": "send_presses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "application_id": {
+          "name": "application_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "route": {
+          "name": "route",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client": {
+          "name": "client",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "draft_version": {
+          "name": "draft_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "form_schema_id": {
+          "name": "form_schema_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inputs_hash": {
+          "name": "inputs_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "view_hash": {
+          "name": "view_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "statements": {
+          "name": "statements",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "void_reason": {
+          "name": "void_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pressed_at": {
+          "name": "pressed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "settled_at": {
+          "name": "settled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "send_presses_pending_key": {
+          "name": "send_presses_pending_key",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "status = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "send_presses_consumed_key": {
+          "name": "send_presses_consumed_key",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "status = 'consumed'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "send_presses_user_idx": {
+          "name": "send_presses_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "send_presses_application_idx": {
+          "name": "send_presses_application_idx",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "send_presses_form_schema_idx": {
+          "name": "send_presses_form_schema_idx",
+          "columns": [
+            {
+              "expression": "form_schema_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "send_presses_attempt_idx": {
+          "name": "send_presses_attempt_idx",
+          "columns": [
+            {
+              "expression": "attempt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "send_presses_user_id_users_id_fk": {
+          "name": "send_presses_user_id_users_id_fk",
+          "tableFrom": "send_presses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "send_presses_application_id_applications_id_fk": {
+          "name": "send_presses_application_id_applications_id_fk",
+          "tableFrom": "send_presses",
+          "tableTo": "applications",
+          "columnsFrom": [
+            "application_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "send_presses_form_schema_id_form_schemas_id_fk": {
+          "name": "send_presses_form_schema_id_form_schemas_id_fk",
+          "tableFrom": "send_presses",
+          "tableTo": "form_schemas",
+          "columnsFrom": [
+            "form_schema_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "send_presses_attempt_id_auto_attempts_id_fk": {
+          "name": "send_presses_attempt_id_auto_attempts_id_fk",
+          "tableFrom": "send_presses",
+          "tableTo": "auto_attempts",
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "send_presses_route_ck": {
+          "name": "send_presses_route_ck",
+          "value": "\"send_presses\".\"route\" = 'runner'"
+        },
+        "send_presses_client_ck": {
+          "name": "send_presses_client_ck",
+          "value": "\"send_presses\".\"client\" in ('web', 'mobile')"
+        },
+        "send_presses_version_ck": {
+          "name": "send_presses_version_ck",
+          "value": "\"send_presses\".\"draft_version\" > 0"
+        },
+        "send_presses_hashes_ck": {
+          "name": "send_presses_hashes_ck",
+          "value": "octet_length(\"send_presses\".\"inputs_hash\") = 32 and octet_length(\"send_presses\".\"view_hash\") = 32"
+        },
+        "send_presses_statements_ck": {
+          "name": "send_presses_statements_ck",
+          "value": "jsonb_typeof(\"send_presses\".\"statements\") = 'array' and jsonb_array_length(\"send_presses\".\"statements\") <= 20"
+        },
+        "send_presses_status_ck": {
+          "name": "send_presses_status_ck",
+          "value": "\"send_presses\".\"status\" in ('pending', 'consumed', 'void')"
+        },
+        "send_presses_void_reason_ck": {
+          "name": "send_presses_void_reason_ck",
+          "value": "\"send_presses\".\"void_reason\" in ('revised', 'form_changed', 'switch_closed', 'withdrawn')"
+        },
+        "send_presses_settled_ck": {
+          "name": "send_presses_settled_ck",
+          "value": "(\"send_presses\".\"status\" = 'pending' and \"send_presses\".\"settled_at\" is null and \"send_presses\".\"void_reason\" is null and \"send_presses\".\"attempt_id\" is null)\n        or (\"send_presses\".\"status\" = 'consumed' and \"send_presses\".\"settled_at\" is not null and \"send_presses\".\"void_reason\" is null and \"send_presses\".\"attempt_id\" is not null)\n        or (\"send_presses\".\"status\" = 'void' and \"send_presses\".\"settled_at\" is not null and \"send_presses\".\"void_reason\" is not null)"
         }
       },
       "isRLSEnabled": false

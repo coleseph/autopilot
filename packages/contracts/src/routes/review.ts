@@ -184,6 +184,84 @@ export const applicationsReviewApprove = defineContract({
   auth: withMobile(applicationOwner),
 });
 
+/**
+ * Press Send in our app (T-1011, ADR-0042). The view says whether a press is offered for this
+ * application now, and shows what a press would cover: the draft version, the statements to certify
+ * word for word, and `viewHash`, which names exactly that screen. The press sends the hash back;
+ * when anything on the screen changed in between, it is refused with `view_changed` and nothing is
+ * stored. A statement is agreed to only by `agreed: true` from the person for its own key and
+ * hash; the server never fills one in. Refusals of the press are 409 with a stable code: the
+ * `SendPressRefusal` values, `view_changed`, `statement_not_agreed`, `already_sent`, and the codes
+ * of `applications.reviewApprove`.
+ */
+export const SendPressRefusal = z.enum([
+  'invalid',
+  'not_in_review',
+  'system_not_covered',
+  'sending_stopped',
+  'route_closed',
+  'terms',
+  'form_not_ready',
+  'answers_open',
+  'needs_own_browser',
+]);
+export type SendPressRefusal = z.infer<typeof SendPressRefusal>;
+
+const Sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const SendStatement = z.object({
+  /** Names the statement on this form; not shown. */
+  key: Sha256Hex,
+  /** The employer's words, exactly as the form has them. */
+  text: z.string().max(3000),
+  options: z.array(z.string().max(500)).max(20),
+  hash: Sha256Hex,
+});
+export type SendStatement = z.infer<typeof SendStatement>;
+
+export const SendView = z.object({
+  offered: z.boolean(),
+  /** Why Send is not offered; null when it is. Never a label or a value. */
+  refusal: SendPressRefusal.nullable(),
+  draftVersion: z.number().int().positive().nullable(),
+  statements: z.array(SendStatement).max(20),
+  /** null when Send is not offered. */
+  viewHash: Sha256Hex.nullable(),
+  /** The press that stands for this application, if the person has pressed. */
+  press: z
+    .object({ status: z.enum(['pending', 'consumed']), pressedAt: z.iso.datetime() })
+    .nullable(),
+});
+export type SendView = z.infer<typeof SendView>;
+
+export const applicationsPressOffer = defineContract({
+  id: 'applications.pressOffer',
+  method: 'GET',
+  path: '/v1/applications/:applicationId/send',
+  params: strict({ applicationId: Id }),
+  response: SendView,
+  auth: withMobile(applicationOwner),
+});
+
+export const applicationsSendPress = defineContract({
+  id: 'applications.sendPress',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/send',
+  params: strict({ applicationId: Id }),
+  body: strict({
+    clientKey: ClientKey,
+    draftVersion: z.number().int().positive(),
+    viewHash: Sha256Hex,
+    /** One entry per statement on the screen, each agreed to by the person. Never defaulted. */
+    statements: z
+      .array(strict({ key: Sha256Hex, hash: Sha256Hex, agreed: z.literal(true) }))
+      .max(20),
+    approveCoverTemplate: z.boolean().optional(),
+  }),
+  response: z.object({ state: z.literal('approved'), pressedAt: z.iso.datetime() }),
+  auth: withMobile(applicationOwner),
+});
+
 export const applicationsReviewSkip = defineContract({
   id: 'applications.reviewSkip',
   method: 'POST',

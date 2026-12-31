@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1653 columns: 5 S3, 94 S2, 880 S1, 674 S0.
+153 tables, 1670 columns: 5 S3, 94 S2, 894 S1, 677 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -173,6 +173,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
+| [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
 
 ## 3. Columns by table
 
@@ -3096,4 +3097,32 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `states` | S0 |  |  |
 | `first_listed_at` | S0 |  |  |
 | `hidden` | S0 |  |  |
+
+### Apply engine
+
+#### send_presses
+
+Owner **user** · RLS **yes** · item T-1011 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1011: one press covers one application at one version. At most one pending and one consumed press per application. Leaves with the application and the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `route` | S0 |  | runner: the only route a press may use |
+| `client` | S0 |  | web \| mobile: where the person pressed |
+| `draft_version` | S1 |  | the draft the person saw |
+| `form_schema_id` | S0 |  | the stored form the screen was built from |
+| `inputs_hash` | S1 | H | SHA-256 of every input the fill reads, as applications.approval_inputs |
+| `view_hash` | S1 | H | SHA-256 of what the Send screen showed; the press names it |
+| `statements` | S1 | UF | the statements the person agreed to, word for word: employer-authored text, never an answer value |
+| `status` | S1 |  | pending \| consumed \| void |
+| `void_reason` | S1 |  | revised \| form_changed \| switch_closed \| withdrawn |
+| `attempt_id` | S1 |  | the runner attempt that took the press |
+| `pressed_at` | S1 |  |  |
+| `settled_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
