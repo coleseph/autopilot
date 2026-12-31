@@ -19,7 +19,9 @@ CREATE TABLE "employer_answers" (
 ALTER TABLE "employer_answers" ADD CONSTRAINT "employer_answers_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "employer_answers" ADD CONSTRAINT "employer_answers_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "employer_answers_user_name_key" ON "employer_answers" USING btree ("user_id","name_key") WHERE kind = 'employer';--> statement-breakpoint
-CREATE UNIQUE INDEX "employer_answers_user_none_key" ON "employer_answers" USING btree ("user_id") WHERE kind = 'none';
+CREATE UNIQUE INDEX "employer_answers_user_none_key" ON "employer_answers" USING btree ("user_id") WHERE kind = 'none';--> statement-breakpoint
+CREATE INDEX "employer_answers_user_idx" ON "employer_answers" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "employer_answers_company_idx" ON "employer_answers" USING btree ("company_id");
 --> statement-breakpoint
 CREATE TRIGGER "employer_answers_set_updated_at" BEFORE UPDATE ON "employer_answers" FOR EACH ROW EXECUTE FUNCTION app_set_updated_at();--> statement-breakpoint
 ALTER TABLE "employer_answers" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

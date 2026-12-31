@@ -1,5 +1,5 @@
 {
-  "id": "e38c5132-fedb-4172-922a-8ad070823a54",
+  "id": "9dbd804e-c87f-4b7a-b9b0-318885fd9c86",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -20789,6 +20789,36 @@
           ],
           "isUnique": true,
           "where": "kind = 'none'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "employer_answers_user_idx": {
+          "name": "employer_answers_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "employer_answers_company_idx": {
+          "name": "employer_answers_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -5,7 +5,7 @@
  * unanswered question is never read as "no". The name is S2 and never_llm (register).
  */
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { pk, timestamps } from './columns.js';
 import { companies } from './discovery.js';
 import { users } from './identity.js';
@@ -32,6 +32,8 @@ export const employerAnswers = pgTable(
     uniqueIndex('employer_answers_user_none_key')
       .on(t.userId)
       .where(sql`kind = 'none'`),
+    index('employer_answers_user_idx').on(t.userId),
+    index('employer_answers_company_idx').on(t.companyId),
     check('employer_answers_kind_ck', sql`${t.kind} in ('employer', 'none')`),
     check('employer_answers_answer_ck', sql`${t.answer} in ('never', 'usual', 'left')`),
     check(
