@@ -139,6 +139,7 @@ async function place(
       duplicateApplied: facts.roleSent,
       scam: more.scam,
       companyExcluded: more.companyExcluded,
+      companyConfirmed: job.companyConfirmed,
       fit: { score: facts.fitScore, minimum: settings.fitThreshold },
     }),
   );

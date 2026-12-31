@@ -5,16 +5,26 @@
  * Anything else, one more line, an edited migration or an extra journal entry, needs a new review.
  */
 import { changesBetween, fileAt, fingerprint, git } from './diff.ts';
+import { isPartGenerated, proseChange } from './part-generated.ts';
 import { isGenerated, JOURNAL, LOCKFILE } from './prep.ts';
 import { extendsMain, Journal } from './renumber.ts';
 
 /**
  * A hash of what the reviewers read: every file the change touches except the generated ones, with
  * migration numbers left out. The lockfile counts, because nothing in CI can tell a wrong package in it.
+ * Of a file that is generated in part, the prose counts.
  */
 export function reviewedWork(base: string, sha: string, cwd?: string): string {
+  const from = git(['merge-base', base, sha], cwd).trim();
   return fingerprint(
-    changesBetween(base, sha, cwd).filter((c) => c.path === LOCKFILE || !isGenerated(c.path)),
+    changesBetween(base, sha, cwd).flatMap((c) => {
+      if (c.path === LOCKFILE || !isGenerated(c.path)) return [c];
+      if (!isPartGenerated(c.path)) return [];
+      const [before, after] = [fileAt(from, c.oldPath, cwd), fileAt(sha, c.path, cwd)];
+      // Added, deleted or renamed: all of it is the reviewer's to read.
+      if (c.status !== 'modified' || before === undefined || after === undefined) return [c];
+      return proseChange(c.path, before, after, cwd);
+    }),
   );
 }
 

@@ -31,7 +31,7 @@ LANES = {
   ("T-826", ""), ("T-831", ""), ("T-886", "right after T-831 (#914) is on main"),
   ("T-957", "all three parts of the design"), ("T-959", "part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md)"), ("T-827", ""), ("T-978", ""), ("T-859", "")]),
  "O7": ("O", "Merge path, job processing, designs, landing page (Opus part), phone gates", [
-  ("T-890", ""), ("T-861", ""), ("T-887", "right away: every lane waits for the test machines"), ("T-824", ""), ("T-835", ""), ("T-844", ""), ("T-969", "parts 2 to 4 of the design"),
+  ("T-890", ""), ("T-861", ""), ("T-887", "right away: every lane waits for the test machines"), ("T-824", ""), ("T-889", "small; before the first real application through the extension"), ("T-835", ""), ("T-844", ""), ("T-969", "parts 2 to 4 of the design"),
   ("T-828-design", "`docs/design/T-828.md` only"), ("T-848-design", "`docs/design/T-848.md` only"), ("T-994-design", "`docs/design/T-994.md` only"), ("T-993-design", "`docs/design/T-993.md` only, after the beta"), ("T-979-design", "`docs/design/T-979.md` only"), ("T-980-design", "`docs/design/T-980.md` only"), ("T-749-design", "`docs/design/T-749.md` only"), ("T-746-design", "`docs/design/T-746.md` only"), ("T-747-design", "`docs/design/T-747.md` only"), ("T-751-design", "`docs/design/T-751.md` only, last"), ("T-941", ""), ("T-943", "")]),
  "S9": ("S", "Crawler: sources, growth and health", [
   ("T-891", ""), ("T-892", ""),

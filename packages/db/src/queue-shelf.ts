@@ -24,6 +24,8 @@ export interface PostingFacts {
     readonly period: 'year' | 'month' | 'hour' | null;
   } | null;
   readonly url: string | null;
+  /** The posting's board belongs to the company it names (T-894 D5), read now, not at scoring. */
+  readonly companyConfirmed: boolean;
 }
 
 export type FactColumns = {
@@ -34,12 +36,15 @@ export type FactColumns = {
   comp_currency: string | null;
   comp_period: string | null;
   canonical_url: string | null;
+  company_confirmed: boolean;
   components: unknown;
   saved_at: string | null;
 };
 
 export const factColumns = sql.raw(`j.location, j.remote_type, ${paySql('min', 'j')} AS comp_min,
-           ${paySql('max', 'j')} AS comp_max, j.comp_currency, j.comp_period, j.canonical_url`);
+           ${paySql('max', 'j')} AS comp_max, j.comp_currency, j.comp_period, j.canonical_url,
+           NOT EXISTS (SELECT 1 FROM company_boards cf WHERE cf.id = j.board_id
+                          AND cf.confirmed_via IS NULL) AS company_confirmed`);
 
 const oneOf = <T extends string>(all: readonly T[], v: string | null): T | null =>
   all.find((a) => a === v) ?? null;
@@ -65,6 +70,7 @@ export function factsFrom(r: FactColumns): PostingFacts {
             period: oneOf(['year', 'month', 'hour'], r.comp_period),
           },
     url: webUrl(r.canonical_url),
+    companyConfirmed: r.company_confirmed,
   };
 }
 
