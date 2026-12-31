@@ -1,5 +1,5 @@
 {
-  "id": "ca6a90b0-22b3-4fa1-a093-db85cad33e26",
+  "id": "da1b425b-19e6-4bac-b0ac-b8812c4e5164",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4840,6 +4840,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "confirm_pending_at": {
+          "name": "confirm_pending_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "gone_count": {
           "name": "gone_count",
           "type": "integer",
@@ -4992,7 +4998,7 @@
       "checkConstraints": {
         "company_boards_retired_reason_ck": {
           "name": "company_boards_retired_reason_ck",
-          "value": "\"company_boards\".\"retired_reason\" IS NULL OR \"company_boards\".\"retired_reason\" IN ('gone', 'errors')"
+          "value": "\"company_boards\".\"retired_reason\" IS NULL OR \"company_boards\".\"retired_reason\" IN ('gone', 'errors', 'unclaimed')"
         },
         "company_boards_confirmed_via_ck": {
           "name": "company_boards_confirmed_via_ck",
