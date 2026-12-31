@@ -150,6 +150,14 @@ export function createClient(opts: ClientOptions) {
     csp: {
       report: (...a: ArgsTuple<R['csp.report']>) => callRoute(routes['csp.report'], a[0], opts),
     },
+    currentEmployer: {
+      get: (...a: ArgsTuple<R['currentEmployer.get']>) =>
+        callRoute(routes['currentEmployer.get'], a[0], opts),
+      patch: (...a: ArgsTuple<R['currentEmployer.patch']>) =>
+        callRoute(routes['currentEmployer.patch'], a[0], opts),
+      put: (...a: ArgsTuple<R['currentEmployer.put']>) =>
+        callRoute(routes['currentEmployer.put'], a[0], opts),
+    },
     experience: {
       factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
         callRoute(routes['experience.factCreate'], a[0], opts),

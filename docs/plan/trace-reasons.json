@@ -158,16 +158,6 @@
     "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 2 and 3 (the API and web, then the phone, each name a way in and its test) name it in a test title and replace this entry",
     "until": "2027-01-07"
   },
-  "T-998 AC 5": {
-    "kind": "later-part",
-    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 2 (allowing or replacing an excluded employer needs a fresh step-up, in the API) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
-  "T-998 AC 6": {
-    "kind": "later-part",
-    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 2 (the API route that stores the name writes an audit event and a trace that carry no name) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-998 AC 7": {
     "kind": "later-part",
     "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); parts 2 and 3 (the web question, then the phone question with its parity row) name it in a test title and replace this entry",

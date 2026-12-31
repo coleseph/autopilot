@@ -38,3 +38,53 @@ export async function loadEmployerVerdict(
 ): Promise<EmployerVerdict> {
   return employerVerdict(await loadEmployerAnswers(tx, userId), job);
 }
+
+/** One stored answer as the person typed it, for the page that shows and edits them. */
+export interface EmployerAnswerRow {
+  readonly name: string;
+  readonly answer: 'never' | 'usual' | 'left';
+}
+
+/** What the person has answered, in the order they gave it. `answered` is false until the first save. */
+export async function readEmployerAnswers(
+  tx: Tx,
+  userId: string,
+): Promise<{ answered: boolean; none: boolean; employers: EmployerAnswerRow[] }> {
+  const res = await tx.execute<Row & { employer_name: string | null }>(sql`
+    SELECT kind, answer, name_key, company_id, employer_name FROM employer_answers
+    WHERE user_id = ${userId} ORDER BY created_at, id`);
+  const employers = res.rows
+    .filter((r) => r.kind === 'employer' && r.answer !== null && r.employer_name !== null)
+    .map((r) => ({
+      name: r.employer_name as string,
+      answer: r.answer as EmployerAnswerRow['answer'],
+    }));
+  return {
+    answered: res.rows.length > 0,
+    none: res.rows.some((r) => r.kind === 'none'),
+    employers,
+  };
+}
+
+/** Replaces every stored answer with these. `nameKey` is the folded name (normalizeCompanyName). */
+export async function replaceEmployerAnswers(
+  tx: Tx,
+  userId: string,
+  next:
+    | { kind: 'none' }
+    | {
+        kind: 'employers';
+        rows: readonly { name: string; nameKey: string; answer: EmployerAnswerRow['answer'] }[];
+      },
+): Promise<void> {
+  await tx.execute(sql`DELETE FROM employer_answers WHERE user_id = ${userId}`);
+  if (next.kind === 'none') {
+    await tx.execute(sql`INSERT INTO employer_answers (user_id, kind) VALUES (${userId}, 'none')`);
+    return;
+  }
+  for (const r of next.rows) {
+    await tx.execute(sql`
+      INSERT INTO employer_answers (user_id, kind, answer, employer_name, name_key)
+      VALUES (${userId}, 'employer', ${r.answer}, ${r.name}, ${r.nameKey})`);
+  }
+}
