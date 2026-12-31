@@ -8,7 +8,9 @@ const data = {
   profiles: { ok: true, value: [] } as unknown,
 };
 const step = (id: string, status: string) => ({ id, label: id, skippable: false, status });
-vi.mock('../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve({}) }));
+vi.mock('../../../lib/server-api.js', () => ({
+  serverDeps: () => Promise.resolve({ cookieHeader: '' }),
+}));
 vi.mock('../../../lib/onboarding-api.js', () => ({
   loadOnboarding: () => Promise.resolve(data.onboarding),
 }));
