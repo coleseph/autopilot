@@ -29,7 +29,6 @@ import {
   poolAuthFromEnv,
   touchLastActive,
   type Tx,
-  deriveInviteKey,
 } from '@autopilot/db';
 import { createLogger, type LogFields, type Logger as ObsLogger } from '@autopilot/observability';
 import { KMSClient } from '@aws-sdk/client-kms';
@@ -228,11 +227,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore, tokens: KmsSigne
       csrfKey: cfg.AUTH_CSRF_KEY,
       contextKey: cfg.AUTH_CONTEXT_KEY,
       refreshPepper: cfg.AUTH_REFRESH_PEPPER,
-      ...authSecretKeys(subkeys),
-      // T-991: its own secret, which the admin console has too.
-      ...(cfg.INVITE_CODE_KEY === undefined
-        ? {}
-        : { inviteKey: deriveInviteKey(cfg.INVITE_CODE_KEY) }),
+      ...authSecretKeys(subkeys, cfg.INVITE_CODE_KEY),
     },
     signer: tokens.signer,
     verifierKeys: tokens.keys,
