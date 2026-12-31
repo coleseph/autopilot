@@ -7,6 +7,7 @@ import { col, type Logger } from '@autopilot/observability';
 import type { BudgetLimits, BudgetHold, BudgetStore } from './budget.js';
 import type { ResponseCache } from './cache.js';
 import type { LlmErrorCode } from './errors.js';
+import type { GuestPorts } from './guest.js';
 import type { LedgerOutcome, LedgerStore } from './ledger.js';
 import type { TokenUsage } from './models.js';
 import type { Breaker, Limiter, RetryPolicy } from './resilience.js';
@@ -22,6 +23,7 @@ export const ZERO: TokenUsage = {
 
 export interface Runtime {
   readonly transport: ModelTransport;
+  readonly guests: GuestPorts | undefined;
   readonly ledger: LedgerStore;
   readonly limits: BudgetLimits;
   readonly budget: BudgetStore;
@@ -52,10 +54,11 @@ export async function closeBudgetHold(
   route: string,
   hold: BudgetHold,
   cost: number,
+  store: Pick<BudgetStore, 'settle' | 'release'> = rt.budget,
 ): Promise<void> {
   if (cost <= 0) {
     try {
-      await rt.budget.release(hold);
+      await store.release(hold);
     } catch {
       rt.logger?.warn('budget release failed', {
         event: 'llm.budget_release_failed',
@@ -73,12 +76,12 @@ export async function closeBudgetHold(
       cols: [col('llm_reservations.id', hold.id)],
     });
   try {
-    await rt.budget.settle(hold, cost);
+    await store.settle(hold, cost);
   } catch {
     report(1);
     void rt
       .sleep(rt.settleRetryMs)
-      .then(() => rt.budget.settle(hold, cost))
+      .then(() => store.settle(hold, cost))
       .catch(() => report(2));
   }
 }
