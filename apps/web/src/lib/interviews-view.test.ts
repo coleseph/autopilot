@@ -13,6 +13,7 @@ const base: InterviewItem = {
   thankYouSentAt: null,
   status: 'to_schedule',
   createdAt: '2026-12-15T09:00:00.000Z',
+  timeZone: null,
 };
 
 describe('toIso', () => {

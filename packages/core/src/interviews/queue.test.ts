@@ -35,6 +35,23 @@ describe('queue buckets and reminders', () => {
       kind: 'reply_overdue',
       days: 1,
     });
+    // T-847 AC 2: the day ends where the person is. 2026-12-18 in Los Angeles ends 07:59:59Z on the 19th.
+    const la = 'America/Los_Angeles';
+    const evening = new Date('2026-12-19T03:00:00Z'); // 19:00 on the 18th in Los Angeles
+    expect(reminderFor({ ...base, replyBy: '2026-12-18', timeZone: la }, evening)).toEqual({
+      kind: 'reply_soon',
+      hours: 4,
+    });
+    expect(reminderFor({ ...base, replyBy: '2026-12-18' }, evening)).toEqual({
+      kind: 'reply_overdue',
+      days: 1,
+    });
+    expect(
+      reminderFor(
+        { ...base, replyBy: '2026-12-18', timeZone: la },
+        new Date('2026-12-19T08:00:00Z'),
+      ),
+    ).toEqual({ kind: 'reply_overdue', days: 1 });
     expect(reminderFor({ ...base, scheduledAt: '2026-12-19T09:00:00Z' }, now)).toEqual({
       kind: 'interview_soon',
       hours: 21,

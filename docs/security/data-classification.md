@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-150 tables, 1622 columns: 5 S3, 88 S2, 862 S1, 667 S0.
+150 tables, 1621 columns: 5 S3, 92 S2, 872 S1, 652 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -85,6 +85,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`outcome_facts`](#outcome_facts) | Insights | user | yes | S1 | T-507 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`recommendations`](#recommendations) | Insights | user | yes | S1 | T-507 | 1 year |
 | [`interview_items`](#interview_items) | Coach/agents | user | yes | S2 | T-506 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`interview_invitations`](#interview_invitations) | Coach/agents | user | yes | S2 | T-847 | 18 months |
 | [`prep_packs`](#prep_packs) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`story_bank`](#story_bank) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`practice_sessions`](#practice_sessions) | Coach/agents | user | yes | S2 | T-602 | audio 24 h; rest until deleted |
@@ -170,7 +171,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
-| [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
 
 ## 3. Columns by table
 
@@ -1463,6 +1463,29 @@ Owner **user** · RLS **yes** · item T-506 · retention: until the user deletes
 | `thank_you_sent_at` | S1 |  |  |
 | `provider` | S0 |  |  |
 | `sender_verified` | S1 |  |  |
+| `cancelled_at` | S1 |  | the organizer cancelled the invitation (T-847) |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### interview_invitations
+
+Owner **user** · RLS **yes** · item T-847 · retention: 18 months
+
+Invitation content follows the email data's retention (T-847 AC 5).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `interview_item_id` | S1 |  |  |
+| `ical_uid` | S2 |  | the calendar's id for the event; a later invitation for it replaces this row |
+| `sequence` | S1 |  |  |
+| `ends_at` | S1 |  |  |
+| `time_zone` | S1 |  | IANA zone the invitation was written in |
+| `location` | S2 |  | place from the invitation; dropped when the sender was not authenticated and it held a link |
+| `meeting_url` | S2 | U | https link on a known video host; opened by the person, never fetched by us |
+| `format` | S1 |  |  |
+| `interviewers` | S2 |  | names only, at most five, never addresses |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -3017,30 +3040,4 @@ Counts only; holds no card and no user id.
 | `region_code` | S0 |  |  |
 | `card_count` | S0 |  |  |
 | `refreshed_at` | S0 |  |  |
-
-### Discovery
-
-#### start_roles
-
-Owner **global** · RLS **no** · item T-865 · retention: with its search row; deleted when the role closes
-
-One narrow row for each role that may be counted for a visitor of the start page. Holds no text and nothing a visitor said (T-865 D2).
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `role_id` | S0 |  |  |
-| `title_id` | S0 |  |  |
-| `level` | S0 |  |  |
-| `work_type` | S0 |  |  |
-| `refuses_sponsor` | S0 |  |  |
-| `needs_us_person` | S0 |  |  |
-| `needs_clearance` | S0 |  |  |
-| `pay_top_usd` | S0 |  |  |
-| `mode` | S0 |  |  |
-| `remote_us` | S0 |  |  |
-| `in_us` | S0 |  |  |
-| `place_ids` | S0 |  |  |
-| `states` | S0 |  |  |
-| `first_listed_at` | S0 |  |  |
-| `hidden` | S0 |  |  |
 

@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'cecc7d2acde0ef77cafd0db2d1dfac264117bc0d7729fec17c7d0fea338309ae';
+export const REGISTER_HASH = 'e0beb1217126c754181cc484d919d374a8b3f83dfcaf587abd5b376888e640ca';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4366,6 +4366,83 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'sender_verified',
         cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cancelled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'interview_invitations',
+    owner: 'user',
+    retention: '18 months',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'interview_item_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ical_uid',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'sequence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ends_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'time_zone',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'location',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'meeting_url',
+        cls: 'S2',
+        flags: 'U',
+      },
+      {
+        name: 'format',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'interviewers',
+        cls: 'S2',
         flags: '',
       },
       {
@@ -9085,88 +9162,6 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'refreshed_at',
-        cls: 'S0',
-        flags: '',
-      },
-    ],
-  },
-  {
-    name: 'start_roles',
-    owner: 'global',
-    retention: 'with its search row; deleted when the role closes',
-    columns: [
-      {
-        name: 'role_id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'title_id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'level',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'work_type',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'refuses_sponsor',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'needs_us_person',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'needs_clearance',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'pay_top_usd',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'mode',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'remote_us',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'in_us',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'place_ids',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'states',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'first_listed_at',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'hidden',
         cls: 'S0',
         flags: '',
       },

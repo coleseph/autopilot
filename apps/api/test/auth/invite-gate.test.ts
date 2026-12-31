@@ -97,6 +97,14 @@ describe('sign-up by invitation (T-991)', () => {
     expect(await stack.auth.identities.findUserId(person(20).idp)).toBeNull();
   });
 
+  it('T-991 AC 4: a refusal records the provider user it leaves behind, and nothing else', async () => {
+    const stack = await closed();
+    await signIn(stack, new Jar(), person(7), 'passkey');
+    const refusal = stack.auth.audit.events.find((e) => e.detail === 'invite_required');
+    expect(refusal).toMatchObject({ userId: null, subjectId: person(7).idp });
+    expect(JSON.stringify(refusal)).not.toContain(person(7).email);
+  });
+
   it('T-991 AC 4: a refusal is recorded even when ending the provider session fails', async () => {
     const stack = await closed();
     stack.auth.provider.revokeSession = () => Promise.reject(new Error('down'));
