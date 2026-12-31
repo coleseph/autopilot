@@ -50,6 +50,23 @@ export function createApiReviewSource(): ReviewSource {
           confirmEmployer === true,
         ),
       ),
+    async sendOffer(applicationId) {
+      const d = await deps();
+      const res = await api.loadSendOffer((fn) => call(d, fn), applicationId);
+      return res.ok ? res.value : null;
+    },
+    async send(applicationId, view, agreedKeys, clientKey, withCoverTemplate) {
+      const d = await deps();
+      const res = await api.pressSend(
+        (fn) => call(d, fn),
+        applicationId,
+        view,
+        agreedKeys,
+        clientKey,
+        withCoverTemplate === true,
+      );
+      return res.ok ? res.value : { ok: false, kind: 'unavailable' };
+    },
     skip: (applicationId, reason, clientKey) =>
       decide((c) => api.skipReview(c, applicationId, reason, clientKey)),
     async resumeFile(applicationId, format) {
