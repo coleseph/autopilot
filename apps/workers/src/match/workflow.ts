@@ -19,6 +19,7 @@ import {
   applyRerank,
   classifyLane,
   matchStageLaneInput,
+  recallFilterFor,
   rerankRef,
   scoreFit,
   selectForRerank,
@@ -34,6 +35,7 @@ import {
   loadSeekerFacts,
   markMatched,
   matchRunStartMs,
+  onePerRole,
   recallJobs,
   saveMatches,
   titleCandidates,
@@ -51,6 +53,7 @@ import {
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { upgradeForProfile } from '../enrich/upgrade.js';
+import { upgradeRecalled } from './recall-upgrade.js';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
 
@@ -219,7 +222,9 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
           if (!WITHOUT_MODEL.some((code) => isLlmError(err, code))) throw err;
         }
       }
-      const ids = await sys(input, 'recall.query', async (tx) => {
+      // T-831: what the person cannot get is left out inside the search, not after it.
+      const filter = recallFilterFor(seeker.facts);
+      const found = await sys(input, 'recall.query', async (tx) => {
         const byTitle = await titleCandidates(tx, seeker.titleIds, TITLE_RECALL, input.userId);
         const byVector =
           vector === null
@@ -229,11 +234,31 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
                   model: EMBEDDING_MODEL,
                   limit: VECTOR_RECALL,
                   userId: input.userId,
+                  filter,
                 })
               ).map((h) => h.jobId);
-        return [...new Set([...byTitle, ...byVector])];
+        const ids = await onePerRole(tx, [...new Set([...byTitle, ...byVector])]);
+        return { ids, byVector };
       });
-      return { jobIds: ids, vectorRecall: vector !== null, startedAtMs };
+      const ids = found.ids;
+      return { jobIds: ids, byVector: found.byVector, vectorRecall: vector !== null, startedAtMs };
+    });
+
+  /**
+   * Step 1b (T-831). The vector hits that have only rule-based fields get the model's fields before
+   * scoring. Without a gateway, on a budget stop or a model failure they stay as they are and
+   * are scored on their rule-based fields.
+   */
+  const recallUpgrade = (jobIds: readonly string[]) =>
+    step('recall_upgrade', async () => {
+      const gateway = deps.gateway;
+      if (gateway === undefined || jobIds.length === 0) return 0;
+      try {
+        return (await upgradeRecalled({ data: deps.data, gateway }, jobIds)).upgraded;
+      } catch (err) {
+        if (isLlmError(err)) return 0;
+        throw err;
+      }
     });
 
   /**
@@ -357,6 +382,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       await upgrade(input);
       const r = await recall(input);
       if ('skip' in r) return { status: 'skipped' };
+      await recallUpgrade(r.byVector);
       const counts = await scoreSave(input, r.jobIds, r.startedAtMs);
       if (counts === null) return { status: 'skipped' };
       const { top, ...rest } = counts;
