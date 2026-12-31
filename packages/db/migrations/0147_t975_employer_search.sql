@@ -48,6 +48,7 @@ CREATE OR REPLACE FUNCTION app_visibility_write_card(p_card jsonb, p_hold boolea
   SET app.crawl_demand = ''
   SET app.detail_request = ''
   SET app.invite_redeem = ''
+  SET app.job_archive = ''
 AS $$
 DECLARE
   v_user uuid := app_current_user_id();
@@ -159,6 +160,7 @@ CREATE FUNCTION employer_search_cards(p_key bytea, p_filters jsonb, p_page integ
   SET app.crawl_demand = ''
   SET app.detail_request = ''
   SET app.invite_redeem = ''
+  SET app.job_archive = ''
   SET app.user_id = ''
   SET app.system_scope = ''
   SET app.staff_id = ''
