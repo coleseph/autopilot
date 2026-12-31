@@ -3,6 +3,8 @@
  * Pure. An item is created from an interview-request email event (classifier category
  * `interview_scheduling`, T-502) with the links and deadline from `extract.ts`.
  */
+import { endOfDayInZone } from '@autopilot/contracts';
+
 export type QueueBucket = 'ready_to_schedule' | 'upcoming' | 'follow_up';
 
 export interface QueueItemFacts {
@@ -10,7 +12,10 @@ export interface QueueItemFacts {
   readonly scheduledAt: string | null;
   readonly interviewEnded: boolean;
   readonly thankYouSent: boolean;
+  /** The calendar day (YYYY-MM-DD) in `timeZone` by which to reply; the day ends at 23:59:59 there. */
   readonly replyBy: string | null;
+  /** The person's IANA zone (T-847). Null or unknown means UTC. */
+  readonly timeZone?: string | null;
   readonly hasSchedulingLink: boolean;
 }
 
@@ -31,7 +36,7 @@ const HOUR = 3_600_000;
 export function reminderFor(i: QueueItemFacts, now: Date): Reminder | null {
   const b = bucketOf(i);
   if (b === 'ready_to_schedule' && i.replyBy !== null) {
-    const end = Date.parse(`${i.replyBy}T23:59:59Z`);
+    const end = endOfDayInZone(i.replyBy, i.timeZone).getTime();
     if (now.getTime() > end)
       return {
         kind: 'reply_overdue',

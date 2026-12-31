@@ -113,3 +113,24 @@ export function toEmailMessage(message: Message): EmailMessage {
       .map((h) => h.slice(0, 10_000)),
   };
 }
+
+/**
+ * The first inline `text/calendar` part, decoded and bounded (T-847), or null. A part that Gmail
+ * serves as an attachment id (no inline data) is not fetched. Same part and depth budget as the body.
+ */
+export function calendarText(message: Message): string | null {
+  const budget = { left: MAX_PARTS };
+  const walk = (part: MessagePart, depth: number): string | null => {
+    if (depth > 10 || budget.left <= 0) return null;
+    budget.left -= 1;
+    const type = (part.mimeType ?? '').toLowerCase();
+    if ((type === 'text/calendar' || type === 'application/ics') && part.body?.data !== undefined)
+      return decodePart(part.body.data);
+    for (const child of part.parts ?? []) {
+      const got = walk(child, depth + 1);
+      if (got !== null) return got;
+    }
+    return null;
+  };
+  return walk(message.payload, 0);
+}
