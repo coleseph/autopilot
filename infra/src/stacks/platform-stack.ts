@@ -155,6 +155,7 @@ export class PlatformStack extends Stack {
       ...(sgs.gmailWorkers === undefined ? [] : [sgs.gmailWorkers]),
       sgs.crawlWorkers,
       sgs.admin,
+      ...(sgs.employerApi === undefined ? [] : [sgs.employerApi]),
       this.compute.migrate.securityGroup,
     ]) {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
