@@ -27,7 +27,13 @@ describe.skipIf(DATABASE_URL === undefined)(
     let admin: pg.Pool;
     const student = randomUUID();
     const other = randomUUID();
-    const ev = { a: randomUUID(), b: randomUUID(), draft: randomUUID(), test: randomUUID() };
+    const ev = {
+      a: randomUUID(),
+      b: randomUUID(),
+      draft: randomUUID(),
+      test: randomUUID(),
+      inv: randomUUID(),
+    };
 
     const insertEvent = (id: string, org: string, status: string, extra = '') =>
       admin.query(
@@ -48,6 +54,11 @@ describe.skipIf(DATABASE_URL === undefined)(
       await insertEvent(ev.b, ids.orgB, 'published');
       await insertEvent(ev.draft, ids.orgA, 'draft');
       await insertEvent(ev.test, ids.orgA, 'published', 'test');
+      await insertEvent(ev.inv, ids.orgA, 'published');
+      await admin.query(`UPDATE events SET listed = true WHERE id = $1`, [ev.b]);
+      await admin.query(`UPDATE events SET listed = true, access = 'invitation' WHERE id = $1`, [
+        ev.inv,
+      ]);
       await admin.query(
         `INSERT INTO event_orgs (event_id, org_id, role, state) VALUES ($1, $2, 'employer', 'accepted')`,
         [ev.b, ids.orgA],
@@ -69,6 +80,8 @@ describe.skipIf(DATABASE_URL === undefined)(
     it('a candidate reads published events, never a draft or a test event, and only their own registration', async () => {
       await asRole(admin, 'autopilot_app', student, async (c) => {
         const r = await c.query<{ id: string }>('SELECT id FROM events ORDER BY id');
+        // ev.a: open but not listed, read through the person's own registration; ev.b: open and listed;
+        // ev.inv: invitation only, no registration, so not readable (address included).
         expect(r.rows.map((x) => x.id).sort()).toEqual([ev.a, ev.b].sort());
         expect(await sqlState(c, 'SELECT is_test FROM events')).toBe(DENIED);
         expect(await sqlState(c, 'SELECT created_by FROM events')).toBe(DENIED);
@@ -90,6 +103,27 @@ describe.skipIf(DATABASE_URL === undefined)(
       });
     });
 
+    it('a stranger reads no invitation or unlisted event, and no booth or session of one', async () => {
+      await admin.query(
+        `INSERT INTO event_sessions (event_id, type, title, starts_at, ends_at, capacity)
+         VALUES ($1, 'talk', 'T', now(), now() + interval '1 hour', 10)`,
+        [ev.inv],
+      );
+      await asRole(admin, 'autopilot_app', randomUUID(), async (c) => {
+        const r = await c.query<{ id: string }>('SELECT id, address FROM events');
+        expect(r.rows.map((x) => x.id)).toEqual([ev.b]);
+        expect((await c.query('SELECT 1 FROM event_sessions')).rowCount).toBe(0);
+      });
+      await admin.query(
+        `INSERT INTO event_registrations (event_id, user_id, code_ref) VALUES ($1, $2, 'DDDDDDDD')`,
+        [ev.inv, student],
+      );
+      await asRole(admin, 'autopilot_app', student, async (c) => {
+        expect((await c.query('SELECT 1 FROM events WHERE id = $1', [ev.inv])).rowCount).toBe(1);
+        expect((await c.query('SELECT 1 FROM event_sessions')).rowCount).toBe(1);
+      });
+    });
+
     it('an organisation reads the events it hosts or joins, nothing of another, and no candidate rows', async () => {
       const read = (org: string, user: string) =>
         withEmployerTx(world.db, { employerUserId: user, orgId: org }, async (tx) => ({
@@ -98,7 +132,9 @@ describe.skipIf(DATABASE_URL === undefined)(
             .sort(),
           booths: (await rows<{ org_id: string }>(tx, sql`SELECT org_id FROM event_booths`)).length,
         }));
-      expect((await read(ids.orgA, ids.a1)).events).toEqual([ev.a, ev.b, ev.draft, ev.test].sort());
+      expect((await read(ids.orgA, ids.a1)).events).toEqual(
+        [ev.a, ev.b, ev.draft, ev.test, ev.inv].sort(),
+      );
       expect((await read(ids.orgA, ids.a1)).booths).toBe(1);
       expect(await read(ids.orgB, ids.b1)).toEqual({ events: [ev.b], booths: 0 });
       await withEmployerTx(world.db, { employerUserId: ids.b1, orgId: ids.orgB }, async (tx) => {
@@ -153,11 +189,10 @@ describe.skipIf(DATABASE_URL === undefined)(
           await c.query('BEGIN');
           await c.query('SET LOCAL ROLE autopilot_worker');
           await c.query("SELECT set_config('app.system_scope', 'event_sweep', true)");
-          const r = await c.query<{ s: string }>('SELECT event_transition($1::uuid, $2, $3) AS s', [
-            ev.a,
-            to,
-            reason,
-          ]);
+          const r = await c.query<{ s: string }>(
+            'SELECT event_transition($1::uuid, $2, $3, $4) AS s',
+            [ev.a, to, reason, TRACE],
+          );
           return r.rows[0]?.s;
         } finally {
           await c.query('ROLLBACK');
@@ -183,7 +218,7 @@ describe.skipIf(DATABASE_URL === undefined)(
         await expect(asHost(ids.orgB, ids.b1, 'checking', null)).rejects.toBeTruthy();
         await expect(
           asRole(admin, 'autopilot_worker', null, (c) =>
-            c.query("SELECT event_transition($1::uuid, 'checking', null)", [ev.a]),
+            c.query("SELECT event_transition($1::uuid, 'checking', null, 't')", [ev.a]),
           ),
         ).rejects.toMatchObject({ code: DENIED });
         await expect(
@@ -209,6 +244,74 @@ describe.skipIf(DATABASE_URL === undefined)(
         await expect(asHost(ids.orgA, ids.a1, 'cancelled', 'Not a code!')).rejects.toBeTruthy();
         await expect(asHost(ids.orgA, ids.a1, 'cancelled', null)).rejects.toBeTruthy();
       });
+
+      it('a member whose membership is gone moves nothing', async () => {
+        await admin.query(`UPDATE events SET status = 'draft' WHERE id = $1`, [ev.a]);
+        await admin.query('DELETE FROM employer_memberships WHERE employer_user_id = $1', [ids.a2]);
+        await expect(asHost(ids.orgA, ids.a2, 'checking', null)).rejects.toBeTruthy();
+        const r = await admin.query<{ status: string }>('SELECT status FROM events WHERE id = $1', [
+          ev.a,
+        ]);
+        expect(r.rows[0]?.status).toBe('draft');
+      });
+
+      it('a sweep move is audited with its trace and the reason, and has no employer user', async () => {
+        await admin.query(`UPDATE events SET status = 'checking' WHERE id = $1`, [ev.a]);
+        const c = await admin.connect();
+        try {
+          await c.query('BEGIN');
+          await c.query('SET LOCAL ROLE autopilot_worker');
+          await c.query("SELECT set_config('app.system_scope', 'event_sweep', true)");
+          await c.query(
+            "SELECT event_transition($1::uuid, 'held', 'needs_look', 'trace-sweep-1')",
+            [ev.a],
+          );
+          await c.query('RESET ROLE');
+          const a = await c.query(
+            `SELECT org_id, employer_user_id, subject_id FROM employer_audit_events
+             WHERE action = 'system.event.held' AND trace_id = 'trace-sweep-1'`,
+          );
+          expect(a.rows).toEqual([
+            { org_id: ids.orgA, employer_user_id: null, subject_id: `${ev.a}:needs_look` },
+          ]);
+        } finally {
+          await c.query('ROLLBACK');
+          c.release();
+        }
+      });
+    });
+
+    it('the retention purge reads and deletes the old candidate rows, and only those', async () => {
+      const old = randomUUID();
+      const recent = randomUUID();
+      for (const [id, days] of [
+        [old, 91],
+        [recent, 89],
+      ] as const) {
+        await insertEvent(id, ids.orgA, 'ended');
+        await admin.query(
+          `UPDATE events SET starts_at = now() - interval '${days + 1} days', ends_at = now() - interval '${days} days' WHERE id = $1`,
+          [id],
+        );
+        await admin.query(
+          `INSERT INTO event_slots (event_id, mentor_id, starts_at) VALUES ($1, $2, now())`,
+          [id, randomUUID()],
+        );
+      }
+      const c = await admin.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query('SET LOCAL ROLE autopilot_worker');
+        await c.query("SELECT set_config('app.system_scope', 'retention_purge', true)");
+        const del = await c.query(
+          `DELETE FROM event_slots s WHERE EXISTS (SELECT 1 FROM events p WHERE p.id = s.event_id AND p.ends_at < now() - interval '90 days')`,
+        );
+        expect(del.rowCount).toBe(1);
+        expect(await sqlState(c, 'SELECT title FROM events')).toBe(DENIED);
+      } finally {
+        await c.query('ROLLBACK');
+        c.release();
+      }
     });
   },
 );

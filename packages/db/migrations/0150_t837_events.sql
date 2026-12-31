@@ -214,10 +214,14 @@ GRANT SELECT ON "event_sessions" TO autopilot_employer;--> statement-breakpoint
 CREATE POLICY "event_sessions_employer" ON "event_sessions" AS PERMISSIVE FOR SELECT TO autopilot_employer
   USING (event_id IN (SELECT e.id FROM events e));--> statement-breakpoint
 -- The candidate side: published events are public, so the app role reads them. Candidates read no
--- `is_test` event, no draft, held or cancelled one, and no `created_by`.
+-- `is_test` event, no draft, held or cancelled one, and no `created_by`. An invitation or school-email
+-- event (address included) is read only by a person who registered for it; the registering and
+-- invitation definers (parts 2 and 3) widen that.
 GRANT SELECT ("id", "host_org_id", "kind", "place", "access", "status", "title", "text", "address", "time_zone", "starts_at", "ends_at", "capacity", "slot_minutes", "buffer_minutes", "booking_opens_at", "round2_opens_at", "open_to_all_at", "listed") ON "events" TO autopilot_app;--> statement-breakpoint
-CREATE POLICY "events_candidate" ON "events" AS PERMISSIVE FOR SELECT TO autopilot_app
-  USING (status IN ('published', 'live', 'ended', 'reported') AND NOT is_test);--> statement-breakpoint
+CREATE POLICY "events_candidate" ON "events" AS PERMISSIVE FOR SELECT TO autopilot_app, autopilot_worker
+  USING (status IN ('published', 'live', 'ended', 'reported') AND NOT is_test
+    AND ((access = 'open' AND listed)
+      OR id IN (SELECT r.event_id FROM event_registrations r WHERE r.user_id = app_current_user_id())));--> statement-breakpoint
 GRANT SELECT ("event_id", "org_id", "role", "state") ON "event_orgs" TO autopilot_app;--> statement-breakpoint
 CREATE POLICY "event_orgs_candidate" ON "event_orgs" AS PERMISSIVE FOR SELECT TO autopilot_app
   USING (state = 'accepted' AND event_id IN (SELECT e.id FROM events e));--> statement-breakpoint
@@ -234,10 +238,10 @@ CREATE POLICY "event_sessions_candidate" ON "event_sessions" AS PERMISSIVE FOR S
 -- every command, but only SELECT is granted: writes come with
 -- the registering and booking definers (T-837 parts 2 and 3).
 GRANT SELECT ON "event_registrations" TO autopilot_app;--> statement-breakpoint
-CREATE POLICY "event_registrations_own" ON "event_registrations" AS PERMISSIVE FOR ALL TO autopilot_app
+CREATE POLICY "event_registrations_own" ON "event_registrations" AS PERMISSIVE FOR ALL TO autopilot_app, autopilot_worker
   USING (user_id = app_current_user_id()) WITH CHECK (user_id = app_current_user_id());--> statement-breakpoint
 GRANT SELECT ON "event_bookings" TO autopilot_app;--> statement-breakpoint
-CREATE POLICY "event_bookings_own" ON "event_bookings" AS PERMISSIVE FOR ALL TO autopilot_app
+CREATE POLICY "event_bookings_own" ON "event_bookings" AS PERMISSIVE FOR ALL TO autopilot_app, autopilot_worker
   USING (user_id = app_current_user_id()) WITH CHECK (user_id = app_current_user_id());--> statement-breakpoint
 -- event_slots: no role holds a grant. Policies come with the booking definer (part 3).
 -- The one writer of events.status (T-835 section 2.1): the migrator holds the only UPDATE grant on
@@ -251,6 +255,12 @@ CREATE POLICY "events_definer_host" ON "events" AS PERMISSIVE FOR ALL TO autopil
   USING (host_org_id = app_current_employer_org()) WITH CHECK (host_org_id = app_current_employer_org());--> statement-breakpoint
 CREATE POLICY "events_definer_sweep" ON "events" AS PERMISSIVE FOR ALL TO autopilot_migrator
   USING (app_current_system_scope() = 'event_sweep') WITH CHECK (app_current_system_scope() = 'event_sweep');--> statement-breakpoint
+-- Audit rows of the sweep have no employer user: the actor check lets `system.%` actions through, and
+-- the migrator may insert only those, only under scope event_sweep (the host's own insert policy stays).
+ALTER TABLE "employer_audit_events" DROP CONSTRAINT IF EXISTS "employer_audit_events_actor_ck";--> statement-breakpoint
+ALTER TABLE "employer_audit_events" ADD CONSTRAINT "employer_audit_events_actor_ck" CHECK ("employer_user_id" IS NOT NULL OR "action" LIKE 'verification.%' OR "action" LIKE 'system.%');--> statement-breakpoint
+CREATE POLICY "employer_audit_events_event_sweep" ON "employer_audit_events" AS PERMISSIVE FOR INSERT TO autopilot_migrator
+  WITH CHECK (employer_user_id IS NULL AND action LIKE 'system.event.%' AND app_current_system_scope() = 'event_sweep');--> statement-breakpoint
 -- The table of allowed moves. packages/core/src/events/lifecycle.ts holds the same table;
 -- events-lifecycle.int.test.ts runs both over every pair of states and actors.
 CREATE FUNCTION event_move_allowed(p_from text, p_to text, p_actor text) RETURNS boolean
@@ -294,7 +304,7 @@ DECLARE
   v_role text := app_current_employer_role();
   v_ev events%ROWTYPE;
 BEGIN
-  IF v_org IS NULL OR v_user IS NULL OR v_role NOT IN ('owner', 'recruiter') THEN
+  IF v_org IS NULL OR v_user IS NULL OR v_role IS NULL OR v_role NOT IN ('owner', 'recruiter') THEN
     RAISE EXCEPTION 'not allowed to change this event' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_reason IS NOT NULL AND p_reason !~ '^[a-z][a-z0-9_]{0,40}$' THEN
@@ -312,10 +322,10 @@ BEGIN
   END IF;
   UPDATE events SET status = p_to WHERE id = p_event;
   INSERT INTO employer_audit_events (org_id, employer_user_id, action, subject_kind, subject_id, trace_id)
-    VALUES (v_org, v_user, 'event.' || p_to, 'event', p_event::text, p_trace);
+    VALUES (v_org, v_user, 'event.' || p_to, 'event', p_event::text || COALESCE(':' || p_reason, ''), p_trace);
   RETURN p_to;
 END $$;--> statement-breakpoint
-CREATE FUNCTION event_transition(p_event uuid, p_to text, p_reason text)
+CREATE FUNCTION event_transition(p_event uuid, p_to text, p_reason text, p_trace text)
   RETURNS text
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
@@ -350,14 +360,16 @@ BEGIN
     RAISE EXCEPTION 'a hold needs a reason' USING ERRCODE = 'check_violation';
   END IF;
   UPDATE events SET status = p_to WHERE id = p_event;
+  INSERT INTO employer_audit_events (org_id, employer_user_id, action, subject_kind, subject_id, trace_id)
+    VALUES (v_ev.host_org_id, NULL, 'system.event.' || p_to, 'event', p_event::text || COALESCE(':' || p_reason, ''), p_trace);
   RETURN p_to;
 END $$;--> statement-breakpoint
 ALTER FUNCTION employer_event_transition(uuid, text, text, text) OWNER TO autopilot_migrator;--> statement-breakpoint
-ALTER FUNCTION event_transition(uuid, text, text) OWNER TO autopilot_migrator;--> statement-breakpoint
+ALTER FUNCTION event_transition(uuid, text, text, text) OWNER TO autopilot_migrator;--> statement-breakpoint
 REVOKE ALL ON FUNCTION employer_event_transition(uuid, text, text, text) FROM PUBLIC;--> statement-breakpoint
-REVOKE ALL ON FUNCTION event_transition(uuid, text, text) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION event_transition(uuid, text, text, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION employer_event_transition(uuid, text, text, text) TO autopilot_employer;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION event_transition(uuid, text, text) TO autopilot_worker;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION event_transition(uuid, text, text, text) TO autopilot_worker;--> statement-breakpoint
 CREATE POLICY "event_registrations_retention_select" ON "event_registrations" FOR SELECT TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND ("event_registrations"."created_at" < now() - interval '12 months'));--> statement-breakpoint
 CREATE POLICY "event_registrations_retention_delete" ON "event_registrations" FOR DELETE TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND ("event_registrations"."created_at" < now() - interval '12 months'));--> statement-breakpoint
 CREATE POLICY "event_slots_retention_select" ON "event_slots" FOR SELECT TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND (EXISTS (SELECT 1 FROM "events" p WHERE p."id" = "event_slots"."event_id" AND p."ends_at" < now() - interval '90 days')));--> statement-breakpoint
@@ -446,3 +458,11 @@ COMMENT ON COLUMN "event_bookings"."intro" IS 'class=S2 flags=U';--> statement-b
 COMMENT ON COLUMN "event_bookings"."created_at" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "event_bookings"."updated_at" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "employer_orgs"."kind" IS 'class=S1 flags=';
+--> statement-breakpoint
+-- Retention purge (worker, scope retention_purge): delete grants on the three candidate tables, and a
+-- read of events (id, ends_at) limited to events that ended over 90 days ago, which is all the slot and
+-- booking policies need. Nothing deletes an event row in part 1; a later purge of events must delete
+-- their slots and bookings first (no foreign key reaches them, so they would stay behind).
+GRANT SELECT, DELETE ON "event_registrations", "event_slots", "event_bookings" TO autopilot_worker;--> statement-breakpoint
+GRANT SELECT ("id", "ends_at") ON "events" TO autopilot_worker;--> statement-breakpoint
+CREATE POLICY "events_retention_select" ON "events" FOR SELECT TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND "events"."ends_at" < now() - interval '90 days');
