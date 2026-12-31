@@ -41,22 +41,31 @@ export function tokenize(text: string): Token[] {
   return out;
 }
 
+/** Does the word at `i` open a "not" scope? */
+function opensScope(tokens: readonly Token[], i: number): boolean {
+  const t = tokens[i];
+  if (t === undefined || t.sep) return false;
+  const prev = tokens[i - 1]?.w;
+  const instead = (t.w === 'of' && prev === 'instead') || (t.w === 'than' && prev === 'rather');
+  return NEGATORS.has(t.w) || instead;
+}
+
+/** Marks the words after a negator, up to a mark, "but" or 5 words. */
+function markScope(tokens: Token[], from: number): void {
+  let counted = 0;
+  for (let j = from + 1; j < tokens.length && counted < NEG_SCOPE_WORDS; j++) {
+    const n = tokens[j];
+    if (n === undefined || n.sep || n.w === 'but') return;
+    n.neg = true;
+    counted++;
+  }
+}
+
 /** A "not" reaches to the next mark, to "but", or 5 words. `instead of` and `rather than` too. */
 export function markNegation(tokens: Token[]): void {
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (t === undefined || t.sep) continue;
-    const prev = tokens[i - 1]?.w;
-    const instead = (t.w === 'of' && prev === 'instead') || (t.w === 'than' && prev === 'rather');
-    if (!NEGATORS.has(t.w) && !instead) continue;
-    let words = 0;
-    for (let j = i + 1; j < tokens.length && words < NEG_SCOPE_WORDS; j++) {
-      const n = tokens[j];
-      if (n === undefined || n.sep || n.w === 'but') break;
-      n.neg = true;
-      words++;
-    }
-  }
+  tokens.forEach((_, i) => {
+    if (opensScope(tokens, i)) markScope(tokens, i);
+  });
 }
 
 /** Marks the tokens that overlap a character range and returns their positions. */

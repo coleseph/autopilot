@@ -39,25 +39,35 @@ export interface TitleHit {
   readonly negated: boolean;
 }
 
+/** The title that the unused words from `i` spell, longest first. */
+function titleAt(
+  tokens: readonly Token[],
+  i: number,
+  lex: StartLexicon,
+): { entry: TitleEntry; win: readonly Token[] } | null {
+  for (let n = lex.titleMaxWords; n >= 1; n--) {
+    const win = windowAt(tokens, i, n);
+    const first = win?.[0];
+    const last = win?.[n - 1];
+    // A window that starts or ends on a word the fold drops ("in", "of") is a shorter window.
+    if (win === null || first === undefined || last === undefined) continue;
+    if (lex.normalize(first.w) === '' || lex.normalize(last.w) === '') continue;
+    const entry = lex.titles.get(stemKey(lex.normalize(words(win)).split(' ')));
+    if (entry !== undefined) return { entry, win };
+  }
+  return null;
+}
+
 /** Up to 6 words in a row that equal a title, singular or plural. The longest, leftmost wins. */
 export function readTitles(tokens: Token[], lex: StartLexicon): TitleHit[] {
   const hits: TitleHit[] = [];
   for (let i = 0; i < tokens.length; i++) {
-    for (let n = lex.titleMaxWords; n >= 1; n--) {
-      const win = windowAt(tokens, i, n);
-      const first = win?.[0];
-      const last = win?.[n - 1];
-      if (win === null || first === undefined || last === undefined) continue;
-      // A window that starts or ends on a word the fold drops ("in", "of") is a shorter window.
-      if (lex.normalize(first.w) === '' || lex.normalize(last.w) === '') continue;
-      const folded = lex.normalize(words(win));
-      if (folded === '') continue;
-      const entry = lex.titles.get(stemKey(folded.split(' ')));
-      if (entry === undefined) continue;
-      for (const t of win) t.used = true;
-      hits.push({ entry, first: first.index, last: last.index, negated: first.neg });
-      break;
-    }
+    const found = titleAt(tokens, i, lex);
+    const first = found?.win[0];
+    const last = found?.win.at(-1);
+    if (found === null || first === undefined || last === undefined) continue;
+    for (const t of found.win) t.used = true;
+    hits.push({ entry: found.entry, first: first.index, last: last.index, negated: first.neg });
   }
   return hits;
 }

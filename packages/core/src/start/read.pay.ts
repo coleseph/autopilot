@@ -50,38 +50,49 @@ function toPay(amount: number, unit: string | undefined): StartPay | null {
 
 const num = (s: string): number => Number(s.replaceAll(',', ''));
 
+function yearsOfExperience(text: string): [number, number][] {
+  return [...text.matchAll(YEARS)].map((m) => [m.index, m.index + m[0].length]);
+}
+
+/** A figure with a dollar sign, a "k" or a unit; a bare number is not pay. */
+function looksLikePay(m: RegExpMatchArray): boolean {
+  const [, dollar, first, k1, , k2, unit1, unit2] = m;
+  const marked = dollar !== undefined || k1 !== undefined || k2 !== undefined;
+  return first !== undefined && (marked || (unit1 ?? unit2) !== undefined);
+}
+
+/** What they have now, or money in another currency: not a lowest pay. */
+function notAWish(lower: string, start: number, end: number): boolean {
+  const before = lower.slice(Math.max(0, start - 14), start);
+  const after = lower.slice(end, end + 24);
+  return CURRENT.test(before) || /[£€]\s?$/u.test(before) || NOW.test(after) || FOREIGN.test(after);
+}
+
+function payOf(m: RegExpMatchArray): StartPay | null {
+  const [, , first, k1, second, k2, unit1, unit2] = m;
+  if (first === undefined) return null;
+  const low = num(first);
+  const thousand = k1 !== undefined || (second !== undefined && k2 !== undefined && low < 1_000);
+  return toPay(thousand ? low * 1_000 : low, unit1 ?? unit2);
+}
+
 export function readPay(text: string): PayRead {
-  const ranges: [number, number][] = [];
-  for (const m of text.matchAll(YEARS)) ranges.push([m.index, m.index + m[0].length]);
-  const hide = (s: string): string =>
-    ranges.reduce((acc, [a, b]) => acc.slice(0, a) + ' '.repeat(b - a) + acc.slice(b), s);
-  const lower = hide(text.toLowerCase());
+  const ranges = yearsOfExperience(text);
+  const hidden = ranges.reduce(
+    (acc, [a, b]) => acc.slice(0, a) + ' '.repeat(b - a) + acc.slice(b),
+    text.toLowerCase(),
+  );
   let pay: StartPay | null = null;
-  const six = SIX_FIGURES.exec(lower);
+  const six = SIX_FIGURES.exec(hidden);
   if (six !== null) {
     pay = { amount: 100_000, period: 'year', currency: 'USD' };
     ranges.push([six.index, six.index + six[0].length]);
   }
-  for (const m of lower.matchAll(PAY)) {
-    const [whole, dollar, first, k1, second, k2, unit1, unit2] = m;
-    if (first === undefined) continue;
-    const unit = unit1 ?? unit2;
-    const hasK = k1 !== undefined || k2 !== undefined;
-    if (dollar === undefined && !hasK && unit === undefined) continue;
-    const end = m.index + whole.length;
-    const before = lower.slice(Math.max(0, m.index - 14), m.index);
+  for (const m of hidden.matchAll(PAY)) {
+    if (!looksLikePay(m)) continue;
+    const end = m.index + m[0].length;
     ranges.push([m.index, end]);
-    if (
-      pay !== null ||
-      CURRENT.test(before) ||
-      NOW.test(lower.slice(end, end + 24)) ||
-      /[£€]\s?$/u.test(before)
-    )
-      continue;
-    if (FOREIGN.test(lower.slice(end, end + 10))) continue;
-    const low = num(first);
-    const thousand = k1 !== undefined || (second !== undefined && k2 !== undefined && low < 1_000);
-    pay = toPay(thousand ? low * 1_000 : low, unit);
+    if (pay === null && !notAWish(hidden, m.index, end)) pay = payOf(m);
   }
   return { pay, ranges };
 }

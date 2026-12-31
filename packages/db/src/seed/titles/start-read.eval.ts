@@ -14,6 +14,7 @@ import {
   screenStartText,
   setFact,
   type PlaceRow,
+  type ReadResult,
   type StartLexicon,
   type TitleRow,
 } from '@autopilot/core';
@@ -222,11 +223,22 @@ const emptyTally = (): Tally => ({
 const ELIG = ['sponsor', 'usperson', 'clearance'];
 const WORKISH = /^[a-z]{4,}$/u;
 
-function scoreEntry(e: Entry, setup: EvalSetup, t: Tally, keepMisses: boolean): void {
-  const before = stateFor(e.before, e.open, setup);
-  const screened = screenStartText(e.text);
-  const result = readByRules(screened.text, setup.lex, before);
-  const after = applyReadChanges(before, result.changes);
+interface Compared {
+  readonly returned: string[];
+  readonly rightOnes: string[];
+  readonly labels: Atom[];
+  readonly found: number;
+  readonly foundChoice: number;
+  readonly reversed: number;
+}
+
+function compare(
+  e: Entry,
+  setup: EvalSetup,
+  before: StartState,
+  result: ReadResult,
+  after: StartState,
+): Compared {
   const was = new Set(factAtoms(before.facts, setup));
   const labelsAfter = labelAtoms(e.after);
   const labelsBefore = new Set(labelAtoms(e.before ?? {}).map((a) => a.reads));
@@ -241,13 +253,9 @@ function scoreEntry(e: Entry, setup: EvalSetup, t: Tally, keepMisses: boolean): 
   const choicePlaces = new Set(
     result.choices.flatMap((c) => c.options.map((o) => setup.placeKey.get(o.id) ?? '')),
   );
-  let found = 0;
-  let foundChoice = 0;
-  for (const l of labels) {
-    if (returned.some((r) => l.any.includes(r))) found++;
-    else if (l.any.some((x) => x.startsWith('place:') && choicePlaces.has(x.slice(6))))
-      foundChoice++;
-  }
+  const isFound = (l: Atom): boolean => returned.some((r) => l.any.includes(r));
+  const inChoice = (l: Atom): boolean =>
+    l.any.some((x) => x.startsWith('place:') && choicePlaces.has(x.slice(6)));
   const reversed = returned.filter((r) => {
     const [kind] = r.split(':');
     return (
@@ -255,38 +263,58 @@ function scoreEntry(e: Entry, setup: EvalSetup, t: Tally, keepMisses: boolean): 
       labelsAfter.some((l) => l.reads.startsWith(`${kind}:`) && !l.any.includes(r))
     );
   }).length;
+  return {
+    returned,
+    rightOnes,
+    labels,
+    found: labels.filter(isFound).length,
+    foundChoice: labels.filter((l) => !isFound(l) && inChoice(l)).length,
+    reversed,
+  };
+}
+
+function bumpFacts(t: Tally, c: Compared): void {
   const bump = (atom: string, i: number): void => {
     const row = (t.byFact[atom.split(':')[0] ?? ''] ??= [0, 0, 0, 0]);
     row[i] = (row[i] ?? 0) + 1;
   };
-  for (const r of returned) {
+  for (const r of c.returned) {
     bump(r, 0);
-    if (rightOnes.includes(r)) bump(r, 1);
+    if (c.rightOnes.includes(r)) bump(r, 1);
   }
-  for (const l of labels) {
+  for (const l of c.labels) {
     bump(l.reads, 2);
-    if (returned.some((r) => l.any.includes(r))) bump(l.reads, 3);
+    if (c.returned.some((r) => l.any.includes(r))) bump(l.reads, 3);
   }
+}
+
+function scoreEntry(e: Entry, setup: EvalSetup, t: Tally, keepMisses: boolean): void {
+  const before = stateFor(e.before, e.open, setup);
+  const result = readByRules(screenStartText(e.text).text, setup.lex, before);
+  const after = applyReadChanges(before, result.changes);
+  const c = compare(e, setup, before, result, after);
+  bumpFacts(t, c);
   t.messages++;
-  t.returned += returned.length;
-  t.right += rightOnes.length;
-  t.labels += labels.length;
-  t.found += found;
-  t.foundAsChoice += foundChoice;
-  t.reversed += reversed;
+  t.returned += c.returned.length;
+  t.right += c.rightOnes.length;
+  t.labels += c.labels.length;
+  t.found += c.found;
+  t.foundAsChoice += c.foundChoice;
+  t.reversed += c.reversed;
   if (e.after.titles?.length) {
     t.withTitle++;
     if (result.choices.length > 0) t.askedInstead++;
   }
   if (e.ask === 'where') {
     t.askLabels++;
-    if (result.choices.some((c) => c.fact === 'where')) t.askFound++;
+    if (result.choices.some((x) => x.fact === 'where')) t.askFound++;
   }
   const titleFound = factAtoms(after.facts, setup).some((a) => a.startsWith('title:'));
   const leftover = result.unread.some((u) => WORKISH.test(u.word.toLowerCase()));
   if (!titleFound && result.choices.length === 0 && leftover) t.mayNeedModel++;
-  if (keepMisses && (rightOnes.length < returned.length || found + foundChoice < labels.length))
-    t.misses.push(e.text);
+  const perfect =
+    c.rightOnes.length === c.returned.length && c.found + c.foundChoice >= c.labels.length;
+  if (keepMisses && !perfect) t.misses.push(e.text);
 }
 
 export interface Report {

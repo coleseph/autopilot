@@ -80,41 +80,55 @@ function pickEntry(
   if (have === undefined || (exact && !have.exact)) map.set(key, { entry, exact });
 }
 
+/** How many ladder words stand at the front; the last word is never one. */
+function ladderLength(words: readonly string[]): number {
+  let n = 0;
+  while (n < words.length - 1 && LADDER_WORDS.has(words[n] ?? '')) n++;
+  return n;
+}
+
+function levelFreeIndex(
+  rows: readonly TitleRow[],
+  normalize: (s: string) => string,
+): Map<string, TitleEntry> {
+  const index = new Map<string, TitleEntry>();
+  for (const r of rows) {
+    const words = normalize(r.title).split(' ');
+    if (r.canonicalTitle == null && !LADDER_WORDS.has(words[0] ?? '')) {
+      index.set(stemKey(words), { id: r.id, name: r.title });
+    }
+  }
+  return index;
+}
+
+/** "datascientist" and "dataengineer": people type two words as one. */
+function addJoinedKeys(titles: Map<string, TitleEntry>): void {
+  for (const [key, entry] of [...titles]) {
+    const parts = key.split(' ');
+    const joined = parts.join('');
+    if (parts.length >= 2 && parts.length <= 3 && !titles.has(joined)) titles.set(joined, entry);
+  }
+}
+
 function buildTitles(
   rows: readonly TitleRow[],
   normalize: (s: string) => string,
 ): { titles: Map<string, TitleEntry>; maxWords: number } {
-  const levelFree = new Map<string, TitleEntry>();
-  for (const r of rows) {
-    const words = normalize(r.title).split(' ');
-    if (r.canonicalTitle != null || LADDER_WORDS.has(words[0] ?? '')) continue;
-    levelFree.set(stemKey(words), { id: r.id, name: r.title });
-  }
+  const levelFree = levelFreeIndex(rows, normalize);
   const picked = new Map<string, { entry: TitleEntry; exact: boolean }>();
   for (const r of rows) {
     const words = normalize(r.title).split(' ').filter(Boolean);
     // Only a rung at the front is a ladder word: "Warehouse Associate" keeps its noun.
-    let skip = 0;
-    while (skip < words.length - 1 && LADDER_WORDS.has(words[skip] ?? '')) skip++;
-    const kept = words.slice(skip);
-    if (kept.length === 0) continue;
-    const key = stemKey(kept);
-    const canon =
-      r.canonicalTitle == null
-        ? levelFree.get(key)
-        : levelFree.get(stemKey(normalize(r.canonicalTitle).split(' ')));
-    if (canon === undefined) continue;
-    pickEntry(picked, key, canon, kept.length === words.length && r.canonicalTitle == null);
-  }
-  const titles = new Map([...picked].map(([k, v]) => [k, v.entry]));
-  // "datascientist" and "dataengineer": people type two words as one.
-  for (const [key, entry] of [...titles]) {
-    const parts = key.split(' ');
-    if (parts.length >= 2 && parts.length <= 3) {
-      const joined = parts.join('');
-      if (!titles.has(joined)) titles.set(joined, entry);
+    const kept = words.slice(ladderLength(words));
+    const alias = r.canonicalTitle != null;
+    const canonKey = alias ? stemKey(normalize(r.canonicalTitle ?? '').split(' ')) : stemKey(kept);
+    const canon = levelFree.get(canonKey);
+    if (kept.length > 0 && canon !== undefined) {
+      pickEntry(picked, stemKey(kept), canon, kept.length === words.length && !alias);
     }
   }
+  const titles = new Map([...picked].map(([k, v]) => [k, v.entry]));
+  addJoinedKeys(titles);
   const maxWords = Math.max(1, ...[...titles.keys()].map((k) => k.split(' ').length));
   return { titles, maxWords: Math.min(6, maxWords) };
 }
@@ -147,26 +161,31 @@ function buildPlaces(rows: readonly PlaceRow[]): {
   return { places, maxWords: Math.min(4, maxWords) };
 }
 
-/** Optimal string alignment distance, cut off above `max`. */
+const at = (xs: readonly number[], i: number): number => xs[i] ?? 0;
+
+function cell(
+  [a, b]: readonly [string, string],
+  [i, j]: readonly [number, number],
+  [prev2, prev, row]: readonly [number[], number[], number[]],
+): number {
+  const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+  const v = Math.min(at(prev, j) + 1, at(row, j - 1) + 1, at(prev, j - 1) + cost);
+  const swapped = i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
+  return swapped ? Math.min(v, at(prev2, j - 2) + 1) : v;
+}
+
+/** Optimal string alignment distance (a swap of neighbours is one edit), cut off above `max`. */
 function editDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
-  const prev2: number[] = [];
+  let prev2: number[] = [];
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const row = [i];
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let v = Math.min((prev[j] ?? 0) + 1, (row[j - 1] ?? 0) + 1, (prev[j - 1] ?? 0) + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        v = Math.min(v, (prev2[j - 2] ?? 0) + 1);
-      }
-      row.push(v);
-    }
-    prev2.length = 0;
-    prev2.push(...prev);
+    for (let j = 1; j <= b.length; j++) row.push(cell([a, b], [i, j], [prev2, prev, row]));
+    prev2 = prev;
     prev = row;
   }
-  return prev[b.length] ?? max + 1;
+  return at(prev, b.length);
 }
 
 function deletes(word: string, depth: number): string[] {
@@ -184,10 +203,10 @@ function deletes(word: string, depth: number): string[] {
 }
 
 const maxEdits = (word: string): number => (word.length >= 9 ? 2 : 1);
+const isWord = (w: string): boolean => w.length >= 5 && /^\p{L}+$/u.test(w);
 
-function buildSpell(words: ReadonlySet<string>, known: ReadonlySet<string>): SpellIndex {
+function deleteIndex(vocab: readonly string[]): Map<string, string[]> {
   const index = new Map<string, string[]>();
-  const vocab = [...words].filter((w) => w.length >= 5 && /^\p{L}+$/u.test(w));
   for (const w of vocab) {
     for (const d of [w, ...deletes(w, maxEdits(w))]) {
       const list = index.get(d) ?? [];
@@ -195,18 +214,26 @@ function buildSpell(words: ReadonlySet<string>, known: ReadonlySet<string>): Spe
       index.set(d, list);
     }
   }
+  return index;
+}
+
+/** The words of the vocabulary within the allowed edits of `word`, with its first letter. */
+function near(index: ReadonlyMap<string, readonly string[]>, word: string): Set<string> {
+  const found = new Set<string>();
+  const limit = maxEdits(word);
+  for (const d of [word, ...deletes(word, limit)]) {
+    for (const w of index.get(d) ?? []) {
+      if (w[0] === word[0] && editDistance(word, w, limit) <= limit) found.add(w);
+    }
+  }
+  return found;
+}
+
+function buildSpell(words: ReadonlySet<string>, known: ReadonlySet<string>): SpellIndex {
+  const index = deleteIndex([...words].filter(isWord));
   const fix = (word: string): string | null => {
-    if (word.length < 5 || words.has(word) || known.has(word) || !/^\p{L}+$/u.test(word)) {
-      return null;
-    }
-    const found = new Set<string>();
-    for (const d of [word, ...deletes(word, maxEdits(word))]) {
-      for (const w of index.get(d) ?? []) {
-        if (w[0] === word[0] && editDistance(word, w, maxEdits(word)) <= maxEdits(word)) {
-          found.add(w);
-        }
-      }
-    }
+    if (!isWord(word) || words.has(word) || known.has(word)) return null;
+    const found = near(index, word);
     const [only] = found;
     return found.size === 1 && only !== undefined ? only : null;
   };

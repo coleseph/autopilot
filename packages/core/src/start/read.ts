@@ -70,7 +70,7 @@ export function readByRules(text: string, lex: StartLexicon, state: StartState):
   const answer = answerOpenQuestion(text, state);
   if (answer !== null) return { ...NOTHING, changes: [answer] };
   const r = readAll(text, lex);
-  const changes = assemble(r, state, text);
+  const changes = assemble(r, state);
   return { changes, unread: unreadOf(r.tokens), choices: r.where.choices };
 }
 

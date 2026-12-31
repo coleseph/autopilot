@@ -75,26 +75,35 @@ function firstMatch(res: readonly RegExp[], text: string): RegExpExecArray | nul
   return null;
 }
 
+type Facts = Record<string, boolean | 'none' | 'held'>;
+
+function applyRow(
+  row: (typeof TABLE)[number],
+  clause: string,
+  facts: Facts,
+  ranges: [number, number][],
+  offset: number,
+): void {
+  const no = firstMatch(row.no, clause);
+  const yes = no === null && !NEGATING.test(clause) ? firstMatch(row.yes, clause) : null;
+  const hit = no ?? yes;
+  if (hit === null) return;
+  ranges.push([offset + hit.index, offset + hit.index + hit[0].length]);
+  const said = no === null;
+  facts[row.key] = row.key === 'clearance' ? (said ? 'held' : 'none') : said;
+}
+
 function readClause(
   clause: string,
-  facts: Record<string, boolean | 'none' | 'held'>,
+  facts: Facts,
   ranges: [number, number][],
   offset: number,
 ): void {
   const topics = [...clause.matchAll(TOPIC_ALL)];
-  if (topics.length === 0) return;
   // Only the words of the topic are used up, so that a title in the same clause is still read.
   for (const t of topics) ranges.push([offset + t.index, offset + t.index + t[0].length]);
-  if (HEDGE.test(clause)) return;
-  for (const { key, yes, no } of TABLE) {
-    const no1 = firstMatch(no, clause);
-    const yes1 = no1 === null && !NEGATING.test(clause) ? firstMatch(yes, clause) : null;
-    const hit = no1 ?? yes1;
-    if (hit === null) continue;
-    ranges.push([offset + hit.index, offset + hit.index + hit[0].length]);
-    const said = no1 === null;
-    facts[key] = key === 'clearance' ? (said ? 'held' : 'none') : said;
-  }
+  if (topics.length === 0 || HEDGE.test(clause)) return;
+  for (const row of TABLE) applyRow(row, clause, facts, ranges, offset);
 }
 
 export function readEligibility(text: string): EligibilityRead {
@@ -103,7 +112,7 @@ export function readEligibility(text: string): EligibilityRead {
     .toLowerCase()
     .replace(/[’]/gu, "'")
     .replace(/\bbut\b/gu, ',  ');
-  const facts: Record<string, boolean | 'none' | 'held'> = {};
+  const facts: Facts = {};
   const ranges: [number, number][] = [];
   for (const sentence of lower.matchAll(/[^.!?;]+/gu)) {
     const kept = facts.clearance;
@@ -116,5 +125,5 @@ export function readEligibility(text: string): EligibilityRead {
       else facts.clearance = kept;
     }
   }
-  return { facts: facts as EligibilityRead['facts'], ranges };
+  return { facts, ranges };
 }
