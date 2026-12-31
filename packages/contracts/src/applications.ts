@@ -336,6 +336,24 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /** T-741: read one experience note (round 1 or 2); the workflow loads the words under the owner's RLS scope. */
+  'workflow.experience_note_read': z
+    .object({
+      noteId: UUID,
+      userId: UUID,
+      round: z.union([z.literal(1), z.literal(2)]),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  /** T-741 D10: delete an unconfirmed note once `purgeAfterMs` (epoch ms) has passed. Written in the transaction that inserts it. */
+  'workflow.experience_note_purge': z
+    .object({
+      noteId: UUID,
+      userId: UUID,
+      purgeAfterMs: z.int().positive(),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
   /**
    * T-410: the user cleared the last needs-you item of an application whose durable workflow is
    * waiting (`waitForUser`). `itemId` is the application item that names the waiting workflow;
