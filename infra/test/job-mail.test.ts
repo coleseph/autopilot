@@ -168,7 +168,7 @@ describe('T-1014 AC 5: the gate runs before a message is stored', () => {
       ...statementsOf('AWS::S3::BucketPolicy', 'PolicyDocument'),
       ...statementsOf('AWS::SNS::TopicPolicy', 'PolicyDocument'),
       ...statementsOf('AWS::KMS::Key', 'KeyPolicy'),
-    ].filter((s) => JSON.stringify(s.Principal ?? '').includes('ses.amazonaws.com'));
+    ].filter((s) => JSON.stringify(s.Principal) === '{"Service":"ses.amazonaws.com"}');
     expect(ses).toHaveLength(3);
     for (const s of ses)
       expect(s.Condition).toEqual({
