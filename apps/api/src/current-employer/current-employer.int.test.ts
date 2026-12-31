@@ -170,4 +170,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-998 current employer API (real Po
     for (const name of ['acme', 'globex', 'initech']) expect(all).not.toContain(name);
     expect(rows[0]?.target_id).toBe('never:1,usual:1,left:0');
   });
+
+  it('T-998: matches a company record with the same folded name and shows it back', async () => {
+    await tdb.pool.query(
+      "INSERT INTO companies (name, normalized_name) VALUES ('Initech', 'initech')",
+    );
+    const res = await call('PUT', 'stepped', employers([['Initech, Inc.', 'never']]));
+    expect(res.statusCode, res.body).toBe(200);
+    expect(
+      res.json<{ employers: { matchedCompany: string | null }[] }>().employers[0],
+    ).toMatchObject({
+      matchedCompany: 'Initech',
+    });
+    const stored = await tdb.pool.query<{ company_id: string | null }>(
+      "SELECT company_id FROM employer_answers WHERE user_id = $1 AND answer = 'never'",
+      [A],
+    );
+    expect(stored.rows[0]?.company_id).not.toBeNull();
+  });
 });

@@ -53,6 +53,12 @@ export const ApplicationReview = z.object({
    * screen to say in plain words. Empty when nothing was stored; defaults for older servers.
    */
   placementReasons: z.array(z.string().max(64)).max(32).default([]),
+  /**
+   * T-998 AC 9: this job is at (or may be at) the employer the person excluded. Read now, not from
+   * the stored placement, so an answer changed since the draft still counts. Approving it by hand
+   * needs `confirmEmployer` on the approve call.
+   */
+  atExcludedEmployer: z.boolean().default(false),
   posting: z.object({
     title: z.string(),
     company: z.string(),
@@ -181,6 +187,12 @@ export const applicationsReviewApprove = defineContract({
      * transaction, when that approval is still open. It never touches automatic sending (T-955).
      */
     approveCoverTemplate: z.boolean().optional(),
+    /**
+     * T-998 AC 9: the person saw the warning that this job is at (or may be at) the employer they
+     * excluded, and approves it by hand anyway. Without it that approval is 409 `employer_confirm_needed`.
+     * Automatic sending stays refused.
+     */
+    confirmEmployer: z.boolean().optional(),
   }),
   response: z.object({ state: z.literal('approved'), approvedAt: z.iso.datetime() }),
   auth: withMobile(applicationOwner),

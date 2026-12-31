@@ -5,6 +5,7 @@
  * and name the user, so a guessed id from another account matches nothing.
  */
 import type { TraceOrigin } from '@autopilot/contracts';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { enqueuePrepPack } from './prep-packs.js';
 import { interviewItems } from './schema/coach.js';
@@ -26,6 +27,8 @@ export interface InterviewItemRow {
   readonly thankYouSentAt: Date | null;
   readonly status: InterviewStatus;
   readonly createdAt: Date;
+  /** Set when the employer cancelled the calendar event (T-847); the item stays, marked. */
+  readonly cancelledAt: Date | null;
 }
 
 export interface NewInterviewItem {
@@ -87,6 +90,7 @@ const columns = {
   thankYouSentAt: interviewItems.thankYouSentAt,
   status: interviewItems.status,
   createdAt: interviewItems.createdAt,
+  cancelledAt: interviewItems.cancelledAt,
 };
 
 /** Open items, newest first. Dismissed and finished items are not listed. */
@@ -108,6 +112,58 @@ export async function listInterviewItems(
     .limit(page.limit)
     .offset(page.offset);
   return rows as InterviewItemRow[];
+}
+
+/** What the calendar part of the latest invitation said about one item (T-847); no address, ever. */
+export interface InvitationDetails {
+  readonly endsAt: Date | null;
+  readonly timeZone: string | null;
+  readonly location: string | null;
+  readonly meetingUrl: string | null;
+  readonly format: 'video' | 'phone' | 'onsite' | null;
+  readonly interviewers: readonly string[];
+}
+
+/** The stored invitation details of the person's own items, by item id (one query for a list). */
+export async function listInvitationDetails(
+  tx: Tx,
+  userId: string,
+  itemIds: readonly string[],
+): Promise<ReadonlyMap<string, InvitationDetails>> {
+  if (itemIds.length === 0) return new Map();
+  const rows = await tx
+    .select({
+      itemId: interviewInvitations.interviewItemId,
+      endsAt: interviewInvitations.endsAt,
+      timeZone: interviewInvitations.timeZone,
+      location: interviewInvitations.location,
+      meetingUrl: interviewInvitations.meetingUrl,
+      format: interviewInvitations.format,
+      interviewers: interviewInvitations.interviewers,
+    })
+    .from(interviewInvitations)
+    .where(
+      and(
+        eq(interviewInvitations.userId, userId),
+        sql`${interviewInvitations.interviewItemId} in (${sql.join(
+          itemIds.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`,
+      ),
+    );
+  return new Map(
+    rows.map((r) => [
+      r.itemId,
+      {
+        endsAt: r.endsAt,
+        timeZone: r.timeZone,
+        location: r.location,
+        meetingUrl: r.meetingUrl,
+        format: r.format as InvitationDetails['format'],
+        interviewers: r.interviewers ?? [],
+      },
+    ]),
+  );
 }
 
 export async function interviewItemOwned(tx: Tx, userId: string, id: string): Promise<boolean> {
@@ -245,6 +301,10 @@ export interface InvitationFacts {
   readonly meetingUrl: string | null;
   readonly format: 'video' | 'phone' | 'onsite' | null;
   readonly interviewers: readonly string[];
+  /** ORGANIZER address, in memory only: stored as a keyed hash, never as text. */
+  readonly organizer: string | null;
+  /** True only when the sender passed authentication (same rule as scheduling links). */
+  readonly authenticated: boolean;
 }
 
 /** The item an earlier invitation for the same calendar event created, if the person has one. */
@@ -264,7 +324,7 @@ export async function findInvitationItem(
   return rows[0] ?? null;
 }
 
-export type InvitationOutcome = 'recorded' | 'cancelled' | 'stale';
+export type InvitationOutcome = 'recorded' | 'cancelled' | 'stale' | 'rejected';
 
 /**
  * T-847 AC 3: one calendar event is one item. A first invitation stores its details for `itemId`; a
@@ -278,6 +338,33 @@ export async function recordInvitation(
   itemId: string,
   inv: InvitationFacts,
 ): Promise<InvitationOutcome> {
+  const gate = await organizerGate(tx, userId, inv);
+  if (gate === null) return 'rejected';
+  const stored = await storeInvitation(tx, userId, itemId, inv, gate.hash);
+  if (stored === null) return 'stale';
+  const open = sql`${interviewItems.status} in ('to_schedule','scheduled')`;
+  if (inv.cancelled) {
+    await tx
+      .update(interviewItems)
+      .set({ cancelledAt: sql`coalesce(${interviewItems.cancelledAt}, now())` })
+      .where(and(eq(interviewItems.userId, userId), eq(interviewItems.id, stored)));
+    return 'cancelled';
+  }
+  if (inv.startsAt !== null)
+    await tx
+      .update(interviewItems)
+      .set({ scheduledAt: inv.startsAt, status: 'scheduled', cancelledAt: null })
+      .where(and(eq(interviewItems.userId, userId), eq(interviewItems.id, stored), open));
+  return 'recorded';
+}
+
+async function storeInvitation(
+  tx: Tx,
+  userId: string,
+  itemId: string,
+  inv: InvitationFacts,
+  organizerHash: string | null,
+): Promise<string | null> {
   const values = {
     userId,
     interviewItemId: itemId,
@@ -289,6 +376,7 @@ export async function recordInvitation(
     meetingUrl: inv.meetingUrl,
     format: inv.format,
     interviewers: [...inv.interviewers],
+    organizerHash,
   };
   const stored = await tx
     .insert(interviewInvitations)
@@ -307,27 +395,44 @@ export async function recordInvitation(
       setWhere: sql`${interviewInvitations.sequence} <= ${inv.sequence}`,
     })
     .returning({ itemId: interviewInvitations.interviewItemId });
-  if (stored.length === 0) return 'stale';
-  const open = sql`${interviewItems.status} in ('to_schedule','scheduled')`;
-  if (inv.cancelled) {
-    await tx
-      .update(interviewItems)
-      .set({ cancelledAt: sql`coalesce(${interviewItems.cancelledAt}, now())` })
-      .where(
-        and(eq(interviewItems.userId, userId), eq(interviewItems.id, stored[0]?.itemId ?? itemId)),
-      );
-    return 'cancelled';
-  }
-  if (inv.startsAt !== null)
-    await tx
-      .update(interviewItems)
-      .set({ scheduledAt: inv.startsAt, status: 'scheduled', cancelledAt: null })
-      .where(
-        and(
-          eq(interviewItems.userId, userId),
-          eq(interviewItems.id, stored[0]?.itemId ?? itemId),
-          open,
-        ),
-      );
-  return 'recorded';
+  return stored[0]?.itemId ?? null;
+}
+
+/**
+ * An invitation may move or cancel an existing item only when its sender is authenticated and its
+ * ORGANIZER is the one the first invitation named (a keyed hash match). Anything else is dropped
+ * whole: a forged cancel changes neither the item nor the stored sequence. Returns the hash to
+ * keep (the stored one, or a new one for a first authenticated invitation), or null to reject.
+ */
+async function organizerGate(
+  tx: Tx,
+  userId: string,
+  inv: InvitationFacts,
+): Promise<{ readonly hash: string | null } | null> {
+  const existing = await tx
+    .select({ hash: interviewInvitations.organizerHash })
+    .from(interviewInvitations)
+    .where(and(eq(interviewInvitations.userId, userId), eq(interviewInvitations.icalUid, inv.uid)))
+    .limit(1);
+  const prior = existing[0];
+  if (prior === undefined)
+    return { hash: inv.authenticated ? organizerHashOf(inv.organizer) : null };
+  return inv.authenticated && organizerMatches(prior.hash, inv.organizer)
+    ? { hash: prior.hash }
+    : null;
+}
+
+/** `salt$hmac`: the HMAC-SHA256 of the address under a random per-row key, hex. Never the address. */
+function organizerHashOf(address: string | null): string | null {
+  if (address === null) return null;
+  const salt = randomBytes(16).toString('hex');
+  return `${salt}$${createHmac('sha256', salt).update(address).digest('hex')}`;
+}
+
+function organizerMatches(stored: string | null, address: string | null): boolean {
+  if (stored === null || address === null) return false;
+  const [salt = '', mac = ''] = stored.split('$');
+  const want = Buffer.from(mac, 'hex');
+  const got = createHmac('sha256', salt).update(address).digest();
+  return want.length === got.length && timingSafeEqual(want, got);
 }

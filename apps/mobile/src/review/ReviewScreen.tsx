@@ -5,9 +5,11 @@
  * the draft version on screen (AC 1). Nothing here submits to an employer (AC 3): approving makes it
  * ready on the computer, as web's phone-width note says.
  */
+import { useState } from 'react';
 import { RefreshControl } from 'react-native';
 import type { Call } from '@autopilot/app-client';
 import {
+  EMPLOYER_CONFIRM_LABEL,
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
   FIRST_COVER_NOTE,
@@ -23,7 +25,7 @@ import { applicationsReview } from '@autopilot/contracts';
 import { keyOf, useQuery } from '../data';
 import { OldDataBanner } from '../shell/notes';
 import { StateView, stateKindFor } from '../shell/state-view';
-import { Button, Card, Page, PageHeader, Section, Stack, Text } from '../ui';
+import { Button, Card, Checkbox, Page, PageHeader, Section, Stack, Text } from '../ui';
 import { APPROVED_NOTE } from './copy';
 import { useDecision } from './decision';
 import { Bullet } from './edit';
@@ -120,14 +122,16 @@ type ApproveArgs = {
   readonly id: string;
   readonly draftVersion: number;
   readonly withCover: boolean;
+  readonly confirmEmployer: boolean;
 };
 const sendApprove = (call: Call, a: ApproveArgs, key: string) =>
-  approveReview(call, a.id, a.draftVersion, key, a.withCover);
+  approveReview(call, a.id, a.draftVersion, key, a.withCover, a.confirmEmployer);
 const sendSkip = (call: Call, id: string, key: string) => skipReview(call, id, 'skip_other', key);
 
 function Decide({ view, reload }: { readonly view: ReviewView; readonly reload: () => void }) {
   const approve = useDecision(sendApprove, REVIEW_DONE_TEXT.approve, reload);
   const skip = useDecision(sendSkip, REVIEW_DONE_TEXT.skip, reload);
+  const [employerConfirmed, setEmployerConfirmed] = useState(false);
   return (
     <Section title="Decide">
       {view.approved ? (
@@ -138,14 +142,25 @@ function Decide({ view, reload }: { readonly view: ReviewView; readonly reload: 
       ) : (
         <Stack gap="2">
           {view.approveBlocker === null ? null : <Text>{view.approveBlocker}</Text>}
+          {view.employerWarning === null ? null : (
+            <Stack gap="2">
+              <Text accessibilityRole="alert">{view.employerWarning}</Text>
+              <Checkbox
+                label={EMPLOYER_CONFIRM_LABEL}
+                checked={employerConfirmed}
+                onChange={setEmployerConfirmed}
+              />
+            </Stack>
+          )}
           <Button
-            disabled={!view.canApprove}
+            disabled={!view.canApprove || (view.employerWarning !== null && !employerConfirmed)}
             pending={approve.state.status === 'pending'}
             onPress={() =>
               void approve.run({
                 id: view.applicationId,
                 draftVersion: view.draftVersion,
                 withCover: view.coverLetter?.firstApprovalPending === true,
+                confirmEmployer: view.employerWarning !== null && employerConfirmed,
               })
             }
           >

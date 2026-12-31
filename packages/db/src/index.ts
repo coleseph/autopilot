@@ -228,6 +228,7 @@ export {
 export * from './retention.js';
 export * from './board-confirmation.js';
 export * from './employer-claims.js';
+export * from './board-unconfirm.js';
 export * from './board-backfill.js';
 export * from './company-exclusions.js';
 export {
@@ -382,3 +383,5 @@ export * from './email-outcomes.js';
 export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
 export * from './mail-addresses.js';
+export * from './match-rerank.js';
+export * from './employer-search.js';

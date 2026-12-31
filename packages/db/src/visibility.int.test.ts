@@ -244,6 +244,40 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 part 1: cards', () => {
     });
   });
 
+  it('T-975 skill keys: a key with no letter, over four digits or shaped like a domain is refused, with hold off and on', async () => {
+    const user = await candidate({ fam: otherFamily });
+    await asRole(pool, 'autopilot_app', user, async (c) => {
+      const refused = async (key: string, hold: boolean): Promise<string> => {
+        const card = JSON.stringify({
+          roleFamilyId: otherFamily,
+          levelBand: 'senior',
+          skillKeys: [key],
+        });
+        try {
+          await c.query('SAVEPOINT k');
+          await c.query('SELECT app_visibility_write_card($1::jsonb, $2)', [card, hold]);
+          await c.query('RELEASE SAVEPOINT k');
+          return 'accepted';
+        } catch (err) {
+          await c.query('ROLLBACK TO SAVEPOINT k');
+          return (err as Error).message;
+        }
+      };
+      for (const key of [
+        '12345',
+        'acme.com',
+        'jobs.acme.co.uk',
+        'acme.com/team',
+        'a.io',
+        '+1 555 0100 12',
+      ])
+        for (const hold of [false, true])
+          expect(await refused(key, hold), `${key} ${String(hold)}`).toBe('invalid card');
+      // A good key passes the key check and meets the next rule: the group is too small.
+      expect(await refused('python', false)).toBe('group too small');
+    });
+  });
+
   it('the group count matches a filter on region, skills and work mode', async () => {
     const count = async (region: string | null, skills: string[], modes: string[]) =>
       Number(

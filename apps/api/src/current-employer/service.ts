@@ -1,6 +1,12 @@
 import { AppError, type CurrentEmployerBody, type CurrentEmployerView } from '@autopilot/contracts';
 import { normalizeCompanyName } from '@autopilot/core';
-import { readEmployerAnswers, replaceEmployerAnswers, type Tx } from '@autopilot/db';
+import {
+  findCompanyByKey,
+  lockEmployerAnswers,
+  readEmployerAnswers,
+  replaceEmployerAnswers,
+  type Tx,
+} from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
 import type { UserTx } from '../deps';
 import type { CurrentEmployerService } from './types';
@@ -53,6 +59,7 @@ export function createCurrentEmployerService(): CurrentEmployerService {
     },
 
     async save(tx, userId, body, stepUp) {
+      await lockEmployerAnswers(db(tx), userId);
       const stored = await readEmployerAnswers(db(tx), userId);
       const loosening = loosens(stored, body);
       if (loosening && !stepUp) {
@@ -62,12 +69,18 @@ export function createCurrentEmployerService(): CurrentEmployerService {
           [{ path: 'body', code: 'needs_step_up_route' }],
         );
       }
-      let rows: { name: string; nameKey: string; answer: 'never' | 'usual' | 'left' }[] = [];
+      let rows: {
+        name: string;
+        nameKey: string;
+        answer: 'never' | 'usual' | 'left';
+        companyId: string | null;
+      }[] = [];
       if (!body.none) {
         rows = body.employers.map((e) => ({
           name: e.name,
           nameKey: normalizeCompanyName(e.name),
           answer: e.answer,
+          companyId: null,
         }));
         const keys = rows.map((r) => r.nameKey);
         if (keys.some((k) => k === '') || new Set(keys).size !== keys.length) {
@@ -76,6 +89,8 @@ export function createCurrentEmployerService(): CurrentEmployerService {
           ]);
         }
       }
+      // A company record with the same folded name is matched now, so a job at it is found by id later.
+      for (const r of rows) r.companyId = await findCompanyByKey(db(tx), r.nameKey);
       await replaceEmployerAnswers(
         db(tx),
         userId,
