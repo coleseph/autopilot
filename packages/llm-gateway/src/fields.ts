@@ -16,7 +16,12 @@ export type FieldSource =
       /** S2 is allowed for transient values that are never stored (e.g. a minimized email excerpt). */
       readonly cls: 'S0' | 'S1' | 'S2';
       readonly untrusted?: boolean;
-    };
+    }
+  /**
+   * T-863: the few words of a visitor's message that may be read, never the message. The value must
+   * come from `selectGuestWords` (guest-words.ts); `guestWordsField` makes the whole field.
+   */
+  | { readonly guestWords: string };
 
 export interface ResolvedField {
   readonly cls: DataClass;
@@ -25,6 +30,8 @@ export interface ResolvedField {
 }
 
 export function resolveField(source: FieldSource): ResolvedField {
+  // What a visitor says about themselves is S2, and it is a stranger's text.
+  if ('guestWords' in source) return { cls: 'S2', neverLlm: false, untrusted: true };
   if ('derived' in source) {
     return { cls: source.cls, neverLlm: false, untrusted: source.untrusted === true };
   }
@@ -39,7 +46,7 @@ export function resolveField(source: FieldSource): ResolvedField {
 export function assertLlmSafe(route: string, field: string, source: FieldSource): ResolvedField {
   const resolved = resolveField(source);
   if (resolved.cls === 'S3' || resolved.neverLlm) {
-    const name = 'column' in source ? source.column : source.derived;
+    const name = 'column' in source ? source.column : field;
     throw new LlmGatewayError(
       'never_llm_field',
       `route ${route} field ${field} reads ${name}, which may never be sent to a model`,

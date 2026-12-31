@@ -150,9 +150,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
           BODIES[c.id] ??
           (c.method === 'PATCH'
             ? { role: 'viewer' }
-            : c.method === 'POST'
-              ? { email: 'x@x.test', role: 'viewer' }
-              : undefined);
+            : c.id === 'employer.claims.create'
+              ? { domain: 'x.example', method: 'dns' }
+              : c.method === 'POST'
+                ? { email: 'x@x.test', role: 'viewer' }
+                : undefined);
         const res = await call('owner', c.method, url, body);
         expect(res.status, `${c.id} ${org === orgB ? 'B' : 'random'}`).toBe(404);
       }

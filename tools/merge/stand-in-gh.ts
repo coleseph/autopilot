@@ -30,7 +30,7 @@ if ((m = /^issues\/(\d+)\/comments$/.exec(path))) {
   out(verb === 'POST' ? { id: 1 } : p.comments.map((body) => ({ body, created_at: '2026-01-01T00:00:00Z', author_association: body.startsWith('Watchdog') ? 'OWNER' : 'NONE' })));
 }
 if (/^pulls\/\d+\/reviews$/.test(path)) out([]);
-if (/^commits\/\w+\/check-runs$/.test(path)) out({ check_runs: ['github-actions', 'github-advanced-security'].map((slug, id) => ({ id, name: q.get('check_name'), status: 'completed', conclusion: q.get('check_name') === 'coverage' && (s.short || []).includes(path.split('/')[1]) ? 'skipped' : 'success', app: { slug }, details_url: null })) });
+if (/^commits\/\w+\/check-runs$/.test(path)) out({ check_runs: ['github-actions', 'github-advanced-security'].map((slug, id) => ({ id, name: q.get('check_name'), status: s.passed && !s.passed.includes(path.split('/')[1]) ? 'in_progress' : 'completed', conclusion: q.get('check_name') === 'coverage' && (s.short || []).includes(path.split('/')[1]) ? 'skipped' : 'success', app: { slug }, details_url: null })) });
 if ((m = /^actions\/workflows\/(.+)\/runs$/.exec(path))) {
   if (q.get('branch') === 'main') out({ workflow_runs: [{ id: 1, status: 'completed', conclusion: 'success', head_sha: 'x' }] });
   const runs = s.runs.filter((r) => r.workflow === m[1] && r.sha === q.get('head_sha'));
@@ -39,7 +39,7 @@ if ((m = /^actions\/workflows\/(.+)\/runs$/.exec(path))) {
   out({ workflow_runs: runs });
 }
 if ((m = /^actions\/workflows\/(.+)\/dispatches$/.exec(path))) {
-  s.runs.push({ id: s.runs.length + 1, workflow: m[1], pull: field('inputs[pull]'), sha: git('rev-parse', field('ref')), status: 'queued', conclusion: null });
+  s.runs.push({ id: s.runs.length + 1, workflow: m[1], pull: field('inputs[pull]'), main: field('inputs[main]'), cars: field('inputs[cars]'), sha: git('rev-parse', field('ref')), status: 'queued', conclusion: null });
   out();
 }
 if ((m = /^actions\/runs\/(\d+)\/cancel$/.exec(path))) { Object.assign(s.runs[Number(m[1]) - 1], { status: 'completed', conclusion: 'cancelled' }); out({}); }
