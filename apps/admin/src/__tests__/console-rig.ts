@@ -5,17 +5,28 @@
 import { randomBytes } from 'node:crypto';
 import { connectSupport } from '@autopilot/db/support';
 import { expect } from 'vitest';
-import { buildAdminApp } from './app.js';
-import type { SsoIdentity, StaffSso } from './sso.js';
-import { createWebAuthn } from './webauthn.js';
+import { buildAdminApp } from '../app.js';
+import type { SsoIdentity, StaffSso } from '../sso.js';
+import { createWebAuthn } from '../webauthn.js';
 
-/** What this needs of the test database; the caller makes it, so only tests import the test helper. */
-interface ConsoleDb {
+/** What this needs of the test database; the tests pass it in, so only they import the test helper. */
+interface ConsoleDb<Pool> {
   readonly name: string;
-  readonly pool: {
-    query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
-  };
+  readonly pool: Pool;
   drop(): Promise<void>;
+}
+/** The staff seeds of `@autopilot/db/testing`. */
+interface ConsoleSeeds<Pool> {
+  readonly seedStaffForTest: (
+    pool: Pool,
+    aaguid: string,
+    who: string,
+    role: string,
+  ) => Promise<string>;
+  readonly staffAuditsForTest: (
+    pool: Pool,
+    action: string,
+  ) => Promise<{ detail: string | null; staff_user_id: string; trace_id: string }[]>;
 }
 
 const AAGUID = '11111111-2222-4333-8444-555555555555';
@@ -58,19 +69,6 @@ function fakeSso(who: readonly string[]): StaffSso {
       return who.includes(code) ? Promise.resolve(id) : Promise.reject(new Error('bad code'));
     },
   };
-}
-
-async function seedStaff(db: ConsoleDb, who: string, role: string): Promise<string> {
-  const row = await db.pool.query(
-    'INSERT INTO staff_users (auth_subject, email, role) VALUES ($1,$2,$3) RETURNING id',
-    [`sub-${who}`, `${who}@corp.test`, role],
-  );
-  const id = String(row.rows[0]?.['id']);
-  await db.pool.query(
-    "INSERT INTO staff_security_keys (staff_user_id, credential_id, public_key, aaguid, transports) VALUES ($1,$2,'AQID',$3,ARRAY['usb'])",
-    [id, `cred-${who}`, AAGUID],
-  );
-  return id;
 }
 
 interface CallOptions {
@@ -139,14 +137,16 @@ function browserOf(app: Awaited<ReturnType<typeof buildAdminApp>>) {
 }
 
 /** `people` maps a name to its console role; everyone holds a key and is signed in. */
-export async function createConsoleRig<W extends string, D extends ConsoleDb>(
-  db: D,
+export async function createConsoleRig<W extends string, Pool>(
+  db: ConsoleDb<Pool>,
+  seeds: ConsoleSeeds<Pool>,
   people: Readonly<Record<W, 'support' | 'admin'>>,
 ) {
   const conn = connectSupport(new URL(`/${db.name}`, process.env['DATABASE_URL']).href, 4);
   const names = Object.keys(people) as W[];
   const ids = {} as Record<W, string>;
-  for (const who of names) ids[who] = await seedStaff(db, who, people[who]);
+  for (const who of names)
+    ids[who] = await seeds.seedStaffForTest(db.pool, AAGUID, who, people[who]);
   const app = await buildAdminApp({
     db: conn.db,
     sso: fakeSso(names),
@@ -157,13 +157,7 @@ export async function createConsoleRig<W extends string, D extends ConsoleDb>(
   });
   const browser = browserOf(app);
   for (const who of names) await browser.signIn(who);
-  const audit = async (action: string) =>
-    (
-      await db.pool.query(
-        'SELECT detail, staff_user_id, trace_id FROM staff_audit_events WHERE action = $1 ORDER BY created_at, id',
-        [action],
-      )
-    ).rows as { detail: string | null; staff_user_id: string; trace_id: string }[];
+  const audit = (action: string) => seeds.staffAuditsForTest(db.pool, action);
   const close = async () => {
     await app.close();
     await conn.close();

@@ -138,7 +138,7 @@ export const SYSTEM_SCOPES = {
    */
   job_closure: {
     subject: 'none',
-    description: 'Find applications that point at a closed job',
+    description: 'Find applications that point at a closed job, and archive jobs nobody uses',
   },
   /**
    * Match fan-out (T-705 section 5): turns requested profiles and profiles with a newly enriched
@@ -281,6 +281,11 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Shred withdrawn copies after their hold; find stored files that no copy names',
   },
+  /**
+   * The model budget of visitors without an account and their ledger rows (T-863 D7). Policies:
+   * llm_calls_guest_insert, and the llm_budget_*_guest functions.
+   */
+  llm_guest: { subject: 'none', description: 'Hold and record visitors’ model calls' },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;

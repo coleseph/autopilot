@@ -7,7 +7,7 @@
 import { insertLlmCall, sumLlmCostSince, type DataAccess } from '@autopilot/db';
 import type { LedgerRow, LedgerStore } from './ledger.js';
 
-import { currentOrigin } from '@autopilot/observability';
+import { currentOrigin, withSystemTrace } from '@autopilot/observability';
 function values(row: LedgerRow) {
   return {
     userId: row.userId,
@@ -30,6 +30,16 @@ export function createDbLedger(data: DataAccess): LedgerStore {
     async record(row) {
       if (row.userId !== null) {
         await data.withUserTx(row.userId, (tx) => insertLlmCall(tx, values(row)));
+        return;
+      }
+      if (row.guest === true) {
+        // A root trace of its own: the request's trace id stands beside the address in the access log.
+        await withSystemTrace('guest_model_call', (trace) =>
+          data.withSystemTx(
+            { scope: 'llm_guest', reason: `ledger row for ${row.route}`, trace },
+            (tx) => insertLlmCall(tx, values(row)),
+          ),
+        );
         return;
       }
       await data.withSystemTx(

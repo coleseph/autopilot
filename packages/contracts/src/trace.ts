@@ -35,6 +35,8 @@ export const SYSTEM_TASKS = [
   'employer_listing',
   /** T-966: one round of the employer worker's company check loop. */
   'employer_verification',
+  /** T-863: budget and ledger rows of a visitor's model call, kept out of the request's trace. */
+  'guest_model_call',
 ] as const;
 export type SystemTask = (typeof SYSTEM_TASKS)[number];
 

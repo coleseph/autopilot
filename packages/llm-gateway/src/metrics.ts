@@ -27,6 +27,19 @@ export const llmCallDuration = defineHistogram({
   boundaries: DURATION_BUCKETS_MS,
 });
 
+/**
+ * T-863 D7: model calls that a visitor without an account did not get, by the limit that said no.
+ * `pot` means every visitor gets rules only until midnight UTC (alarmed). These refusals write no
+ * ledger row, so a crowd cannot fill the table.
+ */
+export const startModelRefused = defineCounter({
+  name: 'start.model_refused',
+  description: 'Model calls refused for visitors without an account, by reason',
+  unit: '1',
+  attributes: ['outcome'],
+  outcomes: ['guest', 'address', 'pot', 'notice', 'unavailable'],
+});
+
 const BY_LEDGER: Readonly<Record<LedgerOutcome, CallOutcome>> = {
   ok: 'ok',
   cache_hit: 'ok',

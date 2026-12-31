@@ -23,3 +23,4 @@ export * from './shared-applications.js';
 export * from './send-routes.js';
 export * from './guest.js';
 export * from './visibility.js';
+export * from './start-roles.js';

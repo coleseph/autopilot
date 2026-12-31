@@ -61,6 +61,7 @@ const full: WorkerWiring = {
   retentionPurge: true,
   closedJobSweep: true,
   cardStats: true,
+  jobArchive: true,
   intentSeed: true,
   titleSeed: { load: () => Promise.resolve({ families: 0, seniorityLevels: 0, titles: 0 }) },
   termsWatch: {
@@ -116,6 +117,7 @@ const WIRED_JOBS = [
 const GMAIL_JOBS = ['inbox.gmail_poll'];
 const GENERAL_JOBS = [
   'discovery.closed_job_sweep',
+  'discovery.archive_jobs',
   'notify.ses_events',
   'intents.seed_catalog',
   'titles.seed_catalog',
