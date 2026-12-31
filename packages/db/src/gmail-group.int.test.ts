@@ -33,6 +33,8 @@ const TABLES: Record<string, string> = {
   email_events: 'DELETE,INSERT,SELECT',
   undo_log: 'DELETE,INSERT,SELECT,UPDATE',
   interview_items: 'DELETE,INSERT,SELECT',
+  // T-847: what an interview invitation's calendar part said (replaced when the event moves).
+  interview_invitations: 'DELETE,INSERT,SELECT,UPDATE',
   // T-728 email outcomes: match an employer email to the user's application and move it through
   // the state machine (applyTransition writes its event row).
   applications: 'SELECT',
@@ -51,7 +53,11 @@ const COLUMN_GRANTS = [
   'applications UPDATE',
   'companies SELECT',
   'email_events UPDATE',
+  // T-847: a moved or cancelled invitation changes the item's time, status and cancelled mark.
+  'interview_items UPDATE',
   'jobs SELECT',
+  // T-847: the person's time zone, own row only, so a reply-by day ends where they are.
+  'user_settings SELECT',
   // T-924: the consent answer the gateway reads before any model call, own user row only.
   'users SELECT',
 ];
@@ -77,6 +83,7 @@ const POLICIES = [
   'audit_events.audit_events_user_insert_gmail INSERT',
   'email_events.email_events_user_isolation_gmail ALL',
   'gmail_connections.gmail_connections_user_isolation_gmail ALL',
+  'interview_invitations.interview_invitations_user_isolation_gmail ALL',
   'interview_items.interview_items_user_isolation_gmail ALL',
   'job_runs.job_runs_scheduler_gmail ALL',
   'llm_calls.llm_calls_user_isolation_gmail ALL',
@@ -84,6 +91,7 @@ const POLICIES = [
   'outbox.outbox_user_insert_gmail INSERT',
   'outbox.outbox_user_select_gmail SELECT',
   'undo_log.undo_log_user_isolation_gmail ALL',
+  'user_settings.user_settings_timezone_gmail SELECT',
   'users.users_ai_consent_gmail SELECT',
 ];
 

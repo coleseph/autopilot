@@ -6,6 +6,7 @@
  * the stored link is stable. The queue shows a link as "verified" only when the sender passed
  * authentication (T-502); otherwise the user is told to check the sender first.
  */
+import { dayInZone } from '@autopilot/contracts';
 import { SCHEDULING_HOSTS, hostMatches } from '../classifier/domains.js';
 
 export type SchedulingProvider = 'calendly' | 'goodtime' | 'greenhouse' | 'other';
@@ -91,11 +92,19 @@ const day = (d: Date): string => d.toISOString().slice(0, 10);
 const addDays = (d: Date, n: number): Date => new Date(d.getTime() + n * 86_400_000);
 
 /**
- * The reply-by date in the email, as a UTC calendar day, or null. Understood forms: "by December
+ * The reply-by date in the email, as a calendar day (the same day in any zone: it is a date, not an
+ * instant), or null. Words relative to the day it arrived ("by Friday", "within 3 days") count from
+ * that day in the person's `zone`, not in UTC (T-847); null means UTC. Understood forms: "by December
  * 23[, 2026]", "by 2026-12-23", "by Friday" (the next one after the received day), "within 3
  * days", "within 48 hours". The earliest date found wins.
  */
-export function extractDeadline(text: string, receivedAt: Date): string | null {
+export function extractDeadline(
+  text: string,
+  receivedAt: Date,
+  zone: string | null = null,
+): string | null {
+  // The day the email arrived, where the person is, as a UTC midnight to count from.
+  const today = new Date(`${dayInZone(receivedAt, zone)}T00:00:00Z`);
   const t = text.slice(0, MAX_SCAN).toLowerCase();
   const found: Date[] = [];
   for (const m of t.matchAll(/\b(?:by|before|no later than|until)\s+(\d{4})-(\d{2})-(\d{2})\b/g)) {
@@ -109,9 +118,9 @@ export function extractDeadline(text: string, receivedAt: Date): string | null {
   );
   for (const m of t.matchAll(re)) {
     const mon = MONTHS.findIndex((x) => x.startsWith(m[1] ?? ''));
-    let year = m[3] === undefined ? receivedAt.getUTCFullYear() : Number(m[3]);
+    let year = m[3] === undefined ? today.getUTCFullYear() : Number(m[3]);
     let d = new Date(Date.UTC(year, mon, Number(m[2])));
-    if (m[3] === undefined && d.getTime() < receivedAt.getTime() - 86_400_000) {
+    if (m[3] === undefined && d.getTime() < today.getTime() - 86_400_000) {
       year += 1;
       d = new Date(Date.UTC(year, mon, Number(m[2])));
     }
@@ -121,15 +130,8 @@ export function extractDeadline(text: string, receivedAt: Date): string | null {
     /\b(?:by|before|no later than)\s+(?:end of day\s+|eod\s+|close of business\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/g,
   )) {
     const target = WEEKDAYS.indexOf(m[1] ?? '');
-    const delta = (target - receivedAt.getUTCDay() + 7) % 7 || 7;
-    found.push(
-      addDays(
-        new Date(
-          Date.UTC(receivedAt.getUTCFullYear(), receivedAt.getUTCMonth(), receivedAt.getUTCDate()),
-        ),
-        delta,
-      ),
-    );
+    const delta = (target - today.getUTCDay() + 7) % 7 || 7;
+    found.push(addDays(today, delta));
   }
   for (const m of t.matchAll(
     /\bwithin\s+(?:the next\s+)?(\d{1,3})\s+(hours?|days?|business days?)\b/g,
@@ -141,14 +143,7 @@ export function extractDeadline(text: string, receivedAt: Date): string | null {
       : unit.startsWith('business')
         ? Math.ceil((n * 7) / 5)
         : n;
-    found.push(
-      addDays(
-        new Date(
-          Date.UTC(receivedAt.getUTCFullYear(), receivedAt.getUTCMonth(), receivedAt.getUTCDate()),
-        ),
-        days,
-      ),
-    );
+    found.push(addDays(today, days));
   }
   if (found.length === 0) return null;
   found.sort((a, b) => a.getTime() - b.getTime());
