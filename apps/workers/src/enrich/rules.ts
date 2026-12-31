@@ -58,6 +58,19 @@ export interface RulesSummary {
   readonly drained: boolean;
 }
 
+/** Read from the posting; or, for a job an employer wrote in the app, exactly what they stated. */
+function placeAndPay(p: PreparedJob): Pick<EnrichedJobWrite, 'remoteType' | 'comp' | 'locations'> {
+  const { stated, compMin: min, compMax: max, compCurrency: currency, remoteType } = p.job;
+  if (stated === null || min === null || max === null || currency === null)
+    return {
+      remoteType: p.norm.remoteType,
+      comp: p.norm.comp,
+      locations: p.norm.locations.map((l) => ({ ...l })),
+    };
+  const comp = { min, max, currency, period: stated.period, source: 'employer' as const };
+  return { remoteType, comp, locations: 'kept' };
+}
+
 /** One job's write, from the rules and the model's enrichment when there is one. */
 export function writeOf(
   p: PreparedJob,
@@ -73,9 +86,7 @@ export function writeOf(
     seniority: p.norm.seniority ?? modelSeniority,
     senioritySource:
       p.norm.seniority !== null ? 'title' : modelSeniority !== null ? 'model' : 'none',
-    remoteType: p.norm.remoteType,
-    comp: p.norm.comp,
-    locations: p.norm.locations.map((l) => ({ ...l })),
+    ...placeAndPay(p),
     level: enrichment === null ? 'basic' : 'full',
     enrichment,
     route,

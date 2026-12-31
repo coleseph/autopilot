@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { linkOnSourceHost } from './job-link-host.js';
+import { isStatedPay } from './pay.js';
 import { uuidArray } from './sql-arrays.js';
 import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
@@ -119,8 +120,14 @@ function viewOf(h: HeadRow, copies: readonly CopyRow[]): RoleView {
         : null,
     seniority: h.seniority,
     pay:
-      stated && (h.comp_source === 'ats' || h.comp_source === 'text')
-        ? { min: h.pay_min, max: h.pay_max, currency: h.pay_currency, source: h.comp_source }
+      stated && isStatedPay(h.comp_source)
+        ? {
+            min: h.pay_min,
+            max: h.pay_max,
+            currency: h.pay_currency,
+            // 'ats' on the wire means the pay had its own field, which an employer's own job has too.
+            source: h.comp_source === 'text' ? ('text' as const) : ('ats' as const),
+          }
         : null,
     firstListedAt: h.first_listed_at,
     sponsorship:

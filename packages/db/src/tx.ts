@@ -26,6 +26,9 @@
  *   verification worker. It has no employer or candidate grants and no scope settings; its
  *   connection's login must be a member of the role (`autopilot_verifier_login`).
  *
+ * - `withListingTx(db, fn)`: one transaction as `autopilot_listing` (T-968), the worker that checks
+ *   and lists employer jobs. It reads checking and listed jobs and writes through definers only.
+ *
  * - `withGuestTx(db, guestId, fn)`: one transaction as `autopilot_guest` (T-863) with `app.guest_id`
  *   set: a visitor without an account and their one row, nothing else in the database.
  *
@@ -55,6 +58,7 @@ export type DbScope =
   | { readonly kind: 'ops' }
   | { readonly kind: 'employer'; readonly employerUserId: string; readonly orgId: string | null }
   | { readonly kind: 'verifier' }
+  | { readonly kind: 'listing' }
   | { readonly kind: 'guest' };
 
 export type SystemTxRequest =
@@ -383,6 +387,23 @@ export async function withVerifierTx<T>(db: Database, fn: (tx: Tx) => Promise<T>
     storage.run({ kind: 'verifier' }, () =>
       db.transaction(async (tx) => {
         await tx.execute(sql`SET LOCAL ROLE autopilot_verifier`);
+        return fn(tx);
+      }),
+    ),
+  );
+}
+
+/**
+ * Listing transaction (T-968 D11): role `autopilot_listing`. The role reads checking and listed jobs
+ * and their live form versions by column, and holds no write grant: every write is a definer that
+ * takes the job, revision and version that were checked.
+ */
+export async function withListingTx<T>(db: Database, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  assertNotNested();
+  return committed(() =>
+    storage.run({ kind: 'listing' }, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE autopilot_listing`);
         return fn(tx);
       }),
     ),

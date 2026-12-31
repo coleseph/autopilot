@@ -37,6 +37,26 @@ export const JOB_ISSUES = [
 ] as const;
 export type JobIssue = (typeof JOB_ISSUES)[number];
 
+/**
+ * Why a published job waits for our team (section 5). The first three can never be waved through:
+ * the job goes back to the employer to be changed.
+ */
+export const HOLD_CODES = [
+  'blocked_question',
+  'flag_without_reason',
+  'form_mismatch',
+  'near_blocked_question',
+  'description_asks_blocked',
+  'scam_score',
+  'company_name_in_use',
+] as const;
+export type HoldCode = (typeof HOLD_CODES)[number];
+export const UNCLEARABLE_HOLDS: ReadonlySet<HoldCode> = new Set<HoldCode>([
+  'blocked_question',
+  'flag_without_reason',
+  'form_mismatch',
+]);
+
 /** Why an employer asks a flagged question (section 4): a closed list, and the choice is audited. */
 export const FLAG_REASONS = ['required_by_law', 'role_requirement', 'client_requirement'] as const;
 export const FlagReason = z.enum(FLAG_REASONS);

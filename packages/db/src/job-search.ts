@@ -9,7 +9,7 @@ import { sponsorshipStatement, type SponsorshipStatement } from '@autopilot/core
 import { sql } from 'drizzle-orm';
 import { cutText, jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
-import { paySql } from './pay.js';
+import { isStatedPay, paySql } from './pay.js';
 import { idArray } from './processing-stages.js';
 import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
@@ -92,7 +92,7 @@ const latest = (values: readonly (string | null)[]): string | null => {
  * already yearly (`normalizeComp`); `comp_period` only says how the posting wrote them.
  */
 function statedPay(p: PrimaryRow) {
-  const stated = p.comp_source === 'ats' || p.comp_source === 'text';
+  const stated = isStatedPay(p.comp_source);
   return {
     payMin: stated ? p.comp_min : null,
     payMax: stated ? p.comp_max : null,

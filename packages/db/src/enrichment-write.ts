@@ -35,9 +35,10 @@ export interface EnrichedJobWrite {
     readonly max: number;
     readonly currency: string;
     readonly period: 'year' | 'month' | 'hour';
-    readonly source: 'ats' | 'text';
+    readonly source: 'ats' | 'text' | 'employer';
   } | null;
-  readonly locations: readonly JobLocationRow[];
+  /** `kept` leaves the stored places: an employer picked them from the gazetteer (T-968). */
+  readonly locations: readonly JobLocationRow[] | 'kept';
   /** 'basic' writes the deterministic columns only and clears model output; 'full' needs `enrichment`. */
   readonly level: 'basic' | 'full';
   /** Null for a basic write (no model work was done for this job). */
@@ -49,7 +50,11 @@ export interface EnrichedJobWrite {
 
 const json = (rows: readonly unknown[]) => sql`${jsonRows(rows)}::jsonb`;
 
-async function replaceLocations(tx: Tx, writes: readonly EnrichedJobWrite[]): Promise<void> {
+async function replaceLocations(tx: Tx, all: readonly EnrichedJobWrite[]): Promise<void> {
+  const writes = all.flatMap(({ jobId, locations }) =>
+    locations === 'kept' ? [] : [{ jobId, locations }],
+  );
+  if (writes.length === 0) return;
   await tx.execute(
     sql`DELETE FROM job_locations WHERE job_id = ANY(${idArray(writes.map((w) => w.jobId))})`,
   );

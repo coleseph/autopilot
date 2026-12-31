@@ -29,6 +29,26 @@ Do these once per environment, staging first. Nothing is deployed until step 4.
    - Set the repository variable or CDK context `<env>EmployerWorkosClientId=client_…`.
    - Deploy. The platform stack adds the roles, security groups, the `autopilot-<env>-employer` cache user and the WAF rule, and the services stack starts both services.
 
+## Before the first job is listed
+
+- A lawyer reads the blocked-question register and the voluntary self-ID wording (T-968 review condition 8). The dates go into `docs/legal/review.json` as `employer-question-register` and `employer-self-id-wording`. Until then the worker that lists jobs is not started: published jobs wait as "being checked".
+
+## Jobs waiting for our team
+
+The listing worker checks every published job (docs/design/T-968.md D9) and holds the ones a person has to see. Codes in `employer_jobs.hold_codes`:
+
+| Code                       | Means                                                                                                    | Staff may let it through |
+| -------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `blocked_question`         | a question, or its rewording, that the register refuses                                                  | no                       |
+| `flag_without_reason`      | a question that needs a reason and has none                                                              | no                       |
+| `form_mismatch`            | the stored form is not one our compiler made; look for tampering                                         | no                       |
+| `near_blocked_question`    | a question close to a refused one                                                                        | yes                      |
+| `description_asks_blocked` | the job text asks for something a form may not ask                                                       | yes                      |
+| `scam_score`               | the scam score is at the limit; `hold_findings` names the signals                                        | yes                      |
+| `company_name_in_use`      | another company has this name and nobody has this domain; an impostor would lead that company's postings | yes                      |
+
+A held job's public copy is closed at once. If jobs stay in `checking`, look at the `employer.listing_checks` counter: `error` usually means the embedding provider is down, and those jobs are tried again every two minutes.
+
 ## Checks after the first deploy
 
 - `https://employers.<domain>/healthz` answers 200.

@@ -131,6 +131,7 @@ export {
   type Tx,
   withEmployerTx,
   withVerifierTx,
+  withListingTx,
   withGuestTx,
   NotOrgMemberError,
   type EmployerScope,
@@ -139,6 +140,7 @@ export {
 } from './tx.js';
 export * from './employer.js';
 export * from './employer-verifier.js';
+export * from './employer-listing.js';
 export {
   applyTransition,
   ApplicationNotFoundError,

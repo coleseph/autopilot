@@ -258,7 +258,8 @@ if rv is not None:
     if rv.get("policyVersion") is not None and not isinstance(rv["policyVersion"], str):
         err("S6: policyVersion must be a string or null")
     docs = rv.get("documents")
-    need = {"privacy-policy", "terms-of-service", "state-privacy-notices", "subprocessors"}
+    need = {"privacy-policy", "terms-of-service", "state-privacy-notices", "subprocessors",
+            "employer-question-register", "employer-self-id-wording"}
     if not isinstance(docs, dict) or set(docs) != need:
         err(f"S6: review.json documents must be an object with exactly the keys {sorted(need)}")
         docs = {}

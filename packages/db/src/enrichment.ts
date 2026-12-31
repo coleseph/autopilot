@@ -25,6 +25,11 @@ export interface PendingJob {
   readonly version: number;
   readonly enrichedHash: string | null;
   readonly attempts: number;
+  /**
+   * T-968: an employer wrote this job in the app. Its pay, work type and places were typed into
+   * their own fields, so they are kept and never read out of the text. Null for a crawled job.
+   */
+  readonly stated: { readonly period: 'year' | 'month' | 'hour' } | null;
   /** T-894 D3: the job is on a board nobody confirmed; a regular pass writes it basic. */
   readonly onUnconfirmedBoard: boolean;
 }
@@ -43,6 +48,7 @@ type PendingRow = {
   enriched_hash: string | null;
   enrich_attempts: number;
   unconfirmed: boolean;
+  stated_period: 'year' | 'month' | 'hour' | null;
 };
 
 /** A claimed job is invisible to other workers for this long; a crashed worker's jobs come back. */
@@ -55,7 +61,8 @@ const PENDING_COLUMNS = sql`id, title, location, remote_type,
   CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MAX} END AS comp_max,
   CASE WHEN comp_source = 'text' THEN NULL ELSE comp_currency END AS comp_currency,
   description_text, content_hash, version, enriched_hash, enrich_attempts,
-  ${onUnconfirmedBoard('jobs')} AS unconfirmed`;
+  ${onUnconfirmedBoard('jobs')} AS unconfirmed,
+  CASE WHEN source_tier = 'employer_posted' THEN comp_period END AS stated_period`;
 
 const toPending = (r: PendingRow): PendingJob => ({
   id: r.id,
@@ -71,6 +78,7 @@ const toPending = (r: PendingRow): PendingJob => ({
   enrichedHash: r.enriched_hash,
   attempts: r.enrich_attempts,
   onUnconfirmedBoard: r.unconfirmed,
+  stated: r.stated_period === null ? null : { period: r.stated_period },
 });
 
 /**

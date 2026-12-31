@@ -14,6 +14,9 @@ table("employer_jobs", "Employer", "system", "T-968", EMPLOYER_JOB_KEEP, [
     ("revision", "S0", "", "bumped on every change to text, places, pay or form"),
     ("checked_register_version", "S0"), ("checked_at", "S0"), ("closed_at", "S0"),
     ("closed_hold_codes", "S1", "", "the hold a job had when it was closed; reopening puts it back"),
+    ("check_tried_at", "S0"),
+    ("hold_findings", "S1", "", "what the checks matched: codes and question ids, never the words"),
+    ("cleared_codes", "S1", "", "hold codes staff cleared, for one revision"), ("cleared_revision", "S0"),
     ("created_by", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
     rls=True, note="RLS: the current organisation; owners and recruiters write; status and the live form only through definers (T-968 D14).")
 table("employer_form_drafts", "Employer", "system", "T-968", EMPLOYER_JOB_KEEP, [

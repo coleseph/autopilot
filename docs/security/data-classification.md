@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-149 tables, 1607 columns: 5 S3, 88 S2, 862 S1, 652 S0.
+149 tables, 1611 columns: 5 S3, 88 S2, 864 S1, 654 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -2519,6 +2519,10 @@ RLS: the current organisation; owners and recruiters write; status and the live 
 | `checked_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
 | `closed_hold_codes` | S1 |  | the hold a job had when it was closed; reopening puts it back |
+| `check_tried_at` | S0 |  |  |
+| `hold_findings` | S1 |  | what the checks matched: codes and question ids, never the words |
+| `cleared_codes` | S1 |  | hold codes staff cleared, for one revision |
+| `cleared_revision` | S0 |  |  |
 | `created_by` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |

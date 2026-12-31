@@ -1,5 +1,5 @@
 {
-  "_comment": "Counsel review record for G4 (docs/design/T-510.md section 2), read by docs/security/tools/launch_gate.py. Each counselReviewedOn stays null until counsel has signed off; cole fills it in. Shape is checked by docs/security/tools/check.py (S6).",
+  "_comment": "Counsel review record for G4 (docs/design/T-510.md section 2), read by docs/security/tools/launch_gate.py. Each counselReviewedOn stays null until counsel has signed off; cole fills it in. Shape is checked by docs/security/tools/check.py (S6). The two employer entries do not block the candidate launch: they block the first employer job (docs/runbooks/employer.md).",
   "policyVersion": null,
   "documents": {
     "privacy-policy": {
@@ -19,6 +19,16 @@
     },
     "subprocessors": {
       "path": "docs/legal/subprocessors.md",
+      "counselReviewedOn": null,
+      "reviewer": null
+    },
+    "employer-question-register": {
+      "path": "packages/intents/src/employer/question-rules.ts",
+      "counselReviewedOn": null,
+      "reviewer": null
+    },
+    "employer-self-id-wording": {
+      "path": "packages/intents/src/employer/self-id.ts",
       "counselReviewedOn": null,
       "reviewer": null
     }
