@@ -194,6 +194,8 @@ describe.skipIf(DATABASE_URL === undefined)(
           `w_${n}`,
           `${n}@x.test`,
         ]);
+        // T-998: the gate refuses every automatic send until the person has said who they work for now.
+        await q("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [id]);
       }
       await q(
         "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type) VALUES ('email', 1, 'email', 'safe', 'S2', 'email')",
@@ -306,6 +308,25 @@ describe.skipIf(DATABASE_URL === undefined)(
           [appId],
         );
         expect(ev).toEqual([{ approval_id: id }]);
+      });
+
+      it('T-998 AC 1: with an approval in force, the click is refused until the person has said who they work for now', async () => {
+        await grant();
+        await q('DELETE FROM employer_answers WHERE user_id = $1', [A]);
+        // Not read as "no": the approval alone does not let the send through.
+        expect((await click()).body).toEqual({ allowed: false, reason: 'approval_not_covered' });
+        // The answer is the only thing missing: the other tests here send under the same approval.
+        await q("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [A]);
+      });
+
+      it('T-998 AC 1: the click is refused for the employer the person chose never to apply to', async () => {
+        await grant();
+        await q(
+          "INSERT INTO employer_answers (user_id, kind, answer, employer_name, name_key) VALUES ($1, 'employer', 'never', 'Acme', 'acme')",
+          [A],
+        );
+        expect((await click()).body).toEqual({ allowed: false, reason: 'approval_not_covered' });
+        await q("DELETE FROM employer_answers WHERE user_id = $1 AND kind = 'employer'", [A]);
       });
 
       it('T-955 AC 1: refuses with approval_not_covered when withdrawn, and the send goes to review (T-956)', async () => {

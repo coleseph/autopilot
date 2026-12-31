@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'd7646cb0b7a5ddf1093abb6ffde7c803ce928bdf7643d223cb765b12f36e5d73';
+export const REGISTER_HASH = 'e3bb48a14eaafaa47e501fe6ef42883595eedefc45aedf30ec4e1a574daf4ea9';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -377,6 +377,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_suppressions.reason': { cls: 'S0', flags: '' },
   'email_suppressions.source_message_id_hash': { cls: 'S1', flags: 'H' },
   'email_suppressions.updated_at': { cls: 'S0', flags: '' },
+  'employer_answers.answer': { cls: 'S1', flags: '' },
+  'employer_answers.company_id': { cls: 'S1', flags: '' },
+  'employer_answers.created_at': { cls: 'S1', flags: '' },
+  'employer_answers.employer_name': { cls: 'S2', flags: 'FN' },
+  'employer_answers.id': { cls: 'S1', flags: '' },
+  'employer_answers.kind': { cls: 'S1', flags: '' },
+  'employer_answers.name_key': { cls: 'S2', flags: 'N' },
+  'employer_answers.updated_at': { cls: 'S1', flags: '' },
+  'employer_answers.user_id': { cls: 'S1', flags: '' },
   'employer_audit_events.action': { cls: 'S1', flags: '' },
   'employer_audit_events.created_at': { cls: 'S1', flags: '' },
   'employer_audit_events.employer_user_id': { cls: 'S1', flags: '' },
