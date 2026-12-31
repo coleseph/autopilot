@@ -8,6 +8,7 @@ import type { PrepStage, TraceOrigin } from '@autopilot/contracts';
 import { enqueueOutbox } from './outbox.js';
 import { FAMILIES } from './seed/titles/families.js';
 import { uuidArray } from './sql-arrays.js';
+import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
 
 /** Sources older than this are not used for the brief (design §7.1). */
@@ -75,13 +76,14 @@ export async function loadPrepJob(
   const r = await tx.execute<JobRow>(sql`
     SELECT a.id AS application_id, j.id AS job_id, j.title, f.name AS family_name,
            j.description_text, j.canonical_url,
-           coalesce(j.last_seen_at, j.first_seen_at)::text AS seen_at,
+           coalesce(${lastSeenJ}, j.first_seen_at)::text AS seen_at,
            c.id AS company_id, c.name AS company_name, c.domain, c.industry, c.size_band
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
       LEFT JOIN title_catalog t ON t.id = j.title_id
       LEFT JOIN title_families f ON f.id = t.family_id
       LEFT JOIN companies c ON c.id = j.company_id
+      LEFT JOIN company_boards b ON b.id = j.board_id
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const row = r.rows[0];
   if (row === undefined) return null;
@@ -134,13 +136,13 @@ export async function loadOtherPostings(
     canonical_url: string | null;
     seen_at: string;
   }>(sql`
-    SELECT id, title, description_text, canonical_url,
-           coalesce(last_seen_at, first_seen_at)::text AS seen_at
-      FROM jobs
-     WHERE company_id = ${companyId} AND id <> ${excludeJobId} AND closed_at IS NULL
-       AND description_text IS NOT NULL AND description_text <> ''
-       AND coalesce(last_seen_at, first_seen_at) >= now() - make_interval(days => ${BRIEF_SOURCE_MAX_AGE_DAYS})
-     ORDER BY coalesce(last_seen_at, first_seen_at) DESC, id
+    SELECT j.id, j.title, j.description_text, j.canonical_url,
+           coalesce(${lastSeenJ}, j.first_seen_at)::text AS seen_at
+      FROM jobs j LEFT JOIN company_boards b ON b.id = j.board_id
+     WHERE j.company_id = ${companyId} AND j.id <> ${excludeJobId} AND j.closed_at IS NULL
+       AND j.description_text IS NOT NULL AND j.description_text <> ''
+       AND coalesce(${lastSeenJ}, j.first_seen_at) >= now() - make_interval(days => ${BRIEF_SOURCE_MAX_AGE_DAYS})
+     ORDER BY coalesce(${lastSeenJ}, j.first_seen_at) DESC, j.id
      LIMIT ${BRIEF_OTHER_POSTINGS}`);
   return r.rows.map((x) => ({
     jobId: x.id,

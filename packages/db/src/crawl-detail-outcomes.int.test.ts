@@ -341,16 +341,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 posting detail outcomes (real
 
   it('the closure pass holds the detail of a missing job and removes it with a closed one', async () => {
     await list([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], [want(1)], T0);
-    await tdb.pool.query(
-      "UPDATE jobs SET last_seen_at = now() - interval '1 minute' WHERE external_id = 'job-1'",
-    );
-    await sys((tx) => reconcileBoardListing(tx, boardId));
+    const listed = Array.from({ length: 11 }, (_, i) => `job-${String(i + 2)}`);
+    const without = () =>
+      sys((tx) => reconcileBoardListing(tx, boardId, [{ sourceId, externalIds: listed }]));
+    await without();
     // Counted missing: not asked for now.
     expect(await claim('w1', new Date())).toBeNull();
     await tdb.pool.query(
       "UPDATE jobs SET first_missing_at = now() - interval '7 hours' WHERE external_id = 'job-1'",
     );
-    const r = await sys((tx) => reconcileBoardListing(tx, boardId));
+    const r = await without();
     expect(r.closedJobIds).toHaveLength(1);
     expect(await queue()).toEqual([]);
   });
