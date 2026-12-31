@@ -40,7 +40,7 @@ cole asked for this on 2026-12-30, so lanes may start sub-agents for it. Items a
 
 ## Why this many runners
 
-What is left adds up to 248 size units (S=1, M=2, L=3, XL=5) in 120 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 48 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 250 size units (S=1, M=2, L=3, XL=5) in 121 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 48 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -94,7 +94,7 @@ Before editing one of these, look for an open pull request on it. If there is on
 | 13 | T-978 | System tests for the job board, zero-click and employer journeys | all of it | L | HIGH | T-960 (S10), T-962 (S10), T-967 (S12), T-970 (S12) |
 | 14 | T-859 | Exit gate: each persona finishes their journey | all of it | L | HIGH | T-832, T-841 (S11), T-848 (S11), T-853 (L1), T-854 (S9), T-858 (S12) |
 
-### O7 — Merge path, job processing, designs, landing page (Opus part), phone gates (Opus 5.5; 18 tasks, load 28)
+### O7 — Merge path, job processing, designs, landing page (Opus part), phone gates (Opus 5.5; 19 tasks, load 30)
 
 Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come right after T-824, because L1 waits for them. Skip them until doc 22 is on main.
 
@@ -102,22 +102,23 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 |---|---|---|---|---|---|---|
 | 1 | T-890 | The production API can sign tokens with KMS and start | all of it | M | HIGH | — |
 | 2 | T-861 | Generated files stop blocking merges | all of it | M | HIGH | — |
-| 3 | T-824 | Processing keeps up with 300,000 jobs | all of it | L | HIGH | — |
-| 4 | T-835 | Design: events for students, schools and employers | all of it | M | HIGH | — |
-| 5 | T-844 | Projects, education and volunteering count as experience | all of it | M | HIGH | — |
-| 6 | T-969 | Send applications to employers inside the app | parts 2 to 4 of the design | L | CRITICAL | T-956 (O4), T-968 (S12) |
-| 7 | T-828-design | DESIGN: Show how complete and fresh the job database is | `docs/design/T-828.md` only | S | HIGH | — |
-| 8 | T-848-design | DESIGN: A full mock interview | `docs/design/T-848.md` only | S | HIGH | — |
-| 9 | T-994-design | DESIGN: Publish and take down portfolio pages safely | `docs/design/T-994.md` only | S | HIGH | — |
-| 10 | T-993-design | DESIGN: Employers buy seats for people they lay off | `docs/design/T-993.md` only, after the beta | S | LOW | — |
-| 11 | T-979-design | DESIGN: Score a match with the model once, and again only when it changes | `docs/design/T-979.md` only | S | HIGH | — |
-| 12 | T-980-design | DESIGN: Model budgets that fit the plan and grow with users | `docs/design/T-980.md` only | S | HIGH | — |
-| 13 | T-749-design | DESIGN: Send a person's own message from their Gmail under one approval | `docs/design/T-749.md` only | S | HIGH | — |
-| 14 | T-746-design | DESIGN: A blog on the portfolio page that keeps going | `docs/design/T-746.md` only | S | MEDIUM | — |
-| 15 | T-747-design | DESIGN: Post to LinkedIn with one press | `docs/design/T-747.md` only | S | MEDIUM | — |
-| 16 | T-751-design | DESIGN: Write to recruiters and employees we found, switched off until cleared | `docs/design/T-751.md` only, last | S | LOW | — |
-| 17 | T-941 | Full-stack system test with the phone in the loop | all of it | L | CRITICAL | T-917 (S10), T-935 (S10) |
-| 18 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S10), T-937 (S10), T-938 (S10), T-941, T-942 (S10), T-924 (S10), T-925 (S10), T-928 (S10), T-935 (S10) |
+| 3 | T-887 | Tests run once for each change, not once for each push | right away: every lane waits for the test machines | M | CRITICAL | T-861 |
+| 4 | T-824 | Processing keeps up with 300,000 jobs | all of it | L | HIGH | — |
+| 5 | T-835 | Design: events for students, schools and employers | all of it | M | HIGH | — |
+| 6 | T-844 | Projects, education and volunteering count as experience | all of it | M | HIGH | — |
+| 7 | T-969 | Send applications to employers inside the app | parts 2 to 4 of the design | L | CRITICAL | T-956 (O4), T-968 (S12) |
+| 8 | T-828-design | DESIGN: Show how complete and fresh the job database is | `docs/design/T-828.md` only | S | HIGH | — |
+| 9 | T-848-design | DESIGN: A full mock interview | `docs/design/T-848.md` only | S | HIGH | — |
+| 10 | T-994-design | DESIGN: Publish and take down portfolio pages safely | `docs/design/T-994.md` only | S | HIGH | — |
+| 11 | T-993-design | DESIGN: Employers buy seats for people they lay off | `docs/design/T-993.md` only, after the beta | S | LOW | — |
+| 12 | T-979-design | DESIGN: Score a match with the model once, and again only when it changes | `docs/design/T-979.md` only | S | HIGH | — |
+| 13 | T-980-design | DESIGN: Model budgets that fit the plan and grow with users | `docs/design/T-980.md` only | S | HIGH | — |
+| 14 | T-749-design | DESIGN: Send a person's own message from their Gmail under one approval | `docs/design/T-749.md` only | S | HIGH | — |
+| 15 | T-746-design | DESIGN: A blog on the portfolio page that keeps going | `docs/design/T-746.md` only | S | MEDIUM | — |
+| 16 | T-747-design | DESIGN: Post to LinkedIn with one press | `docs/design/T-747.md` only | S | MEDIUM | — |
+| 17 | T-751-design | DESIGN: Write to recruiters and employees we found, switched off until cleared | `docs/design/T-751.md` only, last | S | LOW | — |
+| 18 | T-941 | Full-stack system test with the phone in the loop | all of it | L | CRITICAL | T-917 (S10), T-935 (S10) |
+| 19 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S10), T-937 (S10), T-938 (S10), T-941, T-942 (S10), T-924 (S10), T-925 (S10), T-928 (S10), T-935 (S10) |
 
 ### S9 — Crawler: sources, growth and health (Sonnet 5.5; 20 tasks, load 35)
 

@@ -1,0 +1,109 @@
+{
+  "note": "Hand-written pay sentences, not made by gen_messages.py. A row with facts [] must give no pay. Limit: zero wrong.",
+  "rows": [
+    {
+      "text": "data analyst, I closed $400k in sales",
+      "facts": []
+    },
+    {
+      "text": "data analyst, quota of $900k",
+      "facts": []
+    },
+    {
+      "text": "data analyst, ARR 250k",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I managed 200k in ad spend",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I manage a $300k budget",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I built a $30k/month business",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I saved my company $200k a year",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I grew revenue from $10k to $90k",
+      "facts": []
+    },
+    {
+      "text": "data analyst, our app has 100k downloads",
+      "facts": []
+    },
+    {
+      "text": "data analyst, worked at a 50k person company",
+      "facts": []
+    },
+    {
+      "text": "data analyst, my house cost $450k",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I need $60k to pay off debt",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I donated $30k",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I left a $180k job",
+      "facts": []
+    },
+    {
+      "text": "data analyst, 401k matters to me",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I ran 10k races",
+      "facts": []
+    },
+    {
+      "text": "data analyst, $120k",
+      "facts": ["pay:120000/year"]
+    },
+    {
+      "text": "data analyst, 120k",
+      "facts": ["pay:120000/year"]
+    },
+    {
+      "text": "data analyst, at least 85k",
+      "facts": ["pay:85000/year"]
+    },
+    {
+      "text": "data analyst, salary 95k",
+      "facts": ["pay:95000/year"]
+    },
+    {
+      "text": "data analyst, minimum $70,000",
+      "facts": ["pay:70000/year"]
+    },
+    {
+      "text": "data analyst, $45/hr",
+      "facts": ["pay:45/hour"]
+    },
+    {
+      "text": "data analyst, 100k+ please",
+      "facts": ["pay:100000/year"]
+    },
+    {
+      "text": "data analyst, I want a 401k match and 120k",
+      "facts": ["pay:120000/year"]
+    },
+    {
+      "text": "data analyst, senior engineer, remote, 150k",
+      "facts": ["pay:150000/year"]
+    },
+    {
+      "text": "data analyst, looking for $180k",
+      "facts": ["pay:180000/year"]
+    }
+  ]
+}

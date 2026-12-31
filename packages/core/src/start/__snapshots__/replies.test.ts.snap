@@ -61,6 +61,7 @@ exports[`T-864 AC 5: every reply comes from a template whose numbers are inputs 
   "q_work_type: Which kinds of job are you open to?",
   "rules_only: I'm working without AI right now, so short answers work best.",
   "unknown_place: I don't know a place called that. Try the nearest larger city.",
+  "which_place: There is more than one place called Springfield. Which one do you mean?",
   "which_title: I'm not sure which job you mean. Is it one of these?",
   "widen_add_hybrid: Hybrid jobs in Austin would add 0.",
   "widen_add_hybrid: Hybrid jobs in Austin would add 1.",
