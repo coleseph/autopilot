@@ -7665,6 +7665,7 @@
                                 "(tabs)/more/settings/data",
                                 "(tabs)/more/settings/billing",
                                 "(tabs)/more/settings/sending",
+                                "(tabs)/more/settings/notifications",
                                 "review/[applicationId]"
                               ]
                             },
@@ -7745,6 +7746,7 @@
                                 "(tabs)/more/settings/data",
                                 "(tabs)/more/settings/billing",
                                 "(tabs)/more/settings/sending",
+                                "(tabs)/more/settings/notifications",
                                 "review/[applicationId]"
                               ]
                             },
