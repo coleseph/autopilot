@@ -8,6 +8,8 @@
  * becomes ConnectorError `unknown_company`.
  */
 import { z } from 'zod';
+import { LIST_MAX_BYTES } from '../core/fetcher.js';
+import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
   DiscoveryClient,
@@ -58,34 +60,37 @@ export const workableConnector: SourceConnector = {
   },
 
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
-    const account = assertSlug(board.slug);
-    let res;
-    try {
-      res = await getJson(
-        client,
-        `https://apply.workable.com/api/v1/widget/accounts/${account}?details=true`,
-        'workable list',
-        board,
-        signal,
-      );
-    } catch (err) {
-      if (err instanceof ConnectorError && err.code === 'http_404') {
-        throw new ConnectorError('unknown_company', 'workable account does not exist');
+    return readLargeList(client, signal, async (onLarge) => {
+      const account = assertSlug(board.slug);
+      let res;
+      try {
+        res = await getJson(
+          client,
+          `https://apply.workable.com/api/v1/widget/accounts/${account}?details=true`,
+          'workable list',
+          board,
+          signal,
+          { maxBytes: LIST_MAX_BYTES, onLarge },
+        );
+      } catch (err) {
+        if (err instanceof ConnectorError && err.code === 'http_404') {
+          throw new ConnectorError('unknown_company', 'workable account does not exist');
+        }
+        throw err;
       }
-      throw err;
-    }
-    if (res.notModified) return { notModified: true, postings: [] };
-    const { read, rejected } = readEntries(Body.parse(res.json).jobs, Job, 'shortcode');
-    return {
-      notModified: false,
-      ...rejectedPart(rejected),
-      postings: read.map((j) => ({
-        externalId: j.shortcode,
-        url: j.url,
-        payload: j,
-      })),
-      ...validators(res),
-    };
+      if (res.notModified) return { notModified: true, postings: [] };
+      const { read, rejected } = readEntries(Body.parse(res.json).jobs, Job, 'shortcode');
+      return {
+        notModified: false,
+        ...rejectedPart(rejected),
+        postings: read.map((j) => ({
+          externalId: j.shortcode,
+          url: j.url,
+          payload: j,
+        })),
+        ...validators(res),
+      };
+    });
   },
 
   normalize(posting): NormalizedJob {
