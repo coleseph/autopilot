@@ -266,10 +266,5 @@
     "kind": "later-part",
     "reason": "T-828 lands in three parts; the page's totals and the seeded comparison are part 3 (the crawler page), and part 3 replaces this entry by naming it in a test title",
     "until": "2027-01-06"
-  },
-  "T-828 AC 4": {
-    "kind": "later-part",
-    "reason": "T-828 lands in three parts; recheck, pause, retire and their audit rows are part 3 (page and actions), and part 3 replaces this entry by naming it in a test title",
-    "until": "2027-01-06"
   }
 }

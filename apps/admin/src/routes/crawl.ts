@@ -49,6 +49,7 @@ async function crawlPage(env: AdminEnv, ctx: Ctx, outcome: Raw | null): Promise<
         refuses again is paused again. Each lift is recorded in the audit log with your name and the
         ticket.
       </p>
+      <p><a href="/crawl/board">Find a board</a> to recheck, pause, retire or restore it.</p>
       ${outcome ?? raw('')}
       ${
         paused.length === 0

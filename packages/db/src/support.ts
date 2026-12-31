@@ -462,3 +462,4 @@ export type { Database as SupportDatabase };
 // T-991: the console makes codes with the same key and hash as sign-up.
 export { deriveInviteKey, inviteHash, newInviteCode };
 export type { InviteRow } from './support-invites.js';
+export type { CrawlActionResult, CrawlBoardState } from './support-crawl-actions.js';

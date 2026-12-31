@@ -330,5 +330,57 @@ ALTER FUNCTION support_crawl_restore(uuid, text) OWNER TO autopilot_migrator;-->
 REVOKE ALL ON FUNCTION support_crawl_restore(uuid, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION support_crawl_restore(uuid, text) TO autopilot_support;
 --> statement-breakpoint
+-- support_crawl_board(ats, slug): admin only; the state of one board for the page, and how many open jobs
+-- it owns (what a retirement will close). Boards hold no user data, so the read writes no audit row.
+GRANT SELECT ("host_key", "crawl_lane", "health", "failure_count", "last_checked_at", "read_ok_at", "fail_reason",
+              "failing_since", "paused_reason", "retired_reason")
+  ON "company_boards" TO autopilot_migrator;--> statement-breakpoint
+GRANT SELECT ("board_id", "closed_at") ON "jobs" TO autopilot_migrator;--> statement-breakpoint
+CREATE FUNCTION support_crawl_board(p_ats text, p_slug text)
+  RETURNS TABLE (board_id uuid, ats text, slug text, host_key text, crawl_lane text, health text,
+                 failure_count integer, last_checked_at timestamptz, read_ok_at timestamptz,
+                 fail_reason text, failing_since timestamptz, paused_reason text, paused_until timestamptz,
+                 retired_at timestamptz, retired_by text, retired_reason text, open_jobs integer,
+                 siblings integer)
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_staff uuid := nullif(current_setting('app.staff_id', true), '')::uuid;
+  v_ok boolean;
+BEGIN
+  IF v_staff IS NULL THEN
+    RAISE EXCEPTION 'support identity required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM set_config('app.support_check', 'on', true);
+  SELECT true INTO v_ok FROM "staff_users" s
+   WHERE s."id" = v_staff AND s."disabled_at" IS NULL AND s."role" = 'admin';
+  PERFORM set_config('app.support_check', '', true);
+  IF v_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'an active administrator is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
+    SELECT b."id", b."ats", b."slug", b."host_key", b."crawl_lane", b."health", b."failure_count",
+           b."last_checked_at", b."read_ok_at", b."fail_reason", b."failing_since", b."paused_reason",
+           b."paused_until", b."retired_at", b."retired_by", b."retired_reason",
+           (SELECT count(*)::integer FROM "jobs" j WHERE j."board_id" = b."id" AND j."closed_at" IS NULL),
+           (SELECT count(*)::integer FROM "company_boards" o
+             WHERE o."id" <> b."id" AND o."retired_at" IS NULL AND o."ats" = b."ats"
+               AND b."company_id" IS NOT NULL AND o."company_id" = b."company_id")
+      FROM "company_boards" b WHERE b."ats" = left(p_ats, 40) AND b."slug" = left(p_slug, 200);
+END $$;--> statement-breakpoint
+ALTER FUNCTION support_crawl_board(text, text) OWNER TO autopilot_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION support_crawl_board(text, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION support_crawl_board(text, text) TO autopilot_support;
+--> statement-breakpoint
 -- @contract policy audit_events.audit_events_support_posting_insert released-in 9d044da2866061c52da5545183d9de9e33058ef1
 -- @contract policy audit_events.audit_events_support_crawl_select released-in 9d044da2866061c52da5545183d9de9e33058ef1
