@@ -134,25 +134,6 @@ describe('edit a line (T-919 AC 2)', () => {
     await userEvent.press(screen.getByRole('button', { name: 'Check and save' }));
   }
 
-  it('T-745 part 2: closing a changed, unsaved line warns once, then drops the change', async () => {
-    await rig({ [`GET ${BASE}`]: ok(review()) });
-    await userEvent.press(await screen.findByRole('button', { name: 'Edit this line' }));
-    await userEvent.type(screen.getByLabelText('Text'), ' and more');
-    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.getByText(UNSAVED_EDIT_SHEET_WARNING)).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Check and save' })).toBeOnTheScreen();
-    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('button', { name: 'Check and save' })).toBeNull();
-  });
-
-  it('T-745 part 2: closing an untouched line asks nothing', async () => {
-    await rig({ [`GET ${BASE}`]: ok(review()) });
-    await userEvent.press(await screen.findByRole('button', { name: 'Edit this line' }));
-    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByText(UNSAVED_EDIT_SHEET_WARNING)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Check and save' })).toBeNull();
-  });
-
   it("shows web's message when the API's provenance validator refuses the edit", async () => {
     const refused = {
       status: 400,
@@ -199,5 +180,26 @@ describe('edit a line (T-919 AC 2)', () => {
     await waitFor(() => {
       expect(calls.filter((c) => c.key === `GET ${BASE}`)).toHaveLength(2);
     });
+  });
+});
+
+describe('unsaved edit on the phone (T-745 part 2)', () => {
+  it('closing a changed, unsaved line warns once, then drops the change', async () => {
+    await rig({ [`GET ${BASE}`]: ok(review()) });
+    await userEvent.press(await screen.findByRole('button', { name: 'Edit this line' }));
+    await userEvent.type(screen.getByLabelText('Text'), ' and more');
+    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByText(UNSAVED_EDIT_SHEET_WARNING)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Check and save' })).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Check and save' })).toBeNull();
+  });
+
+  it('closing an untouched line asks nothing', async () => {
+    await rig({ [`GET ${BASE}`]: ok(review()) });
+    await userEvent.press(await screen.findByRole('button', { name: 'Edit this line' }));
+    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(UNSAVED_EDIT_SHEET_WARNING)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check and save' })).toBeNull();
   });
 });
