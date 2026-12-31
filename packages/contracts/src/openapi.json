@@ -6278,6 +6278,661 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
+    "/v1/visibility": {
+      "get": {
+        "operationId": "visibility.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["off", "active", "expired", "withdrawn"]
+                    },
+                    "chosenFacts": {
+                      "type": "object",
+                      "properties": {
+                        "skills": { "type": "boolean" },
+                        "region": { "type": "boolean" },
+                        "workModes": { "type": "boolean" },
+                        "relocationOk": { "type": "boolean" },
+                        "activeThisMonth": { "type": "boolean" }
+                      },
+                      "required": [
+                        "skills",
+                        "region",
+                        "workModes",
+                        "relocationOk",
+                        "activeThisMonth"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "optedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "expiresAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "card": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "shown": { "type": "boolean" },
+                            "roleFamily": { "type": "string" },
+                            "levelBand": {
+                              "type": "string",
+                              "enum": ["entry", "mid", "senior", "staff_plus"]
+                            },
+                            "regionCode": { "type": ["string", "null"] },
+                            "skillKeys": { "type": "array", "items": { "type": "string" } },
+                            "workModes": {
+                              "type": "array",
+                              "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
+                            },
+                            "relocationOk": { "type": ["boolean", "null"] },
+                            "activeThisMonth": { "type": ["boolean", "null"] }
+                          },
+                          "required": [
+                            "shown",
+                            "roleFamily",
+                            "levelBand",
+                            "regionCode",
+                            "skillKeys",
+                            "workModes",
+                            "relocationOk",
+                            "activeThisMonth"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "heldReason": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["too_few_in_group", "incomplete_profile"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "companyId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" },
+                          "source": {
+                            "type": "string",
+                            "enum": ["current_job", "past_job", "added"]
+                          }
+                        },
+                        "required": ["companyId", "name", "source"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "chosenFacts",
+                    "optedInAt",
+                    "expiresAt",
+                    "card",
+                    "heldReason",
+                    "blocks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "put": {
+        "operationId": "visibility.put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "chosenFacts": {
+                    "type": "object",
+                    "properties": {
+                      "skills": { "type": "boolean" },
+                      "region": { "type": "boolean" },
+                      "workModes": { "type": "boolean" },
+                      "relocationOk": { "type": "boolean" },
+                      "activeThisMonth": { "type": "boolean" }
+                    },
+                    "required": [
+                      "skills",
+                      "region",
+                      "workModes",
+                      "relocationOk",
+                      "activeThisMonth"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "blocks": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "companyId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "source": { "type": "string", "enum": ["current_job", "past_job", "added"] }
+                      },
+                      "required": ["companyId", "source"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "warningAcknowledged": { "type": "boolean", "const": true }
+                },
+                "required": ["chosenFacts", "blocks", "warningAcknowledged"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["off", "active", "expired", "withdrawn"]
+                    },
+                    "chosenFacts": {
+                      "type": "object",
+                      "properties": {
+                        "skills": { "type": "boolean" },
+                        "region": { "type": "boolean" },
+                        "workModes": { "type": "boolean" },
+                        "relocationOk": { "type": "boolean" },
+                        "activeThisMonth": { "type": "boolean" }
+                      },
+                      "required": [
+                        "skills",
+                        "region",
+                        "workModes",
+                        "relocationOk",
+                        "activeThisMonth"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "optedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "expiresAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "card": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "shown": { "type": "boolean" },
+                            "roleFamily": { "type": "string" },
+                            "levelBand": {
+                              "type": "string",
+                              "enum": ["entry", "mid", "senior", "staff_plus"]
+                            },
+                            "regionCode": { "type": ["string", "null"] },
+                            "skillKeys": { "type": "array", "items": { "type": "string" } },
+                            "workModes": {
+                              "type": "array",
+                              "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
+                            },
+                            "relocationOk": { "type": ["boolean", "null"] },
+                            "activeThisMonth": { "type": ["boolean", "null"] }
+                          },
+                          "required": [
+                            "shown",
+                            "roleFamily",
+                            "levelBand",
+                            "regionCode",
+                            "skillKeys",
+                            "workModes",
+                            "relocationOk",
+                            "activeThisMonth"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "heldReason": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["too_few_in_group", "incomplete_profile"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "companyId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" },
+                          "source": {
+                            "type": "string",
+                            "enum": ["current_job", "past_job", "added"]
+                          }
+                        },
+                        "required": ["companyId", "name", "source"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "chosenFacts",
+                    "optedInAt",
+                    "expiresAt",
+                    "card",
+                    "heldReason",
+                    "blocks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/visibility/renew": {
+      "post": {
+        "operationId": "visibility.renew",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["off", "active", "expired", "withdrawn"]
+                    },
+                    "chosenFacts": {
+                      "type": "object",
+                      "properties": {
+                        "skills": { "type": "boolean" },
+                        "region": { "type": "boolean" },
+                        "workModes": { "type": "boolean" },
+                        "relocationOk": { "type": "boolean" },
+                        "activeThisMonth": { "type": "boolean" }
+                      },
+                      "required": [
+                        "skills",
+                        "region",
+                        "workModes",
+                        "relocationOk",
+                        "activeThisMonth"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "optedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "expiresAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "card": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "shown": { "type": "boolean" },
+                            "roleFamily": { "type": "string" },
+                            "levelBand": {
+                              "type": "string",
+                              "enum": ["entry", "mid", "senior", "staff_plus"]
+                            },
+                            "regionCode": { "type": ["string", "null"] },
+                            "skillKeys": { "type": "array", "items": { "type": "string" } },
+                            "workModes": {
+                              "type": "array",
+                              "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
+                            },
+                            "relocationOk": { "type": ["boolean", "null"] },
+                            "activeThisMonth": { "type": ["boolean", "null"] }
+                          },
+                          "required": [
+                            "shown",
+                            "roleFamily",
+                            "levelBand",
+                            "regionCode",
+                            "skillKeys",
+                            "workModes",
+                            "relocationOk",
+                            "activeThisMonth"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "heldReason": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["too_few_in_group", "incomplete_profile"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "companyId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" },
+                          "source": {
+                            "type": "string",
+                            "enum": ["current_job", "past_job", "added"]
+                          }
+                        },
+                        "required": ["companyId", "name", "source"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "chosenFacts",
+                    "optedInAt",
+                    "expiresAt",
+                    "card",
+                    "heldReason",
+                    "blocks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/visibility/withdraw": {
+      "post": {
+        "operationId": "visibility.withdraw",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["off", "active", "expired", "withdrawn"]
+                    },
+                    "chosenFacts": {
+                      "type": "object",
+                      "properties": {
+                        "skills": { "type": "boolean" },
+                        "region": { "type": "boolean" },
+                        "workModes": { "type": "boolean" },
+                        "relocationOk": { "type": "boolean" },
+                        "activeThisMonth": { "type": "boolean" }
+                      },
+                      "required": [
+                        "skills",
+                        "region",
+                        "workModes",
+                        "relocationOk",
+                        "activeThisMonth"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "optedInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "expiresAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "card": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "shown": { "type": "boolean" },
+                            "roleFamily": { "type": "string" },
+                            "levelBand": {
+                              "type": "string",
+                              "enum": ["entry", "mid", "senior", "staff_plus"]
+                            },
+                            "regionCode": { "type": ["string", "null"] },
+                            "skillKeys": { "type": "array", "items": { "type": "string" } },
+                            "workModes": {
+                              "type": "array",
+                              "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
+                            },
+                            "relocationOk": { "type": ["boolean", "null"] },
+                            "activeThisMonth": { "type": ["boolean", "null"] }
+                          },
+                          "required": [
+                            "shown",
+                            "roleFamily",
+                            "levelBand",
+                            "regionCode",
+                            "skillKeys",
+                            "workModes",
+                            "relocationOk",
+                            "activeThisMonth"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "heldReason": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["too_few_in_group", "incomplete_profile"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "companyId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" },
+                          "source": {
+                            "type": "string",
+                            "enum": ["current_job", "past_job", "added"]
+                          }
+                        },
+                        "required": ["companyId", "name", "source"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "chosenFacts",
+                    "optedInAt",
+                    "expiresAt",
+                    "card",
+                    "heldReason",
+                    "blocks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/visibility/block-suggestions": {
+      "get": {
+        "operationId": "visibility.blockSuggestions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "matches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "companyId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" },
+                          "source": { "type": "string", "enum": ["current_job", "past_job"] }
+                        },
+                        "required": ["companyId", "name", "source"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "unmatched": { "type": "array", "items": { "type": "string" } }
+                  },
+                  "required": ["matches", "unmatched"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/practice/voice": {
       "get": {
         "operationId": "practice.voiceStatus",

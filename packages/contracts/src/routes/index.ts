@@ -152,6 +152,13 @@ import { catalogTitlesSearch } from './catalog';
 import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
+import {
+  visibilityBlockSuggestions,
+  visibilityGet,
+  visibilityPut,
+  visibilityRenew,
+  visibilityWithdraw,
+} from './visibility';
 import { preferencesGet, preferencesPut } from './preferences';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
@@ -245,6 +252,11 @@ export const routes = {
   'insights.list': insightsList,
   'insights.accept': insightsAccept,
   'insights.dismiss': insightsDismiss,
+  'visibility.get': visibilityGet,
+  'visibility.put': visibilityPut,
+  'visibility.renew': visibilityRenew,
+  'visibility.withdraw': visibilityWithdraw,
+  'visibility.blockSuggestions': visibilityBlockSuggestions,
   'practice.voiceStatus': practiceVoiceStatus,
   'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,

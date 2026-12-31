@@ -391,6 +391,18 @@ export function createClient(opts: ClientOptions) {
       grants_revoke: (...a: ArgsTuple<R['support.grants_revoke']>) =>
         callRoute(routes['support.grants_revoke'], a[0], opts),
     },
+    visibility: {
+      blockSuggestions: (...a: ArgsTuple<R['visibility.blockSuggestions']>) =>
+        callRoute(routes['visibility.blockSuggestions'], a[0], opts),
+      get: (...a: ArgsTuple<R['visibility.get']>) =>
+        callRoute(routes['visibility.get'], a[0], opts),
+      put: (...a: ArgsTuple<R['visibility.put']>) =>
+        callRoute(routes['visibility.put'], a[0], opts),
+      renew: (...a: ArgsTuple<R['visibility.renew']>) =>
+        callRoute(routes['visibility.renew'], a[0], opts),
+      withdraw: (...a: ArgsTuple<R['visibility.withdraw']>) =>
+        callRoute(routes['visibility.withdraw'], a[0], opts),
+    },
     voice: {
       deleteSamples: (...a: ArgsTuple<R['voice.deleteSamples']>) =>
         callRoute(routes['voice.deleteSamples'], a[0], opts),

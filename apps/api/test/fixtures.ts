@@ -62,6 +62,23 @@ export const fixtures: Record<string, RouteFixture> = {
   'insights.list': {},
   'insights.accept': { params: { insightId: R1 } },
   'insights.dismiss': { params: { insightId: R1 } },
+  'visibility.get': {},
+  'visibility.put': {
+    body: {
+      chosenFacts: {
+        skills: false,
+        region: true,
+        workModes: false,
+        relocationOk: false,
+        activeThisMonth: false,
+      },
+      blocks: [],
+      warningAcknowledged: true,
+    },
+  },
+  'visibility.renew': {},
+  'visibility.withdraw': {},
+  'visibility.blockSuggestions': {},
   'practice.voiceStatus': {},
   'practice.voiceConsent': { body: { granted: true } },
   'contacts.list': {},

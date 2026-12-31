@@ -224,7 +224,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 part 3: the candidate side', 
       const wrong = withSystemTx(
         worker,
         { scope: 'visibility_stats', reason: 'wrong scope', trace: testTraceOrigin() },
-        (tx) => (fn === 'expireCards' ? expireCards(tx) : dueReminders(tx)),
+        async (tx) => (fn === 'expireCards' ? await expireCards(tx) : await dueReminders(tx)),
       );
       await expect(wrong).rejects.toThrow();
       await expect(withUserTx(app, randomUUID(), (tx) => expireCards(tx))).rejects.toThrow();

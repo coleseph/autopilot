@@ -47,6 +47,7 @@ export * from './send-approval';
 export * from './routes/inbox';
 export * from './routes/notify';
 export * from './routes/insights';
+export * from './routes/visibility';
 export * from './routes/outreach';
 export * from './routes/practice';
 export * from './routes/agents';

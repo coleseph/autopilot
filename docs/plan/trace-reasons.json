@@ -134,11 +134,6 @@
     "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the copy key of D4, so that a posting is not deduped with the real company's, and the exclusion widening) proves the dedupe half of this criterion by naming it in a test title and replaces this entry",
     "until": "2027-01-06"
   },
-  "T-975 AC 2": {
-    "kind": "later-part",
-    "reason": "T-975 lands in parts (part 1 is the data and the card); part 3 (candidate routes, the expiry sweeper and the withdrawal cascade) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
   "T-968 AC 6": {
     "kind": "later-part",
     "reason": "the publish route and the draft route are built in a later T-968 part, which names this criterion in an API test title and removes this entry (moved here from T-966 AC 1; the gate itself is tested in T-966 part 3)",

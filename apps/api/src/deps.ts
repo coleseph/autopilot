@@ -26,6 +26,7 @@ import type { ApplicationsService } from './applications/types';
 import type { CopySheetService } from './copy-sheet/service';
 import type { InterviewsService } from './interviews/types';
 import type { InsightsService } from './insights/types';
+import type { VisibilityService } from './visibility/types';
 import type { NeedsYouService } from './needs-you/types';
 import type { AutoAttemptService } from './auto-attempt/types';
 import type { ExtensionService } from './extension/types';
@@ -164,4 +165,6 @@ export interface AppDeps {
   agents: AgentsApiService;
   /** Outcome insights and accept or dismiss (T-724). */
   insights: InsightsService;
+  /** Candidate visibility: opt in, renew, stop (T-975 part 3). */
+  visibility: VisibilityService;
 }

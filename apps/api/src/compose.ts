@@ -80,6 +80,7 @@ import { createFilesService } from './files/service.js';
 import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';
 import { createInsightsService } from './insights/service.js';
+import { createVisibilityService } from './visibility/service.js';
 import { createNeedsYouService } from './needs-you/service.js';
 import { createOnboardingService } from './onboarding/service.js';
 import { createNotifyService } from './notify/service.js';
@@ -408,6 +409,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
+    visibility: createVisibilityService(),
     onboarding: createOnboardingService({ answers, aiConsent }),
     privacy: createPrivacyService({
       data,
