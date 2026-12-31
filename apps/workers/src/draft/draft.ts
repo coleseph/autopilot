@@ -18,6 +18,8 @@ import {
   saveDraftWhileDrafting,
 } from '@autopilot/db';
 import { currentOrigin, withSpan } from '@autopilot/observability';
+import type { QuestionMatcher } from '../apply/fields.js';
+import type { PlaceDeps } from './place.js';
 import {
   composeCoverLetterForJob,
   type CoverDeps,
@@ -31,8 +33,10 @@ import {
   type TailorOutcome,
 } from '../tailor/tailor.js';
 
-export interface DraftDeps extends TailorDeps, CoverDeps {
+export interface DraftDeps extends TailorDeps, CoverDeps, PlaceDeps {
   readonly data: DataAccess;
+  /** T-956 part 4: classifies form questions when the answers are prepared before placing. */
+  readonly matcher: QuestionMatcher;
   /** Overridable for tests; default to the real steps. */
   readonly tailor?: (
     deps: TailorDeps,
