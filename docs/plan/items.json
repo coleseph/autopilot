@@ -5758,6 +5758,47 @@
   "round": 3
  },
  {
+  "id": "T-889",
+  "wave": 11,
+  "lane": "A",
+  "model": "O",
+  "review": true,
+  "size": "S",
+  "pri": "HIGH",
+  "deps": [
+   "T-408",
+   "T-954"
+  ],
+  "dec": [
+   "D-26"
+  ],
+  "hot": "apps/extension",
+  "title": "The extension fills forms with an invisible bot check, and the person presses Submit",
+  "delivers": "cole approved this on 2026-12-31 ('Yes, fill and leave the check alone'); the amendment to ADR-0034 records it. Today the extension stops before the first field on any bot check, visible or not: `executeFillPlan` takes `passiveChecksOpen`, closed by default, and `startContent` (apps/extension/src/content/run.ts) never passes it. Pass it as open there, so a form whose only checks are passive in T-954's sense is filled. Nothing else opens: an interactive or unclassified check, an emailed code or a login wall stops the fill as today, also when it appears while filling. The extension never touches, reads, waits on or influences the check, and it never presses Submit; the person does. `detectOutcome` in the same file reports any check on the page as a challenge after the person submits, so with passive checks filled it must count only the ones that stop. Sending without a press (T-957, T-959) and the cloud runner keep their own switches and do not change. The build also updates `CLAUDE.md`, doc 05 and the threat register to say that filling is allowed and what still stops it.",
+  "acc": [
+   "Fixture forms with a passive check on Greenhouse, Lever and Ashby are filled, and a person's press is what submits them",
+   "A visible check, an unknown vendor, an emailed code and a login wall still stop the fill before the next field, also when a passive check turns visible while filling",
+   "After the person submits, a page that still shows only a passive check is not reported as a challenge; validation errors and a visible check are reported as before",
+   "No code reads, writes or waits on a check's field or frame, and the guards `extension-never-submits`, `extension-no-submit` and `challenge-token` are unchanged and pass",
+   "`SubmitGate` and the T-959 switch are unchanged: the runner still refuses a page with a passive check while the switch is off (test)"
+  ],
+  "tests": [
+   "Extension e2e on fixtures: passive, visible, and passive that turns visible",
+   "Unit tests of `detectOutcome` for both classes",
+   "The existing guard self-tests, unchanged"
+  ],
+  "files": [
+   "apps/extension/src/content/run.ts",
+   "apps/extension/e2e/*",
+   "packages/ats-core/README.md",
+   "CLAUDE.md",
+   "docs/plan/05_SECURITY_MODEL.md",
+   "docs/security/register/threats.py"
+  ],
+  "why": "A small change at a hard safety line, so Opus builds it and a reviewer checks the line.",
+  "round": 12
+ },
+ {
   "id": "T-832",
   "wave": 11,
   "lane": "D",

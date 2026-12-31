@@ -82,6 +82,15 @@ describe('placeApplication (T-956)', () => {
       expect(placeApplication(with_({ ...mine, ...over })).outcome).toBe('skip');
   });
 
+  it('T-894 AC 3: a board nobody confirmed is a click, never sent automatically, even when the person reserved it', () => {
+    for (const reservedBy of ['placer', 'user'] as const) {
+      const p = placeApplication(with_({ companyConfirmed: false, reservedBy }));
+      expect(p.outcome).toBe('click');
+      expect(p.lane).toBe('one_tap');
+      expect(p.reasons).toMatchObject([{ code: 'company_unconfirmed', category: 'user_choice' }]);
+    }
+  });
+
   it('match stage is provisional and an unread form is not Manual there', () => {
     const p = placeApplication(
       with_({ stage: 'match', reservedBy: null, form: { ...SENDABLE.form, known: false } }),

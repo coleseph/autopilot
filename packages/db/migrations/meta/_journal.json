@@ -1006,8 +1006,15 @@
     {
       "idx": 143,
       "version": "7",
-      "when": 1798731340642,
-      "tag": "0147_t971_source_identity",
+      "when": 1798731805944,
+      "tag": "0147_t894_verifier_confirmed",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798738551199,
+      "tag": "0148_t971_source_identity",
       "breakpoints": true
     }
   ]
