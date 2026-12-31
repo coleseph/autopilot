@@ -4,11 +4,12 @@
 # and everything runs.
 #   light.sh pull <base>          a pull request, checked out as merged into <base>
 #   light.sh main                 a push to main
-#   light.sh took-main <base> <head>   runs the base's copy of took-main.ts (needs node_modules)
+#   light.sh took-main <base> <head>   the same pull request, with <base> checked out and installed
+# On a pull request ci.yml runs main's copy of this file, so a pull request cannot shorten its own run.
 # light means one of two things:
 #   - it changes design documents only (docs/design/*.md), which no code and no test reads;
 #   - the same change passed before and the branch only took main since. The queue lands such a pull request
-#     only on the merge train, which runs everything.
+#     only on the merge train, which runs everything. The queue reads from the run whether it was whole.
 set -uo pipefail
 
 # Whether <from>..<to> changes design documents and nothing else.
@@ -54,10 +55,8 @@ case "${1:-}" in
     ;;
   took-main)
     script=tools/merge/took-main.ts
-    # Inside the checkout, so the copy finds node_modules.
-    if [ -n "$(git ls-tree --name-only "$2" -- "$script")" ] &&
-      git worktree add --quiet --detach "$PWD/.light-base" "$2" &&
-      answer=$(node --experimental-strip-types --no-warnings ".light-base/$script" --base "$2" --head "$3"); then
+    if [ "$(git rev-parse HEAD)" = "$2" ] && [ -f "$script" ] &&
+      answer=$(node --experimental-strip-types --no-warnings "$script" --base "$2" --head "$3"); then
       echo "$answer"
     else
       echo "light=false"

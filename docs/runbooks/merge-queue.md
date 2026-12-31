@@ -45,6 +45,8 @@ A labelled pull request from this repository lands when:
 - **Design documents only.** Every changed file is `docs/design/*.md`. No code reads those, and the one check that does is in `security-docs`. Other documents run everything, because tests read them. Main is let off the same way when such a document lands on files that passed.
 - **The branch only took main.** `ci-ok` passed on an earlier head with the same change, by the rule that also carries a review (`tools/merge/took-main.ts`). The merge train then runs every test on the files that land. The queue lands such a branch on the train and nowhere else, also when its own run was a full one.
 
+On a pull request main's copy of the rule decides, with main's packages. The queue does not repeat the decision: it reads from the run whether the tests ran (`coverage` passed), and whatever had a short run lands on the train, design documents aside.
+
 To see a whole run on a branch: `gh api -X POST repos/coleseph/autopilot/actions/workflows/ci.yml/dispatches -f ref=<branch>`.
 
 A test that starts to read `docs/design` has to run in one of the kept jobs, or the first case has to go.

@@ -116,7 +116,12 @@ echo '{"check_runs":[{"id":1,"name":"ci-ok","status":"completed","conclusion":"'
         },
       }).stdout.trim();
     const first = light('pull', 'HEAD^1');
-    return first === 'ask=true' ? light('took-main', git('rev-parse', 'HEAD^1'), head) : first;
+    if (first !== 'ask=true') return first;
+    const base = git('rev-parse', 'HEAD^1');
+    // It answers only from main's own files.
+    expect(light('took-main', base, head)).toBe('light=false');
+    git('checkout', '-q', '--detach', base);
+    return light('took-main', base, head);
   };
 
   it('lets the run off when ci-ok passed on the earlier head, and only then', () => {

@@ -348,6 +348,22 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
     expect(landed()).toEqual(['landed #2']);
   });
 
+  it('lands whatever had a short run on the train, also when it did more than take main (T-887 AC 2, 4)', () => {
+    open(2, 'apps/web/two.ts');
+    git('checkout', '-q', 'pr2');
+    put('apps/web/two.ts', 'edited\n');
+    save();
+    git('push', '-q', 'origin', 'pr2');
+    git('checkout', '-q', 'main');
+    writeFileSync(state, JSON.stringify({ ...read(), short: [git('rev-parse', 'pr2')] }));
+    next();
+    expect(landed()).toEqual([]);
+    expect(train()).not.toBe('');
+    finish(() => 'success');
+    next();
+    expect(landed()).toEqual(['landed #2']);
+  });
+
   it('does not run the slow tests again on a branch that only took main (T-887 AC 2)', () => {
     writeFileSync(state, JSON.stringify({ ...read(), slowTests: true }));
     open(2, 'apps/web/two.ts');
@@ -383,6 +399,7 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
   it('lands design documents at once, also after they took main (T-887 AC 1)', () => {
     open(2, 'docs/design/T-1.md');
     takeMain(2, 'apps/web/main.ts');
+    writeFileSync(state, JSON.stringify({ ...read(), short: [git('rev-parse', 'pr2')] }));
     next();
     expect(landed()).toEqual(['landed #2']);
   });

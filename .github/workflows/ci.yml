@@ -18,8 +18,9 @@ jobs:
   # What this run may leave out.
   # done: a train that landed put on main exactly the files it was tested with. Then nothing runs again.
   # light (T-887): the change is design documents only, or this pull request only took main since the same
-  # change passed. Then the jobs run that do not look at `light` below; ci-ok lists them. The queue lands
-  # a pull request of the second kind only on the merge train, which runs everything.
+  # change passed. Then the jobs run that do not look at `light` below; ci-ok lists them. The queue reads
+  # whether this run was whole, and lands one of the second kind only on the merge train, which runs everything.
+  # On a pull request main's files decide, installed from main's lockfile, so none can shorten its own run.
   tested:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -53,17 +54,32 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           case "$EVENT $REF" in
-            pull_request*) bash tools/ci/light.sh pull "HEAD^1" ;;
+            pull_request*)
+              echo "base=$(git rev-parse "HEAD^1")"
+              echo "head=$(git rev-parse "HEAD^2")"
+              if git show "HEAD^1:tools/ci/light.sh" > "$RUNNER_TEMP/light.sh"; then
+                bash "$RUNNER_TEMP/light.sh" pull "HEAD^1"
+              else
+                echo "light=false"
+              fi
+              ;;
             *" refs/heads/main") bash tools/ci/light.sh main ;;
             *) echo "light=false" ;;
           esac >> "$GITHUB_OUTPUT"
+      - name: From here on main's files, its setup action and its lockfile included
+        if: ${{ steps.light.outputs.ask == 'true' }}
+        env:
+          BASE: ${{ steps.light.outputs.base }}
+        run: git checkout --quiet --detach "$BASE"
       - uses: ./.github/actions/setup
         if: ${{ steps.light.outputs.ask == 'true' }}
       - id: took-main
         if: ${{ steps.light.outputs.ask == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/ci/light.sh took-main "$(git rev-parse "HEAD^1")" "$(git rev-parse "HEAD^2")" >> "$GITHUB_OUTPUT"
+          BASE: ${{ steps.light.outputs.base }}
+          HEAD: ${{ steps.light.outputs.head }}
+        run: bash tools/ci/light.sh took-main "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
   install:
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}

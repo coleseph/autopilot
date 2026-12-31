@@ -217,6 +217,19 @@ describe('slow tests (T-809)', () => {
     }
   });
 
+  it('decides with the files and the packages of main on a pull request (T-887 AC 4)', () => {
+    const job = ci.slice(ci.indexOf('\n  tested:\n'), ci.indexOf('\n  install:\n'));
+    expect(job).toContain('git show "HEAD^1:tools/ci/light.sh" > "$RUNNER_TEMP/light.sh"');
+    expect(job).toContain('bash "$RUNNER_TEMP/light.sh" pull "HEAD^1"');
+    const [checkout, setup, decide] = [
+      ...['git checkout --quiet --detach "$BASE"', 'uses: ./.github/actions/setup'],
+      ...['light.sh took-main "$BASE" "$HEAD"'],
+    ].map((s) => job.indexOf(s));
+    expect(checkout).toBeGreaterThan(0);
+    expect(setup).toBeGreaterThan(checkout ?? 0);
+    expect(decide).toBeGreaterThan(setup ?? 0);
+  });
+
   it('starts the phone builds from the queue, not on every push (T-887 AC 3)', () => {
     for (const file of ['mobile.yml', 'mobile-ios.yml']) {
       const on = read(`.github/workflows/${file}`).split('\npermissions:')[0] ?? '';

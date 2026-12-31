@@ -46,13 +46,21 @@ export function slowTests(sha: string): SlowTests | 'docs' | 'train' {
 const isDesign = (path: string): boolean => /^docs\/design\/[^/]+\.md$/u.test(path);
 
 /**
- * Whether a pull request may land only on the train. `ci` leaves most jobs out when a branch only took
- * main since the same change passed (T-887). The rule here is wider and asks nobody: a branch that ever
- * took main without changing its own work rides, whether its run was whole or not.
+ * Whether `ci` ran whole on this commit. It may leave most jobs out (T-887), and this reads what it did
+ * instead of working out what it should have done. The job `coverage` runs only when every shard of the
+ * unit and the integration tests passed, and is skipped in a short run.
+ */
+const ranWhole = (sha: string): boolean => github.checkResult(sha, 'coverage') === 'success';
+
+/**
+ * Whether a pull request may land only on the train: its own run was a short one, a train has to run its
+ * slow tests, or it ever took main without changing its own work. Design documents need no train.
  */
 export const rides = (sha: string): boolean =>
-  slowTests(sha) === 'train' ||
-  (!changedBy(sha).every(isDesign) && sameChangeBefore('origin/main', sha) !== undefined);
+  !changedBy(sha).every(isDesign) &&
+  (!ranWhole(sha) ||
+    slowTests(sha) === 'train' ||
+    sameChangeBefore('origin/main', sha) !== undefined);
 
 /** What the phone app is built from. */
 const PHONE =
