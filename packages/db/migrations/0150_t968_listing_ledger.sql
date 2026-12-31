@@ -35,6 +35,7 @@ CREATE FUNCTION listing_record_embedding(p_model text, p_tokens bigint, p_cost_m
   SET app.send_health = ''
   SET app.crawl_demand = ''
   SET app.detail_request = ''
+  SET app.job_archive = ''
   SET app.invite_redeem = ''
   SET app.user_id = ''
   SET app.system_scope = ''

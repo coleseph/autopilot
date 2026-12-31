@@ -28,6 +28,8 @@ export interface FetchLimits {
   readonly maxBytes: number;
   /** Max bytes on the wire (before decompression). */
   readonly maxWireBytes: number;
+  /** T-825: the decoded limit of a streamed list; STREAMED_LIST_MAX_BYTES when not given. */
+  readonly streamedMaxBytes?: number | undefined;
   /** Deadline for the whole fetch, redirects included. */
   readonly timeoutMs: number;
   readonly maxRedirects: number;
@@ -47,6 +49,21 @@ export const DEFAULT_LIMITS: FetchLimits = {
  */
 export const LIST_MAX_BYTES = 32 * 1024 * 1024;
 
+/**
+ * T-825: the most a list may decode to when it is read as a stream (`FetchRequest.stream`), one
+ * posting held at a time. The largest employers send 40 MB and more with every description;
+ * this stops an endless answer long after them. On the wire the same list may be 16 MiB.
+ */
+export const STREAMED_LIST_MAX_BYTES = 128 * 1024 * 1024;
+export const STREAMED_LIST_WIRE_BYTES = 16 * 1024 * 1024;
+
+/** Takes the decoded body of one request chunk by chunk instead of the fetcher keeping it. */
+export interface BodySink {
+  write(chunk: Buffer): void;
+  /** The body arrived whole; a throw here fails the request. */
+  end(): void;
+}
+
 export interface FetchRequest {
   readonly url: string;
   /**
@@ -59,6 +76,12 @@ export interface FetchRequest {
    * `maxBytes`. If it throws, the read ends there with that error (core/large-lists.ts).
    */
   readonly onLarge?: (() => void) | undefined;
+  /**
+   * T-825: a 2xx JSON answer goes to the sink chunk by chunk and `body` stays empty, so the list of
+   * the largest employers is never held whole. Raises the limits to STREAMED_LIST_*. Any other
+   * answer (an error, a page that is not JSON) is read as usual.
+   */
+  readonly stream?: BodySink | undefined;
   readonly etag?: string;
   readonly lastModified?: string;
   readonly accept?: string;
@@ -137,6 +160,7 @@ async function readCapped(
   limits: FetchLimits,
   signal: AbortSignal,
   large?: { readonly over: number; readonly on: () => void },
+  stream?: BodySink,
 ): Promise<Buffer> {
   const decoder = decoderFor(encoding);
   const chunks: Buffer[] = [];
@@ -162,7 +186,8 @@ async function readCapped(
         );
         throw refused;
       }
-      chunks.push(chunk);
+      if (stream === undefined) chunks.push(chunk);
+      else stream.write(chunk);
     }
   };
   try {
@@ -171,6 +196,7 @@ async function readCapped(
   } catch (err) {
     throw refused ?? err;
   }
+  stream?.end();
   return Buffer.concat(chunks, size);
 }
 
@@ -189,7 +215,12 @@ interface HopContext {
   readonly resolve: Resolver;
   readonly signal: AbortSignal;
   readonly large?: { readonly over: number; readonly on: () => void } | undefined;
+  /** The wire and decoded limits of a request that may be streamed. */
+  readonly streamed: FetchLimits;
 }
+
+const isJsonAnswer = (status: number, headers: Record<string, string>): boolean =>
+  status >= 200 && status < 300 && (headers['content-type'] ?? '').toLowerCase().includes('json');
 
 /** One request to a checked URL; redirects are reported, not followed. */
 async function fetchHop(
@@ -217,8 +248,10 @@ async function fetchHop(
     }
     return { kind: 'redirect', to: new URL(location, url) };
   }
+  const stream = req.stream !== undefined && isJsonAnswer(res.status, res.headers);
+  const limits = stream ? ctx.streamed : ctx.limits;
   const declared = Number(res.headers['content-length']);
-  if (Number.isFinite(declared) && declared > ctx.limits.maxWireBytes) {
+  if (Number.isFinite(declared) && declared > limits.maxWireBytes) {
     res.body.destroy();
     throw new FetchPolicyError(
       'response_too_large',
@@ -232,21 +265,30 @@ async function fetchHop(
   const body = await readCapped(
     res.body,
     res.headers['content-encoding'],
-    ctx.limits,
+    limits,
     ctx.signal,
     ctx.large,
+    stream ? req.stream : undefined,
   );
   return { kind: 'done', status: res.status, headers: res.headers, body };
 }
 
 /** The decoded limit of one request, and the hook for a read that passes the ordinary one. */
-function sizesFor(limits: FetchLimits, req: FetchRequest): Pick<HopContext, 'limits' | 'large'> {
+function sizesFor(
+  limits: FetchLimits,
+  req: FetchRequest,
+): Pick<HopContext, 'limits' | 'large' | 'streamed'> {
   const maxBytes =
     req.maxBytes === undefined
       ? limits.maxBytes
       : Math.max(limits.maxBytes, Math.min(req.maxBytes, LIST_MAX_BYTES));
   return {
     limits: { ...limits, maxBytes },
+    streamed: {
+      ...limits,
+      maxBytes: Math.max(limits.maxBytes, limits.streamedMaxBytes ?? STREAMED_LIST_MAX_BYTES),
+      maxWireBytes: Math.max(limits.maxWireBytes, STREAMED_LIST_WIRE_BYTES),
+    },
     large: req.onLarge === undefined ? undefined : { over: limits.maxBytes, on: req.onLarge },
   };
 }

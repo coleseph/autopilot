@@ -4,9 +4,14 @@
  * the watcher's tasks shown to an operator. The WebAuthn library is faked, as in the break-glass tests.
  */
 import { entryContentHash, TERMS_REGISTER } from '@autopilot/core';
-import { createTestDatabase, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  seedStaffForTest,
+  staffAuditsForTest,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createConsoleRig } from './console-rig.fixture.js';
+import { createConsoleRig } from './__tests__/console-rig.js';
 
 const URL_ = 'https://my.greenhouse.io/users/agreement';
 const hashOf = (system: string) =>
@@ -14,7 +19,7 @@ const hashOf = (system: string) =>
 const SAY = { capacity: 'owner', evidence: 'Read the page on 2026-12-26 and agree.' };
 
 describe.skipIf(process.env['DATABASE_URL'] === undefined)('terms console (T-953 2c)', () => {
-  let rig: Awaited<ReturnType<typeof createConsoleRig<Who, TestDatabase>>>;
+  let rig: Awaited<ReturnType<typeof createConsoleRig<Who, TestDatabase['pool']>>>;
   let db: TestDatabase;
   let ids: Record<Who, string>;
   type Who = 'alice' | 'bob' | 'lawyer';
@@ -37,12 +42,17 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('terms console (T-953
   };
 
   beforeAll(async () => {
-    rig = await createConsoleRig(await createTestDatabase(), {
-      alice: 'support',
-      bob: 'admin',
-      lawyer: 'support',
-    });
-    ({ db, ids } = rig);
+    db = await createTestDatabase();
+    rig = await createConsoleRig(
+      db,
+      { seedStaffForTest, staffAuditsForTest },
+      {
+        alice: 'support',
+        bob: 'admin',
+        lawyer: 'support',
+      },
+    );
+    ({ ids } = rig);
   });
   afterAll(async () => {
     await rig.close();
