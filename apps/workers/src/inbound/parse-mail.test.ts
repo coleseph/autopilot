@@ -39,6 +39,7 @@ describe('the mail parser child', () => {
       messageId: '<1@acme.example>',
       text: 'We would like to meet you.',
       calendar: null,
+      receivedFor: null,
       cut: false,
     });
   }, 20_000);

@@ -52,6 +52,8 @@ export interface GateDeps {
   readonly domain: string;
   readonly key: () => Promise<Uint8Array>;
   readonly store: GateStore;
+  /** Mailbox providers whose drops may pause an address: `PROVEN_FORWARDERS`. */
+  readonly proven: ReadonlySet<string>;
   readonly log: (line: Record<string, unknown>) => void;
   /** For the whole event, all recipients together. SES waits for it. */
   readonly budgetMs: number;
@@ -94,6 +96,8 @@ const namesApplicationAddress = (event: unknown, domain: string): boolean => {
   );
 };
 
+const hostOf = (address: string): string => address.trim().toLowerCase().split('@').at(-1) ?? '';
+
 export function createGate(deps: GateDeps): (event: unknown) => Promise<Disposition> {
   const { domain, store } = deps;
 
@@ -103,7 +107,9 @@ export function createGate(deps: GateDeps): (event: unknown) => Promise<Disposit
     const verdict = judge(mail, way, await store.find(hash), key);
     // The count decides nothing about this message, so a failure to count is not a failure.
     if (verdict.drop !== undefined)
-      await store.countDrop(hash, verdict.drop.ownMailbox).catch(() => undefined);
+      await store
+        .countDrop(hash, verdict.drop.ownMailbox && deps.proven.has(hostOf(mail.envelopeFrom)))
+        .catch(() => undefined);
     return verdict;
   };
 

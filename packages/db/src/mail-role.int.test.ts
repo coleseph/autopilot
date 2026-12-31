@@ -43,6 +43,12 @@ const COLUMNS = [
   'email_events SELECT(source)',
   'email_events SELECT(user_id)',
   'email_events UPDATE(linked_application_id)',
+  // T-1014 part 4: a held message that is sorted late, and the end of one (never when it was told).
+  'inbound_messages UPDATE(email_event_id)',
+  'inbound_messages UPDATE(forward_after)',
+  'inbound_messages UPDATE(held_reason)',
+  'inbound_messages UPDATE(sender_key)',
+  'inbound_messages UPDATE(state)',
   'interview_items UPDATE(cancelled_at)',
   'interview_items UPDATE(scheduled_at)',
   'interview_items UPDATE(status)',
@@ -110,6 +116,7 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
             AND has_function_privilege('autopilot_mail', p.oid, 'EXECUTE') ORDER BY 1`,
       ),
     ).toEqual([
+      'app_mail_objects',
       'app_mail_recipient',
       'llm_budget_release',
       'llm_budget_reserve',
@@ -117,8 +124,8 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
     ]);
     expect(
       await names(
-        `SELECT r.rolname AS n FROM pg_roles r, pg_proc p
-          WHERE p.proname = 'app_mail_recipient' AND NOT r.rolsuper AND r.rolname LIKE 'autopilot\\_%'
+        `SELECT DISTINCT r.rolname AS n FROM pg_roles r, pg_proc p
+          WHERE p.proname IN ('app_mail_recipient', 'app_mail_objects') AND NOT r.rolsuper AND r.rolname LIKE 'autopilot\\_%'
             AND has_function_privilege(r.oid, p.oid, 'EXECUTE') ORDER BY 1`,
       ),
     ).toEqual(['autopilot_mail', 'autopilot_mail_login', 'autopilot_migrator']);

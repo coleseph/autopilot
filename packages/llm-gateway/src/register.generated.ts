@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '325732554f0b0753b2cd6ec863efb5510677c671833aa5e505217dbe16d00ab8';
+export const REGISTER_HASH = 'a6d8e07c073ebaea4655771256164f457a2e0f3df6225afaa7e29958220eebe4';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -671,11 +671,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'guest_starts.updated_at': { cls: 'S0', flags: '' },
   'inbound_messages.created_at': { cls: 'S1', flags: '' },
   'inbound_messages.email_event_id': { cls: 'S1', flags: '' },
+  'inbound_messages.forward_after': { cls: 'S1', flags: '' },
   'inbound_messages.held_reason': { cls: 'S1', flags: '' },
   'inbound_messages.id': { cls: 'S1', flags: '' },
   'inbound_messages.mail_address_id': { cls: 'S1', flags: '' },
   'inbound_messages.object_key': { cls: 'S1', flags: '' },
+  'inbound_messages.sender_key': { cls: 'S2', flags: 'H' },
   'inbound_messages.state': { cls: 'S1', flags: '' },
+  'inbound_messages.told_at': { cls: 'S1', flags: '' },
   'inbound_messages.updated_at': { cls: 'S1', flags: '' },
   'inbound_messages.user_id': { cls: 'S1', flags: '' },
   'intent_lexicon.created_at': { cls: 'S0', flags: '' },

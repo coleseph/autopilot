@@ -47,6 +47,13 @@ export interface Verdict {
   readonly drop?: { readonly ownMailbox: boolean };
 }
 
+/**
+ * Mailbox providers whose envelope form on a forwarded copy we have recorded from real mailboxes
+ * (docs/runbooks/inbound-mail.md, section 5). Only their drops count toward a pause (T-1013 section 7).
+ * Empty until that is done: before it no address stops by itself.
+ */
+export const PROVEN_FORWARDERS: ReadonlySet<string> = new Set();
+
 const stop = (reason: GateReason, drop?: Verdict['drop']): Verdict =>
   drop === undefined ? { pass: false, reason } : { pass: false, reason, drop };
 const pass = (reason: GateReason): Verdict => ({ pass: true, reason });

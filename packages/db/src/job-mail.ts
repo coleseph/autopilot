@@ -5,6 +5,7 @@
  */
 import { isFreeMailDomain } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
+import type { HeldReason } from './schema/mail-addresses.js';
 import type { Tx } from './tx.js';
 
 export interface MailRecipient {
@@ -51,10 +52,15 @@ export type InboundSource = 'address' | 'forwarded';
 /** Where the message itself is: gone, waiting to be sent on, or held until the person was told. */
 export type InboundPlace =
   | { readonly state: 'sorted' }
-  | { readonly state: 'waiting'; readonly objectKey: string }
+  | {
+      readonly state: 'waiting';
+      readonly objectKey: string;
+      /** A hiring system over the limit of one sender: it goes on, an hour later. */
+      readonly later: boolean;
+    }
   | {
       readonly state: 'held';
-      readonly reason: 'spam' | 'virus' | 'old_address';
+      readonly reason: Exclude<HeldReason, 'unhandled'>;
       readonly objectKey: string;
     };
 
@@ -73,6 +79,38 @@ export async function earlierCopy(
   return row === undefined ? null : { objectKey: row.object_key };
 }
 
+/** What the person's application addresses let through lately. Held mail does not count (T-1013 section 7). */
+export interface MailCounts {
+  /** In the last 24 hours, from anyone. */
+  readonly day: number;
+  /** In the last hour, from this sender. */
+  readonly sender: number;
+}
+
+/**
+ * Counted from the rows. With `lock`, two messages at the same moment wait for each other, so that a
+ * flood cannot slip past the limit side by side.
+ */
+export async function mailCounts(
+  tx: Tx,
+  userId: string,
+  senderKey: string,
+  lock: boolean,
+): Promise<MailCounts> {
+  if (lock)
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`job-mail:${userId}`}, 0))`,
+    );
+  const res = await tx.execute<{ day: number; sender: number }>(sql`
+    SELECT count(*)::int AS day,
+           (count(*) FILTER (WHERE sender_key = decode(${senderKey}, 'hex')
+                               AND created_at > now() - interval '1 hour'))::int AS sender
+      FROM inbound_messages
+     WHERE user_id = ${userId} AND created_at > now() - interval '24 hours'
+       AND sender_key IS NOT NULL AND held_reason IS NULL`);
+  return res.rows[0] ?? { day: 0, sender: 0 };
+}
+
 /** Records one message; returns the id of its event, or null when it was recorded before. */
 export async function insertInboundMessage(
   tx: Tx,
@@ -83,6 +121,8 @@ export async function insertInboundMessage(
     /** Hex of the keyed hash that a second copy would have too. */
     readonly messageKey: string;
     readonly senderDomain: string | null;
+    /** Way 1: hex of the keyed hash that the limit of one sender counts by. */
+    readonly senderKey: string | null;
     readonly category: string;
     readonly confidence: number;
     readonly method: 'rule' | 'model' | null;
@@ -99,12 +139,87 @@ export async function insertInboundMessage(
     RETURNING id`);
   const id = res.rows[0]?.id;
   if (id === undefined) return null;
+  const later = m.place.state === 'waiting' && m.place.later;
+  // The clean-up may have held the message unsorted before. What the person did with it since stays.
   await tx.execute(sql`
-    INSERT INTO inbound_messages (user_id, email_event_id, mail_address_id, state, held_reason, object_key)
+    INSERT INTO inbound_messages AS i (user_id, email_event_id, mail_address_id, state, held_reason,
+                                       object_key, sender_key, forward_after)
     VALUES (${m.userId}, ${id}, ${m.addressId}, ${m.place.state},
             ${m.place.state === 'held' ? m.place.reason : null},
-            ${m.place.state === 'sorted' ? null : m.place.objectKey})`);
+            ${m.place.state === 'sorted' ? null : m.place.objectKey},
+            ${m.senderKey === null ? null : sql`decode(${m.senderKey}, 'hex')`},
+            ${later ? sql`now() + interval '1 hour'` : null})
+    ON CONFLICT (object_key, mail_address_id) WHERE object_key IS NOT NULL DO UPDATE
+       SET email_event_id = excluded.email_event_id, sender_key = excluded.sender_key,
+           state = CASE WHEN i.state = 'held' THEN excluded.state ELSE i.state END,
+           held_reason = CASE WHEN i.state = 'held' THEN excluded.held_reason ELSE i.held_reason END,
+           forward_after = CASE WHEN i.state = 'held' THEN excluded.forward_after ELSE i.forward_after END
+     WHERE i.email_event_id IS NULL`);
   return id;
+}
+
+/** What the rows say of one object in the bucket. A message for two of our addresses has two. */
+export interface MailObjectRow {
+  readonly objectKey: string;
+  readonly userId: string;
+  readonly addressId: string;
+  readonly state: 'sorted' | 'waiting' | 'held' | 'deleted';
+  readonly toldAt: Date | null;
+  readonly createdAt: Date;
+}
+
+/** Of any person. Under the scope `job_mail_lookup`. */
+export async function findMailObjects(tx: Tx, keys: readonly string[]): Promise<MailObjectRow[]> {
+  if (keys.length === 0) return [];
+  const res = await tx.execute<{
+    object_key: string;
+    user_id: string;
+    address_id: string;
+    state: MailObjectRow['state'];
+    told_at: Date | string | null;
+    created_at: Date | string;
+  }>(
+    sql`SELECT * FROM app_mail_objects(ARRAY[${sql.join(
+      keys.map((k) => sql`${k}`),
+      sql`, `,
+    )}]::text[])`,
+  );
+  return res.rows.map((r) => ({
+    objectKey: r.object_key,
+    userId: r.user_id,
+    addressId: r.address_id,
+    state: r.state,
+    toldAt: r.told_at === null ? null : new Date(r.told_at),
+    createdAt: new Date(r.created_at),
+  }));
+}
+
+/** Holds a message that nobody sorted within a day, so that its owner hears of it. */
+export async function holdUnhandled(
+  tx: Tx,
+  m: { readonly userId: string; readonly addressId: string; readonly objectKey: string },
+): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO inbound_messages (user_id, mail_address_id, state, held_reason, object_key)
+    VALUES (${m.userId}, ${m.addressId}, 'held', 'unhandled', ${m.objectKey})
+    ON CONFLICT (object_key, mail_address_id) WHERE object_key IS NOT NULL DO NOTHING`);
+}
+
+/**
+ * Gives up a held message; true when it may go. The row decides, in the moment of the update: the
+ * person may have asked for the message a second ago, and then it stays.
+ */
+export async function endHeldMail(
+  tx: Tx,
+  m: { readonly userId: string; readonly addressId: string; readonly objectKey: string },
+  toldBefore: Date,
+): Promise<boolean> {
+  const res = await tx.execute(sql`
+    UPDATE inbound_messages SET state = 'deleted'
+     WHERE user_id = ${m.userId} AND mail_address_id = ${m.addressId} AND object_key = ${m.objectKey}
+       AND state = 'held' AND told_at <= ${toldBefore.toISOString()}
+    RETURNING id`);
+  return res.rows.length > 0;
 }
 
 /**

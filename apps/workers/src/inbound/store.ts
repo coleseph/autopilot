@@ -1,8 +1,16 @@
 /** Where received mail lies (T-1013 section 3.2). The task role reaches this one bucket and no other. */
-import { DeleteObjectCommand, GetObjectCommand, type S3Client } from '@aws-sdk/client-s3';
-import type { JobMailStore } from '@autopilot/inbox';
+import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  type S3Client,
+} from '@aws-sdk/client-s3';
+import type { JobMailShelf } from '@autopilot/inbox';
 
-export function s3JobMailStore(client: Pick<S3Client, 'send'>, bucket: string): JobMailStore {
+const isGone = (e: unknown): boolean => e instanceof Error && e.name === 'NoSuchKey';
+
+export function s3JobMailStore(client: Pick<S3Client, 'send'>, bucket: string): JobMailShelf {
   return {
     async read(key) {
       try {
@@ -10,12 +18,41 @@ export function s3JobMailStore(client: Pick<S3Client, 'send'>, bucket: string): 
         if (out.Body === undefined) throw new Error('job mail object without a body');
         return await out.Body.transformToByteArray();
       } catch (e) {
-        if (e instanceof Error && e.name === 'NoSuchKey') return null;
+        if (isGone(e)) return null;
         throw e;
       }
     },
     async delete(key) {
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    },
+    async *list(prefix) {
+      let from: string | undefined;
+      do {
+        const page = await client.send(
+          new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: from }),
+        );
+        yield (page.Contents ?? []).flatMap((o) =>
+          o.Key === undefined || o.LastModified === undefined
+            ? []
+            : [{ key: o.Key, writtenAt: o.LastModified, bytes: o.Size ?? 0 }],
+        );
+        from = page.NextContinuationToken;
+      } while (from !== undefined);
+    },
+    async renew(key) {
+      try {
+        // Onto itself. S3 allows that only when something changes, so the metadata is written again.
+        await client.send(
+          new CopyObjectCommand({
+            Bucket: bucket,
+            Key: key,
+            CopySource: `${bucket}/${key.split('/').map(encodeURIComponent).join('/')}`,
+            MetadataDirective: 'REPLACE',
+          }),
+        );
+      } catch (e) {
+        if (!isGone(e)) throw e;
+      }
     },
   };
 }

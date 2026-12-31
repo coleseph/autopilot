@@ -1,5 +1,5 @@
 {
-  "id": "ec0c41bd-57e0-45ad-954e-7479d8c2e85d",
+  "id": "28781105-373a-4ae4-baa7-3818f1308b64",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -22027,7 +22027,7 @@
           "name": "email_event_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "mail_address_id": {
           "name": "mail_address_id",
@@ -22050,6 +22050,24 @@
         "object_key": {
           "name": "object_key",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sender_key": {
+          "name": "sender_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "forward_after": {
+          "name": "forward_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "told_at": {
+          "name": "told_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -22119,6 +22137,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "inbound_messages_object_key": {
+          "name": "inbound_messages_object_key",
+          "columns": [
+            {
+              "expression": "object_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "mail_address_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "object_key IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -22168,11 +22208,23 @@
       "checkConstraints": {
         "inbound_messages_state_ck": {
           "name": "inbound_messages_state_ck",
-          "value": "\"inbound_messages\".\"state\" in ('sorted', 'waiting', 'held')"
+          "value": "\"inbound_messages\".\"state\" in ('sorted', 'waiting', 'held', 'deleted')"
         },
         "inbound_messages_held_ck": {
           "name": "inbound_messages_held_ck",
-          "value": "(\"inbound_messages\".\"state\" = 'held') = (\"inbound_messages\".\"held_reason\" is not null) and \"inbound_messages\".\"held_reason\" in ('spam', 'virus', 'old_address')"
+          "value": "(\"inbound_messages\".\"state\" in ('held', 'deleted')) = (\"inbound_messages\".\"held_reason\" is not null) and \"inbound_messages\".\"held_reason\" in ('spam', 'virus', 'old_address', 'too_many', 'one_sender', 'unhandled')"
+        },
+        "inbound_messages_event_ck": {
+          "name": "inbound_messages_event_ck",
+          "value": "\"inbound_messages\".\"email_event_id\" is not null or \"inbound_messages\".\"held_reason\" is not distinct from 'unhandled'"
+        },
+        "inbound_messages_sender_ck": {
+          "name": "inbound_messages_sender_ck",
+          "value": "octet_length(\"inbound_messages\".\"sender_key\") = 32"
+        },
+        "inbound_messages_told_ck": {
+          "name": "inbound_messages_told_ck",
+          "value": "\"inbound_messages\".\"state\" <> 'deleted' or \"inbound_messages\".\"told_at\" is not null"
         },
         "inbound_messages_object_ck": {
           "name": "inbound_messages_object_ck",

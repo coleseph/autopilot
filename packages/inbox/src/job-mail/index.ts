@@ -12,6 +12,7 @@ export {
 export {
   judge,
   judgeWithoutRecord,
+  PROVEN_FORWARDERS,
   type AddressRecord,
   type GateMail,
   type Verdict,

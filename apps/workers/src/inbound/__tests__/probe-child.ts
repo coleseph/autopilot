@@ -33,6 +33,7 @@ process.stdin.on('end', () => {
         messageId: null,
         text: seen.join('|'),
         calendar: null,
+        receivedFor: null,
         cut: false,
       }),
     );

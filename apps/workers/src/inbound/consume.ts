@@ -38,7 +38,8 @@ async function one(deps: ConsumeDeps, m: Message): Promise<void> {
   }
 }
 
-const pause = (ms: number, signal: AbortSignal): Promise<void> =>
+/** Waits, or ends at once when `signal` aborts. */
+export const pause = (ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve) => {
     const done = () => {
       clearTimeout(timer);

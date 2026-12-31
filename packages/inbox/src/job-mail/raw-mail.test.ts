@@ -19,6 +19,7 @@ describe('T-1014: a message as it was received', () => {
       messageId: '<abc@us.greenhouse-mail.io>',
       text: `Hello Jane${eol}Bye`,
       calendar: null,
+      receivedFor: null,
       cut: false,
     });
   });
@@ -226,4 +227,18 @@ describe('T-1014: hostile mail', () => {
       if (got.from !== null) expect(got.from.address).toMatch(/^[^\s<>@]+@[^\s<>@]+$/u);
     }
   }, 60_000);
+
+  it.each([
+    [
+      'from a (a [1.2.3.4]) by b with SMTP id x\r\n for Jane.K7@Replies.example;\r\n Thu, 31 Dec',
+      'jane.k7@replies.example',
+    ],
+    ['by b with SMTP id x for <a@b.example>; Thu, 31 Dec', 'a@b.example'],
+    ['by b with SMTP id x; Thu, 31 Dec', null],
+    ['by b for nobody; Thu', null],
+  ])('whom SES took it for: %j', (received, expected) => {
+    // Only the first line is SES's. A sender can write as many below it as they like.
+    const raw = `Received: ${received}\r\nReceived: by evil for eve@replies.example; x\r\nFrom: a@b.example\r\n\r\nx`;
+    expect(readRawMail(Buffer.from(raw)).receivedFor).toBe(expected);
+  });
 });

@@ -28,6 +28,8 @@ export interface RawMail {
   readonly messageId: string | null;
   readonly text: string;
   readonly calendar: string | null;
+  /** The address SES took it for, by the first Received line, which SES writes above all others. */
+  readonly receivedFor: string | null;
   /** A limit was reached: something in the message was not read. */
   readonly cut: boolean;
 }
@@ -193,6 +195,13 @@ function take(bytes: Buffer, leaf: Leaf, end: number, body: Body): { cut: boolea
   return { cut: stop < end };
 }
 
+/** `from … by … with SMTP id … for <a@b>; date`. Later Received lines are the sender's word. */
+function receivedFor(headers: readonly Header[]): string | null {
+  const value = headers.find((h) => h.name === 'received')?.value.slice(0, 2_000) ?? '';
+  const m = /\sfor\s+<?([^\s<>;,]{1,320})>?\s*(?:;|$)/iu.exec(value);
+  return m?.[1]?.includes('@') === true ? m[1].toLowerCase() : null;
+}
+
 export function readRawMail(input: Uint8Array): RawMail {
   const bytes = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   const body: Body = {};
@@ -214,6 +223,7 @@ export function readRawMail(input: Uint8Array): RawMail {
     messageId: messageId === undefined || messageId === '' ? null : messageId.slice(0, 1_000),
     text: text.slice(0, RAW_MAIL_LIMITS.text),
     calendar: body.calendar?.slice(0, RAW_MAIL_LIMITS.text) ?? null,
+    receivedFor: receivedFor(headers),
     cut: cut || short || text.length > RAW_MAIL_LIMITS.text,
   };
 }

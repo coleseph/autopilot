@@ -36,6 +36,7 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'recipient_name',
   'salt',
   'sender_address',
+  'sender_key',
   'subject_hash',
   'token_hash',
   'trace_file_id',

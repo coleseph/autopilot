@@ -14,10 +14,12 @@ import {
   findMailRecipient,
   insertInboundMessage,
   isEmployerDomain,
+  mailCounts,
   userTimeZone,
   type DataAccess,
   type InboundPlace,
   type InboundSource,
+  type MailCounts,
   type MailRecipient,
   type Tx,
 } from '@autopilot/db';
@@ -42,10 +44,24 @@ import { judge, namedAddresses } from './gate.js';
 import type { RawMail } from './raw-mail.js';
 import { screenedModel, type Screen } from './screened-model.js';
 
-export interface JobMailStore {
+interface JobMailStore {
   /** The message, or null when it is gone. */
   read(objectKey: string): Promise<Uint8Array | null>;
   delete(objectKey: string): Promise<void>;
+}
+
+/** What the hourly clean-up needs besides. */
+export interface JobMailShelf extends JobMailStore {
+  /** Every object under a prefix, a page at a time. */
+  list(prefix: string): AsyncIterable<readonly StoredMail[]>;
+  /** Writes the object anew, so that the backstop of the bucket starts again. Nothing when it is gone. */
+  renew(objectKey: string): Promise<void>;
+}
+
+export interface StoredMail {
+  readonly key: string;
+  readonly writtenAt: Date;
+  readonly bytes: number;
 }
 
 export interface JobMailSorterDeps {
@@ -62,6 +78,13 @@ export interface JobMailSorterDeps {
   readonly screen: Screen;
   readonly logger?: Logger;
 }
+
+/**
+ * What one person's application addresses take before mail is held (T-1013 section 7): 200 messages a
+ * day, 20 an hour from one sender. A sign-in code is counted apart, so that other mail never delays
+ * it; from a sender we do not know only five an hour pass, because anyone can write what looks like one.
+ */
+const JOB_MAIL_LIMITS = { day: 200, sender: 20, unknownCodes: 5 } as const;
 
 /** What became of the message for one address. */
 export type SortResult = 'sorted' | 'waiting' | 'held' | 'copy' | 'refused' | 'gone';
@@ -129,17 +152,40 @@ function messageKey(deps: JobMailSorterDeps, s: Seen, authenticated: string | nu
     .digest('hex');
 }
 
-/** Way 1: may it go on at once? (T-1013 section 3.5). A hiring system's mail and an employer's always may. */
-function placeOf(s: Seen, cls: EmailClassification, employer: boolean): InboundPlace {
-  if (s.to.way === 'forwarding') return { state: 'sorted' };
+/**
+ * For the limit of one sender: the person, the whole address, codes apart. Whether SES vouches for the
+ * sender is part of it, or a stranger could use up an employer's share under their name.
+ */
+function senderKey(deps: JobMailSorterDeps, s: Seen, vouched: boolean, code: boolean): string {
+  const sender = s.mail?.from?.address.toLowerCase() ?? '';
+  return createHmac('sha256', deps.key)
+    .update(JSON.stringify(['job-mail:v1:sender', s.to.userId, vouched, code, sender]))
+    .digest('hex');
+}
+
+/**
+ * Way 1: may it go on at once? (T-1013 sections 3.5 and 7). A hiring system's mail and an employer's
+ * always may; over the limit of one sender it goes an hour later.
+ */
+function placeOf(
+  s: Seen,
+  cls: EmailClassification,
+  employer: boolean,
+  counts: MailCounts,
+): InboundPlace {
   const objectKey = s.a.receipt.action.objectKey;
   if (s.a.receipt.virusVerdict.status === 'FAIL')
     return { state: 'held', reason: 'virus', objectKey };
-  if (cls.trustedAts || employer) return { state: 'waiting', objectKey };
+  if (cls.trustedAts || employer)
+    return { state: 'waiting', objectKey, later: counts.sender >= JOB_MAIL_LIMITS.sender };
   if (s.a.receipt.spamVerdict.status === 'FAIL')
     return { state: 'held', reason: 'spam', objectKey };
   if (s.to.replaced) return { state: 'held', reason: 'old_address', objectKey };
-  return { state: 'waiting', objectKey };
+  const code = cls.category === 'verification_code';
+  if (counts.sender >= (code ? JOB_MAIL_LIMITS.unknownCodes : JOB_MAIL_LIMITS.sender))
+    return { state: 'held', reason: 'one_sender', objectKey };
+  if (counts.day >= JOB_MAIL_LIMITS.day) return { state: 'held', reason: 'too_many', objectKey };
+  return { state: 'waiting', objectKey, later: false };
 }
 
 /**
@@ -151,10 +197,9 @@ function mayMove(s: Seen): boolean {
   return namedAddresses(gateMailOf(s.a))?.some((n) => n.toLowerCase() === s.address) ?? false;
 }
 
-async function classify(deps: JobMailSorterDeps, s: Seen, domain: string | null, clean: boolean) {
+async function classify(deps: JobMailSorterDeps, s: Seen, domain: string | null, ask: boolean) {
   if (s.mail === null) return { ...UNREAD, senderDomain: domain };
-  // Mail that SES warns about is read by the fixed rules alone, unless a hiring system sent it.
-  const model = clean ? (deps.model?.(s.to.userId) ?? null) : null;
+  const model = ask ? (deps.model?.(s.to.userId) ?? null) : null;
   return classifyMessage(
     {
       from: fromLine(s.mail),
@@ -192,6 +237,7 @@ async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
     copy: await earlierCopy(tx, userId, source, key),
     zone: await userTimeZone(tx, userId),
     employer: authenticated && domain !== null && (await isEmployerDomain(tx, userId, domain)),
+    counts: await mailCounts(tx, userId, senderKey(deps, s, authenticated, false), false),
   }));
   // The queue may bring the same message twice. A way 1 object that a row points at stays.
   if (known.copy !== null) return known.copy.objectKey === objectKey ? 'waiting' : 'copy';
@@ -199,22 +245,32 @@ async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
   const { spamVerdict, virusVerdict } = s.a.receipt;
   const hiringSystem = authenticated && domain !== null && isAtsDomain(domain);
   const clean = virusVerdict.status !== 'FAIL' && (spamVerdict.status !== 'FAIL' || hiringSystem);
-  const cls = await classify(deps, s, domain, clean);
+  // Mail that SES warns about, and a flood from strangers, are read by the fixed rules alone.
+  const flood =
+    !hiringSystem &&
+    !known.employer &&
+    (known.counts.day >= JOB_MAIL_LIMITS.day || known.counts.sender >= JOB_MAIL_LIMITS.sender);
+  const cls = await classify(deps, s, domain, clean && !flood);
   const receivedAt = new Date(s.a.receipt.timestamp);
-  const place = placeOf(s, cls, known.employer);
   const moves = clean && s.mail !== null && mayMove(s);
   const interview =
     moves && cls.category === 'interview_scheduling'
       ? interviewFacts(s.mail.text, cls.authenticated, receivedAt, known.zone)
       : null;
   const invitation = moves ? invitationOf(deps, s, cls) : null;
+  const sender = senderKey(deps, s, authenticated, cls.category === 'verification_code');
   return asUser(deps, userId, 'job mail record', async (tx) => {
+    const place: InboundPlace =
+      way === 'forwarding'
+        ? { state: 'sorted' }
+        : placeOf(s, cls, known.employer, await mailCounts(tx, userId, sender, true));
     const eventId = await insertInboundMessage(tx, {
       userId,
       addressId,
       source,
       messageKey: key,
       senderDomain: domain,
+      senderKey: way === 'application' ? sender : null,
       category: cls.category,
       confidence: cls.confidence,
       method: cls.method === 'none' ? null : cls.method,

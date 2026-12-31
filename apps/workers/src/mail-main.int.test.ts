@@ -6,7 +6,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DeleteObjectCommand, type GetObjectCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  ListObjectsV2Command,
+  type GetObjectCommand,
+} from '@aws-sdk/client-s3';
 import { DeleteMessageCommand } from '@aws-sdk/client-sqs';
 import type { DataAccessHandle } from '@autopilot/db';
 import {
@@ -48,6 +52,12 @@ function cloud() {
       objects.delete(cmd.input.Key ?? '');
       return Promise.resolve({});
     }
+    if (cmd instanceof ListObjectsV2Command)
+      return Promise.resolve({
+        Contents: [...objects.keys()]
+          .filter((k) => k.startsWith(cmd.input.Prefix ?? ''))
+          .map((Key) => ({ Key, LastModified: new Date(), Size: 1 })),
+      });
     const bytes = objects.get((cmd as GetObjectCommand).input.Key ?? '');
     if (bytes === undefined)
       return Promise.reject(Object.assign(new Error('gone'), { name: 'NoSuchKey' }));
@@ -152,6 +162,10 @@ describe.skipIf(DATABASE_URL === undefined)('the mail service (T-1014 part 3)', 
   it('is ready when the database answers', async () => {
     const res = await fetch(`http://127.0.0.1:${String(service?.healthPort)}/readyz`);
     expect(res.status).toBe(200);
+    // The hourly clean-up starts with the service.
+    await vi.waitFor(() => {
+      expect(written).toContain('job mail tidied');
+    });
   });
 
   it('T-1014 AC 3: a reply is sorted, its object goes, and nothing it says is written anywhere', async () => {

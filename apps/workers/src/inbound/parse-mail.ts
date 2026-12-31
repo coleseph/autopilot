@@ -20,6 +20,7 @@ const Read = z.strictObject({
   messageId: z.string().max(1_000).nullable(),
   text: z.string().max(200_000),
   calendar: z.string().max(200_000).nullable(),
+  receivedFor: z.string().max(320).nullable(),
   cut: z.boolean(),
 }) satisfies z.ZodType<RawMail>;
 

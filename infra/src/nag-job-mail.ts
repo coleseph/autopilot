@@ -12,7 +12,10 @@ export const JOB_MAIL_ACKNOWLEDGEMENTS: readonly Ack[] = [
   },
   {
     path: 'Sorter/TaskRole',
-    ids: (c) => [res(`${c.arnOf('Store/Bucket')}/*`)], // every message, and only in this bucket
+    ids: (c) => [
+      res(`${c.arnOf('Store/Bucket')}/*`), // every message, and only in this bucket
+      res(`${c.arnOf('Store/Bucket')}/application/*`), // way 1, written anew by the clean-up
+    ],
     reason: RESOURCE_SCOPED,
   },
   {

@@ -60,6 +60,13 @@ describe('export plan', () => {
     expect(plan.map((p) => p.table)).not.toContain('mail_address_hashes');
   });
 
+  it('T-1014 AC 10: what came to them is in the export, without the hash of the sender', () => {
+    const columns = plan.find((p) => p.table === 'inbound_messages')?.columns ?? [];
+    for (const plain of ['email_event_id', 'state', 'held_reason', 'told_at'])
+      expect(columns.find((c) => c.name === plain)?.treatment).toBe('plain');
+    expect(columns.find((c) => c.name === 'sender_key')?.treatment).toBe('omit');
+  });
+
   it('every S3 value column is either decrypted, a pointer, or omitted: never exported as plain ciphertext', () => {
     for (const t of REGISTER.filter((r) => r.owner === 'user'))
       for (const col of t.columns.filter((c) => c.cls === 'S3' && c.flags.includes('E')))

@@ -5,6 +5,7 @@ import { ApplicationScalingAction, SnsAction } from 'aws-cdk-lib/aws-cloudwatch-
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import * as logs from 'aws-cdk-lib/aws-logs';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
@@ -55,6 +56,7 @@ export class JobMailService extends Construct {
     });
     if (props.config.name === 'prod') this.scale(service, props.jobMail);
     this.downAlarm(service, props.platform);
+    this.tidyAlarms(props);
   }
 
   private task(props: JobMailServiceProps): ecs.FargateTaskDefinition {
@@ -175,6 +177,47 @@ export class JobMailService extends Construct {
       evaluationPeriods: MAIL_SCALING.inMinutes,
       treatMissingData: cw.TreatMissingData.NOT_BREACHING,
     }).addAlarmAction(step('In', -1, Duration.seconds(300)));
+  }
+
+  /** The hourly clean-up speaks in two log lines (packages/inbox/src/job-mail/tidy.ts). */
+  private tidyAlarms({ config, platform, jobMail }: JobMailServiceProps): void {
+    for (const [id, line, alarm] of [
+      [
+        'NeedsALook',
+        'job mail needs a look',
+        {
+          alarmDescription:
+            'Page: a reply was not sorted within a day, its owner is unknown, or its owner was not told in 8 days. The log line has the counts. See docs/runbooks/inbound-mail.md section 7.',
+          comparisonOperator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+          threshold: 0,
+          evaluationPeriods: 1,
+          treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+        },
+      ],
+      [
+        'NotTidied',
+        'job mail tidied',
+        {
+          alarmDescription:
+            'Page: the hourly clean-up of received mail has not worked for three hours. It keeps mail that somebody is still owed from the 21 day rule of the bucket. See docs/runbooks/inbound-mail.md section 7.',
+          comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+          threshold: 1,
+          evaluationPeriods: 3,
+          treatMissingData: cw.TreatMissingData.BREACHING,
+        },
+      ],
+    ] as const) {
+      const metric = new logs.MetricFilter(this, `${id}Filter`, {
+        logGroup: jobMail.sorter.logGroup,
+        filterPattern: logs.FilterPattern.literal(`"${line}"`),
+        metricNamespace: 'Autopilot/JobMail',
+        metricName: `${config.name}-${id}`,
+        metricValue: '1',
+      }).metric({ statistic: 'Sum', period: Duration.hours(1) });
+      new cw.Alarm(this, id, { metric, ...alarm }).addAlarmAction(
+        new SnsAction(platform.alarmTopic),
+      );
+    }
   }
 
   private downAlarm(service: ecs.FargateService, platform: PlatformStack): void {

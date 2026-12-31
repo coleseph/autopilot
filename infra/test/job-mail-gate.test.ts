@@ -3,7 +3,7 @@
  * fails, and what it writes to its log. The rules themselves: packages/inbox/src/job-mail.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { jobMailHash, type AddressRecord } from '@autopilot/inbox/job-mail';
+import { jobMailHash, PROVEN_FORWARDERS, type AddressRecord } from '@autopilot/inbox/job-mail';
 import { createGate, type GateDeps } from '../lambda/job-mail-gate/gate-handler.js';
 import { gateMetric } from '../lambda/job-mail-gate/metric.js';
 
@@ -62,6 +62,7 @@ function gate(over: Partial<GateDeps> = {}) {
     log: (line) => {
       lines.push(line);
     },
+    proven: new Set(['gmail.example']),
     budgetMs: 200,
     ...over,
   });
@@ -96,6 +97,15 @@ describe('T-1014: the gate answers SES', () => {
     await run(event([FWD], 'x@y.example', { source, spf: 'FAIL' }));
     await run(event([FWD], 'x@y.example', { source: 'junk@evil.example', spf: 'PASS' }));
     expect(countDrop.mock.calls.map((c) => (c as unknown[])[1])).toEqual([true, false, false]);
+  });
+
+  it('T-1014 AC 9: no provider counts before its form is recorded from real mailboxes', async () => {
+    // Fill the table in docs/runbooks/inbound-mail.md section 5 before this list grows.
+    expect([...PROVEN_FORWARDERS]).toEqual([]);
+    const { run, countDrop } = gate({ proven: PROVEN_FORWARDERS });
+    const source = `jane.planted+caf_=f-planted=in.${DOMAIN}@gmail.example`;
+    await run(event([FWD], 'x@y.example', { source, spf: 'PASS' }));
+    expect(countDrop).toHaveBeenCalledWith(jobMailHash(KEY, 'address', FWD), false);
   });
 
   it('lets a message through when one of several addresses passes, and ignores hosts not ours', async () => {

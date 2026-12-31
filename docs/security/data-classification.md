@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-156 tables, 1686 columns: 5 S3, 100 S2, 907 S1, 674 S0.
+156 tables, 1689 columns: 5 S3, 101 S2, 909 S1, 674 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -176,7 +176,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`mail_addresses`](#mail_addresses) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_rule_targets`](#mail_rule_targets) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_address_hashes`](#mail_address_hashes) | Inbox | system | yes | S2 | T-1014 | for good: an address is never given twice |
-| [`inbound_messages`](#inbound_messages) | Inbox | user | yes | S1 | T-1014 | 18 months |
+| [`inbound_messages`](#inbound_messages) | Inbox | user | yes | S2 | T-1014 | 18 months |
 
 ## 3. Columns by table
 
@@ -3164,11 +3164,14 @@ No sender, subject or text. The message itself is in the job mail bucket, under 
 |---|---|---|---|
 | `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
-| `email_event_id` | S1 |  | what the message was |
+| `email_event_id` | S1 |  | what the message was; null when it was never sorted |
 | `mail_address_id` | S1 |  |  |
-| `state` | S1 |  | sorted (nothing of it is left) \| waiting (to be sent on, T-1016) \| held (until the person was told) |
-| `held_reason` | S1 |  | spam \| virus \| old_address |
-| `object_key` | S1 |  | SES message id under the prefix of its way; null once the message is gone |
+| `state` | S1 |  | sorted (nothing of it is left) \| waiting (to be sent on, T-1016) \| held (until 7 days after the person was told) \| deleted (after that) |
+| `held_reason` | S1 |  | spam \| virus \| old_address \| too_many \| one_sender \| unhandled |
+| `object_key` | S1 |  | SES message id under the prefix of its way; null when nothing was kept |
+| `sender_key` | S2 | H | keyed hash of the person and the sender, for the limit of one sender; way 1 only |
+| `forward_after` | S1 |  | a hiring system over that limit waits until then |
+| `told_at` | S1 |  | when the person was told that the message is held |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

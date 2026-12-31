@@ -6,7 +6,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import { taskRoleName } from '../org-guardrails.js';
-import type { JobMailStore } from './job-mail-store.js';
+import { APPLICATION_PREFIX, type JobMailStore } from './job-mail-store.js';
 
 /** The sorter's own login (migration t1014_job_mail): its grants are listed in db-iam.md. */
 export const JOB_MAIL_SORTER_LOGIN = 'autopilot_mail_login';
@@ -72,6 +72,18 @@ export class JobMailSorterAccess extends Construct {
         sid: 'MailTake',
         actions: ['s3:GetObject', 's3:DeleteObject'],
         resources: [store.bucket.arnForObjects('*')],
+      },
+      // The clean-up writes a message anew that somebody is still owed (T-1013 section 3.5). Way 1 only.
+      {
+        sid: 'MailKeep',
+        actions: ['s3:PutObject'],
+        resources: [store.bucket.arnForObjects(`${APPLICATION_PREFIX}*`)],
+      },
+      {
+        sid: 'MailSeal',
+        actions: ['kms:GenerateDataKey'],
+        resources: [store.key.keyArn],
+        conditions: { StringEquals: { 'kms:ViaService': `s3.${region}.amazonaws.com` } },
       },
       // Without it S3 answers "denied" for a message that is gone, and the queue would keep on trying.
       { sid: 'MailGoneIsGone', actions: ['s3:ListBucket'], resources: [store.bucket.bucketArn] },

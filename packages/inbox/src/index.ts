@@ -5,4 +5,5 @@ export * from './classifier/index.js';
 export * from './gmail/index.js';
 export * from './scheduling/index.js';
 export * from './outcomes/index.js';
-export { createJobMailSorter, type JobMailStore } from './job-mail/sorter.js';
+export { createJobMailSorter, type JobMailShelf } from './job-mail/sorter.js';
+export { tidyJobMail } from './job-mail/tidy.js';

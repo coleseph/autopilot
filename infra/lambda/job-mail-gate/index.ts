@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { openMailGateStore } from '@autopilot/db/mail-gate';
+import { PROVEN_FORWARDERS } from '@autopilot/inbox/job-mail';
 import { z } from 'zod';
 import { gateMetric } from './metric.js';
 import { createGate } from './gate-handler.js';
@@ -49,6 +50,7 @@ export const handler = createGate({
   domain: env.JOB_MAIL_DOMAIN,
   key,
   store,
+  proven: PROVEN_FORWARDERS,
   log: (line) => {
     console.log(JSON.stringify(gateMetric(line, Date.now())));
   },

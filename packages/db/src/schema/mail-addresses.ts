@@ -87,6 +87,9 @@ export const mailRuleTargets = pgTable(
   ],
 );
 
+/** Why a message of way 1 was not sent on at once (T-1013 section 3.5). */
+export type HeldReason = 'spam' | 'virus' | 'old_address' | 'too_many' | 'one_sender' | 'unhandled';
+
 /**
  * inbound_messages (user, T-1014). Retention: 18 months. One row per message that came to an address of
  * ours, next to its email_events row, which holds what the message was. No subject, sender or text.
@@ -98,26 +101,37 @@ export const inboundMessages = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    emailEventId: uuid('email_event_id')
-      .notNull()
-      .references(() => emailEvents.id, { onDelete: 'cascade' }), // S1
+    /** Null for a message that was never sorted (held as `unhandled`). */
+    emailEventId: uuid('email_event_id').references(() => emailEvents.id, { onDelete: 'cascade' }), // S1
     mailAddressId: uuid('mail_address_id')
       .notNull()
       .references(() => mailAddresses.id, { onDelete: 'cascade' }), // S1
-    state: text('state').$type<'sorted' | 'waiting' | 'held'>().notNull(), // S1
-    heldReason: text('held_reason').$type<'spam' | 'virus' | 'old_address'>(), // S1
+    state: text('state').$type<'sorted' | 'waiting' | 'held' | 'deleted'>().notNull(), // S1
+    heldReason: text('held_reason').$type<HeldReason>(), // S1
     objectKey: text('object_key'), // S1
+    senderKey: hmac('sender_key'), // S2 H
+    forwardAfter: timestamp('forward_after', TZ), // S1
+    toldAt: timestamp('told_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('inbound_messages_event_key').on(t.emailEventId),
     index('inbound_messages_user_idx').on(t.userId, t.createdAt),
     index('inbound_messages_address_idx').on(t.mailAddressId),
-    check('inbound_messages_state_ck', sql`${t.state} in ('sorted', 'waiting', 'held')`),
+    check('inbound_messages_state_ck', sql`${t.state} in ('sorted', 'waiting', 'held', 'deleted')`),
     check(
       'inbound_messages_held_ck',
-      sql`(${t.state} = 'held') = (${t.heldReason} is not null) and ${t.heldReason} in ('spam', 'virus', 'old_address')`,
+      sql`(${t.state} in ('held', 'deleted')) = (${t.heldReason} is not null) and ${t.heldReason} in ('spam', 'virus', 'old_address', 'too_many', 'one_sender', 'unhandled')`,
     ),
+    check(
+      'inbound_messages_event_ck',
+      sql`${t.emailEventId} is not null or ${t.heldReason} is not distinct from 'unhandled'`,
+    ),
+    check('inbound_messages_sender_ck', sql`octet_length(${t.senderKey}) = 32`),
+    check('inbound_messages_told_ck', sql`${t.state} <> 'deleted' or ${t.toldAt} is not null`),
+    uniqueIndex('inbound_messages_object_key')
+      .on(t.objectKey, t.mailAddressId)
+      .where(sql`object_key IS NOT NULL`),
     check('inbound_messages_object_ck', sql`(${t.state} = 'sorted') = (${t.objectKey} is null)`),
   ],
 );

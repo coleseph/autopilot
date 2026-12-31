@@ -90,16 +90,21 @@ describe('T-1014: the mail service', () => {
       );
     expect(statements.flatMap((s) => asArray(s.Action)).sort()).toEqual([
       'kms:Decrypt',
+      // The clean-up writes a way 1 message anew, so that the bucket's 21 days start again.
+      'kms:GenerateDataKey',
       'rds-db:connect',
       's3:DeleteObject',
       's3:GetObject',
       's3:ListBucket',
+      's3:PutObject',
       'sqs:DeleteMessage',
       'sqs:ReceiveMessage',
     ]);
     for (const s of statements)
       expect(JSON.stringify(s.Resource)).toMatch(/StoreBucket|StoreKey|StoreQueue|dbuser/u);
     expect(JSON.stringify(statements)).toContain(`/${JOB_MAIL_SORTER_LOGIN}`);
+    const put = statements.find((s) => asArray(s.Action).includes('s3:PutObject'));
+    expect(JSON.stringify(put?.Resource)).toContain('/application/*');
     // The name that the key alarm spares.
     access.hasResourceProperties('AWS::IAM::Role', {
       RoleName: 'autopilot-prod-mail-workers-task',
@@ -107,6 +112,25 @@ describe('T-1014: the mail service', () => {
     // Nothing is added to its roles from the services stack.
     for (const id of Object.keys(services.findResources('AWS::IAM::Policy')))
       expect(id).not.toMatch(/JobMail/u);
+  });
+
+  it('T-1014 AC 3: pages when the hourly clean-up stops, and when a message needs a person', () => {
+    for (const [line, comparison, missing] of [
+      ['job mail needs a look', 'GreaterThanThreshold', 'notBreaching'],
+      ['job mail tidied', 'LessThanThreshold', 'breaching'],
+    ] as const) {
+      const [filter] = Object.values(
+        services.findResources('AWS::Logs::MetricFilter', {
+          Properties: { FilterPattern: `"${line}"` },
+        }),
+      ) as { Properties: { MetricTransformations: [{ MetricName: string }] } }[];
+      services.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        MetricName: filter?.Properties.MetricTransformations[0].MetricName,
+        ComparisonOperator: comparison,
+        TreatMissingData: missing,
+        AlarmActions: Match.anyValue(),
+      });
+    }
   });
 
   it('T-1014 AC 8: one to six tasks by the age of the oldest message, long before the page', () => {

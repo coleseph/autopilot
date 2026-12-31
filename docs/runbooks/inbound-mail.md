@@ -9,7 +9,11 @@ Two kinds of address, on two hosts, so that SES keeps them apart before any code
 | `<domain>`    | employers (way 1). Ours is the **only** copy      | `application/` | 21 days  |
 | `in.<domain>` | the person's own rule, which sends a copy (way 2) | `forwarding/`  | 7 days   |
 
-**What is not there yet.** Limits, the pause, deletion and the test message from outside come with T-1014 part 4, forwarding with T-1016. Do not do step 4 before part 4 is deployed: nothing would notice that mail no longer reaches us.
+**What is not there yet.** Do not do step 4 before all three are:
+
+- **The test message from outside** (T-1013 section 10). It needs a sender outside our SES account, whose credentials lie in Secrets Manager with an alarm of their own, and the domain. Without it nothing would notice that mail no longer reaches us. Its address belongs to no person, so it never shows in anybody's list.
+- **The notice about held mail** (T-1015 in the app, T-1016 by email). The clean-up deletes only what a person was told of, so until then held mail stays and pages after 8 days.
+- **Forwarding** (T-1016), which also sends the one bounce for a closed address. The mail service cannot send anything.
 
 ## 1. The domain
 
@@ -63,7 +67,13 @@ AWS does not document these, and the code must not rest on a guess. Write the da
 | Is SES's **DMARC** verdict `PASS` for those copies? Only then may a copy move an application | not yet run |
 | The announcement of a message with 100 KB of headers: is `headersTruncated` true?            | not yet run |
 
-**No address may pause by itself before the three rows about the envelope are filled in** (T-1013 section 7). The gate counts drops from the first day, and nothing acts on them.
+**No address pauses by itself before the three rows about the envelope are filled in** (T-1013 section 7). The gate counts drops from the first day. A drop counts toward a pause only when the host in its envelope sender is in `PROVEN_FORWARDERS` (`packages/inbox/src/job-mail/gate.ts`), and that list is empty. When the rows for a provider are filled in, add its host there in a pull request that quotes them. T-1017 tells the person that their address is paused, and starts it again.
+
+One more row to fill in, for the clean-up:
+
+| Question                                                                                                                                                            | Answer      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Is the first line of a stored message `Received: from … by inbound-smtp.… for <our address>; …`, written by SES, also when the message is for two of our addresses? | not yet run |
 
 ## 6. The mail service
 
@@ -74,10 +84,26 @@ AWS does not document these, and the code must not rest on a guess. Write the da
 - **Stopping it loses nothing.** Set the desired count to 0 to stop sorting; the queue keeps announcements for 7 days and the bucket keeps way 1 mail for 21.
 - **Measured** on 2026-12-31 with made-up mail and no model call: 20 messages a second for 30 seconds in one process on 4 processors, half of them done in 0.10 seconds and the slowest in 0.15. Reading one message costs about 0.1 seconds of processor time, so one task with one processor carries about 8 a second, and six carry the target twice over.
 
+### The clean-up
+
+Each task looks at every way 1 message in the bucket when it starts and once an hour after that. Two at the same time do no harm.
+
+| What it finds                                              | What it does                                                                                                                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| held, and its owner was told 7 days ago or more            | deletes it. The row stays and says `deleted`                                                                                                             |
+| still owed to somebody, and in the bucket for over 13 days | writes it anew, so that the 21 days of the bucket start again                                                                                            |
+| no row after a day                                         | holds it as `unhandled` under its owner's name. Sorting it later, from the dead letters, still works and replaces that                                   |
+| no row, and the address is closed or its account is gone   | deletes it, as the gate would have turned it away                                                                                                        |
+| no row, and the message does not say whom it was for       | keeps it, and pages every hour as `lost`. Find the announcement in the dead letters by the SES message id, which is the name of the object after the `/` |
+
+An `unhandled` message was never checked by us: SES's word about spam and viruses was in the announcement. T-1016 has to look at the `X-SES-Virus-Verdict` line before it sends one on.
+
 ## 7. Alarms
 
 - **`autopilot-<env>-job-mail-oldest`** (over 5 minutes): the sorter is down or behind. Look at the mail service first (section 6). No way 1 message is lost for 21 days.
 - **Fewer than one mail task for five minutes** (`JobMailDown` in the services stack): look at the service events. A wrong setting ends the task at once with exit code 78 and names the setting.
+- **`NeedsALook`** in the services stack: the log line `job mail needs a look` has the counts. `unhandled`: a message was not sorted within a day; look for the cause as for the dead letters. `lost`: see the table in section 6. `untold`: a message is held for over 8 days and nobody told its owner; the notice is broken. `overdue`: a message waits for over a day to be sent on. `heavy`: people with more than 1 GB held.
+- **`NotTidied`** in the services stack: no clean-up has worked for three hours. Held mail is safe until it is 21 days old. Look for `job mail clean-up failed` and `job mail not tidied` in the log.
 - **`autopilot-<env>-job-mail-dlq`**: a message failed five times. It is still in the bucket. Find the cause in the sorter's log (it names the class of the error, never the sender), fix it, then `aws sqs start-message-move-task --source-arn <dlq arn>`. The queue keeps the announcement for 7 days.
 - **`autopilot-<env>-job-mail-gate-errors`**: the gate failed or found no free instance. What SES did with the mail stands in section 5.
 - **`autopilot-<env>-job-mail-gate-slow`** and **`-gate-blind`**: the database is slow or away. Application mail goes through, forwarded copies are stopped, and the people have the originals. Fix the database.

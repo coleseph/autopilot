@@ -20,9 +20,12 @@ table("mail_address_hashes", "Inbox", "system", "T-1014", "for good: an address 
     ("address_hash", "S2", "H", "keyed hash of an address we gave out; no person, no time")], rls=True,
     note="Written only by app_mail_address_claim. No application role reads it.")
 table("inbound_messages", "Inbox", "user", "T-1014", "18 months", U(
-    ("email_event_id", "S1", "", "what the message was"), ("mail_address_id", "S1"),
-    ("state", "S1", "", "sorted (nothing of it is left) | waiting (to be sent on, T-1016) | held (until the person was told)"),
-    ("held_reason", "S1", "", "spam | virus | old_address"),
-    ("object_key", "S1", "", "SES message id under the prefix of its way; null once the message is gone")),
+    ("email_event_id", "S1", "", "what the message was; null when it was never sorted"), ("mail_address_id", "S1"),
+    ("state", "S1", "", "sorted (nothing of it is left) | waiting (to be sent on, T-1016) | held (until 7 days after the person was told) | deleted (after that)"),
+    ("held_reason", "S1", "", "spam | virus | old_address | too_many | one_sender | unhandled"),
+    ("object_key", "S1", "", "SES message id under the prefix of its way; null when nothing was kept"),
+    ("sender_key", "S2", "H", "keyed hash of the person and the sender, for the limit of one sender; way 1 only"),
+    ("forward_after", "S1", "", "a hiring system over that limit waits until then"),
+    ("told_at", "S1", "", "when the person was told that the message is held")),
     analytics=False,
     note="No sender, subject or text. The message itself is in the job mail bucket, under its own key.")

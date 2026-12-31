@@ -10,7 +10,7 @@ import { installEgressGuard } from '@autopilot/ats-core/egress';
 import { ConfigError, EXIT_CONFIG, formatConfigError } from '@autopilot/config';
 import { screenStartText } from '@autopilot/core';
 import { createDataAccess, poolAuthFromEnv } from '@autopilot/db';
-import { createGatewayEmailModel, createJobMailSorter } from '@autopilot/inbox';
+import { createGatewayEmailModel, createJobMailSorter, tidyJobMail } from '@autopilot/inbox';
 import {
   createLogger,
   initMetrics,
@@ -23,6 +23,7 @@ import { loadMailConfig, type MailBootConfig } from './inbound/config.js';
 import { consumeJobMail } from './inbound/consume.js';
 import { createMailParser } from './inbound/parse-mail.js';
 import { s3JobMailStore } from './inbound/store.js';
+import { tidyHourly } from './inbound/tidy-loop.js';
 import { buildGateway } from './runtime/boot-context.js';
 import { startHealthServer } from './runtime/health.js';
 
@@ -61,7 +62,7 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
   const gateway = buildGateway({ cfg, data, fallbacks });
   for (const tag of fallbacks)
     log.warn('dev stand-in in use', { component: tag, outcome: 'fallback' });
-  const sorter = createJobMailSorter({
+  const shared = {
     data,
     store: s3JobMailStore(clients.s3 ?? new S3Client(region), cfg.JOB_MAIL_BUCKET),
     parse: createMailParser(
@@ -69,11 +70,15 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
     ),
     key: Buffer.from(cfg.JOB_MAIL_ADDRESS_KEY, 'utf8'),
     domain: cfg.JOB_MAIL_DOMAIN,
+    logger: log,
+  };
+  const sorter = createJobMailSorter({
+    ...shared,
     model: (userId) => createGatewayEmailModel(gateway, userId),
     screen: screenStartText,
-    logger: log,
   });
-  return { log, data, sorter, sqs: clients.sqs ?? new SQSClient(region) };
+  const tidy = (signal: AbortSignal) => tidyJobMail(shared, signal);
+  return { log, data, sorter, tidy, sqs: clients.sqs ?? new SQSClient(region) };
 }
 
 export interface RunningMailService {
@@ -101,7 +106,7 @@ export async function mainMail(
     mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),
     service: 'workers',
   });
-  const { log, data, sorter, sqs } = compose(cfg, clients);
+  const { log, data, sorter, tidy, sqs } = compose(cfg, clients);
   const health = await startHealthServer({
     host: cfg.HEALTH_HOST,
     port: cfg.HEALTH_PORT,
@@ -112,6 +117,7 @@ export async function mainMail(
     { sqs, queueUrl: cfg.JOB_MAIL_QUEUE_URL, handle: (a) => sorter.handle(a), log },
     abort.signal,
   );
+  const cleaning = tidyHourly(tidy, log, abort.signal);
   health.state.ready = true;
   log.info('mail service started', {
     status: egress.active ? 'egress-guarded' : 'egress-by-infra',
@@ -123,7 +129,7 @@ export async function mainMail(
       (stopping ??= (async () => {
         health.state.stopping = true;
         abort.abort();
-        await loop;
+        await Promise.all([loop, cleaning]);
         await meters.forceFlush().catch(() => undefined);
         await meters.shutdown();
         await tracing.shutdown().catch(() => undefined);

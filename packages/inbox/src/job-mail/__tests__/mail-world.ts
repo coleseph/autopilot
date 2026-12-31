@@ -26,6 +26,8 @@ export interface Letter {
   virus?: Status;
   calendar?: string;
   truncated?: boolean;
+  /** What SES writes above the message; null for a line that names nobody. */
+  receivedFor?: string | null;
 }
 
 export const emailOf = (id: string) => `u-${id.slice(0, 8)}@example.test`;
@@ -64,7 +66,12 @@ export function announceLetter(
   const sesId = randomUUID();
   const way = recipients[0]?.endsWith(`@in.${domain}`) ? 'forwarding' : 'application';
   const objectKey = `${way}/${sesId}`;
+  const forWhom = l.receivedFor === undefined ? recipients[0] : l.receivedFor;
+  const received = `from mail.example (mail.example [192.0.2.1]) by inbound-smtp.us-east-1.amazonaws.com with SMTP id ${sesId}${
+    forWhom == null ? '' : `\r\n for ${forWhom}`
+  };\r\n Thu, 31 Dec 2026 12:00:00 +0000 (UTC)`;
   const headers = [
+    { name: 'Received', value: received },
     { name: 'From', value: l.from },
     { name: 'To', value: l.to ?? recipients.join(', ') },
     { name: 'Subject', value: l.subject ?? 'Your application' },
