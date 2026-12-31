@@ -271,6 +271,13 @@
       "original": "''",
       "reason": "Equivalent: atsName maps a missing ATS to a string no ATS Set holds; any other string not in those Sets (the mutant's) gives the same lookups, and the name is shown only for kinds in MANUAL_ONLY_ATS, which are never null.",
       "replacement": "\"Stryker was here!\""
+    },
+    {
+      "file": "packages/core/src/policy/match-placement.ts",
+      "mutator": "ConditionalExpression",
+      "original": "approval === null",
+      "reason": "Equivalent: without the check a missing approval throws on its first read and the catch returns the same `no_approval`.",
+      "replacement": "false"
     }
   ],
   "provenance": [

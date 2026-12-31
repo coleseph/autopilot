@@ -13,9 +13,11 @@ const NOTICES: Readonly<Record<string, string>> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reason?: string }>;
+  searchParams: Promise<{ reason?: string; flow?: string }>;
 }) {
-  const reason = (await searchParams).reason ?? '';
+  const { reason = '', flow } = await searchParams;
+  // T-902: a phone hand-off sent here for an invite code carries on as one.
+  const mobile = flow === 'mobile';
   const notice = NOTICES[reason];
   return (
     <main id="main" className="ap-shell__main">
@@ -24,11 +26,12 @@ export default async function LoginPage({
         <p>Sign in to see your jobs, applications and inbox.</p>
         {notice ? <p role="status">{notice}</p> : null}
         <Button asChild>
-          <a href="/auth/login">Continue</a>
+          <a href={mobile ? '/auth/login?flow=mobile' : '/auth/login'}>Continue</a>
         </Button>
         <details open={reason === 'invite'}>
           <summary>New here with an invite code?</summary>
           <form method="post" action="/auth/invite">
+            {mobile ? <input type="hidden" name="flow" value="mobile" /> : null}
             <label>
               Invite code{' '}
               <Input name="code" required maxLength={64} autoComplete="off" spellCheck={false} />

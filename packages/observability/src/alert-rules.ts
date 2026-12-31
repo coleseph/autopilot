@@ -277,6 +277,8 @@ export const OPS_ALARMS = {
   workflowFailuresMinutes: 15,
   llmBudgetRefusals: 50,
   llmBudgetRefusalsMinutes: 60,
+  /** T-863: one refusal for the visitors' pot means rules only for every visitor until midnight UTC. */
+  guestPotMinutes: 5,
   /** T-716 scanner: 3 failed scan attempts (clamd or object store) in 15 minutes. */
   scanFailures: 3,
   scanFailuresMinutes: 15,
@@ -361,6 +363,7 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'processing.oldest_waiting_seconds': [['stage']],
   'workflow.runs': [['outcome', 'workflow'], ['outcome']],
   'llm.calls': [['model', 'outcome'], ['outcome']],
+  'start.model_refused': [['outcome']],
   'files.scans': [['outcome']],
   'scanner.signature_age_seconds': [[]],
   'web.csp.violations': [['csp_directive'], []],

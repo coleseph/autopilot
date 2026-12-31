@@ -39,6 +39,8 @@ export const interviewItems = pgTable(
     thankYouSentAt: timestamp('thank_you_sent_at', TZ), // S1
     provider: text('provider'), // S0
     senderVerified: boolean('sender_verified').default(false).notNull(), // S1
+    /** When the organizer cancelled the invitation (T-847); the item stays so the person sees it. */
+    cancelledAt: timestamp('cancelled_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [

@@ -124,7 +124,7 @@ describe('ci-ok needs list', () => {
     expect(existsInfraWorkflow()).toBe(false);
     const infra = ci.slice(ci.indexOf('\n  infra:\n'), ci.indexOf('\n  ci-ok:\n'));
     expect(infra.match(/\n {4}if:.*/gu)).toEqual([
-      "\n    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}",
+      "\n    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' && needs.tested.outputs.light != 'true' }}",
     ]);
     expect(infra).toContain("steps.changed.outputs.run == 'true'");
     expect(infra).toContain('pnpm --filter @autopilot/infra test');
@@ -200,13 +200,46 @@ describe('slow tests (T-809)', () => {
   it('ci leaves them out on a pull request only', () => {
     const job = ci.slice(ci.indexOf('\n  slow:\n'), ci.indexOf('\n  infra:\n'));
     expect(job).toContain(
-      "if: ${{ !cancelled() && needs.tested.outputs.done != 'true' && github.event_name != 'pull_request' }}",
+      "if: ${{ !cancelled() && needs.tested.outputs.done != 'true' && needs.tested.outputs.light != 'true' && github.event_name != 'pull_request' }}",
     );
     expect(job).toContain('uses: ./.github/workflows/slow.yml');
   });
 
+  it('leaves the same jobs out of a light run that ci-ok expects to be left out (T-887 AC 4)', () => {
+    const kept = JSON.parse(/kept='(\[[^']+\])'/u.exec(ci)?.[1] ?? '[]') as string[];
+    expect(kept).toHaveLength(7);
+    // These two wait for a job that is left out, so they are too.
+    const below = ['coverage', 'mobile-test'];
+    for (const name of ciOkNeeds().filter((j) => j !== 'tested' && !below.includes(j))) {
+      const job = ci.slice(ci.indexOf(`\n  ${name}:\n`) + 1);
+      const looks = /^ {4}if: (.*)$/mu.exec(job)?.[1]?.includes("outputs.light != 'true'");
+      expect(looks, name).toBe(!kept.includes(name));
+    }
+  });
+
+  it('decides with the files and the packages of main on a pull request (T-887 AC 4)', () => {
+    const job = ci.slice(ci.indexOf('\n  tested:\n'), ci.indexOf('\n  install:\n'));
+    expect(job).toContain('git show "HEAD^1:tools/ci/light.sh" > "$RUNNER_TEMP/light.sh"');
+    expect(job).toContain('bash "$RUNNER_TEMP/light.sh" pull "HEAD^1"');
+    const [checkout, setup, decide] = [
+      ...['git checkout --quiet --detach "$BASE"', 'uses: ./.github/actions/setup'],
+      ...['light.sh took-main "$BASE" "$HEAD"'],
+    ].map((s) => job.indexOf(s));
+    expect(checkout).toBeGreaterThan(0);
+    expect(setup).toBeGreaterThan(checkout ?? 0);
+    expect(decide).toBeGreaterThan(setup ?? 0);
+  });
+
+  it('starts the phone builds from the queue, not on every push (T-887 AC 3)', () => {
+    for (const file of ['mobile.yml', 'mobile-ios.yml']) {
+      const on = read(`.github/workflows/${file}`).split('\npermissions:')[0] ?? '';
+      expect(on).toContain('\n  workflow_dispatch:');
+      expect(on).not.toMatch(/- '(apps|packages)\//u);
+    }
+  });
+
   it('every job of ci.yml runs unless the train tested these files', () => {
-    // The skipped `tested` of a pull request would otherwise skip everything below it.
+    // One that waits for a skipped job would otherwise be skipped as well.
     const after = ['tested', 'ci-ok', 'wake-queue'];
     for (const name of jobNames(ci).filter((j) => !after.includes(j))) {
       const job = ci.slice(ci.indexOf(`\n  ${name}:\n`) + 1);

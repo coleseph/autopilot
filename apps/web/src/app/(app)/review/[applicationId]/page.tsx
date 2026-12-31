@@ -1,4 +1,9 @@
-import { HANDOFF_DESKTOP, HANDOFF_PHONE } from '@autopilot/app-client/review';
+import {
+  HANDOFF_DESKTOP,
+  HANDOFF_PHONE,
+  PLACEMENT_REASONS_HEADING,
+  FIRST_COVER_NOTE,
+} from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -11,13 +16,7 @@ import {
   type BulletView,
   type ReviewView,
 } from '../../../../review/view.js';
-import {
-  approveAction,
-  approveCoverAction,
-  downloadResumeAction,
-  editBulletAction,
-  skipAction,
-} from './actions.js';
+import { approveAction, downloadResumeAction, editBulletAction, skipAction } from './actions.js';
 
 export const metadata: Metadata = { title: 'Review application' };
 export const dynamic = 'force-dynamic';
@@ -95,6 +94,16 @@ function ReviewBody({ view }: { view: ReviewView }) {
     <>
       <PageHeader title={view.heading} />
       <div className="ap-review">
+        {view.placementReasons.length > 0 ? (
+          <section aria-labelledby="placement-h">
+            <h2 id="placement-h">{PLACEMENT_REASONS_HEADING}</h2>
+            <ul>
+              {view.placementReasons.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <section aria-labelledby="posting-h">
           <h2 id="posting-h">What the posting asks for</h2>
           <ul>
@@ -154,17 +163,7 @@ function ReviewBody({ view }: { view: ReviewView }) {
             </ul>
           </details>
           {view.coverLetter.firstApprovalPending ? (
-            <ActionForm
-              action={approveCoverAction}
-              submitLabel="Approve this cover letter"
-              variant="secondary"
-            >
-              <p>
-                This is the first cover letter for this profile. Read it and approve it before
-                anything is sent.
-              </p>
-              <input type="hidden" name="applicationId" value={view.applicationId} />
-            </ActionForm>
+            <p>{FIRST_COVER_NOTE}</p>
           ) : (
             <p role="status">
               Cover letter approved. Later letters for this profile will not ask again.

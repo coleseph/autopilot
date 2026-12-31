@@ -2407,6 +2407,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "Secretsadminsessionsecret73122A1F",
                 },
                 {
+                  "Ref": "Secretsinvitecodekey3A026083",
+                },
+                {
                   "Ref": "Secretsworkosapikey6CE1ECE5",
                 },
               ],
@@ -2798,6 +2801,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 },
                 {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+                {
+                  "Ref": "Secretsinvitecodekey3A026083",
                 },
                 {
                   "Ref": "Secretskvkeysecret1368CAA6",
@@ -10768,6 +10774,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsstartguestpotemptyC5238B46Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsscanfailuresD2712379Arn",
                 ],
               },
@@ -10983,7 +10996,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/70b1658e2e31c464ea8c9d16482d230870688a36cb924b4b3cd36bb10608e21b.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/cc230e6fe5fa4cde64854eefe4f0117500bbee7d40ebf64f03aea46e65b04dbe.json",
             ],
           ],
         },
@@ -13327,6 +13340,32 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
         },
         "Name": "autopilot/dev/google-oauth-client",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "Secretsinvitecodekey3A026083": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: invite-code-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/invite-code-key",
         "Tags": [
           {
             "Key": "app",
@@ -18816,6 +18855,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Ref": "Secretsadminsessionsecret73122A1F",
                 },
                 {
+                  "Ref": "Secretsinvitecodekey3A026083",
+                },
+                {
                   "Ref": "Secretsworkosapikey6CE1ECE5",
                 },
               ],
@@ -19207,6 +19249,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
                 {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+                {
+                  "Ref": "Secretsinvitecodekey3A026083",
                 },
                 {
                   "Ref": "Secretskvkeysecret1368CAA6",
@@ -27481,6 +27526,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsstartguestpotempty83BC239FArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsscanfailuresF928504AArn",
                 ],
               },
@@ -27696,7 +27748,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/3a6560c36a4a9b68b8483fe45ca2a77443bdcc42593f9e3c337a95cbdeaa6a5a.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/8686efcd75deedcf563f0264e53d46e48e12003cc7d3d61d66f211973f9b5e89.json",
             ],
           ],
         },
@@ -30045,6 +30097,32 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
         },
         "Name": "autopilot/prod/google-oauth-client",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "Secretsinvitecodekey3A026083": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: invite-code-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/invite-code-key",
         "Tags": [
           {
             "Key": "app",

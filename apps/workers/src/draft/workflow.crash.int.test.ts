@@ -72,8 +72,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-704 draft workflow crash resume',
     await tdb.drop();
   });
 
-  it.each(['draft', 'draft_ready'])(
-    'killed after %s committed, recovery ends in review with one event per edge and one draft',
+  it.each(['draft', 'draft_ready', 'prepare'])(
+    'killed after %s committed, recovery ends placed with one event per edge and one draft',
     async (crashAt) => {
       const app = (
         await tdb.pool.query<{ id: string }>(
@@ -118,7 +118,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-704 draft workflow crash resume',
         'SELECT state FROM applications WHERE id = $1',
         [app],
       );
-      expect(state.rows[0]?.state).toBe('awaiting_review');
+      // T-956 part 4: this rig's job has no form we can read and the application no profile, so
+      // the lane policy v2 places it by hand. The crash recovery itself is what is under test.
+      expect(state.rows[0]?.state).toBe('manual_prep');
     },
     120_000,
   );

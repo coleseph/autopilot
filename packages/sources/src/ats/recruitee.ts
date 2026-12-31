@@ -9,7 +9,6 @@
  * point the request at another domain.
  */
 import { z } from 'zod';
-import { LIST_MAX_BYTES } from '../core/fetcher.js';
 import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
@@ -23,7 +22,7 @@ import {
   assertHostLabel,
   ConnectorError,
   defined,
-  getJson,
+  getJsonItems,
   parseDate,
   publicApiTerms,
   readEntries,
@@ -55,7 +54,6 @@ const Offer = z.looseObject({
     .nullish(),
 });
 type RecruiteeOffer = z.infer<typeof Offer>;
-const Body = z.looseObject({ offers: z.array(z.unknown()) });
 
 function salary(o: RecruiteeOffer): Pick<NormalizedJob, 'compMin' | 'compMax' | 'compCurrency'> {
   const s = o.salary;
@@ -87,13 +85,14 @@ export const recruiteeConnector: SourceConnector = {
       const host = `${assertHostLabel(board.slug)}.recruitee.com`;
       let res;
       try {
-        res = await getJson(
+        res = await getJsonItems(
           client,
           `https://${host}/api/offers/`,
           'recruitee list',
           board,
+          'offers',
           signal,
-          { maxBytes: LIST_MAX_BYTES, onLarge },
+          { onLarge },
         );
       } catch (err) {
         if (err instanceof FetchPolicyError && err.code === 'dns_no_answer') {
@@ -102,7 +101,7 @@ export const recruiteeConnector: SourceConnector = {
         throw err;
       }
       if (res.notModified) return { notModified: true, postings: [] };
-      const { read, rejected } = readEntries(Body.parse(res.json).offers, Offer, 'id');
+      const { read, rejected } = readEntries(res.items, Offer, 'id');
       return {
         notModified: false,
         ...rejectedPart(rejected),

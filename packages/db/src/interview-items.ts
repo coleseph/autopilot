@@ -8,6 +8,8 @@ import type { TraceOrigin } from '@autopilot/contracts';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { enqueuePrepPack } from './prep-packs.js';
 import { interviewItems } from './schema/coach.js';
+import { interviewInvitations } from './schema/interview-invitations.js';
+import { userSettings } from './schema/identity.js';
 import type { Tx } from './tx.js';
 
 export type InterviewStatus = 'to_schedule' | 'scheduled' | 'done' | 'dismissed';
@@ -172,4 +174,160 @@ export async function dismissInterviewItem(tx: Tx, userId: string, id: string): 
     )
     .returning({ id: interviewItems.id });
   return rows.length > 0;
+}
+
+/** The person's saved IANA time zone (user_settings), or null when none is set (T-847). */
+export async function userTimeZone(tx: Tx, userId: string): Promise<string | null> {
+  const rows = await tx
+    .select({ timezone: userSettings.timezone })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId))
+    .limit(1);
+  return rows[0]?.timezone ?? null;
+}
+
+export type LinkOutcome = 'linked' | 'not_found' | 'closed';
+
+/**
+ * T-847 AC 1: the person says which application an interview is for. The application must be
+ * theirs (checked in SQL: a foreign key ignores RLS), and "not yours" and "does not exist" answer
+ * the same. An open item can be linked again to correct a wrong match; each application starts its
+ * prep pack once. A closed item is left alone.
+ */
+export async function linkInterviewItem(
+  tx: Tx,
+  userId: string,
+  id: string,
+  applicationId: string,
+  trace: TraceOrigin,
+): Promise<LinkOutcome> {
+  const current = await tx
+    .select({ status: interviewItems.status })
+    .from(interviewItems)
+    .where(and(eq(interviewItems.userId, userId), eq(interviewItems.id, id)))
+    .limit(1);
+  if (current[0] === undefined) return 'not_found';
+  const owned = await tx.execute(
+    sql`SELECT 1 FROM applications WHERE id = ${applicationId} AND user_id = ${userId}`,
+  );
+  if (owned.rows.length === 0) return 'not_found';
+  if (current[0].status !== 'to_schedule' && current[0].status !== 'scheduled') return 'closed';
+  // The status is checked again in the UPDATE itself, so a dismiss at the same moment wins.
+  const moved = await tx
+    .update(interviewItems)
+    .set({ applicationId })
+    .where(
+      and(
+        eq(interviewItems.userId, userId),
+        eq(interviewItems.id, id),
+        sql`${interviewItems.status} in ('to_schedule','scheduled')`,
+      ),
+    )
+    .returning({ id: interviewItems.id });
+  if (moved.length === 0) return 'closed';
+  await enqueuePrepPack(
+    tx,
+    { userId, applicationId, interviewItemId: id, stage: 'unknown', trace },
+    `link:${applicationId}`,
+  );
+  return 'linked';
+}
+
+/** What an invitation's calendar part said, already read and bounded by the inbox package (T-847). */
+export interface InvitationFacts {
+  readonly uid: string;
+  readonly sequence: number;
+  readonly cancelled: boolean;
+  readonly startsAt: Date | null;
+  readonly endsAt: Date | null;
+  readonly timeZone: string | null;
+  readonly location: string | null;
+  readonly meetingUrl: string | null;
+  readonly format: 'video' | 'phone' | 'onsite' | null;
+  readonly interviewers: readonly string[];
+}
+
+/** The item an earlier invitation for the same calendar event created, if the person has one. */
+export async function findInvitationItem(
+  tx: Tx,
+  userId: string,
+  icalUid: string,
+): Promise<{ readonly itemId: string; readonly sequence: number } | null> {
+  const rows = await tx
+    .select({
+      itemId: interviewInvitations.interviewItemId,
+      sequence: interviewInvitations.sequence,
+    })
+    .from(interviewInvitations)
+    .where(and(eq(interviewInvitations.userId, userId), eq(interviewInvitations.icalUid, icalUid)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export type InvitationOutcome = 'recorded' | 'cancelled' | 'stale';
+
+/**
+ * T-847 AC 3: one calendar event is one item. A first invitation stores its details for `itemId`; a
+ * moved one (same UID, same or higher sequence) replaces them and moves the item's time; a
+ * cancellation marks the item cancelled; a lower sequence than stored is stale and changes
+ * nothing. An item the person closed (done, dismissed) keeps its status. Never adds an item.
+ */
+export async function recordInvitation(
+  tx: Tx,
+  userId: string,
+  itemId: string,
+  inv: InvitationFacts,
+): Promise<InvitationOutcome> {
+  const values = {
+    userId,
+    interviewItemId: itemId,
+    icalUid: inv.uid,
+    sequence: inv.sequence,
+    endsAt: inv.endsAt,
+    timeZone: inv.timeZone,
+    location: inv.location,
+    meetingUrl: inv.meetingUrl,
+    format: inv.format,
+    interviewers: [...inv.interviewers],
+  };
+  const stored = await tx
+    .insert(interviewInvitations)
+    .values(values)
+    .onConflictDoUpdate({
+      target: [interviewInvitations.userId, interviewInvitations.icalUid],
+      set: {
+        sequence: values.sequence,
+        endsAt: values.endsAt,
+        timeZone: values.timeZone,
+        location: values.location,
+        meetingUrl: values.meetingUrl,
+        format: values.format,
+        interviewers: values.interviewers,
+      },
+      setWhere: sql`${interviewInvitations.sequence} <= ${inv.sequence}`,
+    })
+    .returning({ itemId: interviewInvitations.interviewItemId });
+  if (stored.length === 0) return 'stale';
+  const open = sql`${interviewItems.status} in ('to_schedule','scheduled')`;
+  if (inv.cancelled) {
+    await tx
+      .update(interviewItems)
+      .set({ cancelledAt: sql`coalesce(${interviewItems.cancelledAt}, now())` })
+      .where(
+        and(eq(interviewItems.userId, userId), eq(interviewItems.id, stored[0]?.itemId ?? itemId)),
+      );
+    return 'cancelled';
+  }
+  if (inv.startsAt !== null)
+    await tx
+      .update(interviewItems)
+      .set({ scheduledAt: inv.startsAt, status: 'scheduled', cancelledAt: null })
+      .where(
+        and(
+          eq(interviewItems.userId, userId),
+          eq(interviewItems.id, stored[0]?.itemId ?? itemId),
+          open,
+        ),
+      );
+  return 'recorded';
 }

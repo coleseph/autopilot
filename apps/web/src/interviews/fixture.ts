@@ -13,6 +13,7 @@ const item = (n: number, rest: Partial<InterviewItem>): InterviewItem => ({
   thankYouSentAt: null,
   status: 'to_schedule',
   createdAt: '2026-12-15T09:00:00.000Z',
+  timeZone: null,
   ...rest,
 });
 
