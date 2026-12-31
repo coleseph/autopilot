@@ -6,7 +6,14 @@ import {
   type ExperienceItem,
   type ResumeImport,
 } from '@autopilot/contracts';
-import { experienceMatchKey, normalizeFactText } from '@autopilot/core';
+import {
+  ABOUT_WORK_QUESTION,
+  aboutWorkMark,
+  cleanWords,
+  experienceMatchKey,
+  gateSavedTexts,
+  normalizeFactText,
+} from '@autopilot/core';
 import {
   createManualFact,
   createManualItem,
@@ -38,6 +45,29 @@ import type { Database, UserTx } from '../deps';
 import type { ExperienceService, ImportKeyOpener, ItemPatchIn } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
+
+/**
+ * T-741 D11: the screen on every text the person saves. Returns the mark to store (null unless an
+ * unsure text was confirmed to be about work). `cut` and `unsure` throw one fixed answer each that
+ * names no category, and nothing about them is logged or counted.
+ */
+function screenedMark(
+  texts: readonly (string | null | undefined)[],
+  aboutWork: boolean | undefined,
+  path: 'text' | 'title',
+): string | null {
+  const gate = gateSavedTexts(
+    texts.filter((t): t is string => typeof t === 'string'),
+    aboutWork === true,
+  );
+  if (gate.result === 'cut')
+    throw new AppError('invalid_request', 'Part of this text cannot be saved as written', [
+      { path, code: 'screen_cut' },
+    ]);
+  if (gate.result === 'ask')
+    throw new AppError('invalid_request', ABOUT_WORK_QUESTION, [{ path, code: 'screen_unsure' }]);
+  return gate.mark ? aboutWorkMark(texts) : null;
+}
 
 /** Outbox key per import, so a retried create never starts a second workflow. */
 export const importOutboxKey = (importId: string): string => `resume_import:${importId}`;
@@ -272,7 +302,13 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       const t = db(tx);
       const ok = await updateFact(t, userId, factId, {
         ...(patch.text !== undefined
-          ? { text: { value: patch.text, hash: factHash(patch.text) } }
+          ? {
+              text: {
+                value: patch.text,
+                hash: factHash(patch.text),
+                aboutWorkHash: screenedMark([patch.text], patch.aboutWork, 'text'),
+              },
+            }
           : {}),
         ...(patch.neverUse !== undefined ? { neverUse: patch.neverUse } : {}),
         ...(patch.verified !== undefined ? { verified: patch.verified } : {}),
@@ -292,11 +328,20 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
 
     async createFact(tx, userId, fact) {
       const t = db(tx);
+      const aboutWorkHash = screenedMark([fact.text], fact.aboutWork, 'text');
+      // A tool or a unit is a word, not a story: there is no question to ask, so the screen must
+      // call each clean. Nothing says which one failed or why (T-741 D11 review).
+      const words = [...(fact.tools ?? []), ...(fact.metric ? [fact.metric.unit] : [])];
+      if (cleanWords(words).length !== words.length)
+        throw new AppError('invalid_request', 'Part of this text cannot be saved as written', [
+          { path: 'tools', code: 'screen_cut' },
+        ]);
       try {
         const id = await createManualFact(t, userId, {
           itemId: fact.itemId,
           text: fact.text,
           textHash: factHash(fact.text),
+          aboutWorkHash,
           metric: fact.metric ?? null,
           tools: fact.tools ?? [],
         });
@@ -313,7 +358,8 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
 
     async createItem(tx, userId, body) {
       const t = db(tx);
-      const fields = { ...itemFields(body), title: body.title };
+      const aboutWorkHash = screenedMark([body.title, body.employer], body.aboutWork, 'title');
+      const fields = { ...itemFields(body), title: body.title, aboutWorkHash };
       checkDates(fields);
       const id = await createManualItem(
         t,
@@ -332,6 +378,15 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
       const current = await getItem(t, userId, itemId);
       if (!current) throw notFound('item');
       const fields = itemFields(patch);
+      if (patch.title !== undefined || patch.employer !== undefined)
+        fields.aboutWorkHash = screenedMark(
+          [
+            patch.title ?? current.title,
+            patch.employer !== undefined ? patch.employer : current.employer,
+          ],
+          patch.aboutWork,
+          'title',
+        );
       checkDates(fields, current);
       await updateItem(t, userId, itemId, fields, experienceMatchKey);
       const item = await getItem(t, userId, itemId);

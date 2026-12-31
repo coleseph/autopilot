@@ -1927,7 +1927,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "Budget": {
           "BudgetLimit": {
-            "Amount": 150,
+            "Amount": 550,
             "Unit": "USD",
           },
           "BudgetName": "autopilot-dev-monthly",
@@ -9059,9 +9059,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9100,9 +9097,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9140,9 +9134,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -9296,9 +9287,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9336,9 +9324,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -9453,9 +9438,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9493,9 +9475,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -9535,9 +9514,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9575,9 +9551,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -18446,7 +18419,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "Budget": {
           "BudgetLimit": {
-            "Amount": 1000,
+            "Amount": 1150,
             "Unit": "USD",
           },
           "BudgetName": "autopilot-prod-monthly",
@@ -25520,12 +25493,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
-          },
         ],
         "Tags": [
           {
@@ -25982,12 +25949,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
-          },
         ],
         "Tags": [
           {
@@ -26025,12 +25986,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
           },
         ],
         "Tags": [

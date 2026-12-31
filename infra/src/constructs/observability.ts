@@ -969,7 +969,7 @@ export class Observability extends Construct {
       );
 
     // LLM budget burn: more than the share of the monthly budget in one day means a runaway.
-    const dailyLlmBudget = (config.monthlyBudgetUsd * LLM_BUDGET_SHARE) / 30;
+    const dailyLlmBudget = (config.llmMonthlyBudgetUsd * LLM_BUDGET_SHARE) / 30;
     const llmDaily = new cw.Metric({
       namespace: NS.llm,
       metricName: 'CostUsdTotal',
