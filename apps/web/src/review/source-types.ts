@@ -22,7 +22,12 @@ export interface ReviewSource {
   /** Records the user's approval of the first cover letter for the profile (approveCoverTemplateFor). */
   approveCoverTemplate(applicationId: string): Promise<ReviewOutcome>;
   /** Approves the draft version the user saw (`data.draftVersion`). */
-  approve(applicationId: string, draftVersion: number, clientKey: string): Promise<ReviewOutcome>;
+  approve(
+    applicationId: string,
+    draftVersion: number,
+    clientKey: string,
+    withCoverTemplate?: boolean,
+  ): Promise<ReviewOutcome>;
   skip(applicationId: string, reason: string, clientKey: string): Promise<ReviewOutcome>;
   /** The tailored resume as a PDF or DOCX file (T-704 part 2). Read only; the API audits the download. */
   resumeFile(applicationId: string, format: ResumeFormat): Promise<ResumeFileOutcome>;

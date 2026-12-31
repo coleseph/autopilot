@@ -51,3 +51,37 @@ export async function sendTermsFor(
     return 'one_click';
   }
 }
+
+/**
+ * The same verdict for many jobs in one transaction (the match stage places up to hundreds of
+ * jobs in a run): the live confirmations are read once. A failed read makes every job one click.
+ */
+export async function loadTermsReader(
+  tx: Tx,
+  at: Date,
+): Promise<
+  (target: { readonly system: string; readonly boardSlug: string | null }) => TermsVerdict
+> {
+  let confirmations: Awaited<ReturnType<typeof listActiveTermsConfirmations>>;
+  try {
+    confirmations = await listActiveTermsConfirmations(tx);
+  } catch {
+    return () => 'one_click';
+  }
+  const today = at.toISOString().slice(0, 10);
+  return (target) => {
+    try {
+      const slug = target.boardSlug;
+      return resolveSubmissionTerms({
+        system: target.system,
+        employer: slug !== null && EMPLOYER_KEY.test(slug) ? slug : null,
+        candidateLogin: false,
+        today,
+        register: { version: TERMS_REGISTER_VERSION, entries: TERMS_REGISTER },
+        confirmations,
+      }).mode;
+    } catch {
+      return 'one_click';
+    }
+  };
+}

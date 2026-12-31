@@ -8,8 +8,11 @@ import {
   type StartFacts,
 } from '@autopilot/contracts';
 import type { DataAccessHandle } from '@autopilot/db';
+import { createTestDatabase, loginDataAccess, type TestDatabase } from '@autopilot/db/testing';
 import { MemoryKv, type KvStore } from '@autopilot/kv';
+import { installTestTracer } from '@autopilot/observability/testing';
 import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { buildApp } from '../src/app';
 import type { AppDeps } from '../src/deps';
 import { buildStart } from '../src/start/build';
@@ -157,4 +160,36 @@ export async function startRig(
     ...opts.deps,
   });
   return { app, kv, broken, search, clock };
+}
+
+/** Registers the suite's database: the `start_chat` switch on and no visitor before each test. */
+export function useStartDatabase() {
+  let tdb: TestDatabase;
+  const w = {
+    data: undefined as unknown as DataAccessHandle,
+    tracer: undefined as unknown as ReturnType<typeof installTestTracer>,
+    q: async <T extends Record<string, unknown>>(text: string, params: unknown[] = []) =>
+      (await tdb.pool.query<T>(text, params)).rows,
+    rows: async () => (await w.q<{ id: string }>('SELECT id FROM guest_starts')).map((r) => r.id),
+    open: (on: boolean) =>
+      w.q(
+        `INSERT INTO feature_flags (key, description, default_value) VALUES ('start_chat', 'x', $1::jsonb)
+         ON CONFLICT (key) DO UPDATE SET default_value = excluded.default_value`,
+        [String(on)],
+      ),
+  };
+  beforeAll(async () => {
+    w.tracer = installTestTracer();
+    tdb = await createTestDatabase();
+    w.data = await loginDataAccess(tdb, 'app');
+  });
+  beforeEach(async () => {
+    await w.q('TRUNCATE guest_starts');
+    await w.open(true);
+  });
+  afterAll(async () => {
+    await w.data.close();
+    await tdb.drop();
+  });
+  return w;
 }
