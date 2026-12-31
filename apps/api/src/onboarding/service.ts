@@ -41,7 +41,8 @@ async function outcomes(
   // disclosure, Allow or Not now alike, or when the account is already past it (D6: existing
   // accounts get the sign-in sheet instead, so they are not pushed back in the stepper).
   if (!out.has('ai_consent')) {
-    if (wentPast(out.keys(), 'ai_consent') || !(await consent.status(tx, userId)).ask) out.set('ai_consent', 'done');
+    if (wentPast(out.keys(), 'ai_consent') || !(await consent.status(tx, userId)).ask)
+      out.set('ai_consent', 'done');
   }
   // send_approval (T-955) joined the line after accounts existed. An account already past it is not
   // pushed back: those people get the one-time ask through /v1/auth/me instead (design D4).
