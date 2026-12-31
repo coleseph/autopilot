@@ -12,6 +12,7 @@ import {
   listReadyApplications,
   listReviewAnswers,
   loadApplicationDraft,
+  loadApplicationEmployerVerdict,
   loadApplicationTarget,
   loadTailoringInputs,
   readSnapshotMeta,
@@ -114,6 +115,9 @@ export function createApplicationsService(
         state: target.state as ApplicationReview['state'],
         draftVersion: draft.version,
         placementReasons: target.placementReasons,
+        atExcludedEmployer: ['never', 'uncertain'].includes(
+          await loadApplicationEmployerVerdict(db(tx), userId, applicationId),
+        ),
         posting: {
           title: inputs.posting.title,
           company: inputs.posting.company ?? '',

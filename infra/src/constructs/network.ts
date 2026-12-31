@@ -58,26 +58,53 @@ export class Network extends Construct {
     });
     endpointSg.addIngressRule(ec2.Peer.ipv4(config.vpcCidr), ec2.Port.tcp(443), 'HTTPS from VPC');
 
-    const interfaceServices: Record<string, ec2.InterfaceVpcEndpointAwsService> = {
-      SecretsManager: ec2.InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
-      Kms: ec2.InterfaceVpcEndpointAwsService.KMS,
-      Logs: ec2.InterfaceVpcEndpointAwsService.CLOUDWATCH_LOGS,
-      EcrApi: ec2.InterfaceVpcEndpointAwsService.ECR,
-      EcrDocker: ec2.InterfaceVpcEndpointAwsService.ECR_DOCKER,
-      Sts: ec2.InterfaceVpcEndpointAwsService.STS,
-      // Session Manager for the break-glass bastion (T-512 CO-15): the agent never needs the internet.
-      Ssm: ec2.InterfaceVpcEndpointAwsService.SSM,
-      SsmMessages: ec2.InterfaceVpcEndpointAwsService.SSM_MESSAGES,
-      Ec2Messages: ec2.InterfaceVpcEndpointAwsService.EC2_MESSAGES,
-    };
-    for (const [name, service] of Object.entries(interfaceServices)) {
-      this.vpc.addInterfaceEndpoint(name, {
-        service,
-        securityGroups: [endpointSg],
-        subnets: { subnetGroupName: 'app' },
-        privateDnsEnabled: true,
-        open: false,
-      });
-    }
+    addInterfaceEndpoints(this.vpc, config, endpointSg);
+  }
+}
+
+/**
+ * T-981: the nine interface endpoints. The six that services use go in `endpointZones.services`
+ * zones and the three that only the break-glass machine uses (Session Manager) in
+ * `endpointZones.breakGlass`; the first zones are taken, so the bastion's zone is always covered.
+ */
+function addInterfaceEndpoints(
+  vpc: ec2.Vpc,
+  config: EnvConfig,
+  endpointSg: ec2.SecurityGroup,
+): void {
+  const serviceEndpoints: Record<string, ec2.InterfaceVpcEndpointAwsService> = {
+    SecretsManager: ec2.InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
+    Kms: ec2.InterfaceVpcEndpointAwsService.KMS,
+    Logs: ec2.InterfaceVpcEndpointAwsService.CLOUDWATCH_LOGS,
+    EcrApi: ec2.InterfaceVpcEndpointAwsService.ECR,
+    EcrDocker: ec2.InterfaceVpcEndpointAwsService.ECR_DOCKER,
+    Sts: ec2.InterfaceVpcEndpointAwsService.STS,
+  };
+  // Session Manager for the break-glass bastion (T-512 CO-15): the agent never needs the internet.
+  const breakGlassEndpoints: Record<string, ec2.InterfaceVpcEndpointAwsService> = {
+    Ssm: ec2.InterfaceVpcEndpointAwsService.SSM,
+    SsmMessages: ec2.InterfaceVpcEndpointAwsService.SSM_MESSAGES,
+    Ec2Messages: ec2.InterfaceVpcEndpointAwsService.EC2_MESSAGES,
+  };
+  // T-981: endpoints go in the first N zones. Private DNS makes every zone use them.
+  const placed = [
+    ...Object.entries(serviceEndpoints).map(
+      ([n, s]) => [n, s, config.endpointZones.services] as const,
+    ),
+    ...Object.entries(breakGlassEndpoints).map(
+      ([n, s]) => [n, s, config.endpointZones.breakGlass] as const,
+    ),
+  ];
+  for (const [name, service, zones] of placed) {
+    vpc.addInterfaceEndpoint(name, {
+      service,
+      securityGroups: [endpointSg],
+      subnets: {
+        subnetGroupName: 'app',
+        availabilityZones: config.availabilityZones.slice(0, zones),
+      },
+      privateDnsEnabled: true,
+      open: false,
+    });
   }
 }

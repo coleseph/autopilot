@@ -25,3 +25,11 @@ export function thankYouSent(deps: SupportApiDeps, itemId: string): Promise<Outc
 export function dismissInterview(deps: SupportApiDeps, itemId: string): Promise<Outcome<string>> {
   return api.dismissInterview((fn) => call(deps, fn), itemId);
 }
+
+export function linkInterviewItem(
+  deps: SupportApiDeps,
+  itemId: string,
+  applicationId: string,
+): Promise<Outcome<string>> {
+  return api.linkInterview((fn) => call(deps, fn), itemId, applicationId);
+}

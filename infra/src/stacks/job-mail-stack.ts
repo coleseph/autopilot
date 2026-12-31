@@ -183,10 +183,18 @@ export class JobMailStack extends Stack {
     });
     this.store.page('GateBlind', {
       alarmName: `autopilot-${envName}-job-mail-gate-blind`,
-      alarmDescription: `Page: the gate got no answer from the database and stopped forwarded copies. ${runbook}`,
-      metric: verdicts('no_record_stopped', Duration.minutes(5)),
+      alarmDescription: `Page: the gate got no answer from the database. It stored employers' mail unjudged and stopped forwarded copies. ${runbook}`,
+      // A quiet hour may bring mail of only one way, so each way counts.
+      metric: new cw.MathExpression({
+        expression: 'FILL(kept, 0) + FILL(stopped, 0)',
+        usingMetrics: {
+          kept: verdicts('no_record_kept', Duration.minutes(5)),
+          stopped: verdicts('no_record_stopped', Duration.minutes(5)),
+        },
+        period: Duration.minutes(5),
+      }),
       threshold: 0,
-      evaluationPeriods: 2,
+      evaluationPeriods: 1,
     });
     this.store.page('UnknownAddresses', {
       alarmName: `autopilot-${envName}-job-mail-unknown`,
