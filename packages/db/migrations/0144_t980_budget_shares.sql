@@ -14,7 +14,8 @@ COMMENT ON COLUMN "llm_reservations"."pot" IS 'class=S0 flags=';--> statement-br
 -- A hold now has a share ('people': someone waits for the result; 'background': match scoring, email
 -- reading, postings) and optionally a pot of the same name. A user's row keeps spent_micros for the
 -- people share and background_micros for the other. Pot rows live in llm_spend_days under the
--- reserved route names pot_people and pot_background (v2 refuses them as a route). Lock order is pot,
+-- reserved route names pot_people and pot_background (v2 refuses them as a route, and guest_all, which
+-- belongs to the visitors' own functions of 0143_t863_guest_budget). Lock order is pot,
 -- route, user, in reserve and in settle. settle and release read share and pot from the hold itself,
 -- so a hold is always closed against the counters it was taken from, whichever process closes it.
 -- p_pot_limit NULL means no pot yet (part 1 passes NULL; part 2 makes it required).
@@ -43,7 +44,7 @@ DECLARE
   v_route_pm integer;
   v_pot_pm integer;
 BEGIN
-  IF p_route IS NULL OR p_route !~ '^[A-Za-z][A-Za-z0-9_]{0,63}$' OR p_route IN ('pot_people', 'pot_background') THEN
+  IF p_route IS NULL OR p_route !~ '^[A-Za-z][A-Za-z0-9_]{0,63}$' OR p_route IN ('pot_people', 'pot_background', 'guest_all') THEN
     RAISE EXCEPTION 'bad route name' USING ERRCODE = 'check_violation';
   END IF;
   IF p_share IS NULL OR p_share NOT IN ('people', 'background') THEN
@@ -147,9 +148,11 @@ DECLARE
   v_state text;
   v_batch boolean;
   v_cap bigint;
+  -- T-863: a visitor's hold is closed under the visitors' scope, and nothing else is.
+  v_guest boolean := coalesce(app_current_system_scope(), '') = 'llm_guest';
 BEGIN
   SELECT r."batch" INTO v_batch FROM "llm_reservations" r
-   WHERE r."id" = p_id AND r."user_id" IS NOT DISTINCT FROM p_user;
+   WHERE r."id" = p_id AND r."user_id" IS NOT DISTINCT FROM p_user AND (r."route" = 'guest_all') = v_guest;
   v_cap := CASE WHEN coalesce(v_batch, false) THEN 1000000000 ELSE 20000000 END;
   IF p_actual IS NOT NULL AND (p_actual < 0 OR p_actual > v_cap) THEN
     RAISE EXCEPTION 'actual cost out of range' USING ERRCODE = 'check_violation';
@@ -157,11 +160,11 @@ BEGIN
   UPDATE "llm_reservations" r
      SET "state" = CASE WHEN p_actual IS NULL THEN 'released' ELSE 'settled' END,
          "actual_micros" = p_actual
-   WHERE r."id" = p_id AND r."user_id" IS NOT DISTINCT FROM p_user AND r."state" = 'open'
+   WHERE r."id" = p_id AND r."user_id" IS NOT DISTINCT FROM p_user AND (r."route" = 'guest_all') = v_guest AND r."state" = 'open'
    RETURNING r."route", r."day", r."share", r."pot" INTO v_route, v_day, v_share, v_pot;
   IF NOT FOUND THEN
     SELECT r."state" INTO v_state FROM "llm_reservations" r
-     WHERE r."id" = p_id AND r."user_id" IS NOT DISTINCT FROM p_user;
+     WHERE r."id" = p_id AND r."user_id" IS NOT DISTINCT FROM p_user AND (r."route" = 'guest_all') = v_guest;
     RETURN v_state IS NOT NULL
        AND v_state = CASE WHEN p_actual IS NULL THEN 'released' ELSE 'settled' END;
   END IF;
@@ -227,8 +230,10 @@ REVOKE ALL ON FUNCTION llm_budget_reserve_v2(text, bigint, bigint, bigint, text,
 REVOKE ALL ON FUNCTION llm_budget_reserve_shared_v2(text, bigint, bigint, bigint, integer) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION llm_budget_reserve_v2(text, bigint, bigint, bigint, text, bigint) TO autopilot_app, autopilot_worker;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION llm_budget_reserve_shared_v2(text, bigint, bigint, bigint, integer) TO autopilot_worker;--> statement-breakpoint
--- The match fan-out compares the background share now (same signature, owner and grants).
-CREATE OR REPLACE FUNCTION app_match_fanout(p_batch integer, p_inactive_days integer, p_user_limit_micros bigint)
+-- The match fan-out compares the background share (T-980 D3). A new function, not a changed one: a
+-- process from before the deploy still calls app_match_fanout, which compares spent_micros, and the
+-- compat suite runs the old tests against this schema. Same body as 0080 otherwise.
+CREATE FUNCTION app_match_fanout_v2(p_batch integer, p_inactive_days integer, p_user_limit_micros bigint)
   RETURNS TABLE (enqueued integer, skipped_inactive integer, skipped_budget integer)
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
@@ -334,6 +339,13 @@ BEGIN
   PERFORM set_config('app.match_fanout', '', true);
   RETURN QUERY SELECT v_enqueued, v_inactive, v_budget;
 END $$;
+
+--> statement-breakpoint
+ALTER FUNCTION app_match_fanout_v2(integer, integer, bigint) OWNER TO autopilot_migrator;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_match_fanout_v2(integer, integer, bigint) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app_match_fanout_v2(integer, integer, bigint) TO autopilot_worker;
 --> statement-breakpoint
 -- Every definer function pins every gate (definer-gates test). The two new functions and the
 -- replaced fan-out take the gate names from llm_budget_remaining, a sibling that runs under a scope and pins them all.
@@ -348,7 +360,7 @@ BEGIN
     FOREACH f IN ARRAY ARRAY[
       'llm_budget_reserve_v2(text, bigint, bigint, bigint, text, bigint)',
       'llm_budget_reserve_shared_v2(text, bigint, bigint, bigint, integer)',
-      'app_match_fanout(integer, integer, bigint)'] LOOP
+      'app_match_fanout_v2(integer, integer, bigint)'] LOOP
       EXECUTE format('ALTER FUNCTION %s SET %s = ''''', f, g);
     END LOOP;
   END LOOP;

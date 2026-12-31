@@ -9,28 +9,23 @@
  * never runs a pull request's code. There it also labels approved pull requests, and has merge-prep.yml
  * prepare those that conflict with main, once the merge App is set up.
  */
-import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { z } from 'zod';
 import { isRenumberOnly } from './carry.ts';
 import { fileAt, git } from './diff.ts';
 import * as github from './github.ts';
+import { overlap, workspaceDeps } from './overlap.ts';
 import { JOURNAL } from './prep.ts';
 import { prepStopped } from './publish.ts';
 import { extendsMain, Journal } from './renumber.ts';
 import { approvalFor, reviewsFor, testChangesReason, type Approval } from './review.ts';
 import { lockBetween } from './test-lock.ts';
-import {
-  areaOf,
-  changedBy,
-  names,
-  rides,
-  slowTests,
-  startSlowTests,
-  type SlowTests,
-} from './slow.ts';
+import { changedBy, names, rides, slowTests, startSlowTests, type SlowTests } from './slow.ts';
+import { handover, nextCar, turnOf, type Standing } from './follow.ts';
+import { carList, STACK_WORKFLOW } from './stack.ts';
 import * as train from './train.ts';
 
+export { overlap, workspaceDeps };
 export const QUEUE_LABEL = 'merge-queue';
 /** Lets the pull request that repairs a red main through. */
 export const REPAIR_LABEL = 'fixes-main';
@@ -48,69 +43,6 @@ export const REQUIRED_CHECKS = [
 const CARRIERS =
   /^(packages\/(db|crypto|llm-gateway|ats-core)\/|packages\/core\/src\/(state-machine|policy|provenance)\/|apps\/extension\/src\/background|infra\/)/u;
 export const isCarrier = (path: string): boolean => CARRIERS.test(path);
-
-/** Workspace directory to the workspace directories it depends on, directly or not. */
-export type Deps = ReadonlyMap<string, ReadonlySet<string>>;
-
-const Manifest = z.object({
-  name: z.string(),
-  dependencies: z.record(z.string(), z.string()).optional(),
-  devDependencies: z.record(z.string(), z.string()).optional(),
-});
-
-export function workspaceDeps(root: string): Deps {
-  const dirs = ['apps', 'packages'].flatMap((d) =>
-    readdirSync(`${root}/${d}`).map((n) => `${d}/${n}`),
-  );
-  const manifests = new Map(
-    dirs.map((d) => [
-      d,
-      Manifest.parse(JSON.parse(readFileSync(`${root}/${d}/package.json`, 'utf8'))),
-    ]),
-  );
-  const dirOf = new Map([...manifests].map(([d, m]) => [m.name, d]));
-  const direct = (d: string): string[] => {
-    const m = manifests.get(d);
-    return Object.keys({ ...m?.dependencies, ...m?.devDependencies }).flatMap(
-      (n) => dirOf.get(n) ?? [],
-    );
-  };
-  const closure = (d: string): Set<string> => {
-    const seen = new Set<string>();
-    const todo = direct(d);
-    for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
-      if (seen.has(next)) continue;
-      seen.add(next);
-      todo.push(...direct(next));
-    }
-    return seen;
-  };
-  return new Map(dirs.map((d) => [d, closure(d)]));
-}
-
-/**
- * Whether what landed on main since the branch last took it could break the branch: a file both
- * changed, the same workspace, or one that the other builds on. Such a branch must be tested again
- * on the new main. Everything else may land on the result it has.
- */
-export function overlap(
-  ours: readonly string[],
-  landed: readonly string[],
-  deps: Deps,
-): string | undefined {
-  const mine = new Set(ours);
-  const both = landed.find((p) => mine.has(p));
-  if (both !== undefined) return both;
-  const a = new Set(ours.map(areaOf).filter((x) => x !== 'docs'));
-  const b = new Set(landed.map(areaOf).filter((x) => x !== 'docs'));
-  if (a.size === 0 || b.size === 0) return undefined;
-  if (a.has('shared') || b.has('shared')) return 'shared build or CI files';
-  for (const x of a)
-    for (const y of b)
-      if (x === y || deps.get(x)?.has(y) === true || deps.get(y)?.has(x) === true)
-        return x === y ? x : `${x} and ${y}`;
-  return undefined;
-}
 
 export interface Facts {
   readonly labels: readonly string[];
@@ -140,7 +72,8 @@ export interface Facts {
 export type Decision =
   /** Ready: it lands now, or in a train when main moved under it. */
   | { readonly do: 'merge' }
-  | { readonly do: 'wait'; readonly why: string }
+  /** `checks`: only because its own checks have not finished. */
+  | { readonly do: 'wait'; readonly why: string; readonly checks?: true }
   | { readonly do: 'rerun'; readonly why: string }
   /** Everything else is fine, so its slow tests are worth their time now. */
   | { readonly do: 'slow'; readonly why: string }
@@ -176,7 +109,7 @@ export function decide(f: Facts): Decision {
     return { do: 'rerun', why: 'the test lock failed before the approval was written' };
   for (const [name, result] of Object.entries(f.checks)) {
     if (result === 'pending' || result === 'missing')
-      return { do: 'wait', why: `${name} is ${result}` };
+      return { do: 'wait', why: `${name} is ${result}`, checks: true };
     if (result !== 'success')
       return { do: 'tell', why: `${name} finished as ${result}. Fix it and push.` };
   }
@@ -235,12 +168,13 @@ function rewritesJournal(sha: string): boolean {
 
 const rejectMark = (sha: string): string => `<!-- merge-queue rejected ${sha} -->`;
 
-function factsOf(p: github.Pull, mainResult: string): Facts {
+/** `onTrain`: a train that passed holds it, so its slow tests are done. */
+function factsOf(p: github.Pull, mainResult: string, onTrain: boolean): Facts {
   const { sha } = p.head;
   const lock = lockBetween('origin/main', sha);
   const held = lock.held.length > 0;
   const comments = github.comments(p.number);
-  const slow = slowTests(sha);
+  const slow = onTrain ? undefined : slowTests(sha);
   const review = reviewsFor(
     {
       number: p.number,
@@ -264,7 +198,7 @@ function factsOf(p: github.Pull, mainResult: string): Facts {
       : { prep: prepStopped(comments, sha) ? ('stopped' as const) : ('auto' as const) }),
     review,
     journalRewritten: rewritesJournal(sha),
-    ...(slow === 'docs' || slow === 'train' ? {} : { slow }),
+    ...(slow === undefined || slow === 'docs' || slow === 'train' ? {} : { slow }),
     lockIsStale:
       held &&
       review?.ok === true &&
@@ -314,9 +248,16 @@ function enqueueApproved(pulls: readonly github.Pull[]): github.Pull[] {
   });
 }
 
-/** The queued pull requests that may land, in order. Says what the others still need. */
-function readyPulls(dryRun: boolean): github.Pull[] {
-  git(['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+interface Queued {
+  readonly pull: github.Pull;
+  readonly decision: Decision;
+}
+
+/**
+ * Every queued pull request and what it needs, in order. While a train is landing (`coming`), its own cars
+ * get main from it, and the others wait with their conflicts, since each landing brings a new one.
+ */
+function queued(dryRun: boolean, coming: readonly train.Car[]): Queued[] {
   const pulls = github.openPulls().filter((p) => github.fromThisRepo(p));
   const joined = inActions && !dryRun ? enqueueApproved(pulls) : [];
   const queue = [...pulls.filter((p) => p.labels.includes(QUEUE_LABEL)), ...joined].sort(
@@ -324,17 +265,22 @@ function readyPulls(dryRun: boolean): github.Pull[] {
   );
   if (queue.length > 0) git(['fetch', '-q', 'origin', ...queue.map((p) => p.head.sha)]);
   const mainResult = github.mainResult();
-  return queue.filter((p) => {
-    const d = decide(factsOf(p, mainResult));
+  return queue.map((p) => {
+    const riding = coming.some((c) => c.number === p.number);
+    const d = decide(factsOf(p, mainResult, riding));
     log(`#${p.number} ${d.do === 'merge' ? 'ready' : `${d.do}: ${d.why}`}`);
-    if (d.do === 'tell' && !dryRun) tell(p, d.why);
-    if (d.do === 'slow' && !dryRun) startSlowTests(p);
-    if (d.do === 'prep' && !dryRun)
-      github.dispatch('merge-prep.yml', 'main', { pull: String(p.number) });
-    if (d.do === 'rerun' && !dryRun && !github.rerunFailed(p.head.sha, 'test-lock'))
-      tell(p, 'the test lock still fails after three re-runs. Read its log.');
-    return d.do === 'merge';
+    if (!dryRun && !(riding && d.do !== 'rerun') && !(coming.length > 0 && d.do === 'prep'))
+      act(p, d);
+    return { pull: p, decision: d };
   });
+}
+
+function act(p: github.Pull, d: Decision): void {
+  if (d.do === 'tell') tell(p, d.why);
+  if (d.do === 'slow') startSlowTests(p);
+  if (d.do === 'prep') github.dispatch('merge-prep.yml', 'main', { pull: String(p.number) });
+  if (d.do === 'rerun' && !github.rerunFailed(p.head.sha, 'test-lock'))
+    tell(p, 'the test lock still fails after three re-runs. Read its log.');
 }
 
 /** False when it did not land, such as when this token may not change workflow files. */
@@ -373,43 +319,117 @@ const canRide = (p: github.Pull): boolean =>
 const carries = (t: train.Train, p: github.Pull): boolean =>
   t.cars.some((c) => c.number === p.number);
 
+const isRunning = (r: github.Run): boolean => r.status !== 'completed';
+
+/** The runs of stack.ts for main as it is now. */
+const stackRuns = (): github.Run[] =>
+  inActions && github.mergeToken() !== undefined ? github.runsOn(STACK_WORKFLOW, mainSha()) : [];
+
+/**
+ * Pull requests that conflict only in generated files need their own code run to go on one train, so a
+ * job without a token stacks them. Twice at most for one main: after that the train takes what fits.
+ */
 function start(ready: readonly train.Car[]): void {
+  if (
+    inActions &&
+    github.mergeToken() !== undefined &&
+    !train.landTogether(ready, mainSha()) &&
+    stackRuns().length < 2
+  ) {
+    log(`train: stacking ${ready.map((c) => `#${c.number}`).join(', ')}`);
+    github.dispatch(STACK_WORKFLOW, 'main', { main: mainSha(), cars: carList(ready) });
+    return;
+  }
   const on = train.buildTrain(ready, mainSha(), log);
   log(`train: testing ${on.map((c) => `#${c.number}`).join(', ') || 'nothing'}`);
 }
 
+const standingOf = (d: Decision): Standing => {
+  if (d.do === 'merge') return 'ready';
+  return d.do === 'rerun' || (d.do === 'wait' && d.checks === true) ? 'checks' : 'no';
+};
+
+/**
+ * Lands the cars of a train that passed, from the first that main does not hold, until one has to wait.
+ * Returns how many landed, or undefined when the rest cannot follow and the track is free.
+ */
+function follow(t: train.Train, queue: readonly Queued[]): number | undefined {
+  let n = t.landed ?? 0;
+  const from = n;
+  const stop = (why: string): number | undefined => {
+    log(`train dropped: ${why}`);
+    train.dropTrain(t);
+    // Main now holds a part of the train, which was not tested by itself.
+    if (n > 0 && n < t.cars.length) github.dispatch('ci.yml');
+    return n > from ? n - from : undefined;
+  };
+  for (const car of t.cars.slice(from)) {
+    const q = queue.find((x) => x.pull.number === car.number);
+    if (q === undefined) return stop(`#${car.number} left the queue`);
+    const files = train.treeOf(train.after(t, n + 1));
+    const next = nextCar(
+      turnOf(car, q.pull.head.sha, mainSha(), files),
+      standingOf(q.decision),
+      car.number,
+    );
+    if (next.do === 'stop') return stop(next.why);
+    if (next.do !== 'land') {
+      if (next.do === 'hand over') {
+        github.push(handover(car, mainSha(), files), q.pull.head.ref);
+        log(`#${car.number} takes main with the files the train tested`);
+      }
+      // Main's last commit is the one that counts; the ones before it were never meant to stand.
+      if (n > 0) github.cancelRunsBefore();
+      return n - from;
+    }
+    if (!land(q.pull)) return stop(`#${car.number} did not land`);
+    n += 1;
+    git(['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+    train.assertSameTree(t, n);
+  }
+  train.dropTrain(t);
+  if (n - from > 1) github.cancelRunsBefore(mainSha());
+  return n > from ? n - from : undefined;
+}
+
 /** Moves the running train along. Returns how many landed, or undefined when the track is free. */
-function runTrain(t: train.Train, ready: readonly github.Pull[]): number | undefined {
+function runTrain(
+  t: train.Train,
+  queue: readonly Queued[],
+  ready: readonly github.Pull[],
+): number | undefined {
+  const names = t.cars.map((c) => `#${c.number}`).join(', ');
+  if ((t.landed ?? 0) > 0) {
+    log(`train ${names}: ${String(t.landed)} landed, the rest follows`);
+    if (train.passed(t) && train.fits(t)) return follow(t, queue);
+    log('train dropped: it did not pass');
+    train.dropTrain(t);
+    github.dispatch('ci.yml');
+    return undefined;
+  }
   const heads = new Map(ready.map((p) => [p.number, p.head.sha]));
   const step = train.nextStep(t, mainSha(), heads, () => train.testTrain(t.head));
-  log(`train ${t.cars.map((c) => `#${c.number}`).join(', ')}: ${step.do}`);
+  log(`train ${names}: ${step.do}`);
   if (step.do === 'wait') return 0;
   if (step.do === 'land' && !ready.filter((p) => carries(t, p)).every(canRide)) {
     log('train: it changes workflow files, so land it with `pnpm merge:next` from a session');
     return 0;
   }
   if (step.do === 'land') {
-    const cars = t.cars.flatMap((c) => ready.find((p) => p.number === c.number) ?? []);
-    let landed = 0;
-    for (const p of cars) {
-      if (!land(p)) break;
-      landed += 1;
-    }
+    if (train.fits(t)) return follow(t, queue);
+    log('train dropped: it changes something that its pull requests do not');
     train.dropTrain(t);
-    git(['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
-    // Main's last commit is the one that counts; the ones before it were never meant to stand.
-    if (landed > 1) github.cancelRunsBefore(mainSha());
-    if (landed === cars.length) train.assertSameTree(t);
-    return landed;
+    return undefined;
+  }
+  if (step.do === 'halve') {
+    train.shorten(t, step.cars.length);
+    log(`train: testing ${step.cars.map((c) => `#${c.number}`).join(', ')}`);
+    return 0;
   }
   train.dropTrain(t);
   if (step.do === 'drop') {
     log(`train dropped: ${step.why}`);
     return undefined;
-  }
-  if (step.do === 'halve') {
-    start(step.cars);
-    return 0;
   }
   const p = ready.find((r) => r.number === step.car.number);
   if (p !== undefined)
@@ -423,10 +443,14 @@ function runTrain(t: train.Train, ready: readonly github.Pull[]): number | undef
 
 /** One round. Returns how many pull requests landed; the caller goes again while some do. */
 function round(dryRun: boolean): number {
-  const ready = readyPulls(dryRun);
+  git(['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
   const t = train.currentTrain();
+  const queue = queued(dryRun, (t?.landed ?? 0) > 0 ? (t?.cars.slice(t.landed) ?? []) : []);
+  const ready = queue.filter((q) => q.decision.do === 'merge').map((q) => q.pull);
+  // A landing would throw away the train that is being put together.
+  const stacking = t === undefined && stackRuns().some(isRunning);
   const now = untouched(ready);
-  const next = t === undefined ? now : now.filter(isRepair);
+  const next = t === undefined && !stacking ? now : now.filter(isRepair);
   if (dryRun) {
     log(`would land now: ${next.map((p) => `#${p.number}`).join(', ') || 'none'}`);
     return 0;
@@ -434,8 +458,12 @@ function round(dryRun: boolean): number {
   // Main moves with each landing, so the others are looked at again after it.
   for (const p of next) if (land(p)) return 1;
   if (t !== undefined) {
-    const landed = runTrain(t, ready);
+    const landed = runTrain(t, queue, ready);
     if (landed !== undefined) return landed;
+  }
+  if (stacking) {
+    log('train: being stacked (merge-train.yml)');
+    return 0;
   }
   const waiting = ready.filter(
     (p) => canRide(p) && !github.comments(p.number).some((c) => c.includes(rejectMark(p.head.sha))),

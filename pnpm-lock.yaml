@@ -881,6 +881,9 @@ importers:
       ioredis:
         specifier: ^6.2.0
         version: 6.2.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/llm-gateway:
     dependencies:
@@ -890,6 +893,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../db
+      '@autopilot/kv':
+        specifier: workspace:*
+        version: link:../kv
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../observability
