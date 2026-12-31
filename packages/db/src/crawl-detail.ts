@@ -15,7 +15,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { jsonRows } from './json-rows.js';
-import { clockAt } from './discovery.js';
+import { clockAt } from './crawl-hold.js';
 import { uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 

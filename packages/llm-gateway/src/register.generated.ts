@@ -8,7 +8,11 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
+<<<<<<< HEAD
 export const REGISTER_HASH = '5dbdf8a7d8915a7204ca2672d321059bc4ec3f509016d6f5c3b71a8db047283c';
+=======
+export const REGISTER_HASH = '42752a73e0cb7475d027174096d14c201de6bdd20e03602d1a375efb7a4ebcd6';
+>>>>>>> origin/main
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -233,6 +237,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.due_at': { cls: 'S0', flags: '' },
   'company_boards.etag': { cls: 'S0', flags: '' },
   'company_boards.failure_count': { cls: 'S0', flags: '' },
+  'company_boards.gone_count': { cls: 'S0', flags: '' },
+  'company_boards.gone_first_at': { cls: 'S0', flags: '' },
   'company_boards.health': { cls: 'S0', flags: '' },
   'company_boards.host_key': { cls: 'S0', flags: '' },
   'company_boards.id': { cls: 'S0', flags: '' },
@@ -250,6 +256,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.paused_until': { cls: 'S0', flags: '' },
   'company_boards.refresh_interval_s': { cls: 'S0', flags: '' },
   'company_boards.retired_at': { cls: 'S0', flags: '' },
+  'company_boards.retired_reason': { cls: 'S0', flags: '' },
   'company_boards.slug': { cls: 'S0', flags: '' },
   'company_boards.updated_at': { cls: 'S0', flags: '' },
   'company_boards.url': { cls: 'S0', flags: '' },
@@ -374,6 +381,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_suppressions.reason': { cls: 'S0', flags: '' },
   'email_suppressions.source_message_id_hash': { cls: 'S1', flags: 'H' },
   'email_suppressions.updated_at': { cls: 'S0', flags: '' },
+  'employer_answers.answer': { cls: 'S1', flags: '' },
+  'employer_answers.company_id': { cls: 'S1', flags: '' },
+  'employer_answers.created_at': { cls: 'S1', flags: '' },
+  'employer_answers.employer_name': { cls: 'S2', flags: 'FN' },
+  'employer_answers.id': { cls: 'S1', flags: '' },
+  'employer_answers.kind': { cls: 'S1', flags: '' },
+  'employer_answers.name_key': { cls: 'S2', flags: 'N' },
+  'employer_answers.updated_at': { cls: 'S1', flags: '' },
+  'employer_answers.user_id': { cls: 'S1', flags: '' },
   'employer_audit_events.action': { cls: 'S1', flags: '' },
   'employer_audit_events.created_at': { cls: 'S1', flags: '' },
   'employer_audit_events.employer_user_id': { cls: 'S1', flags: '' },
@@ -701,6 +717,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'invites.used_by': { cls: 'S1', flags: '' },
   'job_embeddings.content_hash': { cls: 'S0', flags: '' },
   'job_embeddings.created_at': { cls: 'S0', flags: '' },
+  'job_embeddings.half': { cls: 'S0', flags: '' },
   'job_embeddings.id': { cls: 'S0', flags: '' },
   'job_embeddings.job_id': { cls: 'S0', flags: '' },
   'job_embeddings.model': { cls: 'S0', flags: '' },
@@ -818,6 +835,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.board_id': { cls: 'S0', flags: '' },
   'jobs.canonical_url': { cls: 'S0', flags: 'U' },
   'jobs.closed_at': { cls: 'S0', flags: '' },
+  'jobs.closed_reason': { cls: 'S0', flags: '' },
   'jobs.comp_currency': { cls: 'S0', flags: '' },
   'jobs.comp_max': { cls: 'S0', flags: '' },
   'jobs.comp_min': { cls: 'S0', flags: '' },
@@ -907,7 +925,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_reservations.day': { cls: 'S0', flags: '' },
   'llm_reservations.expires_at': { cls: 'S0', flags: '' },
   'llm_reservations.id': { cls: 'S0', flags: '' },
+  'llm_reservations.pot': { cls: 'S0', flags: '' },
   'llm_reservations.route': { cls: 'S0', flags: '' },
+  'llm_reservations.share': { cls: 'S0', flags: '' },
   'llm_reservations.state': { cls: 'S0', flags: '' },
   'llm_reservations.updated_at': { cls: 'S0', flags: '' },
   'llm_reservations.user_id': { cls: 'S1', flags: '' },
@@ -919,6 +939,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_response_cache.route': { cls: 'S0', flags: '' },
   'llm_response_cache.updated_at': { cls: 'S0', flags: '' },
   'llm_response_cache.value': { cls: 'S1', flags: '' },
+  'llm_spend_days.background_micros': { cls: 'S1', flags: '' },
   'llm_spend_days.created_at': { cls: 'S0', flags: '' },
   'llm_spend_days.day': { cls: 'S0', flags: '' },
   'llm_spend_days.id': { cls: 'S0', flags: '' },
