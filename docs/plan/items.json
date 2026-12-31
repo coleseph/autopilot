@@ -6076,8 +6076,8 @@
    "New threat rows cover a stolen mailbox domain, a guessed address, hostile mail, a wrong forwarding rule and a mail loop",
    "The kept data, its place and its time are in one table, with the privacy policy text that matches",
    "The question of the mail domain is put to cole with a recommendation",
-   "The exception for Gmail's forwarding confirmation is put to cole on a card with a recommendation (posted 2026-12-31), and the answer is in the design; on a no, the design finds a way that shows no code or the own-address way waits",
-   "The design gives the exact sentence CLAUDE.md gains on a yes, and how the message is checked: signed by google.com, naming the address of that person's own set-up, and nothing shown for a stale set-up",
+   "cole's yes of 2026-12-31 to showing Gmail's forwarding code once ('Yes, show it once', ADR-0043) is in the design",
+   "The design gives the exact sentence CLAUDE.md gains, and how the message is checked: signed by google.com, naming the address of that person's own set-up, and nothing shown for a stale set-up",
    "The design says for how long a replaced address keeps bouncing",
    "The design says what is kept, and why, for an address after its account is deleted, and that question is on the lawyer list"
   ],
@@ -6234,7 +6234,7 @@
   ],
   "hot": "apps/web/settings",
   "title": "Choose the application address, and set up a rule for your own",
-  "delivers": "At sign-up and in Settings the person picks: an address from us (nothing to set up) or their own. Each choice says what employers see and what we read. Forms with an account always use the plain address, and the page says so. **Own address:** a guided page for Gmail and one for Outlook.com, on a computer: add the private address as a forwarding address, confirm it, add the rule for +jobs mail only, and send a test message that proves only +jobs mail arrives. Gmail sends its confirmation to us, so during a set-up the person started, and only for an authenticated message from Google that names their address, the page shows it once and it is deleted; the person confirms it, we never open the link. **This confirmation step is not built before cole's yes to the exception (ADR-0043), and does not ship before the matching line in CLAUDE.md is merged.** The page warns against 'forward all mail', and says that work Microsoft accounts often block forwarding. **Rejections leave the inbox by the person's own filter:** offer the filter file of T-501, which no page offers today. Its rejection filter must first leave out mail that also asks to talk or meet: on our test set it matches 54 of 72 rejections, and also 9 of 144 interview messages, all of one kind ('we decided not to move forward, but another team would like to talk'). Without a rule the person can still mark replies by hand. The extension takes no part: reading Gmail's page would need access to the whole mailbox (Security's ruling).",
+  "delivers": "At sign-up and in Settings the person picks: an address from us (nothing to set up) or their own. Each choice says what employers see and what we read. Forms with an account always use the plain address, and the page says so. **Own address:** a guided page for Gmail and one for Outlook.com, on a computer: add the private address as a forwarding address, confirm it, add the rule for +jobs mail only, and send a test message that proves only +jobs mail arrives. Gmail sends its confirmation to us, so during a set-up the person started, and only for an authenticated message from Google that names their address, the page shows it once and it is deleted; the person confirms it, we never open the link. cole said yes to this one exception on 2026-12-31 ('Yes, show it once', ADR-0043). **The step does not ship before the matching line in CLAUDE.md is merged;** this item's first pull request adds it, in the words of docs/design/T-1013.md. The page warns against 'forward all mail', and says that work Microsoft accounts often block forwarding. **Rejections leave the inbox by the person's own filter:** offer the filter file of T-501, which no page offers today. Its rejection filter must first leave out mail that also asks to talk or meet: on our test set it matches 54 of 72 rejections, and also 9 of 144 interview messages, all of one kind ('we decided not to move forward, but another team would like to talk'). Without a rule the person can still mark replies by hand. The extension takes no part: reading Gmail's page would need access to the whole mailbox (Security's ruling).",
   "acc": [
    "The address on a form is the one chosen, and a form with an account gets the plain address (test per system)",
    "A Gmail confirmation is shown only to the person who started the set-up, once, and never for another address (test)",
@@ -6250,6 +6250,7 @@
    "Contract tests for the choice"
   ],
   "files": [
+   "CLAUDE.md",
    "apps/web/src/app/**",
    "packages/inbox/src/filters/*",
    "packages/core/src/profiles/*",
@@ -6296,6 +6297,94 @@
   ],
   "why": "Small changes to existing gates.",
   "round": 9
+ },
+ {
+  "id": "T-1019",
+  "wave": 11,
+  "lane": "C",
+  "model": "OS",
+  "review": true,
+  "size": "M",
+  "pri": "HIGH",
+  "deps": [
+   "T-745",
+   "T-955"
+  ],
+  "dec": [],
+  "hot": "apps/web/profiles",
+  "title": "Send my own resume file, unchanged",
+  "delivers": "cole approved this on 2026-12-31 ('Yes, a choice per profile', before the launch). Tailoring stays the default. In a job profile the person can choose 'Send my own file' and pick one they uploaded. Every application from that profile then sends exactly that file, byte for byte, also when it goes out by itself. Answers and the cover letter work as now, from confirmed facts only, and no model call is made for the resume. The page that shows what will be sent shows the file itself. The approval for automatic sending (T-955) covers the file the person chose; replacing it asks for the approval again. The file must have passed the virus scan and be of a type the form takes; if the form takes another type, or the file is too large, the application waits for the person with that reason, and we never convert it. The setting says that we have not checked what the file claims, and that the address and the phone number in it are what employers will see (T-1013). Opus writes the short design: where the choice sits in the profile, the approval and the send record.",
+  "acc": [
+   "The hash of the file the employer's form received equals the hash of the uploaded file, on each way of sending (fixture test)",
+   "A profile that uses its own file makes no resume model call (ledger test)",
+   "Replacing or removing the file stops automatic sending from that profile until it is approved again (test)",
+   "A file that is not scanned clean is never sent",
+   "A form that does not take the file's type or size leaves the application waiting with the reason, and nothing is converted",
+   "Letter and answers still pass the provenance validator",
+   "Switching back to tailoring changes new applications only",
+   "Web and phone have the choice, with parity rows"
+  ],
+  "tests": [
+   "Fixture submit test comparing hashes",
+   "Approval and send gate integration tests",
+   "Browser and phone journeys"
+  ],
+  "files": [
+   "docs/design/T-1019.md",
+   "packages/db/src/schema/profiles.ts",
+   "packages/db/migrations/*",
+   "packages/core/src/policy/*",
+   "apps/workers/src/**",
+   "apps/api/src/profiles/*",
+   "apps/web/src/app/(app)/profiles/**",
+   "apps/mobile/src/profiles/*",
+   "docs/plan/mobile/tools/parity.py"
+  ],
+  "why": "It touches the approval and what is sent, so Opus designs it; Sonnet builds.",
+  "round": 5
+ },
+ {
+  "id": "T-1020",
+  "wave": 11,
+  "lane": "U",
+  "model": "S",
+  "review": true,
+  "size": "M",
+  "pri": "LOW",
+  "deps": [
+   "T-505",
+   "T-1010"
+  ],
+  "dec": [],
+  "hot": "apps/web/applications",
+  "title": "Add applications made outside Autopilot",
+  "delivers": "cole approved this on 2026-12-31 ('Yes, after launch'). On Applications the person can add a job they applied to themselves: paste its link, or type the company, the job and the date. We look the link up only among the postings we already hold and never open the page, whatever site it is from. The application joins their list as 'added by you', can be moved by hand, and replies we receive can move it like any other. We do not apply to that job again. When we cannot tell whether a job is the same one, we ask instead of skipping it. An application dated today counts toward the automatic daily limit, because that limit counts everything (T-1010). It never counts as plan use, or in the numbers on how well a way of sending works (T-959).",
+  "acc": [
+   "A pasted link of a posting we hold finds that posting; any other link is stored as text and nothing is fetched (network test)",
+   "The placer skips a job the person added, with that as its reason (test)",
+   "A likely match that is not certain asks the person once",
+   "An added application changes no plan usage and no send route record (test)",
+   "Adding the same job twice keeps one entry, and removing it frees the job again",
+   "The state changes only through the state machine, with an audit event",
+   "Web and phone have it, with parity rows"
+  ],
+  "tests": [
+   "Placement integration test",
+   "State machine tests",
+   "Browser journey with axe"
+  ],
+  "files": [
+   "packages/core/src/state-machine/*",
+   "packages/contracts/src/applications.ts",
+   "packages/db/migrations/*",
+   "apps/api/src/applications/*",
+   "apps/web/src/app/(app)/applications/**",
+   "packages/app-client/**",
+   "apps/mobile/src/**",
+   "docs/plan/mobile/tools/parity.py"
+  ],
+  "why": "A new entry point into tested states; Opus reviews the state machine change.",
+  "round": 12
  },
  {
   "id": "T-832",
