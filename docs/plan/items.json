@@ -5907,7 +5907,7 @@
   "acc": [
    "With no extension paired, a covered fixture application on each of the three systems is sent by the runner and recorded once; with one paired, the runner still goes first (route table test)",
    "With the runner's switch closed or unreadable for that system, nothing is sent by it, and the reason is shown",
-   "The 26th attempt on one system waits and is sent later; it is not turned into a request for a press (test at the cap)",
+   "The 26th attempt on one system waits and is sent later; it is not turned into a request for a press, the person sees why it waits, and it counts against the daily limit only once it is sent (test at the cap)",
    "A visible check, an emailed code or a login page ends the attempt with no further action on the page, and the person gets the link and the prepared answers",
    "The network range, cap and number of zones are recorded in infra and the runbook before the first production deploy, with the count of users they serve",
    "Going from one zone to three leaves the first zone's subnets unchanged (infra test)",
@@ -5950,10 +5950,10 @@
   "dec": [],
   "hot": "packages/core/policy",
   "title": "The automatic daily limit counts what people send themselves too",
-  "delivers": "cole chose this on 2026-12-31. Asked 'Should the daily automatic limit count only what Autopilot sends by itself?', the answer was 'No, count everything'. Today the approval's daily limit counts only automatic sends: `coveredToday` (packages/db/src/send-facts.ts) counts `start_submit` events that carry an `approval_id`, and the placer (`placerReservedToday`) counts only what it reserved itself. Count every application sent that day, whoever pressed: automatic, one press in our app, seen by the extension, or marked as sent by hand. Each application counts once, and one that is undone stops counting. The placer leaves room for what the person already sent, so it does not prepare applications that would only wait for tomorrow. The limit still holds back automatic sends only: a person's own press is never refused by it, and the plan's own limit is unchanged. The count is read under the approval row lock, as today. The words where the limit is set say that applications people send themselves count too.",
+  "delivers": "cole chose this on 2026-12-31. Asked 'Should the daily automatic limit count only what Autopilot sends by itself?', the answer was 'No, count everything'. Today the approval's daily limit counts only automatic sends: `coveredToday` (packages/db/src/send-facts.ts) counts `start_submit` events that carry an `approval_id`, and the placer (`placerReservedToday`) counts only what it reserved itself. Count every application sent that day, whoever pressed: automatic, one press in our app, seen by the extension, or marked as sent by hand. Each application counts once, and one that is undone stops counting. The count reads `applications.submitted_at` and the event that entered `submitted`, which #969 writes, so it agrees with what caps and usage read. The placer leaves room for what the person already sent, so it does not prepare applications that would only wait for tomorrow. The limit still holds back automatic sends only: a person's own press is never refused by it, and the plan's own limit is unchanged. The count is read under the approval row lock, as today. The words where the limit is set say that applications people send themselves count too.",
   "acc": [
    "With a limit of five and three sent by the person that day, two go out automatically and the third waits for tomorrow with the limit as its reason",
-   "Each of the four ways of sending counts once, and an undone one stops counting (table test)",
+   "Each of the four ways of sending counts once, and an undone one stops counting, an observed submit included (table test)",
    "A person's own press goes through when the automatic limit is used up",
    "Two sends at the same moment cannot both take the last place (two-connection test)",
    "The placer reserves no more than the places left after the person's own sends",
@@ -6040,7 +6040,8 @@
    "The lawyer's answer, with its date, is in the design before step 2 starts",
    "The hand count names the number of pages, the date and what was seen, with no employer's data kept beyond that",
    "Security agrees to the design in writing, with new threat rows for vault theft and look-alike sites",
-   "The design states what a leak would expose, the cost per application, and what ends the test"
+   "The design states what a leak would expose, the cost per application, and what ends the test",
+   "The design's ADR gives the exact new wording of the login line in CLAUDE.md; until it is accepted, that line and ADR-0033 stand"
   ],
   "tests": [
    "None; a design. The build items carry the tests"
