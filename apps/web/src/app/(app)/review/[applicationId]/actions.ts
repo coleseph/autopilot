@@ -90,7 +90,12 @@ export async function approveAction(
   if (!buildReviewView(data).canApprove) return fail(NOT_READY_TO_APPROVE);
   const seen = seenVersion(form);
   if (seen === null) return fail(OUTCOME_TEXT.draft_changed);
-  const out = await source.approve(id, seen, clientKeyOf(form));
+  const out = await source.approve(
+    id,
+    seen,
+    clientKeyOf(form),
+    data.coverLetter?.firstApprovalPending === true,
+  );
   const refused = refusal(out);
   if (refused) return refused;
   // The where-to-submit copy is the page's width-only success note (T-732 §5).
