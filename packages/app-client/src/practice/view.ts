@@ -98,5 +98,11 @@ export const VOICE_TEXT = {
   switchOff: 'Switch voice practice off',
 } as const;
 
-export const voiceMinutesLeft = (secondsLeft: number): string =>
-  `You have about ${String(Math.floor(secondsLeft / 60))} minutes of spoken practice left this month. Typing is always available.`;
+export const voiceMinutesLeft = (secondsLeft: number): string => {
+  const minutes = Math.floor(secondsLeft / 60);
+  const left =
+    minutes < 1
+      ? 'less than a minute'
+      : `about ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  return `You have ${left} of spoken practice left this month. Typing is always available.`;
+};
