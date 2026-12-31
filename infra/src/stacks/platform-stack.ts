@@ -437,6 +437,8 @@ export class PlatformStack extends Stack {
       user: '65532:65532',
       essential: true,
       environment: {
+        // Recorded in the database: outside prod only a test organisation receives applications (T-969).
+        AUTOPILOT_ENV: envName,
         DB_IAM_AUTH: '1',
         AWS_REGION: this.region,
         DATABASE_URL: `postgres://${MIGRATOR_LOGIN}@${this.database.instance.dbInstanceEndpointAddress}:5432/autopilot`,

@@ -15,7 +15,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type pg from 'pg';
 import { createDatabase, createPool } from './client.js';
 import type { PoolAuth } from './pool-auth.js';
-import { setDeployedCommit } from './send-routes.js';
+import { setDeployedCommit, setDeployEnv, type DeployEnv } from './send-routes.js';
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../migrations', import.meta.url));
 
@@ -57,6 +57,9 @@ async function appliedCount(pool: pg.Pool): Promise<number> {
  * With `deployedCommit` it then records the commit the deploy runs (T-959: a pilot review must
  * name it), through a definer only the migrator may run; `null` clears it, so no review counts.
  *
+ * With `deployEnv` it records which environment this database serves (T-969 condition 11), on every run,
+ * so a staging database restored from a production snapshot says staging again; `null` clears it.
+ *
  * It also throws when the journal has more migrations than the database applied afterwards:
  * drizzle silently skips a migration whose journal `when` is not later than the last applied one,
  * and a deploy must not go on as if that migration had run.
@@ -65,6 +68,7 @@ export async function migrateAndReport(
   connectionString: string,
   auth?: PoolAuth,
   deployedCommit?: string | null,
+  deployEnv?: DeployEnv | null,
 ): Promise<string[]> {
   const pool = createPool({
     connectionString,
@@ -79,6 +83,7 @@ export async function migrateAndReport(
     const tags = journalTags();
     if (after < tags.length) throw new MigrationSkippedError(tags.length - after);
     if (deployedCommit !== undefined) await setDeployedCommit(pool, deployedCommit);
+    if (deployEnv !== undefined) await setDeployEnv(pool, deployEnv);
     return tags.slice(before, after);
   } finally {
     await pool.end();

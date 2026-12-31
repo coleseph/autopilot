@@ -21,6 +21,19 @@ describe.skipIf(DATABASE_URL === undefined)('migrateAndReport (T-702)', () => {
     expect(await migrateAndReport(url)).toEqual([]);
   });
 
+  it('T-969 AC 5: every run records the environment again, and none clears it', async () => {
+    const env = async () =>
+      (await tdb.pool.query<{ e: string }>('SELECT app_deploy_env() AS e')).rows[0]?.e;
+    expect(await env()).toBe('unknown');
+    await migrateAndReport(url, undefined, null, 'prod');
+    expect(await env()).toBe('prod');
+    // A staging database restored from a production snapshot.
+    await migrateAndReport(url, undefined, null, 'staging');
+    expect(await env()).toBe('staging');
+    await migrateAndReport(url, undefined, null, null);
+    expect(await env()).toBe('unknown');
+  });
+
   it('fails loudly when a journal migration was skipped', async () => {
     // Forget the second-to-last migration only: its `when` is now older than the last applied one,
     // which is exactly the case drizzle skips without an error.

@@ -13,7 +13,8 @@ table("employer_users", "Employer", "system", "T-965", EMPLOYER_KEEP, [
 table("employer_orgs", "Employer", "system", "T-965", EMPLOYER_KEEP, [
     ("id", "S1"), ("name", "S1", "", "organisation name the employer typed"),
     ("verification_status", "S1", "", "unverified | pending | verified | rejected; shared reads need verified (D12, T-966)"),
-    ("created_by", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
+    ("created_by", "S1"), ("is_test", "S1", "", "a staff test organisation (T-969); written by staff only, not readable by the employer role"),
+    ("created_at", "S1"), ("updated_at", "S1")],
     rls=True, note="RLS: the current organisation only, through app_current_employer_org().")
 table("employer_memberships", "Employer", "system", "T-965", EMPLOYER_KEEP, [
     ("org_id", "S1"), ("employer_user_id", "S1"), ("role", "S1", "", "owner | recruiter | viewer; the last owner cannot be removed"),

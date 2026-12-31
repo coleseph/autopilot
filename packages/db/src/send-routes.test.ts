@@ -16,9 +16,16 @@ const HEALTH_MIGRATION = 'packages/db/migrations/0117_t959_route_health.sql';
 /** Part 2b: the 48-hour hold and the record's own bound check (redefines two functions). */
 const HOLD_MIGRATION = 'packages/db/migrations/0119_t959_route_hold.sql';
 
+/** By name, so a renumbered migration still matches. */
+const IN_APP_MIGRATION = `packages/db/migrations/${
+  readdirSync(join(ROOT, 'packages/db/migrations')).find((f) =>
+    f.endsWith('_t969_in_app_copies.sql'),
+  ) ?? ''
+}`;
+
 /** The writers, by their SQL and TypeScript names. */
 const WRITERS =
-  /\b(app_set_send_route|app_close_send_route|app_set_send_pilot_owner|app_record_pilot_(census|run|review)|app_set_deployed_commit|app_record_route_health|setSendRoute|recordRouteHealth|closeSendRoute|setSendPilotOwner|recordPilot(Census|Run|Review)|setDeployedCommit)\b|\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(send_routes|send_pilot_owner|send_pilot_census|send_pilot_runs|send_pilot_reviews|deploy_state|send_route_health)\b/i;
+  /\b(app_set_send_route|app_close_send_route|app_set_send_pilot_owner|app_record_pilot_(census|run|review)|app_set_deployed_commit|app_set_deploy_env|app_record_route_health|setSendRoute|recordRouteHealth|closeSendRoute|setSendPilotOwner|recordPilot(Census|Run|Review)|setDeployedCommit|setDeployEnv)\b|\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(send_routes|send_pilot_owner|send_pilot_census|send_pilot_runs|send_pilot_reviews|deploy_state|deploy_environment|send_route_health)\b/i;
 
 /** Files that may name a writer: the definitions, the wrappers, the migrate step, their tests. */
 const ALLOWED = new Set([
@@ -41,6 +48,10 @@ const ALLOWED = new Set([
   'apps/workers/src/send/route-health.ts',
   'apps/workers/src/send/route-health.int.test.ts',
   'apps/workers/src/send/route-closed.int.test.ts',
+  // T-969: defines and tests the environment record; it writes no pilot row.
+  IN_APP_MIGRATION,
+  'packages/db/src/in-app-delivery.int.test.ts',
+  'docs/security/register/tables/21_in_app.py',
 ]);
 
 const SKIP_DIRS = new Set([

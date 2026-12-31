@@ -52,6 +52,9 @@ export const DEFINER_GATES = [
   // T-968 part 4: opens employer jobs, organisations and their domains to the listing worker's
   // functions (migration 0141), which belong to no organisation.
   'app.employer_listing',
+  // T-969: opens the employer copies, the receipts and what the delivery checks to app_deliver_in_app,
+  // app_withdraw_shared, candidate_copy_reads and app_set_org_test.
+  'app.in_app_delivery',
 ] as const;
 
 /**
@@ -260,10 +263,12 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_close_job(uuid,text)',
       'employer_create_org(text,text)',
       'employer_find_places(text)',
+      'employer_list_applications(uuid,date,uuid,integer,text)',
       'employer_membership_role(uuid)',
       'employer_orgs_of()',
       'employer_places(uuid[])',
       'employer_publish_job(uuid,jsonb,text,text,boolean,text)',
+      'employer_read_application(uuid,text)',
       'employer_read_shared(text,uuid,text)',
       'employer_record_audit(text,text,text,text)',
       'employer_reopen_job(uuid,timestamp with time zone,text)',

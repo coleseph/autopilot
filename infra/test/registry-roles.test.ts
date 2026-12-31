@@ -229,6 +229,7 @@ describe('migrate task definition (T-702 section 7)', () => {
       (c['Environment'] as { Name: string; Value: unknown }[]).map((e) => [e.Name, e.Value]),
     );
     expect(env_['DB_IAM_AUTH']).toBe('1');
+    expect(env_['AUTOPILOT_ENV']).toBe(env);
     expect(JSON.stringify(env_['DATABASE_URL'])).toContain(`${MIGRATOR_LOGIN}@`);
     // No password and no secret anywhere in the definition.
     expect(JSON.stringify(c)).not.toMatch(/postgres:\/\/[^@"]*:[^@"]*@/u);

@@ -96,6 +96,13 @@ export const deployState = pgTable('deploy_state', {
   setAt: timestamp('set_at', TZ).defaultNow().notNull(), // S0
 });
 
+/** deploy_environment (system, T-969). Retention: kept. No row means the database is not prod. */
+export const deployEnvironment = pgTable('deploy_environment', {
+  singleton: boolean('singleton').default(true).primaryKey(), // S0
+  env: text('env').notNull(), // S0
+  setAt: timestamp('set_at', TZ).defaultNow().notNull(), // S0
+});
+
 /**
  * send_route_health (system, T-959 part 2, D7). Retention: kept. One row per system, route and day:
  * the counts the window read itself, the decision and the fit spread of both arms. No user ids.

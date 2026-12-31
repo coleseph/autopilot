@@ -1009,6 +1009,13 @@
       "when": 1798722456192,
       "tag": "0147_t968_listing_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798722457192,
+      "tag": "0148_t969_in_app_copies",
+      "breakpoints": true
     }
   ]
 }

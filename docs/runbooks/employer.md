@@ -73,3 +73,10 @@ A held job's public copy is closed at once. If jobs stay in `checking`, look at 
 - **The employer web answers 500 on every page, including `/healthz`.** Its boot check failed. The usual cause is that `EMPLOYER_CLIENT_ASSERTION_KEYS` is missing or malformed. ECS replaces the tasks and the circuit breaker rolls the deploy back.
 - **The employer API exits 78.** A setting is missing or refused. The log line names the variables, never the values.
 - **To take the employer product down without touching candidates**, set the `employer-web`, `employer-api` and `employer-worker` desired counts to 0. To remove them, unset `<env>EmployerWorkosClientId` and deploy.
+
+## Test organisations and the environment record
+
+Outside production, an application sent in the app reaches only a test organisation. In production, a test organisation receives only from the pilot owner's account (T-969 D9). Two things decide this in the database:
+
+- **The environment.** Every run of the migrate task records its own `AUTOPILOT_ENV` (`app_set_deploy_env`). After you restore a staging database from a production snapshot, run the migrate task before any service starts, so that the database says `staging` again. A database with no record counts as not production, so real organisations receive nothing.
+- **The test mark.** Staff set `employer_orgs.is_test` through `app_set_org_test`, which audits it as `employer_org.test_changed`. There is no console page for it yet.

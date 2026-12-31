@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '57f29cbd537c64756c24c4a6741d1e903f2ed4de3f26d6478d3ca9b5f6635038';
+export const REGISTER_HASH = '92158997f3529e4d50a90f063a2925b2126348b2f78f42ec5fef0e4e57f1341f';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -7439,6 +7439,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'is_test',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -9187,6 +9192,193 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'shared_applications',
+    owner: 'system',
+    retention:
+      'until the candidate withdraws it and one year after it was received; then only the name, job and dates',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'job_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'form_version_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'share_state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'candidate_name',
+        cls: 'S2',
+        flags: 'N',
+      },
+      {
+        name: 'received_on',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'hold_until',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'enc_payload',
+        cls: 'S2',
+        flags: 'EN',
+      },
+      {
+        name: 'payload_digest',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'wrapped_key',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'file_keys',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'application_receipts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'copy_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_name',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'job_title',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'sent_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'payload_digest',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'shared_fields',
+        cls: 'S1',
+        flags: 'UF',
+      },
+      {
+        name: 'draft_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'validator_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'actor',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'deploy_environment',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'singleton',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'env',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'set_at',
         cls: 'S0',
         flags: '',
       },

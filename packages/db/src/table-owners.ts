@@ -22,6 +22,10 @@ export const TABLE_OWNERS: Readonly<
   application_answers: { side: 'candidate', why: 'Answers: the candidate’s own rows (T-404)' },
   application_drafts: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-412)' },
   application_events: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-107)' },
+  application_receipts: {
+    side: 'candidate',
+    why: 'Applying: the candidate’s own record of what an employer received (T-969)',
+  },
   application_snapshots: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-411)' },
   applications: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-107)' },
   artifacts: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-411)' },
@@ -50,6 +54,10 @@ export const TABLE_OWNERS: Readonly<
   crawl_board_events: { side: 'system', why: 'Discovery: platform-internal crawl log (T-950)' },
   crawl_host_holds: { side: 'system', why: 'Discovery: platform-internal crawl state (T-950)' },
   deletion_requests: { side: 'system', why: 'Platform: platform-internal (T-210)' },
+  deploy_environment: {
+    side: 'system',
+    why: 'Platform: which environment this database serves, platform-internal (T-969)',
+  },
   deploy_state: { side: 'system', why: 'Platform: the deployed commit, platform-internal (T-959)' },
   email_events: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
   email_fingerprints: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-510)' },
@@ -246,6 +254,10 @@ export const TABLE_OWNERS: Readonly<
   candidate_visibility_blocks: {
     side: 'candidate',
     why: 'Visibility: the candidate’s own block list (T-975)',
+  },
+  shared_applications: {
+    side: 'shared',
+    why: 'the copy of an application its organisation received, read only through employer_* functions (T-969)',
   },
   shared_candidate_cards: {
     side: 'shared',

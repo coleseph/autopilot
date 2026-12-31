@@ -282,6 +282,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'application_receipts',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'application_snapshots',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -819,6 +824,17 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'shared_applications',
+    register:
+      'until the candidate withdraws it and one year after it was received; then only the name, job and dates',
+    rule: {
+      kind: 'keep',
+      reason:
+        'belongs to the organisation; the T-969 delivery worker deletes the key and files of a withdrawn copy after its hold',
+      manual: true,
+    },
+  },
+  {
     table: 'shared_candidate_cards',
     register: 'until withdrawal or expiry (60 days), then deleted',
     rule: {
@@ -892,6 +908,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
       kind: 'keep',
       reason: 'append-only operator evidence for opening a route (T-959); no user data',
     },
+  },
+  {
+    table: 'deploy_environment',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'one row naming the environment' },
   },
   {
     table: 'deploy_state',

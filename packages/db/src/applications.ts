@@ -30,6 +30,7 @@ import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
 import { auditEvents } from './schema/platform.js';
 import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
+import { closeSharedCopy as closeCopy } from './in-app-delivery.js';
 import { reviewReadyObserver, type ReviewReadyLane } from './review-ready.js';
 import { afterCommit, type Tx } from './tx.js';
 
@@ -369,6 +370,8 @@ export async function applyTransition(
       });
     }
   }
+  // T-969 AC 4: the employer's copy closes in the same transaction as the withdrawal, whoever calls.
+  if (result.event === 'withdraw') await closeCopy(tx, row, result.actor, input.trace.traceId);
   if (result.event === 'undo_observed_submit') {
     // The submit did not really happen: it must not be billed (T-508).
     const voided = await voidUsage(tx, row.userId, 'applications_submitted', row.id);

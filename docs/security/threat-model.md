@@ -122,7 +122,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TB14 | System browser <-> web hand-off pages and API (pairing, step-up, Gmail connect), back to the app by a verified HTTPS link | 3 |
 | TB15 | Workers -> Apple APNs and Google FCM (notices leave us) | 2 |
 | TB16 | Release jobs -> App Store Connect and Google Play (signing keys, store accounts) | 3 |
-| TB17 | Employer browser -> employer web app and employer API (own origin, audience, identity and database role; T-965) | 7 |
+| TB17 | Employer browser -> employer web app and employer API (own origin, audience, identity and database role; T-965) | 8 |
 
 ### WEB: Web app (Next.js) in the user's browser
 
@@ -356,6 +356,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-EMP-06 | TB17 | E | A removed or disabled employer keeps access through an open session. | Membership and account status re-checked on every request; a disabled account signs in to nothing; idle and absolute session limits (T-965 part 2). | T-965 | Low |
 | TM-EMP-07 | TB17 | T,I | XSS or CSRF in the employer web app, for example through an organisation or member name. | React escaping and the eslint ban on dangerouslySetInnerHTML (render tests escape names); nonce CSP with connect-src 'self', frame-ancestors 'none', no-referrer and no-store; CSRF token bound to the session on every write, POST-only same-origin sign-out (T-965 parts 2 and 3). | T-965 | Low |
 | TM-EMP-08 | TB17 | E | Employer code imports candidate code, so a later change in a shared module leaks candidate data to the employer side. | Boundary rules: apps/employer imports only the employer contracts entry, and employer API handlers import no candidate module, each with a self-test; a closure test pins what the employer contracts reach (T-965 D11, part 3). | T-965 | Low |
+| TM-EMP-09 | TB17 | I,T | An application reaches the wrong organisation, reaches a real employer from staging, stays readable after the candidate withdrew, or tells the employer when and how it was sent. | app_deliver_in_app is the only writer: it needs a start_submit written in the same transaction, a listed job with that form version live, a verified organisation, and a test organisation outside prod, with no recorded environment read as not prod (T-969 D9, D10, conditions 1, 10, 11). One copy per application; the copy holds no user id or application id. Withdrawal, application deletion and account deletion close the copy in the same transaction. Copy ids are random and the employer sees a date only (D14). | T-969 | Low |
 
 ### GST: Visitors without an account: the start chat's cookie, facts, limits and AI budget (T-863)
 
@@ -396,7 +397,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | PSH | 2 | 1 | · | 2 | · | 1 |
 | MRL | 1 | 1 | · | 1 | · | 2 |
 | POL | 1 | 2 | 1 | · | · | 1 |
-| EMP | 3 | 1 | · | 4 | · | 6 |
+| EMP | 3 | 2 | · | 5 | · | 6 |
 | GST | · | 1 | · | 3 | 2 | 2 |
 <!-- END GENERATED: threats -->
 

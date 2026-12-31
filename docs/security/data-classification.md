@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-150 tables, 1626 columns: 5 S3, 92 S2, 875 S1, 654 S0.
+153 tables, 1660 columns: 5 S3, 95 S2, 903 S1, 657 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -171,6 +171,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
+| [`shared_applications`](#shared_applications) | Applying | system | yes | S2 | T-969 | until the candidate withdraws it and one year after it was received; then only the name, job and dates |
+| [`application_receipts`](#application_receipts) | Applying | user | yes | S1 | T-969 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`deploy_environment`](#deploy_environment) | Platform | system | yes | S0 | T-969 | kept |
 
 ## 3. Columns by table
 
@@ -2443,6 +2446,7 @@ RLS: the current organisation only, through app_current_employer_org().
 | `name` | S1 |  | organisation name the employer typed |
 | `verification_status` | S1 |  | unverified \| pending \| verified \| rejected; shared reads need verified (D12, T-966) |
 | `created_by` | S1 |  |  |
+| `is_test` | S1 |  | a staff test organisation (T-969); written by staff only, not readable by the employer role |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -3045,4 +3049,68 @@ Counts only; holds no card and no user id.
 | `region_code` | S0 |  |  |
 | `card_count` | S0 |  |  |
 | `refreshed_at` | S0 |  |  |
+
+### Applying
+
+#### shared_applications
+
+Owner **system** · RLS **yes** · item T-969 · retention: until the candidate withdraws it and one year after it was received; then only the name, job and dates
+
+No role holds a grant; it holds no user id and no application id. Written by app_deliver_in_app and app_withdraw_shared; read by the employer only through employer_list_applications and employer_read_application, which audit.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | random v4, so it does not tell when the application was sent |
+| `org_id` | S1 |  |  |
+| `job_id` | S1 |  |  |
+| `form_version_id` | S1 |  |  |
+| `share_state` | S1 |  | shared \| withdrawn \| shredded |
+| `candidate_name` | S2 | N |  |
+| `received_on` | S1 |  | a date only (D14) |
+| `hold_until` | S1 |  |  |
+| `withdrawn_at` | S1 |  |  |
+| `enc_payload` | S2 | EN | SharedApplicationPayload under the copy's own data key |
+| `payload_digest` | S1 |  | SHA-256 of the plain payload, for retries |
+| `wrapped_key` | S2 |  | the copy's data key, wrapped by KMS; never in a response |
+| `file_keys` | S1 |  | object keys of this copy |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### application_receipts
+
+Owner **user** · RLS **yes** · item T-969 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Written only by app_deliver_in_app; append-only except withdrawn_at. Deleting it closes the employer's copy.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `copy_id` | S1 |  |  |
+| `org_name` | S1 |  |  |
+| `job_title` | S1 |  |  |
+| `sent_at` | S1 |  |  |
+| `withdrawn_at` | S1 |  |  |
+| `payload_digest` | S1 |  |  |
+| `shared_fields` | S1 | UF | field labels and file names, never a value |
+| `draft_version` | S1 |  |  |
+| `validator_version` | S1 |  |  |
+| `actor` | S1 |  | user \| worker |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Platform
+
+#### deploy_environment
+
+Owner **system** · RLS **yes** · item T-969 · retention: kept
+
+Written only by the migrate task through app_set_deploy_env. No row counts as not prod.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `singleton` | S0 |  |  |
+| `env` | S0 |  | dev \| staging \| prod |
+| `set_at` | S0 |  |  |
 

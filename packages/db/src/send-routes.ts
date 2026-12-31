@@ -224,3 +224,16 @@ export async function setDeployedCommit(pool: pg.Pool, commitSha: string | null)
     throw new Error('commit must be 40 lowercase hex characters');
   await pool.query('SELECT app_set_deployed_commit($1)', [commitSha]);
 }
+
+export const DEPLOY_ENVS = ['dev', 'staging', 'prod'] as const;
+export type DeployEnv = (typeof DEPLOY_ENVS)[number];
+
+/** Anything but a known environment name is null, which the database reads as "not prod" (T-969 condition 1). */
+export function deployEnvOf(value: string | undefined): DeployEnv | null {
+  return DEPLOY_ENVS.find((e) => e === value) ?? null;
+}
+
+/** Records which environment this database serves. Only the migrator login may run it (the migrate task). */
+export async function setDeployEnv(pool: pg.Pool, env: DeployEnv | null): Promise<void> {
+  await pool.query('SELECT app_set_deploy_env($1)', [env]);
+}

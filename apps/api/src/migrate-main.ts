@@ -10,9 +10,11 @@ import {
   COMMIT_SHA,
   DEFAULT_RDS_CA_FILE,
   MigrationSkippedError,
+  deployEnvOf,
   iamConnectionString,
   migrateAndReport,
   poolAuthFromEnv,
+  type DeployEnv,
   type PoolAuth,
 } from '@autopilot/db';
 
@@ -66,6 +68,7 @@ export async function runMigrate(
     url: string,
     auth?: PoolAuth,
     deployedCommit?: string | null,
+    deployEnv?: DeployEnv | null,
   ) => Promise<string[]> = migrateAndReport,
   dbos: (url: string, caFile: string, auth?: PoolAuth) => Promise<void> = migrateDbosSchema,
 ): Promise<number> {
@@ -83,7 +86,12 @@ export async function runMigrate(
   }
   try {
     const auth = poolAuthFromEnv(env);
-    const applied = await migrate(url, auth, commit === undefined || commit === '' ? null : commit);
+    const applied = await migrate(
+      url,
+      auth,
+      commit === undefined || commit === '' ? null : commit,
+      deployEnvOf(env['AUTOPILOT_ENV']),
+    );
     await dbos(url, env['DB_SSL_CA_FILE'] ?? DEFAULT_RDS_CA_FILE, auth);
     for (const tag of applied) write(`applied ${tag}`);
     write(`autopilot-migrate: ok (${String(applied.length)} applied)`);

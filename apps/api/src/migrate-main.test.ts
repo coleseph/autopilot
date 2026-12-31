@@ -19,6 +19,21 @@ describe('migrate entry (T-702 AC 3)', () => {
     expect(out).toEqual(['applied 0049_a', 'applied 0050_b', 'autopilot-migrate: ok (2 applied)']);
   });
 
+  it('T-969 AC 5: records the environment on every run, and an unknown one as none', async () => {
+    const seen: unknown[] = [];
+    for (const env of ['prod', 'staging', 'production', '', undefined])
+      await runMigrate(
+        { DATABASE_URL: 'postgres://x', AUTOPILOT_ENV: env },
+        () => undefined,
+        (_url, _auth, _commit, deployEnv) => {
+          seen.push(deployEnv);
+          return Promise.resolve([]);
+        },
+        () => Promise.resolve(),
+      );
+    expect(seen).toEqual(['prod', 'staging', null, null, null]);
+  });
+
   it('exits non-zero on a failed migration, with the error class only', async () => {
     const out: string[] = [];
     const code = await runMigrate(
