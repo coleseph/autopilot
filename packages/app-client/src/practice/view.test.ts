@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { highlight, wordCount } from './view.js';
+import { highlight, voiceMinutesLeft, wordCount } from './view.js';
 
 describe('highlight', () => {
   const t = 'I led the migration. We cut errors by 40% in a month. Then I wrote it up.';
@@ -29,5 +29,12 @@ describe('wordCount', () => {
   it('counts words across any whitespace', () => {
     expect(wordCount('  one two\nthree\t four ')).toBe(4);
     expect(wordCount('')).toBe(0);
+  });
+});
+
+describe('voiceMinutesLeft', () => {
+  it('rounds down to whole minutes', () => {
+    expect(voiceMinutesLeft(600)).toContain('about 10 minutes');
+    expect(voiceMinutesLeft(119)).toContain('about 1 minutes');
   });
 });

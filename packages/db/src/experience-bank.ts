@@ -245,8 +245,12 @@ export async function loadFactSource(
 }
 
 export interface FactPatch {
-  /** New text with its normalized hash; sets `user_edited_at` and clears the stale embedding. */
-  text?: { value: string; hash: string };
+  /**
+   * New text with its normalized hash; sets `user_edited_at` and clears the stale embedding. The
+   * mark (T-741 D11) is set only for an unsure text the person confirmed to be about work; any
+   * edit replaces it, so an old mark never fits new text.
+   */
+  text?: { value: string; hash: string; aboutWorkHash?: string | null };
   neverUse?: boolean;
   verified?: boolean;
   isPublic?: boolean;
@@ -266,6 +270,7 @@ export async function updateFact(
         ? {
             text: patch.text.value,
             textHash: patch.text.hash,
+            aboutWorkHash: patch.text.aboutWorkHash ?? null,
             userEditedAt: sql`now()`,
             embedding: null,
           }
@@ -315,6 +320,8 @@ export interface ManualFact {
   textHash: string;
   metric: { value: number; unit: string } | null;
   tools: string[];
+  /** T-741 D11: set only when the screen was unsure and the person said it is about their work. */
+  aboutWorkHash?: string | null;
 }
 
 /**
@@ -331,6 +338,7 @@ export async function createManualFact(tx: Tx, userId: string, f: ManualFact): P
       experienceItemId: f.itemId,
       text: f.text,
       textHash: f.textHash,
+      aboutWorkHash: f.aboutWorkHash ?? null,
       metricValue: f.metric?.value ?? null,
       metricUnit: f.metric?.unit ?? null,
       tools: f.tools,
@@ -350,6 +358,8 @@ export interface ItemFields {
   start?: { date: string; precision: Precision } | null;
   end?: { date: string; precision: Precision } | null;
   isCurrent?: boolean;
+  /** T-741 D11: the mark for title and employer together; null clears it, undefined leaves it. */
+  aboutWorkHash?: string | null;
 }
 
 function itemSet(f: ItemFields) {
@@ -366,6 +376,7 @@ function itemSet(f: ItemFields) {
       ? { endDate: f.end?.date ?? null, endPrecision: f.end?.precision ?? null }
       : {}),
     ...(f.isCurrent !== undefined ? { isCurrent: f.isCurrent } : {}),
+    ...(f.aboutWorkHash !== undefined ? { aboutWorkHash: f.aboutWorkHash } : {}),
   };
 }
 

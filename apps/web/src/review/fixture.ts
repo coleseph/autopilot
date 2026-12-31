@@ -6,6 +6,8 @@ import type { ReviewData } from './view.js';
 export const FIXTURE_APPLICATION_ID = '11111111-1111-4111-8111-111111111111';
 export const FIXTURE_NEEDS_YOU_ID = '22222222-2222-4222-8222-222222222222';
 export const FIXTURE_FIRST_COVER_ID = '33333333-3333-4333-8333-333333333333';
+/** T-998 AC 9: a job at the employer the person excluded. */
+export const FIXTURE_EXCLUDED_EMPLOYER_ID = '44444444-4444-4444-8444-444444444444';
 
 function base(id: string, needsYou: boolean): ReviewData {
   return {
@@ -130,12 +132,42 @@ async function fixtureResumeFile(
   };
 }
 
+type ApproveResult = Awaited<ReturnType<ReviewSource['approve']>>;
+
+/** The fixture's approve: a job at the excluded employer needs the confirmation (T-998 AC 9). */
+function approveFixture(
+  store: Map<string, ReviewData>,
+  decisions: string[],
+  id: string,
+  withCover: boolean,
+  confirmed: boolean,
+): Promise<ApproveResult> {
+  const data = store.get(id);
+  if (data?.atExcludedEmployer === true && !confirmed) {
+    decisions.push(`approve-refused:${id}`);
+    return Promise.resolve({ ok: false, kind: 'employer_confirm_needed' });
+  }
+  decisions.push(withCover ? `approve+cover:${id}` : `approve:${id}`);
+  if (data) {
+    const letter =
+      withCover && data.coverLetter
+        ? { coverLetter: { ...data.coverLetter, firstApprovalPending: false } }
+        : {};
+    store.set(id, { ...data, ...letter, state: 'approved' });
+  }
+  return Promise.resolve(OK);
+}
+
 export function createFixtureReviewSource(): ReviewSource & {
   readonly decisions: string[];
 } {
   const store = new Map<string, ReviewData>([
     [FIXTURE_APPLICATION_ID, base(FIXTURE_APPLICATION_ID, false)],
     [FIXTURE_NEEDS_YOU_ID, base(FIXTURE_NEEDS_YOU_ID, true)],
+    [
+      FIXTURE_EXCLUDED_EMPLOYER_ID,
+      { ...base(FIXTURE_EXCLUDED_EMPLOYER_ID, false), atExcludedEmployer: true },
+    ],
     [
       FIXTURE_FIRST_COVER_ID,
       {
@@ -167,18 +199,8 @@ export function createFixtureReviewSource(): ReviewSource & {
       decisions.push(`cover:${id}`);
       return Promise.resolve(OK);
     },
-    approve: (id, _draftVersion, _clientKey, withCoverTemplate) => {
-      decisions.push(withCoverTemplate === true ? `approve+cover:${id}` : `approve:${id}`);
-      const data = store.get(id);
-      if (data) {
-        const letter =
-          withCoverTemplate === true && data.coverLetter
-            ? { coverLetter: { ...data.coverLetter, firstApprovalPending: false } }
-            : {};
-        store.set(id, { ...data, ...letter, state: 'approved' });
-      }
-      return Promise.resolve(OK);
-    },
+    approve: (id, _v, _k, withCoverTemplate, confirmEmployer) =>
+      approveFixture(store, decisions, id, withCoverTemplate === true, confirmEmployer === true),
     skip: (id, reason) => {
       decisions.push(`skip:${id}:${reason}`);
       return Promise.resolve(OK);
