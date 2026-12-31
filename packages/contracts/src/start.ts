@@ -53,6 +53,67 @@ export function yearlyPay(pay: StartPay): number {
   return pay.period === 'hour' ? pay.amount * HOURS_PER_YEAR : pay.amount;
 }
 
+/** The 50 states and DC as ISO 3166-2 codes, as in `geo_places.region` (T-866 section 3). */
+export const US_STATE_CODES = [
+  'AL',
+  'AK',
+  'AZ',
+  'AR',
+  'CA',
+  'CO',
+  'CT',
+  'DE',
+  'DC',
+  'FL',
+  'GA',
+  'HI',
+  'ID',
+  'IL',
+  'IN',
+  'IA',
+  'KS',
+  'KY',
+  'LA',
+  'ME',
+  'MD',
+  'MA',
+  'MI',
+  'MN',
+  'MS',
+  'MO',
+  'MT',
+  'NE',
+  'NV',
+  'NH',
+  'NJ',
+  'NM',
+  'NY',
+  'NC',
+  'ND',
+  'OH',
+  'OK',
+  'OR',
+  'PA',
+  'RI',
+  'SC',
+  'SD',
+  'TN',
+  'TX',
+  'UT',
+  'VT',
+  'VA',
+  'WA',
+  'WV',
+  'WI',
+  'WY',
+] as const;
+export type UsStateCode = (typeof US_STATE_CODES)[number];
+
+export const UsState = z.enum(
+  US_STATE_CODES.map((c) => `US-${c}`) as [`US-${UsStateCode}`, ...`US-${UsStateCode}`[]],
+);
+export type UsState = z.infer<typeof UsState>;
+
 export const StartWhere = z.strictObject({
   modes: z.array(z.enum(START_WORK_MODES)).min(1).max(3).refine(unique, { error: 'modes repeat' }),
   places: z
@@ -60,6 +121,8 @@ export const StartWhere = z.strictObject({
       z.strictObject({ placeId: z.uuid(), radiusKm: z.union(RADII_KM.map((r) => z.literal(r))) }),
     )
     .max(5),
+  /** "Jobs in Texas": a role passes when it lies in a city's circle or in one of these states. */
+  states: z.array(UsState).max(5).default([]).refine(unique, { error: 'states repeat' }),
 });
 export type StartWhere = z.infer<typeof StartWhere>;
 

@@ -16,6 +16,7 @@ export type TemplateId =
   | 'ask_where'
   | 'which_title'
   | 'unknown_place'
+  | 'which_place'
   | 'count'
   | 'depends_all'
   | 'depends_some'
@@ -61,6 +62,8 @@ export type Situation =
   | { readonly is: 'ask_where' }
   | { readonly is: 'which_title' }
   | { readonly is: 'unknown_place' }
+  /** More than one place has this name (T-866 D3); `name` is the catalogue's own spelling. */
+  | { readonly is: 'which_place'; readonly name: string }
   | {
       readonly is: 'counted';
       readonly fits: number;
@@ -251,6 +254,9 @@ const HANDLERS: Handlers = {
   ask_where: () => [fixed('ask_where')],
   which_title: () => [fixed('which_title')],
   unknown_place: () => [fixed('unknown_place')],
+  which_place: (s) => [
+    line('which_place', `There is more than one place called ${s.name}. Which one do you mean?`),
+  ],
   rules_only: () => [fixed('rules_only')],
   cleared: () => [fixed('cleared')],
   counted,

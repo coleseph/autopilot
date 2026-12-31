@@ -323,7 +323,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filter
     // On RDS the master owns the extension and the migrator does not, so the migration must not
     // run ALTER EXTENSION when there is nothing to update ("must be owner of extension").
     const sql = readFileSync(
-      new URL('../migrations/0139_t831_match_recall.sql', import.meta.url),
+      new URL('../migrations/0140_t831_match_recall.sql', import.meta.url),
       'utf8',
     );
     const check = sql.split('--> statement-breakpoint')[0] ?? '';

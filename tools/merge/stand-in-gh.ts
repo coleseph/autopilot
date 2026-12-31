@@ -30,7 +30,7 @@ if ((m = /^issues\/(\d+)\/comments$/.exec(path))) {
   out(verb === 'POST' ? { id: 1 } : p.comments.map((body) => ({ body, created_at: '2026-01-01T00:00:00Z', author_association: body.startsWith('Watchdog') ? 'OWNER' : 'NONE' })));
 }
 if (/^pulls\/\d+\/reviews$/.test(path)) out([]);
-if (/^commits\/\w+\/check-runs$/.test(path)) out({ check_runs: ['github-actions', 'github-advanced-security'].map((slug, id) => ({ id, name: q.get('check_name'), status: 'completed', conclusion: 'success', app: { slug }, details_url: null })) });
+if (/^commits\/\w+\/check-runs$/.test(path)) out({ check_runs: ['github-actions', 'github-advanced-security'].map((slug, id) => ({ id, name: q.get('check_name'), status: 'completed', conclusion: q.get('check_name') === 'coverage' && (s.short || []).includes(path.split('/')[1]) ? 'skipped' : 'success', app: { slug }, details_url: null })) });
 if ((m = /^actions\/workflows\/(.+)\/runs$/.exec(path))) {
   if (q.get('branch') === 'main') out({ workflow_runs: [{ id: 1, status: 'completed', conclusion: 'success', head_sha: 'x' }] });
   const runs = s.runs.filter((r) => r.workflow === m[1] && r.sha === q.get('head_sha'));
