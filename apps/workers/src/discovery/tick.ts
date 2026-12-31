@@ -305,7 +305,9 @@ function toBoardCheck(outcome: RecordedOutcome): BoardCheck {
       return { status: 'unsupported' };
     // T-829: a 404 or 410 counts towards retiring the board; any other failure is just a failure.
     case 'failed':
-      return { status: isBoardNotFound(outcome.error) ? 'gone' : 'failed' };
+      return isBoardNotFound(outcome.error)
+        ? { status: 'gone' }
+        : { status: 'failed', reason: outcome.reason ?? 'unexpected' };
   }
 }
 

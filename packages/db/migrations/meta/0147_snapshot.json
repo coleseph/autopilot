@@ -1,5 +1,9 @@
 {
+<<<<<<<< HEAD:packages/db/migrations/meta/0147_snapshot.json
   "id": "ca6a90b0-22b3-4fa1-a093-db85cad33e26",
+========
+  "id": "ac1aaa27-bd8c-42e9-a1ab-51ff37b53f7c",
+>>>>>>>> b70a22d6 (T-828: every failed check stores a reason from a closed list; a board's last good read is kept (part 1a, WIP)):packages/db/migrations/meta/0137_snapshot.json
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4859,6 +4863,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "read_ok_at": {
+          "name": "read_ok_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fail_reason": {
+          "name": "fail_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failing_since": {
+          "name": "failing_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "move_checked_at": {
+          "name": "move_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7018,6 +7046,162 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.board_proposals": {
+      "name": "board_proposals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "retired_board_id": {
+          "name": "retired_board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ats": {
+          "name": "ats",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "board_proposals_board_ats_slug_key": {
+          "name": "board_proposals_board_ats_slug_key",
+          "columns": [
+            {
+              "expression": "retired_board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ats",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "board_proposals_company_idx": {
+          "name": "board_proposals_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "board_proposals_retired_board_id_company_boards_id_fk": {
+          "name": "board_proposals_retired_board_id_company_boards_id_fk",
+          "tableFrom": "board_proposals",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "retired_board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "board_proposals_company_id_companies_id_fk": {
+          "name": "board_proposals_company_id_companies_id_fk",
+          "tableFrom": "board_proposals",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "board_proposals_evidence_known": {
+          "name": "board_proposals_evidence_known",
+          "value": "\"board_proposals\".\"evidence\" IN ('same_slug', 'careers_link')"
+        },
+        "board_proposals_status_known": {
+          "name": "board_proposals_status_known",
+          "value": "\"board_proposals\".\"status\" IN ('open', 'accepted', 'dismissed')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.crawl_board_events": {

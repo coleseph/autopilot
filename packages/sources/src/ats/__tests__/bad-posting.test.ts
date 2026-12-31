@@ -70,7 +70,11 @@ describe.each(CASES)('T-822 AC 1: one bad posting on a $ats board', (c) => {
       ...Array.from({ length: 6 }, (_, i) => ({ ...c.entry(600 + i), ...c.brokenShape })),
     ];
     const run = await refresh(c, entries);
-    expect(run.outcome).toEqual({ status: 'failed', error: SHAPE_CHANGED });
+    expect(run.outcome).toEqual({
+      status: 'failed',
+      error: SHAPE_CHANGED,
+      reason: 'shape_changed',
+    });
     expect(run.jobs).toEqual([]);
   });
 

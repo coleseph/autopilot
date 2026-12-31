@@ -16,7 +16,6 @@ import {
   DETAIL_BATCH,
   HostBudgetUnavailable,
   settleBoard,
-  SHAPE_CHANGED,
   type BoardOutcome,
   type ConnectorRegistry,
   type CrawlLane,
@@ -309,7 +308,7 @@ export function reportPostings(
   ats: string,
   outcome: BoardOutcome,
 ): void {
-  if (outcome.status === 'failed' && outcome.error === SHAPE_CHANGED) {
+  if (outcome.status === 'failed' && outcome.reason === 'shape_changed') {
     opts.onEvent?.({ kind: 'shape_failed', lane, ats });
   } else if (outcome.status === 'ok') {
     const quarantined = outcome.quarantined ?? 0;

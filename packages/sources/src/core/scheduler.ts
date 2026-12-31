@@ -9,6 +9,7 @@
  * detail call. Otherwise detail is fetched only for new or changed postings (and the day's sweep
  * bucket); unchanged postings are only marked seen. Each outcome carries the board's next interval.
  */
+import type { CrawlFailReason } from '@autopilot/contracts';
 import {
   dueInSeconds,
   listingHash,
@@ -18,6 +19,7 @@ import {
   type ListingChange,
 } from './cadence.js';
 import { CrawlChallengeError } from './challenge.js';
+import { crawlFailReason } from './fail-reason.js';
 import type { Fetcher } from './fetcher.js';
 import {
   HostBudgetExhausted,
@@ -99,7 +101,8 @@ export type BoardOutcome =
       readonly lastModified?: string;
     }
   | { readonly status: 'unsupported' }
-  | { readonly status: 'failed'; readonly error: string }
+  /** T-828 D1: `reason` is from the closed list; `error` stays the class and code for the board's text. */
+  | { readonly status: 'failed'; readonly error: string; readonly reason?: CrawlFailReason }
   /**
    * T-950 §D5: a bot check or a robots.txt refusal. The board pauses until a review (the store
    * decides the length, doubling per pause); `hostWide` also holds the host, because one careers
@@ -354,7 +357,7 @@ async function refreshListed(
     // T-822: one bad posting never fails a board, but a listing that is mostly unreadable means
     // the hiring system changed its shape: fail, store nothing and close nothing.
     if (shapeChanged(got.bad, hashed.length + rejected.length)) {
-      return { status: 'failed', error: SHAPE_CHANGED };
+      return { status: 'failed', error: SHAPE_CHANGED, reason: 'shape_changed' };
     }
     const { jobs, unchanged, quarantined } = got;
     // An entry without a readable id may be any job of the board: the listing closes nothing.
@@ -402,7 +405,7 @@ async function refreshListed(
     if (err instanceof HostBudgetUnavailable) {
       return { status: 'deferred', reason: 'budget_unavailable' };
     }
-    return { status: 'failed', error: describe(err) };
+    return { status: 'failed', error: describe(err), reason: crawlFailReason(err) };
   }
 }
 

@@ -24,7 +24,10 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("confirm_blocked_at", "S0", "", "set by a staff withdrawal; import and domain_link may not confirm while set"),
     ("gone_count", "S0", "", "reads in a row that found the board gone (404 or 410); a clean read clears it (T-829)"),
     ("gone_first_at", "S0", "", "when the first of those reads happened"),
-    ("retired_reason", "S0", "", "gone or errors; null for a board retired before T-829")))
+    ("retired_reason", "S0", "", "gone or errors; null for a board retired before T-829"),
+    ("read_ok_at", "S0", "", "when a listing of this board was last read well; never set by a claim or a probe (T-828)"),
+    ("fail_reason", "S0", "", "reason of the last failed check, a code from the closed list, never text (T-828)"),
+    ("failing_since", "S0", "", "when the current run of failed checks began (T-828)")))
 table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
     ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
     ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),

@@ -44,3 +44,29 @@ export type AggregatorSite = (typeof AGGREGATOR_SITES)[number];
 export const DIRECTORY_ATTRIBUTION_TAG = 'lastround-directory-cc-by-4.0';
 export const DIRECTORY_ATTRIBUTION =
   'ATS company directory by LastRound AI, licensed CC BY 4.0 (https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory)';
+
+/**
+ * T-828 D1: why a board's listing failed, the closed list. `crawlFailReason` (packages/sources) is
+ * the only function that makes one; the database repeats the list as a check constraint.
+ */
+export const CRAWL_FAIL_REASONS = [
+  'board_not_found',
+  'refused',
+  'rate_limited',
+  'http_4xx',
+  'http_5xx',
+  'http_other',
+  'timeout',
+  'dns',
+  'connection',
+  'tls',
+  'bad_redirect',
+  'address_refused',
+  'too_large',
+  'not_json',
+  'shape_unreadable',
+  'shape_changed',
+  'no_connector',
+  'unexpected',
+] as const;
+export type CrawlFailReason = (typeof CRAWL_FAIL_REASONS)[number];

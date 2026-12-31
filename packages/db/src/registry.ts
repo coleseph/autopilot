@@ -229,13 +229,22 @@ export async function recordHealthProbe(
   else if (outcome.kind === 'error') await settleRetirement(tx, boardId, 'errors');
 }
 
+/**
+ * T-828 D2: a probe sees only whether the address answers. A board whose listing fails for a reason
+ * the probe cannot see keeps its health and failure count, so a good probe cannot hide it.
+ */
+const LISTING_ONLY = sql`fail_reason IN ('shape_changed', 'shape_unreadable', 'too_large',
+  'not_json', 'no_connector')`;
+const PROBE_OK = sql`health = CASE WHEN ${LISTING_ONLY} THEN health ELSE 'ok' END,
+  failure_count = CASE WHEN ${LISTING_ONLY} THEN failure_count ELSE 0 END`;
+
 function healthSet(outcome: ProbeOutcome) {
   switch (outcome.kind) {
     case 'ok':
-      return sql`health = 'ok', failure_count = 0, last_checked_at = now(),
+      return sql`${PROBE_OK}, last_checked_at = now(),
         etag = coalesce(${outcome.etag ?? null}, etag), ${CLEAN_READ_SET}`;
     case 'not_modified':
-      return sql`health = 'ok', failure_count = 0, last_checked_at = now(), ${CLEAN_READ_SET}`;
+      return sql`${PROBE_OK}, last_checked_at = now(), ${CLEAN_READ_SET}`;
     case 'gone':
       return sql`${GONE_READ_SET}, last_checked_at = now()`;
     case 'error':

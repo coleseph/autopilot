@@ -8,8 +8,10 @@
  * apply address.
  * A transient error never counts as gone: it is not a 404.
  */
+import type { CrawlFailReason } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import { dropUnreadDetails } from './crawl-detail.js';
+import type { clockAt } from './crawl-hold.js';
 import type { Tx } from './tx.js';
 
 export const GONE_READS = 3;
@@ -24,6 +26,14 @@ export const GONE_READ_SET = sql`health = 'gone', failure_count = failure_count 
 /** SET fragment for a clean read: the board is back, so every count and the retirement go. */
 export const CLEAN_READ_SET = sql`gone_count = 0, gone_first_at = NULL, retired_at = NULL,
   retired_reason = NULL`;
+
+/** T-828 D2: a listing was read, so the board was last read well now and nothing is failing. */
+export const READ_OK_SET = (at: ReturnType<typeof clockAt>) =>
+  sql`read_ok_at = ${at}, fail_reason = NULL, failing_since = NULL`;
+
+/** T-828 D2: a failed check names its reason; the first failure of a run stamps `failing_since`. */
+export const failSet = (reason: CrawlFailReason, at: ReturnType<typeof clockAt>) =>
+  sql`fail_reason = ${reason}, failing_since = coalesce(failing_since, ${at})`;
 
 export interface RetireResult {
   readonly retired: boolean;
