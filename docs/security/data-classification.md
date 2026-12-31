@@ -17,11 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-<<<<<<< HEAD
-151 tables, 1639 columns: 5 S3, 92 S2, 875 S1, 667 S0.
-=======
-152 tables, 1653 columns: 5 S3, 94 S2, 880 S1, 674 S0.
->>>>>>> origin/main
+152 tables, 1656 columns: 5 S3, 94 S2, 883 S1, 674 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
