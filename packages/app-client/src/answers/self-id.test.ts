@@ -7,7 +7,7 @@ import {
   pendingSubmissions,
   toggleChoice,
   type SelfIdQuestionStatus,
-} from './self-id-view';
+} from './self-id.js';
 
 const QUESTIONS: SelfIdQuestionStatus[] = SELF_ID_QUESTIONS.map((q) => ({
   ...q,
@@ -20,7 +20,7 @@ const q = (key: string): SelfIdQuestionStatus => {
   return found;
 };
 
-describe('self-ID screen rules', () => {
+describe('self-ID screen rules (T-905 AC 3)', () => {
   it('starts with nothing selected and Continue disabled', () => {
     expect(initialSelections()).toEqual({});
     expect(canContinue(QUESTIONS, initialSelections())).toBe(false);

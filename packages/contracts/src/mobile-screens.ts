@@ -41,6 +41,8 @@ export const MOBILE_SCREENS = [
   '(tabs)/more/settings/billing',
   // T-955
   '(tabs)/more/settings/sending',
+  // T-935
+  '(tabs)/more/settings/notifications',
   // T-919
   'review/[applicationId]',
 ] as const;

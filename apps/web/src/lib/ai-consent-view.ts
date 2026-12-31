@@ -1,6 +1,6 @@
 /**
- * Words and small rules for the AI consent screens (T-924, docs/design/T-924.md sections 5 and 6).
- * Allow and Not now are equal choices: same size, same place in the page, neither pre-selected.
+ * The small rules of the AI consent forms (T-924) that read the website's own addresses and form
+ * fields, so they stay here. The words are in `@autopilot/app-client/ai-consent` (T-905).
  */
 import { AiConsentAnswer } from '@autopilot/contracts';
 
@@ -23,23 +23,9 @@ export function parseConsentForm(
   return a.success && v > 0 ? { answer: a.data, version: v } : undefined;
 }
 
-export const CONSENT_FAILURE_TEXT = {
-  signed_out: 'Your session has ended. Sign in again.',
-  invalid: 'The AI details changed while this page was open. Read them again, then choose.',
-  not_found: 'Something went wrong on our side. Try again in a moment.',
-  limit_reached: 'Something went wrong on our side. Try again in a moment.',
-  unavailable: 'Something went wrong on our side. Try again in a moment.',
-  step_up_required: 'Something went wrong on our side. Try again in a moment.',
-  enroll_factor: 'Something went wrong on our side. Try again in a moment.',
-} as const;
-
-export const ANSWER_TEXT = {
-  granted: 'AI is on. Drafts, matching and interview prep can use your profile text.',
-  declined: 'AI is off. Everything that does not need it keeps working.',
-} as const;
-
-export const WITHDRAWN_TEXT =
-  'AI is off. We deleted your profile embeddings. Drafts we already made stay until you delete them.';
-
-/** The line a screen shows in place of an AI action while AI is off. */
-export const TURN_ON_TEXT = 'Turn on AI to use this.';
+export {
+  ANSWER_TEXT,
+  CONSENT_FAILURE_TEXT,
+  TURN_ON_TEXT,
+  WITHDRAWN_TEXT,
+} from '@autopilot/app-client/ai-consent';
