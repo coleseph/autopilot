@@ -18,6 +18,8 @@ const RBRACK = 0x5d;
 const COMMA = 0x2c;
 const COLON = 0x3a;
 const KEY_BYTES = 256;
+/** One posting may be this long; a posting that never closes is refused here, not at the body cap. */
+export const ITEM_MAX_BYTES = 4 * 1024 * 1024;
 
 const isSpace = (b: number): boolean => b === 0x20 || b === 0x0a || b === 0x0d || b === 0x09;
 
@@ -42,6 +44,7 @@ export class JsonItemSplitter {
   private itemOpen = false;
   private itemStart = 0;
   private parts: Buffer[] = [];
+  private held = 0;
   private chunk: Buffer = Buffer.alloc(0);
 
   constructor(
@@ -53,7 +56,12 @@ export class JsonItemSplitter {
     this.chunk = chunk;
     this.itemStart = 0;
     for (let i = 0; i < chunk.length && this.phase !== 'done'; i++) this.byte(chunk[i] ?? 0, i);
-    if (this.itemOpen) this.parts.push(chunk.subarray(this.itemStart));
+    if (this.itemOpen) {
+      const rest = chunk.subarray(this.itemStart);
+      this.held += rest.length;
+      if (this.held > ITEM_MAX_BYTES) throw new JsonListError();
+      this.parts.push(rest);
+    }
   }
 
   /** The body is over: the list must have closed. */
@@ -144,6 +152,7 @@ export class JsonItemSplitter {
     const json =
       this.parts.length === 1 ? (this.parts[0] ?? Buffer.alloc(0)) : Buffer.concat(this.parts);
     this.parts = [];
+    this.held = 0;
     this.itemOpen = false;
     this.onItem(json);
   }

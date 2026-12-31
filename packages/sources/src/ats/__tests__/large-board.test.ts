@@ -158,11 +158,14 @@ describe('a board of 40 MB in one answer', () => {
 });
 
 describe('an answer that never ends', () => {
+  // Blanks inside the list: a fast stream that never closes it, so the cap is reached in
+  // well under the fetcher's deadline even on a slow machine.
+  const blanks = Buffer.alloc(4 * MiB, ' ');
   const endless = (): Readable =>
     Readable.from(
       (function* () {
         yield Buffer.from('{"jobs":[');
-        for (;;) yield Buffer.from(`${JSON.stringify(SHAPES[0]?.item(1))},`);
+        for (;;) yield blanks;
       })(),
     ).pipe(createGzip({ level: 1 }));
 

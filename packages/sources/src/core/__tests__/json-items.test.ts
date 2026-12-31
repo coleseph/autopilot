@@ -3,7 +3,7 @@
  * 40 MB is never held whole.
  */
 import { describe, expect, it } from 'vitest';
-import { JsonItemSplitter, JsonListError } from '../json-items.js';
+import { ITEM_MAX_BYTES, JsonItemSplitter, JsonListError } from '../json-items.js';
 
 function split(
   body: string,
@@ -69,5 +69,14 @@ describe('the list splitter', () => {
     expect(split('{"other":[1]}', 'jobs', 5).error).toBeInstanceOf(JsonListError);
     expect(split('<html>nope</html>', null, 5).error).toBeInstanceOf(JsonListError);
     expect(split('{"jobs":{}}', 'jobs', 5).error).toBeInstanceOf(JsonListError);
+  });
+
+  it('T-825 AC 3: one posting that never closes is refused at the item limit', () => {
+    const s = new JsonItemSplitter(null, () => undefined);
+    s.push(Buffer.from('[{"a":"'));
+    const block = Buffer.alloc(1024 * 1024, 'x');
+    expect(() => {
+      for (let i = 0; i <= ITEM_MAX_BYTES / block.length; i++) s.push(block);
+    }).toThrow(JsonListError);
   });
 });

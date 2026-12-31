@@ -101,7 +101,12 @@ export async function getJsonItems(
       stream: {
         write(chunk) {
           seen.streamed = true;
-          splitter.push(chunk);
+          try {
+            splitter.push(chunk);
+          } catch (err) {
+            if (!(err instanceof JsonListError)) throw err;
+            throw new ConnectorError('bad_json', `${what} returned a posting that never ends`);
+          }
         },
         end() {
           try {
