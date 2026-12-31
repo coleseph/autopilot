@@ -27,7 +27,12 @@ describe('T-979 D1: one writer for the stored rerank answer', () => {
       for (const file of sources(join(ROOT, dir))) {
         const rel = file.slice(ROOT.length);
         if (/\.(int\.)?test\.tsx?$/u.test(rel) || allowed.includes(rel)) continue;
-        if (/rerank_(key|tries|tried_at)/u.test(readFileSync(file, 'utf8'))) hits.push(rel);
+        if (
+          /rerank_(key|tries|tried_at)|\.rerank(Key|Tries|TriedAt)\b/u.test(
+            readFileSync(file, 'utf8'),
+          )
+        )
+          hits.push(rel);
       }
     }
     expect(hits).toEqual([]);
