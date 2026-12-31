@@ -77,7 +77,7 @@ describe('the failure reason of a refresh', () => {
   });
 
   it('T-828 AC 1: a secret planted in the message, name or code never leaves the function', () => {
-    const secret = 'sk-live-PLANTED-SECRET-123';
+    const secret = 'planted-secret-text-123';
     const shapes: unknown[] = [
       new Error(secret),
       Object.assign(new Error(secret), { code: secret }),

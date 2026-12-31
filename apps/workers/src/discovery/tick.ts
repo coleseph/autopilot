@@ -19,7 +19,6 @@ import {
   recordPostingFormSchema,
   renewBoardLease,
   withBoardLease,
-  type BoardCheck,
   type BoardLease,
   type DataAccess,
   countElsewhere,
@@ -34,7 +33,6 @@ import {
   feedBoardsIn,
   hostKeyOf,
   laneOf,
-  isBoardNotFound,
   runDiscoveryTick,
   type BoardGuard,
   type BoardRef,
@@ -52,6 +50,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { retryDeadlock } from './deadlock.js';
 import { detailsPart, queueListedDetails, storeListedJobs } from './detail-queue.js';
 import { listedPostings } from './listed-postings.js';
+import { toBoardCheck } from './board-check.js';
 import { ledgerKind } from './run-ledger.js';
 import { listingPart, writeQuarantine } from './quarantine.js';
 import { releaseWithDeferral } from './release.js';
@@ -291,43 +290,6 @@ function leaseGuard(
       cfg.timers.clearTimeout(handle);
     },
   };
-}
-
-function toBoardCheck(outcome: RecordedOutcome, stats: RunStats): BoardCheck {
-  switch (outcome.status) {
-    case 'ok':
-      return {
-        status: 'ok',
-        etag: outcome.etag,
-        lastModified: outcome.lastModified,
-        listingHash: outcome.listingHash,
-        changed: outcome.changed,
-        swept: outcome.swept,
-        next: outcome.next,
-        listing: {
-          listed: stats.listed,
-          elsewhere: stats.elsewhere,
-          complete: stats.complete,
-          markedMissing: stats.markedMissing,
-        },
-      };
-    case 'not_modified':
-      return {
-        status: 'not_modified',
-        next: outcome.next,
-        ...(outcome.etag === undefined ? {} : { etag: outcome.etag }),
-        ...(outcome.lastModified === undefined ? {} : { lastModified: outcome.lastModified }),
-      };
-    case 'paused':
-      return { status: 'paused', reason: outcome.reason, hostWide: outcome.hostWide };
-    case 'unsupported':
-      return { status: 'unsupported' };
-    // T-829: a 404 or 410 counts towards retiring the board; any other failure is just a failure.
-    case 'failed':
-      return isBoardNotFound(outcome.error)
-        ? { status: 'gone' }
-        : { status: 'failed', reason: outcome.reason ?? 'unexpected' };
-  }
 }
 
 /** The stored subset of a job record (applyUrl is checked by T-307 before it is kept). */

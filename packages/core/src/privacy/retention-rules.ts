@@ -869,7 +869,7 @@ export const RETENTION_RULES: readonly TableRetention[] = [
   {
     table: 'crawl_board_runs',
     register: '30 days',
-    // Migration 0142: the append-only trigger lets the retention scope delete a row past this age.
+    // The ledger migration (T-828 D2): the append-only trigger lets the retention scope delete a row past this age.
     rule: { kind: 'age', column: 'ended_at', duration: { amount: 30, unit: 'days' } },
   },
   {

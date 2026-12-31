@@ -72,7 +72,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 the reason a crawl failed', (
   };
 
   it('T-828 AC 1: each kind of failure leaves its code, and a secret in the error is nowhere in the row', async () => {
-    const secret = 'sk-live-PLANTED-IN-THE-ERROR';
+    const secret = 'planted-in-the-error-text';
     const cases: [Error, string][] = [
       [new ConnectorError('http_503', secret), 'http_5xx'],
       [new ConnectorError('http_403', secret), 'refused'],
