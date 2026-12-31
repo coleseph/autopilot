@@ -33,6 +33,16 @@ describe('entering an invitation (T-991)', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('T-991 AC 1: a phone hand-off stays one through the code step', async () => {
+    const body = new URLSearchParams({ code: 'CODE', flow: 'mobile' });
+    const request = new Request('https://app.autopilot.test/auth/invite', { method: 'POST', body });
+    const res = await enterInvite(request, {
+      apiOrigin: api,
+      fetch: () => Promise.resolve(new Response('{"ok":true}')),
+    });
+    expect(res.headers.get('location')).toBe('/login?reason=invite_ready&flow=mobile');
+  });
+
   it('says sign-in is unavailable when the API cannot take the code', async () => {
     for (const fetch of [
       () => Promise.resolve(new Response('', { status: 503 })),

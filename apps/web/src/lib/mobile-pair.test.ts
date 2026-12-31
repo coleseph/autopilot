@@ -233,6 +233,19 @@ describe('T-902 sign-in round trip (completeSignIn)', () => {
     expect(link.headers.getSetCookie()).toContain(pendingCookie(null));
   });
 
+  it('T-991 AC 1: a sign-up asked for a code keeps the phone hand-off for the next try', async () => {
+    const res = await completeSignIn(callback(`${PENDING_COOKIE}=${encodePending(h)}`), {
+      apiOrigin: API,
+      mobileRedirectUris: LINK,
+      fetch: () => reply('invite_required'),
+    });
+    expect(res.headers.get('location')).toBe(
+      'https://app.autopilot.test/login?reason=invite&flow=mobile',
+    );
+    expect(res.headers.getSetCookie()).toContain(pendingCookie(h));
+    expect(res.headers.getSetCookie()).not.toContain(pendingCookie(null));
+  });
+
   it('forwards only the closed hand-off and step-up values to the API sign-in', async () => {
     const seen: string[] = [];
     const fetch = (input: RequestInfo | URL) => {
