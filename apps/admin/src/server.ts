@@ -3,7 +3,7 @@
  * connection, WorkOS staff SSO and sessions, WebAuthn with the FIDO metadata, and the break-glass
  * broker when configured. Adds /readyz (database ping, 503 while draining) and a bounded graceful stop.
  */
-import { connectSupport, poolAuthFromEnv } from '@autopilot/db/support';
+import { connectSupport, deriveInviteKey, poolAuthFromEnv } from '@autopilot/db/support';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -77,6 +77,12 @@ export async function start(
     providerSessions: createWorkOsSessions({ apiKey: config.WORKOS_API_KEY }),
     ...(breakglass ? { breakglass } : {}),
     sessionSecret: config.SESSION_SECRET,
+    invites: {
+      ...(config.INVITE_STAFF_EMAIL === '' ? {} : { staffEmail: config.INVITE_STAFF_EMAIL }),
+      ...(config.INVITE_CODE_KEY === undefined
+        ? {}
+        : { key: deriveInviteKey(config.INVITE_CODE_KEY) }),
+    },
     trustProxyHops: config.TRUST_PROXY_HOPS,
   });
   let draining = false;
