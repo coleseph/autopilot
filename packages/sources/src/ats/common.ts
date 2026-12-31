@@ -86,9 +86,16 @@ function itemCollector(what: string, key: string | null) {
   };
   return {
     items,
-    feed: (chunk: Buffer): void =>
-      guard(`${what} returned a posting that never ends`, () => splitter.push(chunk)),
-    finish: (): void => guard(`${what} returned no list`, () => splitter.finish()),
+    feed: (chunk: Buffer): void => {
+      guard(`${what} returned a posting that never ends`, () => {
+        splitter.push(chunk);
+      });
+    },
+    finish: (): void => {
+      guard(`${what} returned no list`, () => {
+        splitter.finish();
+      });
+    },
   };
 }
 
