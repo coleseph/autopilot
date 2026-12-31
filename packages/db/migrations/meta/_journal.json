@@ -1009,6 +1009,13 @@
       "when": 1798731805944,
       "tag": "0147_t894_verifier_confirmed",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798731806944,
+      "tag": "0148_t837_events",
+      "breakpoints": true
     }
   ]
 }

@@ -27,7 +27,7 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
     UPDATE: ['display_name'],
   },
   employer_orgs: {
-    SELECT: ['created_at', 'created_by', 'id', 'name', 'updated_at', 'verification_status'],
+    SELECT: ['created_at', 'created_by', 'id', 'kind', 'name', 'updated_at', 'verification_status'],
     UPDATE: ['name'],
   },
   employer_memberships: { SELECT: 'table', DELETE: 'table', UPDATE: ['role'] },
@@ -86,6 +86,12 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
     UPDATE: ['draft', 'updated_by'],
   },
   employer_form_versions: { SELECT: 'table' },
+  // T-837: events and their parts are read here; every write comes with T-836, through definers.
+  events: { SELECT: 'table' },
+  event_orgs: { SELECT: 'table' },
+  event_booths: { SELECT: 'table' },
+  event_booth_jobs: { SELECT: 'table' },
+  event_sessions: { SELECT: 'table' },
   // T-966: the non-secret columns of its own organisation's claims; never token_hash.
   employer_domain_claims: {
     SELECT: [
@@ -118,6 +124,7 @@ const FUNCTION_ALLOWLIST = [
   'employer_claim_create(text,text,bytea,text)',
   'employer_claim_withdraw(uuid,text)',
   'employer_create_org(text,text)',
+  'employer_event_transition(uuid,text,text,text)',
   'employer_membership_role(uuid)',
   'employer_orgs_of()',
   'employer_publish_job(uuid,jsonb,text,text,boolean,text)',

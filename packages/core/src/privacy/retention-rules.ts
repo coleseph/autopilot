@@ -777,6 +777,62 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'events',
+    register: 'life of the host organisation; removed with it, by hand',
+    rule: {
+      kind: 'keep',
+      reason: 'kept with the host organisation, removed by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'event_orgs',
+    register: 'with the event',
+    rule: { kind: 'with_parent', parent: 'events' },
+  },
+  {
+    table: 'event_booths',
+    register: 'with the event',
+    rule: { kind: 'with_parent', parent: 'events' },
+  },
+  {
+    table: 'event_booth_jobs',
+    register: 'with the event',
+    rule: { kind: 'with_parent', parent: 'event_booths' },
+  },
+  {
+    table: 'event_sessions',
+    register: 'with the event',
+    rule: { kind: 'with_parent', parent: 'events' },
+  },
+  {
+    table: 'event_registrations',
+    register: '12 months after it was made, for the met list',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 12, unit: 'months' } },
+  },
+  {
+    table: 'event_slots',
+    register: '90 days after the event ends',
+    rule: {
+      kind: 'after_parent',
+      parent: 'events',
+      via: 'event_id',
+      column: 'ends_at',
+      duration: { amount: 90, unit: 'days' },
+    },
+  },
+  {
+    table: 'event_bookings',
+    register: '90 days after the event ends',
+    rule: {
+      kind: 'after_parent',
+      parent: 'events',
+      via: 'event_id',
+      column: 'ends_at',
+      duration: { amount: 90, unit: 'days' },
+    },
+  },
+  {
     table: 'employer_jobs',
     register: 'with the organisation; removed with it, by hand',
     rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },

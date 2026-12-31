@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-151 tables, 1636 columns: 5 S3, 92 S2, 872 S1, 667 S0.
+159 tables, 1716 columns: 5 S3, 94 S2, 931 S1, 686 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -172,6 +172,14 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
+| [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
+| [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
+| [`event_booths`](#event_booths) | Events | system | yes | S1 | T-837 | with the event |
+| [`event_booth_jobs`](#event_booth_jobs) | Events | system | yes | S1 | T-837 | with the event |
+| [`event_sessions`](#event_sessions) | Events | system | yes | S1 | T-837 | with the event |
+| [`event_registrations`](#event_registrations) | Events | user | yes | S1 | T-837 | 12 months after it was made, for the met list |
+| [`event_slots`](#event_slots) | Events | system | yes | S1 | T-837 | 90 days after the event ends |
+| [`event_bookings`](#event_bookings) | Events | user | yes | S2 | T-837 | 90 days after the event ends |
 
 ## 3. Columns by table
 
@@ -2443,6 +2451,7 @@ RLS: the current organisation only, through app_current_employer_org().
 | `id` | S1 |  |  |
 | `name` | S1 |  | organisation name the employer typed |
 | `verification_status` | S1 |  | unverified \| pending \| verified \| rejected; shared reads need verified (D12, T-966) |
+| `kind` | S1 |  | employer \| school \| student_org; what the organisation may reach (T-837) |
 | `created_by` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -3067,4 +3076,157 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `states` | S0 |  |  |
 | `first_listed_at` | S0 |  |  |
 | `hidden` | S0 |  |  |
+
+### Events
+
+#### events
+
+Owner **system** · RLS **yes** · item T-837 · retention: life of the host organisation; removed with it, by hand
+
+RLS: the host and the organisations taking part; candidates read published events only; status only through event_transition.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `host_org_id` | S1 |  | null when Autopilot hosts |
+| `kind` | S0 |  | fair \| info_session \| panel \| coffee_chats \| meetup |
+| `place` | S0 |  | online \| in_person \| both |
+| `access` | S0 |  | open \| school_email \| invitation |
+| `status` | S1 |  | draft \| checking \| published \| live \| ended \| reported \| held \| cancelled; written only by event_transition |
+| `title` | S1 | U | written by the host; public once published |
+| `text` | S1 | U | plain text, at most 20,000 characters; public once published |
+| `address` | S1 | U | in-person events only; public once published |
+| `time_zone` | S0 |  |  |
+| `starts_at` | S0 |  |  |
+| `ends_at` | S0 |  |  |
+| `capacity` | S0 |  |  |
+| `slot_minutes` | S0 |  |  |
+| `buffer_minutes` | S0 |  |  |
+| `booking_opens_at` | S0 |  |  |
+| `round2_opens_at` | S0 |  |  |
+| `open_to_all_at` | S0 |  |  |
+| `listed` | S0 |  |  |
+| `is_test` | S0 |  |  |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_orgs
+
+Owner **system** · RLS **yes** · item T-837 · retention: with the event
+
+RLS: the organisation's own rows; candidates read the accepted rows of published events.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `event_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `role` | S1 |  | co_host \| employer |
+| `state` | S1 |  | invited \| accepted \| declined \| withdrawn \| paused |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_booths
+
+Owner **system** · RLS **yes** · item T-837 · retention: with the event
+
+RLS: the organisation's own rows; candidates read booths of published events.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `text` | S1 | U | written by the employer; public once the event is published |
+| `table_number` | S1 |  |  |
+| `queue_state` | S1 |  | closed \| open \| paused |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_booth_jobs
+
+Owner **system** · RLS **yes** · item T-837 · retention: with the event
+
+RLS: through the booth's organisation; candidates read those of published events.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `booth_id` | S1 |  |  |
+| `job_id` | S0 |  | a listed job; no foreign key across the T-965 wall |
+| `created_at` | S1 |  |  |
+
+#### event_sessions
+
+Owner **system** · RLS **yes** · item T-837 · retention: with the event
+
+RLS: the host and participating organisations; candidates read those of published events.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `type` | S0 |  | talk \| panel \| table |
+| `title` | S1 | U | written by the host |
+| `starts_at` | S0 |  |  |
+| `ends_at` | S0 |  |  |
+| `room` | S1 | U |  |
+| `capacity` | S0 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_registrations
+
+Owner **user** · RLS **yes** · item T-837 · retention: 12 months after it was made, for the met list
+
+Writes only through definers (T-837 part 2); the employer role holds no grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `state` | S1 |  | registered \| waitlisted \| cancelled |
+| `checked_in_at` | S1 |  |  |
+| `code_ref` | S1 |  | random reference behind the QR code; not a name |
+| `device_check` | S1 |  | result of the device test, at most 1 KB |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_slots
+
+Owner **system** · RLS **yes** · item T-837 · retention: 90 days after the event ends
+
+No role holds a grant: audited definers only (T-837 part 3).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `booth_id` | S1 |  |  |
+| `mentor_id` | S1 |  | event_mentors comes with T-839 |
+| `rep_id` | S1 |  |  |
+| `starts_at` | S1 |  |  |
+| `state` | S1 |  | open \| booked \| offered \| closed \| failed |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_bookings
+
+Owner **user** · RLS **yes** · item T-837 · retention: 90 days after the event ends
+
+Writes only through the booking definer (T-837 part 3); the employer role holds no grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `slot_id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `starts_at` | S1 |  |  |
+| `state` | S1 |  | booked \| cancelled \| done \| missed |
+| `joined_to` | S1 |  | the first row of a longer talk |
+| `first_name` | S2 | U | typed by the student for a mentor chat only |
+| `intro` | S2 | U | typed by the student for a mentor chat only |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
