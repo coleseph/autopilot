@@ -612,12 +612,11 @@ describe('side effects', () => {
     ).toEqual(['workflow.ghost_timer', 'notify.status_change']);
   });
 
-  it('entering awaiting_review or manual_prep from drafted prepares answers (T-408)', () => {
+  it('T-956 part 4: routing from drafted starts no preparation (the draft step prepares first)', () => {
     const topics = (s: ApplicationState, lane: ApplicationRef['lane'], e: ApplicationEvent) =>
       transition(app(s, lane), inputFor(e, s)).effects.map((f) => f.topic);
-    expect(topics('drafted', 'one_tap', 'route_to_lane')).toContain('workflow.prepare_answers');
-    expect(topics('drafted', 'manual', 'route_to_lane')).toContain('workflow.prepare_answers');
-    expect(topics('drafted', 'auto', 'route_to_lane')).not.toContain('workflow.prepare_answers');
+    for (const lane of ['one_tap', 'manual', 'auto'] as const)
+      expect(topics('drafted', lane, 'route_to_lane')).not.toContain('workflow.prepare_answers');
     // A resume after needs-you keeps the answers the user just gave.
     const resumed = transition(app('needs_you'), {
       event: 'resolve_needs_you',

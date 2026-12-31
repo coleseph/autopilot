@@ -10,6 +10,8 @@ import { createDatabase, createPool, type Database } from './client.js';
 import type { PoolAuth } from './pool-auth.js';
 import { crawlSupportTx, type CrawlSupportTx } from './support-crawl.js';
 import { heldJobsStaffTx, type HeldJobsStaffTx } from './support-held-jobs.js';
+import { deriveInviteKey, inviteHash, newInviteCode } from './invites.js';
+import { inviteStaffTx, type InviteStaffTx } from './support-invites.js';
 import { termsStaffTx, type TermsStaffTx } from './support-terms.js';
 
 /** Source columns each scope function reads (table.column). A test checks none is S3 or flagged N, E, K or H. */
@@ -282,7 +284,7 @@ export interface StaffListEntry {
 }
 
 /** Staff identity, key and audit functions (design section 5). The acting staff id is passed explicitly where a function checks it. */
-export interface StaffTx extends TermsStaffTx, HeldJobsStaffTx {
+export interface StaffTx extends TermsStaffTx, HeldJobsStaffTx, InviteStaffTx {
   /** The active staff member for a verified SSO subject, or null. */
   lookup(authSubject: string): Promise<StaffIdentity | null>;
   keys(staffId: string): Promise<StaffKeyRecord[]>;
@@ -329,6 +331,7 @@ function wrapStaff(tx: SupportDbTx): StaffTx {
   return {
     ...termsStaffTx(tx),
     ...heldJobsStaffTx(tx),
+    ...inviteStaffTx(tx),
     async lookup(authSubject) {
       const res = await tx.execute<{
         staff_id: string;
@@ -458,3 +461,7 @@ export { poolAuthFromEnv } from './pool-auth.js';
 export type { HeldJobRow } from './support-held-jobs.js';
 export type { TermsConfirmInput, TermsConfirmationRow, TermsTaskRow } from './support-terms.js';
 export type { Database as SupportDatabase };
+
+// T-991: the console makes codes with the same key and hash as sign-up.
+export { deriveInviteKey, inviteHash, newInviteCode };
+export type { InviteRow } from './support-invites.js';

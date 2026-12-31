@@ -3,16 +3,14 @@ name: mobile
 # outside ci.yml like mobile-ios.yml and is NOT part of ci-ok until it has proved stable; T-903's
 # mobile-android job still builds the dev variant. The iOS simulator flows (main and nightly) come
 # with the iOS workflow's promotion to required (T-907), not here.
+# T-887: for a change to the app or the packages it is built from, the merge queue starts it once, with
+# the slow tests (slow.yml), not on every push. To run it earlier:
+#   gh api -X POST repos/coleseph/autopilot/actions/workflows/mobile.yml/dispatches -f ref=<branch>
 on:
   pull_request:
     branches: [main]
     paths:
-      - 'apps/mobile/**'
       - 'tools/mobile-test/**'
-      - 'packages/contracts/**'
-      - 'packages/core/**'
-      - 'packages/app-client/**'
-      - 'pnpm-lock.yaml'
       - '.github/workflows/mobile.yml'
   workflow_dispatch:
 
@@ -20,7 +18,7 @@ permissions: {}
 
 concurrency:
   group: mobile-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   EXPO_NO_TELEMETRY: '1'

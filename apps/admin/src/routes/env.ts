@@ -37,6 +37,8 @@ export interface AdminDeps {
   /** Absent in environments with no break-glass broker: the pages then answer 404. */
   readonly breakglass?: BreakglassBroker;
   readonly sessionSecret: string;
+  /** T-991: who may make sign-up codes, and the key they are hashed with. Absent: nobody can. */
+  readonly invites?: { readonly staffEmail?: string; readonly key?: Uint8Array };
   readonly now?: () => number;
   readonly trustProxyHops?: number;
 }

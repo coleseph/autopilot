@@ -18,7 +18,7 @@ import { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fa
 import { z } from 'zod';
 import { html, raw, type Raw } from '../html.js';
 import type { AdminEnv, Ctx } from './env.js';
-import { adminOnly, registerStepUp, type StepUp } from './step-up.js';
+import { stepUpOptions, stepUpVerify, type StepUp } from './step-up.js';
 import { layout } from './views.js';
 
 const PAGE = 50;
@@ -187,12 +187,11 @@ const DecideBody = z.discriminatedUnion('decision', [
 
 const DECIDE: StepUp<z.infer<typeof DecideBody>> = {
   name: 'held_job',
-  allowed: adminOnly,
+  allowed: (_env, ctx) => ctx.staff.role === 'admin',
   parse(body) {
     const p = DecideBody.safeParse(body);
     return p.success ? p.data : null;
   },
-  refuse: () => null,
   bind: (b) => `held-job:${b.jobId}:${b.revision}:${b.decision}:${b.reason}`,
   async run(tx, actor, b) {
     const result = await tx.decideHeldJob(actor, b);
@@ -203,5 +202,9 @@ const DECIDE: StepUp<z.infer<typeof DecideBody>> = {
 
 export function registerJobChecks(app: FastifyInstance, env: AdminEnv): void {
   app.get('/job-checks', (req, reply) => getJobChecks(env, req, reply));
-  registerStepUp(app, env, '/job-checks/decide', DECIDE);
+  const limited = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
+  app.post('/job-checks/decide/options', (req, reply) => stepUpOptions(DECIDE, env, req, reply));
+  app.post('/job-checks/decide/verify', limited, (req, reply) =>
+    stepUpVerify(DECIDE, env, req, reply),
+  );
 }

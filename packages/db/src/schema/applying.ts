@@ -79,6 +79,8 @@ export const applications = pgTable(
     idempotencyKey: text('idempotency_key'), // S1
     approvalInputs: hmac('approval_inputs'), // S1 H: SHA-256 of an approval's inputs (T-708)
     sendAfter: timestamp('send_after', TZ), // S1: set only by defer_send, never earlier (T-956)
+    /** The lane policy's reason codes for where the application was last placed (T-956 D1). */
+    placementReasons: text('placement_reasons').array(), // S1
     ...timestamps(),
   },
   (t) => [

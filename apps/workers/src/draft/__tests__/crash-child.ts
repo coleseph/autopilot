@@ -72,6 +72,8 @@ configureEngine({ systemDatabaseUrl: env.DATABASE_URL, logLevel: 'error' });
 const workflow = registerDraftWorkflow({
   data,
   gateway: {} as never,
+  matcher: { match: () => Promise.resolve({ kind: 'unknown' }) },
+  routeOpen: () => Promise.resolve(false),
   tailor: () =>
     Promise.resolve({
       kind: 'ok',

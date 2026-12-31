@@ -20,6 +20,8 @@ const SessionSchema = z.object({
   /** The member's `session_epoch` when this session began; a later value means "signed out everywhere". */
   epoch: z.number().int(),
   authSubject: z.string(),
+  /** The address the identity provider verified at sign-in, never the one typed on a staff row. */
+  verifiedEmail: z.string().max(320).optional(),
   csrf: z.string(),
   createdAt: z.number(),
   lastSeen: z.number(),
@@ -34,7 +36,7 @@ export type AdminSession = z.infer<typeof SessionSchema>;
 
 export function newSession(
   stage: AdminSession['stage'],
-  who: { staffId: string; authSubject: string; epoch: number },
+  who: { staffId: string; authSubject: string; epoch: number; verifiedEmail?: string | undefined },
   now: number,
 ): AdminSession {
   return {

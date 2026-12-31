@@ -3,7 +3,17 @@ table("interview_items", "Coach/agents", "user", "T-506", KEEP, U(
     ("application_id", "S1"), ("email_event_id", "S1"),
     ("scheduling_url", "S2", "U", "extracted link; opened by the user, never fetched by us"),
     ("deadline_at", "S1", "", "reply-by time from the email"), ("status", "S1"),
-    ("scheduled_at", "S1"), ("thank_you_sent_at", "S1"), ("provider", "S0"), ("sender_verified", "S1")))
+    ("scheduled_at", "S1"), ("thank_you_sent_at", "S1"), ("provider", "S0"), ("sender_verified", "S1"),
+    ("cancelled_at", "S1", "", "the organizer cancelled the invitation (T-847)")))
+table("interview_invitations", "Coach/agents", "user", "T-847", "18 months", [
+    ("id", "S1"), ("user_id", "S1", "", "RLS key"), ("interview_item_id", "S1"),
+    ("ical_uid", "S2", "", "the calendar's id for the event; a later invitation for it replaces this row"),
+    ("sequence", "S1"), ("ends_at", "S1"), ("time_zone", "S1", "", "IANA zone the invitation was written in"),
+    ("location", "S2", "", "place from the invitation; dropped when the sender was not authenticated and it held a link"),
+    ("meeting_url", "S2", "U", "https link on a known video host; opened by the person, never fetched by us"),
+    ("format", "S1"), ("interviewers", "S2", "", "names only, at most five, never addresses"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    analytics=False, note="Invitation content follows the email data's retention (T-847 AC 5).")
 table("prep_packs", "Coach/agents", "user", "T-601", KEEP, U(
     ("application_id", "S1"), ("questions", "S1", "F", "selected questions, story map, gaps and asks"),
     ("company_brief", "S1", "F", "unused since T-601 part 3; dropped by a later contract step"),

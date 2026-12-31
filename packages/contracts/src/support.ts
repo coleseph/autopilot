@@ -67,6 +67,9 @@ export const STAFF_AUDIT_ACTIONS = [
   // T-968: a held employer job is let through the checks, or goes back to the employer.
   'employer_job.clear',
   'employer_job.send_back',
+  // T-991: the invite page. A code and its hash are never in the detail.
+  'invite.create',
+  'invite.cancel',
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
