@@ -1,6 +1,15 @@
 import type { InsightView, InsightsResponse } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
-import { actionSentence, evidenceLine, headline, progressLine, topCard } from './view.js';
+import {
+  actionSentence,
+  confidenceLine,
+  evidenceLine,
+  headline,
+  isInsightNotice,
+  progressLine,
+  sampleSize,
+  topCard,
+} from './view.js';
 
 const g = (label: string, n: number, k: number) => ({
   label,
@@ -50,5 +59,21 @@ describe('insights view (T-724)', () => {
     expect(topCard(resp([], 8))).toEqual({ status: 'too_small', sampleSize: 8, needed: 20 });
     expect(topCard(resp([], 55))).toBeNull();
     expect(progressLine(resp([], 8))).toContain('8 of your 60');
+  });
+  it('words every action in its headline and its sentence, and every notice and count', () => {
+    const kinds: InsightView['action'][] = [
+      { kind: 'set_min_fit', value: 70 },
+      { kind: 'attach_cover_letter' },
+      { kind: 'apply_early', maxPostingAgeDays: 3 },
+    ];
+    for (const action of kinds) {
+      expect(headline(item({ action }))).toContain('more replies');
+      expect(actionSentence(item({ action }))).toMatch(/^Suggested: /u);
+    }
+    expect(isInsightNotice('accepted')).toBe(true);
+    expect(isInsightNotice('nope')).toBe(false);
+    expect(isInsightNotice(undefined)).toBe(false);
+    expect(sampleSize(item())).toBe(55);
+    expect(confidenceLine(item())).toContain('95%');
   });
 });

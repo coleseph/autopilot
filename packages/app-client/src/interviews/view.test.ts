@@ -82,3 +82,35 @@ describe('prep view', () => {
     expect(gapText({ kind: 'no_result', storyId: 's1' }, q, s)).toMatch(/Latency work/);
   });
 });
+
+describe('prep view wording, every case', () => {
+  it('words each reminder and each pack status', () => {
+    expect(reminderText({ kind: 'reply_overdue', days: 1 } as never)).toBe(
+      'Reply overdue by 1 day',
+    );
+    expect(reminderText({ kind: 'reply_overdue', days: 3 } as never)).toBe(
+      'Reply overdue by 3 days',
+    );
+    expect(reminderText({ kind: 'reply_soon', hours: 5 } as never)).toContain('5 hours');
+    expect(reminderText({ kind: 'interview_soon', hours: 2 } as never)).toContain('2 hours');
+    expect(reminderText({ kind: 'send_thank_you' } as never)).toContain('thank-you');
+    const text = (status: string, storiesOutcome?: string) =>
+      statusText({ status, storiesOutcome } as never);
+    expect(text('needs_link')).toContain('Link this interview');
+    expect(text('none')).toContain('being put together');
+    expect(text('building')).toContain('rebuilt');
+    expect(text('failed')).toContain('could not build');
+    expect(text('partial', 'over_budget')).toContain('AI budget');
+    expect(text('partial')).toContain('Part of this pack');
+    expect(text('ready')).toBeNull();
+  });
+  it('words the gaps with and without a known question or story', () => {
+    const none = () => undefined;
+    expect(gapText({ kind: 'requirement_unmet', term: 'Go' }, none, none)).toContain('asks for Go');
+    expect(gapText({ kind: 'question_unanswered', questionId: 'q' }, none, none)).toContain(
+      'a likely question',
+    );
+    expect(gapText({ kind: 'no_result', storyId: 's' }, none, none)).toContain('A story');
+    expect(gapText({ kind: 'no_citable_facts' }, none, none)).toContain('no verified facts');
+  });
+});

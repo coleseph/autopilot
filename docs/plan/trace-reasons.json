@@ -43,20 +43,9 @@
     "kind": "manual",
     "reason": "Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body before the change merges"
   },
-  "T-905 AC 1": {
-    "kind": "later-part",
-    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
   "T-905 AC 2": {
-    "kind": "later-part",
-    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
-  "T-905 AC 3": {
-    "kind": "later-part",
-    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
+    "kind": "manual",
+    "reason": "Web e2e passes unchanged: proved by the existing web e2e suite in CI (the e2e job), which this change leaves as it was; no web e2e file is edited"
   },
   "T-928 AC 4": {
     "kind": "later-part",
