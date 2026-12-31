@@ -1,5 +1,5 @@
 {
-  "id": "ac4e4995-cc42-42fa-b0c2-dee24b69b481",
+  "id": "052217ad-c4e8-4571-8c59-246a481be597",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5066,6 +5066,16 @@
           "type": "vector(1024)",
           "primaryKey": false,
           "notNull": false
+        },
+        "half": {
+          "name": "half",
+          "type": "halfvec(1024)",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "(\"vector\")::halfvec(1024)",
+            "type": "stored"
+          }
         },
         "content_hash": {
           "name": "content_hash",

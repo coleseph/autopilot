@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'fb8f77b5c768018cffdcc58de88eb31239e19c480e4f5a2925d69db0b678665a';
+export const REGISTER_HASH = '83ed152d287532be308291605ca004284fc75e2f3846d7776b44dea286848904';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -714,6 +714,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'invites.used_by': { cls: 'S1', flags: '' },
   'job_embeddings.content_hash': { cls: 'S0', flags: '' },
   'job_embeddings.created_at': { cls: 'S0', flags: '' },
+  'job_embeddings.half': { cls: 'S0', flags: '' },
   'job_embeddings.id': { cls: 'S0', flags: '' },
   'job_embeddings.job_id': { cls: 'S0', flags: '' },
   'job_embeddings.model': { cls: 'S0', flags: '' },
