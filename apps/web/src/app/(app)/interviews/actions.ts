@@ -1,11 +1,13 @@
 'use server';
 
+import { INTERVIEW_KIND_IDS } from '@autopilot/contracts';
 import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
 import {
   dismissInterview,
   linkInterviewItem,
   scheduleInterview,
+  setInterviewKindOf,
   thankYouSent,
 } from '../../../lib/interviews-api.js';
 import { ERROR, NOTICE, toIso } from '../../../lib/interviews-view.js';
@@ -51,6 +53,10 @@ export async function interviewAction(
     const applicationId = text(form, 'applicationId');
     if (!ID.test(applicationId)) return failed('invalid');
     res = await linkInterviewItem(d, itemId, applicationId);
+  } else if (action === 'kind') {
+    const kind = INTERVIEW_KIND_IDS.find((k) => k === text(form, 'kind'));
+    if (kind === undefined) return failed('invalid');
+    res = await setInterviewKindOf(d, itemId, kind);
   } else if (action === 'thank_you') res = await thankYouSent(d, itemId);
   else if (action === 'dismiss') res = await dismissInterview(d, itemId);
   else return failed('invalid');

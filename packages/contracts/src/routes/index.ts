@@ -85,6 +85,7 @@ import {
 import {
   interviewsDismiss,
   interviewsLink,
+  interviewsKind,
   interviewsList,
   interviewsPrepPack,
   interviewsPrepPackRegenerate,
@@ -258,6 +259,7 @@ export const routes = {
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
   'interviews.link': interviewsLink,
+  'interviews.kind': interviewsKind,
   'interviews.list': interviewsList,
   'interviews.schedule': interviewsSchedule,
   'interviews.thankYou': interviewsThankYou,

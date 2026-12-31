@@ -16,6 +16,7 @@ import { PipelineUnavailableError, getPipelineSource } from '../../../../pipelin
 import { tabOf } from '../../../../lib/prep-view.js';
 import { interviewAction } from '../actions.js';
 import { Action } from '../parts.js';
+import { KindSection } from './kind-section.js';
 import { PrepBody } from './prep-body.js';
 
 export const metadata: Metadata = { title: 'Interview' };
@@ -215,6 +216,7 @@ export default async function InterviewPage({ params, searchParams }: Props) {
         </p>
       )}
       <Controls item={item} stage={stage} cancelled={cancelled} />
+      {cancelled ? null : <KindSection item={item} now={now} />}
       {item.applicationId === null ? null : (
         <PrepBody itemId={item.id} tab={tabOf(typeof q.tab === 'string' ? q.tab : undefined)} />
       )}

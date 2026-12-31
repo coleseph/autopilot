@@ -16,6 +16,13 @@ export interface InterviewsService {
   schedule(tx: UserTx, userId: string, itemId: string, scheduledAt: Date): Promise<InterviewResult>;
   /** T-847: link the item to one of the person's applications and start its prep pack. */
   link(tx: UserTx, userId: string, itemId: string, applicationId: string): Promise<InterviewResult>;
+  /** T-845: the person says what kind of interview this is. */
+  setKind(
+    tx: UserTx,
+    userId: string,
+    itemId: string,
+    kind: NonNullable<InterviewItem['kind']>,
+  ): Promise<InterviewResult>;
   thankYou(tx: UserTx, userId: string, itemId: string): Promise<InterviewResult>;
   dismiss(tx: UserTx, userId: string, itemId: string): Promise<InterviewResult>;
   /** T-601: the item's prep pack, with the user's visible stories. */

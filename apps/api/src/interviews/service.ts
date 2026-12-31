@@ -5,6 +5,7 @@
 import { AppError, type InterviewItem } from '@autopilot/contracts';
 import {
   listInvitationDetails,
+  setInterviewKind,
   type InvitationDetails,
   dismissInterviewItem,
   interviewItemOwned,
@@ -57,6 +58,8 @@ function itemView(
     createdAt: r.createdAt.toISOString(),
     timeZone,
     cancelledAt: r.cancelledAt?.toISOString() ?? null,
+    kind: r.kind,
+    kindSource: r.kindSource,
     invitation:
       details === undefined
         ? null
@@ -69,6 +72,20 @@ function itemView(
             interviewers: [...details.interviewers],
           },
   };
+}
+
+async function setKindFor(
+  tx: UserTx,
+  userId: string,
+  itemId: string,
+  kind: NonNullable<InterviewItem['kind']>,
+): Promise<InterviewResult> {
+  const outcome = await setInterviewKind(db(tx), userId, itemId, kind);
+  if (outcome === 'not_found') throw new AppError('not_found', 'Not found');
+  if (outcome === 'closed')
+    throw new AppError('conflict', 'This interview cannot be changed that way right now');
+  const status = (await listInterviewItems(db(tx), userId)).find((r) => r.id === itemId)?.status;
+  return { itemId, status: status ?? 'to_schedule' };
 }
 
 export function createInterviewsService(opts: { now?: () => Date } = {}): InterviewsService {
@@ -114,6 +131,8 @@ export function createInterviewsService(opts: { now?: () => Date } = {}): Interv
       )?.status;
       return { itemId, status: status ?? 'to_schedule' };
     },
+
+    setKind: (tx, userId, itemId, kind) => setKindFor(tx, userId, itemId, kind),
 
     async thankYou(tx, userId, itemId) {
       return done(itemId, await markInterviewThankYouSent(db(tx), userId, itemId, now()), 'done');

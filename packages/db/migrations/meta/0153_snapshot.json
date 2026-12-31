@@ -1,5 +1,5 @@
 {
-  "id": "18a58900-a042-4368-a5e4-52b9a920da00",
+  "id": "57d2bd06-c30f-4db5-abc2-1adfb0a5788e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -12464,6 +12464,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind_source": {
+          "name": "kind_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12593,6 +12605,14 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "interview_items_kind_ck": {
+          "name": "interview_items_kind_ck",
+          "value": "\"interview_items\".\"kind\" is null or \"interview_items\".\"kind\" in ('recruiter_screen', 'hiring_manager', 'technical', 'onsite', 'one_way_video', 'ai_interviewer', 'online_assessment', 'take_home', 'coding', 'system_design', 'case', 'panel')"
+        },
+        "interview_items_kind_source_ck": {
+          "name": "interview_items_kind_source_ck",
+          "value": "(\"interview_items\".\"kind\" is null) = (\"interview_items\".\"kind_source\" is null) and (\"interview_items\".\"kind_source\" is null or \"interview_items\".\"kind_source\" in ('suggested', 'chosen'))"
+        },
         "interview_items_status_ck": {
           "name": "interview_items_status_ck",
           "value": "\"interview_items\".\"status\" in ('to_schedule', 'scheduled', 'done', 'dismissed')"

@@ -1,6 +1,7 @@
 import {
   AppError,
   interviewsDismiss,
+  interviewsKind,
   interviewsLink,
   interviewsList,
   interviewsPrepPack,
@@ -41,6 +42,10 @@ export function registerInterviewRoutes(app: FastifyInstance): void {
   defineRoute(app, interviewsLink, {
     ownership,
     handler: (c) => svc().link(tx(c), uid(c), c.params.itemId, c.body.applicationId),
+  });
+  defineRoute(app, interviewsKind, {
+    ownership,
+    handler: (c) => svc().setKind(tx(c), uid(c), c.params.itemId, c.body.kind),
   });
   defineRoute(app, interviewsThankYou, {
     ownership,

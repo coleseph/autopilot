@@ -290,3 +290,43 @@ describe('InterviewsScreen T-847 part 4, invitation details', () => {
     open.mockRestore();
   });
 });
+
+describe('InterviewsScreen T-845, the kind of interview', () => {
+  const guessed = item(7, {
+    status: 'scheduled',
+    scheduledAt: iso(10 * 24 * HOUR),
+    kind: 'one_way_video',
+    kindSource: 'suggested',
+  });
+
+  it('T-845 AC 1: shows what to expect, a plan for the days left and the rights for a recorded step', async () => {
+    await show(rig({ [LIST]: list(guessed) }));
+    expect(await screen.findByText('Recorded one-way video')).toBeTruthy();
+    expect(screen.getByText(/We guessed this kind from the invitation/u)).toBeTruthy();
+    expect(screen.getByText('Your 7-day plan')).toBeTruthy();
+    expect(
+      screen.getByText(/Is there another way to take this step if I need one\?/u),
+    ).toBeTruthy();
+    expect(screen.getByText(/never answers an assessment or an interview for you/u)).toBeTruthy();
+  });
+
+  it('T-845 AC 2: the person changes the kind with one call', async () => {
+    const r = rig({
+      [LIST]: list(guessed),
+      [`POST /v1/interviews/${id(7)}/kind`]: done('scheduled', 7),
+    });
+    await show(r);
+    await fireEvent.press(await screen.findByTestId(`interview-kind-toggle-${id(7)}`));
+    await fireEvent.press(await screen.findByTestId(`interview-kind-${id(7)}-panel`));
+    expect(await screen.findByTestId('interviews-notice')).toHaveTextContent(/plan now fits/u);
+    expect(r.posts()).toEqual([
+      { key: `POST /v1/interviews/${id(7)}/kind`, body: { kind: 'panel' } },
+    ]);
+  });
+
+  it('asks for the kind when none was found', async () => {
+    await show(rig({ [LIST]: list(item(8)) }));
+    expect(await screen.findByText('What kind of interview is it?')).toBeTruthy();
+    expect(screen.getByText('Choose the kind')).toBeTruthy();
+  });
+});

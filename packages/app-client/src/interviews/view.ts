@@ -89,6 +89,7 @@ export const INTERVIEW_NOTICE: Readonly<Record<string, string>> = {
   schedule: 'Saved. The interview is in your upcoming list.',
   thank_you: 'Marked as done.',
   link: 'Linked. Your prep pack starts building now.',
+  kind: 'Saved. The plan now fits this kind of interview.',
   dismiss: 'Removed from your queue.',
 };
 export const INTERVIEW_ERROR: Readonly<Record<string, string>> = {

@@ -6901,6 +6901,92 @@
         }
       }
     },
+    "/v1/interviews/{itemId}/kind": {
+      "post": {
+        "operationId": "interviews.kind",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "recruiter_screen",
+                      "hiring_manager",
+                      "technical",
+                      "onsite",
+                      "one_way_video",
+                      "ai_interviewer",
+                      "online_assessment",
+                      "take_home",
+                      "coding",
+                      "system_design",
+                      "case",
+                      "panel"
+                    ]
+                  }
+                },
+                "required": ["kind"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "itemId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["to_schedule", "scheduled", "done", "dismissed"]
+                    }
+                  },
+                  "required": ["itemId", "status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": {
+          "kind": "owner",
+          "audiences": ["web", "mobile"],
+          "resource": "interview_item",
+          "idParam": "itemId"
+        }
+      }
+    },
     "/v1/interviews": {
       "get": {
         "operationId": "interviews.list",
@@ -7008,6 +7094,34 @@
                                 "format": "date-time",
                                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                               },
+                              { "type": "null" }
+                            ]
+                          },
+                          "kind": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "recruiter_screen",
+                                  "hiring_manager",
+                                  "technical",
+                                  "onsite",
+                                  "one_way_video",
+                                  "ai_interviewer",
+                                  "online_assessment",
+                                  "take_home",
+                                  "coding",
+                                  "system_design",
+                                  "case",
+                                  "panel"
+                                ]
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "kindSource": {
+                            "anyOf": [
+                              { "type": "string", "enum": ["suggested", "chosen"] },
                               { "type": "null" }
                             ]
                           },
