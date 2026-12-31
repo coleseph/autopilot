@@ -282,6 +282,7 @@ export const TABLE_OWNERS: Readonly<
   undo_log: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
   usage_ledger: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
   user_audit_salts: { side: 'system', why: 'Platform: platform-internal (T-112)' },
+  user_boards: { side: 'candidate', why: 'Discovery: the boards the candidate added (T-894)' },
   user_settings: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-101)' },
   users: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-101)' },
   voice_profile: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-209)' },

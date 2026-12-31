@@ -92,7 +92,7 @@ async function check(
       store: dbRegistryStore(data),
       hasJobs: jobCheck(registry, runtime),
     },
-    { userId: row.userId, company: row.company, url: row.url },
+    { userId: row.userId, url: row.url },
   );
   await record(
     data,

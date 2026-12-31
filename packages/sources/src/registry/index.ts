@@ -1,4 +1,5 @@
 export * from './boards.js';
+export * from './company-name.js';
 export * from './directory.js';
 export * from './discover.js';
 export * from './health.js';
