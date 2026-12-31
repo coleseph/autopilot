@@ -116,6 +116,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-924 AI consent storage', () => {
     expect(left.rows).toEqual([{ user_id: b, n: '1' }]);
   });
 
+  it("withdrawal also deletes the person's open experience note, and only theirs (T-741 D2)", async () => {
+    for (const u of [a, b])
+      await tdb.pool.query(
+        "INSERT INTO experience_notes (user_id, label, enc_text, wrapped_key) VALUES ($1, 'club', '\\x01', '\\x02')",
+        [u],
+      );
+    await app.withUserTx(a, (tx) => writeAiConsent(tx, a, 'granted', 1));
+    await app.withUserTx(a, (tx) => withdrawAiConsent(tx, a, 1));
+    const left = await tdb.pool.query<{ user_id: string }>('SELECT user_id FROM experience_notes');
+    expect(left.rows).toEqual([{ user_id: b }]);
+  });
+
   it('hands out the open transaction only for the same user', async () => {
     expect(currentUserTx(a)).toBeUndefined();
     await app.withUserTx(a, (tx) => {

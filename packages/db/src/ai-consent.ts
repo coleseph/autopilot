@@ -7,7 +7,7 @@
  * stays in packages/contracts (ai-consent.generated.ts).
  */
 import { eq, sql } from 'drizzle-orm';
-import { experienceFacts, users } from './schema/index.js';
+import { experienceFacts, experienceNotes, users } from './schema/index.js';
 import type { Tx } from './tx.js';
 
 export type AiConsentAnswer = 'granted' | 'declined';
@@ -56,7 +56,8 @@ export async function writeAiConsent(
 /**
  * Withdrawal (design section 7): the answer becomes `declined` at the current version, and the
  * stored profile embeddings are deleted so matching is the same as for someone who never granted.
- * A later grant rebuilds them on the next profile refresh. Returns how many embeddings were removed.
+ * A later grant rebuilds them on the next profile refresh. The open experience note (T-741 D2: the
+ * words a model was to read) goes too, in the same transaction. Returns how many embeddings were removed.
  */
 export async function withdrawAiConsent(
   tx: Tx,
@@ -66,6 +67,7 @@ export async function withdrawAiConsent(
 ): Promise<{ written: boolean; embeddingsDeleted: number }> {
   const written = await writeAiConsent(tx, userId, 'declined', version, at);
   if (!written) return { written, embeddingsDeleted: 0 };
+  await tx.delete(experienceNotes).where(eq(experienceNotes.userId, userId));
   const cleared = await tx
     .update(experienceFacts)
     .set({ embedding: null })
