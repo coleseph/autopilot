@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["*.ts", "steps/*.ts"]
+  "include": ["*.ts", "steps/*.ts", "../../apps/api/src/fastify.d.ts"]
 }

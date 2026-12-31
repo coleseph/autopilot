@@ -49,7 +49,10 @@ export function Field({
   const describedBy =
     [hint ? `${id}-hint` : null, message ? `${id}-error` : null].filter(Boolean).join(' ') ||
     undefined;
-  const only = Children.only(children);
+  // `toArray`, not `Children.only`: a server page's child may arrive as a lazy reference, which only
+  // the former resolves (the latter throws, and the page fails after a navigation).
+  const [only, ...others] = Children.toArray(children);
+  if (only === undefined || others.length > 0) throw new Error('Field takes exactly one control');
   const control = isValidElement(only)
     ? cloneElement(only as ReactElement<Record<string, unknown>>, {
         id,

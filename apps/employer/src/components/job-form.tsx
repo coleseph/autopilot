@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * A form around a job action. It submits by hand rather than with `<form action>`, because React
- * clears the fields of such a form when the action answers, and a refused save must not lose what
- * was typed. Problems are listed at the top, where the focus goes.
+ * A form around a job action. Once the page's script runs it submits by hand, because React clears
+ * the fields of a `<form action>` when the action answers, and a refused save must not lose what was
+ * typed. The action stays on the form for a click before that: without it the browser would send
+ * the fields in the address, and so into logs. Problems are listed at the top, where the focus goes.
  */
 import { Button, ErrorSummary } from '@autopilot/ui';
 import { startTransition, useActionState, type ReactNode } from 'react';
@@ -26,6 +27,7 @@ export function JobForm({
   return (
     <form
       className="ap-stack"
+      action={dispatch}
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
