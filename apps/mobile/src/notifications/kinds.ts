@@ -52,6 +52,12 @@ export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
     web: '/applications',
     channel: 'computer',
   },
+  new_matches: {
+    title: 'New jobs for your saved searches',
+    body: 'Open Autopilot to look.',
+    web: '/jobs',
+    channel: 'status',
+  },
   export_ready: {
     title: 'Your data export is ready',
     body: 'Open Autopilot to download it.',

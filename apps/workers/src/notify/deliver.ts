@@ -37,6 +37,7 @@ import {
   needsYouContent,
   newPhoneContent,
   sendRoutePausedContent,
+  newMatchesContent,
   newSignInContent,
   newSignInSummaryContent,
   NOTIFY_STATES,
@@ -350,6 +351,8 @@ export async function deliverNotification(
   userId: string,
   baseKey: string,
   content: NotificationContent,
+  /** Only these channels, and only where the person's preferences allow them (T-963: a search chooses). */
+  only?: readonly Channel[],
 ): Promise<void> {
   const now = (deps.now ?? (() => new Date()))();
   const planned = await deps.data.withSystemTx(
@@ -359,16 +362,11 @@ export async function deliverNotification(
       if (user === null) return null;
       const decision = decide(content.kind, user.prefs, now);
       if (decision.action === 'skip') return null;
+      const channels =
+        only === undefined ? decision.channels : decision.channels.filter((c) => only.includes(c));
+      if (channels.length === 0) return null;
       const deliverAfter = decision.action === 'defer' ? decision.until : null;
-      const claimed = await claimDue(
-        tx,
-        userId,
-        baseKey,
-        content,
-        decision.channels,
-        deliverAfter,
-        now,
-      );
+      const claimed = await claimDue(tx, userId, baseKey, content, channels, deliverAfter, now);
       return {
         email: user.email,
         prepared: await prepareEmail(tx, deps, userId, user.email, claimed),
@@ -502,6 +500,8 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         newSignInContent(p.browser, p.os, p.others),
       );
     },
+    'notify.new_matches': ({ payload: p, idempotencyKey }) =>
+      deliverNotification(deps, p.userId, idempotencyKey, newMatchesContent(p.count), [p.channel]),
     'notify.send_route_paused': ({ payload: p, idempotencyKey }) =>
       deliverNotification(deps, p.userId, idempotencyKey, sendRoutePausedContent(p.ats, p.count)),
     'notify.new_phone': (message: OutboxMessage<'notify.new_phone'>) =>

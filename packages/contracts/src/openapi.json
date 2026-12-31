@@ -9295,6 +9295,7 @@
                               "export_ready",
                               "billing_blocked",
                               "ready_on_computer",
+                              "new_matches",
                               "new_sign_in",
                               "send_route_paused"
                             ]
@@ -9347,7 +9348,7 @@
                 "type": "object",
                 "properties": {
                   "kinds": {
-                    "maxItems": 9,
+                    "maxItems": 10,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -9362,6 +9363,7 @@
                             "export_ready",
                             "billing_blocked",
                             "ready_on_computer",
+                            "new_matches",
                             "new_sign_in",
                             "send_route_paused"
                           ]
@@ -9415,6 +9417,7 @@
                               "export_ready",
                               "billing_blocked",
                               "ready_on_computer",
+                              "new_matches",
                               "new_sign_in",
                               "send_route_paused"
                             ]

@@ -121,6 +121,7 @@ const GENERAL_JOBS = [
   'titles.seed_catalog',
   'terms.watch',
   'saved_search.match',
+  'saved_search.notify',
   'visibility.card_stats',
   'discovery.registry_health',
   'discovery.rules',

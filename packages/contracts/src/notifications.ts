@@ -133,6 +133,8 @@ export const NOTIFICATION_KINDS = [
   'billing_blocked',
   /** T-732 §6: approved applications wait on the user's computer. Counts only. */
   'ready_on_computer',
+  /** T-963: new jobs matched your saved searches. A count only. */
+  'new_matches',
   /** T-510 CO-21: a sign-in from a browser this account has not used before. Always on, urgent. */
   'new_sign_in',
   /**
@@ -162,6 +164,7 @@ export const DEFAULT_NOTIFICATION_CHANNELS: Readonly<
   export_ready: { email: true, push: false },
   billing_blocked: { email: true, push: false },
   ready_on_computer: { email: false, push: true },
+  new_matches: { email: true, push: true },
   new_sign_in: { email: true, push: false },
   send_route_paused: { email: true, push: false },
 };
@@ -230,6 +233,7 @@ export const StoredNotificationPrefs = z
         status_change: StoredFlags,
         digest: StoredFlags,
         ready_on_computer: StoredFlags,
+        new_matches: StoredFlags,
       })
       .partial()
       .strict()

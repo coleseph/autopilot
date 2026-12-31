@@ -93,6 +93,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'notify.ses_events',
       'ops.metrics_snapshot',
       'saved_search.match',
+      'saved_search.notify',
       'send.route_health',
       'terms.watch',
       'titles.seed_catalog',

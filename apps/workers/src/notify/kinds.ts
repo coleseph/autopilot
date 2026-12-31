@@ -27,6 +27,7 @@ export const KINDS = [
   'export_ready',
   'billing_blocked',
   'ready_on_computer',
+  'new_matches',
   'new_sign_in',
   'send_route_paused',
 ] as const;
@@ -264,6 +265,20 @@ export function readyOnComputerContent(count: number): NotificationContent {
     title: 'Ready to submit on your computer',
     body: `${what} ready to submit on your computer. Open Autopilot in Chrome there to send them.`,
     link: '/applications',
+  };
+}
+
+/**
+ * T-963: new jobs matched the person's saved searches. A count only: no search name, filter, job
+ * title or company, so a lock screen or a forwarded email shows nothing about what they look for.
+ */
+export function newMatchesContent(count: number): NotificationContent {
+  const what = count === 1 ? '1 new job matches' : `${String(count)} new jobs match`;
+  return {
+    kind: 'new_matches',
+    title: 'New jobs for your saved searches',
+    body: `${what} your saved searches. Open Autopilot to look.`,
+    link: '/jobs',
   };
 }
 

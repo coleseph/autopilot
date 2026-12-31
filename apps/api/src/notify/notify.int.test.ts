@@ -63,6 +63,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 unsubscribe service', () => {
       'digest',
       'interview',
       'needs_you',
+      'new_matches',
       'ready_on_computer',
       'status_change',
     ]);

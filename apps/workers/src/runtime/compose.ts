@@ -74,6 +74,7 @@ import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
 import { runSavedSearchMatch } from '../saved-search/match.js';
+import { runSavedSearchNotify } from '../saved-search/notify.js';
 import { runCardStats } from '../visibility/stats.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -138,6 +139,11 @@ function savedSearchJob(w: Pick<WorkerWiring, 'data' | 'savedSearchMatch'>): Sch
     'saved_search.match': {
       run: async (signal) => {
         await runSavedSearchMatch({ data: w.data }, { signal });
+      },
+    },
+    'saved_search.notify': {
+      run: async (signal) => {
+        await runSavedSearchNotify({ data: w.data }, { signal });
       },
     },
   };
@@ -349,6 +355,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.needs_you': 'alarm_only',
     'notify.export_ready': 'alarm_only',
     'notify.ready_on_computer': 'alarm_only',
+    'notify.new_matches': 'alarm_only',
     'notify.new_sign_in': 'alarm_only',
     'notify.new_phone': 'alarm_only',
     'notify.send_route_paused': 'alarm_only',

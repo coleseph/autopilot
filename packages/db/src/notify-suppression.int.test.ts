@@ -138,6 +138,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
         'digest',
         'interview',
         'needs_you',
+        'new_matches',
         'ready_on_computer',
         'status_change',
       ]);
