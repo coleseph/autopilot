@@ -5,6 +5,7 @@ import {
   EDIT_NOT_BACKED,
   MAX_BULLET_CHARS,
   REVIEW_DONE_TEXT,
+  UNSAVED_EDIT_SHEET_WARNING,
   applyEdit,
   saveReviewEdit,
   type BulletView,
@@ -50,6 +51,7 @@ export function Bullet({
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(bullet.text);
   const [local, setLocal] = useState<string | null>(null);
+  const [warned, setWarned] = useState(false);
   const edit = useDecision(sendEdit, REVIEW_DONE_TEXT.edit, reload);
   const save = async () => {
     const result = applyEdit(data, bullet.path, text);
@@ -59,6 +61,15 @@ export function Bullet({
     }
     setLocal(null);
     await edit.run({ data: { ...result.data, draftVersion } });
+  };
+  /** Closing with a changed, unsaved line asks once; closing again throws the change away (T-745). */
+  const close = () => {
+    if (text !== bullet.text && !warned) {
+      setWarned(true);
+      return;
+    }
+    setWarned(false);
+    setOpen(false);
   };
   return (
     <Stack gap="2">
@@ -70,22 +81,18 @@ export function Bullet({
         size="sm"
         onPress={() => {
           setText(bullet.text);
+          setWarned(false);
           setOpen(true);
         }}
       >
         Edit this line
       </Button>
       <DecisionStatus state={edit.state} note={edit.note} />
-      <Sheet
-        visible={open}
-        title="Edit this line"
-        onClose={() => {
-          setOpen(false);
-        }}
-      >
+      <Sheet visible={open} title="Edit this line" onClose={close}>
         <Field label="Text" name={`edit-${bullet.path}`}>
           <Textarea value={text} onChangeText={setText} maxLength={MAX_BULLET_CHARS} />
         </Field>
+        {warned ? <InlineStatus tone="danger">{UNSAVED_EDIT_SHEET_WARNING}</InlineStatus> : null}
         {local === null ? null : <InlineStatus tone="danger">{local}</InlineStatus>}
         <DecisionStatus state={edit.state} note={edit.note} />
         <Button pending={edit.state.status === 'pending'} onPress={() => void save()}>
