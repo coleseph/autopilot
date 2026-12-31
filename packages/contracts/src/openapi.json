@@ -9926,7 +9926,8 @@
                         "type": "object",
                         "properties": {
                           "name": { "type": "string" },
-                          "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                          "answer": { "type": "string", "enum": ["never", "usual", "left"] },
+                          "matchedCompany": { "type": ["string", "null"] }
                         },
                         "required": ["name", "answer"],
                         "additionalProperties": false
@@ -9996,7 +9997,8 @@
                         "type": "object",
                         "properties": {
                           "name": { "type": "string" },
-                          "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                          "answer": { "type": "string", "enum": ["never", "usual", "left"] },
+                          "matchedCompany": { "type": ["string", "null"] }
                         },
                         "required": ["name", "answer"],
                         "additionalProperties": false
@@ -10066,7 +10068,8 @@
                         "type": "object",
                         "properties": {
                           "name": { "type": "string" },
-                          "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                          "answer": { "type": "string", "enum": ["never", "usual", "left"] },
+                          "matchedCompany": { "type": ["string", "null"] }
                         },
                         "required": ["name", "answer"],
                         "additionalProperties": false

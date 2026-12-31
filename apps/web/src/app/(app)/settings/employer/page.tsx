@@ -1,5 +1,6 @@
 import {
   ANSWER_LABEL,
+  matchedText,
   EMPLOYER_FAILURE_TEXT,
   EMPLOYER_HELP,
   EMPLOYER_QUESTION,
@@ -56,6 +57,12 @@ function Rows({
       {view.employers.map((e, i) => (
         <li key={String(i)}>
           <strong>{e.name}</strong>: {ANSWER_LABEL[e.answer]}
+          {e.matchedCompany == null ? null : (
+            <>
+              <br />
+              <span>{matchedText(e.matchedCompany, e.answer)}</span>
+            </>
+          )}
           <form action={saveEmployerAction}>
             <input type="hidden" name="kind" value="answer" />
             <input type="hidden" name="index" value={String(i)} />

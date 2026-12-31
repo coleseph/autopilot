@@ -19,6 +19,12 @@ export const ANSWER_LABEL: Record<EmployerChoice, string> = {
   left: 'I have left',
 };
 
+/** Shown under an answer that was matched to a company we know, so the person sees what we will hold. */
+export const matchedText = (company: string, answer: EmployerChoice): string =>
+  answer === 'never'
+    ? `We will hold jobs at ${company} too.`
+    : `This is the company we know as ${company}.`;
+
 export const NO_EMPLOYER_LABEL = 'I have no employer now';
 export const NO_EMPLOYER_TEXT = 'You told us you have no employer now.';
 export const NOT_ASKED_TEXT =

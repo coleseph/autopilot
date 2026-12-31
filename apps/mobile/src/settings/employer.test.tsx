@@ -9,7 +9,7 @@ import { show } from '../ui/test-support';
 import { EmployerScreen } from './employer-screen';
 import { hubPages } from './hub-screen';
 
-type Row = { name: string; answer: 'never' | 'usual' | 'left' };
+type Row = { name: string; answer: 'never' | 'usual' | 'left'; matchedCompany?: string | null };
 
 function rig(start: { answered: boolean; none: boolean; employers: Row[] }) {
   let state = start;
@@ -93,6 +93,16 @@ describe('T-998: current employer on the phone', () => {
       client: 'ios',
     });
     expect(await screen.findByText('Acme')).toBeTruthy();
+  });
+
+  it('shows the company an answer was matched to', async () => {
+    const r = rig({
+      answered: true,
+      none: false,
+      employers: [{ name: 'Acme, Inc.', answer: 'never', matchedCompany: 'Acme' }],
+    });
+    await show(r.wrap(<EmployerScreen />));
+    expect(await screen.findByText('We will hold jobs at Acme too.')).toBeTruthy();
   });
 
   it('saying there is no employer now is an answer', async () => {

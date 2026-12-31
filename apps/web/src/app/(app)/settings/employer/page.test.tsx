@@ -36,13 +36,14 @@ describe('current employer page (T-998)', () => {
   it('shows each stored answer with change and remove, and the typed name as text', async () => {
     loads.view = view({
       employers: [
-        { name: 'Acme <b>', answer: 'never' },
+        { name: 'Acme <b>', answer: 'never', matchedCompany: 'Acme Corp' },
         { name: 'Globex', answer: 'left' },
       ],
     });
     const out = await html({ returnTo: '/onboarding' });
     expect(out).toContain('Acme &lt;b&gt;');
     expect(out).toContain('Never apply there');
+    expect(out).toContain('We will hold jobs at Acme Corp too.');
     expect(out).toContain('I have left');
     expect(out).toContain('Add another employer');
     expect(out.match(/value="remove"/g)).toHaveLength(2);

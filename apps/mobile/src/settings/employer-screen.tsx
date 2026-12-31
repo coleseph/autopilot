@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import {
   ANSWER_LABEL,
+  matchedText,
   EMPLOYER_FAILURE_TEXT,
   EMPLOYER_HELP,
   EMPLOYER_QUESTION,
@@ -69,11 +70,13 @@ function useSave(view: CurrentEmployerView, onSaved: () => void) {
 function Row({
   name,
   answer,
+  matched,
   onPick,
   onRemove,
 }: {
   readonly name: string;
   readonly answer: EmployerChoice;
+  readonly matched: string | null;
   readonly onPick: (a: EmployerChoice) => void;
   readonly onRemove: () => void;
 }) {
@@ -81,6 +84,7 @@ function Row({
     <Card>
       <Stack>
         <Text bold>{name}</Text>
+        {matched === null ? null : <Text>{matchedText(matched, answer)}</Text>}
         {CHOICES.map((c) => (
           <Button
             key={c}
@@ -154,6 +158,7 @@ function Answers({
           key={String(index)}
           name={e.name}
           answer={e.answer}
+          matched={e.matchedCompany ?? null}
           onPick={(answer) => {
             save.run({ kind: 'answer', index, answer });
           }}

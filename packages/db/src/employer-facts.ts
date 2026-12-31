@@ -43,6 +43,8 @@ export async function loadEmployerVerdict(
 export interface EmployerAnswerRow {
   readonly name: string;
   readonly answer: 'never' | 'usual' | 'left';
+  /** The name of the company record this answer was matched to at save, or null when none was. */
+  readonly matchedCompany?: string | null;
 }
 
 /** What the person has answered, in the order they gave it. `answered` is false until the first save. */
@@ -50,14 +52,16 @@ export async function readEmployerAnswers(
   tx: Tx,
   userId: string,
 ): Promise<{ answered: boolean; none: boolean; employers: EmployerAnswerRow[] }> {
-  const res = await tx.execute<Row & { employer_name: string | null }>(sql`
-    SELECT kind, answer, name_key, company_id, employer_name FROM employer_answers
-    WHERE user_id = ${userId} ORDER BY created_at, id`);
+  const res = await tx.execute<Row & { employer_name: string | null; matched: string | null }>(sql`
+    SELECT e.kind, e.answer, e.name_key, e.company_id, e.employer_name, c.name AS matched
+      FROM employer_answers e LEFT JOIN companies c ON c.id = e.company_id
+     WHERE e.user_id = ${userId} ORDER BY e.created_at, e.id`);
   const employers = res.rows
     .filter((r) => r.kind === 'employer' && r.answer !== null && r.employer_name !== null)
     .map((r) => ({
       name: r.employer_name as string,
       answer: r.answer as EmployerAnswerRow['answer'],
+      matchedCompany: r.matched,
     }));
   return {
     answered: res.rows.length > 0,
@@ -74,7 +78,12 @@ export async function replaceEmployerAnswers(
     | { kind: 'none' }
     | {
         kind: 'employers';
-        rows: readonly { name: string; nameKey: string; answer: EmployerAnswerRow['answer'] }[];
+        rows: readonly {
+          name: string;
+          nameKey: string;
+          answer: EmployerAnswerRow['answer'];
+          companyId?: string | null;
+        }[];
       },
 ): Promise<void> {
   await tx.execute(sql`DELETE FROM employer_answers WHERE user_id = ${userId}`);
@@ -84,8 +93,8 @@ export async function replaceEmployerAnswers(
   }
   for (const r of next.rows) {
     await tx.execute(sql`
-      INSERT INTO employer_answers (user_id, kind, answer, employer_name, name_key)
-      VALUES (${userId}, 'employer', ${r.answer}, ${r.name}, ${r.nameKey})`);
+      INSERT INTO employer_answers (user_id, kind, answer, employer_name, name_key, company_id)
+      VALUES (${userId}, 'employer', ${r.answer}, ${r.name}, ${r.nameKey}, ${r.companyId ?? null})`);
   }
 }
 
@@ -115,4 +124,21 @@ export async function loadApplicationEmployerVerdict(
     companyIds: [h.company_id, h.dup_company_id].filter((x): x is string => x !== null),
     companyNames: [h.company_name, h.dup_company_name].filter((x): x is string => x !== null),
   });
+}
+
+/**
+ * Takes the person's lock for changes to their answers, so two saves (a PATCH and a PUT) cannot
+ * interleave between the check for a loosening and the write. Held to the end of the transaction.
+ */
+export async function lockEmployerAnswers(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`employer_answers:${userId}`}, 0))`,
+  );
+}
+
+/** The one company whose folded name is `nameKey`, or null when none or several have it (T-998 W2 condition). */
+export async function findCompanyByKey(tx: Tx, nameKey: string): Promise<string | null> {
+  const res = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM companies WHERE normalized_name = ${nameKey} LIMIT 2`);
+  return res.rows.length === 1 ? (res.rows[0]?.id ?? null) : null;
 }
