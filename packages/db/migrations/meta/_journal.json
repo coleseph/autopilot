@@ -1006,8 +1006,15 @@
     {
       "idx": 143,
       "version": "7",
-      "when": 1798731691756,
-      "tag": "0147_t829_board_gone",
+      "when": 1798731805944,
+      "tag": "0147_t894_verifier_confirmed",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798738513210,
+      "tag": "0148_t829_board_gone",
       "breakpoints": true
     }
   ]

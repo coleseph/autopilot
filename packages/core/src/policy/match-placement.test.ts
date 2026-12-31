@@ -31,6 +31,7 @@ const facts = (over: Partial<MatchStageFacts> = {}): MatchStageFacts => ({
   cover: { covered: true },
   knockoutUnknowns: 0,
   companyExcluded: false,
+  companyConfirmed: true,
   fit: { score: 80, minimum: 60 },
   ...over,
 });
@@ -53,6 +54,14 @@ describe('lane policy v2 at the match stage (T-956)', () => {
   it('says the form is not read yet, so the placement is provisional', () => {
     expect(matchStagePlacementInput(facts()).form.known).toBe(false);
     expect(place().provisional).toBe(true);
+  });
+
+  it('an unanswered eligibility question is stored as `knockout`, the code the send facts count (part 5)', () => {
+    const placed = place({ knockoutUnknowns: 1 });
+    expect(placed.reasons.map((r) => r.code)).toContain('knockout');
+    // Asked once: not a send, though the lane after the answer is still Auto.
+    expect(placed.outcome).toBe('ask');
+    expect(place().reasons.map((r) => r.code)).not.toContain('knockout');
   });
 
   it('the approval covers a match only by its profile-level rules', () => {
@@ -115,6 +124,8 @@ describe('lane policy v2 at the match stage (T-956)', () => {
     expect(codes({ autonomy: 'one_tap' })).toEqual(['one_tap', 'review_chosen']);
     expect(codes({ autonomy: 'manual' })).toEqual(['manual', 'profile_manual']);
     expect(codes({ terms: 'manual' })).toEqual(['manual', 'terms_bar_automation']);
+    // T-894 D5: a board nobody confirmed is never automatic.
+    expect(codes({ companyConfirmed: false })).toEqual(['one_tap', 'company_unconfirmed']);
   });
 
   it('T-956 AC 2: a weak match is a skip, never a click request, and no match waits for a daily limit', () => {
