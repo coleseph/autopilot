@@ -72,3 +72,17 @@ export const workflowRuns = defineCounter({
   // The workflow-failures alarm sums failures over every workflow.
   rollups: [['outcome']],
 });
+
+/**
+ * T-979: what the match run's model step did with the top 20 jobs: `reused` (a stored answer still
+ * fits), `answered` (the model gave one), `no_answer` (a try that brought none). Counts only: no job
+ * ids and no key, which is a digest over the person's titles and skills.
+ */
+export const matchRerankJobs = defineCounter({
+  name: 'match.rerank.jobs',
+  description: 'Jobs in the match rerank step by outcome',
+  unit: '1',
+  attributes: ['outcome'],
+  outcomes: ['reused', 'answered', 'no_answer'],
+  rollups: [['outcome']],
+});

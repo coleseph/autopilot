@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '072ae6fc6457c468ba1a7aedb9f17a522529d2ca4164058334ddd90ff6aebd7b';
+export const REGISTER_HASH = '3f85122cdfd6d2551f5988d72130c96a1bd635887dedf20e237778c9ee998170';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -954,6 +954,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'matches.lane_reasons': { cls: 'S1', flags: '' },
   'matches.policy_version': { cls: 'S1', flags: '' },
   'matches.profile_id': { cls: 'S1', flags: '' },
+  'matches.rerank_key': { cls: 'S1', flags: 'F' },
+  'matches.rerank_tried_at': { cls: 'S1', flags: '' },
+  'matches.rerank_tries': { cls: 'S1', flags: '' },
   'matches.saved_at': { cls: 'S1', flags: '' },
   'matches.score': { cls: 'S1', flags: '' },
   'matches.skip_reason': { cls: 'S1', flags: 'F' },
