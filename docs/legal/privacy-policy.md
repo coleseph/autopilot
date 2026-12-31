@@ -102,9 +102,8 @@ You can apply with an address from us, or with your own address and a rule in yo
 
 **How long we keep it.**
 
-- The message as we received it: until it is sorted or sent on, normally a few minutes, and 7 days at most.
-- A message to an address from us that we hold back, for example because it looks like spam: we tell you who sent it and on which day it goes. You then have 7 days to have it sent to you. We keep it for 14 days at most.
-- A sign-in code that we cannot deliver to you: one hour. We tell you, and you can ask the employer for a new one.
+- The message as we received it: until it is sorted or sent on, normally a few minutes. If your own rule forwarded it, 7 days at most.
+- A message to an address from us that we hold back or cannot deliver, for example because it looks like spam: we tell you which domain sent it and on which day it goes. You then have 7 days to have it sent to you. We keep it encrypted, for 21 days at most, and nobody can read it with us.
 - If it came to an address from us, a text copy that only you can open: 7 days.
 - The category, the sender's domain, the time and the application it belongs to: 18 months.
 - Mail that your rule forwards by mistake and that is not addressed to your job address: we discard it without storing it.

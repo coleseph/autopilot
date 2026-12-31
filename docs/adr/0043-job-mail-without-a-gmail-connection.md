@@ -38,8 +38,8 @@ Options 1 and 3 together, and Gmail later. cole: "We're gonna have to build both
 
 - The application address and the forwarding address are two different ones, because employers see the first.
 - The resume always shows the person's plain address.
-- Raw mail goes as soon as it is sorted or forwarded, after 7 days at most.
-- Mail to our address that we do not send on is held, and goes only 7 days after the person was told of it, with the choice to have it sent on. This is how "never auto-delete user email" holds where ours is the only copy. The one exception is a sign-in code that could not be delivered for an hour.
+- Raw mail goes as soon as it is sorted or has arrived in the person's inbox. Copies forwarded by a rule go after 7 days at most.
+- Mail to our address that we do not send on is held, and goes only 7 days after the person was told of it, with the choice to have it sent on. This is how "never auto-delete user email" holds where ours is the only copy. It is encrypted, nobody can read it with us, and it is gone after 21 days at most. Sign-in codes are no exception.
 - Someone who leaves chooses between 12 more months of forwarding and a stop. The first waits for question 40 of the lawyer list.
 
 **Proposed, not decided:** a readable copy of mail to our address for 7 days, encrypted and seen by the person only. D-16 says that no bodies are stored, so this needs cole's yes.
