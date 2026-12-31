@@ -1,7 +1,9 @@
 /**
  * What the coach will not do (T-845 AC 3): produce answers for a live assessment or a live
  * interview, or do the work of a take-home task. It prepares the person; they take every live step.
- * Every request to the coach passes `refusalFor` first; a refusal names what it can do instead.
+ * `refusalFor` is the rule set for any free-text request to the coach; a refusal names what it can do
+ * instead. Today no route takes such a request (the kinds.test.ts AC 3 test pins which text a model sees),
+ * so a route that adds one must call it first.
  */
 
 export interface Refusal {

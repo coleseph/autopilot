@@ -14,8 +14,7 @@ import { INTERVIEW_KIND_IDS } from '@autopilot/contracts';
 export const INTERVIEW_KINDS = INTERVIEW_KIND_IDS;
 export type InterviewKind = (typeof INTERVIEW_KINDS)[number];
 
-/** How the person practises this kind here. `none`: nothing to practise beyond reading the pack. */
-export type KindPractice = 'spoken' | 'written' | 'timed_written' | 'none';
+export type KindPractice = 'spoken' | 'written' | 'timed_written';
 
 export interface Drill {
   readonly title: string;
@@ -229,7 +228,7 @@ export const KIND_PACKS: Readonly<Record<InterviewKind, KindPack>> = {
       'Will you pay for the time, and who will see my work?',
       'Can I use the work again, and who owns it?',
     ],
-    practice: 'none',
+    practice: 'written',
     machine: false,
   }),
   coding: pack({

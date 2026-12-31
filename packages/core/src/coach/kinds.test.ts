@@ -1,3 +1,4 @@
+import { practiceAnswer, practiceCreate } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { refusalFor } from './kind-refusal.js';
 import {
@@ -21,7 +22,7 @@ describe('T-845 AC 1: every kind has a reviewed pack, a plan for 1, 3 and 7 days
     expect(p.judged.length).toBeGreaterThanOrEqual(3);
     expect(p.drills.length).toBeGreaterThanOrEqual(3);
     expect(p.ask.length).toBeGreaterThanOrEqual(3);
-    expect(['spoken', 'written', 'timed_written', 'none']).toContain(p.practice);
+    expect(['spoken', 'written', 'timed_written']).toContain(p.practice);
     // Plain words, no padding and no promise to act for the person.
     const all = [p.expect, ...p.judged, ...p.ask, ...p.drills.map((d) => d.title)].join(' ');
     expect(all).not.toMatch(
@@ -75,6 +76,13 @@ describe('T-845 AC 1: every kind has a reviewed pack, a plan for 1, 3 and 7 days
 });
 
 describe('T-845 AC 3: no feature produces answers for a live assessment or interview', () => {
+  it("the only text a model reads is the person's own practice answer to a fixed question key", () => {
+    // Practice picks its question by key from the reviewed packs, so no request text steers a model.
+    expect(Object.keys(practiceCreate.body.shape).sort()).toEqual(['mode', 'questionKey']);
+    // The one free-text field is the person's answer; the coach reviews it afterwards and never writes one.
+    expect(Object.keys(practiceAnswer.body.shape).sort()).toEqual(['durationMs', 'fileId', 'text']);
+  });
+
   const refused = [
     'Answer my interview questions live while I am on the call',
     'Listen to my interviewer and tell me what to say in real time',
