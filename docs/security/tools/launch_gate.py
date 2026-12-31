@@ -161,7 +161,7 @@ class Ctx:
         """Every discovery source and apply adapter in the code needs a terms row (G9)."""
         keys = set()
         ats = self.root / "packages/sources/src/ats"
-        helpers = {"common", "html", "form-schema", "index"}
+        helpers = {"common", "html", "form-schema", "index", "reading-notes"}
         for f in sorted(ats.glob("*.ts")) if ats.is_dir() else []:
             if f.stem not in helpers and not f.stem.endswith(".test"):
                 keys.add(f"board:{f.stem}")
