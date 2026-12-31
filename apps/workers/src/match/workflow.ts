@@ -23,7 +23,6 @@ import {
   selectForRerank,
   type Component,
   type FitResult,
-  type JobFacts,
   type JobLaneContext,
   type LaneDecision,
 } from '@autopilot/core';
@@ -270,7 +269,8 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
         const stored = mayKeep
           ? await loadStoredReranks(tx, input.userId, input.profileId)
           : new Map<string, never>();
-        const titles = stored.size > 0 ? await loadJobTitles(tx, [...stored.keys()]) : new Map();
+        const titles =
+          stored.size > 0 ? await loadJobTitles(tx, [...stored.keys()]) : new Map<string, string>();
         const seekerText = rerankSeekerText(seeker.titleNames, seeker.facts.skills);
         const scored: { jobId: string; result: ScoredResult }[] = [];
         const ranked: { jobId: string; result: ScoredResult }[] = [];
@@ -323,8 +323,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
           consent: deps.consent,
           now,
           sys,
-          decideLanes: (tx, inp, jobs, at) =>
-            decideLanes(tx, inp as MatchProfileInput, jobs, laneSettings, at),
+          decideLanes: (tx, inp, jobs, at) => decideLanes(tx, inp, jobs, laneSettings, at),
           count: (outcome, n) => {
             if (n > 0) matchRerankJobs.add(n, { outcome });
           },

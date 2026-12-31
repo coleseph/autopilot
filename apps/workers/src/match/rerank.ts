@@ -13,6 +13,7 @@ import {
   rerankKey,
   rerankRef,
   scoreFit,
+  type Component,
   type JobFacts,
   type LaneDecision,
   type StoredRerank,
@@ -207,7 +208,7 @@ export async function runRerank(
     }
     // The answer was paid for, but a withdrawal while it was on its way means it is not kept (D8).
     if (!(await consentGranted(deps.consent, input.userId))) break;
-    const done = byJob ?? new Map();
+    const done: NonNullable<typeof byJob> = byJob ?? new Map<string, Component>();
     answered += await deps.sys(input, 'rerank.save', async (tx) => {
       const seeker = await loadSeekerFacts(tx, input.userId, input.profileId, deps.now());
       if (seeker === null) return 0;
