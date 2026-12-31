@@ -215,7 +215,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
         }
       }
       const ids = await sys(input, 'recall.query', async (tx) => {
-        const byTitle = await titleCandidates(tx, seeker.titleIds, TITLE_RECALL);
+        const byTitle = await titleCandidates(tx, seeker.titleIds, TITLE_RECALL, input.userId);
         const byVector =
           vector === null
             ? []
@@ -223,6 +223,7 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
                 await recallJobs(tx, vector, {
                   model: EMBEDDING_MODEL,
                   limit: VECTOR_RECALL,
+                  userId: input.userId,
                 })
               ).map((h) => h.jobId);
         return [...new Set([...byTitle, ...byVector])];

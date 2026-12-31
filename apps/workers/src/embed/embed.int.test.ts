@@ -108,7 +108,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
       "INSERT INTO companies (name) VALUES ('Northwind') RETURNING id",
     );
     const b = await tdb.pool.query<{ id: string }>(
-      'INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, $2, $3) RETURNING id',
+      "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, $2, $3, 'import') RETURNING id",
       [c.rows[0]?.id, 'fixture', 'a'],
     );
     boardId = b.rows[0]?.id ?? '';
@@ -139,6 +139,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
           recallJobs(tx, await queryVec('typescript postgres backend services'), {
             model: EMBEDDING_MODEL,
             limit: 3,
+            userId: randomUUID(),
           }),
       );
       expect(hits).toHaveLength(3);
@@ -170,6 +171,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
           recallJobs(tx, await queryVec('python machine learning pandas'), {
             model: EMBEDDING_MODEL,
             limit: 10,
+            userId: randomUUID(),
           }),
       );
       expect(hits.map((h) => h.jobId)).not.toContain(await jobIdOf('j3'));
@@ -184,6 +186,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
           recallJobs(tx, await queryVec('typescript postgres'), {
             model: EMBEDDING_MODEL,
             limit: 5,
+            userId: randomUUID(),
             restrictTo: [only],
           }),
       );

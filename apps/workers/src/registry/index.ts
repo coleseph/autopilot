@@ -3,6 +3,7 @@
  * user-added-company store. Network work happens outside any transaction: claim, probe, record.
  */
 import {
+  backfillUserBoards,
   claimBoardsForHealthProbe,
   LeaseLost,
   recordHealthProbe,
@@ -12,7 +13,10 @@ import {
   type ProbeOutcome,
   type Tx,
 } from '@autopilot/db';
+import { normalizeCompanyName } from '@autopilot/core';
 import {
+  boardCompanyName,
+  boardFromUrl,
   DIRECTORY_ATTRIBUTION,
   MAX_DIRECTORY_BYTES,
   probeBoard,
@@ -108,6 +112,25 @@ export async function runDirectorySeed(
   if (Buffer.byteLength(text) > MAX_DIRECTORY_BYTES) throw new Error('directory file is too large');
   const summary = await seedFromDirectory(dbRegistryStore(data), text);
   return { ...summary, attribution: DIRECTORY_ATTRIBUTION };
+}
+
+/**
+ * T-894 D8 (`pnpm ops:backfill-user-boards`): gives each user-added board a company named from the
+ * board, moves its jobs, and records who added it. The filters of D3 hide an unconfirmed board from
+ * everyone else, so run it once before they matter; running it again changes nothing.
+ */
+export function runUserBoardBackfill(
+  data: DataAccess,
+): Promise<{ fixed: number; remaining: number }> {
+  const nameOf = (b: { ats: string; slug: string }) => {
+    const name = boardCompanyName({ slug: b.slug });
+    return { name, normalized: normalizeCompanyName(name) };
+  };
+  const boardOfUrl = (url: string) => {
+    const b = boardFromUrl(url);
+    return b === undefined ? null : { ats: b.ats, slug: b.slug };
+  };
+  return sys(data, 'backfill user boards', (tx) => backfillUserBoards(tx, { nameOf, boardOfUrl }));
 }
 
 export * from './company-pages.js';
