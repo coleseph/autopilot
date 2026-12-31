@@ -1,5 +1,5 @@
 {
-  "id": "d4a537fb-9510-441f-848d-8a67e13d532c",
+  "id": "61a89b71-13df-4081-8629-c188d3fcb6be",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4661,6 +4661,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "gone_count": {
+          "name": "gone_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "gone_first_at": {
+          "name": "gone_first_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retired_reason": {
+          "name": "retired_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4792,6 +4811,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "company_boards_retired_reason_ck": {
+          "name": "company_boards_retired_reason_ck",
+          "value": "\"company_boards\".\"retired_reason\" IS NULL OR \"company_boards\".\"retired_reason\" IN ('gone', 'errors')"
+        },
         "company_boards_confirmed_via_ck": {
           "name": "company_boards_confirmed_via_ck",
           "value": "\"company_boards\".\"confirmed_via\" IS NULL OR \"company_boards\".\"confirmed_via\" IN ('import', 'domain_link', 'staff')"
@@ -5930,6 +5953,12 @@
         "closed_at": {
           "name": "closed_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_reason": {
+          "name": "closed_reason",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
