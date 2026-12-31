@@ -189,20 +189,15 @@ def test_an_expired_later_part_reason_fails_the_owning_items_own_pr_only():
 
 
 def test_the_daily_check_fails_on_any_expiry(monkeypatch, capsys, tmp_path):
-    # The lapsed entry is planted: the dates in the real file move whenever a lane lands a part.
-    reasons = json.loads(tr.REASONS.read_text(encoding="utf-8"))
-    key = next(iter(reasons))
-    reasons[key] = {"kind": "later-part", "reason": "planted", "until": "2027-01-04"}
-    planted = tmp_path / "trace-reasons.json"
-    planted.write_text(json.dumps(reasons), encoding="utf-8")
-    monkeypatch.setattr(tr, "REASONS", planted)
-    monkeypatch.setattr(tr.datetime, "date", type("D", (datetime.date,), {"today": classmethod(lambda c: datetime.date(2027, 1, 5))}))
+    # An entry of its own that ended yesterday, so that the dates in the real file may move.
+    ended = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    lapsed = {"kind": "later-part", "reason": "test", "until": ended}
+    reasons = tmp_path / "trace-reasons.json"
+    reasons.write_text(json.dumps({**json.loads(tr.REASONS.read_text()), "T-969 AC 1": lapsed}))
+    monkeypatch.setattr(tr, "REASONS", reasons)
     code = tr.main(["--check", "--fail-on-expiry"])
-    monkeypatch.undo()
-    if code == 3:  # a shallow clone: the check refuses to judge
-        return
-    assert code == 1
-    assert f"'{key}' expired on 2027-01-04" in capsys.readouterr().err
+    assert code in (1, 3)  # 3: a shallow clone cannot tell
+    assert code == 3 or f"'T-969 AC 1' expired on {ended}" in capsys.readouterr().err
 
 
 def test_a_later_part_reason_two_days_from_its_date_warns():

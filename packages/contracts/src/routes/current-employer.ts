@@ -38,7 +38,14 @@ export const CurrentEmployerView = z.object({
   /** False until the person has answered: the client asks once. */
   answered: z.boolean(),
   none: z.boolean(),
-  employers: z.array(z.object({ name: z.string(), answer: EmployerChoice })),
+  employers: z.array(
+    z.object({
+      name: z.string(),
+      answer: EmployerChoice,
+      /** The company record this name was matched to when saved (its public name), or null. */
+      matchedCompany: z.string().nullable().optional(),
+    }),
+  ),
 });
 export type CurrentEmployerView = z.infer<typeof CurrentEmployerView>;
 
