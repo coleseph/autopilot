@@ -1,6 +1,8 @@
+type Tab = 'members' | 'invitations' | 'verification';
+
 /** Links between an organisation's pages. */
-export function OrgTabs({ orgId, current }: { orgId: string; current: 'members' | 'invitations' }) {
-  const tab = (key: 'members' | 'invitations', label: string) => (
+export function OrgTabs({ orgId, current }: { orgId: string; current: Tab }) {
+  const tab = (key: Tab, label: string) => (
     <a href={`/orgs/${orgId}/${key}`} {...(current === key ? { 'aria-current': 'page' } : {})}>
       {label}
     </a>
@@ -9,6 +11,7 @@ export function OrgTabs({ orgId, current }: { orgId: string; current: 'members' 
     <nav aria-label="Organisation" className="ap-cluster">
       {tab('members', 'Members')}
       {tab('invitations', 'Invitations')}
+      {tab('verification', 'Verify your company')}
     </nav>
   );
 }
