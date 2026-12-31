@@ -497,7 +497,7 @@ export async function upsertDiscoveredJobs(
         terms_flags = EXCLUDED.terms_flags,
         normalized_title = EXCLUDED.normalized_title,
         listing_hash = EXCLUDED.listing_hash,
-        ${input.detailAdds === undefined ? WHOLE_POSTING : listColumns(input.detailAdds)}`);
+        ${input.detailAdds === undefined ? WHOLE_POSTING(input.boardId) : listColumns(input.detailAdds, input.boardId)}`);
     await moveDetailRows(tx, {
       sourceId: input.sourceId,
       boardId: input.boardId,

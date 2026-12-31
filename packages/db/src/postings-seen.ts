@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { moveDetailRows, takeOverColumns } from './board-owner.js';
+import { movesCompany, moveDetailRows, takeOverColumns } from './board-owner.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 import type { SeenPosting } from './discovery.js';
@@ -27,7 +27,9 @@ export async function markPostingsSeen(
     UPDATE jobs j SET ${takeOverColumns('j', input.boardId)},
                       last_seen_at = now(), closed_at = NULL, closed_reason = NULL, missing_count = 0,
                       first_missing_at = NULL,
-                      content_changed_at = CASE WHEN j.closed_at IS NULL THEN j.content_changed_at ELSE now() END
+                      dedupe_fingerprint = CASE WHEN ${movesCompany('j', input.boardId)} THEN NULL ELSE j.dedupe_fingerprint END,
+                      content_changed_at = CASE WHEN j.closed_at IS NULL AND NOT ${movesCompany('j', input.boardId)}
+                        THEN j.content_changed_at ELSE now() END
     FROM unnest(${textArray(input.seen.map((p) => p.externalId))},
                 ${textArray(input.seen.map((p) => p.listingHash))}) AS s(external_id, listing_hash)
     WHERE j.source_id = ${input.sourceId} AND j.external_id = s.external_id

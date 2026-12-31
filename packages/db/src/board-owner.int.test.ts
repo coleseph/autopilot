@@ -7,7 +7,7 @@ import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Database } from './client.js';
 import { ensureJobSources, markPostingsSeen, upsertDiscoveredJobs } from './discovery.js';
-import { markListedPresent } from './job-closure.js';
+import { markListedPresent, reconcileBoardListing } from './job-closure.js';
 import { withSystemTx } from './tx.js';
 import {
   createTestDatabase,
@@ -159,5 +159,61 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 D8 which board owns a job', (
     expect(q?.host_key).toBe('hb');
     expect(Number(q?.lease_seq)).toBeGreaterThan(Number(before));
     expect(q?.leased_by).toBeNull();
+  });
+
+  const userBoard = async (slug: string, company: string) =>
+    (
+      await tdb.pool.query<{ id: string }>(
+        `INSERT INTO company_boards (ats, slug, company_id, crawl_lane, host_key, discovered_via)
+         VALUES ('fixture', $1, $2, 'job_board', 'hu', 'user') RETURNING id`,
+        [slug, company],
+      )
+    ).rows[0]?.id as string;
+
+  it('an unconfirmed board never takes a job from a confirmed one', async () => {
+    const a = await board('a', companyA, 'ha');
+    const u = await userBoard('u', companyB);
+    await upsert(a);
+    await tdb.pool.query(`UPDATE jobs SET missing_count = 1, first_missing_at = now()`);
+    await seen(u);
+    expect(await owner()).toEqual({ board_id: a, company_id: companyA });
+    await tdb.pool.query(`UPDATE company_boards SET retired_at = now() WHERE id = $1`, [a]);
+    await upsert(u, 'h2');
+    expect((await owner())?.board_id).toBe(a);
+    await tdb.pool.query(`UPDATE company_boards SET confirmed_via = 'staff' WHERE id = $1`, [u]);
+    await upsert(u, 'h3');
+    expect((await owner())?.board_id).toBe(u);
+  });
+
+  it('a job that changes company loses its fingerprint and is marked changed', async () => {
+    const a = await board('a', companyA, 'ha');
+    const b = await board('b', companyB, 'hb');
+    await upsert(a);
+    await tdb.pool.query(
+      `UPDATE jobs SET dedupe_fingerprint = 'fp', content_changed_at = now() - interval '2 days',
+              closed_at = now(), closed_reason = 'x'`,
+    );
+    await seen(b);
+    const r = await tdb.pool.query<{ fp: string | null; fresh: boolean }>(
+      `SELECT dedupe_fingerprint AS fp, content_changed_at > now() - interval '1 hour' AS fresh FROM jobs`,
+    );
+    expect(r.rows[0]).toEqual({ fp: null, fresh: true });
+  });
+
+  it('A marking a job missing while B lists it unchanged does not close the job', async () => {
+    const a = await board('a', companyA, 'ha');
+    const b = await board('b', companyB, 'hb');
+    await upsert(a);
+    await sys((tx) => reconcileBoardListing(tx, a, [{ sourceId, externalIds: [] }]));
+    expect(
+      (await tdb.pool.query<{ m: number }>('SELECT missing_count AS m FROM jobs')).rows[0]?.m,
+    ).toBe(1);
+    await seen(b);
+    await tdb.pool.query(`UPDATE jobs SET first_missing_at = first_missing_at - interval '3 days'`);
+    await sys((tx) => reconcileBoardListing(tx, a, [{ sourceId, externalIds: [] }]));
+    const r = await tdb.pool.query<{ closed_at: Date | null; board_id: string }>(
+      'SELECT closed_at, board_id FROM jobs',
+    );
+    expect(r.rows[0]).toEqual({ closed_at: null, board_id: b });
   });
 });

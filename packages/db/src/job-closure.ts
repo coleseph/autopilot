@@ -19,7 +19,7 @@ import { sql } from 'drizzle-orm';
 import { holdMissingDetails } from './crawl-detail.js';
 import { jsonRows } from './json-rows.js';
 import { clearBoardListed, markBoardListed } from './last-seen.js';
-import { moveDetailRows, takeOverColumns } from './board-owner.js';
+import { companyMoveColumns, moveDetailRows, takeOverColumns } from './board-owner.js';
 import { textArray, uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
@@ -157,6 +157,7 @@ export async function markListedPresent(
   if (input.externalIds.length === 0) return 0;
   const r = await tx.execute(sql`
     UPDATE jobs SET ${takeOverColumns('jobs', input.boardId)},
+           ${companyMoveColumns('jobs', input.boardId)},
            last_seen_at = now(), missing_count = 0, first_missing_at = NULL
     WHERE source_id = ${input.sourceId} AND closed_at IS NULL
       AND external_id = ANY(${textArray(input.externalIds)})

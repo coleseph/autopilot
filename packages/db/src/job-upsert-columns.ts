@@ -1,5 +1,6 @@
 /** What the job upsert in discovery.ts writes, and when, kept apart for that file's length. */
 import { sql, type SQL } from 'drizzle-orm';
+import { movesCompany } from './board-owner.js';
 
 type DetailAdds = readonly ('pay' | 'text' | 'form')[];
 
@@ -40,7 +41,7 @@ const pay = (column: string): SQL => {
 };
 
 /** The plain upsert: the record is the whole posting, so the content hash and what hangs on it move. */
-export const WHOLE_POSTING = sql`
+export const WHOLE_POSTING = (boardId: string): SQL => sql`
         ${pay('comp_min')}, ${pay('comp_max')}, ${pay('pay_min')}, ${pay('pay_max')},
         ${pay('comp_currency')}, description_text = EXCLUDED.description_text,
         -- T-821: pay the posting states is marked as such, also where it replaces pay read from the text.
@@ -50,9 +51,10 @@ export const WHOLE_POSTING = sql`
         content_hash = EXCLUDED.content_hash,
         -- T-961: only new text or a reopen counts as a change; a crawl touch never moves it.
         content_changed_at = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
-                                    OR jobs.closed_at IS NOT NULL
+                                    OR jobs.closed_at IS NOT NULL OR ${movesCompany('jobs', boardId)}
                                   THEN now() ELSE jobs.content_changed_at END,
         dedupe_fingerprint = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                                    OR ${movesCompany('jobs', boardId)}
                                   THEN NULL ELSE jobs.dedupe_fingerprint END,
         version = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                        THEN coalesce(jobs.version, 0) + 1 ELSE coalesce(jobs.version, 1) END,
@@ -88,7 +90,7 @@ const listPay = sql`${listed('comp_min')}, ${listed('comp_max')}, ${listed('pay_
  * (`commitDetailBatch`), over the columns stored then. What the list wrote is searchable at once
  * (T-961 D4): a changed list entry or a reopen marks the change, the same entry again does not.
  */
-export function listColumns(adds: DetailAdds) {
+export function listColumns(adds: DetailAdds, boardId: string) {
   const payColumns = adds.includes('pay') ? sql`pay_min = jobs.pay_min` : listPay;
   const text = adds.includes('text')
     ? sql`description_text = jobs.description_text`
@@ -96,6 +98,8 @@ export function listColumns(adds: DetailAdds) {
         description_hash = EXCLUDED.description_hash`;
   return sql`${payColumns}, ${text},
         content_changed_at = CASE WHEN jobs.listing_hash IS DISTINCT FROM EXCLUDED.listing_hash
-                                    OR jobs.closed_at IS NOT NULL
-                                  THEN now() ELSE jobs.content_changed_at END`;
+                                    OR jobs.closed_at IS NOT NULL OR ${movesCompany('jobs', boardId)}
+                                  THEN now() ELSE jobs.content_changed_at END,
+        dedupe_fingerprint = CASE WHEN ${movesCompany('jobs', boardId)} THEN NULL
+                                  ELSE jobs.dedupe_fingerprint END`;
 }
