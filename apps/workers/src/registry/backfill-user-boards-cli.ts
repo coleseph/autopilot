@@ -8,9 +8,9 @@
  * Prints how many boards it corrected and how many still need a look.
  */
 import { initTracing } from '@autopilot/observability';
-import { runUserBoardBackfillCommand } from './index.js';
+import { backfillUserBoardsCommand } from './index.js';
 
 const tracing = initTracing({ service: 'ops' });
-const code = await runUserBoardBackfillCommand(process.env['DATABASE_URL'], console.log);
+const code = await backfillUserBoardsCommand(process.env['DATABASE_URL'], console.log);
 await tracing.shutdown().catch(() => undefined);
 process.exit(code);

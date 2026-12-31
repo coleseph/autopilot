@@ -133,7 +133,7 @@ export function correctUserBoards(data: DataAccess): Promise<{ fixed: number; re
 }
 
 /** The body of `pnpm ops:backfill-user-boards`: opens the worker connection, runs, prints the counts. */
-export async function runUserBoardBackfillCommand(
+export async function backfillUserBoardsCommand(
   url: string | undefined,
   log: (line: string) => void,
 ): Promise<number> {

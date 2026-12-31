@@ -6,7 +6,7 @@
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { originIt } from '@autopilot/observability/testing';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
-import { runUserBoardBackfillCommand } from './index.js';
+import { backfillUserBoardsCommand } from './index.js';
 
 const it = originIt(vitestIt);
 
@@ -38,7 +38,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 user board backfill command',
   it('T-894 AC 2: names the company from the board, records who added it, and runs again to no change', async () => {
     const url = await tdb.loginUrl('worker');
     const lines: string[] = [];
-    expect(await runUserBoardBackfillCommand(url, (l) => lines.push(l))).toBe(0);
+    expect(await backfillUserBoardsCommand(url, (l) => lines.push(l))).toBe(0);
     expect(JSON.parse(lines[0] ?? '{}')).toEqual({ fixed: 1, remaining: 0 });
     const name = (
       await tdb.pool.query<{ name: string }>(
@@ -53,13 +53,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 user board backfill command',
     );
     expect(added.rowCount).toBe(1);
     lines.length = 0;
-    expect(await runUserBoardBackfillCommand(url, (l) => lines.push(l))).toBe(0);
+    expect(await backfillUserBoardsCommand(url, (l) => lines.push(l))).toBe(0);
     expect(JSON.parse(lines[0] ?? '{}')).toEqual({ fixed: 0, remaining: 0 });
   });
 
   it('refuses to run without a connection string', async () => {
     const lines: string[] = [];
-    expect(await runUserBoardBackfillCommand(undefined, (l) => lines.push(l))).toBe(2);
+    expect(await backfillUserBoardsCommand(undefined, (l) => lines.push(l))).toBe(2);
     expect(lines).toEqual(['DATABASE_URL is required']);
   });
 });
