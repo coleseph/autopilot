@@ -229,6 +229,7 @@ export * from './retention.js';
 export * from './board-confirmation.js';
 export * from './employer-claims.js';
 export * from './employer-links.js';
+export * from './employer-permissions.js';
 export * from './board-backfill.js';
 export * from './company-exclusions.js';
 export {

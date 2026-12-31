@@ -38,6 +38,7 @@ import {
   employerSetMemberRole,
 } from '@autopilot/db';
 import { EMPLOYER_AUTH_HANDLERS } from './auth-routes';
+import { CLAIMED_JOBS_HANDLERS } from './claimed-jobs';
 import { claimDomain, claimInstructions, claimToken, claimTokenHash } from './claims';
 import type { FastifyInstance } from 'fastify';
 import { defineEmployerRoute } from './routing';
@@ -259,7 +260,11 @@ export function registerEmployerRoutes(
 ): void {
   for (const c of Object.values(routes)) {
     const register =
-      HANDLERS[c.id] ?? CLAIM_HANDLERS[c.id] ?? EMPLOYER_AUTH_HANDLERS[c.id] ?? extra[c.id];
+      HANDLERS[c.id] ??
+      CLAIM_HANDLERS[c.id] ??
+      CLAIMED_JOBS_HANDLERS[c.id] ??
+      EMPLOYER_AUTH_HANDLERS[c.id] ??
+      extra[c.id];
     if (register === undefined) throw new Error(`employer route ${c.id} has no handler`);
     register(app, deps);
   }

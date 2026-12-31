@@ -324,6 +324,121 @@ export const employerAuthSignOut = defineContract({
   rateLimit: 'employer_auth',
 });
 
+// T-967 part 3: claim or link the jobs we crawled. Every route needs a verified organisation (D11).
+const PermissionParams = strict({ orgId: Id, permissionId: Id });
+const RECRUITING = member('owner', 'recruiter');
+export const DELIVERY_CHOICES = ['in_app', 'email', 'hiring_system'] as const;
+/** The permission text is held by the server by version, so the stored words are never a client's. */
+export const PermissionTextVersion = z.string().regex(/^[a-z0-9._-]{1,40}$/);
+
+export const EmployerLink = z.object({
+  id: Id,
+  url: z.string(),
+  status: z.enum(['pending', 'reading', 'listing', 'listed', 'refused', 'failed']),
+  code: z.string().nullable(),
+  jobCount: z.int().min(0).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export const EmployerPermission = z.object({
+  id: Id,
+  companyId: Id,
+  textVersion: z.string(),
+  showsDescription: z.boolean(),
+  grantedAt: z.iso.datetime(),
+  withdrawnAt: z.iso.datetime().nullable(),
+  claimedJobs: z.int().min(0),
+});
+
+export const employerLinksList = defineContract({
+  id: 'employer.links.list',
+  method: 'GET',
+  path: '/v1/employer/orgs/:orgId/links',
+  params: OrgParams,
+  response: z.object({ items: z.array(EmployerLink) }),
+  auth: ANY_MEMBER,
+  requiresVerifiedOrg: true,
+});
+
+export const employerLinksCreate = defineContract({
+  id: 'employer.links.create',
+  method: 'POST',
+  path: '/v1/employer/orgs/:orgId/links',
+  params: OrgParams,
+  body: strict({ url: z.string().trim().min(8).max(2048) }),
+  /** The worker reads the link later; this answers at once. */
+  response: z.object({ id: Id }),
+  auth: RECRUITING,
+  rateLimit: 'employer_invite',
+  requiresVerifiedOrg: true,
+});
+
+export const employerPermissionsList = defineContract({
+  id: 'employer.permissions.list',
+  method: 'GET',
+  path: '/v1/employer/orgs/:orgId/permissions',
+  params: OrgParams,
+  response: z.object({ items: z.array(EmployerPermission) }),
+  auth: ANY_MEMBER,
+  requiresVerifiedOrg: true,
+});
+
+export const employerPermissionsGrant = defineContract({
+  id: 'employer.permissions.grant',
+  method: 'POST',
+  path: '/v1/employer/orgs/:orgId/permissions',
+  params: OrgParams,
+  body: strict({ companyId: Id, showsDescription: z.boolean() }),
+  response: z.object({ id: Id, textVersion: z.string() }),
+  auth: OWNER,
+  rateLimit: 'employer_invite',
+  requiresVerifiedOrg: true,
+});
+
+export const employerPermissionsWithdraw = defineContract({
+  id: 'employer.permissions.withdraw',
+  method: 'POST',
+  path: '/v1/employer/orgs/:orgId/permissions/:permissionId/withdraw',
+  params: PermissionParams,
+  response: z.object({ released: z.int().min(0) }),
+  auth: OWNER,
+  rateLimit: 'employer_invite',
+  requiresVerifiedOrg: true,
+});
+
+export const employerJobsClaimable = defineContract({
+  id: 'employer.jobs.claimable',
+  method: 'GET',
+  path: '/v1/employer/orgs/:orgId/permissions/:permissionId/claimable',
+  params: PermissionParams,
+  response: z.object({ items: z.array(z.object({ jobId: Id, title: z.string() })) }),
+  auth: RECRUITING,
+  requiresVerifiedOrg: true,
+});
+
+export const employerJobsClaim = defineContract({
+  id: 'employer.jobs.claim',
+  method: 'POST',
+  path: '/v1/employer/orgs/:orgId/permissions/:permissionId/claim',
+  params: PermissionParams,
+  body: strict({ jobIds: z.array(Id).min(1).max(200) }),
+  response: z.object({ claimed: z.int().min(0) }),
+  auth: RECRUITING,
+  rateLimit: 'employer_invite',
+  requiresVerifiedOrg: true,
+});
+
+export const employerDeliveryChoose = defineContract({
+  id: 'employer.delivery.choose',
+  method: 'POST',
+  path: '/v1/employer/orgs/:orgId/delivery',
+  params: OrgParams,
+  body: strict({ choice: z.enum(DELIVERY_CHOICES) }),
+  response: z.object({ updated: z.int().min(0) }),
+  auth: RECRUITING,
+  rateLimit: 'employer_invite',
+  requiresVerifiedOrg: true,
+});
+
 /** The employer route table: the only routes the employer process registers. */
 export const employerRoutes = {
   employerAuthSignIn,
@@ -343,4 +458,12 @@ export const employerRoutes = {
   employerClaimsCreate,
   employerClaimsCheck,
   employerClaimsWithdraw,
+  employerLinksList,
+  employerLinksCreate,
+  employerPermissionsList,
+  employerPermissionsGrant,
+  employerPermissionsWithdraw,
+  employerJobsClaimable,
+  employerJobsClaim,
+  employerDeliveryChoose,
 } as const;

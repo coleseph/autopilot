@@ -53,6 +53,14 @@ const principals: EmployerDeps['principals'] = {
   },
 };
 
+/** T-967: the bodies of the claim routes that take one (the strict schemas refuse any other). */
+const T967_BODIES: Record<string, Record<string, unknown>> = {
+  'employer.links.create': { url: 'https://boards.greenhouse.io/x' },
+  'employer.permissions.grant': { companyId: randomUUID(), showsDescription: false },
+  'employer.jobs.claim': { jobIds: [randomUUID()] },
+  'employer.delivery.choose': { choice: 'email' },
+};
+
 describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
   let tdb: TestDatabase;
   let app: FastifyInstance;
@@ -135,15 +143,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
           .replace(':orgId', org)
           .replace(':memberId', people.other)
           .replace(':invitationId', randomUUID())
-          .replace(':claimId', randomUUID());
+          .replace(':claimId', randomUUID())
+          .replace(':permissionId', randomUUID());
         const body =
           c.method === 'PATCH'
             ? { role: 'viewer' }
             : c.id === 'employer.claims.create'
               ? { domain: 'x.example', method: 'dns' }
-              : c.method === 'POST'
-                ? { email: 'x@x.test', role: 'viewer' }
-                : undefined;
+              : (T967_BODIES[c.id] ??
+                (c.method === 'POST' ? { email: 'x@x.test', role: 'viewer' } : undefined));
         const res = await call('owner', c.method, url, body);
         expect(res.status, `${c.id} ${org === orgB ? 'B' : 'random'}`).toBe(404);
       }

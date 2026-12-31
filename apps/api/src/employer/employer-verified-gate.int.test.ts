@@ -97,11 +97,23 @@ describe('T-966 registration rule', () => {
       expect(() => {
         assertEmployerContract(c);
       }, c.id).not.toThrow();
+      // T-967's claim and link routes need a verified organisation (D11); the rest stay open to an unverified one.
       if (c.auth.kind === 'org_member')
-        expect((c as RouteContract).requiresVerifiedOrg, c.id).toBe(false);
+        expect((c as RouteContract).requiresVerifiedOrg, c.id).toBe(VERIFIED_ONLY.has(c.id));
     }
   });
 });
+
+const VERIFIED_ONLY = new Set([
+  'employer.links.list',
+  'employer.links.create',
+  'employer.permissions.list',
+  'employer.permissions.grant',
+  'employer.permissions.withdraw',
+  'employer.jobs.claimable',
+  'employer.jobs.claim',
+  'employer.delivery.choose',
+]);
 
 describe.skipIf(DATABASE_URL === undefined)('T-966 verified-organisation gate at the API', () => {
   let tdb: TestDatabase;
