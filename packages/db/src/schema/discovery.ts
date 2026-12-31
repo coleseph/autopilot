@@ -324,6 +324,11 @@ export const jobLocations = pgTable(
     index('job_locations_job_idx').on(t.jobId),
     index('job_locations_country_region_idx').on(t.country, t.region),
     index('job_locations_geo_place_idx').on(t.geoPlaceId),
+    // T-831: the jobs of a person's state, city or radius, for the exact search over a small area.
+    index('job_locations_region_city_idx').on(t.region, t.city),
+    index('job_locations_lat_lon_idx')
+      .on(t.lat, t.lon)
+      .where(sql`${t.lat} is not null`),
     check('job_locations_kind_ck', sql`${t.kind} in ('onsite', 'hybrid', 'remote')`),
   ],
 );
@@ -423,6 +428,9 @@ export const jobEmbeddings = pgTable(
   },
   (t) => [
     uniqueIndex('job_embeddings_job_model_key').on(t.jobId, t.model),
-    index('job_embeddings_vector_idx').using('hnsw', t.vector.op('vector_cosine_ops')),
+    // T-831: built with ef_construction 200; the default 64 keeps recall at 200 under 0.95.
+    index('job_embeddings_vector_ef200_idx')
+      .using('hnsw', t.vector.op('vector_cosine_ops'))
+      .with({ m: 16, ef_construction: 200 }),
   ],
 );

@@ -19,6 +19,7 @@ import {
   applyRerank,
   classifyLane,
   matchStageLaneInput,
+  recallFilterFor,
   rerankRef,
   scoreFit,
   selectForRerank,
@@ -33,7 +34,9 @@ import {
   loadLaneContext,
   loadSeekerFacts,
   markMatched,
+  markRecalledForUpgrade,
   matchRunStartMs,
+  onePerRole,
   recallJobs,
   saveMatches,
   titleCandidates,
@@ -214,7 +217,9 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
           if (!WITHOUT_MODEL.some((code) => isLlmError(err, code))) throw err;
         }
       }
-      const ids = await sys(input, 'recall.query', async (tx) => {
+      // T-831: what the person cannot get is left out inside the search, not after it.
+      const filter = recallFilterFor(seeker.facts);
+      const found = await sys(input, 'recall.query', async (tx) => {
         const byTitle = await titleCandidates(tx, seeker.titleIds, TITLE_RECALL);
         const byVector =
           vector === null
@@ -223,10 +228,25 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
                 await recallJobs(tx, vector, {
                   model: EMBEDDING_MODEL,
                   limit: VECTOR_RECALL,
+                  filter,
                 })
               ).map((h) => h.jobId);
-        return [...new Set([...byTitle, ...byVector])];
+        const ids = await onePerRole(tx, [...new Set([...byTitle, ...byVector])]);
+        return { ids, byVector };
       });
+      // A recalled job that has only its rule-based fields is sent for the model's fields; it stays
+      // in this run's results as it is.
+      if (found.byVector.length > 0) {
+        await deps.data.withSystemTx(
+          {
+            scope: 'discovery',
+            reason: `workflow ${DBOS.workflowID ?? ''} match_profile.recall.upgrade`.trim(),
+            trace: currentOrigin(),
+          },
+          (tx) => markRecalledForUpgrade(tx, found.byVector),
+        );
+      }
+      const ids = found.ids;
       return { jobIds: ids, vectorRecall: vector !== null, startedAtMs };
     });
 

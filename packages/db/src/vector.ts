@@ -15,14 +15,10 @@
 import { sql } from 'drizzle-orm';
 import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
-import { notAutoFlagged } from './posting-auto-flag.js';
 import { idArray, waitsForVector } from './processing-stages.js';
 import type { Tx } from './tx.js';
 
 export const EMBEDDING_DIMS = 1024;
-/** Candidates the ANN scan returns per wanted row before the open-job filter. */
-export const RECALL_OVERFETCH = 4;
-export const DEFAULT_EF_SEARCH = 80;
 
 export function toVectorLiteral(vector: readonly number[]): string {
   if (vector.length !== EMBEDDING_DIMS || vector.some((x) => !Number.isFinite(x))) {
@@ -149,49 +145,6 @@ export interface RecallHit {
   readonly jobId: string;
   /** Cosine similarity in [-1, 1]; higher is closer. */
   readonly similarity: number;
-}
-
-export interface RecallOptions {
-  readonly model: string;
-  readonly limit: number;
-  readonly efSearch?: number;
-}
-
-/**
- * The `limit` open jobs nearest to `query`. Restricting to a candidate set (hard-filter results)
- * is the caller's job through `restrictTo`; it is applied after the ANN scan, so pass a set that
- * is a sizeable share of open jobs or accept fewer rows.
- */
-export async function recallJobs(
-  tx: Tx,
-  query: readonly number[],
-  options: RecallOptions & { readonly restrictTo?: readonly string[] },
-): Promise<RecallHit[]> {
-  const q = toVectorLiteral(query);
-  const fetch = Math.max(options.limit, options.limit * RECALL_OVERFETCH);
-  await tx.execute(
-    sql`SELECT set_config('hnsw.ef_search', ${String(Math.max(options.efSearch ?? DEFAULT_EF_SEARCH, fetch))}, true)`,
-  );
-  const restrict =
-    options.restrictTo === undefined
-      ? sql``
-      : sql`AND c.job_id = ANY(${sql.raw('ARRAY[')}${sql.join(
-          options.restrictTo.map((id) => sql`${id}::uuid`),
-          sql`, `,
-        )}${sql.raw(']')})`;
-  const res = await tx.execute<{ job_id: string; distance: number }>(sql`
-    WITH cand AS (
-      SELECT job_id, vector <=> ${q}::vector AS distance
-      FROM job_embeddings
-      WHERE model = ${options.model}
-      ORDER BY vector <=> ${q}::vector
-      LIMIT ${fetch})
-    SELECT c.job_id, c.distance
-    FROM cand c JOIN jobs j ON j.id = c.job_id
-    WHERE j.closed_at IS NULL AND j.enrich_level = 'full' AND ${notAutoFlagged('j')} ${restrict}
-    ORDER BY c.distance
-    LIMIT ${options.limit}`);
-  return res.rows.map((r) => ({ jobId: r.job_id, similarity: 1 - r.distance }));
 }
 
 export interface FactToEmbed {
