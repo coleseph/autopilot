@@ -131,7 +131,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 6 | T-990 | Check our form reader against real forms, without sending anything | build only; cole or an operator starts the live run | S | HIGH | — |
 | 7 | T-951 | Connect the job feeds and source importers already built | land #819 (conflicts with main; needs a fresh review) | M | HIGH | — |
 | 8 | T-894 | A company a user adds cannot borrow another company's name | before anyone but cole can sign up | M | HIGH | T-951 |
-| 9 | T-830 | Keep every location, hourly pay and work type | all of it | M | MEDIUM | T-822 (O4) |
+| 9 | T-830 | Keep every location, hourly pay and work type | its last part, work type in matching, after T-869 is on main | M | MEDIUM | T-822 (O4), T-831 (O4) |
 | 10 | T-829 | Keep the list of boards alive | all of it | M | HIGH | T-823 (O4) |
 | 11 | T-825 | Read very large boards | all of it | M | HIGH | T-821 (O4), T-822 (O4) |
 | 12 | T-828 | Show how complete and fresh the job database is | build, after its design | L | HIGH | T-821 (O4), T-822 (O4), T-828-design (O7) |

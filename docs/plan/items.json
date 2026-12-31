@@ -5657,17 +5657,19 @@
   "size": "M",
   "pri": "MEDIUM",
   "deps": [
-   "T-822"
+   "T-822",
+   "T-831"
   ],
   "dec": [],
   "hot": "packages/sources/ats",
   "title": "Keep every location, hourly pay and work type",
-  "delivers": "Closes F-57. Lever keeps only the first location and Ashby drops secondary ones, so people miss jobs in their city. Only yearly pay is kept, so most internships and hourly jobs show none. Lever's EU host is not read. Store all locations, the pay period with the original figures (plus a yearly value for sorting, marked as computed), and the employment type (full-time, part-time, contract, internship, temporary) where the hiring system gives it, falling back to the title rules. Add Lever EU as its own host with its own budget.",
+  "delivers": "Closes F-57. Lever keeps only the first location and Ashby drops secondary ones, so people miss jobs in their city. Only yearly pay is kept, so most internships and hourly jobs show none. Lever's EU host is not read. Store all locations, the pay period with the original figures (plus a yearly value for sorting, marked as computed), and the employment type (full-time, part-time, contract, internship, temporary) where the hiring system gives it, falling back to the title rules. Add Lever EU as its own host with its own budget. Then, as the last part and once T-869 is on main, use the employment type in matching: T-869 stores the types a person wants on each profile (`profile_preferences.work_types`), so the search filter of T-831 (`RecallFilter` and `eligible`) leaves out types the person did not choose, by the rule of docs/design/T-864.md. If the phone's profile screen cannot edit that setting yet, add it. On the profile page 'Open to relocating' gets one line below it: 'We look anywhere in the countries of the places you list, and at remote jobs. To look in another country, add a place there.' That is how matching works since T-831.",
   "acc": [
    "A three-city posting is found by a search in each city and shown once",
    "An hourly job shows its hourly pay, and a yearly salary floor filter treats it by the documented conversion",
    "Employment type is set on every posting whose source has the field",
-   "Lever EU boards load and are budgeted apart from the US host"
+   "Lever EU boards load and are budgeted apart from the US host",
+   "A person who chose contract gets no job stated as permanent or an internship in the queue, a job that states no type stays, and an empty setting changes no match (tests)"
   ],
   "tests": [
    "Connector fixtures",
@@ -5677,10 +5679,14 @@
    "packages/sources/src/ats/*",
    "packages/db/src/schema/discovery.ts",
    "packages/db/migrations/*",
-   "packages/core/src/jobs/*"
+   "packages/core/src/jobs/*",
+   "packages/core/src/scoring/recall-filter.ts",
+   "packages/db/src/match-recall.ts",
+   "apps/web/src/app/(app)/profiles/**",
+   "apps/mobile/src/profiles/*"
   ],
   "why": "Many small mapping rules over six connectors with a schema change.",
-  "round": 2
+  "round": 3
  },
  {
   "id": "T-831",
@@ -6392,7 +6398,7 @@
    "docs/plan/mobile/tools/parity.py"
   ],
   "why": "Fixed rules over data we have; Opus reviews the questions for unfair steering.",
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-753",
@@ -7495,7 +7501,7 @@
    "packages/db/migrations/*"
   ],
   "why": "Known patterns across several screens; Opus reviews the data-sensitivity line.",
-  "round": 3
+  "round": 4
  },
  {
   "id": "T-855",
@@ -8340,12 +8346,11 @@
   "dec": [],
   "hot": "apps/api/auth",
   "title": "Sign-up keeps everything the visitor said",
-  "delivers": "Doc 21 section 6. 'Continue with Google' or 'Continue with email' starts the existing sign-in; the guest is then claimed in one transaction: creates the profile, titles, targets and answers, moves the resume, ticks the onboarding steps those facts finish, and deletes the guest. The claim is bound to the guest cookie and to this sign-in, and works once. Every person, with a new account too, first sees what will be saved and can discard it, because someone else may have used the same browser. The claim accepts only an id that the server issued (T-863). For an account that already has a profile, nothing is written until the person picks a new profile or discards. Sponsorship, US person and clearance become saved answers only after the person confirms them. The work type from the chat (permanent, contract, internship) has no place in the profile today: add it as a setting on each profile, shown and editable with the other targets on web and phone, empty for people who never said. Matching (T-831) then leaves out types the person did not choose, by the rule of T-864, and an empty setting filters nothing. On the same page 'Open to relocating' gets one line below it: 'We look anywhere in the countries of the places you list, and at remote jobs. To look in another country, add a place there.' That is how matching works since T-831. The full resume import starts when the AI question has been answered. Audited. Design note first (docs/design/T-869.md).",
+  "delivers": "Doc 21 section 6. 'Continue with Google' or 'Continue with email' starts the existing sign-in; the guest is then claimed in one transaction: creates the profile, titles, targets and answers, moves the resume, ticks the onboarding steps those facts finish, and deletes the guest. The claim is bound to the guest cookie and to this sign-in, and works once. Every person, with a new account too, first sees what will be saved and can discard it, because someone else may have used the same browser. The claim accepts only an id that the server issued (T-863). For an account that already has a profile, nothing is written until the person picks a new profile or discards. Sponsorship, US person and clearance become saved answers only after the person confirms them. The full resume import starts when the AI question has been answered. Audited. Design note first (docs/design/T-869.md).",
   "acc": [
    "After sign-up every confirmed fact is in the profile, and no onboarding step asks for it again",
    "A claim with another browser's cookie, a second claim, and a claim after expiry write nothing and still sign the person in",
    "Facts or a resume from a guest cookie that someone else planted are never written to an account, new or existing, before the person has seen them and chosen to keep them",
-   "A person who chose contract gets no job stated as permanent or an internship in the queue, a job that states no type stays, and an empty setting changes no match (tests)",
    "A failure at any point leaves either the guest or the profile complete, never half of each (fault injection)",
    "An eligibility answer that was not confirmed is never available to a form fill"
   ],
