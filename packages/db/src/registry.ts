@@ -47,13 +47,26 @@ type KnownBoard = {
   readonly confirm_blocked_at: string | null;
 };
 
-async function knownBoards(tx: Tx, inputs: readonly BoardUpsert[]): Promise<KnownBoard[]> {
-  const r = await tx.execute<KnownBoard>(sql`
-    SELECT b.id, b.ats, b.slug, b.company_id, b.confirmed_via, b.confirm_blocked_at
-    FROM company_boards b
-    JOIN jsonb_to_recordset(${JSON.stringify(inputs.map((i) => ({ ats: i.ats, slug: i.slug })))}::jsonb)
-      AS t(ats text, slug text) ON t.ats = b.ats AND t.slug = b.slug`);
-  return r.rows;
+/** An import row with its source key (T-971 D1) and the board that already has that key. */
+type Keyed = { readonly input: BoardUpsert; readonly key: string; readonly board?: KnownBoard };
+
+/**
+ * Looks every input up by its source key, which the database derives (`app_source_key`), so a
+ * board written another way (`Acme` for `acme`) is the board we know and not a new one.
+ */
+async function keyed(tx: Tx, inputs: readonly BoardUpsert[]): Promise<Keyed[]> {
+  const rows = inputs.map((i, n) => ({ n, ats: i.ats, slug: i.slug, url: i.url ?? null }));
+  const r = await tx.execute<Partial<KnownBoard> & { n: number; key: string }>(sql`
+    SELECT t.n, k.key, b.id, b.ats, b.slug, b.company_id, b.confirmed_via, b.confirm_blocked_at
+    FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS t(n int, ats text, slug text, url text)
+    CROSS JOIN LATERAL (SELECT app_source_key(t.ats, t.slug, t.url) AS key) k
+    LEFT JOIN company_boards b ON b.source_key = k.key
+    ORDER BY t.n`);
+  return r.rows.flatMap(({ n, key, ...b }) => {
+    const input = inputs[n];
+    if (input === undefined) return [];
+    return [b.id == null ? { input, key } : { input, key, board: b as KnownBoard }];
+  });
 }
 
 /** Existing companies by domain. A name alone never matches (T-894 D2). */
@@ -66,25 +79,20 @@ async function companiesByDomain(tx: Tx, domains: readonly string[]): Promise<Ma
   return new Map(found.rows.map((r) => [r.domain, r.id]));
 }
 
-const boardKey = (i: { ats: string; slug: string }): string => `${i.ats}/${i.slug}`;
-
 /**
  * The company each new board of an import gets (T-894 D2): the existing one with the same domain,
  * else a new one. Boards of one batch share a company only through the same domain; a board with no
  * domain gets a company of its own, whatever its name.
  */
-async function importCompanies(
-  tx: Tx,
-  fresh: readonly BoardUpsert[],
-): Promise<Map<string, string>> {
-  const domains = [...new Set(fresh.flatMap((i) => SAME_DOMAIN(i.domain) ?? []))];
+async function importCompanies(tx: Tx, fresh: readonly Keyed[]): Promise<Map<string, string>> {
+  const domains = [...new Set(fresh.flatMap((f) => SAME_DOMAIN(f.input.domain) ?? []))];
   const byDomain = await companiesByDomain(tx, domains);
   const ids = new Map<string, string>();
-  for (const i of fresh) {
+  for (const { input: i, key } of fresh) {
     const domain = SAME_DOMAIN(i.domain);
     const shared = domain === null ? undefined : byDomain.get(domain);
     if (shared !== undefined) {
-      ids.set(boardKey(i), shared);
+      ids.set(key, shared);
       continue;
     }
     const r = await tx.execute<{ id: string }>(sql`
@@ -92,7 +100,7 @@ async function importCompanies(
       VALUES (${i.company}, ${i.normalizedName}, ${domain}) RETURNING id`);
     const id = r.rows[0]?.id;
     if (id === undefined) continue;
-    ids.set(boardKey(i), id);
+    ids.set(key, id);
     if (domain !== null) byDomain.set(domain, id);
   }
   return ids;
@@ -125,28 +133,32 @@ async function confirmByImport(
 }
 
 /**
- * Inserts missing boards (and their companies, T-894 D2). Existing (ats, slug) pairs are left
- * untouched, except that a directory import confirms a board nobody had confirmed yet and that
- * staff have not withdrawn. Only a directory import writes `confirmed_via`; a board found any other
- * way is not confirmed. A user's board goes through `addUserBoardRow`.
+ * Inserts missing boards (and their companies, T-894 D2). A board is known by its source key
+ * (T-971 D1), so one written another way is left untouched like any existing board, except that a
+ * directory import confirms a board nobody had confirmed yet and that staff have not withdrawn.
+ * Only a directory import writes `confirmed_via`; a board found any other way is not confirmed. A
+ * user's board goes through `addUserBoardRow`.
  */
 export async function upsertBoards(
   tx: Tx,
   inputs: readonly BoardUpsert[],
 ): Promise<{ created: number; existing: number }> {
   if (inputs.length === 0) return { created: 0, existing: 0 };
-  const known = await knownBoards(tx, inputs);
-  const have = new Set(known.map(boardKey));
-  const fresh = inputs.filter(
-    (i, n) => !have.has(boardKey(i)) && inputs.findIndex((o) => boardKey(o) === boardKey(i)) === n,
-  );
-  const unconfirmed = known.filter(
-    (b) => b.confirmed_via === null && b.confirm_blocked_at === null,
-  );
+  const all = await keyed(tx, inputs);
+  const first = new Set<string>();
+  const fresh = all.filter((k) => {
+    if (k.board !== undefined || first.has(k.key)) return false;
+    first.add(k.key);
+    return true;
+  });
   const ids = await importCompanies(tx, fresh);
-  const lookups = unconfirmed.flatMap((b) => {
-    const input = inputs.find((i) => boardKey(i) === boardKey(b));
-    return input !== undefined && input.discoveredVia === 'directory' ? [{ b, input }] : [];
+  const confirmed = new Set<string>();
+  const lookups = all.flatMap((k) => {
+    const b = k.board;
+    if (b === undefined || b.confirmed_via !== null || b.confirm_blocked_at !== null) return [];
+    if (k.input.discoveredVia !== 'directory' || confirmed.has(b.id)) return [];
+    confirmed.add(b.id);
+    return [{ b, input: k.input }];
   });
   const byDomain = await companiesByDomain(
     tx,
@@ -154,20 +166,21 @@ export async function upsertBoards(
   );
   for (const { b, input } of lookups) await confirmByImport(tx, b, input, byDomain);
   if (fresh.length === 0) return { created: 0, existing: inputs.length };
+  // No conflict target: the row may collide on (ats, slug) or on the source key.
   const inserted = await tx.execute(sql`
     INSERT INTO company_boards (company_id, ats, slug, url, health, discovered_via, confirmed_via)
     SELECT t.company_id, t.ats, t.slug, t.url, 'unknown', t.via,
            CASE WHEN t.via = 'directory' THEN 'import' END
     FROM jsonb_to_recordset(${JSON.stringify(
-      fresh.map((r) => ({
-        company_id: ids.get(boardKey(r)) ?? null,
+      fresh.map(({ input: r, key }) => ({
+        company_id: ids.get(key) ?? null,
         ats: r.ats,
         slug: r.slug,
         url: r.url ?? null,
         via: r.discoveredVia,
       })),
     )}::jsonb) AS t(company_id uuid, ats text, slug text, url text, via text)
-    ON CONFLICT (ats, slug) DO NOTHING`);
+    ON CONFLICT DO NOTHING`);
   const created = inserted.rowCount ?? 0;
   // A new board is due at once: wake the crawl's lane loops instead of waiting for their poll.
   if (created > 0) await notifyCrawlDue(tx);

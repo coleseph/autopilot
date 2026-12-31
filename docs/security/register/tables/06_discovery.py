@@ -21,7 +21,8 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("pause_count", "S0", "", "consecutive pauses; doubles the next pause, zero after a clean review"),
     ("confirmed_via", "S0", "", "import, domain_link or staff; null means not confirmed (T-894)"),
     ("confirm_checked_at", "S0", "", "the weekly domain check"),
-    ("confirm_blocked_at", "S0", "", "set by a staff withdrawal; import and domain_link may not confirm while set")))
+    ("confirm_blocked_at", "S0", "", "set by a staff withdrawal; import and domain_link may not confirm while set"),
+    ("source_key", "S0", "", "the one key of the source, derived from ats, slug and url by a trigger (T-971)")))
 table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
     ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
     ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),

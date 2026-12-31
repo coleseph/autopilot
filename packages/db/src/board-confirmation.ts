@@ -58,7 +58,7 @@ export async function addUserBoardRow(
   },
 ): Promise<{ created: boolean; confirmed: boolean }> {
   let created = false;
-  let board = await boardFor(tx, input.ats, input.slug);
+  let board = await boardFor(tx, input);
   if (board === undefined) {
     const c = await tx.execute<{ id: string }>(sql`
       INSERT INTO companies (name, normalized_name) VALUES (${input.company}, ${input.normalizedName})
@@ -66,13 +66,13 @@ export async function addUserBoardRow(
     const inserted = await tx.execute<{ id: string }>(sql`
       INSERT INTO company_boards (company_id, ats, slug, url, health, discovered_via)
       VALUES (${c.rows[0]?.id ?? null}, ${input.ats}, ${input.slug}, ${input.url ?? null}, 'unknown', 'user')
-      ON CONFLICT (ats, slug) DO NOTHING RETURNING id`);
+      ON CONFLICT DO NOTHING RETURNING id`);
     created = inserted.rows.length > 0;
     if (!created && c.rows[0] !== undefined)
       await tx.execute(sql`DELETE FROM companies WHERE id = ${c.rows[0].id}`);
     board = created
       ? { id: inserted.rows[0]?.id ?? '', confirmed: false }
-      : await boardFor(tx, input.ats, input.slug);
+      : await boardFor(tx, input);
   }
   if (board === undefined) return { created: false, confirmed: false };
   await tx.execute(sql`
@@ -82,13 +82,14 @@ export async function addUserBoardRow(
   return { created, confirmed: board.confirmed };
 }
 
+/** The board with the input's source key (T-971 D1), however its slug or address is written. */
 async function boardFor(
   tx: Tx,
-  ats: string,
-  slug: string,
+  input: { readonly ats: string; readonly slug: string; readonly url?: string | undefined },
 ): Promise<{ id: string; confirmed: boolean } | undefined> {
   const r = await tx.execute<{ id: string; confirmed_via: string | null }>(sql`
-    SELECT id, confirmed_via FROM company_boards WHERE ats = ${ats} AND slug = ${slug}`);
+    SELECT id, confirmed_via FROM company_boards
+    WHERE source_key = app_source_key(${input.ats}, ${input.slug}, ${input.url ?? null})`);
   const row = r.rows[0];
   return row === undefined ? undefined : { id: row.id, confirmed: row.confirmed_via !== null };
 }
