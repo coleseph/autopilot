@@ -78,7 +78,9 @@ describe('T-979 AC 5: a month of match runs', () => {
           open.push(posting(n++, at, rand));
           fresh += 1;
         }
-        const live = open.filter((j) => at.getTime() - j.postedAt.getTime() < 21 * 86_400_000);
+        const live = open.filter(
+          (j) => at.getTime() - (j.postedAt ?? at).getTime() < 21 * 86_400_000,
+        );
         if (fresh === 0) continue;
         runs += 1;
         const results: { jobId: string; result: FitResult }[] = live.map((j) => ({
