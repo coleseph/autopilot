@@ -69,8 +69,6 @@
   "needsYou.list",
   "needsYou.resolve",
   "notifications.getPrefs",
-  "notifications.registerNativePush",
-  "notifications.removeNativePush",
   "notifications.setPrefs",
   "onboarding.get",
   "onboarding.recordStep",
