@@ -57,7 +57,7 @@ function rig(boxes: { value: string; defaultValue: string }[], confirms = false)
       return confirms;
     },
   };
-  const detach = attachUnsavedGuard(doc, win);
+  const detach = attachUnsavedGuard(doc, win, { warning: 'leave?', block: 'save first' });
   const fire = (key: string, e: object) => {
     const ev = { defaultPrevented: false, preventDefault: () => log.push('prevented'), ...e };
     on.get(key)?.(ev as never);

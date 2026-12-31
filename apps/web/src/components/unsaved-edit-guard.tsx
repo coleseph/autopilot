@@ -1,6 +1,5 @@
 'use client';
 
-import { UNSAVED_EDIT_BLOCK, UNSAVED_EDIT_WARNING } from '@autopilot/app-client/review';
 import { useEffect } from 'react';
 
 /** The marker on an edit box the guard watches. */
@@ -28,6 +27,11 @@ export interface GuardDoc extends ParentNode {
   addEventListener(type: string, fn: (e: Event) => void, capture?: boolean): void;
   removeEventListener(type: string, fn: (e: Event) => void, capture?: boolean): void;
 }
+/** The two sentences, passed in from the server page so this client file imports nothing heavy. */
+export interface GuardText {
+  readonly warning: string;
+  readonly block: string;
+}
 export interface GuardWin {
   addEventListener(type: string, fn: (e: Event) => void): void;
   removeEventListener(type: string, fn: (e: Event) => void): void;
@@ -41,13 +45,13 @@ export interface GuardWin {
  * form other than the edit's own (Approve, Skip) is refused. Saving an edit submits its own
  * form, which turns the guard off for that load. Returns the function that removes it.
  */
-export function attachUnsavedGuard(doc: GuardDoc, win: GuardWin): () => void {
+export function attachUnsavedGuard(doc: GuardDoc, win: GuardWin, text: GuardText): () => void {
   let saving = false;
   const onSubmit = (e: Event) => {
     const verdict = submitVerdict(e.target as HTMLFormElement, doc);
     if (verdict === 'block') {
       e.preventDefault();
-      win.alert(UNSAVED_EDIT_BLOCK);
+      win.alert(text.block);
     } else if (verdict === 'save') saving = true;
   };
   const onBeforeUnload = (e: Event) => {
@@ -57,7 +61,7 @@ export function attachUnsavedGuard(doc: GuardDoc, win: GuardWin): () => void {
   const onClick = (e: Event) => {
     const link = (e.target as Element | null)?.closest('a[href]');
     if (!link || saving || e.defaultPrevented || !hasUnsavedEdit(doc)) return;
-    if (!win.confirm(UNSAVED_EDIT_WARNING)) {
+    if (!win.confirm(text.warning)) {
       e.preventDefault();
       e.stopPropagation();
     }
@@ -72,7 +76,7 @@ export function attachUnsavedGuard(doc: GuardDoc, win: GuardWin): () => void {
   };
 }
 
-export function UnsavedEditGuard() {
-  useEffect(() => attachUnsavedGuard(document, window), []);
+export function UnsavedEditGuard({ warning, block }: GuardText) {
+  useEffect(() => attachUnsavedGuard(document, window, { warning, block }), [warning, block]);
   return null;
 }

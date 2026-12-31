@@ -3,6 +3,8 @@ import {
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
   FIRST_COVER_NOTE,
+  UNSAVED_EDIT_BLOCK,
+  UNSAVED_EDIT_WARNING,
 } from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
@@ -95,7 +97,7 @@ function ReviewBody({ view }: { view: ReviewView }) {
   return (
     <>
       <PageHeader title={view.heading} />
-      <UnsavedEditGuard />
+      <UnsavedEditGuard warning={UNSAVED_EDIT_WARNING} block={UNSAVED_EDIT_BLOCK} />
       <div className="ap-review">
         {view.placementReasons.length > 0 ? (
           <section aria-labelledby="placement-h">
