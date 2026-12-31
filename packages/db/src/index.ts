@@ -245,7 +245,7 @@ export {
   deleteGmailData,
   getGmailConnection,
   getUndoTarget,
-  gmailConnectionCount,
+  admitGmailConnection,
   gmailDueSyncs,
   gmailMailboxOwner,
   hasEmailEvent,

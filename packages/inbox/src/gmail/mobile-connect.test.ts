@@ -38,6 +38,7 @@ function memoryStore(): MobileFlowStore & { keys(): string[] } {
 }
 
 const view = (connected: boolean) => ({
+  offered: true,
   connected,
   status: connected ? ('active' as const) : ('not_connected' as const),
   mode: null,

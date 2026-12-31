@@ -1,5 +1,7 @@
 {
-  "$comment": "T-513 state. Fill in as each external step completes; tools/casa/revalidation.ts reads it daily.",
+  "$comment": "T-513 state. Fill in as each external step completes; tools/casa/revalidation.ts reads it daily. T-1018: gmailOffered stays false until the Letter of Validation, the restricted-scope approval and the answer to lawyer question 39 (Google's Workspace AI Tools Addendum) are all recorded; prod infra refuses Gmail settings while it is false.",
+  "gmailOffered": false,
+  "addendumAnswerRecordedOn": null,
   "brandVerifiedOn": null,
   "verificationSubmittedOn": null,
   "assuranceLevel": null,

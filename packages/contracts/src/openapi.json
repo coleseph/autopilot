@@ -4084,6 +4084,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "offered": { "type": "boolean" },
                     "connected": { "type": "boolean" },
                     "status": {
                       "type": "string",
@@ -4098,7 +4099,14 @@
                     "connectedAt": { "type": ["string", "null"] },
                     "lastSyncAt": { "type": ["string", "null"] }
                   },
-                  "required": ["connected", "status", "mode", "connectedAt", "lastSyncAt"],
+                  "required": [
+                    "offered",
+                    "connected",
+                    "status",
+                    "mode",
+                    "connectedAt",
+                    "lastSyncAt"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -4196,6 +4204,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "offered": { "type": "boolean" },
                     "connected": { "type": "boolean" },
                     "status": {
                       "type": "string",
@@ -4210,7 +4219,14 @@
                     "connectedAt": { "type": ["string", "null"] },
                     "lastSyncAt": { "type": ["string", "null"] }
                   },
-                  "required": ["connected", "status", "mode", "connectedAt", "lastSyncAt"],
+                  "required": [
+                    "offered",
+                    "connected",
+                    "status",
+                    "mode",
+                    "connectedAt",
+                    "lastSyncAt"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -4393,6 +4409,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "offered": { "type": "boolean" },
                     "connected": { "type": "boolean" },
                     "status": {
                       "type": "string",
@@ -4409,6 +4426,7 @@
                     "declined": { "type": "boolean" }
                   },
                   "required": [
+                    "offered",
                     "connected",
                     "status",
                     "mode",
@@ -4499,6 +4517,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "offered": { "type": "boolean" },
                     "connected": { "type": "boolean" },
                     "status": {
                       "type": "string",
@@ -4513,7 +4532,14 @@
                     "connectedAt": { "type": ["string", "null"] },
                     "lastSyncAt": { "type": ["string", "null"] }
                   },
-                  "required": ["connected", "status", "mode", "connectedAt", "lastSyncAt"],
+                  "required": [
+                    "offered",
+                    "connected",
+                    "status",
+                    "mode",
+                    "connectedAt",
+                    "lastSyncAt"
+                  ],
                   "additionalProperties": false
                 }
               }

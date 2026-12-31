@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'b7eb41a4078e6019ecf5ad07699012b022cd21ef8e0029c9a0ebf821e6beebbb';
+export const REGISTER_HASH = 'cbcfa356d452fe59bdb3070e1944c1d411e22e4a00a9eca56a5739a62d5c5339';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -3995,6 +3995,23 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'gmail_connect_ledger',
+    owner: 'global',
+    retention: 'kept for the life of the Google project',
+    columns: [
+      {
+        name: 'connection_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'connected_at',
+        cls: 'S0',
         flags: '',
       },
     ],

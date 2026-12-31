@@ -28,10 +28,20 @@ export interface GmailConnectionRow {
   readonly createdAt: Date;
 }
 
-/** Number of connected mailboxes across all users (the unverified-app cap). Any scope. */
-export async function gmailConnectionCount(tx: Tx): Promise<number> {
-  const res = await tx.execute<{ n: number }>(sql`SELECT app_gmail_connection_count() AS n`);
-  return res.rows[0]?.n ?? 0;
+/**
+ * T-1018: takes one place of the lifetime Gmail limit for a new connection, or answers false when `cap`
+ * places are used. The count includes everyone who ever connected, not only those connected now. Call it
+ * after `lockGmailConnects`, in the transaction that inserts the connection.
+ */
+export async function admitGmailConnection(
+  tx: Tx,
+  connectionId: string,
+  cap: number,
+): Promise<boolean> {
+  const res = await tx.execute<{ ok: boolean }>(
+    sql`SELECT app_gmail_ledger_admit(${connectionId}::uuid, ${cap}::integer) AS ok`,
+  );
+  return res.rows[0]?.ok === true;
 }
 
 /** Which user, if any, has connected this mailbox address (case-insensitive). */

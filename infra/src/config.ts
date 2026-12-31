@@ -1,3 +1,5 @@
+import { gmailMayBeOffered } from './gmail-offer.js';
+
 /**
  * Per-environment settings. Account ids are never committed: they come from
  * CDK context (`-c devAccount=...`) or the environment (CDK_DEV_ACCOUNT), so a
@@ -150,7 +152,11 @@ const US_REGIONS = new Set(['us-east-1', 'us-east-2', 'us-west-1', 'us-west-2'])
 
 export type Lookup = (key: string) => string | undefined;
 
-export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
+export function loadConfig(
+  name: EnvName,
+  lookup: Lookup,
+  gmailOffered: () => boolean = gmailMayBeOffered,
+): EnvConfig {
   const region = lookup(`${name}Region`) ?? 'us-east-1';
   if (!US_REGIONS.has(region)) {
     throw new Error(`Region ${region} is not allowed: US regions only (ADR-0016).`);
@@ -178,7 +184,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       mobileRedirectUris: lookup(`${name}MobileRedirectUris`),
       mobileIosTeamId: lookup(`${name}MobileIosTeamId`),
       mobileAndroidCertSha256: lookup(`${name}MobileAndroidCertSha256`),
-      gmail: gmailOf(lookup, name),
+      gmail: gmailOf(lookup, name, gmailOffered),
       vapidPublicKey: vapidPublicKeyOf(lookup(`${name}VapidPublicKey`)),
       fcm: fcmOf(lookup, name),
       notifyAllowEmails: lookup(`${name}NotifyAllowEmails`) ?? '',
@@ -274,7 +280,7 @@ function employerOf(
 }
 
 /** All four Gmail settings or none; each is shaped like the boot schemas require, so a typo fails synth. */
-function gmailOf(lookup: Lookup, name: EnvName): GmailInputs | undefined {
+function gmailOf(lookup: Lookup, name: EnvName, offered: () => boolean): GmailInputs | undefined {
   const values = {
     clientId: lookup(`${name}GmailClientId`) ?? '',
     pushServiceAccount: lookup(`${name}GmailPushServiceAccount`) ?? '',
@@ -283,6 +289,10 @@ function gmailOf(lookup: Lookup, name: EnvName): GmailInputs | undefined {
   };
   const set = Object.values(values).filter((v) => v !== '').length;
   if (set === 0) return undefined;
+  if (name === 'prod' && !offered())
+    throw new Error(
+      'prod: Gmail is switched off until docs/security/casa/status.json records gmailOffered, the Letter of Validation, the restricted-scope approval and the answer to question 39 (T-1018)',
+    );
   if (set < 4) {
     throw new Error(
       `${name}: Gmail needs GmailClientId, GmailPushServiceAccount, GmailPushTopic and GmailPushSubscription together`,
