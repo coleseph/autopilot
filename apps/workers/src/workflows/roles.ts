@@ -122,9 +122,10 @@ export const executorIdFor = (role: WorkerRole, slot = 0): string =>
 /**
  * Scheduled jobs and the one role allowed to run each (launch gate CO-13). Every job here touches
  * user data in bulk (deletes rows, erases objects, or notifies users about access), so they run in
- * the privacy service and not in the service that parses hostile input. The one exception is
- * `discovery.closed_job_sweep`, which only moves applications through the state machine and so runs
- * in the general service, keeping the privacy role narrow (CO-13, ADR-0024), and
+ * the privacy service and not in the service that parses hostile input. The exceptions are
+ * `discovery.closed_job_sweep`, which only moves applications through the state machine, and
+ * `discovery.archive_jobs`, which touches public postings only (T-827): both run in the general
+ * service, keeping the privacy role narrow (CO-13, ADR-0024), and
  * `inbox.gmail_poll`, which opens refresh tokens and so runs in the gmail service (CO-18). A name
  * not listed here is refused by every role (default deny). The list, cadences and timeouts live in
  * `SCHEDULED_JOBS` (@autopilot/contracts, T-703); a new job is added there first.

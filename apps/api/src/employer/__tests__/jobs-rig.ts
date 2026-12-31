@@ -5,7 +5,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { EmployerFormDraft } from '@autopilot/contracts/employer';
 import { employerSignIn, withEmployerTx } from '@autopilot/db';
-import { createTestDatabase, loginDatabase, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  employerAuditsForTest,
+  loginDatabase,
+  seedEmployerOrgForTest,
+  seedPlacesForTest,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { MemoryKv } from '@autopilot/kv';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
@@ -63,7 +70,6 @@ export interface JobsRig {
 /** `path:code` of each refused field. */
 export const codes = (r: Answer) => (r.body.error?.details ?? []).map((d) => `${d.path}:${d.code}`);
 
-type Pool = TestDatabase['pool'];
 type People = Pick<JobsRig, 'org' | 'owner' | 'recruiter' | 'viewer'>;
 const place = { austin: randomUUID(), fresno: randomUUID(), brooklyn: randomUUID() };
 
@@ -104,47 +110,6 @@ function depsFor(db: Awaited<ReturnType<typeof loginDatabase>>): EmployerDeps {
   };
 }
 
-async function seedPlaces(pool: Pool): Promise<void> {
-  for (const [id, name, region, lat, lon, pop] of [
-    [place.austin, 'Austin', 'US-TX', 30.27, -97.74, 950_000],
-    [place.fresno, 'Fresno', 'US-CA', 36.75, -119.77, 540_000],
-    [place.brooklyn, 'Brooklyn', 'US-NY', 40.65, -73.95, 2_300_000],
-    [randomUUID(), 'Austell', 'US-GA', 33.81, -84.63, 7_000],
-  ] as const)
-    await pool.query(
-      `INSERT INTO geo_places (id, name, ascii_name, region, country, lat, lon, population)
-         VALUES ($1, $2, $2, $3, 'US', $4, $5, $6)`,
-      [id, name, region, lat, lon, pop],
-    );
-}
-
-/** A new verified organisation: the audit trail is append-only and the caps count in it. */
-async function seedOrg(pool: Pool): Promise<People> {
-  const people = {
-    org: randomUUID(),
-    owner: randomUUID(),
-    recruiter: randomUUID(),
-    viewer: randomUUID(),
-  };
-  const { org, owner, recruiter, viewer } = people;
-  for (const id of [owner, recruiter, viewer])
-    await pool.query('INSERT INTO employer_users (id, provider_sub, email) VALUES ($1, $2, $3)', [
-      id,
-      `s${id}`,
-      `${id}@jobs.test`,
-    ]);
-  await pool.query(
-    `INSERT INTO employer_orgs (id, name, created_by, verification_status) VALUES ($1, 'J', $2, 'verified')`,
-    [org, owner],
-  );
-  await pool.query(
-    `INSERT INTO employer_memberships (org_id, employer_user_id, role)
-       VALUES ($1, $2, 'owner'), ($1, $3, 'recruiter'), ($1, $4, 'viewer')`,
-    [org, owner, recruiter, viewer],
-  );
-  return people;
-}
-
 /** The calls the tests make as one organisation's people. */
 function rigOf(app: FastifyInstance, tdb: TestDatabase, people: People): JobsRig {
   const { org, owner } = people;
@@ -179,13 +144,7 @@ function rigOf(app: FastifyInstance, tdb: TestDatabase, people: People): JobsRig
   };
   const publish = (id: string, flagReasons: Json[] = [], as = owner) =>
     call(as, 'POST', `/${id}/publish`, { flagReasons });
-  const audits = async (subject: string) =>
-    (
-      await tdb.pool.query<{ action: string; subject_id: string }>(
-        `SELECT action, subject_id FROM employer_audit_events WHERE subject_id LIKE $1 ORDER BY created_at, id`,
-        [`${subject}%`],
-      )
-    ).rows;
+  const audits = (subject: string) => employerAuditsForTest(tdb.pool, subject);
   return { tdb, ...people, place, call, newJob, publish, audits };
 }
 
@@ -196,7 +155,7 @@ export function useJobsRig(): () => JobsRig {
   let rig: JobsRig;
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    await seedPlaces(tdb.pool);
+    await seedPlacesForTest(tdb.pool, place);
     app = await buildEmployerApp(depsFor(await loginDatabase(tdb, 'employer')));
   });
   afterAll(async () => {
@@ -204,7 +163,7 @@ export function useJobsRig(): () => JobsRig {
     await tdb.drop();
   });
   beforeEach(async () => {
-    rig = rigOf(app, tdb, await seedOrg(tdb.pool));
+    rig = rigOf(app, tdb, await seedEmployerOrgForTest(tdb.pool));
   });
   return () => rig;
 }

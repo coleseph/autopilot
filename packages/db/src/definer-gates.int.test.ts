@@ -50,7 +50,7 @@ export const DEFINER_GATES = [
   // T-991: opens one live invite code to app_invite_redeem (migration 0130).
   'app.invite_redeem',
   // T-968 part 4: opens employer jobs, organisations and their domains to the listing worker's
-  // functions (migration 0141), which belong to no organisation.
+  // functions (migration 0148), which belong to no organisation.
   'app.employer_listing',
   // T-969: opens the employer copies, the receipts and what the delivery checks to app_deliver_in_app,
   // app_withdraw_shared, candidate_copy_reads and app_set_org_test.
@@ -58,6 +58,8 @@ export const DEFINER_GATES = [
   // T-969 AC 7: opens receipts, copies and the notice's outbox rows to app_employer_org_unverified, which
   // runs for no user.
   'app.org_unverified',
+  // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
+  'app.job_archive',
 ] as const;
 
 /**

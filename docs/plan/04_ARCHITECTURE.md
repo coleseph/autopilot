@@ -57,7 +57,7 @@ Every app and package, with what it may import. The table is generated from `too
 | `packages/inbox` | Email triage: classifier, rules, linking to applications and undo | `contracts`, `crypto`, `db`, `llm-gateway`, `observability` |
 | `packages/intents` | Question Intent Library: taxonomy, lexicon and matcher | `ats-core`, `contracts`, `core`, `db`, `llm-gateway`, `observability` |
 | `packages/kv` | Shared key-value store (Valkey) for auth state and rate limits, fail-closed | `contracts` |
-| `packages/llm-gateway` | The only path to any model: routing, prompts, caching, budgets, ledger, replay | `db`, `observability` |
+| `packages/llm-gateway` | The only path to any model: routing, prompts, caching, budgets, ledger, replay | `db`, `kv`, `observability` |
 | `packages/observability` | OpenTelemetry setup, the redacting logger and the audit writer | `contracts`, `core`, `db` |
 | `packages/sending` | What every send of an application shares: the last check, the plan of answers, the record of what went out; and the send to an employer inside the app | `ats-core`, `contracts`, `core`, `crypto`, `db`, `documents`, `intents`, `observability` |
 | `packages/sources` | Discovery connectors, the crawler policy and the job resolver | `contracts`, `kv` |

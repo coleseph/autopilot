@@ -3,14 +3,9 @@
     "kind": "manual",
     "reason": "The order of the first deploy and who does each step is a runbook (docs/runbooks/infra.md); only a first deploy into an empty account can show that it works"
   },
-  "T-863 AC 2": {
-    "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 2 (the model gateway) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-863 AC 3": {
     "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 2 (the daily pot) and part 3 (the rules-only answer) names this criterion in a test title and removes this entry",
+    "reason": "T-863 is built in three parts; part 2 names this criterion for the pot and the caps in the gateway; part 3 adds the route's rules-only answer and removes this entry",
     "until": "2027-01-06"
   },
   "T-863 AC 6": {
@@ -35,7 +30,7 @@
   },
   "T-863 AC 9": {
     "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 1 names this criterion for the audit trail of the sweep; part 3 adds the marker scan over logs, traces and tables, and removes this entry",
+    "reason": "T-863 is built in three parts; parts 1 and 2 name this criterion for the audit trail and the model ledger; part 3 adds the marker scan over logs, traces and tables, and removes this entry",
     "until": "2027-01-06"
   },
   "T-833 AC 1": {
@@ -132,6 +127,31 @@
   "T-832 AC 1": {
     "kind": "manual",
     "reason": "Proven once by hand, as the criterion says: the rehearsal was run on a checkout of the audit commit fa69299 and came out red (Greenhouse and SmartRecruiters stored nothing, the run did not end). The output is in the build's pull request and the shim that made it run is described in docs/design/T-832.md D8"
+  },
+  "T-865 AC 1": {
+    "kind": "later-part",
+    "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
+    "until": "2027-01-06"
+  },
+  "T-865 AC 2": {
+    "kind": "later-part",
+    "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
+    "until": "2027-01-06"
+  },
+  "T-865 AC 3": {
+    "kind": "later-part",
+    "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
+    "until": "2027-01-06"
+  },
+  "T-865 AC 4": {
+    "kind": "later-part",
+    "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
+    "until": "2027-01-06"
+  },
+  "T-865 AC 5": {
+    "kind": "later-part",
+    "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
+    "until": "2027-01-06"
   },
   "T-847 AC 4": {
     "kind": "later-part",

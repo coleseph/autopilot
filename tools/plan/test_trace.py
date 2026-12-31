@@ -1,4 +1,5 @@
 import datetime
+import json
 import sys
 from pathlib import Path
 
@@ -187,10 +188,21 @@ def test_an_expired_later_part_reason_fails_the_owning_items_own_pr_only():
     assert other == [] and any("expired" in n for n in notes)
 
 
-def test_the_daily_check_fails_on_any_expiry(monkeypatch, capsys):
+def test_the_daily_check_fails_on_any_expiry(monkeypatch, capsys, tmp_path):
+    # The lapsed entry is planted: the dates in the real file move whenever a lane lands a part.
+    reasons = json.loads(tr.REASONS.read_text(encoding="utf-8"))
+    key = next(iter(reasons))
+    reasons[key] = {"kind": "later-part", "reason": "planted", "until": "2027-01-04"}
+    planted = tmp_path / "trace-reasons.json"
+    planted.write_text(json.dumps(reasons), encoding="utf-8")
+    monkeypatch.setattr(tr, "REASONS", planted)
     monkeypatch.setattr(tr.datetime, "date", type("D", (datetime.date,), {"today": classmethod(lambda c: datetime.date(2027, 1, 5))}))
-    assert tr.main(["--check", "--fail-on-expiry"]) in (1, 3)  # the T-818 entries have expired by then
+    code = tr.main(["--check", "--fail-on-expiry"])
     monkeypatch.undo()
+    if code == 3:  # a shallow clone: the check refuses to judge
+        return
+    assert code == 1
+    assert f"'{key}' expired on 2027-01-04" in capsys.readouterr().err
 
 
 def test_a_later_part_reason_two_days_from_its_date_warns():
