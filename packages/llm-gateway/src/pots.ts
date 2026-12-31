@@ -5,7 +5,7 @@
  * spread through the code.
  */
 import { routeLimit, routeShare, type BudgetLimits } from './budget.js';
-import { ROUTING_TABLE, type RouteName, type RouteShare } from './routing.js';
+import { type RouteName, type RouteShare } from './routing.js';
 
 /** Config `LLM_DAILY_CEILING_USD` may not be above this. */
 export const MAX_CEILING_USD = 1_000;
@@ -67,11 +67,6 @@ export function routeLimitWithUsers(
   const per = PER_ACTIVE_MICROS[route] ?? DEFAULT_PER_ACTIVE_MICROS;
   return Math.min(routeLimit(limits, route) + per * n, potFor(pots, routeShare(route)));
 }
-
-/** Names every route that the table above does not cover on purpose: a new route needs a decision. */
-const ROUTES_WITHOUT_PER_ACTIVE: readonly RouteName[] = (
-  Object.keys(ROUTING_TABLE) as RouteName[]
-).filter((r) => PER_ACTIVE_MICROS[r] === undefined);
 
 /** How full a route or pot must be, in permille, before the gateway counts and logs it (D6). */
 export const NEAR_LIMIT_PERMILLE = 700;
