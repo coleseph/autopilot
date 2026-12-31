@@ -137,23 +137,34 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 employer job routes', () => {
     expect((await call(owner, 'GET', `/${other}/versions/${items[0]?.id ?? ''}`)).status).toBe(404);
   });
 
-  it('T-968 AC 4: a job without a pay range, a place or a form is refused with every reason at once', async () => {
+  it('T-968 AC 4: a job without a pay range, a description, a place or a form is refused with every reason at once', async () => {
     const { owner, call, newJob, publish } = rig();
     const made = await call(owner, 'POST', '', { title: 'Empty' });
     const id = made.body['id'] as string;
     const r = await publish(id);
     expect([r.status, codes(r)]).toEqual([
       400,
-      ['pay:pay_range_required', 'placeIds:place_required', 'form:form_required'],
+      [
+        'pay:pay_range_required',
+        'description:description_required',
+        'placeIds:place_required',
+        'form:form_required',
+      ],
     ]);
     const full = await newJob({}, form(library('email')));
     await call(owner, 'PATCH', `/${full}`, { pay: null });
     expect(codes(await publish(full))).toEqual(['pay:pay_range_required']);
     await call(owner, 'PATCH', `/${full}`, { pay: PAY });
     expect((await publish(full)).status).toBe(200);
-    // Once in checks, the range cannot be taken away.
-    const taken = await call(owner, 'PATCH', `/${full}`, { pay: null });
-    expect([taken.status, codes(taken)]).toEqual([400, ['pay:pay_range_required']]);
+    // Once in checks, none of them can be taken away.
+    for (const [patch, code] of [
+      [{ pay: null }, 'pay:pay_range_required'],
+      [{ description: ' ' }, 'description:description_required'],
+      [{ placeIds: [] }, 'placeIds:place_required'],
+    ] as const) {
+      const taken = await call(owner, 'PATCH', `/${full}`, patch);
+      expect([taken.status, codes(taken)]).toEqual([400, [code]]);
+    }
   });
 
   it('T-968 AC 6: an unverified organisation can draft, preview and save, and gets 403 org_unverified on publish and reopen', async () => {

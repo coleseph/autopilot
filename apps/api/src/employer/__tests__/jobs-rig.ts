@@ -168,6 +168,7 @@ function rigOf(app: FastifyInstance, tdb: TestDatabase, people: People): JobsRig
     const id = made.body['id'] as string;
     const saved = await call(owner, 'PATCH', `/${id}`, {
       placeIds: [place.austin],
+      description: 'Build and run our payments service.',
       pay: PAY,
       ...patch,
     });

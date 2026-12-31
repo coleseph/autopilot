@@ -95,6 +95,21 @@ export function previewOf(schema: FormSchema): z.input<typeof WirePreview>[] {
   }));
 }
 
+/** What a job must say before anyone can find it: a pay range, a description and a place (D6). */
+export function missingFields(
+  job: Pick<EmployerJobRow, 'description' | 'placeIds' | 'remotePolicy'> & {
+    readonly pay: object | null;
+  },
+  places: readonly EmployerPlaceRow[],
+): FieldIssue[] {
+  const out: FieldIssue[] = [];
+  if (job.pay === null) out.push(issue('pay', 'pay_range_required'));
+  if (job.description.trim() === '') out.push(issue('description', 'description_required'));
+  if (places.length < job.placeIds.length || (job.remotePolicy !== 'remote' && places.length === 0))
+    out.push(issue('placeIds', 'place_required'));
+  return out;
+}
+
 /** Everything that stops this job from being published, all at once (D6, D9, section 4). */
 export function publishIssues(input: {
   readonly job: EmployerJobRow;
@@ -104,10 +119,7 @@ export function publishIssues(input: {
   readonly now: number;
 }): FieldIssue[] {
   const { job, places, draft } = input;
-  const out: FieldIssue[] = [];
-  if (job.pay === null) out.push(issue('pay', 'pay_range_required'));
-  if (places.length < job.placeIds.length || (job.remotePolicy !== 'remote' && places.length === 0))
-    out.push(issue('placeIds', 'place_required'));
+  const out = missingFields(job, places);
   if (job.closingAt !== null && job.closingAt.getTime() <= input.now)
     out.push(issue('closingAt', 'closing_date_past'));
   if (draft === null || draft.questions.length === 0) {

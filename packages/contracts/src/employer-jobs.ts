@@ -25,6 +25,7 @@ const SIGNED_IN: AuthPolicy = { kind: 'employer_authenticated', audiences: ['emp
 /** `details[].code` of a refused save, publish or reopen. */
 export const JOB_ISSUES = [
   'pay_range_required',
+  'description_required',
   'place_required',
   'form_required',
   'unknown_place',

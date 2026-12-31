@@ -60,6 +60,7 @@ import {
   blockedIssues,
   codesOf,
   findingsOf,
+  missingFields,
   parseForm,
   previewOf,
   publishIssues,
@@ -153,9 +154,18 @@ const EDIT_HANDLERS: Readonly<Record<string, Register>> = {
         const ids = placeIds === undefined ? undefined : [...new Set(placeIds)];
         if (ids !== undefined && (await employerPlacesOf(tx, ids)).length !== ids.length)
           throw refuse([{ path: 'placeIds', code: 'unknown_place' }]);
-        // A job in checks or listed keeps a pay range (AC 4); the database refuses it too.
-        if (rest.pay === null && (before.status === 'checking' || before.status === 'listed'))
-          throw refuse([{ path: 'pay', code: 'pay_range_required' }]);
+        // A job in checks or listed keeps its pay range (AC 4), description and place; the database
+        // refuses the missing range too.
+        if (before.status === 'checking' || before.status === 'listed') {
+          const next = {
+            pay: rest.pay === undefined ? before.pay : rest.pay,
+            description: rest.description ?? before.description,
+            placeIds: ids ?? before.placeIds,
+            remotePolicy: workplace ?? before.remotePolicy,
+          };
+          const missing = missingFields(next, await employerPlacesOf(tx, next.placeIds));
+          if (missing.length > 0) throw refuse(missing);
+        }
         const closes = closingAt == null ? closingAt : new Date(closingAt);
         if (closes != null && closes.getTime() <= deps.now())
           throw refuse([{ path: 'closingAt', code: 'closing_date_past' }]);
