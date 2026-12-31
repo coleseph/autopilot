@@ -62,4 +62,15 @@ describe('mobile.yml (T-908 criterion 4 and 5)', () => {
     expect(j).toMatch(/rerun-report\.ts/);
     expect(j).toMatch(/RUN_ATTEMPT: \$\{\{ github\.run_attempt \}\}/);
   });
+
+  it('keeps the dialogs of a hung system app off the screen, and still names what hung', () => {
+    const script = readFileSync(
+      fileURLToPath(new URL('./run-android.sh', import.meta.url)),
+      'utf8',
+    );
+    const hidden = script.indexOf('adb shell settings put global hide_error_dialogs 1');
+    expect(hidden).toBeGreaterThan(-1);
+    expect(hidden).toBeLessThan(script.indexOf('adb install'));
+    expect(script).toMatch(/grep -E "ANR in \|/);
+  });
 });
