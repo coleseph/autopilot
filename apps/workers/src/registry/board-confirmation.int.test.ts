@@ -190,6 +190,70 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 the board confirmation pass',
     ).toBe(false);
   });
 
+  it('T-894 AC 4: a decision flipped between the read and the apply ends as the last decision says', async () => {
+    const id = await board('flipped', null);
+    await q(
+      `UPDATE company_boards SET confirmed_via = 'staff', confirm_pending_at = now() WHERE id = $1`,
+      [id],
+    );
+    // The pass has read the board as "confirm"; staff then withdraw it before the pass applies it.
+    let flipped = false;
+    const racing = {
+      withSystemTx: (...a: Parameters<DataAccess['withSystemTx']>) => {
+        if (!flipped && a[0].reason === 'apply a staff board decision') {
+          flipped = true;
+          return q(
+            `UPDATE company_boards SET confirmed_via = NULL, confirm_blocked_at = now(), confirm_pending_at = now() WHERE id = $1`,
+            [id],
+          ).then(() => data.withSystemTx(...a));
+        }
+        return data.withSystemTx(...a);
+      },
+    } as unknown as DataAccess;
+    await runBoardConfirmation(racing, runtime());
+    expect(await via(id)).toBeNull();
+    expect(
+      (
+        await q<{ b: boolean }>(
+          'SELECT confirm_blocked_at IS NOT NULL AS b FROM company_boards WHERE id = $1',
+          [id],
+        )
+      )[0]?.b,
+    ).toBe(true);
+  });
+
+  it('T-894 AC 4: one decision that fails does not stop the ones behind it, and the pass says so', async () => {
+    const bad = await board('bad-decision', null);
+    const good = await board('good-decision', null);
+    await q(
+      `UPDATE company_boards SET confirmed_via = 'staff', confirm_pending_at = now() - interval '1 hour' WHERE id = $1`,
+      [bad],
+    );
+    await q(
+      `UPDATE company_boards SET confirmed_via = 'staff', confirm_pending_at = now() WHERE id = $1`,
+      [good],
+    );
+    const failing = {
+      withSystemTx: (...a: Parameters<DataAccess['withSystemTx']>) =>
+        a[0].reason === 'apply a staff board decision' && failures === 0 && ++failures
+          ? Promise.reject(new Error('boom'))
+          : data.withSystemTx(...a),
+    } as unknown as DataAccess;
+    let failures = 0;
+    const r = await runBoardConfirmation(failing, runtime());
+    expect(r.failed).toBe(1);
+    expect(r.applied).toBe(1);
+    const pending = async (b: string) =>
+      (
+        await q<{ p: boolean }>(
+          'SELECT confirm_pending_at IS NOT NULL AS p FROM company_boards WHERE id = $1',
+          [b],
+        )
+      )[0]?.p;
+    expect(await pending(good)).toBe(false);
+    expect(await pending(bad)).toBe(true);
+  });
+
   it('T-894 AC 4: a board nobody has any more is retired after a week, and adding it again brings it back', async () => {
     const id = await board('unclaimed', null, 0, 8);
     const fresh = await board('unclaimed-new', null, 0, 1);

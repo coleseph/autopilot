@@ -46,6 +46,8 @@ interface BoardConfirmationSummary {
   readonly confirmed: number;
   readonly withdrawn: number;
   readonly retired: number;
+  /** Staff decisions that threw; they stay pending and are tried again. */
+  readonly failed: number;
 }
 
 interface Due {
@@ -69,27 +71,46 @@ async function withdraw(tx: Tx, id: string, slug: string, byStaff: boolean): Pro
   });
 }
 
-async function applyStaffDecisions(data: DataAccess): Promise<number> {
+/**
+ * Staff decisions. The row is locked and read again inside the applying transaction (W3 on #985): a
+ * decision made after the first read wins, and a board no longer pending is left alone. One board
+ * that fails is counted and the pass goes on.
+ */
+async function applyStaffDecisions(data: DataAccess): Promise<{ applied: number; failed: number }> {
   const rows = await sys(data, 'staff board decisions', (tx) =>
     tx
-      .execute<{
-        id: string;
-        slug: string;
-        company_id: string | null;
-        confirmed_via: string | null;
-      }>(
-        sql`SELECT id, slug, company_id, confirmed_via FROM company_boards
+      .execute<{ id: string }>(
+        sql`SELECT id FROM company_boards
              WHERE confirm_pending_at IS NOT NULL ORDER BY confirm_pending_at LIMIT ${STAFF_PER_RUN}`,
       )
       .then((r) => r.rows),
   );
+  let applied = 0;
+  let failed = 0;
   for (const b of rows) {
-    await sys(data, 'apply a staff board decision', async (tx) => {
-      if (b.confirmed_via === 'staff') await setBoardConfirmation(tx, b.id, 'staff', b.company_id);
-      else await withdraw(tx, b.id, b.slug, true);
-    });
+    try {
+      const done = await sys(data, 'apply a staff board decision', async (tx) => {
+        const now = await tx.execute<{
+          slug: string;
+          company_id: string | null;
+          confirmed_via: string | null;
+        }>(
+          sql`SELECT slug, company_id, confirmed_via FROM company_boards
+               WHERE id = ${b.id} AND confirm_pending_at IS NOT NULL FOR UPDATE`,
+        );
+        const row = now.rows[0];
+        if (row === undefined) return false;
+        if (row.confirmed_via === 'staff')
+          await setBoardConfirmation(tx, b.id, 'staff', row.company_id);
+        else await withdraw(tx, b.id, row.slug, true);
+        return true;
+      });
+      if (done) applied += 1;
+    } catch {
+      failed += 1;
+    }
   }
-  return rows.length;
+  return { applied, failed };
 }
 
 async function dueBoards(data: DataAccess): Promise<Due[]> {
@@ -196,7 +217,7 @@ export async function runBoardConfirmation(
   data: DataAccess,
   runtime: DiscoveryRuntime,
 ): Promise<BoardConfirmationSummary> {
-  const applied = await applyStaffDecisions(data);
+  const { applied, failed } = await applyStaffDecisions(data);
   let confirmed = 0;
   let withdrawn = 0;
   const due = await dueBoards(data);
@@ -210,5 +231,5 @@ export async function runBoardConfirmation(
     }
   }
   const retired = await retireUnclaimed(data);
-  return { applied, checked: due.length, confirmed, withdrawn, retired };
+  return { applied, checked: due.length, confirmed, withdrawn, retired, failed };
 }

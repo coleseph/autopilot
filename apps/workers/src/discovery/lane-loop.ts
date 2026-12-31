@@ -379,11 +379,17 @@ async function companyPagesLoop(opts: LaneRunOptions, clock: LaneClock): Promise
 }
 
 /** T-894 part 4: staff decisions applied, boards checked for a link on their company's own page. */
-async function boardConfirmationStep(opts: LaneRunOptions, runtime: DiscoveryRuntime): Promise<void> {
+async function boardConfirmationStep(
+  opts: LaneRunOptions,
+  runtime: DiscoveryRuntime,
+): Promise<void> {
   try {
-    const done = await withSystemTrace('crawl_lane', () => runBoardConfirmation(opts.data, runtime));
+    const done = await withSystemTrace('crawl_lane', () =>
+      runBoardConfirmation(opts.data, runtime),
+    );
     const changed = done.applied + done.confirmed + done.withdrawn + done.retired;
-    if (changed > 0) opts.onEvent?.({ kind: 'board_confirmation', changed, failed: false });
+    if (changed > 0 || done.failed > 0)
+      opts.onEvent?.({ kind: 'board_confirmation', changed, failed: done.failed > 0 });
   } catch {
     opts.onEvent?.({ kind: 'board_confirmation', changed: 0, failed: true });
   }
