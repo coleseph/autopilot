@@ -18,6 +18,7 @@ import { companies, jobs } from './discovery.js';
 import { users } from './identity.js';
 import { experienceItems } from './experience.js';
 import { emailEvents } from './inbox.js';
+import { kindChecks } from './interview-kind-checks.js';
 import { files } from './storage.js';
 
 /** interview_items (user, T-506). Retention: until the user deletes it or the account (crypto-shred, D-16). */
@@ -54,14 +55,7 @@ export const interviewItems = pgTable(
     uniqueIndex('interview_items_user_event_key')
       .on(t.userId, t.emailEventId)
       .where(sql`email_event_id is not null`),
-    check(
-      'interview_items_kind_ck',
-      sql`${t.kind} is null or ${t.kind} in ('recruiter_screen', 'hiring_manager', 'technical', 'onsite', 'one_way_video', 'ai_interviewer', 'online_assessment', 'take_home', 'coding', 'system_design', 'case', 'panel')`,
-    ),
-    check(
-      'interview_items_kind_source_ck',
-      sql`(${t.kind} is null) = (${t.kindSource} is null) and (${t.kindSource} is null or ${t.kindSource} in ('suggested', 'chosen'))`,
-    ),
+    ...kindChecks(t),
     check(
       'interview_items_status_ck',
       sql`${t.status} in ('to_schedule', 'scheduled', 'done', 'dismissed')`,
