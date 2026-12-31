@@ -37,6 +37,7 @@ export const interviewInvitations = pgTable(
     meetingUrl: text('meeting_url'), // S2 U
     format: text('format'), // S1
     interviewers: text('interviewers').array(), // S2
+    organizerHash: text('organizer_hash'), // S1
     ...timestamps(),
   },
   (t) => [
