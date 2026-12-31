@@ -8,6 +8,7 @@
  * `duplicate_of`.
  */
 import { sql } from 'drizzle-orm';
+import { countSearchable } from './crawl-latency.js';
 import { jsonRows } from './json-rows.js';
 import { placeJobInRole } from './job-roles.js';
 import { idArray } from './processing-stages.js';
@@ -73,6 +74,7 @@ export async function placeJobsInRoles(
 ): Promise<void> {
   const involved = [...new Set(items.flatMap((i) => [i.jobId, i.duplicateOf ?? i.jobId]))];
   let roleOf = await rolesOf(tx, involved);
+  const roleless = involved.filter((id) => roleOf.get(id) === null);
   let alone: string[] = [];
   let joining: { jobId: string; root: string }[] = [];
   const starting = new Set<string>();
@@ -127,4 +129,10 @@ export async function placeJobsInRoles(
   }
   await flush();
   await refreshRoles(tx, { roleIds: [...touched], ...input });
+  // T-828 D4: the commit in which a job first has its role is the end of its first-seen-to-searchable time.
+  const born = (await rolesOf(tx, roleless)).entries();
+  await countSearchable(
+    tx,
+    [...born].filter(([, role]) => role !== null).map(([id]) => id),
+  );
 }

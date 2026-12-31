@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '2a0544f7e9b521beb18e9ff7aa345a9201d6ef3ba5f21a1808ad5c91e8d7ce89';
+export const REGISTER_HASH = 'a685cb5c0bca88f1c451af5ce2949f8a5bd6cb4afd0383dbc27f682a085fe487';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2223,6 +2223,165 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'complete',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'crawl_latency_hourly',
+    owner: 'global',
+    retention: '90 days',
+    columns: [
+      {
+        name: 'hour',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'within_n',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'over_n',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'crawl_measures',
+    owner: 'global',
+    retention: '400 days',
+    columns: [
+      {
+        name: 'hour',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_active',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_never_read',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_fresh',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_paused',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_failing',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_cut_off',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listed',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'elsewhere',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stored',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'covered',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'leftover',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'jobs_open',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'jobs_unconfirmed',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'quarantined',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'details_waiting',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'searchable_within',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'searchable_over',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'searchable_waiting',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_within',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_over',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_waiting',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'measured_at',
         cls: 'S0',
         flags: '',
       },

@@ -873,6 +873,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'ended_at', duration: { amount: 30, unit: 'days' } },
   },
   {
+    table: 'crawl_latency_hourly',
+    register: '90 days',
+    rule: { kind: 'age', column: 'hour', duration: { amount: 90, unit: 'days' } },
+  },
+  {
+    table: 'crawl_measures',
+    register: '400 days',
+    rule: { kind: 'age', column: 'hour', duration: { amount: 400, unit: 'days' } },
+  },
+  {
     table: 'send_routes',
     register: 'kept',
     rule: { kind: 'keep', reason: 'one row per hiring system and route; no user data' },

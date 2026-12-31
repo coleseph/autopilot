@@ -50,6 +50,35 @@ table("crawl_board_runs", "Discovery", "global", "T-828", "30 days", [
     ("details_queued", "S0"), ("marked_missing", "S0"), ("closed", "S0"), ("held", "S0"),
     ("complete", "S0", "", "false when the listing was cut off")],
     note="Append-only (no UPDATE or TRUNCATE; DELETE only by retention). Holds no user data.")
+table("crawl_latency_hourly", "Discovery", "global", "T-828", "90 days", [
+    ("hour", "S0"), ("ats", "S0"), ("kind", "S0", "", "searchable or closed"),
+    ("within_n", "S0", "", "finished within the threshold"), ("over_n", "S0", "", "finished over it")],
+    note="Counts only. Holds no user data.")
+table("crawl_measures", "Discovery", "global", "T-828", "400 days", [
+    ("hour", "S0"), ("ats", "S0"),
+    ("boards_active", "S0"),
+    ("boards_never_read", "S0"),
+    ("boards_fresh", "S0"),
+    ("boards_paused", "S0"),
+    ("boards_failing", "S0"),
+    ("boards_cut_off", "S0"),
+    ("listed", "S0"),
+    ("elsewhere", "S0"),
+    ("stored", "S0"),
+    ("covered", "S0"),
+    ("leftover", "S0"),
+    ("jobs_open", "S0"),
+    ("jobs_unconfirmed", "S0"),
+    ("quarantined", "S0"),
+    ("details_waiting", "S0"),
+    ("searchable_within", "S0"),
+    ("searchable_over", "S0"),
+    ("searchable_waiting", "S0"),
+    ("closed_within", "S0"),
+    ("closed_over", "S0"),
+    ("closed_waiting", "S0"),
+    ("measured_at", "S0")],
+    note="Counts only, never ratios: whoever reads it divides. Holds no user data.")
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))

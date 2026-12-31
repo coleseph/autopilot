@@ -1051,6 +1051,13 @@
       "when": 1798745630608,
       "tag": "0153_t828_crawl_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1798745631608,
+      "tag": "0154_t828_measures",
+      "breakpoints": true
     }
   ]
 }
