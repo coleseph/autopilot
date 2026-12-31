@@ -3,6 +3,9 @@
  * `@autopilot/app-client/interviews` (T-905); the page keeps its old names.
  */
 export {
+  FORMAT_LABEL,
+  stageFactsOf,
+  whenInZone,
   INTERVIEW_ERROR as ERROR,
   INTERVIEW_NOTICE as NOTICE,
   factsOf,

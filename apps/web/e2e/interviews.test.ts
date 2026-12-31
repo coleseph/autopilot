@@ -47,8 +47,12 @@ describe('interview queue (T-506)', () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${base}/interviews`);
     await page.locator('h1').waitFor();
-    expect(await page.getByRole('link', { name: 'Prep for this interview' }).count()).toBe(5);
-    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep`;
+    // T-847 AC 4: each item names its one next step and opens the one page of that interview.
+    expect(await page.getByRole('link', { name: /Interview: / }).count()).toBe(5);
+    expect(
+      await page.getByRole('link', { name: /Interview request: Say which application/ }).count(),
+    ).toBe(1);
+    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}`;
     const axe = async () =>
       (
         await new AxeBuilder({ page: await settled(page) })
@@ -69,7 +73,7 @@ describe('interview queue (T-506)', () => {
         await page
           .locator('nav[aria-label="Prep sections"] [aria-current="page"]')
           .getAttribute('href'),
-      ).toBe(`/interviews/${FIXTURE_PREP_PACK.itemId}/prep?tab=${tab}`);
+      ).toBe(`/interviews/${FIXTURE_PREP_PACK.itemId}?tab=${tab}`);
       expect(await page.locator('main').innerText()).toContain(text);
       expect(await axe(), tab).toEqual([]);
     }
@@ -81,7 +85,7 @@ describe('interview queue (T-506)', () => {
 
   it('prep pack (T-720): a refused rebuild shows beside the form, with no redirect and no query string', async () => {
     const page = await (await browser.newContext()).newPage();
-    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep`;
+    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}`;
     await page.goto(prep);
     await page.locator('h1').waitFor();
     await page.getByRole('button', { name: 'Rebuild for this stage' }).click();
@@ -98,7 +102,7 @@ describe('interview queue (T-506)', () => {
 
   it('prep pack (T-720): a story edit that is too short is refused inline and axe stays clean', async () => {
     const page = await (await browser.newContext()).newPage();
-    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep?tab=stories`;
+    const prep = `${base}/interviews/${FIXTURE_PREP_PACK.itemId}?tab=stories`;
     await page.goto(prep);
     await page.locator('h1').waitFor();
     await page.getByText('Edit in your words').first().click();
@@ -118,13 +122,31 @@ describe('interview queue (T-506)', () => {
 
   it('prep pack (T-601): rebuilding is disabled while a build runs; an unknown id shows not found', async () => {
     const page = await (await browser.newContext()).newPage();
-    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000002/prep`);
+    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000002`);
     await page.locator('h1').waitFor();
     expect(await page.locator('main').innerText()).toContain('being rebuilt');
     expect(await page.getByRole('button', { name: 'Rebuilding…' }).isDisabled()).toBe(true);
     // The app layout streams, so the status is already sent; the not-found page is what shows.
-    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000099/prep`);
+    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000099`);
     await page.getByText('Page not found').waitFor();
+    await page.close();
+  });
+
+  it('T-847 AC 1: an unlinked interview asks which application it is; AC 4: the old prep address opens the interview', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000006`);
+    await page.getByRole('heading', { name: 'Which application is this?' }).waitFor();
+    expect(
+      await page.getByRole('button', { name: 'Link and start my prep pack' }).isEnabled(),
+    ).toBe(true);
+    const results = await new AxeBuilder({ page: await settled(page) })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await page.goto(`${base}/interviews/${FIXTURE_PREP_PACK.itemId}/prep?tab=gaps`);
+    await page.locator('h1').waitFor();
+    expect(new URL(page.url()).pathname).toBe(`/interviews/${FIXTURE_PREP_PACK.itemId}`);
+    expect(new URL(page.url()).search).toBe('?tab=gaps');
     await page.close();
   });
 });

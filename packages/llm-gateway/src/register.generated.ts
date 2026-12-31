@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '1bad819152e6fe6fb716a7bb5684a9aa8614a18f73361b4849f21332741b11cd';
+export const REGISTER_HASH = 'ea97b66a34a039ab2119f0926b6ab0cd2ecc9b1b20361e768d5910f3b13b8587';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -537,6 +537,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'entitlements.user_id': { cls: 'S1', flags: '' },
   'entitlements.voice_minutes_month': { cls: 'S1', flags: '' },
   'entitlements.weekly_cap': { cls: 'S1', flags: '' },
+  'experience_facts.about_work_hash': { cls: 'S2', flags: '' },
   'experience_facts.created_at': { cls: 'S1', flags: '' },
   'experience_facts.embedding': { cls: 'S1', flags: 'F' },
   'experience_facts.experience_item_id': { cls: 'S1', flags: '' },
@@ -557,6 +558,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'experience_facts.user_edited_at': { cls: 'S1', flags: '' },
   'experience_facts.user_id': { cls: 'S1', flags: '' },
   'experience_facts.user_verified_at': { cls: 'S1', flags: '' },
+  'experience_items.about_work_hash': { cls: 'S2', flags: '' },
   'experience_items.created_at': { cls: 'S1', flags: '' },
   'experience_items.employer': { cls: 'S1', flags: 'F' },
   'experience_items.employment_type': { cls: 'S1', flags: '' },
@@ -708,6 +710,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'interview_invitations.interviewers': { cls: 'S2', flags: '' },
   'interview_invitations.location': { cls: 'S2', flags: '' },
   'interview_invitations.meeting_url': { cls: 'S2', flags: 'U' },
+  'interview_invitations.organizer_hash': { cls: 'S1', flags: '' },
   'interview_invitations.sequence': { cls: 'S1', flags: '' },
   'interview_invitations.time_zone': { cls: 'S1', flags: '' },
   'interview_invitations.updated_at': { cls: 'S1', flags: '' },
@@ -976,6 +979,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'matches.lane_reasons': { cls: 'S1', flags: '' },
   'matches.policy_version': { cls: 'S1', flags: '' },
   'matches.profile_id': { cls: 'S1', flags: '' },
+  'matches.rerank_key': { cls: 'S1', flags: 'F' },
+  'matches.rerank_tried_at': { cls: 'S1', flags: '' },
+  'matches.rerank_tries': { cls: 'S1', flags: '' },
   'matches.saved_at': { cls: 'S1', flags: '' },
   'matches.score': { cls: 'S1', flags: '' },
   'matches.skip_reason': { cls: 'S1', flags: 'F' },
