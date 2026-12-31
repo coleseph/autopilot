@@ -19,6 +19,7 @@ import {
   loadLaneContext,
   loadMatchJobFacts,
   readSendApproval,
+  widenCompanyIds,
   type ScoredResult,
   type Tx,
 } from '@autopilot/db';
@@ -36,7 +37,12 @@ export interface LaneSettings {
 }
 
 /** A job the lane loader did not find has no board, so no ATS: by hand. */
-const NO_JOB_CONTEXT: JobLaneContext = { ats: null, adapterReady: false, daysSinceChallenge: null };
+const NO_JOB_CONTEXT: JobLaneContext = {
+  ats: null,
+  adapterReady: false,
+  daysSinceChallenge: null,
+  companyConfirmed: false,
+};
 
 /** The T-959 switch, asked once per hiring system in a run. */
 function routeReader(
@@ -71,7 +77,18 @@ export async function decideLanes(
   });
   if (ctx === null) return jobs.map((j) => ({ ...j, lane: placeApplication(null) }));
   const facts = await loadMatchJobFacts(tx, input.userId, input.profileId, ids);
-  const approval = await readSendApproval(tx, input.userId);
+  const stored = await readSendApproval(tx, input.userId);
+  // T-894 D4: a same-named company of an excluded one is excluded too (as at the send check).
+  const approval =
+    stored === null
+      ? null
+      : {
+          ...stored,
+          scope: {
+            ...stored.scope,
+            excludedCompanyIds: await widenCompanyIds(tx, stored.scope.excludedCompanyIds),
+          },
+        };
   const termsFor = await loadTermsReader(tx, at);
   const routeOpen = routeReader(tx, settings, input.userId);
   const { settings: profile } = ctx.profile;
@@ -96,6 +113,7 @@ export async function decideLanes(
         ),
         knockoutUnknowns: j.result.unknowns.length,
         companyExcluded: more?.companyExcluded ?? false,
+        companyConfirmed: job.companyConfirmed,
         fit: { score: j.result.score, minimum: profile.fitThreshold },
       }),
     );

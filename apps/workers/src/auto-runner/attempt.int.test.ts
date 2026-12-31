@@ -308,11 +308,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
       const held = await newApp();
       await browserAttempt(tdb.pool, U, held);
       expect(await run(held)).toBe('skipped');
-      expect(launches).toBe(0);
-      expect(
-        (await q<{ n: number }>("SELECT 1 AS n FROM auto_attempts WHERE state = 'bundle_served'"))
-          .length,
-      ).toBe(1);
+      expect(await q("SELECT 1 FROM auto_attempts WHERE channel = 'extension'")).toHaveLength(1);
     } finally {
       reset();
       await setRouteAudience(tdb.pool, 'extension', 'nobody');

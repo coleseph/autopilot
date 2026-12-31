@@ -14,7 +14,13 @@
  */
 import { SEND_APPROVAL_VERSION } from '@autopilot/contracts';
 import { coversSend, type SendCoverage, type SendFacts } from '@autopilot/core';
-import { loadSendFacts, lockSendApproval, type SendFactRow, type Tx } from '@autopilot/db';
+import {
+  loadSendFacts,
+  lockSendApproval,
+  widenCompanyIds,
+  type SendFactRow,
+  type Tx,
+} from '@autopilot/db';
 import { certifiesApplication, sendGroupOf } from './answer-groups.js';
 
 function utcDayStart(now: Date): Date {
@@ -47,7 +53,11 @@ export async function checkSendCover(
       approvalId: approval.approvalId,
       status: approval.status,
       textVersion: approval.textVersion,
-      scope: approval.scope,
+      // T-894 D4: an exclusion also covers every company with the same normalized name.
+      scope: {
+        ...approval.scope,
+        excludedCompanyIds: await widenCompanyIds(tx, approval.scope.excludedCompanyIds),
+      },
     },
     { ...raw, fields: raw.fields.map(fieldFact) },
     SEND_APPROVAL_VERSION,

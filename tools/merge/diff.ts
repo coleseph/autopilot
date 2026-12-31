@@ -11,12 +11,13 @@ export interface FileChange {
   readonly added: readonly string[];
 }
 
-export function git(args: readonly string[], cwd = process.cwd()): string {
+export function git(args: readonly string[], cwd = process.cwd(), input?: string): string {
   return execFileSync('git', [...args], {
     cwd,
     encoding: 'utf8',
     maxBuffer: 512 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+    ...(input === undefined ? {} : { input }),
   });
 }
 

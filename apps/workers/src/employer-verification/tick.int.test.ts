@@ -139,7 +139,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier tick', () => {
       [co, domain, `t966-${domain}`, domain],
     );
     await admin.query(
-      `INSERT INTO company_boards (company_id, ats, slug, url) VALUES ($1, 'greenhouse', $2, $3)`,
+      `INSERT INTO company_boards (company_id, ats, slug, url, confirmed_via) VALUES ($1, 'greenhouse', $2, $3, 'import')`,
       [co, `t966-${co.slice(0, 8)}`, `https://boards.greenhouse.io/t966-${co.slice(0, 8)}`],
     );
   };
