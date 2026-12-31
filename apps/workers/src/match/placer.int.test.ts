@@ -210,6 +210,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
     expect(await q('SELECT 1 FROM needs_you_items WHERE user_id = $1', [who.user])).toEqual([]);
   });
 
+  it('T-956 part 5: a match still placed by the old rules is not reserved until it is placed again', async () => {
+    const who = await person();
+    const old = await match(who, { score: 90 });
+    await q("UPDATE matches SET policy_version = 'lane-v1' WHERE id = $1", [old.id]);
+    await approve(who);
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 0, refused: 0 });
+    expect(await reserved(who.user)).toEqual([]);
+    await q("UPDATE matches SET policy_version = 'lane-v2' WHERE id = $1", [old.id]);
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 1, refused: 0 });
+  });
+
   it('a profile the person reviews or applies by hand, and one outside the approval, are left to them', async () => {
     const reviewer = await person({ autonomy: 'one_tap' });
     await match(reviewer);
