@@ -6,10 +6,13 @@
  * - `bundle`: single use. Claims the attempt, then re-reads everything a run needs under the
  *   user's RLS and re-runs `autoPreflight`; anything that fails stops the attempt before the
  *   runner holds a value. KMS and file reads are I/O, so they happen outside transactions (T-102).
- * - `submitIntent`: the click gate. In one transaction it locks the application, reads the global
- *   kill switch (a throw counts as on), re-runs the lane policy and the preflight with today's
- *   cap, flag and challenge history, and only then marks the attempt `submit_intent` and applies
- *   `start_submit` through the state machine. A refusal changes nothing.
+ * - `submitIntent`: the click gate. In one transaction it locks the person's approval row and then
+ *   the application (T-955 D10 order), reads the global kill switch (a throw counts as on), and
+ *   re-runs the preflight and the lane policy v2 (T-956) with today's limits, switches, terms and
+ *   check history. Only a `send` marks the attempt `submit_intent` and applies `start_submit`
+ *   through the state machine. Any other placement moves the application in the same transaction:
+ *   it waits until tomorrow, is skipped, or goes to the person's review. A stale attempt, the kill
+ *   switch and a wait that has not ended change nothing.
  * - `result`: settles the attempt with a closed-shape result. The workflow applies the outcome.
  */
 import {
@@ -23,18 +26,12 @@ import {
   type FormSchema,
 } from '@autopilot/ats-core';
 import { AppError, type AutoBundle, type AutoRefusalReason } from '@autopilot/contracts';
-import {
-  classifyLane,
-  InvalidTransitionError,
-  submitStageLaneInput,
-  type JobLaneContext,
-} from '@autopilot/core';
+import { InvalidTransitionError, sendStageMove, type SendCoverage } from '@autopilot/core';
 import {
   applyTransition,
   beginSubmitIntent,
   claimBundle,
   loadAutoApplication,
-  loadLaneContext,
   loadSubmitFacts,
   parseAttemptToken,
   attemptStartedAt,
@@ -49,6 +46,7 @@ import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { planWithContext } from '../fill/plan';
 import { snapshotSubmittedApplication } from '../fill/snapshot';
 import { checkSendCover } from '../send-approval/cover';
+import { applySendMove, placeSend } from './send-check';
 import type { AutoAttemptOptions, AutoAttemptService, IntentDecision } from './types';
 
 const db = (tx: object): Tx => tx as Tx;
@@ -56,6 +54,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const SCHEME = 'Attempt ';
 /** The settings the Auto preflight reads. Both default off and nothing here turns them on yet. */
 const AUTO_SETTINGS = { useDraftedAnswers: false, schemaConfirmed: false } as const;
+const TO_REVIEW = { kind: 'move', event: 'demote_lane', reason: 'lane_policy' } as const;
 
 function unauthorized(): AppError {
   return new AppError('unauthenticated', 'Authentication required');
@@ -76,18 +75,25 @@ interface Loaded {
   readonly match: AtsMatch;
   readonly schema: FormSchema;
   readonly formSchemaId: string | null;
+  /** T-956: a deferral's `send_after` has not come yet. */
+  readonly waiting: boolean;
 }
 
+/**
+ * `atClick`: the click gate places a role that already went out itself (a skip, T-956 condition
+ * 4), so only the bundle refuses it here.
+ */
 async function loadApplication(
   tx: Tx,
   userId: string,
   applicationId: string,
   opts: AutoAttemptOptions,
+  atClick = false,
 ): Promise<Loaded> {
   const row = await loadAutoApplication(tx, userId, applicationId);
   if (row === null || row.url === null) throw new AppError('not_found', 'Not found');
   // T-952: another copy of this role already went out; no form is served for this one.
-  if (row.roleSent) throw new Refused(['unavailable'], 'Application cannot run');
+  if (row.roleSent && !atClick) throw new Refused(['unavailable'], 'Application cannot run');
   let url: URL;
   try {
     url = new URL(row.url);
@@ -113,6 +119,7 @@ async function loadApplication(
       match,
       schema: schema.data,
       formSchemaId: row.formSchemaId,
+      waiting: row.waiting,
     };
   }
   throw new Refused(['unavailable'], 'Application cannot run');
@@ -133,22 +140,21 @@ class Refused extends AppError {
 }
 
 /**
- * T-955: after the kill switch and before the lane re-check, the person's one approval must cover this send.
- * The check holds the approval row lock until the caller's transaction ends, so a withdrawal cannot slip
- * between it and the `submit_intent` write (conditions 1, 2 and 7). Returns the approval id, or null when not
- * covered; an unreadable approval is not covered.
+ * T-955: the person's one approval must cover this send. The check takes the approval row lock first
+ * of all (D10: the approval row, then the application) and holds it until the caller's transaction
+ * ends, so a withdrawal cannot slip between it and the `submit_intent` write, and the counts of
+ * the day are read once per send (conditions 1, 2 and 7). An unreadable approval is not covered.
  */
 async function coverSend(
   tx: Tx,
   userId: string,
   applicationId: string,
   at: Date,
-): Promise<string | null> {
+): Promise<SendCoverage> {
   try {
-    const cover = await checkSendCover(tx, userId, applicationId, at);
-    return cover.covered ? cover.approvalId : null;
+    return await checkSendCover(tx, userId, applicationId, at);
   } catch {
-    return null;
+    return { covered: false, reason: 'no_approval' };
   }
 }
 
@@ -265,7 +271,8 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       if (!(await routeOpen(opts, tx, app, userId))) {
         throw new Refused(['auto_off'], 'Auto is not available');
       }
-      if (app.state !== 'auto_ready' || app.lane !== 'auto') {
+      // T-956: a deferred send stays put until its day comes; an attempt queued earlier gets nothing.
+      if (app.state !== 'auto_ready' || app.lane !== 'auto' || app.waiting) {
         throw new Refused(['not_ready'], 'Application is not ready');
       }
       if (new URL(app.applyUrl).host.toLowerCase() !== targetHost.toLowerCase()) {
@@ -320,44 +327,53 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       const attempt = await peekAttempt(tx, token, 'bundle_served');
       if (attempt === null) throw unauthorized();
       const { userId, applicationId } = attempt;
+      const at = now();
+      // D10 lock order: the approval row first, then the application row.
+      const cover = await coverSend(tx, userId, applicationId, at);
       const facts = await loadSubmitFacts(tx, userId, applicationId); // locks the application
       if (facts === null || facts.state !== 'auto_ready') return refusal('not_ready');
       if (await killed(opts, tx)) return refusal('kill_switch');
-      const cover = await coverSend(tx, userId, applicationId, now());
-      if (cover === null) return refusal('approval_not_covered');
-      const app = await loadApplication(tx, userId, applicationId, opts);
+      const review = async (): Promise<IntentDecision> => {
+        await applySendMove(tx, applicationId, TO_REVIEW);
+        return refusal(cover.covered ? 'lane_not_auto' : 'approval_not_covered');
+      };
+      const app = await loadApplication(tx, userId, applicationId, opts, true).catch(
+        (err: unknown) => {
+          if (err instanceof Refused) return null;
+          throw err;
+        },
+      );
+      // The form or the target can no longer be used: nothing to place, the person looks at it.
+      if (app === null) return review();
+      // T-956: `defer_send` moved this send to a later day; nothing goes out before it.
+      if (app.waiting) return refusal('not_ready');
       // T-959: the per-system switch is read again here, at the click.
       const available = await routeOpen(opts, tx, app, userId);
       const { plan, ctx } = await planWithContext(tx, userId, applicationId, app.schema, key);
       const pre = autoPreflight(app.schema, ctx, plan, AUTO_SETTINGS);
-      if (!pre.ok || facts.profileId === null || facts.jobId === null)
-        return refusal('lane_not_auto');
-
-      const lane = await loadLaneContext(tx, userId, facts.profileId, [facts.jobId], {
-        now: now(),
-        autoAvailable: available,
+      const placement = await placeSend(tx, {
+        userId,
+        applicationId,
+        at,
+        target: app,
+        facts,
+        cover,
+        routeOpen: available,
+        form: laneFormFacts(app.schema, ctx, plan),
         readyAdapters: new Set(opts.adapters.map((a) => a.ats)),
       });
-      const job: JobLaneContext = lane?.jobs.get(facts.jobId) ?? {
-        ats: null,
-        adapterReady: false,
-        daysSinceChallenge: null,
-      };
-      const decision = classifyLane(
-        lane === null
-          ? null
-          : submitStageLaneInput(lane.profile, job, {
-              form: laneFormFacts(app.schema, ctx, plan),
-              riskyIntents: facts.riskyIntents,
-              knockoutUnknowns: facts.knockoutUnknowns,
-              fitScore: facts.fitScore,
-            }),
-      );
-      if (decision.lane !== 'auto') return refusal('lane_not_auto');
+      const move = sendStageMove(placement);
+      if (move.kind !== 'send') {
+        await applySendMove(tx, applicationId, move);
+        return refusal(cover.covered ? 'lane_not_auto' : 'approval_not_covered');
+      }
+      // A plan that no longer passes the preflight is for the person to look at. `send` is never
+      // placed without cover; the check keeps that true whatever the rules become.
+      if (!pre.ok || !cover.covered) return review();
 
       if ((await beginSubmitIntent(tx, token)) === null) throw unauthorized();
-      await startSubmit(tx, applicationId, cover);
-      return { allowed: true as const, policyVersion: decision.policyVersion };
+      await startSubmit(tx, applicationId, cover.approvalId);
+      return { allowed: true as const, policyVersion: placement.policyVersion };
     });
   }
 

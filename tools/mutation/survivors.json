@@ -275,41 +275,6 @@
   ],
   "provenance": [
     {
-      "file": "packages/core/src/provenance/assemble.ts",
-      "mutator": "ArrayDeclaration",
-      "original": "[]",
-      "reason": "Equivalent: assembleTailoredResume looks the role up in the selection it was given, so `selected` is always defined for a section and the `?.`/`?? []` defaults never apply.",
-      "replacement": "[\"Stryker was here\"]"
-    },
-    {
-      "file": "packages/core/src/provenance/assemble.ts",
-      "mutator": "OptionalChaining",
-      "original": "selected?.facts",
-      "reason": "Equivalent: assembleTailoredResume looks the role up in the selection it was given, so `selected` is always defined for a section and the `?.`/`?? []` defaults never apply.",
-      "replacement": "selected.facts"
-    },
-    {
-      "file": "packages/core/src/provenance/assemble.ts",
-      "mutator": "StringLiteral",
-      "original": "'fallback'",
-      "reason": "Equivalent: fallbackBullets only reads whether any issue blocks; the path label is never returned or shown.",
-      "replacement": "\"\""
-    },
-    {
-      "file": "packages/core/src/provenance/assemble.ts",
-      "mutator": "ConditionalExpression",
-      "original": "i.severity === 'block'",
-      "reason": "Equivalent: a fallback bullet is a fact's own text citing only that fact, and fallbackBullets passes no voice rules, so the only warning (claim_drift) cannot occur; any issue there is a blocking one.",
-      "replacement": "true"
-    },
-    {
-      "file": "packages/core/src/provenance/assemble.ts",
-      "mutator": "MethodExpression",
-      "original": "s.trim().toLowerCase()",
-      "reason": "Equivalent: the key only deduplicates skills case-insensitively; upper- and lower-casing give the same equivalence classes, and the shown text is s.trim().",
-      "replacement": "s.trim().toUpperCase()"
-    },
-    {
       "file": "packages/core/src/provenance/claims.ts",
       "mutator": "StringLiteral",
       "original": "''",
@@ -511,6 +476,43 @@
       "original": "'joined'",
       "reason": "Equivalent: 'joined' also ends in -ed with more than four letters, so the past-tense rule already treats it as history.",
       "replacement": "\"\""
+    }
+  ],
+  "provenance-checks": [
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "reason": "Equivalent: assembleTailoredResume looks the role up in the selection it was given, so `selected` is always defined for a section and the `?.`/`?? []` defaults never apply.",
+      "replacement": "[\"Stryker was here\"]"
+    },
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "OptionalChaining",
+      "original": "selected?.facts",
+      "reason": "Equivalent: assembleTailoredResume looks the role up in the selection it was given, so `selected` is always defined for a section and the `?.`/`?? []` defaults never apply.",
+      "replacement": "selected.facts"
+    },
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "StringLiteral",
+      "original": "'fallback'",
+      "reason": "Equivalent: fallbackBullets only reads whether any issue blocks; the path label is never returned or shown.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "ConditionalExpression",
+      "original": "i.severity === 'block'",
+      "reason": "Equivalent: a fallback bullet is a fact's own text citing only that fact, and fallbackBullets passes no voice rules, so the only warning (claim_drift) cannot occur; any issue there is a blocking one.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "MethodExpression",
+      "original": "s.trim().toLowerCase()",
+      "reason": "Equivalent: the key only deduplicates skills case-insensitively; upper- and lower-casing give the same equivalence classes, and the shown text is s.trim().",
+      "replacement": "s.trim().toUpperCase()"
     },
     {
       "file": "packages/core/src/provenance/select.ts",

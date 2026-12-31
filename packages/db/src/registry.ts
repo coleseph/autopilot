@@ -1,7 +1,8 @@
 /**
  * Company and board registry persistence (T-304). Call inside withSystemTx(scope 'discovery');
- * no network I/O inside that transaction. Boards are global rows; user-added companies record
- * `added_by_user_id` for the per-user quota.
+ * no network I/O inside that transaction. Boards are global rows. A board a user adds gets a company
+ * of its own and counts as unconfirmed (`confirmed_via` null, T-894) until an import or staff say
+ * otherwise; `user_boards` records who added it.
  */
 import { notifyCrawlDue } from './crawl-lanes.js';
 import { sql } from 'drizzle-orm';
@@ -12,6 +13,7 @@ import {
   LeaseLost,
   type BoardLease,
 } from './discovery.js';
+import { boardsOnCompany, setBoardConfirmation } from './board-confirmation.js';
 
 export interface BoardUpsert {
   readonly company: string;
@@ -21,7 +23,6 @@ export interface BoardUpsert {
   readonly slug: string;
   readonly url?: string | undefined;
   readonly discoveredVia: string;
-  readonly addedByUserId?: string | undefined;
 }
 
 export type ProbeOutcome =
@@ -34,47 +35,132 @@ export type ProbeOutcome =
 export const RETIRE_AFTER_GONE = 3;
 export const RETIRE_AFTER_ERRORS = 20;
 
-/** Inserts missing boards (and their companies); existing (ats, slug) pairs are left untouched. */
+const SAME_DOMAIN = (domain: string | undefined): string | null =>
+  domain === undefined || domain === '' ? null : domain.toLowerCase();
+
+type KnownBoard = {
+  readonly id: string;
+  readonly ats: string;
+  readonly slug: string;
+  readonly company_id: string | null;
+  readonly confirmed_via: string | null;
+  readonly confirm_blocked_at: string | null;
+};
+
+async function knownBoards(tx: Tx, inputs: readonly BoardUpsert[]): Promise<KnownBoard[]> {
+  const r = await tx.execute<KnownBoard>(sql`
+    SELECT b.id, b.ats, b.slug, b.company_id, b.confirmed_via, b.confirm_blocked_at
+    FROM company_boards b
+    JOIN jsonb_to_recordset(${JSON.stringify(inputs.map((i) => ({ ats: i.ats, slug: i.slug })))}::jsonb)
+      AS t(ats text, slug text) ON t.ats = b.ats AND t.slug = b.slug`);
+  return r.rows;
+}
+
+/** Existing companies by domain. A name alone never matches (T-894 D2). */
+async function companiesByDomain(tx: Tx, domains: readonly string[]): Promise<Map<string, string>> {
+  if (domains.length === 0) return new Map();
+  const found = await tx.execute<{ id: string; domain: string }>(sql`
+    SELECT DISTINCT ON (lower(domain)) id, lower(domain) AS domain FROM companies
+    WHERE lower(domain) IN (SELECT jsonb_array_elements_text(${JSON.stringify(domains)}::jsonb))
+    ORDER BY lower(domain), created_at`);
+  return new Map(found.rows.map((r) => [r.domain, r.id]));
+}
+
+const boardKey = (i: { ats: string; slug: string }): string => `${i.ats}/${i.slug}`;
+
+/**
+ * The company each new board of an import gets (T-894 D2): the existing one with the same domain,
+ * else a new one. Boards of one batch share a company only through the same domain; a board with no
+ * domain gets a company of its own, whatever its name.
+ */
+async function importCompanies(
+  tx: Tx,
+  fresh: readonly BoardUpsert[],
+): Promise<Map<string, string>> {
+  const domains = [...new Set(fresh.flatMap((i) => SAME_DOMAIN(i.domain) ?? []))];
+  const byDomain = await companiesByDomain(tx, domains);
+  const ids = new Map<string, string>();
+  for (const i of fresh) {
+    const domain = SAME_DOMAIN(i.domain);
+    const shared = domain === null ? undefined : byDomain.get(domain);
+    if (shared !== undefined) {
+      ids.set(boardKey(i), shared);
+      continue;
+    }
+    const r = await tx.execute<{ id: string }>(sql`
+      INSERT INTO companies (name, normalized_name, domain)
+      VALUES (${i.company}, ${i.normalizedName}, ${domain}) RETURNING id`);
+    const id = r.rows[0]?.id;
+    if (id === undefined) continue;
+    ids.set(boardKey(i), id);
+    if (domain !== null) byDomain.set(domain, id);
+  }
+  return ids;
+}
+
+/**
+ * The import lists a board that a user added first: it joins the company with the import's domain
+ * if there is one, and otherwise keeps its own company, which takes the import's name and domain
+ * (D2). No company is made for it.
+ */
+async function confirmByImport(
+  tx: Tx,
+  board: KnownBoard,
+  input: BoardUpsert,
+  byDomain: ReadonlyMap<string, string>,
+): Promise<void> {
+  const domain = SAME_DOMAIN(input.domain);
+  const attach = domain === null ? undefined : byDomain.get(domain);
+  const own = board.company_id;
+  // Rename the board's company only when the board is alone on it: a company from before this
+  // change may be a real one (Stripe) that other boards share.
+  if (attach === undefined && own !== null && (await boardsOnCompany(tx, own)) === 1) {
+    await tx.execute(sql`
+      UPDATE companies SET name = ${input.company}, normalized_name = ${input.normalizedName},
+        domain = coalesce(domain, ${domain}) WHERE id = ${own}`);
+  }
+  await setBoardConfirmation(tx, board.id, 'import', attach ?? own);
+  // The company the board leaves stays: the worker cannot see other people's rows (answers,
+  // exclusions), so it cannot know the company is unused. Part 2's name check ignores empty ones.
+}
+
+/**
+ * Inserts missing boards (and their companies, T-894 D2). Existing (ats, slug) pairs are left
+ * untouched, except that a directory import confirms a board nobody had confirmed yet and that
+ * staff have not withdrawn. Only a directory import writes `confirmed_via`; a board found any other
+ * way is not confirmed. A user's board goes through `addUserBoardRow`.
+ */
 export async function upsertBoards(
   tx: Tx,
   inputs: readonly BoardUpsert[],
 ): Promise<{ created: number; existing: number }> {
   if (inputs.length === 0) return { created: 0, existing: 0 };
-  const known = await tx.execute<{ ats: string; slug: string }>(sql`
-    SELECT b.ats, b.slug FROM company_boards b
-    JOIN jsonb_to_recordset(${JSON.stringify(inputs.map((i) => ({ ats: i.ats, slug: i.slug })))}::jsonb)
-      AS t(ats text, slug text) ON t.ats = b.ats AND t.slug = b.slug`);
-  const have = new Set(known.rows.map((r) => `${r.ats}/${r.slug}`));
-  const fresh = inputs.filter((i, n) => {
-    const key = `${i.ats}/${i.slug}`;
-    return !have.has(key) && inputs.findIndex((o) => `${o.ats}/${o.slug}` === key) === n;
+  const known = await knownBoards(tx, inputs);
+  const have = new Set(known.map(boardKey));
+  const fresh = inputs.filter(
+    (i, n) => !have.has(boardKey(i)) && inputs.findIndex((o) => boardKey(o) === boardKey(i)) === n,
+  );
+  const unconfirmed = known.filter(
+    (b) => b.confirmed_via === null && b.confirm_blocked_at === null,
+  );
+  const ids = await importCompanies(tx, fresh);
+  const lookups = unconfirmed.flatMap((b) => {
+    const input = inputs.find((i) => boardKey(i) === boardKey(b));
+    return input !== undefined && input.discoveredVia === 'directory' ? [{ b, input }] : [];
   });
+  const byDomain = await companiesByDomain(
+    tx,
+    lookups.flatMap((l) => SAME_DOMAIN(l.input.domain) ?? []),
+  );
+  for (const { b, input } of lookups) await confirmByImport(tx, b, input, byDomain);
   if (fresh.length === 0) return { created: 0, existing: inputs.length };
-
-  const names = [...new Set(fresh.map((i) => i.normalizedName))];
-  const found = await tx.execute<{ id: string; normalized_name: string }>(sql`
-    SELECT DISTINCT ON (normalized_name) id, normalized_name FROM companies
-    WHERE normalized_name IN (SELECT jsonb_array_elements_text(${JSON.stringify(names)}::jsonb))
-    ORDER BY normalized_name, created_at`);
-  const companyIds = new Map(found.rows.map((r) => [r.normalized_name, r.id]));
-  const missing = names.filter((n) => !companyIds.has(n));
-  for (const name of missing) {
-    const first = fresh.find((i) => i.normalizedName === name);
-    if (!first) continue;
-    const r = await tx.execute<{ id: string }>(sql`
-      INSERT INTO companies (name, normalized_name, domain, added_by_user_id)
-      VALUES (${first.company}, ${name}, ${first.domain ?? null}, ${first.addedByUserId ?? null})
-      RETURNING id`);
-    const id = r.rows[0]?.id;
-    if (id !== undefined) companyIds.set(name, id);
-  }
-  const rows = fresh.map((i) => ({ ...i, companyId: companyIds.get(i.normalizedName) ?? null }));
   const inserted = await tx.execute(sql`
-    INSERT INTO company_boards (company_id, ats, slug, url, health, discovered_via)
-    SELECT t.company_id, t.ats, t.slug, t.url, 'unknown', t.via
+    INSERT INTO company_boards (company_id, ats, slug, url, health, discovered_via, confirmed_via)
+    SELECT t.company_id, t.ats, t.slug, t.url, 'unknown', t.via,
+           CASE WHEN t.via = 'directory' THEN 'import' END
     FROM jsonb_to_recordset(${JSON.stringify(
-      rows.map((r) => ({
-        company_id: r.companyId,
+      fresh.map((r) => ({
+        company_id: ids.get(boardKey(r)) ?? null,
         ats: r.ats,
         slug: r.slug,
         url: r.url ?? null,
@@ -109,19 +195,11 @@ export async function ensureFeedBoards(
     WHERE discovered_via = 'feed' AND retired_at IS NOT NULL
       AND ats IN (SELECT jsonb_array_elements_text(${JSON.stringify(feeds.map((f) => f.ats))}::jsonb))`);
   const r = await tx.execute(sql`
-    INSERT INTO company_boards (ats, slug, health, discovered_via)
-    SELECT t.ats, t.slug, 'unknown', 'feed'
+    INSERT INTO company_boards (ats, slug, health, discovered_via, confirmed_via)
+    SELECT t.ats, t.slug, 'unknown', 'feed', 'import'
     FROM jsonb_to_recordset(${JSON.stringify(feeds)}::jsonb) AS t(ats text, slug text)
     ON CONFLICT (ats, slug) DO NOTHING`);
   return r.rowCount ?? 0;
-}
-
-/** Companies a user added (their quota counts these). */
-export async function countCompaniesAddedBy(tx: Tx, userId: string): Promise<number> {
-  const r = await tx.execute<{ n: string }>(
-    sql`SELECT count(*)::text AS n FROM companies WHERE added_by_user_id = ${userId}`,
-  );
-  return Number(r.rows[0]?.n ?? 0);
 }
 
 /**
