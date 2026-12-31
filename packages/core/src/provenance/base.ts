@@ -37,11 +37,6 @@ export interface BaseResume {
   readonly leftOut: readonly LeftOutLine[];
 }
 
-const NO_TERMS: Pick<ProvenanceContext, 'postingTerms' | 'bannedPhrases'> = {
-  postingTerms: [],
-  bannedPhrases: [],
-};
-
 function sectionFor(role: SourceRole, facts: readonly CitableFact[]): TailoredSection {
   return {
     roleId: role.id,
@@ -60,29 +55,23 @@ function sectionFor(role: SourceRole, facts: readonly CitableFact[]): TailoredSe
 /** The person's own skills, then tools that the shown facts name, once each. */
 function skillsFor(own: readonly string[], shown: readonly CitableFact[]): string[] {
   const seen = new Set<string>();
-  const out: string[] = [];
-  for (const s of [...own, ...shown.flatMap((f) => f.tools ?? [])]) {
+  return [...own, ...shown.flatMap((f) => f.tools ?? [])].filter((s) => {
     const key = normalizeLoose(s);
-    if (key === '' || seen.has(key)) continue;
+    if (key === '' || seen.has(key)) return false;
     seen.add(key);
-    out.push(s);
-  }
-  return out;
+    return true;
+  });
 }
+
+type Group = { readonly role: SourceRole; readonly facts: readonly CitableFact[] };
 
 /** Facts by entry, in print order; entries with no fact print nothing. */
-function groupFacts(input: BaseResumeInput): { role: SourceRole; facts: CitableFact[] }[] {
-  const knownRoles = new Set(input.roles.map((r) => r.id));
-  const known = input.facts.filter((f) => knownRoles.has(f.itemId));
-  return input.roles
-    .map((role) => ({ role, facts: known.filter((f) => f.itemId === role.id) }))
+const groupFacts = (input: BaseResumeInput): Group[] =>
+  input.roles
+    .map((role) => ({ role, facts: input.facts.filter((f) => f.itemId === role.id) }))
     .filter((g) => g.facts.length > 0);
-}
 
-function build(
-  groups: readonly { role: SourceRole; facts: readonly CitableFact[] }[],
-  own: readonly string[],
-): TailoredResume {
+function build(groups: readonly Group[], own: readonly string[]): TailoredResume {
   return {
     summary: null,
     sections: groups.map((g) => sectionFor(g.role, g.facts)),
@@ -93,37 +82,30 @@ function build(
   };
 }
 
-const BULLET_PATH = /^sections\[(\d+)\]\.bullets\[(\d+)\]$/u;
-
 export function composeBaseResume(input: BaseResumeInput): BaseResume {
   const ctx: ProvenanceContext = {
     facts: input.facts,
     roles: input.roles,
     userSkills: input.skills,
-    ...NO_TERMS,
+    postingTerms: [],
+    bannedPhrases: [],
   };
   const leftOut: LeftOutLine[] = [];
-  // A section holds at most MAX_BULLETS_PER_SECTION lines; the rest are listed, not cut silently.
-  let groups = groupFacts(input).map((g) => {
-    for (const f of g.facts.slice(MAX_BULLETS_PER_SECTION))
-      leftOut.push({ factId: f.id, code: 'too_long' });
-    return { role: g.role, facts: g.facts.slice(0, MAX_BULLETS_PER_SECTION) };
-  });
-
-  const first = validateTailoredResume(build(groups, input.skills), ctx);
-  const bad = new Map<string, ProvenanceIssueCode>();
-  for (const issue of first.issues) {
-    if (issue.severity !== 'block') continue;
-    const m = BULLET_PATH.exec(issue.path);
-    const fact = m === null ? undefined : groups[Number(m[1])]?.facts[Number(m[2])];
-    if (fact !== undefined && !bad.has(fact.id)) bad.set(fact.id, issue.code);
+  const kept: Group[] = [];
+  for (const g of groupFacts(input)) {
+    const lines: CitableFact[] = [];
+    for (const fact of g.facts) {
+      // Each line is checked on its own, so one bad line never costs the others.
+      const alone = validateTailoredResume(build([{ role: g.role, facts: [fact] }], []), ctx);
+      const code = alone.issues.filter((i) => i.severity === 'block')[0]?.code;
+      // A section holds at most MAX_BULLETS_PER_SECTION lines; the rest are listed, not cut silently.
+      if (code === undefined && lines.length >= MAX_BULLETS_PER_SECTION)
+        leftOut.push({ factId: fact.id, code: 'too_long' });
+      else if (code === undefined) lines.push(fact);
+      else leftOut.push({ factId: fact.id, code });
+    }
+    if (lines.length > 0) kept.push({ role: g.role, facts: lines });
   }
-  if (bad.size > 0) {
-    for (const [factId, code] of bad) leftOut.push({ factId, code });
-    groups = groups
-      .map((g) => ({ role: g.role, facts: g.facts.filter((f) => !bad.has(f.id)) }))
-      .filter((g) => g.facts.length > 0);
-  }
-  const doc = build(groups, input.skills);
+  const doc = build(kept, input.skills);
   return { doc, report: validateTailoredResume(doc, ctx), leftOut };
 }

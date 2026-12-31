@@ -56,7 +56,11 @@ describe('T-741 AC 2 (D9): the first resume is put together by code', () => {
     );
     const r = composeBaseResume({ roles: [role('p1', 'project')], facts, skills: [] });
     expect(r.doc.sections[0]?.bullets).toHaveLength(8);
-    expect(r.leftOut.map((l) => l.factId)).toEqual(['f8', 'f9']);
+    expect(r.leftOut).toEqual([
+      { factId: 'f8', code: 'too_long' },
+      { factId: 'f9', code: 'too_long' },
+    ]);
+    expect(r.report.ok).toBe(true);
   });
 
   it('skips entries with no confirmed fact and facts of unknown entries', () => {
@@ -69,6 +73,38 @@ describe('T-741 AC 2 (D9): the first resume is put together by code', () => {
       skills: [],
     });
     expect(r.doc.sections.map((s) => s.roleId)).toEqual(['b']);
+    expect(r.doc.skills).toEqual([]);
+    expect(r.leftOut).toEqual([]);
+  });
+
+  it('keeps a line that follows a failing one, in the same entry, and drops an entry whose lines all fail', () => {
+    const r = composeBaseResume({
+      roles: [role('p1', 'project'), role('p2', 'volunteer')],
+      facts: [
+        fact('f1', 'p1', 'y'.repeat(401), 'project'),
+        fact('f2', 'p1', 'Kept this line.', 'project'),
+        fact('f3', 'p2', 'z'.repeat(450), 'volunteer'),
+      ],
+      skills: [],
+    });
+    expect(r.doc.sections.map((s) => s.roleId)).toEqual(['p1']);
+    expect(r.doc.sections[0]?.bullets.map((b) => b.factIds[0])).toEqual(['f2']);
+    expect(r.leftOut).toEqual([
+      { factId: 'f1', code: 'too_long' },
+      { factId: 'f3', code: 'too_long' },
+    ]);
+    expect(r.report.ok).toBe(true);
+  });
+
+  it('a skill tool of a left-out line is not listed, and facts without a tools list are fine', () => {
+    const noTools: CitableFact = { id: 'f1', itemId: 'p1', text: 'Did a thing.', kind: 'project' };
+    const r = composeBaseResume({
+      roles: [role('p1', 'project')],
+      facts: [noTools, { ...fact('f2', 'p1', 'q'.repeat(420), 'project'), tools: ['Rust'] }],
+      skills: ['', '  ', 'Go', 'go'],
+    });
+    expect(r.doc.skills).toEqual(['Go']);
+    expect(r.leftOut.map((l) => l.factId)).toEqual(['f2']);
   });
 
   it('lists the person\u2019s skills and tools named by shown facts, once', () => {
