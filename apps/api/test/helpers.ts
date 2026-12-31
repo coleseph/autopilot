@@ -397,6 +397,7 @@ export const fakeApplications: ApplicationsService = {
       state: 'awaiting_review',
       draftVersion: 1,
       placementReasons: [],
+      atExcludedEmployer: false,
       posting: { title: 'Engineer', company: 'Example', requirements: [] },
       resume: { summary: null, sections: [], skills: [] },
       coverLetter: null,
