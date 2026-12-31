@@ -10018,6 +10018,595 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
+    "/v1/saved-searches": {
+      "get": {
+        "operationId": "savedSearches.list",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": { "type": "string" },
+                          "filters": {
+                            "type": "object",
+                            "properties": {
+                              "q": { "type": "string", "minLength": 1, "maxLength": 200 },
+                              "title": {
+                                "maxItems": 10,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                }
+                              },
+                              "place": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "radiusKm": { "type": "integer", "minimum": 5, "maximum": 300 },
+                              "remote": {
+                                "maxItems": 3,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["onsite", "hybrid", "remote"]
+                                }
+                              },
+                              "remoteCountry": {
+                                "maxItems": 10,
+                                "type": "array",
+                                "items": { "type": "string", "pattern": "^[A-Z]{2}$" }
+                              },
+                              "minPay": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+                              "payCurrency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                              "seniority": {
+                                "maxItems": 10,
+                                "type": "array",
+                                "items": { "type": "string", "pattern": "^[a-z_]{1,24}$" }
+                              },
+                              "company": {
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                }
+                              },
+                              "tier": {
+                                "maxItems": 4,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "employer_posted",
+                                    "employer_claimed",
+                                    "company_site",
+                                    "job_board"
+                                  ]
+                                }
+                              },
+                              "postedWithin": { "type": "number" },
+                              "sponsorship": {
+                                "type": "string",
+                                "enum": ["stated_yes", "not_ruled_out"]
+                              },
+                              "hideGhost": { "type": "boolean" }
+                            },
+                            "additionalProperties": false
+                          },
+                          "cadence": { "type": "string", "enum": ["instant", "daily", "weekly"] },
+                          "byEmail": { "type": "boolean" },
+                          "byPush": { "type": "boolean" },
+                          "paused": { "type": "boolean" },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "filters",
+                          "cadence",
+                          "byEmail",
+                          "byPush",
+                          "paused",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "post": {
+        "operationId": "savedSearches.create",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+                  "filters": {
+                    "type": "object",
+                    "properties": {
+                      "q": { "type": "string", "minLength": 1, "maxLength": 200 },
+                      "title": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "place": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "radiusKm": { "type": "integer", "minimum": 5, "maximum": 300 },
+                      "remote": {
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": { "type": "string", "enum": ["onsite", "hybrid", "remote"] }
+                      },
+                      "remoteCountry": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": { "type": "string", "pattern": "^[A-Z]{2}$" }
+                      },
+                      "minPay": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+                      "payCurrency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "seniority": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": { "type": "string", "pattern": "^[a-z_]{1,24}$" }
+                      },
+                      "company": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "tier": {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "employer_posted",
+                            "employer_claimed",
+                            "company_site",
+                            "job_board"
+                          ]
+                        }
+                      },
+                      "postedWithin": { "type": "number" },
+                      "sponsorship": { "type": "string", "enum": ["stated_yes", "not_ruled_out"] },
+                      "hideGhost": { "type": "boolean" }
+                    },
+                    "additionalProperties": false
+                  },
+                  "cadence": {
+                    "default": "daily",
+                    "type": "string",
+                    "enum": ["instant", "daily", "weekly"]
+                  },
+                  "byEmail": { "default": false, "type": "boolean" },
+                  "byPush": { "default": false, "type": "boolean" }
+                },
+                "required": ["name", "filters"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": { "type": "string" },
+                    "filters": {
+                      "type": "object",
+                      "properties": {
+                        "q": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "title": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "place": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "radiusKm": { "type": "integer", "minimum": 5, "maximum": 300 },
+                        "remote": {
+                          "maxItems": 3,
+                          "type": "array",
+                          "items": { "type": "string", "enum": ["onsite", "hybrid", "remote"] }
+                        },
+                        "remoteCountry": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": { "type": "string", "pattern": "^[A-Z]{2}$" }
+                        },
+                        "minPay": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+                        "payCurrency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                        "seniority": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": { "type": "string", "pattern": "^[a-z_]{1,24}$" }
+                        },
+                        "company": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "tier": {
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "employer_posted",
+                              "employer_claimed",
+                              "company_site",
+                              "job_board"
+                            ]
+                          }
+                        },
+                        "postedWithin": { "type": "number" },
+                        "sponsorship": {
+                          "type": "string",
+                          "enum": ["stated_yes", "not_ruled_out"]
+                        },
+                        "hideGhost": { "type": "boolean" }
+                      },
+                      "additionalProperties": false
+                    },
+                    "cadence": { "type": "string", "enum": ["instant", "daily", "weekly"] },
+                    "byEmail": { "type": "boolean" },
+                    "byPush": { "type": "boolean" },
+                    "paused": { "type": "boolean" },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "filters",
+                    "cadence",
+                    "byEmail",
+                    "byPush",
+                    "paused",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/saved-searches/{id}": {
+      "patch": {
+        "operationId": "savedSearches.patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+                  "filters": {
+                    "type": "object",
+                    "properties": {
+                      "q": { "type": "string", "minLength": 1, "maxLength": 200 },
+                      "title": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "place": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "radiusKm": { "type": "integer", "minimum": 5, "maximum": 300 },
+                      "remote": {
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": { "type": "string", "enum": ["onsite", "hybrid", "remote"] }
+                      },
+                      "remoteCountry": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": { "type": "string", "pattern": "^[A-Z]{2}$" }
+                      },
+                      "minPay": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+                      "payCurrency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                      "seniority": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": { "type": "string", "pattern": "^[a-z_]{1,24}$" }
+                      },
+                      "company": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "tier": {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "employer_posted",
+                            "employer_claimed",
+                            "company_site",
+                            "job_board"
+                          ]
+                        }
+                      },
+                      "postedWithin": { "type": "number" },
+                      "sponsorship": { "type": "string", "enum": ["stated_yes", "not_ruled_out"] },
+                      "hideGhost": { "type": "boolean" }
+                    },
+                    "additionalProperties": false
+                  },
+                  "cadence": { "type": "string", "enum": ["instant", "daily", "weekly"] },
+                  "byEmail": { "type": "boolean" },
+                  "byPush": { "type": "boolean" },
+                  "paused": { "type": "boolean" }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": { "type": "string" },
+                    "filters": {
+                      "type": "object",
+                      "properties": {
+                        "q": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "title": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "place": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "radiusKm": { "type": "integer", "minimum": 5, "maximum": 300 },
+                        "remote": {
+                          "maxItems": 3,
+                          "type": "array",
+                          "items": { "type": "string", "enum": ["onsite", "hybrid", "remote"] }
+                        },
+                        "remoteCountry": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": { "type": "string", "pattern": "^[A-Z]{2}$" }
+                        },
+                        "minPay": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+                        "payCurrency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+                        "seniority": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": { "type": "string", "pattern": "^[a-z_]{1,24}$" }
+                        },
+                        "company": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "tier": {
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "employer_posted",
+                              "employer_claimed",
+                              "company_site",
+                              "job_board"
+                            ]
+                          }
+                        },
+                        "postedWithin": { "type": "number" },
+                        "sponsorship": {
+                          "type": "string",
+                          "enum": ["stated_yes", "not_ruled_out"]
+                        },
+                        "hideGhost": { "type": "boolean" }
+                      },
+                      "additionalProperties": false
+                    },
+                    "cadence": { "type": "string", "enum": ["instant", "daily", "weekly"] },
+                    "byEmail": { "type": "boolean" },
+                    "byPush": { "type": "boolean" },
+                    "paused": { "type": "boolean" },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "filters",
+                    "cadence",
+                    "byEmail",
+                    "byPush",
+                    "paused",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "delete": {
+        "operationId": "savedSearches.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "deleted": { "type": "boolean" } },
+                  "required": ["deleted"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/current-employer": {
       "get": {
         "operationId": "currentEmployer.get",

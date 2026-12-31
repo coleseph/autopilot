@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1659 columns: 5 S3, 96 S2, 884 S1, 674 S0.
+154 tables, 1678 columns: 5 S3, 98 S2, 900 S1, 675 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -173,6 +173,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
+| [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 
 ## 3. Columns by table
 
@@ -3102,4 +3104,43 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `states` | S0 |  |  |
 | `first_listed_at` | S0 |  |  |
 | `hidden` | S0 |  |  |
+
+### Job search
+
+#### saved_searches
+
+Owner **user** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-963: matched as jobs arrive, never by re-running every search. At most 25 per person (service).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `name` | S2 | FN | what the person called the search; never in a log, event or URL |
+| `filters` | S2 | FN | the search filters, with the text query, which can hold personal details |
+| `cadence` | S1 |  | instant \| daily \| weekly: how often an email or push is sent |
+| `by_email` | S1 |  |  |
+| `by_push` | S1 |  |  |
+| `paused` | S1 |  |  |
+| `seen_seq` | S1 |  | how far through the job index this search has been matched |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### saved_search_alerts
+
+Owner **user** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-963: one row per person and role, so a job found by three searches, or posted again, alerts once.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `role_id` | S0 |  | the job role found |
+| `search_id` | S1 |  | the search that found it first; null once that search is deleted |
+| `found_at` | S1 |  |  |
+| `read_at` | S1 |  |  |
+| `emailed_at` | S1 |  |  |
+| `pushed_at` | S1 |  |  |
 

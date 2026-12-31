@@ -240,6 +240,14 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
   },
+  saved_searches: {
+    side: 'candidate',
+    why: 'Job search: the person’s own saved searches (T-963)',
+  },
+  saved_search_alerts: {
+    side: 'candidate',
+    why: 'Job search: the person’s own new-match alerts (T-963)',
+  },
   employer_answers: {
     side: 'candidate',
     why: 'Apply engine: the person’s own current employer and whether to apply there (T-998)',

@@ -3,6 +3,7 @@ import { registerAuthRoutes } from './auth';
 import { registerAiConsentRoutes } from '../ai-consent/routes';
 import { registerCompanyPagesRoutes } from '../company-pages/routes';
 import { registerCurrentEmployerRoutes } from '../current-employer/routes';
+import { registerSavedSearchRoutes } from '../saved-searches/routes';
 import { registerSendApprovalRoutes } from '../send-approval/routes';
 import { registerCatalogRoutes } from '../catalog/routes';
 import { registerJobSearchRoutes } from '../job-search/routes';
@@ -50,6 +51,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerCompanyPagesRoutes(app);
   registerSendApprovalRoutes(app);
   registerCurrentEmployerRoutes(app);
+  registerSavedSearchRoutes(app);
   registerVoiceRoutes(app);
   registerPrivacyRoutes(app);
   registerOnboardingRoutes(app);

@@ -75,6 +75,13 @@ export const fixtures: Record<string, RouteFixture> = {
   'aiConsent.get': {},
   'aiConsent.put': { body: { answer: 'granted', version: 1, client: 'web' } },
   'aiConsent.withdraw': {},
+  'savedSearches.list': {},
+  'savedSearches.create': { body: { name: 'Staff engineer', filters: {} } },
+  'savedSearches.patch': {
+    params: { id: R1 },
+    body: { paused: true },
+  },
+  'savedSearches.delete': { params: { id: R1 } },
   'currentEmployer.get': {},
   'currentEmployer.patch': { body: { none: true, employers: [], client: 'web' } },
   'currentEmployer.put': { body: { none: true, employers: [], client: 'web' } },

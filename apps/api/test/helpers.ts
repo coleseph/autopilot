@@ -28,6 +28,7 @@ import type { PreferencesService } from '../src/preferences/types';
 import type { AiConsentService } from '../src/ai-consent/types';
 import type { CompanyPagesService } from '../src/company-pages/types';
 import type { CurrentEmployerService } from '../src/current-employer/types';
+import type { SavedSearchService } from '../src/saved-searches/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
@@ -239,6 +240,23 @@ const FAKE_EMPLOYER_VIEW = { answered: false, none: false, employers: [] };
 export const fakeCurrentEmployer: CurrentEmployerService = {
   view: () => Promise.resolve(FAKE_EMPLOYER_VIEW),
   save: () => Promise.resolve(FAKE_EMPLOYER_VIEW),
+};
+
+const FAKE_SAVED_SEARCH = {
+  id: '0190f000-0000-7000-8000-0000000000b1',
+  name: 'Staff engineer',
+  filters: {},
+  cadence: 'daily' as const,
+  byEmail: false,
+  byPush: false,
+  paused: false,
+  createdAt: '2026-12-31T00:00:00.000Z',
+};
+export const fakeSavedSearches: SavedSearchService = {
+  list: () => Promise.resolve({ items: [] }),
+  create: () => Promise.resolve(FAKE_SAVED_SEARCH),
+  patch: () => Promise.resolve(FAKE_SAVED_SEARCH),
+  remove: () => Promise.resolve({ deleted: true }),
 };
 
 /** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
@@ -676,6 +694,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     companyPages: fakeCompanyPages,
     sendApproval: fakeSendApproval,
     currentEmployer: fakeCurrentEmployer,
+    savedSearches: fakeSavedSearches,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {
       search: () => Promise.resolve({ results: [], next: null }),

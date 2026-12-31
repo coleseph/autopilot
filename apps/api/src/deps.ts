@@ -18,6 +18,7 @@ import type { PreferencesService } from './preferences/types';
 import type { AiConsentService } from './ai-consent/types';
 import type { CompanyPagesService } from './company-pages/types';
 import type { CurrentEmployerService } from './current-employer/types';
+import type { SavedSearchService } from './saved-searches/types';
 import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
 import type { VoiceService } from './voice/types';
@@ -133,6 +134,8 @@ export interface AppDeps {
   sendApproval: SendApprovalService;
   /** The current-employer answers (T-998). */
   currentEmployer: CurrentEmployerService;
+  /** Saved searches and their alerts (T-963). */
+  savedSearches: SavedSearchService;
   catalog: CatalogService;
   /** Search across every job (T-961). */
   jobSearch: JobSearchPort;

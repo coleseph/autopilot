@@ -375,6 +375,16 @@ export function createClient(opts: ClientOptions) {
     roles: {
       get: (...a: ArgsTuple<R['roles.get']>) => callRoute(routes['roles.get'], a[0], opts),
     },
+    savedSearches: {
+      create: (...a: ArgsTuple<R['savedSearches.create']>) =>
+        callRoute(routes['savedSearches.create'], a[0], opts),
+      delete: (...a: ArgsTuple<R['savedSearches.delete']>) =>
+        callRoute(routes['savedSearches.delete'], a[0], opts),
+      list: (...a: ArgsTuple<R['savedSearches.list']>) =>
+        callRoute(routes['savedSearches.list'], a[0], opts),
+      patch: (...a: ArgsTuple<R['savedSearches.patch']>) =>
+        callRoute(routes['savedSearches.patch'], a[0], opts),
+    },
     selfId: {
       get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),
       put: (...a: ArgsTuple<R['selfId.put']>) => callRoute(routes['selfId.put'], a[0], opts),
