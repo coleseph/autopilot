@@ -348,7 +348,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-826 a refresh writes only what ch
     // A board that does not change is read once a day (T-714 §3.2), in the worst case in full: the
     // day's sweep asks for the listing itself. The log then holds only the board's bookkeeping,
     // about 2 KB a read whatever its size, and not a byte for its jobs.
-    const written = await day();
+    // The log is the whole server's: a clean-up that Postgres starts by itself can land in one of
+    // the days (measured: 1 to 4 MB, about one run in fourteen). Others can only add to it, so the
+    // smallest of three days is the closest to what a refresh writes.
+    const written = Math.min(await day(), await day(), await day());
     console.log(
       `T-826: ${String(before.size)} jobs, table ${String(Math.round(size / 1e6))} MB, log ${(written / 1e6).toFixed(2)} MB (${((100 * written) / size).toFixed(2)}%)`,
     );
