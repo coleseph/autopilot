@@ -181,7 +181,7 @@ const T720_SCREENS: readonly [string, string][] = [
   ['application-detail', `/applications/${FIXTURE_PIPELINE[0]?.id ?? ''}`],
   ['jobs', '/jobs'],
   ['interviews', '/interviews'],
-  ['interview-prep', `/interviews/${FIXTURE_PREP_PACK.itemId}/prep`],
+  ['interview', `/interviews/${FIXTURE_PREP_PACK.itemId}`],
   ['practice', '/interviews/practice'],
   ['review', `/review/${FIXTURE_APPLICATION_ID}`],
   ['onboarding', '/onboarding'],

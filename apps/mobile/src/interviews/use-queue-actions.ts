@@ -3,6 +3,7 @@ import {
   INTERVIEW_ERROR,
   INTERVIEW_NOTICE,
   dismissInterview,
+  linkInterview,
   scheduleInterview,
   thankYouSent,
 } from '@autopilot/app-client/interviews';
@@ -11,6 +12,7 @@ import { useWrite, type Write } from '../data';
 
 export type QueueAction =
   | { readonly kind: 'schedule'; readonly id: string; readonly at: string }
+  | { readonly kind: 'link'; readonly id: string; readonly applicationId: string }
   | { readonly kind: 'thank_you'; readonly id: string }
   | { readonly kind: 'dismiss'; readonly id: string };
 
@@ -35,6 +37,7 @@ export function useQueueActions(reload: () => void): QueueActions {
   const [message, setMessage] = useState<QueueActions['message']>(null);
   const write = useWrite<QueueAction, string>((call, a): Promise<Outcome<string>> => {
     if (a.kind === 'schedule') return scheduleInterview(call, a.id, a.at);
+    if (a.kind === 'link') return linkInterview(call, a.id, a.applicationId);
     if (a.kind === 'thank_you') return thankYouSent(call, a.id);
     return dismissInterview(call, a.id);
   });
