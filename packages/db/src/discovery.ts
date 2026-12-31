@@ -8,13 +8,7 @@ import { TermsFlagsSchema, type CrawlFailReason, type TermsFlags } from '@autopi
 import { storedDescription, upsertHashes } from '@autopilot/core';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import {
-  CLEAN_READ_SET,
-  failSet,
-  GONE_READ_SET,
-  READ_OK_SET,
-  settleRetirement,
-} from './board-retire.js';
+import { CLEAN_READ_SET, failedSet, READ_OK_SET, settleRetirement } from './board-retire.js';
 import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { keptRemoteType, listColumns, needsWrite, WHOLE_POSTING } from './job-upsert-columns.js';
@@ -324,14 +318,9 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
     }
     // A failing board goes back to the backoff rule on last_checked_at (due_at NULL).
     case 'unsupported':
-      return sql`health = 'unsupported', failure_count = failure_count + 1, due_at = NULL,
-          ${failSet('no_connector', at)}`;
     case 'failed':
-      return sql`health = 'failing', failure_count = failure_count + 1, due_at = NULL,
-          ${failSet(check.reason ?? 'unexpected', at)}`;
-    // T-829: a 404 or 410 read counts towards retiring; the board then waits for the health pass.
     case 'gone':
-      return sql`${GONE_READ_SET}, due_at = NULL, ${failSet('board_not_found', at)}`;
+      return failedSet(check, at);
   }
 }
 

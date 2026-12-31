@@ -31,9 +31,26 @@ export const CLEAN_READ_SET = sql`gone_count = 0, gone_first_at = NULL, retired_
 export const READ_OK_SET = (at: ReturnType<typeof clockAt>) =>
   sql`read_ok_at = ${at}, fail_reason = NULL, failing_since = NULL`;
 
-/** T-828 D2: a failed check names its reason; the first failure of a run stamps `failing_since`. */
-export const failSet = (reason: CrawlFailReason, at: ReturnType<typeof clockAt>) =>
-  sql`fail_reason = ${reason}, failing_since = coalesce(failing_since, ${at})`;
+/**
+ * The SET of a check that failed, T-828 D2: it names its reason, and the first failure of a run
+ * stamps `failing_since`. A 404 or 410 (`gone`) also counts towards retiring the board (T-829), and
+ * the board then waits for the health pass; any other failure goes back to the backoff rule.
+ */
+export const failedSet = (
+  check: { readonly status: 'unsupported' | 'failed' | 'gone'; readonly reason?: CrawlFailReason },
+  at: ReturnType<typeof clockAt>,
+) => {
+  const reason =
+    check.status === 'gone'
+      ? 'board_not_found'
+      : check.status === 'unsupported'
+        ? 'no_connector'
+        : (check.reason ?? 'unexpected');
+  const fail = sql`fail_reason = ${reason}, failing_since = coalesce(failing_since, ${at})`;
+  if (check.status === 'gone') return sql`${GONE_READ_SET}, due_at = NULL, ${fail}`;
+  const health = check.status === 'failed' ? sql`'failing'` : sql`'unsupported'`;
+  return sql`health = ${health}, failure_count = failure_count + 1, due_at = NULL, ${fail}`;
+};
 
 export interface RetireResult {
   readonly retired: boolean;
