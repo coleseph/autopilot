@@ -484,6 +484,8 @@ jobs:
           python-version: '3.13'
       - run: python3 docs/security/tools/check.py
       - run: python3 tools/ci/gen-s3-fields.py --check
+      - name: every generated file is what its generator writes (T-887)
+        run: pnpm ci:generated
       - run: python3 -m pip install --quiet pytest && python3 -m pytest docs/adr
       - run: python3 docs/security/tools/launch_gate.py --verify
       - run: python3 -m pytest docs/security/tools

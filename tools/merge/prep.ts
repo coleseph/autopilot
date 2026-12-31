@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { git } from './diff.ts';
 import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
+import { mergeReasons, REASONS } from './reasons.ts';
 import { keepBothRows, MARKER_SIZE, rowName } from './rows.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
@@ -48,10 +49,9 @@ const isSnapshot = (p: string): boolean =>
   /^packages\/db\/migrations\/meta\/\d+_snapshot\.json$/u.test(p);
 /**
  * Files built from the data registers (docs/security/register and the classification). Every one is
- * checked against its generator in CI: docs/security/tools/check.py for the security docs and the two
- * contracts files, the llm-gateway and observability register tests for the other two. So the reviewers
- * read the register, never these, and prep rebuilds them on main's base, because each carries counts or
- * a hash of the whole register that every other register change moves.
+ * rebuilt and compared in full in CI by `pnpm ci:generated` (generated.ts). So the reviewers read the
+ * register, never these, and prep rebuilds them on main's base, because each carries counts or a hash of
+ * the whole register that every other register change moves.
  */
 export const REGISTER_OUTPUTS: readonly string[] = [
   'docs/security/data-classification.md',
@@ -67,14 +67,14 @@ export const REGISTER_OUTPUTS: readonly string[] = [
   'packages/observability/src/classification.generated.ts',
 ];
 /** The generators of REGISTER_OUTPUTS, each run only when its script is in the tree. */
-const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
+export const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
   ['python3', 'docs/security/tools/gen.py'],
   ['python3', 'packages/llm-gateway/scripts/gen_register.py'],
   ['node', 'tools/observability/gen-classification.mjs'],
   ['python3', 'tools/privacy/gen-register.py'],
 ];
 /** Outputs a generator writes unformatted; prettier runs on them after (as `pnpm gen:privacy` does). */
-const FORMAT_AFTER: readonly string[] = ['packages/core/src/privacy/register.generated.ts'];
+export const FORMAT_AFTER: readonly string[] = ['packages/core/src/privacy/register.generated.ts'];
 
 interface Build {
   readonly outputs: readonly string[];
@@ -84,13 +84,15 @@ interface Build {
   readonly env?: Readonly<Record<string, string>>;
   /** The script writes it unformatted. */
   readonly format?: true;
+  /** The test that compares it in full, for one too slow to rebuild in `pnpm ci:generated`. */
+  readonly comparedBy?: string;
 }
 /**
- * Other files built from reviewed source, each compared with its generator in CI: `gen:api:check`, the
- * `security-docs` job, and the two infra tests themselves. They are slower to build or rarely move, so
- * prep rebuilds them only when main and the branch both changed one (T-861).
+ * Other files built from reviewed source, each compared in full in CI: by `pnpm ci:generated`, or by the
+ * test in `comparedBy`. They are slower to build or rarely move, so prep rebuilds them only when main and
+ * the branch both changed one (T-861).
  */
-const BUILDS: readonly Build[] = [
+export const BUILDS: readonly Build[] = [
   {
     outputs: [
       'packages/contracts/src/openapi.json',
@@ -108,11 +110,13 @@ const BUILDS: readonly Build[] = [
   {
     outputs: ['infra/test/__snapshots__/snapshot.test.ts.snap'],
     script: 'infra/test/snapshot.test.ts',
+    comparedBy: 'infra/test/snapshot.test.ts',
     command: ['pnpm', 'exec', 'vitest', 'run', 'infra/test/snapshot.test.ts', '-u'],
   },
   {
     outputs: ['infra/test/fixtures/auto-lane-flat.json'],
     script: 'infra/test/auto-lane-split.test.ts',
+    comparedBy: 'infra/test/auto-lane-split.test.ts',
     command: ['pnpm', 'exec', 'vitest', 'run', 'infra/test/auto-lane-split.test.ts'],
     env: { UPDATE_AUTO_LANE_FIXTURE: '1' },
     format: true,
@@ -154,7 +158,13 @@ function bothRows(path: string): { text: string; rows: readonly string[] } | und
   const name = rowName(path);
   // Stages 1 to 3 of a conflicted file: the common ancestor, the branch's side and main's side.
   const stages = lines(git(['ls-files', '--unmerged', '--', path])).length;
-  if (name === undefined || stages !== 3) return undefined;
+  if (stages !== 3) return undefined;
+  if (path === REASONS) {
+    const [base, branch, main] = [1, 2, 3].map((n) => git(['show', `:${n}:${path}`]));
+    const text = mergeReasons(base ?? '', main ?? '', branch ?? '');
+    return text === undefined ? undefined : { text, rows: ['merged by criterion'] };
+  }
+  if (name === undefined) return undefined;
   const dir = mkdtempSync(join(tmpdir(), 'merge-prep-'));
   try {
     const [base, branch, main] = [1, 2, 3].map((n) => {
