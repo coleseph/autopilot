@@ -75,6 +75,9 @@ export const fixtures: Record<string, RouteFixture> = {
   'aiConsent.get': {},
   'aiConsent.put': { body: { answer: 'granted', version: 1, client: 'web' } },
   'aiConsent.withdraw': {},
+  'currentEmployer.get': {},
+  'currentEmployer.patch': { body: { none: true, employers: [], client: 'web' } },
+  'currentEmployer.put': { body: { none: true, employers: [], client: 'web' } },
   'sendApproval.get': {},
   'sendApproval.grant': {
     body: {
