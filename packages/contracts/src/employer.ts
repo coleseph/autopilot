@@ -71,6 +71,7 @@ const Ok = z.object({ ok: z.literal(true) });
 const OrgParams = strict({ orgId: Id });
 const MemberParams = strict({ orgId: Id, memberId: Id });
 const InvitationParams = strict({ orgId: Id, invitationId: Id });
+const ClaimParams = strict({ orgId: Id, claimId: Id });
 
 export const EmployerMe = z.object({
   id: Id,
@@ -200,6 +201,92 @@ export const employerInvitationsAccept = defineContract({
   rateLimit: 'employer_auth',
 });
 
+/** T-966 part 3b: a domain claim as its organisation sees it. Never the token, never evidence text. */
+export const CLAIM_METHODS = ['dns', 'file'] as const;
+export const ClaimStatusSchema = z.enum([
+  'pending',
+  'review',
+  'verified',
+  'rejected',
+  'disputed',
+  'lapsed',
+  'expired',
+]);
+export const ClaimFlagSchema = z.enum([
+  'free_mail',
+  'look_alike',
+  'new_domain',
+  'no_business_record',
+  'already_claimed',
+]);
+export const EmployerClaim = z.object({
+  id: Id,
+  domain: z.string(),
+  method: z.enum(CLAIM_METHODS),
+  status: ClaimStatusSchema,
+  flags: z.array(ClaimFlagSchema),
+  failCount: z.int().min(0),
+  lastCheckedAt: z.iso.datetime().nullable(),
+  verifiedAt: z.iso.datetime().nullable(),
+  expiresAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+});
+export type EmployerClaim = z.infer<typeof EmployerClaim>;
+/** 32 random bytes in unpadded base32 (T-966 D9): what goes in the TXT record or the file. */
+export const ClaimToken = z.string().regex(/^[A-Z2-7]{52}$/);
+
+export const employerClaimsList = defineContract({
+  id: 'employer.claims.list',
+  method: 'GET',
+  path: '/v1/employer/orgs/:orgId/claims',
+  params: OrgParams,
+  response: z.object({ items: z.array(EmployerClaim) }),
+  auth: OWNER,
+  requiresVerifiedOrg: false, // an unverified organisation is the one that files claims (T-966 D6)
+});
+
+export const employerClaimsCreate = defineContract({
+  id: 'employer.claims.create',
+  method: 'POST',
+  path: '/v1/employer/orgs/:orgId/claims',
+  params: OrgParams,
+  body: strict({ domain: z.string().trim().min(3).max(253), method: z.enum(CLAIM_METHODS) }),
+  /** The token is returned this once and never stored (only its SHA-256 is). */
+  response: z.object({
+    id: Id,
+    domain: z.string(),
+    method: z.enum(CLAIM_METHODS),
+    token: ClaimToken,
+    /** What to publish: the record name and value for DNS, the address and the file's text for a file. */
+    instructions: z.object({ where: z.string(), value: z.string() }),
+    expiresAt: z.iso.datetime(),
+  }),
+  auth: OWNER,
+  rateLimit: 'employer_invite',
+  requiresVerifiedOrg: false, // an unverified organisation is the one that files claims (T-966 D6)
+});
+
+export const employerClaimsCheck = defineContract({
+  id: 'employer.claims.check',
+  method: 'POST',
+  path: '/v1/employer/orgs/:orgId/claims/:claimId/check',
+  params: ClaimParams,
+  response: Ok,
+  auth: OWNER,
+  rateLimit: 'employer_invite',
+  requiresVerifiedOrg: false, // an unverified organisation is the one that files claims (T-966 D6)
+});
+
+export const employerClaimsWithdraw = defineContract({
+  id: 'employer.claims.withdraw',
+  method: 'DELETE',
+  path: '/v1/employer/orgs/:orgId/claims/:claimId',
+  params: ClaimParams,
+  response: Ok,
+  auth: OWNER,
+  requiresVerifiedOrg: false, // an unverified organisation is the one that files claims (T-966 D6)
+});
+
 /**
  * Employer sign-in (part 2b, D3) with the employer's own WorkOS client: the employer web app asks
  * for the provider URL, the provider sends the browser back to the web app, and the web app hands
@@ -252,4 +339,8 @@ export const employerRoutes = {
   employerInvitationsCreate,
   employerInvitationsRevoke,
   employerInvitationsAccept,
+  employerClaimsList,
+  employerClaimsCreate,
+  employerClaimsCheck,
+  employerClaimsWithdraw,
 } as const;
