@@ -180,6 +180,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 placing a drafted application
     web = await loginDataAccess(tdb, 'app');
     await confirmTermsForTest(tdb, 'greenhouse');
     await q("INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'w_a', 'a@x.test')", [A]);
+    // T-998: an automatic send waits until the person has said who they work for now.
+    await q("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [A]);
     await q(
       "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type) VALUES ('email', 1, 'email', 'safe', 'S2', 'email')",
     );

@@ -121,6 +121,9 @@ export const AUDIT_ACTIONS = [
   'ai_consent.grant',
   'ai_consent.decline',
   'ai_consent.withdraw',
+  /** T-998: the current-employer answers. Target is the answer count by kind (`never:1,usual:0`), never a name. */
+  'employer_answers.set',
+  'employer_answers.loosen',
   /** T-955: the send approval. Target is `v<text version>` plus field names or counts, never text, companies or answers. */
   'send_approval.grant',
   'send_approval.widen',
@@ -233,6 +236,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'ai_consent.grant': 'T-924',
   'ai_consent.decline': 'T-924',
   'ai_consent.withdraw': 'T-924',
+  'employer_answers.set': 'T-998',
+  'employer_answers.loosen': 'T-998',
   'company_page.request': 'T-951',
   'company_page.decided': 'T-951',
   'guest.cleared': 'T-863',
@@ -273,6 +278,8 @@ export const AUDIT_TARGET_TYPES = [
   'ai_consent',
   /** T-955: `v<text version>[:<field names or counts>]`; never the text, a company or an answer. */
   'send_approval',
+  /** T-998: `<kind>:<count>` pairs, never an employer name. */
+  'employer_answers',
   /** T-951: the company page request's own id; never the address. */
   'company_page',
 ] as const;

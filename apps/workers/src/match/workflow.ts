@@ -55,7 +55,7 @@ import { decideLanes, type LaneSettings } from './lanes.js';
 import { placeMatches } from './placer.js';
 import { upgradeRecalled } from './recall-upgrade.js';
 import { defineWorkflow } from '../workflows/define.js';
-import { step } from '../workflows/steps.js';
+import { step as runStep, type RetryPolicy } from '../workflows/steps.js';
 
 import { currentOrigin } from '@autopilot/observability';
 /** Recall sizes (design section 1): title hits plus the nearest vectors. */
@@ -78,6 +78,8 @@ export const DEFAULT_LANE_SETTINGS: LaneSettings = {
 };
 
 export interface MatchDeps {
+  /** How a failed step is run again; the default is DEFAULT_RETRY. Tests make it quick. */
+  readonly retry?: Partial<RetryPolicy>;
   readonly data: DataAccess;
   /** Defaults to DEFAULT_LANE_SETTINGS (the database switch of each hiring system). */
   readonly lane?: LaneSettings;
@@ -144,6 +146,8 @@ export function rerankJobsText(
 export function registerMatchProfile(deps: MatchDeps, variant?: string) {
   const now = deps.now ?? (() => new Date());
   const laneSettings = deps.lane ?? DEFAULT_LANE_SETTINGS;
+  const step = <T>(name: string, fn: () => Promise<T>) =>
+    runStep(name, fn, deps.retry === undefined ? {} : { retry: deps.retry });
   const sys = <T>(input: MatchProfileInput, name: string, fn: (tx: Tx) => Promise<T>) =>
     deps.data.withSystemTx(
       {

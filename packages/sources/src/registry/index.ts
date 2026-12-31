@@ -6,3 +6,4 @@ export * from './health.js';
 export * from './html.js';
 export * from './types.js';
 export * from './user-board.js';
+export * from './domain-link.js';
