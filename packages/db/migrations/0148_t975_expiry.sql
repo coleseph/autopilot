@@ -129,3 +129,66 @@ REVOKE ALL ON FUNCTION app_visibility_expire() FROM PUBLIC;--> statement-breakpo
 REVOKE ALL ON FUNCTION app_visibility_due_reminders() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app_visibility_expire() TO autopilot_worker;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app_visibility_due_reminders() TO autopilot_worker;
+--> statement-breakpoint
+-- The candidate's own card, as an employer would see it (the preview), through the card link. The user
+-- comes from the session, never from an argument; no other card is reachable.
+CREATE FUNCTION app_visibility_my_card() RETURNS jsonb
+  LANGUAGE plpgsql SECURITY DEFINER STABLE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.auth_lookup = ''
+  SET app.billing_lookup = ''
+  SET app.gmail_lookup = ''
+  SET app.support_user = ''
+  SET app.support_scope = ''
+  SET app.support_check = ''
+  SET app.audio_sweep = ''
+  SET app.job_closure = ''
+  SET app.llm_budget = ''
+  SET app.enrich_demand = ''
+  SET app.notify_lookup = ''
+  SET app.files_sweep = ''
+  SET app.outbox_admin = ''
+  SET app.match_fanout = ''
+  SET app.ops_metrics = ''
+  SET app.email_fingerprint = ''
+  SET app.audit_export = ''
+  SET app.account_flags = ''
+  SET app.posting_clear = ''
+  SET app.push_token_claim = ''
+  SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
+  SET app.send_health = ''
+  SET app.job_archive = ''
+  SET app.employer_user_id = ''
+  SET app.employer_org_id = ''
+  SET app.crawl_demand = ''
+  SET app.detail_request = ''
+  SET app.invite_redeem = ''
+  SET app.staff_id = ''
+  SET app.state_transition = ''
+  SET app.trace_id = ''
+AS $$
+DECLARE
+  v_user uuid := app_current_user_id();
+  v_out jsonb;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'a signed-in user is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT jsonb_build_object('shown', c.visible AND c.expires_at > now(), 'roleFamily', f.name,
+           'levelBand', c.level_band, 'regionCode', c.region_code, 'skillKeys', to_jsonb(c.skill_keys),
+           'workModes', to_jsonb(c.work_modes), 'relocationOk', c.relocation_ok,
+           'activeThisMonth', c.active_this_month)
+    INTO v_out
+    FROM candidate_visibility v
+    JOIN shared_candidate_cards c ON c.card_id = v.card_id
+    JOIN title_families f ON f.id = c.role_family_id
+    WHERE v.user_id = v_user AND v.status = 'active';
+  RETURN v_out;
+END
+$$;
+--> statement-breakpoint
+ALTER FUNCTION app_visibility_my_card() OWNER TO autopilot_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_visibility_my_card() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app_visibility_my_card() TO autopilot_app;--> statement-breakpoint
+GRANT SELECT ("id", "name") ON "title_families" TO autopilot_migrator;

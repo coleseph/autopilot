@@ -280,3 +280,23 @@ export async function dueReminders(tx: Tx): Promise<DueReminder[]> {
   );
   return res.rows.map((r) => ({ userId: r.user_id, step: r.step === 2 ? 2 : 1 }));
 }
+
+export const CardPreview = z.object({
+  /** False while the card is held back (too few people in its group) or past its end. */
+  shown: z.boolean(),
+  roleFamily: z.string(),
+  levelBand: z.enum(['entry', 'mid', 'senior', 'staff_plus']),
+  regionCode: z.string().nullable(),
+  skillKeys: z.array(z.string()),
+  workModes: z.array(z.enum(['remote', 'hybrid', 'onsite'])),
+  relocationOk: z.boolean().nullable(),
+  activeThisMonth: z.boolean().nullable(),
+});
+export type CardPreview = z.infer<typeof CardPreview>;
+
+/** The caller's own card as an employer would see it, or null when none stands. */
+export async function readMyCard(tx: Tx): Promise<CardPreview | null> {
+  const res = await tx.execute<{ c: unknown }>(sql`SELECT app_visibility_my_card() AS c`);
+  const c = res.rows[0]?.c;
+  return c === null || c === undefined ? null : CardPreview.parse(c);
+}

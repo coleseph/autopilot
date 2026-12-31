@@ -19,6 +19,7 @@ import {
   dueReminders,
   expireCards,
   optIn,
+  readMyCard,
   readVisibility,
   renewVisibility,
   suggestBlocks,
@@ -280,6 +281,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 part 3: the candidate side', 
     const s = await withUserTx(app, id, (tx) => suggestBlocks(tx, id));
     expect(s.matches).toEqual([{ companyId: acme, name: 'Zed Inc.', source: 'current_job' }]);
     expect(s.unmatched).toEqual(['TinyCo']);
+  });
+
+  it('T-975: the preview is the caller’s own card only, and carries no id or user', async () => {
+    const mine = await person();
+    const other = await person();
+    await withProfile(mine);
+    await withProfile(other);
+    await withUserTx(app, mine, (tx) =>
+      optIn(tx, mine, { chosen: FACTS, blocks: [], now: new Date() }),
+    );
+    const card = await withUserTx(app, mine, (tx) => readMyCard(tx));
+    expect(card).not.toBeNull();
+    expect(Object.keys(card ?? {}).sort()).toEqual([
+      'activeThisMonth',
+      'levelBand',
+      'regionCode',
+      'relocationOk',
+      'roleFamily',
+      'shown',
+      'skillKeys',
+      'workModes',
+    ]);
+    expect(await withUserTx(app, other, (tx) => readMyCard(tx))).toBeNull();
+    await withUserTx(app, mine, (tx) => withdrawVisibility(tx, mine));
+    expect(await withUserTx(app, mine, (tx) => readMyCard(tx))).toBeNull();
   });
 
   it('T-975: another candidate cannot read or change this one’s visibility rows', async () => {
