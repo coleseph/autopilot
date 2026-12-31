@@ -119,9 +119,7 @@ export async function runDirectorySeed(
  * board, moves its jobs, and records who added it. The filters of D3 hide an unconfirmed board from
  * everyone else, so run it once before they matter; running it again changes nothing.
  */
-export function runUserBoardBackfill(
-  data: DataAccess,
-): Promise<{ fixed: number; remaining: number }> {
+export function correctUserBoards(data: DataAccess): Promise<{ fixed: number; remaining: number }> {
   const nameOf = (b: { ats: string; slug: string }) => {
     const name = boardCompanyName({ slug: b.slug });
     return { name, normalized: normalizeCompanyName(name) };

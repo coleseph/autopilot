@@ -9,7 +9,7 @@
  */
 import { createDataAccess } from '@autopilot/db';
 import { initTracing, withSystemTrace } from '@autopilot/observability';
-import { runUserBoardBackfill } from './index.js';
+import { correctUserBoards } from './index.js';
 
 const url = process.env['DATABASE_URL'];
 if (url === undefined || url === '') {
@@ -23,7 +23,7 @@ const data = createDataAccess({
 });
 const tracing = initTracing({ service: 'ops' });
 try {
-  const out = await withSystemTrace('ops_script', () => runUserBoardBackfill(data));
+  const out = await withSystemTrace('ops_script', () => correctUserBoards(data));
   console.log(JSON.stringify(out));
 } finally {
   await data.close();
