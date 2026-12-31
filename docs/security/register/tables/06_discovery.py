@@ -36,7 +36,7 @@ table("crawl_board_events", "Discovery", "global", "T-950", "1 year", [
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))
-table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for analytics", G(
+table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827)", G(
     ("source_id", "S0"), ("company_id", "S0"), ("board_id", "S0"), ("external_id", "S0"),
     ("canonical_url", "S0", "U"), ("title", "S0", "U"), ("title_id", "S0"), ("seniority", "S0"),
     ("location", "S0", "U"), ("remote_type", "S0"), ("comp_min", "S0"), ("comp_max", "S0"),
@@ -66,7 +66,7 @@ table("geo_places", "Discovery", "global", "T-306", "versioned; GeoNames cities1
     ("name", "S0"), ("ascii_name", "S0"), ("region", "S0"), ("country", "S0"), ("lat", "S0"),
     ("lon", "S0"), ("population", "S0"), ("alt_names", "S0")))
 table("job_enrichments", "Discovery", "global", "T-306",
-      "unreferenced rows deleted after 90 days (T-307 sweep)", G(
+      "unreferenced rows deleted after 90 days (T-827)", G(
     ("content_hash", "S0"), ("enrichment_version", "S0"),
     ("requirements", "S0", "U", "model output derived from untrusted posting text"),
     ("knockouts", "S0", "U", "model output derived from untrusted posting text"),

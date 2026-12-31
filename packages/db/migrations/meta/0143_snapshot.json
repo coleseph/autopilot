@@ -1,5 +1,5 @@
 {
-  "id": "46d2d615-6cae-4cc0-9cfc-0abf12b07a8f",
+  "id": "43a295aa-0e5e-4eed-8ed5-15e1ef98a324",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6315,6 +6315,28 @@
           ],
           "isUnique": false,
           "where": "dedupe_fingerprint IS NULL AND normalized_title IS NOT NULL AND description_text IS NOT NULL AND NOT (enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "jobs_archive_due_idx": {
+          "name": "jobs_archive_due_idx",
+          "columns": [
+            {
+              "expression": "closed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "closed_at IS NOT NULL AND content_hash IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -55,6 +55,14 @@ describe('lane policy v2 at the match stage (T-956)', () => {
     expect(place().provisional).toBe(true);
   });
 
+  it('an unanswered eligibility question is stored as `knockout`, the code the send facts count (part 5)', () => {
+    const placed = place({ knockoutUnknowns: 1 });
+    expect(placed.reasons.map((r) => r.code)).toContain('knockout');
+    // Asked once: not a send, though the lane after the answer is still Auto.
+    expect(placed.outcome).toBe('ask');
+    expect(place().reasons.map((r) => r.code)).not.toContain('knockout');
+  });
+
   it('the approval covers a match only by its profile-level rules', () => {
     const match = { profileId: P, companyId: C };
     expect(matchStageCover(approval(), match, 2)).toEqual({ covered: true });

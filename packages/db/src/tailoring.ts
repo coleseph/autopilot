@@ -141,3 +141,20 @@ export async function loadTailoringInputs(
     voice: { styleFeatures: v?.style_features ?? null, bannedPhrases: v?.banned_phrases ?? [] },
   };
 }
+
+export interface BaseResumeInputs {
+  readonly roles: TailoringInputs['roles'];
+  readonly facts: TailoringInputs['facts'];
+  readonly skills: string[];
+}
+
+/**
+ * What the first resume is made from (T-741 part 2): the same confirmed evidence and skills the
+ * tailoring step reads, without a posting. Call inside the user's transaction.
+ */
+export async function loadBaseResumeInputs(tx: Tx, userId: string): Promise<BaseResumeInputs> {
+  const { roles, facts } = await loadEvidence(tx, userId);
+  const skills = await tx.execute<{ name: string }>(sql`
+    SELECT name FROM skills WHERE user_id = ${userId} ORDER BY lower(name)`);
+  return { roles, facts, skills: skills.rows.map((s) => s.name) };
+}

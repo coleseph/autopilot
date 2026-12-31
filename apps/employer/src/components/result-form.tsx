@@ -12,10 +12,12 @@ import type { FormResult } from '../app/actions.js';
 export function ResultForm({
   action,
   submitLabel,
+  tokenLabel = 'Invitation code',
   children,
 }: {
   action: (prev: FormResult, form: FormData) => Promise<FormResult>;
   submitLabel: string;
+  tokenLabel?: string;
   children: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, { ok: true });
@@ -31,7 +33,7 @@ export function ResultForm({
       {state.token === undefined ? null : (
         <p>
           <label>
-            Invitation code
+            {tokenLabel}
             <input readOnly value={state.token} autoComplete="off" spellCheck={false} />
           </label>
         </p>
