@@ -5,6 +5,7 @@
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
+import { LLM_BUDGET_SHARE } from '@autopilot/observability/alert-rules';
 import { costFloor } from './cost-floor.js';
 import { build, SERVICES_CONTEXT } from './helpers.js';
 
@@ -82,4 +83,48 @@ describe('T-981 where the private endpoints are', { timeout: 120_000 }, () => {
     expect(interfaces).toHaveLength(9);
     for (const r of interfaces) expect(r.Properties['PrivateDnsEnabled']).toBe(true);
   });
+});
+
+describe('T-981 what the budget change must not loosen (Security)', { timeout: 120_000 }, () => {
+  type Res = { Type: string; Properties: Record<string, unknown> };
+  const template = (name: 'dev' | 'staging' | 'prod') => {
+    const stacks = envs[name];
+    if (stacks === undefined) throw new Error(`${name} not built`);
+    return (Template.fromStack(stacks.platform).toJSON() as { Resources: Record<string, Res> })
+      .Resources;
+  };
+  // The daily limit before T-981, from the budgets of that time (dev 150, staging 300, prod 1000).
+  const BEFORE = { dev: 150, staging: 300, prod: 1000 } as const;
+  for (const name of ['dev', 'staging', 'prod'] as const) {
+    it(`${name}: the model spend alarm keeps its limit`, () => {
+      const alarm = Object.values(template(name)).find(
+        (r) =>
+          r.Type === 'AWS::CloudWatch::Alarm' &&
+          JSON.stringify(r.Properties).includes('llm-budget-burn'),
+      );
+      const share = loadConfig(name, (k) => ctx[k]).llmMonthlyBudgetUsd;
+      expect(share).toBe(BEFORE[name]);
+      expect(alarm?.Properties['Threshold']).toBeCloseTo(
+        ((BEFORE[name] * LLM_BUDGET_SHARE) / 30) * 2,
+        6,
+      );
+    });
+    it(`${name}: the bastion sits in the zone of its three Session Manager endpoints`, () => {
+      const res = template(name);
+      const bastion = Object.values(res).find((r) => r.Type === 'AWS::EC2::Instance');
+      const zone = bastion?.Properties['AvailabilityZone'];
+      expect(typeof zone).toBe('string');
+      const ssm = Object.values(res).filter(
+        (r) =>
+          r.Type === 'AWS::EC2::VPCEndpoint' &&
+          /ssm|ec2messages/u.test(JSON.stringify(r.Properties['ServiceName'])),
+      );
+      expect(ssm).toHaveLength(3);
+      for (const e of ssm) {
+        const ids = (e.Properties['SubnetIds'] as { Ref: string }[]).map((x) => x.Ref);
+        expect(ids).toHaveLength(1);
+        expect(res[ids[0] as string]?.Properties['AvailabilityZone']).toBe(zone);
+      }
+    });
+  }
 });

@@ -109,16 +109,10 @@
         "PolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Audit/TrailLogs/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Audit/TrailLogs/Resource", "Arn"]
               }
             }
           ],
@@ -179,20 +173,14 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/runner"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "AutoRunner/Logs/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["AutoRunner/Logs/Resource", "Arn"]
                     },
                     ":*"
                   ]
@@ -207,10 +195,7 @@
                   "",
                   [
                     {
-                      "getAtt": [
-                        "AutoRunner/Handoff/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["AutoRunner/Handoff/Resource", "Arn"]
                     },
                     "/attempts/*"
                   ]
@@ -222,10 +207,7 @@
               "Action": "s3:GetBucketLocation",
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "AutoRunner/Handoff/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["AutoRunner/Handoff/Resource", "Arn"]
               },
               "Sid": "ReadAttemptEnvFileBucketLocation"
             },
@@ -235,19 +217,13 @@
                 "StringEquals": {
                   "kms:ViaService": "s3.us-east-1.amazonaws.com",
                   "kms:EncryptionContext:aws:s3:arn": {
-                    "getAtt": [
-                      "AutoRunner/Handoff/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["AutoRunner/Handoff/Resource", "Arn"]
                   }
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Secrets/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
               },
               "Sid": "DecryptAttemptEnvFile"
             }
@@ -443,10 +419,7 @@
                   [
                     "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
                     {
-                      "getAtt": [
-                        "Database/Postgres/Resource",
-                        "DbiResourceId"
-                      ]
+                      "getAtt": ["Database/Postgres/Resource", "DbiResourceId"]
                     },
                     "/autopilot_breakglass_login"
                   ]
@@ -493,15 +466,10 @@
               "Sid": "BastionPortForwardOnly"
             },
             {
-              "Action": [
-                "ssm:ResumeSession",
-                "ssm:TerminateSession"
-              ],
+              "Action": ["ssm:ResumeSession", "ssm:TerminateSession"],
               "Condition": {
                 "StringLike": {
-                  "ssm:resourceTag/aws:ssmmessages:session-id": [
-                    "${aws:userid}"
-                  ]
+                  "ssm:resourceTag/aws:ssmmessages:session-id": ["${aws:userid}"]
                 }
               },
               "Effect": "Allow",
@@ -525,18 +493,11 @@
         "AssumeRolePolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "sts:AssumeRole",
-                "sts:SetSourceIdentity",
-                "sts:TagSession"
-              ],
+              "Action": ["sts:AssumeRole", "sts:SetSourceIdentity", "sts:TagSession"],
               "Effect": "Allow",
               "Principal": {
                 "AWS": {
-                  "getAtt": [
-                    "Breakglass/BrokerRole/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Breakglass/BrokerRole/Resource", "Arn"]
                 }
               }
             }
@@ -564,27 +525,18 @@
         "PolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": [
                 {
-                  "getAtt": [
-                    "Breakglass/BrokerLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Breakglass/BrokerLogs/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Breakglass/BrokerLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Breakglass/BrokerLogs/Resource", "Arn"]
                       },
                       ":*"
                     ]
@@ -602,38 +554,22 @@
               ],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Breakglass/Requests/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Breakglass/Requests/Resource", "Arn"]
               },
               "Sid": "RequestTable"
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:DescribeKey",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:DescribeKey", "kms:GenerateDataKey"],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Breakglass/Key/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Breakglass/Key/Resource", "Arn"]
               }
             },
             {
-              "Action": [
-                "sts:AssumeRole",
-                "sts:TagSession"
-              ],
+              "Action": ["sts:AssumeRole", "sts:TagSession"],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Breakglass/AccessRole/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Breakglass/AccessRole/Resource", "Arn"]
               },
               "Sid": "AssumeAccessRole"
             }
@@ -685,10 +621,7 @@
               "Action": "lambda:InvokeFunction",
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Breakglass/Broker/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Breakglass/Broker/Resource", "Arn"]
               },
               "Sid": "InvokeBreakglassBroker"
             }
@@ -785,27 +718,18 @@
         "PolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": [
                 {
-                  "getAtt": [
-                    "Breakglass/ReviewerLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Breakglass/ReviewerLogs/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Breakglass/ReviewerLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Breakglass/ReviewerLogs/Resource", "Arn"]
                       },
                       ":*"
                     ]
@@ -815,16 +739,10 @@
               "Sid": "OwnLogsOnly"
             },
             {
-              "Action": [
-                "dynamodb:GetItem",
-                "dynamodb:Scan"
-              ],
+              "Action": ["dynamodb:GetItem", "dynamodb:Scan"],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Breakglass/Requests/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Breakglass/Requests/Resource", "Arn"]
               },
               "Sid": "RequestTableRead"
             },
@@ -832,35 +750,20 @@
               "Action": "dynamodb:UpdateItem",
               "Condition": {
                 "ForAllValues:StringEquals": {
-                  "dynamodb:Attributes": [
-                    "id",
-                    "status",
-                    "reviewedAt",
-                    "expiresAt"
-                  ]
+                  "dynamodb:Attributes": ["id", "status", "reviewedAt", "expiresAt"]
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Breakglass/Requests/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Breakglass/Requests/Resource", "Arn"]
               },
               "Sid": "MarkReviewedOnly"
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:DescribeKey",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:DescribeKey", "kms:GenerateDataKey"],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Breakglass/Key/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Breakglass/Key/Resource", "Arn"]
               }
             }
           ],
@@ -950,20 +853,14 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Compute/AdminLogs/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Compute/AdminLogs/Resource", "Arn"]
                     },
                     ":*"
                   ]
@@ -971,10 +868,7 @@
               }
             },
             {
-              "Action": [
-                "secretsmanager:DescribeSecret",
-                "secretsmanager:GetSecretValue"
-              ],
+              "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -997,10 +891,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Secrets/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
               }
             }
           ],
@@ -1092,10 +983,7 @@
                   [
                     "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
                     {
-                      "getAtt": [
-                        "Database/Postgres/Resource",
-                        "DbiResourceId"
-                      ]
+                      "getAtt": ["Database/Postgres/Resource", "DbiResourceId"]
                     },
                     "/autopilot_support_login"
                   ]
@@ -1123,32 +1011,20 @@
                 "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
                 "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
-                  "getAtt": [
-                    "Storage/AccessLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/AlbLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/LogArchive/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AccessLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -1159,10 +1035,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AlbLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -1173,10 +1046,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/LogArchive/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -1253,20 +1123,14 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Compute/ApiLogs/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Compute/ApiLogs/Resource", "Arn"]
                     },
                     ":*"
                   ]
@@ -1274,10 +1138,7 @@
               }
             },
             {
-              "Action": [
-                "secretsmanager:DescribeSecret",
-                "secretsmanager:GetSecretValue"
-              ],
+              "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -1324,10 +1185,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Secrets/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
               }
             }
           ],
@@ -1419,10 +1277,7 @@
                   [
                     "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
                     {
-                      "getAtt": [
-                        "Database/Postgres/Resource",
-                        "DbiResourceId"
-                      ]
+                      "getAtt": ["Database/Postgres/Resource", "DbiResourceId"]
                     },
                     "/autopilot_app_login"
                   ]
@@ -1431,12 +1286,7 @@
               "Sid": "RdsIamAuth"
             },
             {
-              "Action": [
-                "s3:DeleteObject",
-                "s3:GetObject",
-                "s3:GetObjectVersion",
-                "s3:PutObject"
-              ],
+              "Action": ["s3:DeleteObject", "s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -1444,10 +1294,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -1458,10 +1305,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/PracticeAudio/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/PracticeAudio/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -1470,20 +1314,14 @@
               ]
             },
             {
-              "Action": [
-                "s3:GetObject",
-                "s3:PutObject"
-              ],
+              "Action": ["s3:GetObject", "s3:PutObject"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/Quarantine/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                     },
                     "/users/*"
                   ]
@@ -1500,10 +1338,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/users/*/audio/*"
                     ]
@@ -1514,10 +1349,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/users/*/audio/*"
                     ]
@@ -1527,10 +1359,7 @@
               "Sid": "PracticeAudioTag"
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "kms:ViaService": "s3.us-east-1.amazonaws.com"
@@ -1538,40 +1367,24 @@
                 "StringLike": {
                   "kms:EncryptionContext:aws:s3:arn": [
                     {
-                      "getAtt": [
-                        "Storage/Documents/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Documents/Resource", "Arn"]
                     },
                     {
-                      "getAtt": [
-                        "Storage/PracticeAudio/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/PracticeAudio/Resource", "Arn"]
                     },
                     {
-                      "getAtt": [
-                        "Storage/Quarantine/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                     }
                   ]
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Objects/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Objects/Resource", "Arn"]
               }
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:Encrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "Null": {
                   "kms:EncryptionContext:user_id": "false"
@@ -1579,10 +1392,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Data/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Data/Resource", "Arn"]
               },
               "Sid": "EnvelopeKeysPerUser"
             },
@@ -1600,10 +1410,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Credentials/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Credentials/Resource", "Arn"]
               },
               "Sid": "GmailTokenSealOnly"
             },
@@ -1620,10 +1427,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Import/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Import/Resource", "Arn"]
               },
               "Sid": "ImportStagingOpen"
             },
@@ -1640,10 +1444,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Notify/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Notify/Resource", "Arn"]
               },
               "Sid": "PushSecretSealOnly"
             },
@@ -1657,10 +1458,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/TokenSigning1/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/TokenSigning1/Resource", "Arn"]
               },
               "Sid": "DeviceTokenSign"
             },
@@ -1668,10 +1466,7 @@
               "Action": "kms:GetPublicKey",
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/TokenSigning1/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/TokenSigning1/Resource", "Arn"]
               },
               "Sid": "DeviceTokenPublicKeys"
             },
@@ -1695,32 +1490,20 @@
                 "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
                 "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
-                  "getAtt": [
-                    "Storage/AccessLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/AlbLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/LogArchive/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AccessLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -1731,10 +1514,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AlbLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -1745,10 +1525,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/LogArchive/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -1763,10 +1540,7 @@
               "Resource": [
                 "arn:aws:elasticache:us-east-1:111111111111:user:autopilot-dev-api",
                 {
-                  "getAtt": [
-                    "Cache/Valkey",
-                    "ARN"
-                  ]
+                  "getAtt": ["Cache/Valkey", "ARN"]
                 }
               ],
               "Sid": "KvConnect"
@@ -1839,20 +1613,14 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Compute/CrawlWorkersLogs/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Compute/CrawlWorkersLogs/Resource", "Arn"]
                     },
                     ":*"
                   ]
@@ -1860,10 +1628,7 @@
               }
             },
             {
-              "Action": [
-                "secretsmanager:DescribeSecret",
-                "secretsmanager:GetSecretValue"
-              ],
+              "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
               "Effect": "Allow",
               "Resource": {
                 "ref": "Secrets/crawl-key-secret/Resource"
@@ -1878,10 +1643,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Secrets/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
               }
             }
           ],
@@ -1973,10 +1735,7 @@
                   [
                     "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
                     {
-                      "getAtt": [
-                        "Database/Postgres/Resource",
-                        "DbiResourceId"
-                      ]
+                      "getAtt": ["Database/Postgres/Resource", "DbiResourceId"]
                     },
                     "/autopilot_crawl_login"
                   ]
@@ -2004,32 +1763,20 @@
                 "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
                 "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
-                  "getAtt": [
-                    "Storage/AccessLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/AlbLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/LogArchive/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AccessLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -2040,10 +1787,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AlbLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -2054,10 +1798,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/LogArchive/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -2072,10 +1813,7 @@
               "Resource": [
                 "arn:aws:elasticache:us-east-1:111111111111:user:autopilot-dev-workers",
                 {
-                  "getAtt": [
-                    "Cache/Valkey",
-                    "ARN"
-                  ]
+                  "getAtt": ["Cache/Valkey", "ARN"]
                 }
               ],
               "Sid": "KvConnect"
@@ -2148,20 +1886,14 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Compute/GmailWorkersLogs/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Compute/GmailWorkersLogs/Resource", "Arn"]
                     },
                     ":*"
                   ]
@@ -2169,10 +1901,7 @@
               }
             },
             {
-              "Action": [
-                "secretsmanager:DescribeSecret",
-                "secretsmanager:GetSecretValue"
-              ],
+              "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -2192,10 +1921,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Secrets/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
               }
             }
           ],
@@ -2287,10 +2013,7 @@
                   [
                     "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
                     {
-                      "getAtt": [
-                        "Database/Postgres/Resource",
-                        "DbiResourceId"
-                      ]
+                      "getAtt": ["Database/Postgres/Resource", "DbiResourceId"]
                     },
                     "/autopilot_gmail_login"
                   ]
@@ -2312,10 +2035,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Credentials/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Credentials/Resource", "Arn"]
               },
               "Sid": "GmailTokenOpen"
             },
@@ -2339,32 +2059,20 @@
                 "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
                 "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
-                  "getAtt": [
-                    "Storage/AccessLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/AlbLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/LogArchive/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AccessLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -2375,10 +2083,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AlbLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -2389,10 +2094,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/LogArchive/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -2469,27 +2171,18 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/api"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": [
                 {
-                  "getAtt": [
-                    "Compute/MigrateLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Compute/MigrateLogs/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Compute/MigrateLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Compute/MigrateLogs/Resource", "Arn"]
                       },
                       ":*"
                     ]
@@ -2587,10 +2280,7 @@
                   [
                     "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
                     {
-                      "getAtt": [
-                        "Database/Postgres/Resource",
-                        "DbiResourceId"
-                      ]
+                      "getAtt": ["Database/Postgres/Resource", "DbiResourceId"]
                     },
                     "/autopilot_migrator_login"
                   ]
@@ -2618,32 +2308,20 @@
                 "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
                 "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
-                  "getAtt": [
-                    "Storage/AccessLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/AlbLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/LogArchive/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AccessLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -2654,10 +2332,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AlbLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -2668,10 +2343,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/LogArchive/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -2748,20 +2420,14 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Compute/PrivacyWorkersLogs/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Compute/PrivacyWorkersLogs/Resource", "Arn"]
                     },
                     ":*"
                   ]
@@ -2769,10 +2435,7 @@
               }
             },
             {
-              "Action": [
-                "secretsmanager:DescribeSecret",
-                "secretsmanager:GetSecretValue"
-              ],
+              "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -2795,10 +2458,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Secrets/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
               }
             }
           ],
@@ -2890,10 +2550,7 @@
                   [
                     "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
                     {
-                      "getAtt": [
-                        "Database/Postgres/Resource",
-                        "DbiResourceId"
-                      ]
+                      "getAtt": ["Database/Postgres/Resource", "DbiResourceId"]
                     },
                     "/autopilot_privacy_login"
                   ]
@@ -2915,29 +2572,19 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Credentials/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Credentials/Resource", "Arn"]
               },
               "Sid": "GmailTokenRevokeOnDeletion"
             },
             {
-              "Action": [
-                "s3:GetObject",
-                "s3:GetObjectVersion",
-                "s3:PutObject"
-              ],
+              "Action": ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/Documents/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Documents/Resource", "Arn"]
                     },
                     "/*"
                   ]
@@ -2954,10 +2601,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/exports-tmp/*"
                     ]
@@ -2968,10 +2612,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/exports/*"
                     ]
@@ -2981,10 +2622,7 @@
               "Sid": "ExportObjectsDelete"
             },
             {
-              "Action": [
-                "s3:DeleteObject",
-                "s3:DeleteObjectVersion"
-              ],
+              "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -2992,10 +2630,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/stt/*"
                     ]
@@ -3006,10 +2641,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/users/*/audio/*"
                     ]
@@ -3020,10 +2652,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/users/*/audio/*"
                     ]
@@ -3036,34 +2665,22 @@
               "Action": "s3:ListBucketVersions",
               "Condition": {
                 "StringLike": {
-                  "s3:prefix": [
-                    "users/*/audio/*",
-                    "stt/*"
-                  ]
+                  "s3:prefix": ["users/*/audio/*", "stt/*"]
                 }
               },
               "Effect": "Allow",
               "Resource": [
                 {
-                  "getAtt": [
-                    "Storage/Documents/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Documents/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/Quarantine/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                 }
               ],
               "Sid": "AudioSweepListVersions"
             },
             {
-              "Action": [
-                "s3:DeleteObject",
-                "s3:DeleteObjectVersion"
-              ],
+              "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -3071,10 +2688,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/audio/*"
                     ]
@@ -3085,10 +2699,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/exports-tmp/*"
                     ]
@@ -3099,10 +2710,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/exports/*"
                     ]
@@ -3113,10 +2721,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/review/users/*"
                     ]
@@ -3127,10 +2732,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/traces/*"
                     ]
@@ -3141,10 +2743,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/users/*"
                     ]
@@ -3155,10 +2754,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/audio/*"
                     ]
@@ -3169,10 +2765,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/exports-tmp/*"
                     ]
@@ -3183,10 +2776,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/exports/*"
                     ]
@@ -3197,10 +2787,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/review/users/*"
                     ]
@@ -3211,10 +2798,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/traces/*"
                     ]
@@ -3225,10 +2809,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/users/*"
                     ]
@@ -3239,10 +2820,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Traces/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Traces/Resource", "Arn"]
                       },
                       "/audio/*"
                     ]
@@ -3253,10 +2831,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Traces/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Traces/Resource", "Arn"]
                       },
                       "/exports-tmp/*"
                     ]
@@ -3267,10 +2842,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Traces/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Traces/Resource", "Arn"]
                       },
                       "/exports/*"
                     ]
@@ -3281,10 +2853,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Traces/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Traces/Resource", "Arn"]
                       },
                       "/review/users/*"
                     ]
@@ -3295,10 +2864,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Traces/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Traces/Resource", "Arn"]
                       },
                       "/traces/*"
                     ]
@@ -3309,10 +2875,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Traces/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Traces/Resource", "Arn"]
                       },
                       "/users/*"
                     ]
@@ -3338,31 +2901,19 @@
               "Effect": "Allow",
               "Resource": [
                 {
-                  "getAtt": [
-                    "Storage/Documents/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Documents/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/Quarantine/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/Traces/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Traces/Resource", "Arn"]
                 }
               ],
               "Sid": "AccountDeletionListVersions"
             },
             {
-              "Action": [
-                "s3:DeleteObject",
-                "s3:DeleteObjectVersion"
-              ],
+              "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -3370,10 +2921,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/guests/*"
                     ]
@@ -3384,10 +2932,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/guests/*"
                     ]
@@ -3406,16 +2951,10 @@
               "Effect": "Allow",
               "Resource": [
                 {
-                  "getAtt": [
-                    "Storage/Documents/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Documents/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/Quarantine/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                 }
               ],
               "Sid": "GuestFilesListVersions"
@@ -3438,10 +2977,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Data/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Data/Resource", "Arn"]
               },
               "Sid": "EnvelopeKeysUnwrapOnly"
             },
@@ -3453,10 +2989,7 @@
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/DeletionLedger/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/DeletionLedger/Resource", "Arn"]
                     },
                     "/deletion-ledger/*"
                   ]
@@ -3465,10 +2998,7 @@
               "Sid": "DeletionLedgerPut"
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "kms:ViaService": "s3.us-east-1.amazonaws.com"
@@ -3476,26 +3006,17 @@
                 "StringLike": {
                   "kms:EncryptionContext:aws:s3:arn": [
                     {
-                      "getAtt": [
-                        "Storage/Documents/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Documents/Resource", "Arn"]
                     },
                     {
-                      "getAtt": [
-                        "Storage/DeletionLedger/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/DeletionLedger/Resource", "Arn"]
                     }
                   ]
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Objects/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Objects/Resource", "Arn"]
               }
             },
             {
@@ -3518,32 +3039,20 @@
                 "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
                 "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
-                  "getAtt": [
-                    "Storage/AccessLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/AlbLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/LogArchive/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AccessLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -3554,10 +3063,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AlbLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -3568,10 +3074,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/LogArchive/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -3584,18 +3087,12 @@
               "Action": "lambda:InvokeFunction",
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Breakglass/Reviewer/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Breakglass/Reviewer/Resource", "Arn"]
               },
               "Sid": "InvokeBreakglassReviewer"
             },
             {
-              "Action": [
-                "logs:DescribeLogStreams",
-                "logs:FilterLogEvents"
-              ],
+              "Action": ["logs:DescribeLogStreams", "logs:FilterLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
@@ -3679,20 +3176,14 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Compute/ScannerLogs/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Compute/ScannerLogs/Resource", "Arn"]
                     },
                     ":*"
                   ]
@@ -3799,32 +3290,20 @@
                 "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
                 "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
-                  "getAtt": [
-                    "Storage/AccessLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/AlbLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/LogArchive/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AccessLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -3835,10 +3314,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AlbLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -3849,10 +3325,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/LogArchive/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -3929,20 +3402,14 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Compute/WebLogs/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Compute/WebLogs/Resource", "Arn"]
                     },
                     ":*"
                   ]
@@ -3950,10 +3417,7 @@
               }
             },
             {
-              "Action": [
-                "secretsmanager:DescribeSecret",
-                "secretsmanager:GetSecretValue"
-              ],
+              "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
               "Effect": "Allow",
               "Resource": {
                 "ref": "Secrets/client-assertion-key/Resource"
@@ -3968,10 +3432,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Secrets/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
               }
             }
           ],
@@ -4074,32 +3535,20 @@
                 "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
                 "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
-                  "getAtt": [
-                    "Storage/AccessLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/AlbLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/LogArchive/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AccessLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -4110,10 +3559,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AlbLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -4124,10 +3570,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/LogArchive/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -4204,20 +3647,14 @@
               "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*"
             },
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Compute/WorkersLogs/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Compute/WorkersLogs/Resource", "Arn"]
                     },
                     ":*"
                   ]
@@ -4225,10 +3662,7 @@
               }
             },
             {
-              "Action": [
-                "secretsmanager:DescribeSecret",
-                "secretsmanager:GetSecretValue"
-              ],
+              "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -4263,10 +3697,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Secrets/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
               }
             }
           ],
@@ -4358,10 +3789,7 @@
                   [
                     "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
                     {
-                      "getAtt": [
-                        "Database/Postgres/Resource",
-                        "DbiResourceId"
-                      ]
+                      "getAtt": ["Database/Postgres/Resource", "DbiResourceId"]
                     },
                     "/autopilot_worker_login"
                   ]
@@ -4370,22 +3798,14 @@
               "Sid": "RdsIamAuth"
             },
             {
-              "Action": [
-                "s3:DeleteObject",
-                "s3:GetObject",
-                "s3:GetObjectVersion",
-                "s3:PutObject"
-              ],
+              "Action": ["s3:DeleteObject", "s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/Traces/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Traces/Resource", "Arn"]
                     },
                     "/*"
                   ]
@@ -4393,21 +3813,14 @@
               }
             },
             {
-              "Action": [
-                "s3:GetObject",
-                "s3:GetObjectVersion",
-                "s3:PutObject"
-              ],
+              "Action": ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/Documents/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Documents/Resource", "Arn"]
                     },
                     "/*"
                   ]
@@ -4415,10 +3828,7 @@
               }
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "kms:ViaService": "s3.us-east-1.amazonaws.com"
@@ -4426,50 +3836,31 @@
                 "StringLike": {
                   "kms:EncryptionContext:aws:s3:arn": [
                     {
-                      "getAtt": [
-                        "Storage/Traces/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Traces/Resource", "Arn"]
                     },
                     {
-                      "getAtt": [
-                        "Storage/Documents/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Documents/Resource", "Arn"]
                     },
                     {
-                      "getAtt": [
-                        "Storage/Quarantine/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                     }
                   ]
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Objects/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Objects/Resource", "Arn"]
               }
             },
             {
-              "Action": [
-                "s3:DeleteObjectVersion",
-                "s3:GetObject",
-                "s3:GetObjectVersion"
-              ],
+              "Action": ["s3:DeleteObjectVersion", "s3:GetObject", "s3:GetObjectVersion"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/Quarantine/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                     },
                     "/users/*"
                   ]
@@ -4485,10 +3876,7 @@
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/Quarantine/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                     },
                     "/review/*"
                   ]
@@ -4504,10 +3892,7 @@
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/Documents/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/Documents/Resource", "Arn"]
                     },
                     "/users/*"
                   ]
@@ -4519,17 +3904,12 @@
               "Action": "s3:ListBucketVersions",
               "Condition": {
                 "StringLike": {
-                  "s3:prefix": [
-                    "users/*"
-                  ]
+                  "s3:prefix": ["users/*"]
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Storage/Quarantine/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Storage/Quarantine/Resource", "Arn"]
               },
               "Sid": "ScanListVersions"
             },
@@ -4542,10 +3922,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AuditExport/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AuditExport/Resource", "Arn"]
                       },
                       "/audit/*"
                     ]
@@ -4556,10 +3933,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AuditExport/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AuditExport/Resource", "Arn"]
                       },
                       "/staff-audit/*"
                     ]
@@ -4569,10 +3943,7 @@
               "Sid": "AuditExportPut"
             },
             {
-              "Action": [
-                "kms:Encrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Encrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "kms:ViaService": "s3.us-east-1.amazonaws.com"
@@ -4580,28 +3951,19 @@
                 "StringLike": {
                   "kms:EncryptionContext:aws:s3:arn": [
                     {
-                      "getAtt": [
-                        "Storage/AuditExport/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/AuditExport/Resource", "Arn"]
                     }
                   ]
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/AuditExport/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/AuditExport/Resource", "Arn"]
               },
               "Sid": "AuditExportKeyUse"
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "kms:EncryptionContext:purpose": "resume_import"
@@ -4613,10 +3975,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Import/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Import/Resource", "Arn"]
               },
               "Sid": "ImportStagingKeys"
             },
@@ -4633,10 +3992,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Notify/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Notify/Resource", "Arn"]
               },
               "Sid": "PushSecretOpen"
             },
@@ -4648,10 +4004,7 @@
                     "ref": "Storage/Documents/Resource"
                   },
                   "transcribe:OutputEncryptionKMSKeyId": {
-                    "getAtt": [
-                      "Keys/Objects/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Keys/Objects/Resource", "Arn"]
                   }
                 },
                 "StringLike": {
@@ -4663,19 +4016,13 @@
               "Sid": "TranscribeStartPinnedOutput"
             },
             {
-              "Action": [
-                "transcribe:DeleteTranscriptionJob",
-                "transcribe:GetTranscriptionJob"
-              ],
+              "Action": ["transcribe:DeleteTranscriptionJob", "transcribe:GetTranscriptionJob"],
               "Effect": "Allow",
               "Resource": "arn:aws:transcribe:us-east-1:111111111111:transcription-job/stt-*",
               "Sid": "TranscribeOwnJobs"
             },
             {
-              "Action": [
-                "s3:DeleteObject",
-                "s3:DeleteObjectVersion"
-              ],
+              "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -4683,10 +4030,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/stt/*"
                     ]
@@ -4697,10 +4041,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/users/*/audio/*"
                     ]
@@ -4711,10 +4052,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/users/*/audio/*"
                     ]
@@ -4727,35 +4065,22 @@
               "Action": "s3:ListBucketVersions",
               "Condition": {
                 "StringLike": {
-                  "s3:prefix": [
-                    "users/*/audio/*",
-                    "stt/*"
-                  ]
+                  "s3:prefix": ["users/*/audio/*", "stt/*"]
                 }
               },
               "Effect": "Allow",
               "Resource": [
                 {
-                  "getAtt": [
-                    "Storage/Documents/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Documents/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/Quarantine/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                 }
               ],
               "Sid": "PracticeAudioListVersions"
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:Encrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "kms:ViaService": "transcribe.us-east-1.amazonaws.com"
@@ -4763,10 +4088,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Objects/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Objects/Resource", "Arn"]
               },
               "Sid": "TranscribeOutputKey"
             },
@@ -4790,32 +4112,20 @@
                 "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
                 "arn:aws:logs:us-east-1:111111111111:log-group:*",
                 {
-                  "getAtt": [
-                    "Storage/AccessLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/AlbLogs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/LogArchive/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AccessLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -4826,10 +4136,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/AlbLogs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -4840,10 +4147,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/LogArchive/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
                       },
                       "/*"
                     ]
@@ -4858,10 +4162,7 @@
               "Resource": [
                 "arn:aws:elasticache:us-east-1:111111111111:user:autopilot-dev-workers",
                 {
-                  "getAtt": [
-                    "Cache/Valkey",
-                    "ARN"
-                  ]
+                  "getAtt": ["Cache/Valkey", "ARN"]
                 }
               ],
               "Sid": "KvConnect"
@@ -4870,10 +4171,7 @@
               "Action": "lambda:InvokeFunction",
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "ResumeSandbox/Fn/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["ResumeSandbox/Fn/Resource", "Arn"]
               },
               "Sid": "InvokeResumeExtractor"
             },
@@ -4882,10 +4180,7 @@
               "Condition": {
                 "ArnEquals": {
                   "ecs:cluster": {
-                    "getAtt": [
-                      "Compute/Cluster/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Compute/Cluster/Resource", "Arn"]
                   }
                 },
                 "StringEquals": {
@@ -4966,10 +4261,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "AutoRunner/ExecutionRole/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["AutoRunner/ExecutionRole/Resource", "Arn"]
               },
               "Sid": "PassRunnerExecutionRole"
             },
@@ -4982,29 +4274,19 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "AutoRunner/Handoff/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["AutoRunner/Handoff/Resource", "Arn"]
               },
               "Sid": "ListAttemptEnvFileVersions"
             },
             {
-              "Action": [
-                "s3:DeleteObject",
-                "s3:DeleteObjectVersion",
-                "s3:PutObject"
-              ],
+              "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion", "s3:PutObject"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "AutoRunner/Handoff/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["AutoRunner/Handoff/Resource", "Arn"]
                     },
                     "/attempts/*"
                   ]
@@ -5013,27 +4295,18 @@
               "Sid": "HandOffAttemptEnvFile"
             },
             {
-              "Action": [
-                "kms:Encrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Encrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "kms:ViaService": "s3.us-east-1.amazonaws.com",
                   "kms:EncryptionContext:aws:s3:arn": {
-                    "getAtt": [
-                      "AutoRunner/Handoff/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["AutoRunner/Handoff/Resource", "Arn"]
                   }
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Secrets/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
               },
               "Sid": "EncryptAttemptEnvFile"
             }
@@ -5694,46 +4967,25 @@
               "Principal": {
                 "AWS": [
                   {
-                    "getAtt": [
-                      "Compute/AdminExecutionRole/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Compute/AdminExecutionRole/Resource", "Arn"]
                   },
                   {
-                    "getAtt": [
-                      "Compute/ApiExecutionRole/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Compute/ApiExecutionRole/Resource", "Arn"]
                   },
                   {
-                    "getAtt": [
-                      "Compute/CrawlWorkersExecutionRole/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Compute/CrawlWorkersExecutionRole/Resource", "Arn"]
                   },
                   {
-                    "getAtt": [
-                      "Compute/GmailWorkersExecutionRole/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Compute/GmailWorkersExecutionRole/Resource", "Arn"]
                   },
                   {
-                    "getAtt": [
-                      "Compute/PrivacyWorkersExecutionRole/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Compute/PrivacyWorkersExecutionRole/Resource", "Arn"]
                   },
                   {
-                    "getAtt": [
-                      "Compute/WebExecutionRole/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Compute/WebExecutionRole/Resource", "Arn"]
                   },
                   {
-                    "getAtt": [
-                      "Compute/WorkersExecutionRole/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Compute/WorkersExecutionRole/Resource", "Arn"]
                   }
                 ]
               },
@@ -5804,10 +5056,7 @@
               "Sid": "AllowCloudWatchLogs"
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "aws:SourceAccount": "111111111111"
@@ -5821,10 +5070,7 @@
               "Sid": "AllowBudgetsToPublishAlarms"
             },
             {
-              "Action": [
-                "kms:Decrypt",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "aws:SourceAccount": "111111111111"
@@ -5841,10 +5087,7 @@
               "Sid": "AllowCloudWatchAlarmsToPublish"
             },
             {
-              "Action": [
-                "kms:DescribeKey",
-                "kms:GenerateDataKey"
-              ],
+              "Action": ["kms:DescribeKey", "kms:GenerateDataKey"],
               "Condition": {
                 "StringEquals": {
                   "aws:SourceArn": "arn:aws:cloudtrail:us-east-1:111111111111:trail/autopilot-dev"
@@ -5940,10 +5183,7 @@
         "PolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "logs:DeleteRetentionPolicy",
-                "logs:PutRetentionPolicy"
-              ],
+              "Action": ["logs:DeleteRetentionPolicy", "logs:PutRetentionPolicy"],
               "Effect": "Allow",
               "Resource": "*"
             }
@@ -6042,17 +5282,10 @@
         "PolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:DescribeLogStreams",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:DescribeLogStreams", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Network/FlowLogs/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Network/FlowLogs/Resource", "Arn"]
               }
             }
           ],
@@ -6103,27 +5336,18 @@
         "PolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": [
                 {
-                  "getAtt": [
-                    "ResumeSandbox/Logs/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["ResumeSandbox/Logs/Resource", "Arn"]
                 },
                 {
                   "Fn::Join": [
                     "",
                     [
                       {
-                        "getAtt": [
-                          "ResumeSandbox/Logs/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["ResumeSandbox/Logs/Resource", "Arn"]
                       },
                       ":*"
                     ]
@@ -6331,10 +5555,7 @@
         "DeleteProtection": false,
         "FirewallName": "dev-auto-runner",
         "FirewallPolicyArn": {
-          "getAtt": [
-            "RunnerNetwork/Policy",
-            "FirewallPolicyArn"
-          ]
+          "getAtt": ["RunnerNetwork/Policy", "FirewallPolicyArn"]
         },
         "SubnetChangeProtection": false,
         "SubnetMappings": [
@@ -6394,10 +5615,7 @@
       "type": "AWS::NetworkFirewall::FirewallPolicy",
       "properties": {
         "FirewallPolicy": {
-          "StatefulDefaultActions": [
-            "aws:drop_established",
-            "aws:alert_established"
-          ],
+          "StatefulDefaultActions": ["aws:drop_established", "aws:alert_established"],
           "StatefulEngineOptions": {
             "RuleOrder": "STRICT_ORDER"
           },
@@ -6405,37 +5623,24 @@
             {
               "Priority": 0,
               "ResourceArn": {
-                "getAtt": [
-                  "RunnerNetwork/EgressGuard",
-                  "RuleGroupArn"
-                ]
+                "getAtt": ["RunnerNetwork/EgressGuard", "RuleGroupArn"]
               }
             },
             {
               "Priority": 1,
               "ResourceArn": {
-                "getAtt": [
-                  "RunnerNetwork/Handshake",
-                  "RuleGroupArn"
-                ]
+                "getAtt": ["RunnerNetwork/Handshake", "RuleGroupArn"]
               }
             },
             {
               "Priority": 2,
               "ResourceArn": {
-                "getAtt": [
-                  "RunnerNetwork/VendorPin",
-                  "RuleGroupArn"
-                ]
+                "getAtt": ["RunnerNetwork/VendorPin", "RuleGroupArn"]
               }
             }
           ],
-          "StatelessDefaultActions": [
-            "aws:forward_to_sfe"
-          ],
-          "StatelessFragmentDefaultActions": [
-            "aws:forward_to_sfe"
-          ]
+          "StatelessDefaultActions": ["aws:forward_to_sfe"],
+          "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"]
         },
         "FirewallPolicyName": "dev-auto-runner",
         "Tags": [
@@ -6486,22 +5691,13 @@
           "RuleVariables": {
             "IPSets": {
               "GREENHOUSE_NET": {
-                "Definition": [
-                  "10.30.0.0/27",
-                  "10.30.0.32/27"
-                ]
+                "Definition": ["10.30.0.0/27", "10.30.0.32/27"]
               },
               "LEVER_NET": {
-                "Definition": [
-                  "10.30.0.64/27",
-                  "10.30.0.96/27"
-                ]
+                "Definition": ["10.30.0.64/27", "10.30.0.96/27"]
               },
               "ASHBY_NET": {
-                "Definition": [
-                  "10.30.0.128/27",
-                  "10.30.0.160/27"
-                ]
+                "Definition": ["10.30.0.128/27", "10.30.0.160/27"]
               }
             }
           },
@@ -6532,17 +5728,10 @@
         "PolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "logs:CreateLogStream",
-                "logs:DescribeLogStreams",
-                "logs:PutLogEvents"
-              ],
+              "Action": ["logs:CreateLogStream", "logs:DescribeLogStreams", "logs:PutLogEvents"],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "RunnerNetwork/FlowLogs/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["RunnerNetwork/FlowLogs/Resource", "Arn"]
               }
             }
           ],
@@ -6593,10 +5782,7 @@
         "PolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "secretsmanager:CreateSecret",
-                "secretsmanager:TagResource"
-              ],
+              "Action": ["secretsmanager:CreateSecret", "secretsmanager:TagResource"],
               "Condition": {
                 "ArnLike": {
                   "aws:RequestTag/AmazonECSCreated": [
@@ -6651,10 +5837,7 @@
               ],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "ServiceConnectTlsStack/ServiceConnectTls/Authority",
-                  "Arn"
-                ]
+                "getAtt": ["ServiceConnectTlsStack/ServiceConnectTls/Authority", "Arn"]
               },
               "Sid": "ReadOurCa"
             },
@@ -6667,10 +5850,7 @@
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "ServiceConnectTlsStack/ServiceConnectTls/Authority",
-                  "Arn"
-                ]
+                "getAtt": ["ServiceConnectTlsStack/ServiceConnectTls/Authority", "Arn"]
               },
               "Sid": "IssueEndEntityCertificatesFromOurCa"
             }
@@ -6818,34 +5998,22 @@
         "PolicyDocument": {
           "Statement": [
             {
-              "Action": [
-                "s3:ListBucket",
-                "s3:ListBucketVersions"
-              ],
+              "Action": ["s3:ListBucket", "s3:ListBucketVersions"],
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Storage/AuditExport/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Storage/AuditExport/Resource", "Arn"]
               },
               "Sid": "AuditExportList"
             },
             {
-              "Action": [
-                "s3:GetObject",
-                "s3:GetObjectVersion"
-              ],
+              "Action": ["s3:GetObject", "s3:GetObjectVersion"],
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/AuditExport/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/AuditExport/Resource", "Arn"]
                     },
                     "/*"
                   ]
@@ -6859,19 +6027,13 @@
                 "StringEquals": {
                   "kms:ViaService": "s3.us-east-1.amazonaws.com",
                   "kms:EncryptionContext:aws:s3:arn": {
-                    "getAtt": [
-                      "Storage/AuditExport/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Storage/AuditExport/Resource", "Arn"]
                   }
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/AuditExport/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/AuditExport/Resource", "Arn"]
               },
               "Sid": "AuditExportDecrypt"
             }
@@ -6940,17 +6102,12 @@
               "Action": "s3:ListBucket",
               "Condition": {
                 "StringLike": {
-                  "s3:prefix": [
-                    "deletion-ledger/*"
-                  ]
+                  "s3:prefix": ["deletion-ledger/*"]
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Storage/DeletionLedger/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Storage/DeletionLedger/Resource", "Arn"]
               },
               "Sid": "DeletionLedgerList"
             },
@@ -6962,10 +6119,7 @@
                   "",
                   [
                     {
-                      "getAtt": [
-                        "Storage/DeletionLedger/Resource",
-                        "Arn"
-                      ]
+                      "getAtt": ["Storage/DeletionLedger/Resource", "Arn"]
                     },
                     "/deletion-ledger/*"
                   ]
@@ -6979,27 +6133,18 @@
                 "StringEquals": {
                   "kms:ViaService": "s3.us-east-1.amazonaws.com",
                   "kms:EncryptionContext:aws:s3:arn": {
-                    "getAtt": [
-                      "Storage/DeletionLedger/Resource",
-                      "Arn"
-                    ]
+                    "getAtt": ["Storage/DeletionLedger/Resource", "Arn"]
                   }
                 }
               },
               "Effect": "Allow",
               "Resource": {
-                "getAtt": [
-                  "Keys/Objects/Resource",
-                  "Arn"
-                ]
+                "getAtt": ["Keys/Objects/Resource", "Arn"]
               },
               "Sid": "DeletionLedgerDecrypt"
             },
             {
-              "Action": [
-                "s3:DeleteObject",
-                "s3:DeleteObjectVersion"
-              ],
+              "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"],
               "Effect": "Allow",
               "Resource": [
                 {
@@ -7007,10 +6152,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Documents/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Documents/Resource", "Arn"]
                       },
                       "/guests/*"
                     ]
@@ -7021,10 +6163,7 @@
                     "",
                     [
                       {
-                        "getAtt": [
-                          "Storage/Quarantine/Resource",
-                          "Arn"
-                        ]
+                        "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                       },
                       "/guests/*"
                     ]
@@ -7043,16 +6182,10 @@
               "Effect": "Allow",
               "Resource": [
                 {
-                  "getAtt": [
-                    "Storage/Documents/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Documents/Resource", "Arn"]
                 },
                 {
-                  "getAtt": [
-                    "Storage/Quarantine/Resource",
-                    "Arn"
-                  ]
+                  "getAtt": ["Storage/Quarantine/Resource", "Arn"]
                 }
               ],
               "Sid": "GuestFilesListVersions"
@@ -7158,10 +6291,7 @@
                           },
                           ":ec2:us-east-1:111111111111:security-group/",
                           {
-                            "getAtt": [
-                              "Network/Vpc/Resource",
-                              "DefaultSecurityGroup"
-                            ]
+                            "getAtt": ["Network/Vpc/Resource", "DefaultSecurityGroup"]
                           }
                         ]
                       ]
@@ -7187,10 +6317,7 @@
                           },
                           ":ec2:us-east-1:111111111111:security-group/",
                           {
-                            "getAtt": [
-                              "RunnerNetwork/Vpc/Resource",
-                              "DefaultSecurityGroup"
-                            ]
+                            "getAtt": ["RunnerNetwork/Vpc/Resource", "DefaultSecurityGroup"]
                           }
                         ]
                       ]
@@ -7420,7 +6547,7 @@
     "Observability/error-rate/Resource": "AWS::CloudWatch::Alarm 8cb115c19bfabd74",
     "Observability/job-search-reconcile-fixed/Resource": "AWS::CloudWatch::Alarm 83cd34a74138154f",
     "Observability/kv-unavailable/Resource": "AWS::CloudWatch::Alarm 2b248657d06672d8",
-    "Observability/llm-budget-burn/Resource": "AWS::CloudWatch::Alarm cbb822f608cfdd9f",
+    "Observability/llm-budget-burn/Resource": "AWS::CloudWatch::Alarm caa49147f154e7f9",
     "Observability/llm-budget-settle-failed/Resource": "AWS::CloudWatch::Alarm 0726cf13cba6ac95",
     "Observability/llm-cap-ceiling-hit/Resource": "AWS::CloudWatch::Alarm 11fd43c6892fac81",
     "Observability/MetricFilters/ApplicationsHeldFormReading0": "AWS::Logs::MetricFilter fe95b96d4496202a",

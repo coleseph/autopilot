@@ -12,7 +12,7 @@ export ENV=dev ACCOUNT=<12 digits> AWS_REGION=us-east-1
 
 ### Before you start
 
-- **Money.** See "What dev costs" below: the fixed cost is well above dev's 150 USD budget, so the budget alarm will fire in the first month unless you raise it in `infra/src/config.ts` or remove something.
+- **Money.** See "What dev costs" below: the fixed cost is close to dev's 550 USD budget (T-981 priced it above the floor), so check `infra/src/config.ts` before you add something.
 - **Fargate quota.** A new account starts with at most 6 Fargate On-Demand vCPUs per region. Dev's services use 3.5. Production runs about 4 and more during a rollout, so ask for a higher quota (Service Quotas, "Fargate On-Demand vCPU resource count") before the first prod deploy.
 - **Stripe.** The API refuses to start with a placeholder key. Dev needs a test key (`sk_test_` or restricted `rk_test_`); **production needs a live key** (`sk_live_`/`rk_live_`) to start at all.
 - **Domain and accounts elsewhere.** A domain you control, a WorkOS application and staff organization, and keys for Anthropic and Voyage.
@@ -123,7 +123,7 @@ Fixed monthly cost of dev with its services, running all month, at us-east-1 lis
 
 | Item                                                          | USD a month   |
 | ------------------------------------------------------------- | ------------- |
-| 9 interface VPC endpoints in 2 zones                          | 130           |
+| 9 interface VPC endpoints in 1 zone (T-981)                   | 65            |
 | Fargate, 7 tasks (3.5 vCPU, 8 GB)                             | 105           |
 | Private CA for Service Connect TLS (short-lived certificates) | 50            |
 | RDS `t4g.medium`, one zone, 20 GB                             | 50            |
@@ -131,7 +131,7 @@ Fixed monthly cost of dev with its services, running all month, at us-east-1 lis
 | KMS keys, secrets, WAF, cache, public IPv4, bastion           | 40            |
 | **Total**                                                     | **about 445** |
 
-The dev budget is 150 USD a month.
+The dev budget is 550 USD a month. The model spend alarm has its own number (`llmMonthlyBudgetUsd`, 150 USD in dev), so raising the budget never loosens it.
 
 ### Staging and prod
 
