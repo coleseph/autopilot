@@ -193,7 +193,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
     await tdb.drop();
   });
 
-  it('route_to_lane into review queues workflow.prepare_answers; the Auto lane does not', async () => {
+  it('T-956 part 4: routing into a lane queues no preparation (the draft step prepared the answers first)', async () => {
     const oneTap = await newApp(A, 'one_tap');
     const auto = await newApp(A, 'auto');
     const topics = async (id: string) =>
@@ -203,7 +203,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
           [id],
         )
       ).map((r) => r.topic);
-    expect(await topics(oneTap)).toContain('workflow.prepare_answers');
+    expect(await topics(oneTap)).not.toContain('workflow.prepare_answers');
     expect(await topics(auto)).not.toContain('workflow.prepare_answers');
   });
 

@@ -328,18 +328,26 @@ export async function applyTransition(
       idempotencyKey: `${eventId}:${effect.topic}`,
     });
   }
-  // T-956 AC 3 (later day): a waiting Auto send gets one submit that can not be claimed before its
-  // day. The send path then checks everything again, and skips a job that closed meanwhile. A
-  // drafted application queues nothing here: the draft step routes it again.
-  if (sendAfter !== null && result.to === 'auto_ready') {
-    await enqueueOutbox(tx, {
-      userId: row.userId,
-      topic: 'workflow.submit',
-      payload: { applicationId: row.id, userId: row.userId, lane: 'auto' },
-      trace: input.trace,
-      idempotencyKey: `${eventId}:workflow.submit`,
-      availableAt: sendAfter,
-    });
+  // T-956 AC 3 (later day): a waiting application gets one row that can not be claimed before its
+  // day. An Auto send gets its submit, and the send path checks everything again and skips a job
+  // that closed meanwhile. A drafted application gets its preparation, which places it again.
+  if (sendAfter !== null) {
+    const ids = { applicationId: row.id, userId: row.userId };
+    const later = { userId: row.userId, trace: input.trace, availableAt: sendAfter };
+    if (result.to === 'auto_ready')
+      await enqueueOutbox(tx, {
+        ...later,
+        topic: 'workflow.submit',
+        payload: { ...ids, lane: 'auto' },
+        idempotencyKey: `${eventId}:workflow.submit`,
+      });
+    else
+      await enqueueOutbox(tx, {
+        ...later,
+        topic: 'workflow.prepare_answers',
+        payload: ids,
+        idempotencyKey: `${eventId}:workflow.prepare_answers`,
+      });
   }
   // An email-outcome undo returns to `submitted` without a new submit: nothing to meter.
   if (result.to === 'submitted' && result.event !== 'undo_email_outcome') {
