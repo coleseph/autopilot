@@ -34,6 +34,8 @@ type Ids = ReturnType<typeof blank>;
 function steps(w: Ids) {
   return {
     env: (env: DeployEnv | null) => setDeployEnv(w.world.admin, env),
+    /** Runs `fn` as any user, through the app's own login. */
+    as: <T>(user: string, fn: (tx: Tx) => Promise<T>): Promise<T> => withUserTx(w.app, user, fn),
     /** Runs `fn` as the candidate, in one transaction. */
     asUser: <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => withUserTx(w.app, w.user, fn),
     step: (

@@ -10,7 +10,7 @@ import { employerTermsAccept } from './employer-applications.js';
 import { employerClaimCreate } from './employer-claims.js';
 import { inAppRecipient } from './in-app-delivery.js';
 import { loadSendFacts } from './send-facts.js';
-import { withEmployerTx, withUserTx } from './tx.js';
+import { withEmployerTx } from './tx.js';
 import { DATABASE_URL } from './__tests__/db.js';
 import { ids, stateOf, TRACE } from './__tests__/employer-world.js';
 import { refusal, useDeliveryWorld } from './__tests__/in-app-world.js';
@@ -65,7 +65,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 the organisation at the send 
       `w_${stranger}`,
       `${stranger}@c.test`,
     ]);
-    expect(await withUserTx(w.app, stranger, (tx) => inAppRecipient(tx, w.application))).toBeNull();
+    expect(await w.as(stranger, (tx) => inAppRecipient(tx, w.application))).toBeNull();
     await q(`UPDATE employer_jobs SET status = 'checking', job_id = NULL WHERE id = $1`, [
       w.world.jobA,
     ]);
