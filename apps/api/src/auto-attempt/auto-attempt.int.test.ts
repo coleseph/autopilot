@@ -425,6 +425,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     ).toEqual([{ event: 'demote_lane', reason: 'lane_policy', actor: 'worker:auto_runner' }]);
   });
 
+  it('T-894 AC 3: re-reads the board at the click: a board that lost its confirmation is never sent automatically', async () => {
+    const { appId, token } = await setup();
+    await post('bundle', token);
+    await q('UPDATE company_boards SET confirmed_via = NULL');
+    const res = await post('submit-intent', token);
+    await q("UPDATE company_boards SET confirmed_via = 'import'");
+    expect(res.json()).toEqual({ allowed: false, reason: 'lane_not_auto' });
+    expect(await stateOf(appId)).toBe('awaiting_review');
+  });
+
   it('refuses the click once the user has moved the application on', async () => {
     const { appId, token } = await setup();
     await post('bundle', token);

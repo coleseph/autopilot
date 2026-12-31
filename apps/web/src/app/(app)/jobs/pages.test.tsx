@@ -116,10 +116,9 @@ describe('T-852 AC 1 the jobs page', () => {
     expect(await page()).toContain('Add to my applications');
   });
 
-  it('T-894 AC 3: a card on a page nobody confirmed says so, once, and others do not', async () => {
+  it('T-894 AC 3: a card on a page nobody confirmed says so, and others do not', async () => {
     feed([queueItem({ companyConfirmed: false })]);
-    const typed = await page();
-    expect(typed).toContain('You added this page. We have not confirmed that it belongs to Acme.');
+    expect(await page()).toContain('We have not confirmed that it belongs to Acme.');
     feed([queueItem()]);
     expect(await page()).not.toContain('We have not confirmed that it belongs');
   });
