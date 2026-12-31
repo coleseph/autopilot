@@ -21,7 +21,7 @@ import {
   type BudgetStore,
   type BudgetDecision,
 } from '../budget.js';
-import { LlmGatewayError } from '../errors.js';
+import type { LlmGatewayError } from '../errors.js';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { MAX_CEILING_USD, PER_ACTIVE_MICROS, potLimits, routeLimitWithUsers } from '../pots.js';

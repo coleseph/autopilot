@@ -90,7 +90,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-980 pots over Postgres', () => {
     const ok = await tdb.pool.query(
       "SELECT * FROM app_llm_budget_reserve_core(NULL, 'probeRoute', 1, NULL, 1000, NULL, false)",
     );
-    expect(ok.rows[0]?.denied).toBeNull();
+    expect((ok.rows[0] as { denied: string | null } | undefined)?.denied).toBeNull();
   });
 
   it('a v2 hold is settled by the v1 close function into its own pot, so an old process cannot leak it (T-980 AC 3)', async () => {
