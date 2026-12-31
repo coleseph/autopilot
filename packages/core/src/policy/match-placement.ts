@@ -50,6 +50,8 @@ export interface MatchStageFacts {
   readonly knockoutUnknowns: number;
   /** The company is on the profile's own exclusion list. */
   readonly companyExcluded: boolean;
+  /** A board a verifier or the staff confirmed (T-894): an unconfirmed one is never sent to. */
+  readonly companyConfirmed: boolean;
   readonly fit: { readonly score: number | null; readonly minimum: number };
 }
 
@@ -82,6 +84,7 @@ export function matchStagePlacementInput(f: MatchStageFacts): LanePolicyInputV2 
     duplicateApplied: false,
     scam: false,
     companyExcluded: f.companyExcluded,
+    companyConfirmed: f.companyConfirmed,
     fit: { score: f.fit.score, minimum: f.fit.minimum },
   };
 }

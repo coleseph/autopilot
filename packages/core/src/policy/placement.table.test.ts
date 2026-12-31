@@ -274,6 +274,14 @@ describe('placeApplication rule table (T-956)', () => {
       'One click: the form asks you to certify this application.',
     ],
     [
+      'a board nobody confirmed (T-894 D5)',
+      { companyConfirmed: false },
+      'click',
+      'company_unconfirmed',
+      'user_choice',
+      'One click: you added this page and we have not confirmed it belongs to this company.',
+    ],
+    [
       'company the person hides from (T-969 D11)',
       { cover: not('company_blocked') },
       'click',

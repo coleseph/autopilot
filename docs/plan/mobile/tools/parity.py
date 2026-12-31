@@ -53,6 +53,8 @@ row("Experience bank", ["experience"],
     "T-922")
 row("Resume import", [], a("experience", "importResumeAction"),
     "files.createUpload files.complete files.get experience.importsCreate experience.importsGet", "T-922", "System document picker")
+row("First resume from confirmed facts", [], [], "experience.resumeGet experience.resumeFile", "T-922",
+    "Planned (T-741): the phone shows the lines and hands the file to the share sheet; the web page comes in T-741 part 3")
 row("Answers bank", ["answers"], a("answers", "saveAnswerAction"), "answers.list answers.put", "T-923")
 row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
     a("answers", "saveSelfIdAction requestRevealCodeAction verifyRevealCodeAction revealSelfIdAction"),
