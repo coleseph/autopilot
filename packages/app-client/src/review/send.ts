@@ -6,7 +6,13 @@
 import { ApiError, applicationsSend, callRoute } from '@autopilot/contracts';
 import type { Call } from '../call.js';
 import type { Outcome } from '../outcome.js';
-import type { ReviewData } from './view.js';
+
+/** What the API says about a job an employer wrote in the app. */
+export interface InAppJob {
+  readonly formVersionId: string | null;
+  readonly takingApplications: boolean;
+  readonly certifications: readonly string[];
+}
 
 /** What the screen shows around Send; null in the view when the job is on another system. */
 export interface SendView {
@@ -26,7 +32,7 @@ export const SEND_CLOSED =
 const WAITING: ReadonlySet<string> = new Set(['awaiting_review', 'needs_you']);
 
 export function sendView(
-  data: Pick<ReviewData, 'inApp' | 'state'>,
+  data: { readonly inApp?: InAppJob | null | undefined; readonly state?: string },
   approveBlocker: string | null,
 ): SendView | null {
   if (data.inApp == null) return null;
@@ -57,7 +63,7 @@ export const SEND_REFUSAL_TEXT = {
   busy: 'Too many applications are being sent just now. Wait a minute and try again.',
   not_sent: 'This application could not be sent.',
 } as const;
-export type SendRefusal = keyof typeof SEND_REFUSAL_TEXT;
+type SendRefusal = keyof typeof SEND_REFUSAL_TEXT;
 
 export type SendOutcome =
   | { readonly ok: true; readonly sentAt: string }

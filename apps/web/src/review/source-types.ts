@@ -15,8 +15,6 @@ export {
   type ResumeFileOutcome,
   type ResumeFormat,
   type ReviewOutcome,
-  type SendOutcome,
-  type SendPress,
 } from '@autopilot/app-client/review';
 
 export interface ReviewSource {

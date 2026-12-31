@@ -17,7 +17,7 @@ import {
   type TailoredSection,
 } from '@autopilot/core';
 import { REASON_TEXT } from '../jobs/view.js';
-import { sendView, type SendView } from './send.js';
+import { sendView, type InAppJob, type SendView } from './send.js';
 
 export type AnswerSource = 'bank' | 'pack' | 'derived' | 'composed' | 'needs_you';
 
@@ -61,14 +61,7 @@ export interface ReviewData {
   /** The lane policy's reason codes for where the application was placed (T-956); absent in fixtures. */
   readonly placementReasons?: readonly string[];
   /** Set for a job an employer wrote in the app (T-969): Send in place of Approve. */
-  readonly inApp?:
-    | {
-        readonly formVersionId: string | null;
-        readonly takingApplications: boolean;
-        readonly certifications: readonly string[];
-      }
-    | null
-    | undefined;
+  readonly inApp?: InAppJob | null | undefined;
 }
 
 export const MAX_BULLET_CHARS = 400;
