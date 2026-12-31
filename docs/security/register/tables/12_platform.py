@@ -40,13 +40,16 @@ table("worker_slots", "Platform", "system", "T-702", "kept (a handful of rows pe
 table("llm_spend_days", "Platform", "system", "T-712", "35 days (pruned by llm_budget_reserve)", G(
     ("user_id", "S1", "", "set for a user's daily total; NULL for a route's total"),
     ("route", "S0", "", "set for a route's daily total; NULL for a user's total"), ("day", "S0"),
-    ("spent_micros", "S1")),
+    ("spent_micros", "S1", "", "a user's people share (drafts someone waits for); a route's or pot's total"),
+    ("background_micros", "S1", "", "a user's background share (T-980): match scoring, email reading")),
     note="Settled model spend per user per UTC day and per route per UTC day (T-712). Written only through the llm_budget_* definer functions.")
 table("llm_reservations", "Platform", "system", "T-712", "2 days (pruned by llm_budget_reserve)", G(
     ("user_id", "S1", "", "NULL for shared job-enrichment calls"), ("route", "S0"), ("day", "S0"),
     ("worst_micros", "S1"), ("actual_micros", "S1"), ("state", "S0", "", "open | settled | released"),
     ("expires_at", "S0", "", "an open reservation stops counting after 15 minutes; a batch hold after up to 26 hours"),
-    ("batch", "S0", "", "true for a batch hold (T-713 part 3): shared, at most 2 open per route")),
+    ("batch", "S0", "", "true for a batch hold (T-713 part 3): shared, at most 2 open per route"),
+    ("share", "S0", "", "people | background (T-980): whose share of the user's day the hold counts against"),
+    ("pot", "S0", "", "people | background | NULL (T-980): the pot it counts against; NULL for an older process's hold")),
     note="Worst-case spend held for one in-flight model call (T-712). Written only through the llm_budget_* definer functions.")
 table("llm_batches", "Platform", "system", "T-713", "30 days", G(
     ("route", "S0"), ("provider_batch_id", "S0", "", "the provider's batch id; no request body is kept"),
