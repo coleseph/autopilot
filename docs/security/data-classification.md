@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-148 tables, 1597 columns: 5 S3, 87 S2, 859 S1, 646 S0.
+149 tables, 1606 columns: 5 S3, 89 S2, 866 S1, 646 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -163,6 +163,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`employer_answers`](#employer_answers) | Apply engine | user | yes | S2 | T-998 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
 | [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
 | [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -2887,6 +2888,26 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
+
+### Apply engine
+
+#### employer_answers
+
+Owner **user** · RLS **yes** · item T-998 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-998: no row means not asked yet, and an unanswered question is never read as no. A list: two jobs are two rows. Leaves with the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | employer \| none: a named employer, or the one stored state for no employer now |
+| `answer` | S1 |  | never \| usual \| left for an employer row; null for none |
+| `employer_name` | S2 | FN | as the person typed or confirmed it; never in a log, event or model call |
+| `name_key` | S2 | N | the name folded for matching (normalizeCompanyName); never in a log, event or model call |
+| `company_id` | S1 |  | the company once known; null for an employer with no company record yet |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 ### Identity
 

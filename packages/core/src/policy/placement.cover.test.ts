@@ -29,6 +29,9 @@ describe('placeApplication coverage refusals (T-956)', () => {
       unconfirmed_risky_answer: 'risky_answer',
       certification_question: 'certification_question',
       company_blocked: 'company_blocked',
+      employer_unanswered: 'employer_unanswered',
+      employer_never: 'employer_never',
+      employer_uncertain: 'employer_uncertain',
       org_new: 'org_new',
     };
     for (const r of COVER_REFUSALS)

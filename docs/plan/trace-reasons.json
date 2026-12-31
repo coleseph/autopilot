@@ -152,5 +152,30 @@
   "T-832 AC 1": {
     "kind": "manual",
     "reason": "Proven once by hand, as the criterion says: the rehearsal was run on a checkout of the audit commit fa69299 and came out red (Greenhouse and SmartRecruiters stored nothing, the run did not end). The output is in the build's pull request and the shim that made it run is described in docs/design/T-832.md D8"
+  },
+  "T-998 AC 2": {
+    "kind": "later-part",
+    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 2 and 3 (the API and web, then the phone, each name a way in and its test) name it in a test title and replace this entry",
+    "until": "2027-01-07"
+  },
+  "T-998 AC 5": {
+    "kind": "later-part",
+    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 2 (allowing or replacing an excluded employer needs a fresh step-up, in the API) names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
+  "T-998 AC 6": {
+    "kind": "later-part",
+    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 2 (the API route that stores the name writes an audit event and a trace that carry no name) names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
+  "T-998 AC 7": {
+    "kind": "later-part",
+    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); parts 2 and 3 (the web question, then the phone question with its parity row) name it in a test title and replace this entry",
+    "until": "2027-01-07"
+  },
+  "T-998 AC 9": {
+    "kind": "later-part",
+    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 3 (the hand-approval warning on the web and the phone) names it in a test title and replaces this entry",
+    "until": "2027-01-07"
   }
 }
