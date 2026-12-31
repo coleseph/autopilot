@@ -29,6 +29,7 @@ export const KINDS = [
   'ready_on_computer',
   'new_sign_in',
   'send_route_paused',
+  'visibility_ending',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -41,6 +42,7 @@ export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>([
   'billing_blocked',
   'new_sign_in',
   'send_route_paused',
+  'visibility_ending',
 ]);
 
 /** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
@@ -278,5 +280,21 @@ export function billingBlockedContent(): NotificationContent {
     title: 'Your Autopilot subscription was cancelled and refunded',
     body: 'The card used for your subscription already pays for another Autopilot account, and each card can pay for one account. We cancelled the new subscription and refunded the charge. You are on the free plan. If this is a mistake, contact support from Billing settings and we will review it.',
     link: '/settings/billing',
+  };
+}
+
+/**
+ * T-975 D5: employers can find the candidate for a few more days. The step and nothing else: no
+ * fact of the card, no company. One tap on the settings page renews it.
+ */
+export function visibilityEndingContent(step: number): NotificationContent {
+  return {
+    kind: 'visibility_ending',
+    title:
+      step === 1
+        ? 'Employers can find you for 7 more days'
+        : 'Employers can find you for 1 more day',
+    body: 'Your profile stops showing to employers soon. Renew it in settings if you want to stay visible. Nothing renews by itself.',
+    link: '/settings',
   };
 }
