@@ -40,6 +40,7 @@ export interface EnvConfig {
    * background and visitor pots. Money: only cole changes it (docs/runbooks/capacity.md).
    */
   readonly llmDailyCeilingUsd: number;
+  /**
    * T-981 (Security): the budget that sets the daily limit of the model spend alarm
    * (`llm-budget-burn`). It is its own number so that raising `monthlyBudgetUsd` for fixed
    * infrastructure cost never loosens the alarm for runaway model spend.
