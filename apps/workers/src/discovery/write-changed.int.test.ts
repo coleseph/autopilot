@@ -105,7 +105,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-826 a refresh writes only what ch
   const moved = (before: Map<string, string>, after: Map<string, string>) =>
     [...after].filter(([id, at]) => before.get(id) !== at).map(([id]) => id);
   const board = (slug: string) =>
-    q('INSERT INTO company_boards (ats, slug) VALUES ($1, $2)', ['fixture', slug]);
+    q(`INSERT INTO company_boards (ats, slug, confirmed_via) VALUES ('fixture', $1, 'import')`, [
+      slug,
+    ]);
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
