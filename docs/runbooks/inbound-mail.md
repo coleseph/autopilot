@@ -13,7 +13,7 @@ Two kinds of address, on two hosts, so that SES keeps them apart before any code
 
 ## 1. The domain
 
-It is permanent. Employers keep an address for years, and whoever holds a lapsed domain reads every later reply. cole picks it (T-1013 section 9). It must not be the product's domain or the one our notifications come from; the synth refuses that.
+It is permanent. Employers keep an address for years, and whoever holds a lapsed domain reads every later reply. cole picks it once the product has its final name (their answer of 2026-12-31, T-1013 section 11). It must not be the product's domain or the one our notifications come from; the synth refuses that.
 
 1. Register it in Route 53 for 10 years, with automatic renewal and transfer lock. The registrant's contact address must be at a domain we do not host ourselves.
 2. The registrar makes a hosted zone of its own. Delete that one after step 2 below, so that only ours is left.
