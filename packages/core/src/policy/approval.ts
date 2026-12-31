@@ -20,6 +20,9 @@ export type SendRefusal =
   | 'withdrawn'
   | 'outdated_text'
   | 'profile_not_covered'
+  | 'employer_unanswered'
+  | 'employer_never'
+  | 'employer_uncertain'
   | 'company_excluded'
   | 'company_blocked'
   | 'org_new'
@@ -71,6 +74,8 @@ export const SendFacts = z.strictObject({
   formBeingRead: z.boolean(),
   /** The job's company is on the person's T-975 block list (T-969 D11). */
   companyBlocked: z.boolean(),
+  /** T-998: the person's current-employer answer against this job. Unanswered never counts as no. */
+  employer: z.enum(['unanswered', 'clear', 'never', 'uncertain']),
   /**
    * The receiving organisation, for a job an employer wrote in the app (T-969); null for a job on an
    * outside hiring system. `verifiedDaysAgo` null means not verified, which counts as new.
@@ -112,6 +117,11 @@ type Rule = readonly [SendRefusal, (scope: SendScope, f: SendFacts) => boolean];
 
 const RULES: readonly Rule[] = [
   ['profile_not_covered', (s, f) => !s.profileIds.includes(f.profileId)],
+  // T-998 (cole, 2026-12-30): no automatic send before the person has said who they work for now and
+  // whether to exclude it. A missing answer refuses with its own reason; it is never read as no.
+  ['employer_unanswered', (_s, f) => f.employer === 'unanswered'],
+  ['employer_never', (_s, f) => f.employer === 'never'],
+  ['employer_uncertain', (_s, f) => f.employer === 'uncertain'],
   ['company_excluded', (s, f) => f.companyIds.some((id) => s.excludedCompanyIds.includes(id))],
   // T-969 D11: never sent automatically to a company the person hides their profile from.
   ['company_blocked', (_s, f) => f.companyBlocked],

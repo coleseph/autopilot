@@ -57,6 +57,10 @@ export const REASON_TEXT: Record<string, string> = {
   duplicate_applied: 'You already applied to this role in another posting.',
   scam_flag: 'This posting looks unsafe.',
   company_excluded: 'You asked us never to apply to this company.',
+  // T-998: the current employer. No name here: the text is shown on lists that others may see.
+  employer_unanswered: 'Tell us who you work for now before we apply for you.',
+  employer_never: 'You asked us never to apply to your current employer.',
+  employer_uncertain: 'This may be your current employer, so it waits for you to check.',
   job_closed: 'The job has closed.',
   weak_match: 'The fit is below the minimum you set, so we do not add it for you.',
   fit_pending: 'This job has no fit score yet.',

@@ -40,6 +40,7 @@ export * from './routes/applications';
 export * from './routes/review';
 export * from './routes/preferences';
 export * from './routes/ai-consent';
+export * from './routes/current-employer';
 export * from './routes/company-pages';
 export * from './routes/send-approval';
 export * from './ai-consent';
