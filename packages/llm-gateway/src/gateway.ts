@@ -3,7 +3,7 @@
  *
  * run(route, ctx, input):
  *   1. strict-validate input against the route's declared fields (unknown keys rejected)
- *   2. user-less calls only for all-S0 routes; a call with a user needs that user's AI consent (T-924)
+ *   2. a visitor's call only on a guest route, with their notice recorded (T-863); user-less calls only for all-S0 routes; a call with a user needs that user's AI consent (T-924)
  *   3. response cache lookup (shared only for all-S0 routes, otherwise keyed by user)
  *   4. budget hold for the worst-case cost (atomic across processes with the database store);
  *      fail closed; over-budget writes a ledger row. The hold is settled with the real cost, or
@@ -13,7 +13,7 @@
  *   6. refusal / truncation / schema checks, each a typed error with a ledger row
  *   7. ledger row with tokens and cost; cache store
  */
-import { currentOrigin, type Logger } from '@autopilot/observability';
+import { currentOrigin, newTraceId, type Logger } from '@autopilot/observability';
 import {
   DEFAULT_LIMITS,
   createMemoryBudget,
@@ -39,6 +39,14 @@ import {
   type Limiter,
   type RetryPolicy,
 } from './resilience.js';
+import {
+  GUEST_RETRY,
+  guestPortsFor,
+  requireNotice,
+  reserveGuest,
+  type GuestPorts,
+  type GuestSubject,
+} from './guest.js';
 import { recordCall } from './metrics.js';
 import type { ModelTransport, TransportRequest, TransportResponse } from './transport.js';
 import { createDelimiter } from './untrusted.js';
@@ -64,6 +72,11 @@ export interface GatewayDeps {
    * `./testing`.
    */
   readonly consent: ConsentPort;
+  /**
+   * Visitors without an account (T-863): their notice record, their budget and their places. Without
+   * it every guest route is refused, so only the API process, which passes it, can serve one.
+   */
+  readonly guests?: GuestPorts;
   readonly ledger: LedgerStore;
   readonly limits?: BudgetLimits;
   /**
@@ -90,10 +103,14 @@ export interface GatewayDeps {
   readonly settleRetryMs?: number;
 }
 
-export interface CallContext {
-  /** The user whose data is in the input; null only for routes whose inputs are all S0. */
-  readonly userId: string | null;
-}
+/** Whose call it is: a user's (or no one's), or a visitor's. Never both. */
+export type CallContext =
+  | {
+      /** The user whose data is in the input; null only for routes whose inputs are all S0. */
+      readonly userId: string | null;
+      readonly guest?: undefined;
+    }
+  | { readonly guest: GuestSubject; readonly userId?: undefined };
 
 export interface LlmResult<O> {
   readonly output: O;
@@ -124,7 +141,11 @@ interface Call<O> {
   hold: BudgetHold | null;
   /** When the call entered the gateway (rt.now), for `llm.call.duration`. */
   readonly startedMs: number;
+  /** Set for a visitor's call: the ports that take the place of the user's. */
+  readonly guests: GuestPorts | null;
 }
+
+const userOf = (ctx: CallContext): string | null => ctx.userId ?? null;
 
 async function writeLedger<O>(
   call: Call<O>,
@@ -134,7 +155,8 @@ async function writeLedger<O>(
 ): Promise<void> {
   recordCall(call.route.model, outcome, Math.max(0, call.rt.now().getTime() - call.startedMs));
   await call.rt.ledger.record({
-    userId: call.ctx.userId,
+    userId: userOf(call.ctx),
+    ...(call.guests === null ? {} : { guest: true as const }),
     route: call.route.name,
     model: call.route.model,
     effort: call.route.effort,
@@ -144,7 +166,8 @@ async function writeLedger<O>(
     promptVersion: call.route.prompt.version,
     cacheHit: outcome === 'cache_hit',
     outcome,
-    traceId: call.rt.traceId(),
+    // A visitor's row gets an id of its own: the request's id is in the access log beside the address.
+    traceId: call.guests === null ? call.rt.traceId() : newTraceId(),
     transport: call.rt.transport.kind,
   });
 }
@@ -174,7 +197,7 @@ async function closeHold<O>(call: Call<O>, cost: number): Promise<void> {
   const hold = call.hold;
   if (hold === null) return;
   call.hold = null;
-  await closeBudgetHold(call.rt, call.route.name, hold, cost);
+  await closeBudgetHold(call.rt, call.route.name, hold, cost, call.guests?.budget);
 }
 
 async function reserveBudget<O>(call: Call<O>, request: TransportRequest): Promise<void> {
@@ -184,10 +207,14 @@ async function reserveBudget<O>(call: Call<O>, request: TransportRequest): Promi
     estimateTokens(request.system) + estimateTokens(request.user),
     route.maxTokens,
   );
+  if (call.ctx.guest !== undefined && call.guests !== null) {
+    call.hold = await reserveGuest(call.guests.budget, route, call.ctx.guest, worst);
+    return;
+  }
   let decision;
   try {
     decision = await rt.budget.reserve({
-      userId: call.ctx.userId,
+      userId: userOf(call.ctx),
       route: route.name,
       worstMicros: worst,
       userLimitMicros: rt.limits.userDailyMicros,
@@ -237,7 +264,10 @@ async function attempt<O>(call: Call<O>, request: TransportRequest): Promise<Tra
     return fail(call, 'circuit_open', err);
   }
   try {
-    const response = await rt.limiter.run(() => rt.transport.send(request), route.name);
+    const response = await (call.guests?.limiter ?? rt.limiter).run(
+      () => rt.transport.send(request),
+      route.name,
+    );
     rt.breaker.record('ok');
     return response;
   } catch (err) {
@@ -258,7 +288,8 @@ async function send<O>(call: Call<O>, request: TransportRequest): Promise<Transp
     } catch (err) {
       const e = asGatewayError(err, call.route.name);
       if (e.code === 'budget_unavailable' || e.code === 'over_budget') throw e; // ledger written
-      const wait = retryDelay(call.rt.retry, e, n, call.rt.random);
+      const policy = call.guests === null ? call.rt.retry : GUEST_RETRY;
+      const wait = retryDelay(policy, e, n, call.rt.random);
       if (wait === null) return fail(call, LEDGER_FOR[e.code] ?? 'transport_failed', e);
       await call.rt.sleep(wait);
     }
@@ -282,7 +313,8 @@ function prepare<O>(rt: Runtime, route: LlmRoute<O>, ctx: CallContext, raw: unkn
     const where = parsed.error.issues.map((i) => i.path.join('.') || i.code).join(', ');
     throw new LlmGatewayError('input_invalid', `input rejected (${where})`, route.name);
   }
-  if (ctx.userId === null && !route.allS0) {
+  const guests = guestPortsFor(rt.guests, route, ctx);
+  if (guests === null && userOf(ctx) === null && !route.allS0) {
     throw new LlmGatewayError(
       'input_invalid',
       'a user-less call needs an all-S0 route',
@@ -298,13 +330,15 @@ function prepare<O>(rt: Runtime, route: LlmRoute<O>, ctx: CallContext, raw: unkn
     fixtureKey: fixtureKeyFor(route, input),
     hold: null,
     startedMs: rt.now().getTime(),
+    guests,
   };
 }
 
 function scopedCacheKey<O>(call: Call<O>): string | null {
   if (call.rt.cache === undefined || call.route.cache === 'none') return null;
   if (call.route.cache === 'shared') return cacheKey(call.fixtureKey, 'shared');
-  return call.ctx.userId === null ? null : cacheKey(call.fixtureKey, { userId: call.ctx.userId });
+  const userId = userOf(call.ctx);
+  return userId === null ? null : cacheKey(call.fixtureKey, { userId });
 }
 
 function buildRequest<O>(call: Call<O>): TransportRequest {
@@ -371,6 +405,7 @@ async function execute<O>(call: Call<O>): Promise<LlmResult<O>> {
 export function createGateway(deps: GatewayDeps): Gateway & BatchGateway {
   const rt: Runtime = {
     transport: deps.transport,
+    guests: deps.guests,
     ledger: deps.ledger,
     limits: deps.limits ?? DEFAULT_LIMITS,
     budget:
@@ -399,7 +434,10 @@ export function createGateway(deps: GatewayDeps): Gateway & BatchGateway {
     run: async (route, ctx, input) => {
       const call = prepare(rt, route, ctx, input);
       // After the input and user-less checks, before the cache, the budget and the transport.
-      if (ctx.userId !== null) await requireConsent(deps.consent, ctx.userId, route.name);
+      const userId = userOf(ctx);
+      if (userId !== null) await requireConsent(deps.consent, userId, route.name);
+      if (ctx.guest !== undefined && call.guests !== null)
+        await requireNotice(call.guests.notice, route, ctx.guest);
       return execute(call);
     },
     submitBatch: (route, items) => submitBatch(rt, route, items),

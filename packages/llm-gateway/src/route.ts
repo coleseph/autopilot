@@ -7,6 +7,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import * as z from 'zod/v4';
 import { LlmGatewayError } from './errors.js';
 import { assertLlmSafe, type FieldSource, type ResolvedField } from './fields.js';
+import type { GuestCallKind } from './guest.js';
 import type { Effort, ModelId } from './models.js';
 import type { Prompt } from './prompts.js';
 import { ROUTING_TABLE, isRouteName, type RouteName } from './routing.js';
@@ -30,6 +31,11 @@ export interface LlmRouteSpec<O> {
   readonly maxTokens?: number;
   /** Required when any field is untrusted (U): path of the injection eval set under evals/injection. */
   readonly injectionSet?: string;
+  /**
+   * T-863: this route serves visitors without an account and nobody else. `message` reads the words
+   * picked from what they typed, `resume` the one file they gave.
+   */
+  readonly guest?: GuestCallKind;
 }
 
 export interface LlmRoute<O> {
@@ -48,6 +54,7 @@ export interface LlmRoute<O> {
   readonly allS0: boolean;
   readonly cache: CachePolicy;
   readonly injectionSet: string | undefined;
+  readonly guest: GuestCallKind | undefined;
   render(input: Record<string, unknown>, delimiter: Delimiter): string;
 }
 
@@ -66,6 +73,28 @@ function resolveFields(spec: LlmRouteSpec<unknown>): Record<string, ResolvedFiel
   return out;
 }
 
+/**
+ * T-863 section 3: the S3 screen misses some phrasings, so a message route can only be built from
+ * selected words and values that are about no one. A field that takes a whole message is refused.
+ */
+function checkGuestPolicy(
+  spec: LlmRouteSpec<unknown>,
+  fields: Record<string, ResolvedField>,
+): void {
+  const words = Object.entries(spec.fields).filter(([, f]) => 'guestWords' in f.source);
+  if (spec.guest === undefined) {
+    if (words.length > 0) fail(spec.name, 'reads guest words, so it must be a guest route');
+    return;
+  }
+  if (spec.cache !== 'none') fail(spec.name, 'a guest route is never cached (cache: none)');
+  if (spec.guest === 'resume') return;
+  for (const [name, f] of Object.entries(fields)) {
+    if (words.some(([w]) => w === name)) continue;
+    if (f.cls !== 'S0' || f.untrusted)
+      fail(spec.name, `field ${name} must be guest words or a trusted S0 value`);
+  }
+}
+
 function checkPolicy(spec: LlmRouteSpec<unknown>, fields: Record<string, ResolvedField>): void {
   const values = Object.values(fields);
   const allS0 = values.every((f) => f.cls === 'S0');
@@ -75,6 +104,7 @@ function checkPolicy(spec: LlmRouteSpec<unknown>, fields: Record<string, Resolve
   if (spec.cache !== 'none' && values.some((f) => f.cls === 'S2')) {
     fail(spec.name, 'reads an S2 field, so its responses must never be cached (cache: none)');
   }
+  checkGuestPolicy(spec, fields);
   const untrusted = values.some((f) => f.untrusted);
   if (untrusted && spec.injectionSet === undefined) {
     fail(spec.name, 'reads untrusted text, so it must name an injection eval set (TM-LLM-01)');
@@ -128,6 +158,7 @@ export function defineLlmRoute<O>(spec: LlmRouteSpec<O>): LlmRoute<O> {
     allS0: Object.values(fields).every((f) => f.cls === 'S0'),
     cache: spec.cache,
     injectionSet: spec.injectionSet,
+    guest: spec.guest,
     render: makeRenderer(order, fields),
   };
 }

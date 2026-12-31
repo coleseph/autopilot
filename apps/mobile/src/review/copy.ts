@@ -10,9 +10,6 @@ export const DRAFT_CHANGED_PHONE =
 /** Web's approved note, shown with HANDOFF_PHONE: a phone never submits (T-732). */
 export const APPROVED_NOTE = 'Approved, ready to submit. Editing a line sends it back for review.';
 
-export const FIRST_COVER_NOTE =
-  'This is the first cover letter for this profile. Read it and approve it before anything is sent.';
-
 /**
  * The write's client key as the API wants it: a UUID (version 4 layout) made from the data layer's
  * 16 random bytes, so a retry tap after no response carries the same key and is the same decision.
