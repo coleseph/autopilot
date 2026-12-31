@@ -103,4 +103,9 @@ describe('reading notes for further hiring systems (T-973)', () => {
     expect(new Set(systems).size).toBe(systems.length);
     for (const s of systems) expect(T973_SYSTEMS).toContain(s);
   });
+
+  it('finds a note by system name, and none for a system without one', () => {
+    for (const note of READING_NOTES) expect(readingNoteOf(note.system)).toBe(note);
+    expect(readingNoteOf('not-a-system')).toBeUndefined();
+  });
 });
