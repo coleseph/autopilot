@@ -14,6 +14,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 user board backfill command',
   let tdb: TestDatabase;
   let userId = '';
   let boardId = '';
+  let secondUser = '';
   const one = async (text: string, args: unknown[] = []): Promise<string> =>
     (await tdb.pool.query<{ id: string }>(text, args)).rows[0]?.id ?? '';
 
@@ -25,6 +26,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 user board backfill command',
     const company = await one(
       "INSERT INTO companies (name, added_by_user_id) VALUES ('Stripe Typed By Me', $1) RETURNING id",
       [userId],
+    );
+    const second = await one(
+      "INSERT INTO users (workos_user_id, email) VALUES ('w_bf2', 'bf2@x.test') RETURNING id",
+    );
+    secondUser = second;
+    await tdb.pool.query(
+      "INSERT INTO company_page_requests (user_id, company, url, state, decided_at) VALUES ($1, 'Typed', 'https://boards.greenhouse.io/mine-co', 'added', now())",
+      [second],
     );
     boardId = await one(
       "INSERT INTO company_boards (company_id, ats, slug, discovered_via) VALUES ($1, 'greenhouse', 'mine-co', 'user') RETURNING id",
@@ -52,6 +61,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 user board backfill command',
       [userId, boardId],
     );
     expect(added.rowCount).toBe(1);
+    // A decided request for the same address gives its person the same board.
+    const requested = await tdb.pool.query(
+      'SELECT 1 FROM user_boards WHERE user_id = $1 AND board_id = $2',
+      [secondUser, boardId],
+    );
+    expect(requested.rowCount).toBe(1);
     lines.length = 0;
     expect(await backfillUserBoardsCommand(url, (l) => lines.push(l))).toBe(0);
     expect(JSON.parse(lines[0] ?? '{}')).toEqual({ fixed: 0, remaining: 0 });
