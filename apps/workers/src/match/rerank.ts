@@ -36,12 +36,12 @@ import { isLlmError, rerankMatches, type ConsentPort, type Gateway } from '@auto
 import { createHash } from 'node:crypto';
 
 /** What a stored answer was about besides the seeker and the job line: the prompt, model, effort. */
-export const RERANK_ROUTE = `${rerankMatches.prompt.version}|${rerankMatches.model}|${rerankMatches.effort}`;
+const RERANK_ROUTE = `${rerankMatches.prompt.version}|${rerankMatches.model}|${rerankMatches.effort}`;
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
 
 /** One line of posting text for the prompt: no line breaks, no field separators. */
-export function oneLine(text: string, max: number): string {
+function oneLine(text: string, max: number): string {
   const flat = text.replace(/[\r\n\t|]+/g, ' ').trim();
   return flat.length > max ? flat.slice(0, max) : flat;
 }
@@ -55,7 +55,7 @@ export function rerankSeekerText(titles: readonly string[], skills: readonly str
 }
 
 /** `title | requirements` for one job, exactly as the model sees it, without its ref. */
-export function rerankJobLine(facts: JobFacts | undefined, title: string | undefined): string {
+function rerankJobLine(facts: JobFacts | undefined, title: string | undefined): string {
   const reqs = (facts?.requirements ?? [])
     .slice(0, 25)
     .map((r) => oneLine(r.text, 160))
@@ -64,7 +64,7 @@ export function rerankJobLine(facts: JobFacts | undefined, title: string | undef
 }
 
 /** The `jobs` field: `ref | title | requirements`, one job per line in `jobIds` order. */
-export function rerankJobsText(
+function rerankJobsText(
   jobIds: readonly string[],
   facts: ReadonlyMap<string, JobFacts>,
   titles: ReadonlyMap<string, string>,
