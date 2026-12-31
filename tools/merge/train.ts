@@ -4,9 +4,10 @@
  * everything that is ready onto the branch `merge-train`, tests that once, and lands them all.
  *
  * The branch is the only state: main's commit, then one merge per pull request, named in its message.
- * GitHub makes the merges (POST /merges), so nothing is pushed from here and no code is run.
+ * GitHub makes the merges (POST /merges), so nothing is pushed from here and no code is run. When two of
+ * them both changed a generated file, such as the migration journal, stack.ts makes the merges instead.
  */
-import { z } from 'zod';
+import { sameWork } from './carry.ts';
 import { git } from './diff.ts';
 import * as github from './github.ts';
 
@@ -25,6 +26,8 @@ export interface Train {
   readonly head: string;
   readonly base: string;
   readonly cars: readonly Car[];
+  /** How many of them main holds already. Undefined when main holds anything else. */
+  readonly landed?: number;
   /** The branch holds something the queue did not put there. */
   readonly stray?: string;
 }
@@ -49,22 +52,74 @@ export function readCars(lines: readonly string[]): { cars: Car[]; stray?: strin
 export function currentTrain(): Train | undefined {
   if (git(['ls-remote', 'origin', `refs/heads/${TRAIN}`]).trim() === '') return undefined;
   git(['fetch', '-q', 'origin', `+refs/heads/${TRAIN}:${REF}`]);
+  return trainAt(REF);
+}
+
+/** The train that ends at `ref`. */
+export function trainAt(ref: string): Train {
   // %P lists the parents: main's side first, then the pull request's commit.
   const log = git([
     'log',
     '--first-parent',
     '--reverse',
     '--format=%P%x09%s',
-    `origin/main..${REF}`,
+    `origin/main..${ref}`,
   ]);
   const { cars, stray } = readCars(log.split('\n').filter((l) => l !== ''));
-  return {
-    head: git(['rev-parse', REF]).trim(),
-    base: git(['rev-parse', `${REF}~${cars.length}`]).trim(),
+  const t = {
+    head: git(['rev-parse', ref]).trim(),
+    base: git(['rev-parse', `${ref}~${cars.length}`]).trim(),
     cars,
     ...(stray === undefined ? {} : { stray }),
   };
+  const landed = landedCars(t);
+  return landed === undefined ? t : { ...t, landed };
 }
+
+export const treeOf = (ref: string): string => git(['rev-parse', `${ref}^{tree}`]).trim();
+/** The train after its first `n` cars. */
+export const after = (t: Train, n: number): string =>
+  git(['rev-parse', `${t.head}~${t.cars.length - n}`]).trim();
+
+/** Main holds the first cars when it has one commit for each and exactly the files of the train there. */
+function landedCars(t: Train): number | undefined {
+  try {
+    git(['merge-base', '--is-ancestor', t.base, 'origin/main']);
+  } catch {
+    return undefined;
+  }
+  const n = Number(git(['rev-list', '--count', '--first-parent', `${t.base}..origin/main`]));
+  return n <= t.cars.length && treeOf('origin/main') === treeOf(after(t, n)) ? n : undefined;
+}
+
+/** The files main would hold with `sha` on it, or undefined when that conflicts. */
+export function treeWith(onto: string, sha: string): string | undefined {
+  try {
+    return git(['merge-tree', '--write-tree', onto, sha]).split('\n')[0];
+  } catch {
+    return undefined;
+  }
+}
+
+/** A commit made here only. */
+export const commitTree = (tree: string, parents: readonly string[], message: string): string =>
+  git([
+    ...['-c', 'user.name=merge-queue', '-c', 'user.email=merge-queue@localhost', 'commit-tree'],
+    ...[tree, ...parents.flatMap((p) => ['-p', p]), '-m', message],
+  ]).trim();
+
+/**
+ * Whether the train changes for each car exactly what its pull request does. A merge that git makes by
+ * itself does. One that stack.ts prepared may differ in migration numbers and generated files only.
+ */
+export const fits = (t: Train): boolean =>
+  t.cars.every((c, i) => {
+    const [before, now] = [after(t, i), after(t, i + 1)];
+    return (
+      treeWith(before, c.sha) === treeOf(now) ||
+      sameWork({ base: t.base, head: c.sha }, { base: before, head: now })
+    );
+  });
 
 export type TestResult = 'pending' | 'success' | 'failure' | 'cancelled';
 
@@ -94,7 +149,7 @@ export function nextStep(
     return { do: 'drop', why: `it holds a commit the queue did not make: ${train.stray}` };
   const [first] = train.cars;
   if (first === undefined) return { do: 'drop', why: 'it is empty' };
-  if (train.base !== main) return { do: 'drop', why: 'main moved' };
+  if (train.base !== main && train.landed === undefined) return { do: 'drop', why: 'main moved' };
   const gone = train.cars.find((c) => ready.get(c.number) !== c.sha);
   if (gone !== undefined)
     return { do: 'drop', why: `#${gone.number} changed or is no longer ready` };
@@ -141,6 +196,9 @@ export function testTrain(sha: string): TestResult {
   );
 }
 
+/** Whether its tests passed, without starting any. */
+export const passed = (t: Train): boolean => TESTS.every((w) => resultOf(w, t.head) === 'success');
+
 /** Deletes the branch and stops the runs that still test it. */
 export function dropTrain(train: Train): void {
   for (const w of TESTS) {
@@ -156,13 +214,15 @@ export function dropTrain(train: Train): void {
  * main, which has the other as a single new commit. Then only a part of the train would land.
  */
 function landedOn(onto: string, sha: string): string | undefined {
-  try {
-    const tree = git(['merge-tree', '--write-tree', onto, sha]).split('\n')[0] ?? '';
-    const who = ['-c', 'user.name=merge-queue', '-c', 'user.email=merge-queue@localhost'];
-    return git([...who, 'commit-tree', tree, '-p', onto, '-m', 'rehearsal']).trim();
-  } catch {
-    return undefined;
-  }
+  const tree = treeWith(onto, sha);
+  return tree === undefined ? undefined : commitTree(tree, [onto], 'rehearsal');
+}
+
+/** Whether they all land one after the other as they are. */
+export function landTogether(cars: readonly Car[], main: string): boolean {
+  let on: string | undefined = main;
+  for (const c of cars.slice(0, MAX_CARS)) on = on === undefined ? on : landedOn(on, c.sha);
+  return on !== undefined;
 }
 
 /** Puts `cars` on a new train and starts its tests. Returns those that fit together. */
@@ -187,10 +247,16 @@ export function buildTrain(cars: readonly Car[], main: string, log: (l: string) 
   return on;
 }
 
-/** Fails when main does not hold exactly what the train tested. */
-export function assertSameTree(train: Train): void {
-  const tree = (ref: string): string =>
-    z.string().parse(git(['rev-parse', `${ref}^{tree}`]).trim());
-  if (tree('origin/main') !== tree(train.head))
+/** Leaves only the first `n` cars on the train and tests those. */
+export function shorten(t: Train, n: number): void {
+  const head = after(t, n);
+  dropTrain(t);
+  github.createBranch(TRAIN, head);
+  testTrain(head);
+}
+
+/** Fails when main does not hold exactly what the train had after its first `n` cars. */
+export function assertSameTree(t: Train, n: number): void {
+  if (treeOf('origin/main') !== treeOf(after(t, n)))
     throw new Error(`main differs from what ${TRAIN} tested; watch the ci run on main`);
 }

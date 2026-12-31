@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CredentialCipher } from './credentials.js';
 import {
   aadFor,
+  Alg,
   CiphertextFormatError,
   decodeHeader,
   encodeHeader,
@@ -58,6 +59,9 @@ function memoryStore(): WrappedKeyStore & { data: Map<string, StoredKey> } {
 describe('ciphertext format', () => {
   it('round-trips the header and rejects foreign bytes', () => {
     expect(decodeHeader(encodeHeader(1, 513))).toEqual({ alg: 1, keyVersion: 513 });
+    // Every kind that can be written can be read: a new one also goes into decodeHeader's list.
+    for (const alg of Object.values(Alg))
+      expect(decodeHeader(encodeHeader(alg, 1))).toEqual({ alg, keyVersion: 1 });
     expect(() => decodeHeader(new TextEncoder().encode('hello world'))).toThrow(
       CiphertextFormatError,
     );

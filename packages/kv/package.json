@@ -17,6 +17,7 @@
     "@smithy/hash-node": "^4.5.2",
     "@smithy/signature-v4": "5.7.6",
     "@smithy/types": "4.21.0",
-    "ioredis": "^6.2.0"
+    "ioredis": "^6.2.0",
+    "zod": "^4.6.7"
   }
 }

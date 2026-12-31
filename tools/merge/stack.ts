@@ -1,0 +1,116 @@
+/**
+ * A merge train of pull requests that conflict only in generated files (T-887). Each one with a migration
+ * appends to the same journal and rebuilds the same snapshot, so two of them never merge on their own,
+ * and a train could take one at a time. Here each is prepared (`merge:prep`) for main as it will be once
+ * the ones ahead of it have landed. The train then tests all of them, and the queue gives each branch
+ * its tested files when its turn comes (follow.ts).
+ *
+ *   stack.ts build <main> <number:commit,...> <directory>     in a checkout that may run their code
+ *   stack.ts publish <main> <number:commit,...> <directory>   with the App's token, main's code only
+ *
+ * .github/workflows/merge-train.yml runs both. `publish` trusts nothing that `build` made: it reads the
+ * commits as data, and `fits` compares each change with the pull request it stands for.
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import { sameWork } from './carry.ts';
+import { git } from './diff.ts';
+import * as github from './github.ts';
+import { ONTO } from './prep.ts';
+import * as train from './train.ts';
+
+export const STACK_WORKFLOW = 'merge-train.yml';
+const BUNDLE = 'train.bundle';
+const WORK = 'merge-prep-work';
+const FETCHED = 'refs/merge-prep/train';
+
+export const carList = (cars: readonly train.Car[]): string =>
+  cars
+    .slice(0, train.MAX_CARS)
+    .map((c) => `${c.number}:${c.sha}`)
+    .join(',');
+
+const Sha = z.string().regex(/^[0-9a-f]{40}$/u);
+export const readCarList = (text: string): train.Car[] =>
+  text.split(',').map((entry) => {
+    const [number, sha] = entry.split(':');
+    return { number: z.coerce.number().int().positive().parse(number), sha: Sha.parse(sha) };
+  });
+
+/** The files of `sha` prepared for `onto`, or undefined when that needs a decision. */
+function prepared(onto: string, sha: string): string | undefined {
+  git(['checkout', '-q', '-f', '-B', WORK, sha]);
+  const script = fileURLToPath(new URL('prep.ts', import.meta.url));
+  const run = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', '--no-warnings', script],
+    // Its output goes to the log, and `onto` says what to prepare for.
+    { stdio: 'inherit', env: { ...process.env, [ONTO]: onto } },
+  );
+  const made = run.status === 0 ? train.treeOf('HEAD') : undefined;
+  git(['reset', '-q', '--hard']);
+  return made;
+}
+
+/** The train's last commit. The cars that do not fit are left off. */
+export function stack(main: string, cars: readonly train.Car[]): string {
+  // `landed` is main as the squash merges will make it, `head` is the train, and both hold the same files.
+  let landed = main;
+  let head = main;
+  for (const c of cars) {
+    const tree = train.treeWith(landed, c.sha) ?? prepared(landed, c.sha);
+    const next = tree === undefined ? undefined : train.commitTree(tree, [landed], 'rehearsal');
+    if (
+      tree === undefined ||
+      next === undefined ||
+      !sameWork({ base: main, head: c.sha }, { base: landed, head: next })
+    ) {
+      console.log(`#${c.number} stays off: it conflicts with one ahead of it`);
+      continue;
+    }
+    head = train.commitTree(tree, [head, c.sha], train.carMessage(c));
+    landed = next;
+    console.log(`#${c.number} is on the train`);
+  }
+  return head;
+}
+
+function build(main: string, cars: readonly train.Car[], dir: string): void {
+  const head = stack(main, cars);
+  if (head === main) return;
+  git(['branch', '-f', train.TRAIN, head]);
+  git([
+    ...['bundle', 'create', `${dir}/${BUNDLE}`, train.TRAIN, `^${main}`],
+    ...cars.map((c) => `^${c.sha}`),
+  ]);
+}
+
+export function publish(main: string, cars: readonly train.Car[], dir: string): string {
+  if (!existsSync(`${dir}/${BUNDLE}`)) return 'no train was built';
+  if (git(['rev-parse', 'origin/main']).trim() !== main) return 'main moved in the meantime';
+  if (git(['ls-remote', 'origin', `refs/heads/${train.TRAIN}`]).trim() !== '')
+    return 'there is a train already';
+  git(['fetch', '-q', 'origin', ...cars.map((c) => c.sha)]);
+  git(['fetch', '-q', `${dir}/${BUNDLE}`, `+refs/heads/${train.TRAIN}:${FETCHED}`]);
+  const t = train.trainAt(FETCHED);
+  if (t.stray !== undefined || t.base !== main || t.cars.length === 0)
+    throw new Error(`the train holds something else: ${t.stray ?? t.base}`);
+  const asked = new Set(cars.map((c) => carList([c])));
+  if (!t.cars.every((c) => asked.has(carList([c]))) || !train.fits(t))
+    throw new Error('the train changes something that its pull requests do not');
+  github.push(FETCHED, train.TRAIN);
+  // The queue starts its tests, and is not woken by a push.
+  github.dispatch('merge-queue.yml');
+  return `train: ${t.cars.map((c) => `#${c.number}`).join(', ')}`;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [what, main, list, dir] = z
+    .tuple([z.enum(['build', 'publish']), Sha, z.string(), z.string()])
+    .parse(process.argv.slice(2));
+  const cars = readCarList(list);
+  if (what === 'build') build(main, cars, dir);
+  else console.log(publish(main, cars, dir));
+}
