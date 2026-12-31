@@ -235,7 +235,7 @@ describe.skipIf(DATABASE_URL === undefined)('match fan-out (T-705 section 5)', (
     const archived = await seed({ requested: 'now()' });
     await q('UPDATE profiles SET archived_at = now() WHERE id = $1', [archived.profile]);
     await q(
-      `INSERT INTO llm_spend_days (user_id, day, spent_micros)
+      `INSERT INTO llm_spend_days (user_id, day, background_micros)
        VALUES ($1, (now() AT TIME ZONE 'UTC')::date, $2)`,
       [over.user, LIMIT],
     );
@@ -258,34 +258,37 @@ describe.skipIf(DATABASE_URL === undefined)('match fan-out (T-705 section 5)', (
   it('answers only scope match_fanout with no user, and checks its arguments', async () => {
     await seed({ requested: 'now()' });
     await expect(fanout(500, 'job_closure')).rejects.toThrow(/match_fanout/);
-    await asRole(tdb.pool, 'autopilot_app', randomUUID(), async (c) => {
-      expect(await sqlState(c, 'SELECT * FROM app_match_fanout(500, 30, 1000000)')).toBe('42501');
-    });
-    await asRole(tdb.pool, 'autopilot_worker', randomUUID(), async (c) => {
-      await c.query("SELECT set_config('app.system_scope', 'match_fanout', true)");
-      expect(await sqlState(c, 'SELECT * FROM app_match_fanout(500, 30, 1000000)')).toBe('42501');
-    });
-    await asRole(tdb.pool, 'autopilot_worker', null, async (c) => {
-      await c.query("SELECT set_config('app.system_scope', 'match_fanout', true)");
-      for (const args of ['0, 30, 1', '1001, 30, 1', '10, 0, 1', '10, 366, 1', '10, 30, 0'])
-        expect(await sqlState(c, `SELECT * FROM app_match_fanout(${args})`), args).toBe('23514');
-      // The result is three counts: no user id, profile id or row.
-      const res = await c.query('SELECT * FROM app_match_fanout(10, 30, 1000000)');
-      expect(res.fields.map((f) => f.name)).toEqual([
-        'enqueued',
-        'skipped_inactive',
-        'skipped_budget',
-      ]);
-      // The gates are closed again after the call.
-      const gates = await c.query<{ f: string; b: string }>(
-        "SELECT current_setting('app.match_fanout', true) AS f, current_setting('app.llm_budget', true) AS b",
-      );
-      expect([gates.rows[0]?.f ?? '', gates.rows[0]?.b ?? '']).toEqual(['', '']);
-      // The worker role still cannot read other users' profiles or outbox rows itself.
-      expect((await c.query('SELECT id FROM profiles')).rowCount).toBe(0);
-      expect(
-        (await c.query("SELECT id FROM outbox WHERE topic = 'workflow.match_profile'")).rowCount,
-      ).toBe(0);
-    });
+    // Both functions: v1 stays for processes from before the T-980 deploy.
+    for (const fn of ['app_match_fanout', 'app_match_fanout_v2']) {
+      await asRole(tdb.pool, 'autopilot_app', randomUUID(), async (c) => {
+        expect(await sqlState(c, `SELECT * FROM ${fn}(500, 30, 1000000)`)).toBe('42501');
+      });
+      await asRole(tdb.pool, 'autopilot_worker', randomUUID(), async (c) => {
+        await c.query("SELECT set_config('app.system_scope', 'match_fanout', true)");
+        expect(await sqlState(c, `SELECT * FROM ${fn}(500, 30, 1000000)`)).toBe('42501');
+      });
+      await asRole(tdb.pool, 'autopilot_worker', null, async (c) => {
+        await c.query("SELECT set_config('app.system_scope', 'match_fanout', true)");
+        for (const args of ['0, 30, 1', '1001, 30, 1', '10, 0, 1', '10, 366, 1', '10, 30, 0'])
+          expect(await sqlState(c, `SELECT * FROM ${fn}(${args})`), `${fn} ${args}`).toBe('23514');
+        // The result is three counts: no user id, profile id or row.
+        const res = await c.query(`SELECT * FROM ${fn}(10, 30, 1000000)`);
+        expect(res.fields.map((f) => f.name)).toEqual([
+          'enqueued',
+          'skipped_inactive',
+          'skipped_budget',
+        ]);
+        // The gates are closed again after the call.
+        const gates = await c.query<{ f: string; b: string }>(
+          "SELECT current_setting('app.match_fanout', true) AS f, current_setting('app.llm_budget', true) AS b",
+        );
+        expect([gates.rows[0]?.f ?? '', gates.rows[0]?.b ?? '']).toEqual(['', '']);
+        // The worker role still cannot read other users' profiles or outbox rows itself.
+        expect((await c.query('SELECT id FROM profiles')).rowCount).toBe(0);
+        expect(
+          (await c.query("SELECT id FROM outbox WHERE topic = 'workflow.match_profile'")).rowCount,
+        ).toBe(0);
+      });
+    }
   });
 });

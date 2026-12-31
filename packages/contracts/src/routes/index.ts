@@ -155,6 +155,7 @@ import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
+import { currentEmployerGet, currentEmployerPatch, currentEmployerPut } from './current-employer';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
 import {
@@ -289,6 +290,9 @@ export const routes = {
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
+  'currentEmployer.get': currentEmployerGet,
+  'currentEmployer.patch': currentEmployerPatch,
+  'currentEmployer.put': currentEmployerPut,
   'sendApproval.get': sendApprovalGet,
   'sendApproval.grant': sendApprovalGrant,
   'sendApproval.narrow': sendApprovalNarrow,
