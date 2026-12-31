@@ -1051,6 +1051,13 @@
       "when": 1798743413091,
       "tag": "0153_t975_employer_search",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1798745466578,
+      "tag": "0154_t741_d11_about_work",
+      "breakpoints": true
     }
   ]
 }
