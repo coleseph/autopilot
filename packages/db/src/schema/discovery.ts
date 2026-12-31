@@ -16,6 +16,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  halfvec,
   vector,
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
@@ -401,6 +402,12 @@ export const jobEmbeddings = pgTable(
     jobId: uuid('job_id').references(() => jobs.id), // S0
     model: text('model').notNull(), // S0
     vector: vector('vector', { dimensions: EMBEDDING_DIMENSIONS }), // S0
+    // T-886: the same vector at half precision, kept in the row itself (STORAGE PLAIN, set in the
+    // migration). The exact search over one area's jobs reads it; the full vector lives out of line
+    // and costs several page reads a job. The database fills it, no writer sets it.
+    half: halfvec('half', { dimensions: EMBEDDING_DIMENSIONS }).generatedAlwaysAs(
+      sql`("vector")::halfvec(1024)`,
+    ), // S0
     contentHash: text('content_hash'), // S0
     ...timestamps(),
   },

@@ -85,7 +85,9 @@ table("job_knockouts", "Discovery", "global", "T-306", "with the job", G(
     ("text", "S0", "U"), ("confidence", "S0"), ("quote_start", "S0"), ("quote_end", "S0"),
     ("detail", "S0", "U"), ("content_hash", "S0")))
 table("job_embeddings", "Discovery", "global", "T-308", "with the job", G(
-    ("job_id", "S0"), ("model", "S0"), ("vector", "S0"), ("content_hash", "S0")))
+    ("job_id", "S0"), ("model", "S0"), ("vector", "S0"),
+    ("half", "S0", "", "the vector at half precision, filled by the database (T-886)"),
+    ("content_hash", "S0")))
 table("saved_links", "Discovery", "user", "T-408", KEEP, U(
     ("url", "S1", "UF", "saved from any site; resolved without fetching LinkedIn (D-11)"),
     ("title", "S1", "UF"), ("resolved_job_id", "S0"), ("resolution_status", "S1")))
