@@ -44,12 +44,14 @@ describe('review through a Call (T-905)', () => {
           ok: true,
           value: await fn({
             baseUrl: 'https://api.test',
-            fetch: (async (_url: unknown, init?: { body?: unknown }) => {
-              bodies.push(String(init?.body ?? ''));
-              return new Response(JSON.stringify({ ok: true }), {
-                status: 200,
-                headers: { 'content-type': 'application/json' },
-              });
+            fetch: ((_url: unknown, init?: { body?: unknown }) => {
+              bodies.push(typeof init?.body === 'string' ? init.body : '');
+              return Promise.resolve(
+                new Response(JSON.stringify({ ok: true }), {
+                  status: 200,
+                  headers: { 'content-type': 'application/json' },
+                }),
+              );
             }) as never,
           }),
         };
