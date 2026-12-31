@@ -64,6 +64,8 @@ describe.skipIf(DATABASE_URL === undefined)('the pause of a forwarding address (
     expect(await state(a.id)).toBe('active');
   }, 30_000);
 
+  // An employer's reply by Bcc is such a message too: the +jobs address stands in no header. Ten a day
+  // are far more than a person gets, and an address with more replies than that needs more to stop.
   it('T-1014 AC 9: the eleventh message of the person’s own rule that is not a reply pauses it', async () => {
     const a = await address();
     await drop(a.hash, true, 10);

@@ -23,6 +23,10 @@ const env = z
   .parse(process.env);
 
 const BUDGET_MS = 2000;
+/** The first message of an instance, while it may still be logging in. Below the function's 20 seconds. */
+const FIRST_BUDGET_MS = 12_000;
+/** Lambda ends a start of over 10 seconds and begins again. */
+const WARM_UP_MS = 8000;
 
 const store = openMailGateStore({
   host: env.DB_HOST,
@@ -30,6 +34,7 @@ const store = openMailGateStore({
   region: env.AWS_REGION,
   sslCa: readFileSync(env.DB_SSL_CA_FILE, 'utf8'),
   timeoutMs: BUDGET_MS,
+  connectMs: FIRST_BUDGET_MS,
 });
 const secrets = new SecretsManagerClient({});
 let addressKey: Promise<Uint8Array> | undefined;
@@ -46,6 +51,13 @@ function key(): Promise<Uint8Array> {
   return addressKey;
 }
 
+// Key and login before the first message, so that it need not wait for them. A start without either
+// goes on: the gate tries again with the message, and judges without the database if it must.
+await Promise.race([
+  Promise.allSettled([key(), store.ready()]),
+  new Promise((resolve) => setTimeout(resolve, WARM_UP_MS).unref()),
+]);
+
 export const handler = createGate({
   domain: env.JOB_MAIL_DOMAIN,
   key,
@@ -55,4 +67,5 @@ export const handler = createGate({
     console.log(JSON.stringify(gateMetric(line, Date.now())));
   },
   budgetMs: BUDGET_MS,
+  firstBudgetMs: FIRST_BUDGET_MS,
 });

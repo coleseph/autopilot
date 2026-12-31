@@ -7,6 +7,7 @@ import type { Construct } from 'constructs';
 import { forwardingHost } from '@autopilot/inbox/job-mail';
 import { GATE_METRIC, GATE_NAMESPACE } from '../../lambda/job-mail-gate/metric.js';
 import type { EnvConfig } from '../config.js';
+import { JobMailChangeAlarm } from '../constructs/job-mail-change-alarm.js';
 import { JobMailDns } from '../constructs/job-mail-dns.js';
 import { JobMailGate } from '../constructs/job-mail-gate.js';
 import {
@@ -26,6 +27,7 @@ interface JobMailStackProps extends StackProps {
 
 /** The two services that may open received mail: the sorter (T-1014 part 3) and the forwarder (T-1016). */
 const JOB_MAIL_READERS = ['mail-workers', 'mail-forwarder'] as const;
+const runbook = 'See docs/runbooks/inbound-mail.md.';
 /** Unknown addresses in an hour, all senders together, before the operators hear of it (section 4.1). */
 const UNKNOWN_PER_HOUR = 2000;
 
@@ -90,7 +92,14 @@ export class JobMailStack extends Stack {
     });
     this.receive(domain, ruleSetName, receiptRuleArn);
     this.gateAlarms(envName);
+    this.verdictAlarms(envName);
     this.keyAlarm(envName, platform);
+    new JobMailChangeAlarm(this, 'Changes', {
+      envName,
+      trailLogGroup: platform.trailLogGroup,
+      store: this.store,
+      hostedZoneId: this.dns.zone.hostedZoneId,
+    });
     new CfnOutput(this, 'RuleSetName', {
       description: 'Make it the active one by hand (docs/runbooks/inbound-mail.md)',
       value: ruleSetName,
@@ -168,15 +177,6 @@ export class JobMailStack extends Stack {
 
   private gateAlarms(envName: string): void {
     const { fn } = this.gate;
-    const verdicts = (reason: string, period: Duration): cw.Metric =>
-      new cw.Metric({
-        namespace: GATE_NAMESPACE,
-        metricName: GATE_METRIC,
-        dimensionsMap: { reason },
-        statistic: 'Sum',
-        period,
-      });
-    const runbook = 'See docs/runbooks/inbound-mail.md.';
     this.store.page('GateErrors', {
       alarmName: `autopilot-${envName}-job-mail-gate-errors`,
       alarmDescription: `Page: the job mail gate failed or was refused an instance. ${runbook}`,
@@ -198,6 +198,17 @@ export class JobMailStack extends Stack {
       threshold: 2000,
       evaluationPeriods: 2,
     });
+  }
+
+  private verdictAlarms(envName: string): void {
+    const verdicts = (reason: string, period: Duration): cw.Metric =>
+      new cw.Metric({
+        namespace: GATE_NAMESPACE,
+        metricName: GATE_METRIC,
+        dimensionsMap: { reason },
+        statistic: 'Sum',
+        period,
+      });
     this.store.page('GateBlind', {
       alarmName: `autopilot-${envName}-job-mail-gate-blind`,
       alarmDescription: `Page: the gate got no answer from the database. It stored employers' mail unjudged and stopped forwarded copies. ${runbook}`,
@@ -210,6 +221,13 @@ export class JobMailStack extends Stack {
         },
         period: Duration.minutes(5),
       }),
+      threshold: 0,
+      evaluationPeriods: 1,
+    });
+    this.store.page('GateUnreadable', {
+      alarmName: `autopilot-${envName}-job-mail-gate-unreadable`,
+      alarmDescription: `Page: the gate could not read what SES sent it, so forwarded copies are stopped. ${runbook}`,
+      metric: verdicts('event_unreadable', Duration.minutes(5)),
       threshold: 0,
       evaluationPeriods: 1,
     });

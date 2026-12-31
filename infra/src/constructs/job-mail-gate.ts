@@ -86,7 +86,8 @@ export class JobMailGate extends Construct {
           "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
       },
       memorySize: 512,
-      timeout: Duration.seconds(10),
+      // Longer than the time the gate gives its first message; SES waits for 30 seconds.
+      timeout: Duration.seconds(20),
       reservedConcurrentExecutions: JOB_MAIL_GATE_CONCURRENCY,
       role: this.role,
       vpc: props.vpc,

@@ -15,13 +15,6 @@ Two kinds of address, on two hosts, so that SES keeps them apart before any code
 - **The notice about held mail** (T-1015 in the app, T-1016 by email). The clean-up deletes only what a person was told of, so until then held mail stays and pages after 8 days.
 - **Forwarding** (T-1016), which also sends the one bounce for a closed address. The mail service cannot send anything.
 
-Before step 4 in production these must be there too (Security, on #995), and T-1014 part 5 brings them:
-
-- time for the gate's first message after a quiet hour, which has to join the network, read the key and log in;
-- pages for a changed receipt rule, subscription, bucket policy or record of the zone, the MX above all;
-- an alarm for an event the gate cannot read;
-- a mail domain that cannot sign mail.
-
 ## 1. The domain
 
 It is permanent. Employers keep an address for years, and whoever holds a lapsed domain reads every later reply. cole picks it once the product has its final name (their answer of 2026-12-31, T-1013 section 11). It must not be the product's domain or the one our notifications come from; the synth refuses that.
@@ -66,17 +59,19 @@ Running it without a name stops receiving. As far as we know SES then refuses ma
 
 AWS does not document these, and the code must not rest on a guess. Write the date and the answer in the table.
 
-| Question                                                                                     | Answer      |
-| -------------------------------------------------------------------------------------------- | ----------- |
-| The gate throws. Does SES store the message, drop it or try again?                           | not yet run |
-| The gate runs out of time (10 seconds)                                                       | not yet run |
-| The gate is switched off (`put-function-concurrency` 0)                                      | not yet run |
-| The envelope sender of a copy that a Gmail rule forwards                                     | not yet run |
-| The same from Outlook.com                                                                    | not yet run |
-| Is SPF `PASS` in SES's verdict for both?                                                     | not yet run |
-| Does the employer's DKIM signature survive in both? Count 20 messages each                   | not yet run |
-| Is SES's **DMARC** verdict `PASS` for those copies? Only then may a copy move an application | not yet run |
-| The announcement of a message with 100 KB of headers: is `headersTruncated` true?            | not yet run |
+| Question                                                                                         | Answer      |
+| ------------------------------------------------------------------------------------------------ | ----------- |
+| The gate throws. Does SES store the message, drop it or try again?                               | not yet run |
+| The gate runs out of time (20 seconds)                                                           | not yet run |
+| How long does the gate's first message after an idle hour take? It gets 12 seconds, later ones 2 | not yet run |
+| Is the domain verified, and does SES receive for it, with DKIM signing off?                      | not yet run |
+| The gate is switched off (`put-function-concurrency` 0)                                          | not yet run |
+| The envelope sender of a copy that a Gmail rule forwards                                         | not yet run |
+| The same from Outlook.com                                                                        | not yet run |
+| Is SPF `PASS` in SES's verdict for both?                                                         | not yet run |
+| Does the employer's DKIM signature survive in both? Count 20 messages each                       | not yet run |
+| Is SES's **DMARC** verdict `PASS` for those copies? Only then may a copy move an application     | not yet run |
+| The announcement of a message with 100 KB of headers: is `headersTruncated` true?                | not yet run |
 
 **No address pauses by itself before the three rows about the envelope are filled in** (T-1013 section 7). The gate counts drops from the first day. A drop counts toward a pause only when the host in its envelope sender is in `PROVEN_FORWARDERS` (`packages/inbox/src/job-mail/gate.ts`), and that list is empty. When the rows for a provider are filled in, add its host there in a pull request that quotes them. T-1017 tells the person that their address is paused, and starts it again.
 
@@ -117,6 +112,8 @@ An `unhandled` message was never checked by us: SES's word about spam and viruse
 - **`NotTidied`** in the services stack: no clean-up has worked for three hours. Held mail is safe until it is 21 days old. Look for `job mail clean-up failed` and `job mail not tidied` in the log.
 - **`autopilot-<env>-job-mail-dlq`**: a message failed five times. It is still in the bucket. Find the cause in the sorter's log (it names the class of the error, never the sender), fix it, then `aws sqs start-message-move-task --source-arn <dlq arn>`. The queue keeps the announcement for 7 days.
 - **`autopilot-<env>-job-mail-gate-errors`**: the gate failed or found no free instance. What SES did with the mail stands in section 5.
-- **`autopilot-<env>-job-mail-gate-slow`** and **`-gate-blind`**: the database is slow or away. Application mail goes through, forwarded copies are stopped, and the people have the originals. Fix the database.
+- **`autopilot-<env>-job-mail-gate-slow`** and **`-gate-blind`**: the database is slow or away. One message judged without it is enough for the second. Application mail goes through, forwarded copies are stopped, and the people have the originals. Fix the database.
+- **`autopilot-<env>-job-mail-gate-unreadable`**: SES sent the gate something it cannot read, so SES changed its event. Application mail is stored, forwarded copies are stopped. Compare the event with `SesEvent` in `gate-handler.ts`.
+- **`autopilot-<env>-job-mail-path-changed`**: somebody changed the receipt rules, the topic, the bucket or a record of the zone. A deploy of this stack and section 4 page too, so say so to whoever is on call before. If nobody did either, treat it as an incident: look at who and what in CloudTrail, and put it back with a deploy.
 - **`autopilot-<env>-job-mail-unknown`** (over 2,000 in an hour): someone may be trying out addresses. SES can block a server by IP (`create-receipt-filter`). We never answer such mail.
 - **`autopilot-<env>-JobMailKeyUsedByOther`**: something other than the two mail services opened mail or tried to. Treat it as an incident (incident-response.md). Reading a person's mail by hand is not allowed, also not to help them.

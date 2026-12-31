@@ -57,6 +57,12 @@ export interface GateDeps {
   readonly log: (line: Record<string, unknown>) => void;
   /** For the whole event, all recipients together. SES waits for it. */
   readonly budgetMs: number;
+  /**
+   * The same for the first message of an instance, which may still be reading the key and logging in:
+   * a forwarded copy that runs out of time is dropped (Security, on #995). Only the first, or a
+   * database that is away would hold every instance for this long.
+   */
+  readonly firstBudgetMs: number;
 }
 
 /** Addresses judged for one message; mail with more of ours than this is not a reply to anyone. */
@@ -100,6 +106,7 @@ const hostOf = (address: string): string => address.trim().toLowerCase().split('
 
 export function createGate(deps: GateDeps): (event: unknown) => Promise<Disposition> {
   const { domain, store } = deps;
+  let first = true;
 
   const judgeOne = async (mail: GateMail, address: string, way: Way): Promise<Verdict> => {
     const key = await deps.key();
@@ -135,7 +142,8 @@ export function createGate(deps: GateDeps): (event: unknown) => Promise<Disposit
       headersTruncated: m.headersTruncated,
       spfPass: receipt.spfVerdict.status === 'PASS',
     };
-    const until = Date.now() + deps.budgetMs;
+    const until = Date.now() + (first ? deps.firstBudgetMs : deps.budgetMs);
+    first = false;
     let pass = false;
     for (const address of receipt.recipients.slice(0, MAX_RECIPIENTS)) {
       const way = wayOfAddress(address, domain);

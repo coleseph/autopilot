@@ -28,6 +28,11 @@ interface MailGateStore {
   countDrop(addressHash: string, ownMailbox: boolean): Promise<void>;
 }
 
+/** The store of a running gate, which can log in before the first message comes. */
+interface OpenMailGateStore extends MailGateStore {
+  ready(): Promise<void>;
+}
+
 /** The two questions, over anything that runs SQL. */
 export function mailGateStore(db: {
   query(sql: string, values: unknown[]): Promise<{ rows: unknown[] }>;
@@ -63,7 +68,9 @@ export function openMailGateStore(options: {
   readonly region: string;
   readonly sslCa: string;
   readonly timeoutMs: number;
-}): MailGateStore {
+  /** Joining the network, the token, TLS and the login together. */
+  readonly connectMs: number;
+}): OpenMailGateStore {
   const { host, user, region, timeoutMs } = options;
   const pool = new pg.Pool({
     host,
@@ -73,12 +80,17 @@ export function openMailGateStore(options: {
     password: () => awsIamToken({ hostname: host, port: 5432, username: user, region }),
     ssl: { ca: options.sslCa, rejectUnauthorized: true },
     max: 1,
-    connectionTimeoutMillis: timeoutMs,
+    connectionTimeoutMillis: options.connectMs,
     statement_timeout: timeoutMs,
     query_timeout: timeoutMs,
     idleTimeoutMillis: 60_000,
   });
   // A server that closes an idle connection is no reason to crash; the next message reconnects.
   pool.on('error', () => undefined);
-  return mailGateStore(pool);
+  return {
+    ...mailGateStore(pool),
+    async ready() {
+      (await pool.connect()).release();
+    },
+  };
 }

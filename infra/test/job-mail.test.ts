@@ -201,7 +201,7 @@ describe('T-1014 AC 5: the gate runs before a message is stored', () => {
     prod.hasResourceProperties('AWS::Lambda::Function', {
       Runtime: 'nodejs26.x',
       ReservedConcurrentExecutions: 10,
-      Timeout: 10,
+      Timeout: 20,
       Environment: {
         Variables: Match.objectLike({ JOB_MAIL_DOMAIN: DOMAIN, DB_USER: JOB_MAIL_GATE_LOGIN }),
       },
@@ -295,14 +295,16 @@ describe('T-1014 AC 8: what pages', () => {
     );
   });
 
-  it('a gate that fails, is slow or blind, and someone trying out addresses', () => {
+  it('a gate that fails, is slow, blind or cannot read, a changed path, and tried addresses', () => {
     expect(alarms.map((a) => a['AlarmName']).sort()).toEqual([
       'autopilot-prod-JobMailKeyUsedByOther',
       'autopilot-prod-job-mail-dlq',
       'autopilot-prod-job-mail-gate-blind',
       'autopilot-prod-job-mail-gate-errors',
       'autopilot-prod-job-mail-gate-slow',
+      'autopilot-prod-job-mail-gate-unreadable',
       'autopilot-prod-job-mail-oldest',
+      'autopilot-prod-job-mail-path-changed',
       'autopilot-prod-job-mail-unknown',
     ]);
     for (const a of alarms) expect(a['AlarmActions']).toHaveLength(1);
@@ -315,11 +317,31 @@ describe('T-1014 AC 8: what pages', () => {
     expect(blind).toMatchObject({ Threshold: 0, EvaluationPeriods: 1 });
   });
 
+  const trailFilters = (): string[] =>
+    Object.values(prod.findResources('AWS::Logs::MetricFilter')).map((r) =>
+      JSON.stringify((r as { Properties: { FilterPattern: unknown } }).Properties.FilterPattern),
+    );
+
+  it('a change to where the mail goes, whoever makes it', () => {
+    const changes = trailFilters().filter((p) => !p.includes('kms.amazonaws.com'));
+    for (const [event, ours] of [
+      ['SetActiveReceiptRuleSet', 'ses.amazonaws.com'],
+      ['UpdateReceiptRule', 'ses.amazonaws.com'],
+      ['Subscribe', 'StoreTopic'],
+      ['PutBucketPolicy', 'StoreBucket'],
+      ['PutBucketLifecycle', 'StoreBucket'],
+      ['ChangeResourceRecordSets', 'DnsZone'],
+    ] as const) {
+      const pattern = changes.find((p) => p.includes(`= \\"${event}\\"`));
+      expect(pattern, event).toContain(ours);
+      // Nobody is spared, and CloudWatch takes no pattern of over 1,024 characters.
+      expect(pattern).not.toContain('userIdentity');
+      expect(pattern?.length).toBeLessThan(1000);
+    }
+  });
+
   it('any role but the two mail services that uses the key, and no AWS service that must', () => {
-    const [filter] = Object.values(prod.findResources('AWS::Logs::MetricFilter')) as {
-      Properties: { FilterPattern: unknown };
-    }[];
-    const pattern = JSON.stringify(filter?.Properties.FilterPattern);
+    const pattern = trailFilters().find((p) => p.includes('kms.amazonaws.com')) ?? '';
     expect(pattern).toContain('autopilot-prod-mail-workers-task');
     expect(pattern).toContain('autopilot-prod-mail-forwarder-task');
     expect(pattern).toContain('AWSService');
@@ -330,6 +352,10 @@ describe('T-1014 AC 8: what pages', () => {
 describe('T-1014: the stack stands alone', () => {
   it('nothing in it may send mail, and only the services stack may depend on it', () => {
     expect(JSON.stringify(prod.toJSON())).not.toMatch(/ses:Send/u);
+    // Or whoever may send from the account could write as a person's address and pass DMARC.
+    prod.hasResourceProperties('AWS::SES::EmailIdentity', {
+      DkimAttributes: { SigningEnabled: false },
+    });
     for (const s of allStacks(built))
       if (!/-(job-mail|services)$/u.test(s.stackName))
         expect(s.dependencies.map((d) => d.stackName).join()).not.toContain('job-mail');

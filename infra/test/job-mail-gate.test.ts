@@ -64,6 +64,7 @@ function gate(over: Partial<GateDeps> = {}) {
     },
     proven: new Set(['gmail.example']),
     budgetMs: 200,
+    firstBudgetMs: over.budgetMs ?? 200,
     ...over,
   });
   return { run, lines, countDrop };
@@ -142,6 +143,32 @@ describe('T-1014: the gate when something fails', () => {
     expect(await run(event([ANN]))).toEqual(GO);
     expect(await run(event([FWD], JOBS))).toEqual(STOP);
     expect(lines.map((l) => l['reason'])).toEqual(['no_record_kept', 'no_record_stopped']);
+  });
+
+  it('the first message of an instance may wait for the login, and only the first', async () => {
+    vi.useFakeTimers();
+    try {
+      let login = (): void => undefined;
+      const slow = {
+        find: (hash: string) =>
+          new Promise<AddressRecord | null>((resolve) => {
+            login = () => {
+              resolve(records[hash] ?? null);
+            };
+          }),
+        countDrop: () => Promise.resolve(),
+      };
+      const { run, lines } = gate({ store: slow, budgetMs: 2000, firstBudgetMs: 12_000 });
+      for (const answer of [GO, STOP]) {
+        const pending = run(event([FWD], JOBS));
+        await vi.advanceTimersByTimeAsync(6000);
+        login();
+        expect(await pending).toEqual(answer);
+      }
+      expect(lines.map((l) => l['reason'])).toEqual(['active', 'no_record_stopped']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a drop that cannot be counted is still a drop', async () => {

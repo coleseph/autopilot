@@ -38,10 +38,13 @@ export class JobMailDns extends Construct {
 
     this.sign(envName);
 
-    // SES receives for a verified domain and the hosts below it; DKIM proves that the domain is ours.
+    // SES receives for a verified domain and the hosts below it. The DKIM records prove that the domain
+    // is ours, but nothing is signed: a signature would let whoever may send from this account write
+    // as an address of a person and pass DMARC.
     this.identity = new ses.EmailIdentity(this, 'Identity', {
       identity: ses.Identity.publicHostedZone(this.zone),
       dkimIdentity: ses.DkimIdentity.easyDkim(ses.EasyDkimSigningKeyLength.RSA_2048_BIT),
+      dkimSigning: false,
     });
 
     this.records(domain);
