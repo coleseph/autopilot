@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **63** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **65** items
-- Pure Sonnet 5.5: **130** items
-- Sonnet work that gets an Opus 5.5 review before merge: **128** items
-- Sonnet writes the code for **195 of 258** items; Opus designs or owns **128**.
+- Pure Opus 5.5: **65** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **66** items
+- Pure Sonnet 5.5: **133** items
+- Sonnet work that gets an Opus 5.5 review before merge: **132** items
+- Sonnet writes the code for **199 of 264** items; Opus designs or owns **131**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 160 Opus 5.5 sessions, 248 Sonnet 5.5 sessions, and 128 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 164 Opus 5.5 sessions, 253 Sonnet 5.5 sessions, and 132 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -269,6 +269,12 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-1010 | The automatic daily limit counts what people send themselves too | Opus 5.5 | S | HIGH | Small, but in the send gate and under its lock, so the lane that owns the gate builds it. |
 | T-1011 | Press Send in our app, and the cloud sends it | Opus 5.5 | M | CRITICAL | A person's press turned into a send by our servers; the binding between the two must be exact. |
 | T-1012 | Design: sign in on Workday with accounts we make | Opus 5.5 | M | LOW | Holding logins for people is the highest risk we could add, so the design comes alone. |
+| T-1013 | Design: employers' replies without a Gmail connection | Opus 5.5 | M | CRITICAL | We become the way an interview invitation reaches a person, and hold their mail, so the design comes first. |
+| T-1014 | Receive and sort employers' replies ourselves | Opus 5.5 | L | CRITICAL | Parses hostile mail and holds private messages; Opus. |
+| T-1015 | See employers' replies in the app | Sonnet 5.5 (Opus review) | M | HIGH | Screens over data T-1014 already stores. |
+| T-1016 | Forward employers' replies to the person's inbox | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Opus fixes the retry, loop and reputation rules; Sonnet builds. |
+| T-1017 | Choose the application address, and set up a rule for your own | Sonnet 5.5 (Opus review) | L | HIGH | Screens and a filter change against fixed rules. |
+| T-1018 | Launch without Google's approval, with Gmail switched off | Sonnet 5.5 (Opus review) | S | HIGH | Small changes to existing gates. |
 | T-832 | A crawl rehearsal at full size, every night | Opus 5.5 | L | CRITICAL | The exit gate of the crawler lane; needs judgement about realistic load. |
 | T-833 | Repair the nightly load and flake runs | Sonnet 5.5 | S | CRITICAL | Small, but it restores the only measurement of the API at size. |
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | HIGH | Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume. |

@@ -1,5 +1,5 @@
 {
-  "id": "f384aab8-c18b-4de8-a55f-b4ed82d9848c",
+  "id": "707d83d3-e378-4b37-b608-abe899b1accb",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -8257,6 +8257,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "rerank_key": {
+          "name": "rerank_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rerank_tries": {
+          "name": "rerank_tries",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rerank_tried_at": {
+          "name": "rerank_tried_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -8419,6 +8437,10 @@
         "matches_lane_ck": {
           "name": "matches_lane_ck",
           "value": "\"matches\".\"lane\" in ('auto', 'one_tap', 'manual')"
+        },
+        "matches_rerank_tries_ck": {
+          "name": "matches_rerank_tries_ck",
+          "value": "\"matches\".\"rerank_tries\" is null or \"matches\".\"rerank_tries\" between 0 and 3"
         }
       },
       "isRLSEnabled": false
