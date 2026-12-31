@@ -19,7 +19,8 @@ const RAW = {
   by_email: false,
   by_push: true,
   paused: false,
-  created_at: new Date('2026-12-31T00:00:00Z'),
+  // Raw `execute` hands timestamps back as text, as Postgres sends them.
+  created_at: '2026-12-31 00:00:00+00',
 };
 
 /** A transaction that records each statement with its parameters and answers from a script. */
@@ -48,7 +49,7 @@ describe('saved search repository (T-963)', () => {
         byEmail: false,
         byPush: true,
         paused: false,
-        createdAt: RAW.created_at,
+        createdAt: new Date('2026-12-31T00:00:00Z'),
       },
     ]);
     expect(seen[0]?.text).toContain('ORDER BY created_at, id');

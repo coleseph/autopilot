@@ -29,7 +29,7 @@ interface Raw extends Record<string, unknown> {
   by_email: boolean;
   by_push: boolean;
   paused: boolean;
-  created_at: Date;
+  created_at: Date | string;
 }
 
 const COLS = sql`id, name, filters, cadence, by_email, by_push, paused, created_at`;
@@ -42,7 +42,7 @@ const shape = (r: Raw): SavedSearchRow => ({
   byEmail: r.by_email,
   byPush: r.by_push,
   paused: r.paused,
-  createdAt: r.created_at,
+  createdAt: new Date(r.created_at),
 });
 
 export async function listSavedSearches(tx: Tx, userId: string): Promise<SavedSearchRow[]> {
