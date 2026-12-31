@@ -167,10 +167,16 @@ export function createFixtureReviewSource(): ReviewSource & {
       decisions.push(`cover:${id}`);
       return Promise.resolve(OK);
     },
-    approve: (id) => {
-      decisions.push(`approve:${id}`);
+    approve: (id, _draftVersion, _clientKey, withCoverTemplate) => {
+      decisions.push(withCoverTemplate === true ? `approve+cover:${id}` : `approve:${id}`);
       const data = store.get(id);
-      if (data) store.set(id, { ...data, state: 'approved' });
+      if (data) {
+        const letter =
+          withCoverTemplate === true && data.coverLetter
+            ? { coverLetter: { ...data.coverLetter, firstApprovalPending: false } }
+            : {};
+        store.set(id, { ...data, ...letter, state: 'approved' });
+      }
       return Promise.resolve(OK);
     },
     skip: (id, reason) => {

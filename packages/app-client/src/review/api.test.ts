@@ -36,6 +36,33 @@ const throwing =
   };
 
 describe('review through a Call (T-905)', () => {
+  it('T-745: approving with the first cover letter sends approveCoverTemplate in the same body', async () => {
+    const bodies: string[] = [];
+    const call: Call = async (fn) => {
+      try {
+        return {
+          ok: true,
+          value: await fn({
+            baseUrl: 'https://api.test',
+            fetch: (async (_url: unknown, init?: { body?: unknown }) => {
+              bodies.push(String(init?.body ?? ''));
+              return new Response(JSON.stringify({ ok: true }), {
+                status: 200,
+                headers: { 'content-type': 'application/json' },
+              });
+            }) as never,
+          }),
+        };
+      } catch {
+        return fail('unavailable');
+      }
+    };
+    await approveReview(call, ID, 3, KEY, true);
+    await approveReview(call, ID, 3, KEY);
+    expect(bodies[0]).toContain('"approveCoverTemplate":true');
+    expect(bodies[1]).not.toContain('approveCoverTemplate');
+  });
+
   it('loads the review data with a null summary and sends each decision once', async () => {
     const { api, call } = setup();
     const loaded = await loadReview(call, ID);

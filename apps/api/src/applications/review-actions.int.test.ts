@@ -153,7 +153,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-708 review actions', () => {
   });
 
   describe('edit', () => {
-    it('AC 1: a bullet with no fact id is refused with its path and span, and the draft is unchanged', async () => {
+    it('T-745 AC 1: a bullet with no fact id is refused with its path and span, and the draft is unchanged', async () => {
       const app = await makeApp();
       const text = 'Moved orders to PostgreSQL and cut costs by 90 percent.';
       const err = await detailsOf(
@@ -467,6 +467,175 @@ describe.skipIf(DATABASE_URL === undefined)('T-708 review actions', () => {
       expect(ok.state).toBe('approved');
       // Release the profile for later tests.
       await q('UPDATE profiles SET cover_template_approved_at = NULL WHERE id = $1', [profile]);
+    });
+
+    describe('T-745: one approval for the letter and the application', () => {
+      const approvalOf = async () =>
+        (
+          await q<{ cover_template_approved_at: Date | null }>(
+            'SELECT cover_template_approved_at FROM profiles WHERE id = $1',
+            [profile],
+          )
+        )[0]?.cover_template_approved_at ?? null;
+      const reset = () =>
+        q('UPDATE profiles SET cover_template_approved_at = NULL WHERE id = $1', [profile]);
+
+      it('T-745 AC 1: one press approves the first letter and the application, both audited', async () => {
+        await reset();
+        const app = await makeApp({ cover: true });
+        const ok = await as(a, (tx) =>
+          svc.reviewApprove(tx, a, app, {
+            clientKey: key(),
+            draftVersion: 1,
+            approveCoverTemplate: true,
+          }),
+        );
+        expect(ok.state).toBe('approved');
+        expect(await approvalOf()).not.toBeNull();
+        for (const action of ['application.cover_template.approve', 'application.approve']) {
+          expect(
+            await q('SELECT 1 FROM audit_events WHERE action = $1 AND target_id = $2', [
+              action,
+              app,
+            ]),
+          ).toHaveLength(1);
+        }
+        await reset();
+      });
+
+      it('regression: a profile whose template is already approved approves as before, with or without the flag', async () => {
+        await reset();
+        await q('UPDATE profiles SET cover_template_approved_at = now() WHERE id = $1', [profile]);
+        const first = await makeApp({ cover: true });
+        const before = await approvalOf();
+        await as(a, (tx) =>
+          svc.reviewApprove(tx, a, first, {
+            clientKey: key(),
+            draftVersion: 1,
+            approveCoverTemplate: true,
+          }),
+        );
+        const second = await makeApp({ cover: true });
+        await as(a, (tx) =>
+          svc.reviewApprove(tx, a, second, { clientKey: key(), draftVersion: 1 }),
+        );
+        // The first approval time is kept and no second template audit row appears.
+        expect(await approvalOf()).toEqual(before);
+        expect(
+          await q(
+            "SELECT 1 FROM audit_events WHERE action = 'application.cover_template.approve' AND target_id = ANY($1)",
+            [[first, second]],
+          ),
+        ).toHaveLength(0);
+        await reset();
+      });
+
+      it('T-745 AC 2: a draft that changed after the page loaded approves nothing, neither letter nor application', async () => {
+        await reset();
+        const app = await makeApp({ cover: true });
+        const err = await detailsOf(
+          as(a, (tx) =>
+            svc.reviewApprove(tx, a, app, {
+              clientKey: key(),
+              draftVersion: 2,
+              approveCoverTemplate: true,
+            }),
+          ),
+        );
+        expect(err.details).toEqual([{ path: 'draftVersion', code: 'draft_changed' }]);
+        expect(await approvalOf()).toBeNull();
+        expect(
+          (await q<{ state: string }>('SELECT state FROM applications WHERE id = $1', [app]))[0]
+            ?.state,
+        ).toBe('awaiting_review');
+      });
+
+      it('T-745 AC 3: an edit after the one press revokes the application and asks again before sending', async () => {
+        await reset();
+        const app = await makeApp({ cover: true });
+        await as(a, (tx) =>
+          svc.reviewApprove(tx, a, app, {
+            clientKey: key(),
+            draftVersion: 1,
+            approveCoverTemplate: true,
+          }),
+        );
+        const saved = await as(a, (tx) =>
+          svc.reviewEdit(tx, a, app, {
+            clientKey: key(),
+            baseVersion: 1,
+            resume: resume(),
+            coverLetter: { ...COVER, factIds: [fact1] },
+          }),
+        );
+        expect(saved.state).toBe('awaiting_review');
+        await reset();
+      });
+
+      it('T-745 AC 4: the press turns on no automatic sending and writes no send approval', async () => {
+        await reset();
+        const app = await makeApp({ cover: true });
+        const before = await q<{ n: number }>('SELECT count(*)::int AS n FROM send_approvals');
+        await as(a, (tx) =>
+          svc.reviewApprove(tx, a, app, {
+            clientKey: key(),
+            draftVersion: 1,
+            approveCoverTemplate: true,
+          }),
+        );
+        expect(await q<{ n: number }>('SELECT count(*)::int AS n FROM send_approvals')).toEqual(
+          before,
+        );
+        expect(
+          (await q<{ lane: string }>('SELECT lane FROM applications WHERE id = $1', [app]))[0]
+            ?.lane,
+        ).toBe('one_tap');
+        await reset();
+      });
+
+      it('T-745 AC 5: a failure in the middle leaves neither approved', async () => {
+        await reset();
+        const app = await makeApp({ cover: true });
+        // The event row of the transition fails after the template was written in the same press.
+        await q(`CREATE OR REPLACE FUNCTION t745_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+                 BEGIN RAISE EXCEPTION 'planted failure'; END $$`);
+        await q(`CREATE TRIGGER t745_fail BEFORE INSERT ON application_events
+                 FOR EACH ROW WHEN (NEW.application_id = '${app}') EXECUTE FUNCTION t745_fail()`);
+        try {
+          await expect(
+            as(a, (tx) =>
+              svc.reviewApprove(tx, a, app, {
+                clientKey: key(),
+                draftVersion: 1,
+                approveCoverTemplate: true,
+              }),
+            ),
+          ).rejects.toThrow();
+        } finally {
+          await q('DROP TRIGGER t745_fail ON application_events');
+        }
+        expect(await approvalOf()).toBeNull();
+        expect(
+          (await q<{ state: string }>('SELECT state FROM applications WHERE id = $1', [app]))[0]
+            ?.state,
+        ).toBe('awaiting_review');
+        expect(
+          await q(
+            "SELECT 1 FROM audit_events WHERE action = 'application.cover_template.approve' AND target_id = $1",
+            [app],
+          ),
+        ).toHaveLength(0);
+      });
+
+      it('without the flag the first letter still holds the approval (cover_template_pending)', async () => {
+        await reset();
+        const app = await makeApp({ cover: true });
+        const err = await detailsOf(
+          as(a, (tx) => svc.reviewApprove(tx, a, app, { clientKey: key(), draftVersion: 1 })),
+        );
+        expect(err.details).toEqual([{ path: 'coverLetter', code: 'cover_template_pending' }]);
+        expect(await approvalOf()).toBeNull();
+      });
     });
 
     it('refuses to approve the cover template when there is no cover letter', async () => {

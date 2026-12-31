@@ -239,11 +239,28 @@ export async function reviewApproveCover(
   return { firstApprovalPending: false };
 }
 
+/** The first letter of a profile approved by the same press as the application (T-745). */
+async function approveTemplateInPress(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+  profileId: string,
+): Promise<void> {
+  if (!(await approveCoverTemplate(tx, profileId)))
+    throw new AppError('not_found', 'profile not found');
+  await writeAudit(tx, {
+    userId,
+    actor: user(userId),
+    action: 'application.cover_template.approve',
+    target: { type: 'application', id: applicationId },
+  });
+}
+
 export async function reviewApprove(
   tx: Tx,
   userId: string,
   applicationId: string,
-  input: { clientKey: string; draftVersion: number },
+  input: { clientKey: string; draftVersion: number; approveCoverTemplate?: boolean | undefined },
 ): Promise<{ state: 'approved'; approvedAt: string }> {
   const target = await lockTarget(tx, applicationId);
   const keyed = await eventWithClientKey(tx, applicationId, input.clientKey);
@@ -273,8 +290,13 @@ export async function reviewApprove(
     meta.hasCoverLetter &&
     target.profileId !== null &&
     (await getCoverApproval(tx, target.profileId)) === 'needed'
-  )
-    throw conflict('Approve the cover letter first', 'coverLetter', 'cover_template_pending');
+  ) {
+    if (input.approveCoverTemplate !== true)
+      throw conflict('Approve the cover letter first', 'coverLetter', 'cover_template_pending');
+    // T-745: the one press. The draft version above is the letter the person saw; the template
+    // approval and the transition below commit together or not at all.
+    await approveTemplateInPress(tx, userId, applicationId, target.profileId);
+  }
 
   try {
     await applyTransition(tx, {
