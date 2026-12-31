@@ -911,6 +911,13 @@
       "when": 1798654112029,
       "tag": "0133_t863_start_chat_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798654172029,
+      "tag": "0134_t869_work_types",
+      "breakpoints": true
     }
   ]
 }

@@ -43,6 +43,7 @@ import {
 import { clearSessionCookies, contextCookie, csrfCookie } from '../auth/web-session.js';
 import type { Principal } from '../deps';
 import { requireStepUp } from '../routing/authz';
+import { startToken } from '../routing/guest';
 import { defineRoute } from '../routing/defineRoute';
 import { registerExtensionRoutes } from './extension-routes.js';
 import { mobileActor, registerMobileRoutes } from './mobile-routes.js';
@@ -56,6 +57,8 @@ interface SignInState {
   readonly mf?: true;
   /** A hand-off session this step-up re-auth replaces; revoked once the new one is set (T-902). */
   readonly ms?: string;
+  /** Which visitor this browser held when the sign-in began (T-869 D1). */
+  readonly g?: string;
   readonly exp: number;
 }
 
@@ -124,12 +127,18 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   const s = (): AuthServices => app.autopilot.auth;
 
   defineRoute(app, authSignIn, {
-    handler: (ctx) => {
+    handler: async (ctx) => {
       const svc = s();
       if (ctx.query.stepUp && !ctx.principal) {
         throw new AppError('unauthenticated', 'Authentication required');
       }
+      // An ordinary web sign-in only: a step-up or a phone hand-off is not somebody signing up here.
+      const visitor =
+        ctx.query.stepUp || ctx.query.flow === 'mobile'
+          ? null
+          : await app.autopilot.guestOffer.mark(startToken(ctx.cookies[COOKIE.start]));
       const state: SignInState = {
+        ...(visitor === null ? {} : { g: visitor }),
         n: randomBytes(18).toString('base64url'),
         ...(ctx.query.stepUp && ctx.principal ? { su: ctx.principal.userId } : {}),
         // Only a hand-off that found no session marks the new one, and a step-up re-auth inside such
@@ -146,13 +155,13 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       ctx.setCookie(COOKIE.state, signPayload(svc.secrets.contextKey, state), {
         maxAgeSeconds: STATE_TTL_S,
       });
-      return Promise.resolve({
+      return {
         authorizationUrl: svc.provider.authorizationUrl({
           state: state.n,
           redirectUri: svc.redirectUri,
           maxAgeZero: ctx.query.stepUp === 'true',
         }),
-      });
+      };
     },
   });
 
@@ -243,8 +252,14 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         outcome: 'ok',
         detail: methodLabel(result.session.authMethod),
       });
-      if (linkPending) return { status: 'link_pending' as const };
-      if (state.su === undefined) return { status: 'signed_in' as const };
+      // Last, and it never throws: whatever happens to the offer, the person is signed in.
+      const keep = await app.autopilot.guestOffer.bind({
+        token: startToken(ctx.cookies[COOKIE.start]),
+        mark: state.g,
+        sid,
+      });
+      if (linkPending) return { status: 'link_pending' as const, keep };
+      if (state.su === undefined) return { status: 'signed_in' as const, keep };
       if (result.session.authMethod !== 'passkey') return { status: 'totp_required' as const };
       // Passkey user verification (biometric or PIN) counts as the second factor.
       const grant = mintGrantCookie(svc, { sid, userId, method: 'passkey', iat: nowS });

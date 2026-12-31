@@ -40,6 +40,7 @@ const prefs = (over: Partial<Preferences> = {}): Preferences => ({
     },
   ],
   workModes: ['remote'],
+  workTypes: [],
   relocationOk: null,
   companySizes: [],
   industries: ['Fintech'],

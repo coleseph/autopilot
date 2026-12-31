@@ -10625,6 +10625,499 @@
         "x-autopilot-auth": { "kind": "guest" }
       }
     },
+    "/v1/guest-offer": {
+      "get": {
+        "operationId": "guestOffer.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offer": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "seen": { "type": "string" },
+                            "account": { "type": "string" },
+                            "hasProfile": { "type": "boolean" },
+                            "atProfileLimit": { "type": "boolean" },
+                            "titles": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "name": { "type": "string" }
+                                },
+                                "required": ["id", "name"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "level": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "junior",
+                                    "mid",
+                                    "senior",
+                                    "staff",
+                                    "principal",
+                                    "distinguished",
+                                    "manager",
+                                    "senior_manager",
+                                    "director",
+                                    "senior_director",
+                                    "vp",
+                                    "c_level"
+                                  ]
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "where": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "modes": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": ["remote", "hybrid", "onsite"]
+                                      }
+                                    },
+                                    "places": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "name": { "type": "string" },
+                                          "radiusKm": {
+                                            "anyOf": [
+                                              { "type": "number", "const": 25 },
+                                              { "type": "number", "const": 50 },
+                                              { "type": "number", "const": 100 },
+                                              { "type": "number", "const": 160 }
+                                            ]
+                                          }
+                                        },
+                                        "required": ["id", "name", "radiusKm"],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "required": ["modes", "places"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "lowestPay": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "period": { "type": "string", "enum": ["year", "hour"] },
+                                    "currency": { "type": "string", "const": "USD" }
+                                  },
+                                  "required": ["amount", "period", "currency"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "workType": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": ["permanent", "contract", "internship"]
+                                  }
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "needsSponsorship": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": { "type": "boolean" },
+                                    "saved": { "type": "boolean" }
+                                  },
+                                  "required": ["value", "saved"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "usPerson": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": { "type": "boolean" },
+                                    "saved": { "type": "boolean" }
+                                  },
+                                  "required": ["value", "saved"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "clearance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": { "type": "string", "enum": ["none", "held"] },
+                                    "saved": { "type": "boolean" }
+                                  },
+                                  "required": ["value", "saved"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "seen",
+                            "account",
+                            "hasProfile",
+                            "atProfileLimit",
+                            "titles",
+                            "level",
+                            "where",
+                            "lowestPay",
+                            "workType",
+                            "needsSponsorship",
+                            "usPerson",
+                            "clearance"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["offer"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "post": {
+        "operationId": "guestOffer.claim",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "seen": { "type": "string", "minLength": 1, "maxLength": 64 },
+                  "eligibility": {
+                    "default": {},
+                    "type": "object",
+                    "properties": {
+                      "needsSponsorship": { "type": "boolean" },
+                      "usPerson": { "type": "boolean" },
+                      "clearance": {
+                        "type": "string",
+                        "enum": ["none", "Public Trust", "Secret", "Top Secret", "Top Secret/SCI"]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["seen"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "is": { "type": "string", "const": "claimed" },
+                        "profileId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "required": ["is", "profileId"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": { "is": { "type": "string", "const": "nothing" } },
+                      "required": ["is"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "delete": {
+        "operationId": "guestOffer.discard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offer": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "seen": { "type": "string" },
+                            "account": { "type": "string" },
+                            "hasProfile": { "type": "boolean" },
+                            "atProfileLimit": { "type": "boolean" },
+                            "titles": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "name": { "type": "string" }
+                                },
+                                "required": ["id", "name"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "level": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "junior",
+                                    "mid",
+                                    "senior",
+                                    "staff",
+                                    "principal",
+                                    "distinguished",
+                                    "manager",
+                                    "senior_manager",
+                                    "director",
+                                    "senior_director",
+                                    "vp",
+                                    "c_level"
+                                  ]
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "where": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "modes": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": ["remote", "hybrid", "onsite"]
+                                      }
+                                    },
+                                    "places": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "name": { "type": "string" },
+                                          "radiusKm": {
+                                            "anyOf": [
+                                              { "type": "number", "const": 25 },
+                                              { "type": "number", "const": 50 },
+                                              { "type": "number", "const": 100 },
+                                              { "type": "number", "const": 160 }
+                                            ]
+                                          }
+                                        },
+                                        "required": ["id", "name", "radiusKm"],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "required": ["modes", "places"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "lowestPay": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "period": { "type": "string", "enum": ["year", "hour"] },
+                                    "currency": { "type": "string", "const": "USD" }
+                                  },
+                                  "required": ["amount", "period", "currency"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "workType": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": ["permanent", "contract", "internship"]
+                                  }
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "needsSponsorship": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": { "type": "boolean" },
+                                    "saved": { "type": "boolean" }
+                                  },
+                                  "required": ["value", "saved"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "usPerson": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": { "type": "boolean" },
+                                    "saved": { "type": "boolean" }
+                                  },
+                                  "required": ["value", "saved"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "clearance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": { "type": "string", "enum": ["none", "held"] },
+                                    "saved": { "type": "boolean" }
+                                  },
+                                  "required": ["value", "saved"],
+                                  "additionalProperties": false
+                                },
+                                { "type": "null" }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "seen",
+                            "account",
+                            "hasProfile",
+                            "atProfileLimit",
+                            "titles",
+                            "level",
+                            "where",
+                            "lowestPay",
+                            "workType",
+                            "needsSponsorship",
+                            "usPerson",
+                            "clearance"
+                          ],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["offer"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/ai-consent": {
       "get": {
         "operationId": "aiConsent.get",
@@ -11649,6 +12142,11 @@
                       "type": "array",
                       "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
                     },
+                    "workTypes": {
+                      "default": [],
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["permanent", "contract", "internship"] }
+                    },
                     "relocationOk": { "type": ["boolean", "null"] },
                     "companySizes": {
                       "type": "array",
@@ -11686,6 +12184,7 @@
                     "compBasis",
                     "locations",
                     "workModes",
+                    "workTypes",
                     "relocationOk",
                     "companySizes",
                     "industries",
@@ -11766,6 +12265,11 @@
                     "maxItems": 3,
                     "type": "array",
                     "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
+                  },
+                  "workTypes": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["permanent", "contract", "internship"] }
                   },
                   "relocationOk": { "type": ["boolean", "null"] },
                   "companySizes": {
@@ -11876,6 +12380,11 @@
                       "type": "array",
                       "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
                     },
+                    "workTypes": {
+                      "default": [],
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["permanent", "contract", "internship"] }
+                    },
                     "relocationOk": { "type": ["boolean", "null"] },
                     "companySizes": {
                       "type": "array",
@@ -11913,6 +12422,7 @@
                     "compBasis",
                     "locations",
                     "workModes",
+                    "workTypes",
                     "relocationOk",
                     "companySizes",
                     "industries",
@@ -15057,9 +15567,10 @@
                     "status": {
                       "type": "string",
                       "enum": ["signed_in", "step_up_complete", "totp_required", "link_pending"]
-                    }
+                    },
+                    "keep": { "default": false, "type": "boolean" }
                   },
-                  "required": ["status"],
+                  "required": ["status", "keep"],
                   "additionalProperties": false
                 }
               }

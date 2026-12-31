@@ -48,6 +48,8 @@ export const authCallback = defineContract({
   query: strict({ code: z.string().min(1).max(512), state: z.string().min(1).max(256) }),
   response: z.object({
     status: z.enum(['signed_in', 'step_up_complete', 'totp_required', 'link_pending']),
+    /** This browser's visitor said things before signing in: show them on the keep page (T-869). */
+    keep: z.boolean().default(false),
   }),
   auth: { kind: 'public' },
   rateLimit: 'auth',

@@ -15,9 +15,13 @@ export interface GuestCaller {
   readonly address: string | null;
 }
 
+/** The start cookie, when it has the shape of one of ours. */
+export const startToken = (cookie: string | undefined): string | null =>
+  cookie !== undefined && TOKEN.test(cookie) ? cookie : null;
+
 export function guestCaller(cookie: string | undefined, client: ClientInfo): GuestCaller {
   return {
-    token: cookie !== undefined && TOKEN.test(cookie) ? cookie : null,
+    token: startToken(cookie),
     address: client.source === 'assertion' && client.ip !== null ? clientBucket(client.ip) : null,
   };
 }

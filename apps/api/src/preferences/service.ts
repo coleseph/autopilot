@@ -19,8 +19,13 @@ type Row = typeof profilePreferences.$inferSelect;
 
 function resolveLocations(
   input: NonNullable<PreferencesInputValue['locations']>,
+  stored: readonly PreferredLocation[],
 ): PreferredLocation[] {
   return input.map((l, i) => {
+    // A place taken over from the start page comes from the big list (T-869 D5). The short list here may
+    // not know it, so an unchanged text keeps its coordinates.
+    const same = stored.find((s) => s.text === l.text);
+    if (same) return { ...same, radiusMiles: l.radiusMiles ?? DEFAULT_RADIUS };
     const parsed = parseLocation(l.text);
     if (!parsed)
       throw bad(`locations.${String(i)}`, 'unrecognized_location', 'Unrecognized US location');
@@ -95,6 +100,7 @@ async function view(
     compBasis: (row?.compBasis as 'base' | 'total' | null) ?? 'base',
     locations,
     workModes: (row?.workModes ?? []) as Preferences['workModes'],
+    workTypes: (row?.workTypes ?? []) as Preferences['workTypes'],
     relocationOk: row?.relocationOk ?? null,
     companySizes: (row?.companySizes ?? []) as Preferences['companySizes'],
     industries: row?.industries ?? [],
@@ -112,6 +118,7 @@ const MATCH_INPUTS = [
   'compBasis',
   'locations',
   'workModes',
+  'workTypes',
   'relocationOk',
   'companySizes',
   'industries',
@@ -144,7 +151,9 @@ export function createPreferencesService(): PreferencesService {
       const target = input.compTarget ?? null;
       if (!compRangeValid(floor, target))
         throw bad('compFloor', 'floor_above_target', 'Floor is above target');
-      const locations = resolveLocations(input.locations ?? []);
+      const before = await load(tx, profileId);
+      const stored = (before?.locations as PreferredLocation[] | null) ?? [];
+      const locations = resolveLocations(input.locations ?? [], stored);
       const { ids, unresolved } = await resolveCompanies(
         tx,
         input.excludedCompanyIds ?? [],
@@ -157,6 +166,7 @@ export function createPreferencesService(): PreferencesService {
         compBasis: input.compBasis ?? 'base',
         locations,
         workModes: [...new Set(input.workModes ?? [])],
+        workTypes: [...new Set(input.workTypes ?? before?.workTypes ?? [])],
         relocationOk: input.relocationOk ?? null,
         companySizes: [...new Set(input.companySizes ?? [])],
         industries: [...new Set((input.industries ?? []).map((s) => s.trim()))],
@@ -164,7 +174,6 @@ export function createPreferencesService(): PreferencesService {
         visaSponsorshipNeeded: input.visaSponsorshipNeeded ?? null,
         startDate: input.startDate ?? null,
       };
-      const before = await load(tx, profileId);
       await tx
         .insert(profilePreferences)
         .values({ userId, profileId, ...values })

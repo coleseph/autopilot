@@ -17,6 +17,7 @@ import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { AiConsentService } from './ai-consent/types';
 import type { CompanyPagesService } from './company-pages/types';
+import type { GuestOfferService } from './start/offer-types';
 import type { StartService } from './start/types';
 import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
@@ -131,6 +132,8 @@ export interface AppDeps {
   companyPages: CompanyPagesService;
   /** The start page for visitors without an account (T-863). */
   start: StartService;
+  /** What a visitor said, offered to the person who signs in from the same browser (T-869). */
+  guestOffer: GuestOfferService;
   /** The one approval that covers later sends (T-955): the text, the scope, withdrawal; read by `/v1/auth/me`. */
   sendApproval: SendApprovalService;
   catalog: CatalogService;

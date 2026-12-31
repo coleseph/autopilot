@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-143 tables, 1554 columns: 5 S3, 87 S2, 822 S1, 640 S0.
+143 tables, 1555 columns: 5 S3, 87 S2, 823 S1, 640 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -343,6 +343,7 @@ Owner **user** · RLS **yes** · item T-204 · retention: until the user deletes
 | `locations` | S2 |  | jsonb: places + radius |
 | `home_geo` | S2 | N | geocoded point; never leaves the matcher |
 | `work_modes` | S1 |  |  |
+| `work_types` | S1 |  | permanent \| contract \| internship (T-869) |
 | `relocation_ok` | S2 |  |  |
 | `company_sizes` | S1 |  |  |
 | `industries` | S1 |  |  |

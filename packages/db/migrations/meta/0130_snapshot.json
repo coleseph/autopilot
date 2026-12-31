@@ -1,5 +1,5 @@
 {
-  "id": "f1893b9a-6bbb-4ca5-a0df-6f6176bafbd1",
+  "id": "9edf7043-490c-4b1e-a0c3-9d5fb0aa2a6c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1729,6 +1729,12 @@
         },
         "work_modes": {
           "name": "work_modes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "work_types": {
+          "name": "work_types",
           "type": "text[]",
           "primaryKey": false,
           "notNull": false

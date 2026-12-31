@@ -153,6 +153,27 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
     expect(view.currentStep).toBe('profile');
   });
 
+  it('T-869 AC 1: steps that sign-up ticked do not answer the AI question for the person', async () => {
+    const c = randomUUID();
+    await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
+      c,
+      `wos_${c}`,
+      `${c}@example.test`,
+    ]);
+    for (const step of ['titles', 'profile', 'targets'])
+      await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
+        c,
+        step,
+        'done',
+      ]);
+    const view = await get(c);
+    expect(view.currentStep).toBe('ai_consent');
+    expect(view.steps.find((x) => x.id === 'send_approval')?.status).not.toBe('done');
+    await expect(record(c, 'resume', 'done')).rejects.toMatchObject({ code: 'conflict' });
+    await answerConsent(c, 'granted');
+    expect((await get(c)).currentStep).toBe('resume');
+  });
+
   it('finishes the sending step with either choice and never pushes a past account back to it (T-955)', async () => {
     const d = randomUUID();
     await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [

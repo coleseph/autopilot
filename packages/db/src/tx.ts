@@ -29,6 +29,9 @@
  * - `withGuestTx(db, guestId, fn)`: one transaction as `autopilot_guest` (T-863) with `app.guest_id`
  *   set: a visitor without an account and their one row, nothing else in the database.
  *
+ * - `withClaimTx(db, ids, take, write)`: the one transaction that starts as a visitor and ends as a user
+ *   (T-869): `take` as `autopilot_guest`, then `write` as `autopilot_app`, and never back.
+ *
  * Rules: no third-party I/O inside either callback (lint rule
  * `autopilot/no-io-in-db-tx`, plus `assertNotInDbTx()` for I/O helpers), no
  * nesting, and `app.user_id` / `app.system_scope` are set nowhere else (lint).
@@ -411,6 +414,41 @@ export async function withGuestTx<T>(
         return fn(tx);
       }),
     ),
+  );
+}
+
+/**
+ * What a visitor said becomes a user's, in one transaction (T-869 D4). `take` runs as `autopilot_guest` and
+ * removes the visitor's row; `write` runs as `autopilot_app` for the user and gets what `take` returned.
+ * The visitor's setting is emptied in between, so neither half can touch the other's rows. When `take`
+ * returns null there is nothing to claim and `write` does not run. Any error puts the visitor's row back.
+ */
+export async function withClaimTx<S, T>(
+  db: Database,
+  ids: { readonly guestId: string; readonly userId: string },
+  take: (tx: Tx) => Promise<S | null>,
+  write: (tx: Tx, taken: S) => Promise<T>,
+): Promise<T | null> {
+  assertUuid(ids.guestId, 'guestId');
+  assertUuid(ids.userId, 'userId');
+  assertNotNested();
+  return committed(() =>
+    db.transaction(async (tx) => {
+      const taken = await storage.run({ kind: 'guest' }, async () => {
+        await tx.execute(
+          sql`SELECT set_config('role', 'autopilot_guest', true), set_config('app.guest_id', ${ids.guestId}, true)`,
+        );
+        return take(tx);
+      });
+      if (taken === null) return null;
+      const { userId } = ids;
+      return storage.run({ kind: 'user', userId }, async () => {
+        await tx.execute(
+          sql`SELECT set_config('role', 'autopilot_app', true), set_config('app.guest_id', '', true), set_config('app.user_id', ${userId}, true)`,
+        );
+        return userTx.run({ userId, tx }, () => write(tx, taken));
+      });
+    }),
   );
 }
 
