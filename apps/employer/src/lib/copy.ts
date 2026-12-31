@@ -65,3 +65,36 @@ export const CLAIM_FLAG_TEXT = {
   no_business_record: 'We found no business record for it.',
   already_claimed: 'Another organisation has claimed it.',
 } as const;
+
+/** Refusals of the linked-jobs actions (T-967). */
+export function linkedJobsRefusalText(status: number): string {
+  switch (status) {
+    case 400:
+      return 'Check the details and try again.';
+    case 403:
+      return 'Only an owner can give permission or take it back.';
+    case 404:
+      return 'That is no longer there.';
+    case 409:
+      return 'That has already been done, or one of the jobs is already claimed.';
+    case 429:
+      return 'That limit has been reached for today. Try again tomorrow.';
+    default:
+      return refusalText(status);
+  }
+}
+
+export const LINK_STATUS_TEXT = {
+  pending: 'Waiting to be read.',
+  reading: 'We are reading the page.',
+  listing: 'We are reading the job list.',
+  listed: 'Found.',
+  refused: 'We cannot use this link for your company.',
+  failed: 'We could not read this link.',
+} as const;
+
+export const DELIVERY_LABEL = {
+  in_app: 'In the Autopilot app',
+  email: 'By email',
+  hiring_system: 'In our hiring system',
+} as const;

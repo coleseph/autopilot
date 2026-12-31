@@ -113,6 +113,7 @@ const VERIFIED_ONLY = new Set([
   'employer.jobs.claimable',
   'employer.jobs.claim',
   'employer.delivery.choose',
+  'employer.companies.list',
 ]);
 
 describe.skipIf(DATABASE_URL === undefined)('T-966 verified-organisation gate at the API', () => {

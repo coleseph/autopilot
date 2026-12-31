@@ -1,4 +1,4 @@
-type Tab = 'members' | 'invitations' | 'verification';
+type Tab = 'members' | 'invitations' | 'verification' | 'linked-jobs';
 
 /** Links between an organisation's pages. */
 export function OrgTabs({ orgId, current }: { orgId: string; current: Tab }) {
@@ -12,6 +12,7 @@ export function OrgTabs({ orgId, current }: { orgId: string; current: Tab }) {
       {tab('members', 'Members')}
       {tab('invitations', 'Invitations')}
       {tab('verification', 'Verify your company')}
+      {tab('linked-jobs', 'Linked jobs')}
     </nav>
   );
 }

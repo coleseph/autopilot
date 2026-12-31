@@ -184,3 +184,18 @@ export function employerSetDelivery(
     return res.rows[0]?.n ?? 0;
   });
 }
+
+export interface OrgCompany {
+  readonly companyId: string;
+  readonly name: string;
+}
+
+/** The organisation's own companies (domain under a verified claim), for choosing whom to give permission for. */
+export async function employerOrgCompanies(tx: Tx): Promise<OrgCompany[]> {
+  return refusing(async () => {
+    const res = await tx.execute<{ company_id: string; name: string }>(
+      sql`SELECT company_id, name FROM employer_org_companies()`,
+    );
+    return res.rows.map((r) => ({ companyId: r.company_id, name: r.name }));
+  });
+}

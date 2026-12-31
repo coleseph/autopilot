@@ -18,7 +18,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeProvider } from '../auth/fake-provider';
 import { buildEmployerApp } from './app';
-import { PERMISSION_TEXTS } from './claimed-jobs';
+import { PERMISSION_TEXTS } from '@autopilot/contracts/employer';
 import { deriveEmployerSecrets } from './session';
 import type { EmployerDeps } from './types';
 
@@ -170,6 +170,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-967 claimed jobs at the API', () 
     const stored = await q('SELECT consent_text AS id FROM employer_permissions');
     expect(stored.rows[0]?.id).toBe(PERMISSION_TEXTS['v1-description']);
     expect((await grant()).status).toBe(409);
+    const mine = await call(recruiter, 'GET', path('companies'));
+    expect((mine.body['items'] as { companyId: string }[]).map((c) => c.companyId)).toEqual([
+      company,
+    ]);
     const listed = await call(recruiter, 'GET', path('permissions'));
     expect((listed.body['items'] as unknown[]).length).toBe(1);
   });

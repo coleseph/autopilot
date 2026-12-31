@@ -6,7 +6,9 @@
  */
 import { AppError } from '@autopilot/contracts';
 import {
+  employerCompaniesList,
   employerDeliveryChoose,
+  PERMISSION_TEXTS,
   employerJobsClaim,
   employerJobsClaimable,
   employerLinksCreate,
@@ -21,6 +23,7 @@ import {
   employerClaimJobs,
   employerLinkCreate,
   employerLinkList,
+  employerOrgCompanies,
   employerPermissionGrant,
   employerPermissionList,
   employerPermissionWithdraw,
@@ -31,14 +34,6 @@ import { defineEmployerRoute } from './routing';
 import type { EmployerDeps } from './types';
 
 type Register = (app: FastifyInstance, deps: EmployerDeps) => void;
-
-const BASE_TEXT =
-  'We give Autopilot permission to read the jobs on our careers board and to show the ones we pick, with our company name, on its job pages. We can withdraw this at any time, and the jobs go back to how they were before.';
-/** The text the owner saw at the tap, by version; a version is never edited, a new one is added. */
-export const PERMISSION_TEXTS = {
-  v1: BASE_TEXT,
-  'v1-description': `${BASE_TEXT} This includes showing the full job description.`,
-} as const;
 
 const iso = (d: Date | null) => (d === null ? null : d.toISOString());
 
@@ -82,6 +77,11 @@ export const CLAIMED_JOBS_HANDLERS: Readonly<Record<string, Register>> = {
           { path: 'url', code: 'invalid_url' },
         ]);
       },
+    });
+  },
+  [employerCompaniesList.id]: (app, deps) => {
+    defineEmployerRoute(app, deps, employerCompaniesList, {
+      handler: async ({ tx }) => ({ items: await answering(() => employerOrgCompanies(tx)) }),
     });
   },
   [employerPermissionsList.id]: (app, deps) => {

@@ -331,6 +331,14 @@ export const DELIVERY_CHOICES = ['in_app', 'email', 'hiring_system'] as const;
 /** The permission text is held by the server by version, so the stored words are never a client's. */
 export const PermissionTextVersion = z.string().regex(/^[a-z0-9._-]{1,40}$/);
 
+const BASE_PERMISSION_TEXT =
+  'We give Autopilot permission to read the jobs on our careers board and to show the ones we pick, with our company name, on its job pages. We can withdraw this at any time, and the jobs go back to how they were before.';
+/** The text an owner sees at the tap, by version; a version is never edited, a new one is added. */
+export const PERMISSION_TEXTS = {
+  v1: BASE_PERMISSION_TEXT,
+  'v1-description': `${BASE_PERMISSION_TEXT} This includes showing the full job description.`,
+} as const;
+
 export const EmployerLink = z.object({
   id: Id,
   url: z.string(),
@@ -369,6 +377,16 @@ export const employerLinksCreate = defineContract({
   response: z.object({ id: Id }),
   auth: RECRUITING,
   rateLimit: 'employer_invite',
+  requiresVerifiedOrg: true,
+});
+
+export const employerCompaniesList = defineContract({
+  id: 'employer.companies.list',
+  method: 'GET',
+  path: '/v1/employer/orgs/:orgId/companies',
+  params: OrgParams,
+  response: z.object({ items: z.array(z.object({ companyId: Id, name: z.string() })) }),
+  auth: ANY_MEMBER,
   requiresVerifiedOrg: true,
 });
 
@@ -466,4 +484,5 @@ export const employerRoutes = {
   employerJobsClaimable,
   employerJobsClaim,
   employerDeliveryChoose,
+  employerCompaniesList,
 } as const;
