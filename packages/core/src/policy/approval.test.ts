@@ -38,6 +38,7 @@ const facts: SendFacts = {
   scamFlag: false,
   duplicate: false,
   companyBlocked: false,
+  employer: 'clear',
   employerOrg: null,
   formBeingRead: false,
 };
@@ -246,5 +247,35 @@ describe('compareScope (T-955 conditions 4 and 8)', () => {
     const out = compareScope(scope, next({ dailyLimit: 1, minFit: 50 }));
     expect(out.widened).toEqual(['minFit']);
     expect(out.narrowed).toEqual(['dailyLimit']);
+  });
+});
+
+describe('coversSend: the current employer (T-998)', () => {
+  const ok = coversSend(approval, facts, V);
+  it('refuses with its own reason until the person has answered, whatever else is true', () => {
+    expect(ok).toMatchObject({ covered: true });
+    expect(coversSend(approval, { ...facts, employer: 'unanswered' }, V)).toEqual({
+      covered: false,
+      reason: 'employer_unanswered',
+    });
+    // Before any other scope refusal, so an approval given before this item cannot send either.
+    expect(coversSend(approval, { ...facts, employer: 'unanswered', companyIds: [C1] }, V)).toEqual(
+      { covered: false, reason: 'employer_unanswered' },
+    );
+  });
+  it('T-998 AC 1: refuses never and uncertain employers with their own reasons', () => {
+    expect(coversSend(approval, { ...facts, employer: 'never' }, V)).toEqual({
+      covered: false,
+      reason: 'employer_never',
+    });
+    expect(coversSend(approval, { ...facts, employer: 'uncertain' }, V)).toEqual({
+      covered: false,
+      reason: 'employer_uncertain',
+    });
+  });
+  it('T-998 AC 1: facts that do not name the employer are not covered (fail closed)', () => {
+    const without: Partial<SendFacts> = { ...facts };
+    delete without.employer;
+    expect(coversSend(approval, without, V)).toMatchObject({ covered: false });
   });
 });

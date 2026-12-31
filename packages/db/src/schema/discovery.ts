@@ -16,10 +16,12 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  halfvec,
   vector,
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
 import { titleCatalog } from './catalog.js';
+import { geoPlaces } from './places.js';
 import {
   payRangeCheck,
   processingQueueIndexes,
@@ -107,9 +109,17 @@ export const companyBoards = pgTable(
     confirmedVia: text('confirmed_via'), // S0
     confirmCheckedAt: timestamp('confirm_checked_at', TZ), // S0
     confirmBlockedAt: timestamp('confirm_blocked_at', TZ), // S0
+    // T-829: reads in a row that found the board gone (404, 410), and when the first did.
+    goneCount: integer('gone_count').default(0).notNull(), // S0
+    goneFirstAt: timestamp('gone_first_at', TZ), // S0
+    retiredReason: text('retired_reason'), // S0
     ...timestamps(),
   },
   (t) => [
+    check(
+      'company_boards_retired_reason_ck',
+      sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors')`,
+    ),
     check(
       'company_boards_confirmed_via_ck',
       sql`${t.confirmedVia} IS NULL OR ${t.confirmedVia} IN ('import', 'domain_link', 'staff')`,
@@ -169,6 +179,7 @@ export const jobs = pgTable(
     firstSeenAt: timestamp('first_seen_at', TZ), // S0
     lastSeenAt: timestamp('last_seen_at', TZ), // S0
     closedAt: timestamp('closed_at', TZ), // S0
+    closedReason: text('closed_reason'), // S0
     missingCount: smallint('missing_count').default(0).notNull(), // S0
     firstMissingAt: timestamp('first_missing_at', TZ), // S0
     contentHash: text('content_hash'), // S0
@@ -267,35 +278,6 @@ export const jobs = pgTable(
       .on(t.titleId, t.enrichedAt)
       .where(sql`closed_at is null and enrich_status = 'done'`),
     check('jobs_terms_flags_ck', termsFlagsCheck(t.termsFlags)),
-  ],
-);
-
-/** geo_places (global, T-306). Retention: versioned; GeoNames cities15000 (CC BY 4.0). */
-export const geoPlaces = pgTable(
-  'geo_places',
-  {
-    id: pk(),
-    name: text('name').notNull(), // S0
-    asciiName: text('ascii_name').notNull(), // S0
-    region: text('region'), // S0
-    country: text('country').notNull(), // S0
-    lat: doublePrecision('lat').notNull(), // S0
-    lon: doublePrecision('lon').notNull(), // S0
-    population: integer('population'), // S0
-    altNames: text('alt_names').array(), // S0
-    ...timestamps(),
-  },
-  (t) => [
-    index('geo_places_ascii_region_idx').on(t.asciiName, t.region),
-    index('geo_places_ascii_lower_idx').on(sql`lower(${t.asciiName})`),
-    index('geo_places_ascii_country_idx').on(t.asciiName, t.country),
-    uniqueIndex('geo_places_identity_key').on(
-      t.asciiName,
-      sql`coalesce(${t.region}, '')`,
-      t.country,
-      t.lat,
-      t.lon,
-    ),
   ],
 );
 
@@ -420,6 +402,12 @@ export const jobEmbeddings = pgTable(
     jobId: uuid('job_id').references(() => jobs.id), // S0
     model: text('model').notNull(), // S0
     vector: vector('vector', { dimensions: EMBEDDING_DIMENSIONS }), // S0
+    // T-886: the same vector at half precision, kept in the row itself (STORAGE PLAIN, set in the
+    // migration). The exact search over one area's jobs reads it; the full vector lives out of line
+    // and costs several page reads a job. The database fills it, no writer sets it.
+    half: halfvec('half', { dimensions: EMBEDDING_DIMENSIONS }).generatedAlwaysAs(
+      sql`("vector")::halfvec(1024)`,
+    ), // S0
     contentHash: text('content_hash'), // S0
     ...timestamps(),
   },

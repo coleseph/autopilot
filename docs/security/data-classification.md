@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-151 tables, 1639 columns: 5 S3, 92 S2, 873 S1, 669 S0.
+152 tables, 1653 columns: 5 S3, 94 S2, 880 S1, 674 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -164,6 +164,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`employer_answers`](#employer_answers) | Apply engine | user | yes | S2 | T-998 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`guest_starts`](#guest_starts) | Start chat | system | yes | S2 | T-863 | 24 hours after the last action |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
 | [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
@@ -764,6 +765,9 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `confirmed_via` | S0 |  | import, domain_link or staff; null means not confirmed (T-894) |
 | `confirm_checked_at` | S0 |  | the weekly domain check |
 | `confirm_blocked_at` | S0 |  | set by a staff withdrawal; import and domain_link may not confirm while set |
+| `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
+| `gone_first_at` | S0 |  | when the first of those reads happened |
+| `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -841,6 +845,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `first_seen_at` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
+| `closed_reason` | S0 |  | board_gone when the board was retired; null when its listing closed it (T-829) |
 | `missing_count` | S0 |  | consecutive complete listings without the job |
 | `first_missing_at` | S0 |  |  |
 | `content_hash` | S0 |  |  |
@@ -991,6 +996,7 @@ Owner **global** · RLS **no** · item T-308 · retention: with the job
 | `job_id` | S0 |  |  |
 | `model` | S0 |  |  |
 | `vector` | S0 |  |  |
+| `half` | S0 |  | the vector at half precision, filled by the database (T-886) |
 | `content_hash` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
@@ -2918,6 +2924,26 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
+
+### Apply engine
+
+#### employer_answers
+
+Owner **user** · RLS **yes** · item T-998 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-998: no row means not asked yet, and an unanswered question is never read as no. A list: two jobs are two rows. Leaves with the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | employer \| none: a named employer, or the one stored state for no employer now |
+| `answer` | S1 |  | never \| usual \| left for an employer row; null for none |
+| `employer_name` | S2 | FN | as the person typed or confirmed it; never in a log, event or model call |
+| `name_key` | S2 | N | the name folded for matching (normalizeCompanyName); never in a log, event or model call |
+| `company_id` | S1 |  | the company once known; null for an employer with no company record yet |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 ### Start chat
 
