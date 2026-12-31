@@ -32,6 +32,10 @@ export type RateClass =
   | 'employer_org'
   | 'employer_invite'
   | 'employer_auth'
+  // T-968: job and form saves (fails open to the local share) and publish, close or reopen (fails
+  // closed), per employer user. The per-organisation publish cap is counted in the database.
+  | 'employer_job_save'
+  | 'employer_publish'
   | 'none';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

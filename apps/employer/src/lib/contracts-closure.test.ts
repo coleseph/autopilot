@@ -27,6 +27,7 @@ describe('the employer contracts entry (T-965 D11)', () => {
       'client-address.ts',
       'client-assertion.ts',
       'common.ts',
+      'employer-jobs.ts',
       'employer.ts',
       'route.ts',
       'workos.ts',

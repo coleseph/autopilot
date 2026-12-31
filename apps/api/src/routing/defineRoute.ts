@@ -57,6 +57,10 @@ export const RATE_LIMITS = {
   employer_invite: { max: 50, timeWindow: '1 day' },
   /** T-965 D12, employer process only: sign-in and invitation accept. */
   employer_auth: { max: 10, timeWindow: '1 minute' },
+  /** T-968 section 7, employer process only: job and form saves. Per user; fails open to the local share. */
+  employer_job_save: { max: 120, timeWindow: '1 hour' },
+  /** T-968, employer process only: publish, close and reopen. Per user; the organisation's cap is in the database. */
+  employer_publish: { max: 60, timeWindow: '1 hour' },
 } as const;
 
 type Shape<S> = S extends z.ZodType ? z.output<S> : undefined;

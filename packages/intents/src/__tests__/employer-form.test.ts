@@ -24,6 +24,7 @@ import {
   EMPLOYER_LIBRARY,
   NativeFormDraftSchema,
   NATIVE_FORM_CAPS,
+  previewNativeForm,
   type NativeFormDraft,
 } from '../employer/index.js';
 import { intentByKey } from '../taxonomy/index.js';
@@ -154,6 +155,39 @@ describe('T-968 AC 1: library questions need nothing from a complete profile', (
   it('every library field carries its intent exactly', () => {
     const { schema } = compileNativeForm(libraryDraft(ALL));
     expect(schema.fields.map((f) => f.knownIntent)).toEqual(ALL);
+  });
+});
+
+describe('T-968 section 3: preview marks', () => {
+  it('a question is marked from_profile exactly when the complete candidate leaves it filled', () => {
+    const { schema } = compileNativeForm({
+      ...libraryDraft(ALL),
+      questions: [
+        ...libraryDraft(ALL).questions,
+        { kind: 'custom', id: 'why', type: 'long_text', label: 'Why us?', required: true },
+      ],
+      selfId: true,
+    });
+    const known = schema.fields.filter((f) => f.knownIntent !== undefined);
+    const sources = planForCompleteCandidate(known);
+    const plan = buildFillPlan(
+      schema,
+      fillContextFromAnswers(schema, sources.answers, {
+        mappings: new Map(),
+        refs: sources.refs,
+        files: sources.files,
+      }),
+    );
+    const filled = new Set(plan.ops.map((o) => o.signature));
+    const preview = previewNativeForm(schema);
+    expect(preview.map((q) => q.key)).toEqual(schema.fields.map((f) => f.key));
+    for (const [i, f] of schema.fields.entries())
+      expect([f.key, preview[i]?.mark]).toEqual([
+        f.key,
+        filled.has(f.signature) ? 'from_profile' : 'asked',
+      ]);
+    expect(preview.filter((q) => q.mark === 'asked').map((q) => q.key)).toEqual(['custom_why']);
+    expect(preview.filter((q) => q.group === 'self_id')).toHaveLength(5);
   });
 });
 

@@ -38,6 +38,16 @@ const people = {
 const orgA = randomUUID();
 const orgB = randomUUID();
 
+/** A valid body for each route that does not take the member or invitation one. */
+const BODIES: Readonly<Record<string, unknown>> = {
+  'employer.claims.create': { domain: 'x.example', method: 'dns' },
+  'employer.jobs.create': { title: 'A job' },
+  'employer.jobs.update': { title: 'A job' },
+  'employer.jobs.form': { libraryVersion: 1, questions: [], voluntaryBlock: false },
+  'employer.jobs.publish': { flagReasons: [] },
+  'employer.jobs.reopen': { closingAt: null },
+};
+
 /** Test resolver: `x-test-employer` names the caller. The real cookie resolver is part 2b. */
 const principals: EmployerDeps['principals'] = {
   resolve: (headers) => {
@@ -60,7 +70,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
 
   const call = async (
     who: keyof typeof people | null,
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     url: string,
     payload?: unknown,
     csrf = true,
@@ -135,15 +145,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
           .replace(':orgId', org)
           .replace(':memberId', people.other)
           .replace(':invitationId', randomUUID())
-          .replace(':claimId', randomUUID());
+          .replace(/:(claimId|jobId|versionId)/g, randomUUID());
         const body =
-          c.method === 'PATCH'
+          BODIES[c.id] ??
+          (c.method === 'PATCH'
             ? { role: 'viewer' }
-            : c.id === 'employer.claims.create'
-              ? { domain: 'x.example', method: 'dns' }
-              : c.method === 'POST'
-                ? { email: 'x@x.test', role: 'viewer' }
-                : undefined;
+            : c.method === 'POST'
+              ? { email: 'x@x.test', role: 'viewer' }
+              : undefined);
         const res = await call('owner', c.method, url, body);
         expect(res.status, `${c.id} ${org === orgB ? 'B' : 'random'}`).toBe(404);
       }

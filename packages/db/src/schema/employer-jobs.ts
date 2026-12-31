@@ -68,6 +68,11 @@ export const employerJobs = pgTable(
     checkedRegisterVersion: integer('checked_register_version'), // S0
     checkedAt: timestamp('checked_at', TZ), // S0
     closedAt: timestamp('closed_at', TZ), // S0
+    /** The hold a job had when it was closed; reopening puts it back (T-968 part 3). */
+    closedHoldCodes: text('closed_hold_codes')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // S1
     createdBy: uuid('created_by')
       .notNull()
       .references(() => employerUsers.id), // S1

@@ -1,5 +1,5 @@
 {
-  "id": "366e1b66-a560-4fa8-8e84-083063cef503",
+  "id": "e5d6ffcb-eb64-4a88-a6c5-bf9885e4a98f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -19849,6 +19849,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "closed_hold_codes": {
+          "name": "closed_hold_codes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "created_by": {
           "name": "created_by",

@@ -26,6 +26,8 @@ export const FAIL_CLOSED_CLASSES: ReadonlySet<string> = new Set([
   'employer_auth',
   'employer_org',
   'employer_invite',
+  // T-968 review condition 5: publishing reaches candidates, so an outage refuses it.
+  'employer_publish',
 ]);
 
 /** What `child` reads from the merged per-route options: the route and its contract's class. */

@@ -1,7 +1,7 @@
 /**
  * T-810: the shared KV store through the real composition root. Two composed API tasks share one
  * Valkey, so an auth-class limit holds across them; with the store down the fail-closed classes
- * (FAIL_CLOSED_CLASSES: auth, llm and the three T-965 employer classes) answer 503 while other
+ * (FAIL_CLOSED_CLASSES: auth, llm and the four employer classes) answer 503 while other
  * routes fall back to a local limit.
  * Needs DATABASE_URL and VALKEY_URL (CI runs both services).
  */
@@ -81,6 +81,7 @@ describe.skipIf(DATABASE_URL === undefined || VALKEY_URL === undefined)(
         'employer_auth',
         'employer_invite',
         'employer_org',
+        'employer_publish',
         'llm',
       ]);
       // Signed in: sign-in itself needs the store, so the caller is fixed for the llm route. The
