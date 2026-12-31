@@ -1,6 +1,7 @@
 import type { KvStore } from '@autopilot/kv';
 import { deriveSubkey } from '../auth/subkeys.js';
 import { createCatalogService } from '../catalog/service.js';
+import { createCurrentEmployerService } from '../current-employer/service.js';
 import { createJobSearchService } from './service.js';
 
 /**
@@ -10,6 +11,8 @@ import { createJobSearchService } from './service.js';
 export function catalogAndSearch(rootKey: string, kv: KvStore) {
   return {
     catalog: createCatalogService(),
+    // T-998: wired here so compose.ts stays under its line limit.
+    currentEmployer: createCurrentEmployerService(),
     jobSearch: createJobSearchService(
       {
         cursor: deriveSubkey(rootKey, 'autopilot/job-search-cursor/v1'),

@@ -40,7 +40,10 @@ export interface StepOptions {
 /** Run `fn` as a checkpointed step with retries and exponential backoff. */
 export function step<T>(name: string, fn: () => Promise<T>, options: StepOptions = {}): Promise<T> {
   const retry =
-    options.retry === false ? { retriesAllowed: false } : { ...DEFAULT_RETRY, ...options.retry };
+    options.retry === false
+      ? { retriesAllowed: false }
+      : // Without this DBOS ignores the numbers beside it and runs the step once.
+        { retriesAllowed: true, ...DEFAULT_RETRY, ...options.retry };
   return DBOS.runStep(fn, { name, ...retry });
 }
 

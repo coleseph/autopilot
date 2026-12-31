@@ -1,11 +1,14 @@
 /**
  * T-831 benchmark (closes F-58 and the run T-308 AC 1 left open): the vector search with its
- * filters inside, against an exact search with the same filters, for 20 seeded profiles.
+ * filters inside, against an exact search with the same filters, for 20 seeded profiles. T-886
+ * added two kinds of profile whose filter leaves a few percent of the jobs: three states, and 25
+ * miles around one large city.
  *
  * It builds BENCH_MATCH_JOBS open jobs with clustered 1024-d vectors: 15% fully enriched and the
  * rest with rule-based fields only, 8% second postings of another job's role, a level and a work
- * mode each, places in five countries, and one small town. Skipped unless BENCH_MATCH_JOBS is set.
- * The nightly run uses 50,000; the recorded run at 500,000 is in docs/runbooks/match-recall.md:
+ * mode each, places in five countries, one small town and one large city. Skipped unless
+ * BENCH_MATCH_JOBS is set.
+ * The nightly run uses 100,000; the recorded run at 500,000 is in docs/runbooks/match-recall.md:
  *
  *   BENCH_MATCH_JOBS=500000 BENCH_MATCH_OUT=/tmp/match-recall.json DATABASE_URL=... \
  *     pnpm exec vitest run --project integration match-recall.bench
@@ -77,13 +80,21 @@ const ATTRIBUTES = [
      FROM b bc JOIN b bp ON bp.n = bc.n - 1 JOIN jobs p ON p.id = bp.id
     WHERE bc.n % 12 = 0 AND c.id = bc.id`,
   // 70% in the US, then Canada, Britain, Germany, India; 50 states; a town with one job in 12,500.
-  `INSERT INTO job_locations (job_id, raw, city, region, country, kind)
+  // One large city holds a job in forty (T-886), spread over about ten miles around its centre:
+  // one in ten of those is in a suburb across the state line, one in twenty has no coordinates.
+  `INSERT INTO job_locations (job_id, raw, city, region, country, kind, lat, lon)
    SELECT b.id, 'bench',
-     CASE WHEN b.n % 12500 = 1 THEN 'Bozeman' ELSE 'City' || ((b.n * 13) % 20 * ((b.n * 7) % 20)) END,
-     CASE WHEN b.n % 12500 = 1 THEN 'US-MT' ELSE 'R' || (b.n * 13) % 50 END,
-     CASE WHEN b.n % 12500 = 1 THEN 'US' ELSE
+     CASE WHEN b.n % 12500 = 1 THEN 'Bozeman' WHEN b.n % 400 = 43 THEN 'Bludhaven'
+          WHEN b.n % 40 = 3 THEN 'Gotham'
+          ELSE 'City' || ((b.n * 13) % 20 * ((b.n * 7) % 20)) END,
+     CASE WHEN b.n % 12500 = 1 THEN 'US-MT' WHEN b.n % 400 = 43 THEN 'US-NJ'
+          WHEN b.n % 40 = 3 THEN 'US-NY'
+          ELSE 'R' || (b.n * 13) % 50 END,
+     CASE WHEN b.n % 12500 = 1 OR b.n % 40 = 3 THEN 'US' ELSE
        (ARRAY['US','US','US','US','US','US','US','US','US','US','US','US','US','US','CA','CA','GB','GB','DE','IN'])[1 + (b.n * 3) % 20] END,
-     COALESCE(j.remote_type, 'onsite')
+     COALESCE(j.remote_type, 'onsite'),
+     CASE WHEN b.n % 40 = 3 AND b.n % 800 <> 83 THEN 40.71 + ((b.n * 37) % 100 - 50) / 350.0 END,
+     CASE WHEN b.n % 40 = 3 AND b.n % 800 <> 83 THEN -74.0 + ((b.n * 53) % 100 - 50) / 350.0 END
    FROM b JOIN jobs j ON j.id = b.id`,
   `ANALYZE jobs`,
   `ANALYZE job_locations`,
@@ -111,14 +122,40 @@ const FILTERS: readonly { readonly name: string; readonly filter: RecallFilterSp
     filter: { workModes: ['onsite', 'hybrid'], countries: ['US', 'CA'] },
   },
 ];
-/** Under 2% of the jobs: three of fifty states, for a person who will not move or work remotely. */
-const NARROW: RecallFilterSpec = {
-  workModes: ['onsite', 'hybrid'],
-  countries: ['US'],
-  areas: [{ region: 'R7' }, { region: 'R8' }, { region: 'R9' }],
-};
-/** What a search may take when its filter leaves too few jobs for the index to find 200. */
-const NARROW_BUDGET_MS = 1_500;
+/**
+ * T-886: two filters that leave a few percent of the jobs, too few for the index to find 200 near
+ * a profile. A person who will not move or work remotely, in three of fifty states, and one within
+ * 25 miles of the centre of the one large city (the box `recallFilterFor` draws for that radius).
+ */
+const NARROW: readonly { readonly name: string; readonly filter: RecallFilterSpec }[] = [
+  {
+    name: 'on site or hybrid, three states, no relocation',
+    filter: {
+      workModes: ['onsite', 'hybrid'],
+      countries: ['US'],
+      areas: [{ region: 'R7' }, { region: 'R8' }, { region: 'R9' }],
+    },
+  },
+  {
+    name: 'on site or hybrid, within 25 miles of one large city',
+    filter: {
+      workModes: ['onsite', 'hybrid'],
+      countries: ['US'],
+      areas: [
+        {
+          region: 'NY',
+          city: 'Gotham',
+          box: { minLat: 40.33, maxLat: 41.09, minLon: -74.5, maxLon: -73.5 },
+        },
+      ],
+    },
+  },
+];
+/**
+ * T-886 AC 1: the time a search with a narrow filter may take, 95th percentile: 200 ms, four times
+ * the budget of the others, also where the nightly runner gets a wider one.
+ */
+const NARROW_BUDGET_MS = 4 * BUDGET_MS;
 const TOWN: RecallFilterSpec = {
   workModes: ['onsite'],
   countries: ['US'],
@@ -172,13 +209,22 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
           `CREATE INDEX job_embeddings_vector_ef200_idx ON job_embeddings
              USING hnsw (vector vector_cosine_ops) WITH (m = 16, ef_construction = 200)`,
         );
-        await db.query('ANALYZE job_embeddings');
+        // As a table in use is: rows marked visible, statistics current. Without it the first
+        // searches after the load also do that work, and autovacuum runs beside the timed ones.
+        await db.query('VACUUM (ANALYZE) jobs, job_embeddings, job_locations, job_roles');
       } finally {
         db.release();
       }
     }, 7_200_000);
     afterAll(async () => {
       await data.close();
+      // BENCH_MATCH_KEEP=1 leaves the database for measurements by hand; its name is written beside the results.
+      if (process.env['BENCH_MATCH_KEEP'] === '1') {
+        const kept = await tdb.pool.query<{ db: string }>('SELECT current_database() AS db');
+        if (OUT !== undefined) writeFileSync(`${OUT}.db`, `${kept.rows[0]?.db ?? ''}\n`);
+        await tdb.pool.end();
+        return;
+      }
       await tdb.drop();
     });
 
@@ -198,17 +244,20 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
         ),
       );
 
-    it(`T-831 AC 1: with 15% enriched, recall at 200 against the exact search with the same filters is 0.95 or more for 20 profiles, inside ${String(BUDGET_MS)} ms`, async () => {
-      const profiles = Array.from({ length: 20 }, (_, i) => ({
-        query: point(),
-        ...(FILTERS[i % FILTERS.length] as (typeof FILTERS)[number]),
-      }));
+    type Kind = (typeof FILTERS)[number];
+    interface Measured {
+      readonly rows: { name: string; recall: number; pool: number; p50: number; p95: number }[];
+      readonly times: number[];
+      readonly enrichedShare: number;
+    }
+    /** Four profiles a kind: recall against the exact search, and five timed searches each. */
+    const measure = async (kinds: readonly Kind[]): Promise<Measured> => {
       const times: number[] = [];
-      const rows: { name: string; recall: number; pool: number; p95: number }[] = [];
+      const rows: Measured['rows'] = [];
       const roles = new Set<string>();
       let enriched = 0;
       let total = 0;
-      for (const kind of FILTERS) {
+      for (const kind of kinds) {
         const pool = await data.withSystemTx(sys, async (tx) => {
           const res = await tx.execute<{ n: number }>(
             sql`SELECT count(*)::int AS n FROM jobs j WHERE ${eligible(kind.filter)}`,
@@ -218,13 +267,14 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
         let hit = 0;
         let want = 0;
         const own: number[] = [];
-        for (const p of profiles.filter((x) => x.name === kind.name)) {
-          const truth = new Set(await exact(p.query, p.filter));
-          await search(p.query, p.filter); // the first call of a profile loads its part of the index
+        for (let i = 0; i < 4; i += 1) {
+          const query = point();
+          const truth = new Set(await exact(query, kind.filter));
+          await search(query, kind.filter); // the first call of a profile loads its part of the index
           let got: string[] = [];
           for (let run = 0; run < 5; run += 1) {
             const t0 = performance.now();
-            got = await search(p.query, p.filter);
+            got = await search(query, kind.filter);
             own.push(performance.now() - t0);
           }
           hit += got.filter((id) => truth.has(id)).length;
@@ -240,33 +290,52 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
           enriched += facts.rows.filter((f) => f.enrich_level === 'full').length;
           total += got.length;
         }
-        own.sort((a, b) => a - b);
+        own.sort((x, y) => x - y);
         times.push(...own);
         rows.push({
           name: kind.name,
           pool,
-          recall: hit / Math.max(1, want),
-          p95: own[Math.floor(0.95 * own.length)] ?? 0,
+          recall: Math.round((hit / Math.max(1, want)) * 1000) / 1000,
+          p50: Math.round((own[Math.floor(0.5 * own.length)] ?? 0) * 10) / 10,
+          p95: Math.round((own[Math.floor(0.95 * own.length)] ?? 0) * 10) / 10,
         });
       }
-      times.sort((a, b) => a - b);
-      const p = (f: number) => times[Math.min(times.length - 1, Math.floor(f * times.length))] ?? 0;
+      times.sort((x, y) => x - y);
+      return {
+        rows,
+        times,
+        enrichedShare: Math.round((enriched / Math.max(1, total)) * 1000) / 1000,
+      };
+    };
+    const at = (times: readonly number[], f: number): number =>
+      Math.round((times[Math.min(times.length - 1, Math.floor(f * times.length))] ?? 0) * 10) / 10;
+    /** Adds to the recorded file; the tests may run one without the other. */
+    const record = (part: Record<string, unknown>): void => {
+      if (OUT === undefined) return;
+      const before = ((): Record<string, unknown> => {
+        try {
+          return JSON.parse(readFileSync(OUT, 'utf8')) as Record<string, unknown>;
+        } catch {
+          return {};
+        }
+      })();
+      writeFileSync(OUT, `${JSON.stringify({ ...before, ...part }, null, 2)}\n`);
+    };
+
+    it(`T-831 AC 1, T-886 AC 2: with 15% enriched, recall at 200 against the exact search with the same filters is 0.95 or more for 20 profiles, inside ${String(BUDGET_MS)} ms`, async () => {
+      const m = await measure(FILTERS);
       const result = {
         jobs: N,
-        profiles: profiles.length,
-        p50Ms: Math.round(p(0.5) * 10) / 10,
-        p95Ms: Math.round(p(0.95) * 10) / 10,
-        enrichedShareOfResults: Math.round((enriched / Math.max(1, total)) * 1000) / 1000,
-        kinds: rows.map((r) => ({
-          ...r,
-          recall: Math.round(r.recall * 1000) / 1000,
-          p95: Math.round(r.p95 * 10) / 10,
-        })),
+        profiles: 4 * FILTERS.length,
+        p50Ms: at(m.times, 0.5),
+        p95Ms: at(m.times, 0.95),
+        enrichedShareOfResults: m.enrichedShare,
+        kinds: m.rows,
       };
       console.log(`match recall bench: ${JSON.stringify(result)}`);
-      if (OUT !== undefined) writeFileSync(OUT, `${JSON.stringify(result, null, 2)}\n`);
-      for (const r of rows) expect(r.recall, r.name).toBeGreaterThanOrEqual(0.95);
-      expect(p(0.95)).toBeLessThan(BUDGET_MS);
+      record(result);
+      for (const r of m.rows) expect(r.recall, r.name).toBeGreaterThanOrEqual(0.95);
+      expect(at(m.times, 0.95)).toBeLessThan(BUDGET_MS);
       // With 15% enriched, most of what a person gets has rule-based fields only.
       expect(result.enrichedShareOfResults).toBeLessThan(0.5);
     }, 3_600_000);
@@ -285,36 +354,18 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
       }
     }, 600_000);
 
-    it(`a filter that leaves under 2% of the jobs returns what the index finds within its limit, in under ${String(NARROW_BUDGET_MS)} ms`, async () => {
-      const times: number[] = [];
-      let found = 0;
-      for (let i = 0; i < 5; i += 1) {
-        const q = point();
-        await search(q, NARROW);
-        const t0 = performance.now();
-        const got = await search(q, NARROW);
-        times.push(performance.now() - t0);
-        const truth = new Set(await exact(q, NARROW));
-        found += got.filter((id) => truth.has(id)).length / Math.max(1, truth.size);
+    it(`T-886 AC 1, 3: three states without relocation, and 25 miles around one large city, each reach a recall at 200 of 0.95 or more inside ${String(NARROW_BUDGET_MS)} ms`, async () => {
+      const m = await measure(NARROW);
+      const narrow = { p95Ms: at(m.times, 0.95), kinds: m.rows };
+      console.log(`match recall bench, narrow filters: ${JSON.stringify(narrow)}`);
+      record({ narrow });
+      for (const r of m.rows) {
+        // Too many jobs to be the small place of AC 3, and a small share of all jobs.
+        expect(r.pool, r.name).toBeGreaterThan(Math.min(1_000, N / 100));
+        expect(r.pool, r.name).toBeLessThan(N / 20);
+        expect(r.recall, r.name).toBeGreaterThanOrEqual(0.95);
+        expect(r.p95, r.name).toBeLessThanOrEqual(NARROW_BUDGET_MS);
       }
-      times.sort((a, b) => a - b);
-      const narrow = {
-        worstMs: Math.round(times.at(-1) ?? 0),
-        recall: Math.round((found / 5) * 1000) / 1000,
-      };
-      console.log(`match recall bench, narrow filter: ${JSON.stringify(narrow)}`);
-      if (OUT !== undefined) {
-        // Read without asking first whether the file is there: the first test may not have run.
-        const recorded = ((): Record<string, unknown> => {
-          try {
-            return JSON.parse(readFileSync(OUT, 'utf8')) as Record<string, unknown>;
-          } catch {
-            return {};
-          }
-        })();
-        writeFileSync(OUT, `${JSON.stringify({ ...recorded, narrow }, null, 2)}\n`);
-      }
-      expect(times.at(-1) ?? 0).toBeLessThan(NARROW_BUDGET_MS);
-    }, 600_000);
+    }, 1_200_000);
   },
 );
