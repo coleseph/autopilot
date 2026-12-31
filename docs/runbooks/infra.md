@@ -129,7 +129,7 @@ Fixed monthly cost of dev with its services, running all month, at us-east-1 lis
 | RDS `t4g.medium`, one zone, 20 GB                             | 50            |
 | NAT gateway and 2 load balancers                              | 70            |
 | KMS keys, secrets, WAF, cache, public IPv4, bastion           | 40            |
-| **Total**                                                     | **about 445** |
+| **Total**                                                     | **about 380** |
 
 The dev budget is 550 USD a month. The model spend alarm has its own number (`llmMonthlyBudgetUsd`, 150 USD in dev), so raising the budget never loosens it.
 

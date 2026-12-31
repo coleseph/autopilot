@@ -2,6 +2,8 @@
  * T-981 (F-143): each environment's monthly budget is above what the empty environment costs, and
  * the endpoints sit where the item says. The floor is priced from the synthesized stacks (cost-floor.ts).
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
@@ -127,4 +129,15 @@ describe('T-981 what the budget change must not loosen (Security)', { timeout: 1
       }
     });
   }
+
+  it('the model spend alarm reads llmMonthlyBudgetUsd and never monthlyBudgetUsd', () => {
+    const source = readFileSync(
+      fileURLToPath(new URL('../src/constructs/observability.ts', import.meta.url)),
+      'utf8',
+    );
+    const line = source.split('\n').find((l) => l.includes('dailyLlmBudget ='));
+    expect(line).toContain('llmMonthlyBudgetUsd');
+    expect(line).not.toContain('monthlyBudgetUsd *');
+    expect(source).not.toMatch(/config\.monthlyBudgetUsd/u);
+  });
 });
