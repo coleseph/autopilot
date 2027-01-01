@@ -8,13 +8,9 @@ import {
   JOB_SEARCH_SORTS,
   POSTED_WITHIN_DAYS,
   jobsSearch,
-  jobsSearchCounts,
   rolesGet,
   callRoute,
-  type JobSearchCounts,
   type JobSearchQuery,
-  type JobSearchResult,
-  type RoleDetail,
   type RoleSummary,
 } from '@autopilot/contracts';
 import type { Call } from '../call.js';
@@ -98,17 +94,9 @@ export const searchFiltersActive = (q: JobSearchQuery): boolean =>
 export function searchJobs(call: Call, q: JobSearchQuery) {
   return call((opts) => callRoute(jobsSearch, { query: { ...q, limit: q.limit ?? 25 } }, opts));
 }
-export function searchCounts(call: Call, q: JobSearchQuery) {
-  const filters: Record<string, unknown> = { ...q };
-  delete filters['sort'];
-  delete filters['cursor'];
-  delete filters['limit'];
-  return call((opts) => callRoute(jobsSearchCounts, { query: filters }, opts));
-}
 export function loadRole(call: Call, roleId: string) {
   return call((opts) => callRoute(rolesGet, { params: { roleId } }, opts));
 }
-export type { JobSearchResult, JobSearchCounts, RoleDetail, RoleSummary };
 
 const amount = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 const amount2 = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 2 });

@@ -21,7 +21,7 @@ import type { serverDeps } from '../../../lib/server-api.js';
 type Raw = Record<string, string | string[] | undefined>;
 const BASE = '/jobs?view=all';
 
-export function RoleCard({ role }: { role: RoleSummary }) {
+function RoleCard({ role }: { role: RoleSummary }) {
   const company = role.company === null ? null : role.company.name;
   return (
     <li>
