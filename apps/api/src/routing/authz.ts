@@ -25,7 +25,8 @@ export function enforceAuthn(
   nowSeconds: number,
 ): void {
   const { auth } = contract;
-  if (auth.kind === 'public') return;
+  // A guest route serves visitors: who they are comes from their cookie, in the handler (T-863 D9).
+  if (auth.kind === 'public' || auth.kind === 'guest') return;
   if (auth.kind === 'system') throw new AppError('forbidden', 'Not available to API callers');
   if (!principal) throw new AppError('unauthenticated', 'Authentication required');
   if (!audiencesOf(auth)?.includes(principal.audience))

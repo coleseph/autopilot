@@ -114,6 +114,8 @@ export const AUDIT_ACTIONS = [
   'application.review.edit',
   'application.cover_template.approve',
   'application.approve',
+  /** T-998 AC 9: approved by hand after the warning that the job is at an excluded employer. */
+  'application.approve_excluded_employer',
   'application.skip',
   /** T-728 email outcomes (E5): an employer email moved the application. Target is the email event. */
   'application.email_outcome',
@@ -133,6 +135,8 @@ export const AUDIT_ACTIONS = [
   'company_page.request',
   /** T-951: a worker decided it. Target is the request id; the outcome is the state, never page content. */
   'company_page.decided',
+  /** T-863: a visitor without an account pressed "Clear everything". No visitor id, address or fact. */
+  'guest.cleared',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -229,6 +233,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.review.edit': 'T-708',
   'application.cover_template.approve': 'T-708',
   'application.approve': 'T-708',
+  'application.approve_excluded_employer': 'T-998',
   'application.skip': 'T-708',
   'application.email_outcome': 'T-728',
   'ai_consent.grant': 'T-924',
@@ -238,6 +243,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'employer_answers.loosen': 'T-998',
   'company_page.request': 'T-951',
   'company_page.decided': 'T-951',
+  'guest.cleared': 'T-863',
   'send_approval.grant': 'T-955',
   'send_approval.widen': 'T-955',
   'send_approval.narrow': 'T-955',

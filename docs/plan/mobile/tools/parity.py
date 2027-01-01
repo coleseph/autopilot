@@ -106,7 +106,8 @@ row("Send approval: status and stop", ["settings/sending"],
     "The phone shows whether automatic sending is on and one Stop button. Turning it on, widening and narrowing stay on the web until the full page lands, which needs step-up in the app")
 row("AI consent", ["settings/privacy"], [], "aiConsent.get aiConsent.put aiConsent.withdraw", "T-924",
     "The phone's Privacy and AI screen: the answer, the disclosure, Allow AI or Not now, and Turn AI off. Its first-run step is T-925")
-row("Current employer", [], [], "currentEmployer.get currentEmployer.patch currentEmployer.put", "T-931",
+row("Current employer", ["settings/employer"],
+    a("settings/employer", "requestEmployerCodeAction saveEmployerAction"), "currentEmployer.get currentEmployer.patch currentEmployer.put", "T-931",
     "Asked once before the first automatic send: never apply there, as usual, I have left, or no employer now. Loosening an exclusion needs step-up (the put)")
 row("Phone pairing and step-up pages", ["m/callback", "m/pair", "m/step-up"],
     a("m", "openHandoffAction approvePairAction declineAction passkeyStepUpAction codeStepUpAction completeStepUpAction codeVerifyStepUpAction"),
@@ -133,6 +134,9 @@ WEB_ONLY_ROUTES = {
     "notifications.vapidKey": "Web Push only",
     "notify.unsubscribe": "public email link",
     "outreach.optOut": "public recipient page",
+    "start.get": "the website for a visitor without an account (T-863); the chat in the app is T-873",
+    "start.facts": "the website for a visitor without an account (T-863); the chat in the app is T-873",
+    "start.clear": "the website for a visitor without an account (T-863); the chat in the app is T-873",
     "companyPages.list": "adding a company page stays on web for now; the phone can open it from More later (T-951)",
     "companyPages.create": "adding a company page stays on web for now (T-951)",
     "sendApproval.grant": "the phone shows status and the stop button only; granting and widening wait for its full page (T-955)",
