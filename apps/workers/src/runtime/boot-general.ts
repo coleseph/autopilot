@@ -3,6 +3,7 @@
  * calls a model. Its task role has no data-key statement and no credentials-key statement, so
  * nothing here may unwrap a user DEK or open a Gmail refresh token (mail lives in boot-gmail, CO-18).
  */
+import { coverSlotOf } from '@autopilot/ats-core';
 import { createStripeAdapter } from '@autopilot/billing';
 import { freshChecksGuard, VOICE_PRACTICE_CHECKS, isLocalEnv } from '@autopilot/config';
 import { ImportKeyService, NoteKeyService } from '@autopilot/crypto';
@@ -485,6 +486,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
         gateway,
         matcher: buildQuestionMatcher(gateway),
         routeOpen: sendRouteOpen,
+        coverSlot: coverSlotOf,
         formWaitSleep: durableSleep,
         onFormHeld: () => {
           ctx.log.info('application held by a form still being read', {
@@ -524,6 +526,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     closedJobSweep: true,
     draftedRecovery: true,
     cardStats: true,
+    savedSearchMatch: true,
     visibilityExpire: true,
     jobArchive: true,
     intentSeed: true,

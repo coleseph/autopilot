@@ -76,6 +76,8 @@ import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
+import { runSavedSearchMatch } from '../saved-search/match.js';
+import { runSavedSearchNotify } from '../saved-search/notify.js';
 import { runVisibilityExpire } from '../visibility/expire.js';
 import { runVisibilityReminders } from '../visibility/remind.js';
 import { runCardStats } from '../visibility/stats.js';
@@ -144,6 +146,22 @@ function termsWatchJob(
   };
 }
 
+function savedSearchJob(w: Pick<WorkerWiring, 'data' | 'savedSearchMatch'>): ScheduledJobs {
+  if (w.savedSearchMatch !== true) return {};
+  return {
+    'saved_search.match': {
+      run: async (signal) => {
+        await runSavedSearchMatch({ data: w.data }, { signal });
+      },
+    },
+    'saved_search.notify': {
+      run: async (signal) => {
+        await runSavedSearchNotify({ data: w.data }, { signal });
+      },
+    },
+  };
+}
+
 export interface WorkerWiring {
   readonly data: DataAccess;
   /**
@@ -186,6 +204,8 @@ export interface WorkerWiring {
   readonly draftedRecovery?: boolean;
   /** T-975: the 15-minute recount of shared candidate cards. General service only. */
   readonly cardStats?: boolean;
+  /** T-963: match new jobs to saved searches (every 10 minutes). */
+  readonly savedSearchMatch?: boolean;
   /** T-975 part 3: the every-minute sweep of expired candidate cards (general role). */
   readonly visibilityExpire?: boolean;
   /** Turns on the daily archive of closed jobs (T-827). */
@@ -375,6 +395,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.needs_you': 'alarm_only',
     'notify.export_ready': 'alarm_only',
     'notify.ready_on_computer': 'alarm_only',
+    'notify.new_matches': 'alarm_only',
     'notify.new_sign_in': 'alarm_only',
     'notify.new_phone': 'alarm_only',
     'notify.send_route_paused': 'alarm_only',
@@ -482,6 +503,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
       : {}),
     ...titleSeedJob(w),
     ...termsWatchJob(w),
+    ...savedSearchJob(w),
     ...(w.cardStats === true
       ? {
           'visibility.card_stats': {
