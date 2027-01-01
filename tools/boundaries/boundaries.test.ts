@@ -1,5 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Each test runs dependency-cruiser, which passes the 5 s default on a busy runner.
+vi.setConfig({ testTimeout: 60_000 });
 
 function cruise(fixture: string) {
   const r = spawnSync(
