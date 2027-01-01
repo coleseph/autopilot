@@ -117,6 +117,7 @@ export const companyBoards = pgTable(
     goneCount: integer('gone_count').default(0).notNull(), // S0
     goneFirstAt: timestamp('gone_first_at', TZ), // S0
     retiredReason: text('retired_reason'), // S0
+    moveCheckedAt: timestamp('move_checked_at', TZ), // S0
     // T-971 D1: the one key of the source, set by a trigger from `ats`, `slug` and `url`.
     sourceKey: text('source_key'), // S0
     ...timestamps(),

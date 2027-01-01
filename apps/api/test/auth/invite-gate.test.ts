@@ -27,7 +27,7 @@ describe('sign-up by invitation (T-991)', () => {
       const jar = new Jar();
       if (code !== undefined) await enter(stack, jar, code);
       const res = await signIn(stack, jar, person(), 'passkey');
-      expect(res.json()).toEqual({ status: 'invite_required' });
+      expect(res.json()).toEqual({ status: 'invite_required', keep: false });
       expect(jar.get(COOKIE.session)).toBeUndefined();
       expect(jar.get(COOKIE.device)).toBeUndefined();
     }
@@ -39,12 +39,16 @@ describe('sign-up by invitation (T-991)', () => {
     const stack = await closed('AAAA-BBBB-CCCC');
     const jar = new Jar();
     await enter(stack, jar, 'aaaa bbbb cccc');
-    expect((await signIn(stack, jar, person(), 'passkey')).json()).toEqual({ status: 'signed_in' });
+    expect((await signIn(stack, jar, person(), 'passkey')).json()).toEqual({
+      status: 'signed_in',
+      keep: false,
+    });
     expect(jar.get(COOKIE.invite)).toBeUndefined();
     const second = new Jar();
     await enter(stack, second, 'AAAA-BBBB-CCCC');
     expect((await signIn(stack, second, person(2), 'passkey')).json()).toEqual({
       status: 'invite_required',
+      keep: false,
     });
   });
 
@@ -57,7 +61,10 @@ describe('sign-up by invitation (T-991)', () => {
     );
     const jar = new Jar();
     await enter(stack, jar, 'AAAA');
-    expect((await signIn(stack, jar, person(), 'passkey')).json()).toEqual({ status: 'signed_in' });
+    expect((await signIn(stack, jar, person(), 'passkey')).json()).toEqual({
+      status: 'signed_in',
+      keep: false,
+    });
     expect(stack.auth.identities.invites.size).toBe(1);
   });
 
@@ -80,7 +87,10 @@ describe('sign-up by invitation (T-991)', () => {
       nextMinute(stack);
     }
     const back = await signIn(stack, new Jar(), person(), 'passkey');
-    expect(back.json()).toEqual({ status: 'signed_in' });
+    expect(back.json()).toEqual({
+      status: 'signed_in',
+      keep: false,
+    });
   });
 
   it('T-991 AC 1: refused tries are limited, and a locked address makes no account', async () => {
