@@ -208,7 +208,7 @@ Peak parallelism is round 1 with 64 items. Sizing the runner pool at 6–8 concu
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | T-951, T-824, T-828 | `tools/ops` | — |
 | T-992 | Find civilian job titles from a military job | Sonnet 5.5 (Opus review) | S | T-201 | `apps/web/profiles` | — |
 | T-745 | One approval for the resume, the letter and the answers | Sonnet 5.5 (Opus review) | S | T-708 | `apps/web/applications` | — |
-| T-753 | Sales jobs: base pay and total pay shown apart | Sonnet 5.5 (Opus review) | M | T-830, T-852, T-962 | `packages/core/jobs/comp` | — |
+| T-753 | Sales jobs: base pay and total pay shown apart | Sonnet 5.5 (Opus review) | M | T-830, T-852, T-962, T-968 | `packages/core/jobs/comp` | — |
 | T-842 | Events on the phone | Sonnet 5.5 | M | T-837, T-838, T-840 | `apps/mobile/events` | — |
 | T-854 | A path for students and new graduates | Sonnet 5.5 (Opus review) | M | T-830 | `packages/core/early-career` | — |
 | T-860 | One work queue for operators | Sonnet 5.5 (Opus review) | M | T-966, T-828 | `apps/admin/queue` | — |

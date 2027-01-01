@@ -5,6 +5,8 @@ import { gmailMayBeOffered } from './gmail-offer.js';
  * CDK context (`-c devAccount=...`) or the environment (CDK_DEV_ACCOUNT), so a
  * synth without them still works for tests and policy scans.
  */
+import { jobMailDomainOf } from './job-mail-domain.js';
+
 export type EnvName = 'dev' | 'staging' | 'prod';
 
 /** Promotion order (T-702 4c): an image reaches each environment only after the one before it. */
@@ -76,6 +78,12 @@ export interface EnvConfig {
    * Alerts and notices are sent from `notify@<mailDomain>`; bounces return to `bounce.<mailDomain>`.
    */
   readonly mailDomain: string | undefined;
+  /**
+   * The domain employers reply to (T-1013 section 9), such as `replies.example`. Unset means nothing
+   * of it is built. It is permanent once an address on it was given out, and never the product's
+   * domain or the one our notifications come from.
+   */
+  readonly jobMailDomain: string | undefined;
   /**
    * What the services stack needs beyond the platform (T-702 part 3b). The stack is built only when
    * `domain`, `certificateArn`, `adminCertificateArn` and the WorkOS values are all set, so a synth
@@ -193,6 +201,10 @@ export function loadConfig(
     autoRunnerApiUrl: lookup(`${name}AutoRunnerApiUrl`),
     autoRunnerApiCertificateArn: lookup(`${name}AutoRunnerApiCertificateArn`),
     mailDomain: mailDomainOf(lookup(`${name}MailDomain`)),
+    jobMailDomain: jobMailDomainOf(lookup(`${name}JobMailDomain`), region, {
+      Domain: lookup(`${name}Domain`),
+      MailDomain: lookup(`${name}MailDomain`),
+    }),
     services: {
       domain: lookup(`${name}Domain`),
       adminCertificateArn: lookup(`${name}AdminCertificateArn`),

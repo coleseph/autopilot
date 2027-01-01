@@ -24,6 +24,26 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export type StepOutcome = 'done' | 'skipped';
 
+/**
+ * Steps that signing up from the start page ticks by itself (T-869 D6), before the person has seen any
+ * later step. So a record of one of these never says that the steps before it were passed.
+ */
+export const CLAIM_STEPS = [
+  'titles',
+  'profile',
+  'targets',
+] as const satisfies readonly OnboardingStep[];
+
+/**
+ * True when the account went past `step` one step at a time, so before that step existed. Those
+ * accounts are asked elsewhere and are not pushed back in the line.
+ */
+export function wentPast(recorded: Iterable<OnboardingStep>, step: OnboardingStep): boolean {
+  const claimed: readonly OnboardingStep[] = CLAIM_STEPS;
+  const at = ONBOARDING_STEPS.indexOf(step);
+  return [...recorded].some((k) => ONBOARDING_STEPS.indexOf(k) > at && !claimed.includes(k));
+}
+
 export interface StepSpec {
   readonly id: OnboardingStep;
   readonly label: string;

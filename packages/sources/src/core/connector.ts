@@ -5,7 +5,7 @@
  * the SSRF-safe, host-limited fetcher plus robots.txt for crawl-mode sources.
  * Every job record leaves here stamped with its source's terms flags (AC 3).
  */
-import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
+import { EmploymentTypeSchema, TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { z } from 'zod';
 import type { FormSchema } from '../ats/form-schema.js';
 import type { DetailAdds, DetailRef, FormDetail, PostingDetail } from './detail.js';
@@ -139,6 +139,9 @@ export interface ConnectorDetail {
   ): Promise<PostingDetail | 'gone'>;
 }
 
+/** Room for the places a posting may name (LOCATIONS_KEPT of them), joined. */
+export const LOCATION_MAX = 2_000;
+
 const httpsUrl = z.url({ protocol: /^https$/ }).max(2048);
 
 export const NormalizedJobSchema = z
@@ -147,7 +150,10 @@ export const NormalizedJobSchema = z
     canonicalUrl: httpsUrl,
     applyUrl: httpsUrl.optional(),
     title: z.string().min(1).max(300),
-    location: z.string().max(300).optional(),
+    // T-830: every place of a posting, joined by `; ` (joinLocations); the rules split it again.
+    location: z.string().max(LOCATION_MAX).optional(),
+    /** T-830: the type the hiring system states; a posting that states none leaves it out. */
+    employmentType: EmploymentTypeSchema.optional(),
     remoteType: z.enum(['onsite', 'hybrid', 'remote']).optional(),
     compMin: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     compMax: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
