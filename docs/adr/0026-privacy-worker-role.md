@@ -70,6 +70,18 @@ Resume import (T-203) runs on the general role, because it parses a hostile file
 
 The import itself stays off until the worker can read the stored file and reach the sandbox Lambda. That wiring is a separate change.
 
+## Amendment (T-741, 2026-12-31): an experience note has a key of its own, made by the API
+
+"Start without a resume" (T-741) keeps one draft of a person's own words for 24 hours at most (`experience_notes`). The words reach the API, and the general worker, which may not unwrap a user's DEK, must open them to call the model and write what it read. So the draft gets a key of its own, as an import does.
+
+- **Key:** the same CMK as import keys, with the encryption context `{ purpose: experience_note, user_id, note_id }` (`NoteKeyService`, packages/crypto/src/note-key.ts). Only the wrapped form is stored, in `experience_notes.wrapped_key`. A note key cannot open an import, and an import key cannot open a note, because the purpose differs (KMS checks the whole context).
+- **Who:** the API makes the key (`kms:GenerateDataKey`) and opens it (`kms:Decrypt`) to show the draft back, because it is the one that receives the words. The general workers get `kms:Decrypt` only, to open the key and write the reading. The worker builds the context from the row it loaded, never from the outbox payload. KMS is never called inside a database transaction.
+- **IAM:** the API statement `NoteKeyMintAndOpen` and the worker statement `NoteKeyOpen` both require `purpose = experience_note`, the presence of `user_id` and `note_id`, and limit `kms:EncryptionContextKeys` to those three keys and `purpose`. The API still has no statement that mints an import key, and the existing import statements are unchanged. The privacy role gets nothing. The infra policy test pins all of this, and the `ImportKeyOtherCaller` alarm already counts the API and workers as known callers.
+- **Purge:** `workflow.experience_note_purge` is queued in the transaction that inserts the row and deletes it 24 hours later; the retention rule is the second net. Deleting the draft, confirming it and deleting the account all delete the row, and with it the only copy of the wrapped key.
+- **Export:** the two encrypted columns are listed as withheld (`staged_note_text`), like staged import text.
+
+Design: docs/design/T-741.md (D4, D10).
+
 ## Amendment (T-969, 2026-12-31): the privacy role sends in-app applications
 
 An application to an employer who uses the product goes from our database to theirs, with no browser and no form on another site. The send reads answers that are sealed with the user's DEK, so it runs where the unwrap grant is: the privacy role now also owns the topic `workflow.deliver_in_app` and the workflow `in_app.deliver`.

@@ -13,6 +13,7 @@ table("employer_users", "Employer", "system", "T-965", EMPLOYER_KEEP, [
 table("employer_orgs", "Employer", "system", "T-965", EMPLOYER_KEEP, [
     ("id", "S1"), ("name", "S1", "", "organisation name the employer typed"),
     ("verification_status", "S1", "", "unverified | pending | verified | rejected; shared reads need verified (D12, T-966)"),
+    ("kind", "S1", "", "employer | school | student_org; what the organisation may reach (T-837)"),
     ("created_by", "S1"), ("is_test", "S1", "", "a staff test organisation (T-969); written by staff only, not readable by the employer role"),
     ("terms_version", "S1", "", "the employer terms version an owner accepted (T-969)"), ("terms_accepted_at", "S1"), ("terms_accepted_by", "S1"),
     ("created_at", "S1"), ("updated_at", "S1")],

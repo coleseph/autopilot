@@ -8,7 +8,7 @@ import { OFFLINE_WRITE } from '../data/copy';
 import { OldDataBanner, WriteNote } from '../shell/notes';
 import { ScreenHeader } from '../shell/screen-header';
 import { StateView, stateKindFor } from '../shell/state-view';
-import { Text, space, useTheme } from '../ui';
+import { Button, Text, space, useTheme } from '../ui';
 import { QueueItem } from './queue-item';
 import { useQueueActions } from './use-queue-actions';
 
@@ -81,8 +81,10 @@ function Queue({
 /** The interview action queue (T-927): what to schedule, what is coming up, and which thank-yous are due. */
 export function InterviewsScreen({
   onOpenPrep,
+  onOpenPractice,
 }: {
   readonly onOpenPrep?: (itemId: string) => void;
+  readonly onOpenPractice?: () => void;
 }) {
   const { colors } = useTheme();
   const query = useQuery(keyOf('interviews.list'), loadInterviews);
@@ -91,6 +93,11 @@ export function InterviewsScreen({
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <ScreenHeader title="Interviews" />
+      {onOpenPractice === undefined ? null : (
+        <Button variant="secondary" testID="open-practice" onPress={onOpenPractice}>
+          Practice interviews
+        </Button>
+      )}
       <ScrollView
         contentContainerStyle={styles.body}
         refreshControl={<RefreshControl refreshing={query.refreshing} onRefresh={query.refresh} />}

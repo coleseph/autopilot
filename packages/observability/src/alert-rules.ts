@@ -92,6 +92,13 @@ export const METRIC_EVENTS = {
    * unverified sender), not about one message. Mail is held and retried; the first one alarms.
    */
   notifySenderUnavailable: 'notify.sender_unavailable',
+  /**
+   * T-956 part 6: the recovery job found an application left in `drafted` with nothing running
+   * (one line per application and run, `outcome` says what it did). The first one alarms.
+   */
+  draftedStuck: 'applications.drafted_stuck',
+  /** T-956: a preparation failed after its retries; the application went to review unprepared. */
+  draftPrepareFailed: 'draft.prepare_failed',
   /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
   kvUnavailable: 'kv.unavailable',
   /** A model budget hold could not be settled (T-712); its spend may be missing from the day. */
@@ -195,6 +202,8 @@ export const OUTBOX_DEAD_ALARM_THRESHOLD = 1;
 /** Share of the monthly budget the LLM may use, and the alarm point (burn) within a day. */
 export const LLM_BUDGET_SHARE = 0.5;
 export const QUEUE_STUCK_SECONDS = 900;
+/** T-959 part 3: an open send route held this long for want of its daily health check pages. */
+export const SEND_ROUTE_HELD_HOURS = 24;
 export const ERROR_RATE_THRESHOLD = 10;
 
 export function metricFilterPattern(event: string): string {
@@ -279,6 +288,9 @@ export const OPS_ALARMS = {
   llmBudgetRefusalsMinutes: 60,
   /** T-863: one refusal for the visitors' pot means rules only for every visitor until midnight UTC. */
   guestPotMinutes: 5,
+  /** T-980 D6: a route or pot is at 70% of its day: one count in 5 minutes opens a ticket before anyone is refused. */
+  llmBudgetNearLimit: 1,
+  llmBudgetNearLimitMinutes: 5,
   /** T-716 scanner: 3 failed scan attempts (clamd or object store) in 15 minutes. */
   scanFailures: 3,
   scanFailuresMinutes: 15,
@@ -339,6 +351,7 @@ export const T718_ALARM_IDS = [
   ...PROCESSING_LAG_STAGES.map((s) => `processing-lag-${s}`),
   'workflow-failures',
   'llm-refusals-high',
+  'llm-budget-near-limit',
   'scan-failures',
   'scanner-signature-stale',
   'csp-violations-sustained',
@@ -358,12 +371,14 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'api.slo.requests': [['status_class'], []],
   'api.slo.duration': [['latency_class']],
   'outbox.oldest_pending_seconds': [[]],
+  'send_route.held_hours': [[]],
   'discovery.boards_fresh_ratio': [[]],
   'review.backlog_oldest_seconds': [[]],
   'processing.oldest_waiting_seconds': [['stage']],
   'workflow.runs': [['outcome', 'workflow'], ['outcome']],
   'llm.calls': [['model', 'outcome'], ['outcome']],
   'start.model_refused': [['outcome']],
+  'llm.budget.near_limit': [['scope'], []],
   'files.scans': [['outcome']],
   'scanner.signature_age_seconds': [[]],
   'web.csp.violations': [['csp_directive'], []],

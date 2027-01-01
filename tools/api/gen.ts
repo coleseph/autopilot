@@ -61,7 +61,8 @@ function operation(c: RouteContract): Json {
         content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
       },
     },
-    ...(c.auth.kind === 'public' ? { security: [] } : { security }),
+    // A guest route is served without a sign-in (T-863); its cookie says which visitor it is.
+    ...(c.auth.kind === 'public' || c.auth.kind === 'guest' ? { security: [] } : { security }),
     'x-autopilot-auth': c.auth,
   };
 }

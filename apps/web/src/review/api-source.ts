@@ -39,9 +39,16 @@ export function createApiReviewSource(): ReviewSource {
       decide((c) => api.saveReviewEdit(c, applicationId, data, clientKey)),
     approveCoverTemplate: (applicationId) =>
       decide((c) => api.approveCoverTemplate(c, applicationId)),
-    approve: (applicationId, draftVersion, clientKey, withCoverTemplate) =>
+    approve: (applicationId, draftVersion, clientKey, withCoverTemplate, confirmEmployer) =>
       decide((c) =>
-        api.approveReview(c, applicationId, draftVersion, clientKey, withCoverTemplate === true),
+        api.approveReview(
+          c,
+          applicationId,
+          draftVersion,
+          clientKey,
+          withCoverTemplate === true,
+          confirmEmployer === true,
+        ),
       ),
     skip: (applicationId, reason, clientKey) =>
       decide((c) => api.skipReview(c, applicationId, reason, clientKey)),

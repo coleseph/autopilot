@@ -72,8 +72,9 @@ class GateTest(unittest.TestCase):
                                                              "state-privacy-notices")}}))
         w("docs/legal/subprocessors.md", "# Subprocessors\n")
         w("docs/runbooks/incident-response.md", "".join(f"## {s}\n\ntext\n\n" for s in lg.IR_SECTIONS))
-        w("docs/security/casa/status.json", json.dumps({"letterOfValidationOn": "2027-02-01",
-                                                       "restrictedScopeApprovedOn": "2027-02-05"}))
+        w("docs/security/casa/status.json", json.dumps({"gmailOffered": True, "letterOfValidationOn": "2027-02-01",
+                                                       "restrictedScopeApprovedOn": "2027-02-05",
+                                                       "addendumAnswerRecordedOn": "2027-02-05"}))
         w("infra/test/policy.test.ts", f"it('{G11}', () => {{}})")
         w("infra/test/services.test.ts", f"it('{lg.G11_SERVICES_TEST}', () => {{}})")
         w("packages/sources/src/ats/greenhouse.ts", "export {}")
@@ -368,6 +369,24 @@ class GateTest(unittest.TestCase):
         data = self.run_gate(green_register())[1]
         for g in ("G10", "G4", "G6"):
             self.assertTrue(self.blocking(data, g), g)
+
+    def casa(self, **kw):
+        (self.root / "docs/security/casa/status.json").write_text(json.dumps(kw), encoding="utf-8")
+        return self.run_gate(green_register())[1]
+
+    def test_t1018_ac1_gmail_off_passes_without_a_letter_and_on_fails_without_one(self):
+        """T-1018 AC 1: the gate passes without a Letter of Validation when Gmail is off, fails when it is on."""
+        self.assertFalse(self.blocking(self.casa(gmailOffered=False), "G10"))
+        # ... and fails when it is on without one, or without the answer on Google's AI addendum (question 39).
+        self.assertTrue(self.blocking(self.casa(gmailOffered=True), "G10"))
+        self.assertTrue(self.blocking(self.casa(gmailOffered=True, restrictedScopeApprovedOn="2027-02-05"), "G10"))
+        self.assertTrue(self.blocking(self.casa(gmailOffered=True, letterOfValidationOn="2027-02-01",
+                                                restrictedScopeApprovedOn="2027-02-05"), "G10"))
+        self.assertFalse(self.blocking(self.casa(gmailOffered=True, letterOfValidationOn="2027-02-01",
+                                                 restrictedScopeApprovedOn="2027-02-05",
+                                                 addendumAnswerRecordedOn="2027-02-05"), "G10"))
+        # A file that does not say fails closed.
+        self.assertTrue(self.blocking(self.casa(letterOfValidationOn="2027-02-01"), "G10"))
 
     def test_runbook_gap_needs_an_open_carry_over(self):
         ir = self.root / "docs/runbooks/incident-response.md"

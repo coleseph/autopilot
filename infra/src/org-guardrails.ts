@@ -95,3 +95,55 @@ export function databaseAccessScp(): ScpDocument {
 export function databaseAccessScpJson(): string {
   return `${JSON.stringify(databaseAccessScp(), null, 2)}\n`;
 }
+
+/**
+ * T-1013 section 9: employers keep writing to the job mail domain for years, and whoever took it over
+ * would read their replies. Nobody may delete the domain, its zone or its DNSSEC, move it, or let it
+ * lapse, and nobody may change the key that every address hangs on. No role is spared, since an
+ * administrator could make one with that name: on the rare day it is needed, the policy is detached
+ * in the management account. Applied by hand like the policy above, after the domain works.
+ */
+export function jobMailDomainScp(): ScpDocument {
+  return {
+    Version: '2012-10-17',
+    Statement: [
+      {
+        Sid: 'DenyGivingUpADomain',
+        Effect: 'Deny',
+        Action: [
+          'route53domains:DeleteDomain',
+          'route53domains:DisableDomainAutoRenew',
+          'route53domains:DisableDomainTransferLock',
+          'route53domains:TransferDomain',
+          'route53domains:TransferDomainToAnotherAwsAccount',
+          'route53domains:UpdateDomainNameservers',
+          'route53domains:UpdateDomainContact',
+          'route53domains:RetrieveDomainAuthCode',
+          'route53domains:DisassociateDelegationSignerFromDomain',
+          'route53:DeleteHostedZone',
+          'route53:DisableHostedZoneDNSSEC',
+          'route53:DeactivateKeySigningKey',
+          'route53:DeleteKeySigningKey',
+        ],
+        Resource: '*',
+      },
+      {
+        Sid: 'DenyChangingTheAddressKey',
+        Effect: 'Deny',
+        Action: [
+          'secretsmanager:DeleteSecret',
+          'secretsmanager:PutSecretValue',
+          'secretsmanager:UpdateSecret',
+          'secretsmanager:UpdateSecretVersionStage',
+          'secretsmanager:RotateSecret',
+        ],
+        Resource: ['arn:aws:secretsmanager:*:*:secret:autopilot/prod/job-mail-address-key-*'],
+      },
+    ],
+  };
+}
+
+/** The document committed at infra/org/job-mail-domain.scp.json (prettier formats the file). */
+export function jobMailDomainScpJson(): string {
+  return `${JSON.stringify(jobMailDomainScp(), null, 2)}\n`;
+}

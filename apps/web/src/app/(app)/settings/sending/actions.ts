@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { loadCurrentEmployer } from '../../../../lib/current-employer-api.js';
 import { recordOnboardingStep } from '../../../../lib/onboarding-api.js';
 import {
   grantSendApproval,
@@ -23,12 +24,23 @@ import { startStepUp } from '../../../../lib/support-api.js';
 
 const PAGE = '/settings/sending';
 
+/**
+ * T-998: automatic sending is never turned on before the person has said who they work for now. Asked
+ * here once, ahead of the step-up, and the send gate refuses the send anyway if this were skipped.
+ * A failed read counts as not answered.
+ */
+async function askEmployerFirst(back: string): Promise<void> {
+  const view = await loadCurrentEmployer(await serverDeps());
+  if (!view.ok || !view.value.answered) redirect(`/settings/employer?returnTo=${back}&ask=1`);
+}
+
 /** Sends a code to the visitor's authenticator, then shows the code box with the same scope carried along. */
 export async function sendCodeAction(form: FormData): Promise<void> {
   await requireSession();
   const parsed = parseSendForm(form);
   const back = safeSendReturn(form.get('returnTo'));
   if (parsed === undefined) redirect(`${back}?error=invalid`);
+  await askEmployerFirst(back);
   const res = await startStepUp(await serverDeps());
   if (!res.ok) redirect(`${back}?error=${res.reason}`);
   redirect(stepUpAddress(parsed.back, parsed.version, parsed.scope, res.value.challengeId));
@@ -56,6 +68,7 @@ export async function saveSendApprovalAction(form: FormData): Promise<void> {
     revalidatePath('/', 'layout');
     redirect(`${back}?sending=narrowed`);
   }
+  await askEmployerFirst(back);
   const res = await grantSendApproval(
     deps,
     parsed.version,

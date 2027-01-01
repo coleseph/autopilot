@@ -33,6 +33,7 @@ const environment = (env: string, account: string): Record<string, string> => ({
   [`${env}StaffEmailDomain`]: 'example.test',
   [`${env}EmployerWorkosClientId`]: 'client_employer01',
   [`${env}MailDomain`]: 'mail.example.test',
+  [`${env}JobMailDomain`]: `${env}.replies.test`,
 });
 
 const everything = {
@@ -73,7 +74,7 @@ describe('the CloudFormation execution policy (T-891)', () => {
   it('the synth under test holds every environment with its services, mail and the Auto runner', () => {
     const names = templates.map(([n]) => n);
     for (const env of ['dev', 'staging', 'prod'])
-      for (const part of ['platform', 'ci', 'services', 'mail'])
+      for (const part of ['platform', 'ci', 'services', 'mail', 'job-mail'])
         expect(names).toContain(`Autopilot-${env}-${part}`);
     expect(
       templates.some(([, t]) =>

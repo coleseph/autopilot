@@ -33,6 +33,8 @@ export interface RunnerNetworkProps {
   readonly logKey: kms.IKey;
   /** CIDR of the runner-only VPC; must not overlap the main VPC (no route exists between them). */
   readonly cidr: string;
+  /** Zones built now, the first `zones` of the environment's; the rest of the three are reserved. */
+  readonly zones: number;
   /**
    * Extra DNS names the runners may resolve (the attempt API's PrivateLink endpoint name). They
    * are never added to the Network Firewall list: that traffic stays inside the VPC.
@@ -50,8 +52,45 @@ export const vendorSubnetGroup = (vendor: AutoVendor): string => `runner-${vendo
 /** The Suricata IP set variable naming one vendor's runner subnets. */
 export const vendorNetVar = (vendor: AutoVendor): string => `${vendor.toUpperCase()}_NET`;
 
-/** Prefix length of each vendor runner subnet: 27 usable addresses per AZ (AWS keeps 5). */
-export const VENDOR_SUBNET_MASK = 27;
+/**
+ * The runner network's size (T-759, ADR-0042), chosen before the first production deploy because
+ * a later change of range replaces the whole network.
+ * - A /19 for each environment: 8,192 addresses.
+ * - The blocks of three zones are laid out from the start; one zone is built (`autoRunnerZones`).
+ *   Going to three is a config value and moves no existing subnet (infra test).
+ * - Each hiring system has a /24 in each zone: 251 addresses, of which 240 may hold attempts.
+ * - The three service groups (/28) come first and the hiring systems after them in the order of
+ *   `AUTO_VENDORS`, so a system added at the END of that list takes free space and moves nothing.
+ *   Three systems in three zones use 10 of the range's 32 /24 blocks; 7 more systems fit.
+ */
+export const RUNNER_NETWORK = {
+  mask: 19,
+  zonesLaidOut: 3,
+  zonesBuilt: 1,
+  vendorSubnetMask: 24,
+  attemptsAtOncePerVendor: 240,
+} as const;
+
+/** The runner-only range of each environment. None overlaps another or a main VPC (10.10, 10.15, 10.20). */
+export const RUNNER_NETWORK_CIDR = {
+  dev: '10.30.0.0/19',
+  prod: '10.31.0.0/19',
+  staging: '10.32.0.0/19',
+} as const;
+
+/** Prefix length of each vendor runner subnet: 251 usable addresses per AZ (AWS keeps 5). */
+export const VENDOR_SUBNET_MASK = RUNNER_NETWORK.vendorSubnetMask;
+
+/**
+ * An estimate, not a measurement: one attempt running at once for every 40 people. A person sends
+ * at most 5 a day (`AUTO_DAILY_CAP`), an attempt may take up to 12 minutes, and the sends of a day
+ * bunch into a few hours. The pilot (T-759) measures minutes per attempt and replaces this.
+ */
+export const RUNNER_ATTEMPTS_PER_USER_AT_ONCE = 1 / 40;
+
+/** About how many people a cap of `attemptsAtOnce` per hiring system serves (estimate). */
+export const runnerUsersServed = (attemptsAtOnce: number): number =>
+  Math.floor(attemptsAtOnce / RUNNER_ATTEMPTS_PER_USER_AT_ONCE);
 
 const plainHost = (host: string): string => {
   if (!/^[a-z0-9.-]+$/u.test(host)) throw new Error(`not a plain host name: ${host}`);
@@ -138,20 +177,24 @@ export class RunnerNetwork extends Construct {
 
     this.vpc = new ec2.Vpc(this, 'Vpc', {
       ipAddresses: ec2.IpAddresses.cidr(props.cidr),
-      availabilityZones: config.availabilityZones,
-      natGateways: config.natGateways,
+      availabilityZones: config.availabilityZones.slice(0, props.zones),
+      // Blocks are handed out group by group and zone by zone, so the zones not built yet keep
+      // their place: building them later moves nothing (T-759 AC 6).
+      reservedAzs: RUNNER_NETWORK.zonesLaidOut - props.zones,
+      natGateways: props.zones,
       restrictDefaultSecurityGroup: true,
       createInternetGateway: true,
-      // The /27 groups come first so every block stays aligned inside the /23.
+      // The service groups first, then the hiring systems: a system added at the end of
+      // `AUTO_VENDORS` moves no block.
       subnetConfiguration: [
+        { name: 'endpoints', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 28 },
+        { name: 'public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 28 },
+        { name: 'firewall', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 28 },
         ...AUTO_VENDORS.map((vendor) => ({
           name: vendorSubnetGroup(vendor),
           subnetType: ec2.SubnetType.PRIVATE_ISOLATED,
           cidrMask: VENDOR_SUBNET_MASK,
         })),
-        { name: 'endpoints', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 28 },
-        { name: 'public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 28 },
-        { name: 'firewall', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 28 },
       ],
       gatewayEndpoints: { S3: { service: ec2.GatewayVpcEndpointAwsService.S3 } },
     });

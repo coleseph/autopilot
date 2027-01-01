@@ -85,8 +85,13 @@ export async function loadLaneContext(
       jobIds.map((id) => sql`${id}::uuid`),
       sql`, `,
     );
-    const rows = await tx.execute<{ id: string; ats: string | null; last: string | null }>(sql`
-      SELECT j.id, ${JOB_ATS_CB_J} AS ats,
+    const rows = await tx.execute<{
+      id: string;
+      ats: string | null;
+      confirmed: boolean;
+      last: string | null;
+    }>(sql`
+      SELECT j.id, ${JOB_ATS_CB_J} AS ats, (j.board_id IS NULL OR cb.confirmed_via IS NOT NULL) AS confirmed,
              (SELECT max(t.started_at)::text
                 FROM attempt_traces t
                 JOIN applications a ON a.id = t.application_id
@@ -107,6 +112,7 @@ export async function loadLaneContext(
         // An in-app job is delivered in the app and needs no adapter (T-969 D3).
         adapterReady: kind === 'autopilot' || (kind !== null && opts.readyAdapters.has(kind)),
         daysSinceChallenge: days,
+        companyConfirmed: r.confirmed,
       });
     }
   }

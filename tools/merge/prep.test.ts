@@ -142,6 +142,7 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     put('docs/security/tools/gen.py', '# generator\n');
     put('packages/llm-gateway/scripts/gen_register.py', '# generator\n');
     put('tools/privacy/gen-register.py', '# generator\n');
+    put('docs/security/tools/launch_gate.py', '# generator\n');
     put('packages/core/src/privacy/register.generated.ts', 'export const R = 1;\n');
     put(out, "export const REGISTER_HASH = 'base';\n");
     save();
@@ -160,12 +161,45 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     expect(ran).toContain('python3 -B docs/security/tools/gen.py');
     expect(ran).toContain('python3 -B packages/llm-gateway/scripts/gen_register.py');
     expect(ran).toContain('python3 -B tools/privacy/gen-register.py');
+    // The launch gate counts the threat rows, which two branches can each add without a conflict.
+    expect(ran).toContain('python3 -B docs/security/tools/launch_gate.py');
     expect(ran).toContain(
       'pnpm exec prettier --write packages/core/src/privacy/register.generated.ts',
     );
     // Its script is not in this tree, so the observability generator is not run.
     expect(ran).not.toContain('gen-classification.mjs');
     expect(sh('status', '--porcelain')).toBe('');
+  });
+
+  it('keeps the prose of both sides in a file generated in part, and stops on two edits of it (T-887)', () => {
+    const file = 'docs/security/threat-model.md';
+    const doc = (first: string, rows: string, last: string): string =>
+      `${first}\n\n<!-- BEGIN GENERATED: threats -->\n${rows}\n<!-- END GENERATED: threats -->\n\n${last}\n`;
+    put('docs/security/tools/gen.py', '# generator\n');
+    put(file, doc('first', 'base rows', 'last'));
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    put(file, doc('first', 'main rows', "main's last"));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(file, doc('my first', 'my rows', 'last'));
+    save();
+    expect(prep()).toMatchObject({ status: 0 });
+    // The stubbed generator leaves the part between the markers empty; the real one fills it.
+    expect(readFileSync(join(dir, file), 'utf8')).toBe(
+      doc('my first', '', "main's last").replace('-->\n\n<!-- END', '-->\n<!-- END'),
+    );
+
+    sh('checkout', '-q', 'main');
+    put(file, doc("main's first", 'more main rows', "main's last"));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(file, doc('my other first', 'my rows', "main's last"));
+    save();
+    const r = prep();
+    expect(r.status).toBe(1);
+    expect(r.err).toContain(file);
   });
 
   it('stops on two edits of one register row and says so by file (T-861 AC 3)', () => {
@@ -217,6 +251,23 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     save();
     expect(prep()).toMatchObject({ status: 1 });
     expect(sh('status', '--porcelain')).toBe('');
+  });
+
+  it("takes main's budget of unused exports when both sides lowered it (T-887)", () => {
+    const budget = 'tools/ci/unused-exports-budget.json';
+    const file = (exports: number, types: number): string =>
+      `${JSON.stringify({ exports, types }, null, 2)}\n`;
+    put(budget, file(245, 76));
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    put(budget, file(241, 75));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(budget, file(242, 75));
+    save();
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(readFileSync(join(dir, budget), 'utf8')).toBe(file(241, 75));
   });
 
   it('rebuilds the infra snapshot when both sides changed it, and only then', () => {
