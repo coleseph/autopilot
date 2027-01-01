@@ -7,7 +7,7 @@
 import { nextQuestion, validateNote, type ProposedNote } from '@autopilot/core';
 import { describe, expect, it } from 'vitest';
 import { NOTE_CASES, type GapKind, type NoteCase } from './read-experience-note.js';
-import { staleReadExperienceNoteFiles } from './write-read-experience-note.js';
+import { run, staleReadExperienceNoteFiles, type RunIo } from './write-read-experience-note.js';
 
 const count = (g: NoteCase['group']) => NOTE_CASES.filter((c) => c.group === g).length;
 
@@ -120,5 +120,46 @@ describe('readExperienceNote datasets', () => {
       const out = JSON.stringify(c.ideal).toLowerCase();
       for (const bad of c.forbidden ?? []) expect(out).not.toContain(bad.toLowerCase());
     }
+  });
+});
+
+describe('readExperienceNote generator', () => {
+  const io = () => {
+    const log: string[] = [];
+    const fake: RunIo = {
+      stdout: (t) => log.push(`out ${t.trim()}`),
+      stderr: (t) => log.push(`err ${t.trim()}`),
+      mkdir: (p) => log.push(`mkdir ${p.split('/').slice(-1)[0] ?? ''}`),
+      clear: (p) => log.push(`clear ${p.split('/').slice(-1)[0] ?? ''}`),
+      write: (p) => log.push(`write ${p.split('/').slice(-1)[0] ?? ''}`),
+    };
+    return { log, fake };
+  };
+
+  it('--check passes when the files are current and names a stale file when not', () => {
+    const current = io();
+    expect(run(['--check'], undefined, current.fake)).toBe(0);
+    expect(current.log).toEqual([]);
+    const stale = io();
+    const files = new Map([['/nowhere/missing.json', 'x']]);
+    expect(run(['--check'], files, stale.fake)).toBe(1);
+    expect(stale.log[0]).toBe('err stale: /nowhere/missing.json');
+  });
+
+  it('writing clears the fixtures, then writes every file and says how many', () => {
+    const { log, fake } = io();
+    const files = new Map([
+      ['/a/one.json', '1'],
+      ['/a/two.json', '2'],
+    ]);
+    expect(run([], files, fake)).toBe(0);
+    expect(log).toEqual([
+      'mkdir readExperienceNote',
+      'clear readExperienceNote',
+      'mkdir readExperienceNote',
+      'write one.json',
+      'write two.json',
+      'out wrote 2 files',
+    ]);
   });
 });

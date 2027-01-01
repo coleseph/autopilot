@@ -94,18 +94,44 @@ export function staleReadExperienceNoteFiles(files = readExperienceNoteFiles()):
   return [...stale.map(([p]) => p), ...extra];
 }
 
-function main(): void {
-  const files = readExperienceNoteFiles();
-  if (process.argv.includes('--check')) {
-    const stale = staleReadExperienceNoteFiles(files);
-    for (const p of stale) process.stderr.write(`stale: ${p}\n`);
-    process.exit(stale.length === 0 ? 0 : 1);
-  }
-  mkdirSync(EVAL_DIR, { recursive: true });
-  if (existsSync(GATEWAY_FIXTURES)) rmSync(GATEWAY_FIXTURES, { recursive: true });
-  mkdirSync(GATEWAY_FIXTURES, { recursive: true });
-  for (const [p, text] of files) writeFileSync(p, text);
-  process.stdout.write(`wrote ${String(files.size)} files\n`);
+/** What `run` does to the disk and the terminal; tests pass fakes. */
+export interface RunIo {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+  readonly mkdir: (path: string) => void;
+  readonly clear: (path: string) => void;
+  readonly write: (path: string, text: string) => void;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+const REAL_IO: RunIo = {
+  stdout: (t) => process.stdout.write(t),
+  stderr: (t) => process.stderr.write(t),
+  mkdir: (p) => mkdirSync(p, { recursive: true }),
+  clear: (p) => {
+    if (existsSync(p)) rmSync(p, { recursive: true });
+  },
+  write: (p, text) => {
+    writeFileSync(p, text);
+  },
+};
+
+/** Returns the exit code: `--check` gives 1 when any file is stale; writing gives 0. */
+export function run(
+  argv: readonly string[],
+  files = readExperienceNoteFiles(),
+  io: RunIo = REAL_IO,
+): number {
+  if (argv.includes('--check')) {
+    const stale = staleReadExperienceNoteFiles(files);
+    for (const p of stale) io.stderr(`stale: ${p}\n`);
+    return stale.length === 0 ? 0 : 1;
+  }
+  io.mkdir(EVAL_DIR);
+  io.clear(GATEWAY_FIXTURES);
+  io.mkdir(GATEWAY_FIXTURES);
+  for (const [p, text] of files) io.write(p, text);
+  io.stdout(`wrote ${String(files.size)} files\n`);
+  return 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(run(process.argv.slice(2)));
