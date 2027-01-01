@@ -125,6 +125,7 @@ export class JobMailService extends Construct {
         JOB_MAIL_QUEUE_URL: store.queue.queueUrl,
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
+        LLM_DAILY_CEILING_USD: String(config.llmDailyCeilingUsd),
       },
       secrets: {
         ANTHROPIC_API_KEY: ecs.Secret.fromSecretsManager(

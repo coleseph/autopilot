@@ -150,7 +150,10 @@ CREATE POLICY "users_ai_consent_mail" ON "users" FOR SELECT TO autopilot_mail US
 --> statement-breakpoint
 CREATE POLICY "entitlements_read_mail" ON "entitlements" FOR SELECT TO autopilot_mail, autopilot_gmail USING ("user_id" = app_current_user_id());
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION llm_budget_reserve(text, bigint, bigint, bigint), llm_budget_settle(uuid, bigint), llm_budget_release(uuid) TO autopilot_mail;
+GRANT EXECUTE ON FUNCTION llm_budget_settle(uuid, bigint), llm_budget_release(uuid) TO autopilot_mail;
+--> statement-breakpoint
+-- T-980 moved every user's hold to these two, and the role of the Gmail worker never got them.
+GRANT EXECUTE ON FUNCTION llm_budget_reserve_v2(text, bigint, bigint, bigint, text, bigint), llm_active_users() TO autopilot_mail, autopilot_gmail;
 --> statement-breakpoint
 GRANT SELECT ("id", "replaced_at") ON "mail_addresses" TO autopilot_migrator;
 --> statement-breakpoint
@@ -170,6 +173,8 @@ CREATE FUNCTION app_mail_recipient(p_hash text)
   SET app.mail_gate = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
+  SET app.employer_listing = ''
 AS $$
 #variable_conflict use_column
 BEGIN

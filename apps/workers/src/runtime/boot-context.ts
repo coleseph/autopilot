@@ -83,6 +83,7 @@ export interface GatewayCtx {
     | 'CI'
     | 'ANTHROPIC_API_KEY'
     | 'LLM_REPLAY_DIR'
+    | 'LLM_DAILY_CEILING_USD'
     | 'ENRICH_BATCH'
   >;
   readonly data: DataAccessHandle;
@@ -208,9 +209,9 @@ export function buildConsent(ctx: Pick<WorkerCtx, 'data'>): ConsentPort {
   return createDbConsent(ctx.data, { version: AI_CONSENT_VERSION });
 }
 
-const activeUsersByCtx = new WeakMap<WorkerCtx, ActiveUsersPort>();
+const activeUsersByCtx = new WeakMap<object, ActiveUsersPort>();
 /** One reader of the active people count per process, shared by the gateway and the pacing. */
-export function activeUsersFor(ctx: WorkerCtx): ActiveUsersPort {
+export function activeUsersFor(ctx: Pick<WorkerCtx, 'data'>): ActiveUsersPort {
   let port = activeUsersByCtx.get(ctx);
   if (port === undefined) {
     port = createDbActiveUsers(ctx.data);
