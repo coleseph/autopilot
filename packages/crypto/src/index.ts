@@ -4,6 +4,7 @@ export * from './guest-key.js';
 export * from './ids.js';
 export * from './import-key.js';
 export * from './mail-copy-key.js';
+export * from './mail-setup-key.js';
 export * from './note-key.js';
 export * from './keyring.js';
 export * from './kms.js';

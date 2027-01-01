@@ -29,6 +29,7 @@ export const Alg = {
   AES_256_GCM_STAGING: 0x03,
   AES_256_GCM_GUEST: 0x04,
   AES_256_GCM_MAIL_COPY: 0x05,
+  AES_256_GCM_MAIL_SETUP: 0x06,
 } as const;
 export type AlgId = (typeof Alg)[keyof typeof Alg];
 
@@ -75,7 +76,8 @@ export function decodeHeader(bytes: Uint8Array): Header {
     alg !== Alg.KMS_DIRECT &&
     alg !== Alg.AES_256_GCM_STAGING &&
     alg !== Alg.AES_256_GCM_GUEST &&
-    alg !== Alg.AES_256_GCM_MAIL_COPY
+    alg !== Alg.AES_256_GCM_MAIL_COPY &&
+    alg !== Alg.AES_256_GCM_MAIL_SETUP
   ) {
     throw new CiphertextFormatError(`unsupported algorithm ${String(alg)}`);
   }
