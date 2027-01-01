@@ -13037,7 +13037,8 @@
                               "new_matches",
                               "new_sign_in",
                               "send_route_paused",
-                              "visibility_ending"
+                              "visibility_ending",
+                              "event_reminder"
                             ]
                           },
                           "email": { "type": "boolean" },
@@ -13106,7 +13107,8 @@
                             "new_matches",
                             "new_sign_in",
                             "send_route_paused",
-                            "visibility_ending"
+                            "visibility_ending",
+                            "event_reminder"
                           ]
                         },
                         "email": { "type": "boolean" },
@@ -13161,7 +13163,8 @@
                               "new_matches",
                               "new_sign_in",
                               "send_route_paused",
-                              "visibility_ending"
+                              "visibility_ending",
+                              "event_reminder"
                             ]
                           },
                           "email": { "type": "boolean" },

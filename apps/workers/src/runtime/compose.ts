@@ -84,6 +84,7 @@ import { runTermsWatch } from '../terms-watch/run.js';
 import { runSavedSearchMatch } from '../saved-search/match.js';
 import { runSavedSearchNotify } from '../saved-search/notify.js';
 import { runEventOfferSweep } from '../events/offer-sweep.js';
+import { runEventReminders } from '../events/reminders.js';
 import { runVisibilityExpire } from '../visibility/expire.js';
 import { runVisibilityReminders } from '../visibility/remind.js';
 import { runCardStats } from '../visibility/stats.js';
@@ -407,6 +408,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.new_phone': 'alarm_only',
     'notify.send_route_paused': 'alarm_only',
     'notify.visibility_ending': 'alarm_only',
+    'notify.event_reminder': 'alarm_only',
     'notify.new_sign_in_summary': 'alarm_only',
     'notify.billing_blocked': 'alarm_only',
     'notify.status_change': 'alarm_only',
@@ -535,6 +537,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'events.offer_sweep': {
             run: async () => {
               await runEventOfferSweep({ data: w.data });
+              await runEventReminders({ data: w.data });
             },
           },
         }

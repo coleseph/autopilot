@@ -70,6 +70,11 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
       'called by the visibility.expire job right after runVisibilityExpire, so the two share one schedule',
     owner: 'T-975',
   },
+  runEventReminders: {
+    reason:
+      'called by the events.offer_sweep job right after runEventOfferSweep, so the two share one schedule',
+    owner: 'T-837',
+  },
   runDiscovery: {
     reason:
       'one claim-refresh-write tick, kept for tests and one-off backfills; the crawl role runs lanes',

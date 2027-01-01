@@ -121,6 +121,28 @@ export async function takeOffer(tx: Tx, entryId: string): Promise<string | null>
   });
 }
 
+export interface DueEventReminder {
+  readonly userId: string;
+  readonly eventId: string;
+  readonly kind: 'week' | 'day' | 'hour';
+}
+
+/**
+ * Registrations with a reminder due, in system scope `event_sweep`. Each call marks what it returns
+ * as sent, so a reminder is found once; when several are due at once only the most imminent comes
+ * back. The rule repeats packages/core/src/events/reminders.ts (an int test compares the two).
+ */
+export async function dueEventReminders(tx: Tx, limit: number): Promise<DueEventReminder[]> {
+  const res = await tx.execute<{ user_id: string; event_id: string; kind: string }>(
+    sql`SELECT user_id, event_id, kind FROM event_due_reminders(${limit})`,
+  );
+  return res.rows.flatMap((r) =>
+    r.kind === 'week' || r.kind === 'day' || r.kind === 'hour'
+      ? [{ userId: r.user_id, eventId: r.event_id, kind: r.kind }]
+      : [],
+  );
+}
+
 /**
  * The sweep of overdue waitlist offers (W2's condition on T-837 part 3). Runs in system scope
  * `event_sweep` with no user. Returns how many slots it moved on: each one lost an offer nobody took

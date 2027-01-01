@@ -34,6 +34,7 @@ table("event_registrations", "Events", "user", "T-837", "12 months after it was 
     ("state", "S1", "", "registered | waitlisted | cancelled"), ("checked_in_at", "S1"),
     ("code_ref", "S1", "", "random reference behind the QR code; not a name"),
     ("device_check", "S1", "", "result of the device test, at most 1 KB"),
+    ("reminders_sent", "S1", "", "which of week | day | hour went out"),
     ("created_at", "S1"), ("updated_at", "S1")],
     analytics=False, note="Writes only through definers (T-837 part 2); the employer role holds no grant.")
 table("event_slots", "Events", "system", "T-837", "90 days after the event ends", [
