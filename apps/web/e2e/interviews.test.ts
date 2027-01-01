@@ -132,6 +132,25 @@ describe('interview queue (T-506)', () => {
     await page.close();
   });
 
+  it('T-845: the kind pack shows what to expect, a plan, the rights for a recorded step, and a kind picker; axe clean', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000004`);
+    await page.getByRole('heading', { name: 'Recorded one-way video' }).waitFor();
+    const text = await page.locator('main').innerText();
+    expect(text).toContain('We guessed this kind from the invitation');
+    expect(text).toContain('Your 7-day plan');
+    expect(text).toContain('Is there another way to take this step if I need one?');
+    expect(text).toContain('Autopilot never answers an assessment or an interview for you');
+    expect(await page.getByLabel('Kind of interview').inputValue()).toBe('one_way_video');
+    const results = await new AxeBuilder({ page: await settled(page) })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000002`);
+    await page.getByRole('heading', { name: 'What kind of interview is it?' }).waitFor();
+    await page.close();
+  });
+
   it('T-847 AC 1: an unlinked interview asks which application it is; AC 4: the old prep address opens the interview', async () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${base}/interviews/60000000-0000-4000-8000-000000000006`);
