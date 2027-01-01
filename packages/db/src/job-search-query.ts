@@ -132,7 +132,9 @@ export function searchFilters(input: RoleSearchInput, omit?: CountFacet): SQL[] 
   }
   if (input.hiddenBy !== undefined) {
     w.push(
-      sql`NOT EXISTS (SELECT 1 FROM user_role_marks h WHERE h.user_id = ${input.hiddenBy} AND h.role_id = s.role_id AND h.kind = 'hidden')`,
+      sql`NOT EXISTS (SELECT 1 FROM user_role_marks h JOIN job_roles hr ON hr.id = h.role_id
+            WHERE h.user_id = ${input.hiddenBy} AND h.kind = 'hidden'
+              AND coalesce(hr.merged_into, hr.id) = s.role_id)`,
     );
   }
   if (input.asOf !== undefined) w.push(sql`s.indexed_seq <= ${input.asOf}`);

@@ -157,6 +157,23 @@ describe.skipIf(DATABASE_URL === undefined)('role marks (T-962)', () => {
     expect(n).toBe(0);
   });
 
+  it('a role hidden before it merged away stays hidden in search on the survivor', async () => {
+    const keep = await newRole('Zqp Lamplighter');
+    const gone = await newRole('Zqp Lamplighter Two');
+    await set(A, gone, 'hidden', true);
+    await worker.withSystemTx({ scope: 'discovery', reason: 'test', trace: currentOrigin() }, (t) =>
+      mergeRoles(t, {
+        survivor: keep,
+        losers: [gone],
+        reason: 'test',
+        traceId: currentOrigin().traceId,
+      }),
+    );
+    expect((await listed(A, 'hidden')).roleIds).toContain(keep);
+    expect((await find(A, 'zqp lamplighter')).results.map((r) => r.roleId)).not.toContain(keep);
+    expect((await find(B, 'zqp lamplighter')).results.map((r) => r.roleId)).toContain(keep);
+  });
+
   it('the policy itself hides one person’s marks from another (no user filter in the query)', async () => {
     const role = await newRole('Rls Cutler');
     await set(A, role, 'saved', true);
