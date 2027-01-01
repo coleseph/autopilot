@@ -146,6 +146,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'discovery.enrich_batch',
       'discovery.registry_health',
       // T-971: the source finders stay off until SOURCE_FINDERS is set.
+      'source_finder.check',
       'source_finder.common_crawl',
       'source_finder.homepage',
       'source_finder.posting_link',

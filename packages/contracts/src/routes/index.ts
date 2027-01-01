@@ -178,12 +178,7 @@ import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
 import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
 import { startClear, startFacts, startGet, startMessages } from './start';
-import {
-  sendApprovalGet,
-  sendApprovalGrant,
-  sendApprovalNarrow,
-  sendApprovalWithdraw,
-} from './send-approval';
+import { sendRoutes } from './send-routes';
 import {
   notificationsGetPrefs,
   notificationsSetPrefs,
@@ -329,10 +324,7 @@ export const routes = {
   'currentEmployer.get': currentEmployerGet,
   'currentEmployer.patch': currentEmployerPatch,
   'currentEmployer.put': currentEmployerPut,
-  'sendApproval.get': sendApprovalGet,
-  'sendApproval.grant': sendApprovalGrant,
-  'sendApproval.narrow': sendApprovalNarrow,
-  'sendApproval.withdraw': sendApprovalWithdraw,
+  ...sendRoutes,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,
