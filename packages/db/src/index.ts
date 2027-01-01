@@ -319,7 +319,12 @@ export {
   type PoolWaitOutcome,
 } from './pool-wait.js';
 export * from './application-drafts.js';
-export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
+export {
+  loadIntroInputs,
+  loadTailoringInputs,
+  type IntroInputs,
+  type TailoringInputs,
+} from './tailoring.js';
 export { loadBaseResumeInputs, type BaseResumeInputs } from './tailoring.js';
 export * from './experience-bank.js';
 export * from './experience-notes.js';
@@ -331,6 +336,7 @@ export * from './fill-session.js';
 export * from './answer-prep.js';
 export * from './lanes.js';
 export * from './interview-items.js';
+export * from './intro-versions.js';
 export * from './interview-invitations.js';
 export * from './prep-packs.js';
 export * from './story-bank.js';
