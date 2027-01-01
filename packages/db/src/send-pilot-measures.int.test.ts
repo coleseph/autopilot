@@ -15,7 +15,20 @@ const IMAGE = 1_234_567_890;
 
 describe.skipIf(DATABASE_URL === undefined)('T-759 pilot measures', () => {
   const w = sendPilotWorld();
-  const { cole, other, staff, trace, ops, code, settledAttempt, setOwner, complete } = w;
+  const {
+    cole,
+    other,
+    staff,
+    trace,
+    ops,
+    code,
+    settledAttempt,
+    setOwner,
+    complete,
+    open,
+    route,
+    allows,
+  } = w;
   let db: Database;
   beforeAll(async () => {
     db = await loginDatabase(w.tdb(), 'app');
@@ -159,6 +172,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 pilot measures', () => {
       await code(withUserTx(db, cole, (tx) => tx.execute('SELECT 1 FROM send_pilot_run_measures'))),
     ).toBe('42501');
     expect(await rows(fresh)).toEqual([]);
+  });
+
+  it('T-759 AC 9: the runner route opens to nobody but the owner without a complete record, on each of the three systems, whatever was measured', async () => {
+    for (const [ats, host] of [
+      ['greenhouse', 'boards.greenhouse.io'],
+      ['lever', 'jobs.lever.co'],
+      ['ashby', 'jobs.ashbyhq.com'],
+    ] as const) {
+      expect(await code(open(ats, 'owner'))).toBe('ok');
+      await measure(await attempt({ minutes: 2, host }));
+      expect(await code(open(ats, 'everyone'))).not.toBe('ok');
+      expect(await route(ats, 'runner')).toMatchObject({ audience: 'owner' });
+      expect(await allows(other, ats)).toMatchObject({ allowed: false });
+    }
   });
 
   it('T-759 AC 8: measures never count toward opening a route', async () => {
