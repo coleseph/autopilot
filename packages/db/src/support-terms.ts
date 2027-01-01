@@ -55,6 +55,12 @@ export interface TermsStaffTx {
   grantTermsConfirmer(actorId: string, targetId: string, on: boolean): Promise<void>;
   /** Confirms one register entry's exact hash. Throws 42501 without the grant and a key, 23505 when that hash is already confirmed, 23514 for a bad hash, capacity or evidence. Returns the confirmation id. */
   confirmTerms(actorId: string, input: TermsConfirmInput): Promise<string>;
+  /**
+   * T-754: confirms one entry of the fill register ("we fill, you send"). The row has subject `fill`
+   * and never counts for sending. Same grant and key as confirmTerms; 22023 for a system that is not
+   * a person-sends one or a version that is not a fill register's.
+   */
+  confirmFillTerms(actorId: string, input: Omit<TermsConfirmInput, 'employer'>): Promise<string>;
   /** Withdraws a confirmation (a confirmer or an admin). Throws P0002 when none is active with that id. */
   withdrawTerms(actorId: string, id: string): Promise<void>;
   /** Every confirmation, newest first (500 at most), for the /terms view. Confirmers and admins only. */
@@ -141,6 +147,12 @@ export function termsStaffTx(tx: Tx): TermsStaffTx {
     async confirmTerms(actorId, i) {
       const res = await tx.execute<{ id: string }>(
         sql`select staff_terms_confirm(${actorId}::uuid, ${i.system}, ${i.employer}, ${i.entryHash}, ${i.registerVersion}, ${i.capacity}, ${i.evidence}) as id`,
+      );
+      return res.rows[0]?.id ?? '';
+    },
+    async confirmFillTerms(actorId, i) {
+      const res = await tx.execute<{ id: string }>(
+        sql`select staff_fill_terms_confirm(${actorId}::uuid, ${i.system}, ${i.entryHash}, ${i.registerVersion}, ${i.capacity}, ${i.evidence}) as id`,
       );
       return res.rows[0]?.id ?? '';
     },

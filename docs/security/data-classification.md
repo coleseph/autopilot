@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-170 tables, 1866 columns: 5 S3, 104 S2, 993 S1, 764 S0.
+172 tables, 1882 columns: 5 S3, 104 S2, 998 S1, 775 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -183,6 +183,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
+| [`fill_switches`](#fill_switches) | Platform | system | yes | S1 | T-754 | kept |
+| [`fill_pilot_results`](#fill_pilot_results) | Platform | system | yes | S1 | T-754 | kept |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
 | [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
 | [`event_booths`](#event_booths) | Events | system | yes | S1 | T-837 | with the event |
@@ -2473,6 +2475,7 @@ T-953 D4. Written only by staff_terms_confirm for a staff member who holds terms
 | `entry_hash` | S0 |  | sha256 of the register entry that was confirmed |
 | `register_version` | S0 |  |  |
 | `capacity` | S0 |  | owner \| counsel |
+| `subject` | S0 |  | send \| fill: a fill row never counts for sending (T-754) |
 | `confirmed_by` | S0 |  | staff id taken from the staff session, never from a request body |
 | `evidence` | S1 |  | a sentence or a counsel memo reference, at most 500 characters; no personal data |
 | `withdrawn_at` | S0 |  |  |
@@ -3342,6 +3345,41 @@ One row per finder run. Holds no user data.
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 | `leased_by` | S0 |  | worker id holding the run |
 | `lease_until` | S0 |  |  |
+
+### Platform
+
+#### fill_switches
+
+Owner **system** · RLS **yes** · item T-754 · retention: kept
+
+Who may be filled for per hiring system where the person sends (T-754). Only definer functions read or write it. Never permission to send.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `system` | S0 |  |  |
+| `audience` | S0 |  | nobody \| owner \| everyone |
+| `entry_hash` | S0 |  | the fill register entry the switch was opened on |
+| `pilot_user_id` | S1 |  | the pilot owner the switch was opened under |
+| `closed_reason` | S0 |  |  |
+| `closed_at` | S0 |  | own-account results before it do not count toward re-opening |
+| `changed_at` | S0 |  |  |
+| `changed_by` | S1 |  | support:<staff uuid> or system:fill_monitor |
+| `trace_id` | S1 |  |  |
+
+#### fill_pilot_results
+
+Owner **system** · RLS **yes** · item T-754 · retention: kept
+
+Own-account fill results (T-754). Append-only; written only by app_record_fill_pilot.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `system` | S0 |  |  |
+| `result` | S0 |  | passed \| blocked \| tagged \| unclear, on our own vendor account |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
 
 ### Events
 

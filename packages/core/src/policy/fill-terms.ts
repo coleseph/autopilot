@@ -46,6 +46,13 @@ export const FILL_TERMS_REGISTER_VERSION = 'fill-terms-v1';
  */
 export const FILL_TERMS_REGISTER: readonly FillTermsEntry[] = [];
 
+/**
+ * cole has a card on early saving: a site may store what we type with the employer before the
+ * person presses Submit (design section 11, P2). Until he answers it, no fill switch may leave
+ * `nobody`. Only a reviewed PR that records his answer turns this on.
+ */
+export const FILL_EARLY_SAVING_DECIDED: boolean = false;
+
 /** The hash a confirmation binds to: the entry's canonical JSON, `notes` left out. */
 export function fillEntryContentHash(entry: FillTermsEntry): string {
   const content: Record<string, unknown> = { ...entry };

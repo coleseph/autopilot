@@ -974,6 +974,19 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'started_at', duration: { amount: 90, unit: 'days' } },
   },
   {
+    table: 'fill_switches',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'one row per person-sends hiring system; no user data' },
+  },
+  {
+    table: 'fill_pilot_results',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only operator evidence for opening a fill switch (T-754); no user data',
+    },
+  },
+  {
     table: 'send_routes',
     register: 'kept',
     rule: { kind: 'keep', reason: 'one row per hiring system and route; no user data' },
