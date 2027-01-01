@@ -47,6 +47,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-865 the sample job view', () => {
     await tdb.drop();
   });
 
+  it('T-865 D6: the view belongs to the migrator, whose column grants are enough and no wider', async () => {
+    const owner = await q(
+      "SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE relname = 'start_role_cards'",
+    );
+    expect(owner).toEqual([{ owner: 'autopilot_migrator' }]);
+    // The count role reads through the view, so the grants above were enough (the reads in this file).
+    const read = await api.withStartCountTx((tx) => startCards(tx, roles.slice(0, 1)));
+    expect(read.length).toBe(1);
+    // A column the view does not name stays unreadable to its owner, so a change to the view cannot widen it silently.
+    for (const [table, column] of [
+      ['jobs', 'description_text'],
+      ['jobs', 'canonical_url'],
+      ['jobs', 'location'],
+    ] as const) {
+      const rows = await q(
+        "SELECT has_column_privilege('autopilot_migrator', $1, $2, 'SELECT') AS ok",
+        [table, column],
+      );
+      expect(rows[0]?.ok, `${table}.${column}`).toBe(false);
+    }
+  });
+
   it('T-865 D6: a card has the title, company, place, pay and date of the posting', async () => {
     const [card] = await api.withStartCountTx((tx) => startCards(tx, [roles[0] as string]));
     const job = (await q(
