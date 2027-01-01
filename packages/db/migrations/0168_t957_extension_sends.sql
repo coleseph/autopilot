@@ -6,8 +6,10 @@
 --    bundle_served -> submit_intent, the extension only through permit_issued.
 --    `pairing_id` is the paired browser (extension_pairings.pairing_id, the `pid` of its access
 --    token). It has no foreign key: a pairing has one row per refresh token, so it is not unique.
--- 2. The active-attempt index covers the new state, so the runner and the extension exclude each
---    other for an application. A second index allows one active extension attempt per user.
+-- 2. `auto_attempts_open_key` covers the new state too, so the runner and the extension exclude each
+--    other for an application. `auto_attempts_active_key` (T-409) says the same without the new state
+--    and stays for the release that runs now; a later contract migration drops it. Another index
+--    allows one active extension attempt per user.
 -- 3. send_permits holds the one-use permit: the hash only, bound to an attempt, a browser, a host
 --    and a path, for 60 seconds.
 -- 4. The T-959 definers read the channel (owed since #762 and #798).
@@ -16,8 +18,7 @@ ALTER TABLE "auto_attempts" ADD COLUMN "pairing_id" uuid;--> statement-breakpoin
 ALTER TABLE "auto_attempts" ADD CONSTRAINT "auto_attempts_channel_ck" CHECK ("auto_attempts"."channel" in ('runner', 'extension') AND ("auto_attempts"."channel" = 'extension') = ("auto_attempts"."pairing_id" is not null));--> statement-breakpoint
 ALTER TABLE "auto_attempts" DROP CONSTRAINT "auto_attempts_state_ck";--> statement-breakpoint
 ALTER TABLE "auto_attempts" ADD CONSTRAINT "auto_attempts_state_ck" CHECK ("auto_attempts"."state" in ('issued', 'bundle_served', 'permit_issued', 'submit_intent', 'settled', 'expired'));--> statement-breakpoint
-DROP INDEX "auto_attempts_active_key";--> statement-breakpoint
-CREATE UNIQUE INDEX "auto_attempts_active_key" ON "auto_attempts" USING btree ("application_id") WHERE "auto_attempts"."state" in ('issued', 'bundle_served', 'permit_issued', 'submit_intent');--> statement-breakpoint
+CREATE UNIQUE INDEX "auto_attempts_open_key" ON "auto_attempts" USING btree ("application_id") WHERE "auto_attempts"."state" in ('issued', 'bundle_served', 'permit_issued', 'submit_intent');--> statement-breakpoint
 CREATE UNIQUE INDEX "auto_attempts_extension_active_key" ON "auto_attempts" USING btree ("user_id") WHERE "auto_attempts"."channel" = 'extension' AND "auto_attempts"."state" in ('issued', 'bundle_served', 'permit_issued', 'submit_intent');--> statement-breakpoint
 CREATE OR REPLACE FUNCTION app_auto_attempts_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
@@ -68,10 +69,23 @@ $$;--> statement-breakpoint
 -- The API claims an extension attempt for the signed-in person. It can never write a runner row,
 -- and only for an application of that person.
 GRANT INSERT ON "auto_attempts" TO autopilot_app;--> statement-breakpoint
-CREATE POLICY "auto_attempts_app_insert" ON "auto_attempts" AS RESTRICTIVE FOR INSERT TO autopilot_app
-  WITH CHECK ("channel" = 'extension' AND "state" = 'issued'
-    AND EXISTS (SELECT 1 FROM "applications" a WHERE a."id" = "application_id" AND a."user_id" = app_current_user_id()));--> statement-breakpoint
-GRANT SELECT ("channel") ON "auto_attempts" TO autopilot_migrator, autopilot_analytics;--> statement-breakpoint
+-- A trigger and not a second policy: each user table keeps one policy per role. It runs as the
+-- caller, so row security applies inside it; a login that row security does not bind (the migration
+-- login, test seeds) is left alone.
+CREATE FUNCTION app_auto_attempts_app_insert() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF row_security_active('public.auto_attempts') AND pg_has_role(current_user, 'autopilot_app', 'USAGE') AND NOT coalesce(
+       NEW."channel" = 'extension' AND NEW."state" = 'issued'
+       AND EXISTS (SELECT 1 FROM "applications" a WHERE a."id" = NEW."application_id" AND a."user_id" = app_current_user_id()), false) THEN
+    RAISE EXCEPTION 'the API makes only an extension attempt, for the person''s own application (T-957)' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END
+$$;--> statement-breakpoint
+CREATE TRIGGER "auto_attempts_app_insert" BEFORE INSERT ON "auto_attempts" FOR EACH ROW EXECUTE FUNCTION app_auto_attempts_app_insert();--> statement-breakpoint
+GRANT SELECT ("channel") ON "auto_attempts" TO autopilot_migrator;--> statement-breakpoint
+GRANT SELECT ("channel", "pairing_id") ON "auto_attempts" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON COLUMN "auto_attempts"."channel" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "auto_attempts"."pairing_id" IS 'class=S1 flags=';--> statement-breakpoint
 CREATE TABLE "send_permits" (
@@ -134,17 +148,27 @@ ALTER TABLE "send_permits" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "send_permits_user_isolation" ON "send_permits" FOR ALL TO autopilot_app, autopilot_worker USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
 -- What the API may write: an unused permit, made now, for at most 60 seconds, for this person's own
 -- extension attempt in the same browser, on the attempt's own host, with its bundle served.
-CREATE POLICY "send_permits_app_insert" ON "send_permits" AS RESTRICTIVE FOR INSERT TO autopilot_app
-  WITH CHECK ("state" = 'issued' AND "used_at" IS NULL
-    AND "created_at" = now() AND "expires_at" > now() AND "expires_at" <= now() + interval '60 seconds'
-    AND EXISTS (SELECT 1 FROM "auto_attempts" a
-                 WHERE a."id" = "send_permits"."attempt_id" AND a."user_id" = app_current_user_id()
-                   AND a."channel" = 'extension' AND a."state" = 'bundle_served' AND a."expires_at" > now()
-                   AND a."pairing_id" = "send_permits"."pairing_id"
-                   AND a."target_host" = "send_permits"."target_host"));--> statement-breakpoint
+CREATE FUNCTION app_send_permits_insert() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF row_security_active('public.send_permits') AND NOT coalesce(
+       NEW."state" = 'issued' AND NEW."used_at" IS NULL
+       AND NEW."created_at" = now() AND NEW."expires_at" > now() AND NEW."expires_at" <= now() + interval '60 seconds'
+       AND EXISTS (SELECT 1 FROM "auto_attempts" a
+                    WHERE a."id" = NEW."attempt_id" AND a."user_id" = NEW."user_id" AND a."user_id" = app_current_user_id()
+                      AND a."channel" = 'extension' AND a."state" = 'bundle_served' AND a."expires_at" > now()
+                      AND a."pairing_id" = NEW."pairing_id" AND a."target_host" = NEW."target_host"), false) THEN
+    RAISE EXCEPTION 'a send permit starts unused, for the person''s own served attempt (T-957)' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END
+$$;--> statement-breakpoint
+CREATE TRIGGER "send_permits_insert" BEFORE INSERT ON "send_permits" FOR EACH ROW EXECUTE FUNCTION app_send_permits_insert();--> statement-breakpoint
 GRANT SELECT ON "send_permits" TO autopilot_app, autopilot_worker;--> statement-breakpoint
 GRANT INSERT ON "send_permits" TO autopilot_app;--> statement-breakpoint
 GRANT UPDATE ("state", "used_at") ON "send_permits" TO autopilot_app, autopilot_worker;--> statement-breakpoint
+-- Every S0 and S1 column, by the register's rule; never the hash.
+GRANT SELECT ("id", "user_id", "attempt_id", "pairing_id", "target_host", "path_prefix", "env", "check_class", "state", "expires_at", "used_at", "created_at", "updated_at") ON "send_permits" TO autopilot_analytics;--> statement-breakpoint
 -- The run recorder reads the used permit's check class, only while its gate is open.
 GRANT SELECT ("attempt_id", "state", "check_class") ON "send_permits" TO autopilot_migrator;--> statement-breakpoint
 CREATE POLICY "send_permits_send_pilot_gate" ON "send_permits" FOR SELECT TO autopilot_migrator

@@ -5,7 +5,7 @@
  * - `issueSendPermit` moves the attempt `bundle_served -> permit_issued` and stores the hash of 32
  *   random bytes, bound to the attempt, the paired browser, the host, the apply URL's path and the
  *   environment, for 60 seconds. The caller has run every send rule first. The database holds
- *   the same conditions (policy `send_permits_app_insert` and both guards).
+ *   the same conditions (trigger `send_permits_insert` and both guards).
  * - `checkSendPermit` answers the precise reason a permit is not good, for the audit row. The API
  *   tells its caller nothing but "no". It locks the row, so a withdrawal or a second redemption on
  *   another connection waits and then sees the final state.
