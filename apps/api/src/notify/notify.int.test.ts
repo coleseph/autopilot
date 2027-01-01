@@ -59,13 +59,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 unsubscribe service', () => {
     await svc.unsubscribe(token, 'interview');
     expect(await prefs()).toEqual({ kinds: { interview: { email: false } } });
     await svc.unsubscribe(token, 'all');
-    expect(Object.keys(((await prefs()) as { kinds: object }).kinds).sort()).toEqual([
-      'digest',
-      'interview',
-      'needs_you',
-      'ready_on_computer',
-      'status_change',
-    ]);
+    // "All" turns off every kind there is; a later release may add kinds (T-963 adds new_matches).
+    expect(Object.keys(((await prefs()) as { kinds: object }).kinds).sort()).toEqual(
+      expect.arrayContaining([
+        'digest',
+        'interview',
+        'needs_you',
+        'ready_on_computer',
+        'status_change',
+      ]),
+    );
     const audit = await tdb.pool.query<{ actor: string }>(
       "SELECT actor FROM audit_events WHERE action = 'notify.unsubscribed'",
     );
