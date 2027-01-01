@@ -134,15 +134,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 notify definers', () => {
         'SELECT notification_prefs AS p FROM user_settings WHERE user_id = $1',
         [alice],
       );
-      expect(Object.keys(p2.rows[0]?.p.kinds ?? {}).sort()).toEqual(
-        expect.arrayContaining([
-          'digest',
-          'interview',
-          'needs_you',
-          'ready_on_computer',
-          'status_change',
-        ]),
-      );
+      expect(Object.keys(p2.rows[0]?.p.kinds ?? {}).sort()).toEqual([
+        'digest',
+        'interview',
+        'needs_you',
+        'new_matches',
+        'ready_on_computer',
+        'status_change',
+      ]);
+      for (const k of Object.values(p2.rows[0]?.p.kinds ?? {})) expect(k.email).toBe(false);
       const audit = await c.query<{ actor: string; action: string; target_id: string }>(
         "SELECT actor, action, target_id FROM audit_events WHERE action = 'notify.unsubscribed' ORDER BY created_at",
       );

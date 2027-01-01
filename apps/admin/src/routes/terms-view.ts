@@ -1,9 +1,11 @@
 /** The /terms page (T-953 part 2c): register entries, their confirmations, the watcher's tasks. */
-import type { TermsTaskRow } from '@autopilot/db/support';
+import type { FillSwitchRow, TermsTaskRow } from '@autopilot/db/support';
+import type { FillEntryRow } from '../fill-model.js';
 import { html, raw, type Raw } from '../html.js';
 import { diffTermsText } from '../terms-diff.js';
 import type { EntryRow } from '../terms-model.js';
 import type { Ctx } from './env.js';
+import { fillSection } from './fill-view.js';
 import { layout } from './views.js';
 
 export interface GrantRow {
@@ -16,6 +18,8 @@ export interface TermsPage {
   readonly ctx: Ctx;
   readonly entries: readonly EntryRow[];
   readonly tasks: readonly TermsTaskRow[];
+  readonly fillEntries: readonly FillEntryRow[];
+  readonly fillSwitches: readonly FillSwitchRow[];
   /** Present for an admin only: who holds the grant. */
   readonly people: readonly GrantRow[] | null;
   readonly banner?: Raw;
@@ -169,6 +173,7 @@ export function termsPage(p: TermsPage): string {
       ${open.length === 0 ? html`<p class="note">None.</p>` : open.map((t) => taskBlock(t, csrf))}
       <h2>Register</h2>
       ${p.entries.map((e) => entryBlock(e, csrf))}
+      ${fillSection(p.fillEntries, p.fillSwitches, csrf)}
       ${p.people === null ? raw('') : grantBlock(p.people)}
       <h2>Recently closed tasks</h2>
       <ul>

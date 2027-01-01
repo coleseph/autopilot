@@ -27,6 +27,7 @@ export const KINDS = [
   'export_ready',
   'billing_blocked',
   'ready_on_computer',
+  'new_matches',
   'new_sign_in',
   'send_route_paused',
   'visibility_ending',
@@ -271,6 +272,20 @@ export function readyOnComputerContent(count: number): NotificationContent {
 }
 
 /**
+ * T-963: new jobs matched the person's saved searches. A count only: no search name, filter, job
+ * title or company, so a lock screen or a forwarded email shows nothing about what they look for.
+ */
+export function newMatchesContent(count: number): NotificationContent {
+  const what = count === 1 ? '1 new job matches' : `${String(count)} new jobs match`;
+  return {
+    kind: 'new_matches',
+    title: 'New jobs for your saved searches',
+    body: `${what} your saved searches. Open Autopilot to look.`,
+    link: '/jobs',
+  };
+}
+
+/**
  * T-508 (S1, AB-06): the subscription was cancelled and refunded because its card already pays for
  * another Autopilot account. It names no card and no other account. Support can lift the block for
  * a legitimate case (docs/runbooks/billing.md).
@@ -289,6 +304,13 @@ export function billingBlockedContent(): NotificationContent {
  * fact of the card, no company. One tap on the settings page renews it.
  */
 export function visibilityEndingContent(step: number): NotificationContent {
+  if (step >= 3)
+    return {
+      kind: 'visibility_ending',
+      title: 'Employers can no longer find you',
+      body: 'Your visibility to employers ended and your profile is no longer shown. You can turn it on again in settings.',
+      link: '/settings',
+    };
   return {
     kind: 'visibility_ending',
     title:

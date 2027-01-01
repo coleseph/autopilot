@@ -105,6 +105,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped to the host and the organisations taking part; status only through event_transition (T-837)',
   },
+  org_affiliations: {
+    side: 'employer',
+    why: 'employer side, scoped to either organisation of the pair; written only by the affiliation definers (T-836)',
+  },
   employer_domain_claims: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-966 D1)',
@@ -304,6 +308,14 @@ export const TABLE_OWNERS: Readonly<
   send_route_health: {
     side: 'system',
     why: 'Platform: daily send health counts, platform-internal (T-959)',
+  },
+  fill_switches: {
+    side: 'system',
+    why: 'Platform: the per-system fill switch, platform-internal (T-754)',
+  },
+  fill_pilot_results: {
+    side: 'system',
+    why: 'Platform: own-account fill results, platform-internal (T-754)',
   },
   send_routes: {
     side: 'system',

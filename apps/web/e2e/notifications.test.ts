@@ -263,6 +263,7 @@ describe('notification settings', () => {
         status_change: { email: true, push: false },
         digest: { email: true, push: false },
         ready_on_computer: { email: false, push: true },
+        new_matches: { email: true, push: true },
       },
       digestHour: 17,
     });
