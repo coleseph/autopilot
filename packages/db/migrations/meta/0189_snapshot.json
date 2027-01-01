@@ -1,5 +1,5 @@
 {
-  "id": "9d67257b-d097-49bc-8ed8-19393b0ff925",
+  "id": "8556d3a1-bd12-4db2-a2db-f7dd43923a76",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5042,6 +5042,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "retired_by": {
+          "name": "retired_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "read_ok_at": {
           "name": "read_ok_at",
           "type": "timestamp with time zone",
@@ -5256,6 +5262,10 @@
           "name": "company_boards_retired_reason_ck",
           "value": "\"company_boards\".\"retired_reason\" IS NULL OR \"company_boards\".\"retired_reason\" IN ('gone', 'errors', 'unclaimed')"
         },
+        "company_boards_retired_by_ck": {
+          "name": "company_boards_retired_by_ck",
+          "value": "\"company_boards\".\"retired_by\" IS NULL OR \"company_boards\".\"retired_by\" IN ('health', 'feed_off', 'operator')"
+        },
         "company_boards_confirmed_via_ck": {
           "name": "company_boards_confirmed_via_ck",
           "value": "\"company_boards\".\"confirmed_via\" IS NULL OR \"company_boards\".\"confirmed_via\" IN ('import', 'domain_link', 'staff')"
@@ -5270,7 +5280,7 @@
         },
         "company_boards_paused_reason_known": {
           "name": "company_boards_paused_reason_known",
-          "value": "\"company_boards\".\"paused_reason\" IS NULL OR \"company_boards\".\"paused_reason\" IN ('robots_disallowed', 'bot_check', 'terms_withdrawn')"
+          "value": "\"company_boards\".\"paused_reason\" IS NULL OR \"company_boards\".\"paused_reason\" IN ('robots_disallowed', 'bot_check', 'terms_withdrawn', 'operator')"
         },
         "company_boards_pause_shape": {
           "name": "company_boards_pause_shape",
@@ -7583,7 +7593,7 @@
       "checkConstraints": {
         "crawl_board_events_kind_known": {
           "name": "crawl_board_events_kind_known",
-          "value": "\"crawl_board_events\".\"kind\" IN ('paused', 'resumed')"
+          "value": "\"crawl_board_events\".\"kind\" IN ('paused', 'resumed', 'rechecked', 'retired', 'restored')"
         },
         "crawl_board_events_trace_id_w3c": {
           "name": "crawl_board_events_trace_id_w3c",
