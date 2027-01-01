@@ -138,3 +138,11 @@ export const extensionSendResult = defineContract({
   bodyLimitBytes: 4 * 1024,
   externalIo: true,
 });
+
+/** The four routes under one name, so the route table stays under its line limit. */
+export const extensionSendRoutes = {
+  'extension_send.next': extensionSendNext,
+  'extension_send.permit': extensionSendPermit,
+  'extension_send.redeem': extensionSendRedeem,
+  'extension_send.result': extensionSendResult,
+} as const;

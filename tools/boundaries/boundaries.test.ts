@@ -98,6 +98,11 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('good').status).toBe(0);
   });
 
+  it('fails when a route outside the start page looks a visitor up (T-869 D3)', () => {
+    expect(cruise('bad').out).toContain('visitor-sessions-stay-in-start');
+    expect(cruise('good').status).toBe(0);
+  });
+
   it('fails when the extension reaches the submit step of the runner or server packages (T-408)', () => {
     expect(cruise('bad').out).toContain('extension-never-reaches-the-submit-step');
   });
@@ -107,6 +112,14 @@ describe('dependency-cruiser boundary rules', () => {
     expect(out).toContain('extension-submits-only-from-send-click');
     expect(out).toContain('extension-asks-for-a-press-only-after-go');
     // The content script entry and the send worker may, and the good tree has both.
+    expect(cruise('good').status).toBe(0);
+  });
+
+  it('fails when the step filler reaches code that can press Next or Submit (T-754 AC 1)', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('step-fill-never-navigates');
+    expect(r.out).toContain('packages/ats-core/src/step/reaches-submit.ts');
+    expect(r.out).toContain('packages/ats-core/src/step/reaches-through.ts');
     expect(cruise('good').status).toBe(0);
   });
 

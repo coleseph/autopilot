@@ -16,7 +16,7 @@
     "G4: state-privacy-notices: not reviewed by counsel",
     "G6: tabletop not run",
     "G7: no restore drill recorded",
-    "G8: 33 threat(s) or abuse case(s) not re-reviewed",
+    "G8: 35 threat(s) or abuse case(s) not re-reviewed",
     "G9: aggregator:adzuna: no terms review",
     "G9: aggregator:arbeitnow: no terms review",
     "G9: aggregator:hn_whos_hiring: no terms review",
@@ -25,6 +25,7 @@
     "G9: apply:ashby: no terms review",
     "G9: apply:greenhouse: no terms review",
     "G9: apply:lever: no terms review",
+    "G9: apply:step: no terms review",
     "G9: board:ashby: no terms review",
     "G9: board:greenhouse: no terms review",
     "G9: board:lever: no terms review",
@@ -110,7 +111,7 @@
       "title": "Threat model and abuse cases re-reviewed"
     },
     "G9": {
-      "blocking": 15,
+      "blocking": 16,
       "excepted": false,
       "ok": false,
       "title": "ATS and aggregator terms reviewed"

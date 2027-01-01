@@ -32,6 +32,7 @@ want = {
     "apps/workers/stt-sdk.ts": "autopilot.stt-sdk-boundary",
     "apps/extension/submit.ts": "autopilot.extension-no-submit",
     "apps/runner/token.ts": "autopilot.challenge-token",
+    "packages/ats-core/src/step/presses-next.ts": "autopilot.step-fill-no-navigation",
 }
 # Two rules on one file (T-957): a panel script that presses, and one that asks for the press.
 panel = "apps/extension/src/panel/press.ts"

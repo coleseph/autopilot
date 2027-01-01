@@ -127,6 +127,17 @@ module.exports = {
       to: { path: `${PKG}llm-gateway/src/testing\\.ts$` },
     },
     {
+      name: 'visitor-sessions-stay-in-start',
+      comment:
+        'T-869 D3: only the code of the start page and of the offer after sign-in looks a visitor up from the start cookie. Every other route gets at it through the services in deps, so none can read what somebody said before signing in.',
+      severity: 'error',
+      from: {
+        path: '(^|/)apps/api/src/',
+        pathNot: ['(^|/)apps/api/src/start/', '\\.test\\.ts$'],
+      },
+      to: { path: '(^|/)apps/api/src/start/(session|offer|offer-bind|claim-store)\\.ts$' },
+    },
+    {
       name: 'no-apps-cross-import',
       comment:
         'Apps do not import each other; share code through packages. One exemption (T-910 test 4): apps/api/test/auth/mobile-session.test.ts drives the phone session core in apps/mobile/src/session against the real API. It is that single file, so any other apps/api file importing apps/mobile still fails (tools/boundaries self-test).',
@@ -188,6 +199,28 @@ module.exports = {
         pathNot: '(^|/)src/background/send/run\\.ts$|\\.test\\.ts$',
       },
       to: { path: '(^|/)apps/extension/src/background/send/redeem\\.ts$' },
+    },
+    {
+      name: 'step-fill-never-navigates',
+      comment:
+        'T-754 D3 (AC 1, ADR-0040 limit 1): on systems where the person sends, the step filler holds no code that can press Next, Save or Submit. Nothing it imports, directly or through other modules, may reach the form executor, the submit step, a driver with click(selector), the adapter interface, the ats-core barrel that exports them, or the send-capable content scripts. The built-bundle test checks what ships.',
+      severity: 'error',
+      from: {
+        path: [`${PKG}ats-core/src/step/`, '(^|/)apps/extension/src/step/'],
+        pathNot: '\\.test\\.ts$',
+      },
+      to: {
+        path: [
+          `${PKG}ats-core/src/run/`,
+          `${PKG}ats-core/src/driver/(dom|playwright)\\.ts$`,
+          `${PKG}ats-core/src/adapter\\.ts$`,
+          `${PKG}ats-core/src/index\\.ts$`,
+          '(^|/)apps/extension/src/content/',
+          // T-957: the worker that asks a page to press Submit after the server's go.
+          '(^|/)apps/extension/src/background/send/',
+        ],
+        reachable: true,
+      },
     },
     {
       name: 'copy-sheet-never-reaches-a-model',

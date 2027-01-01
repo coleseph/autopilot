@@ -23,6 +23,7 @@ import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
 import { titleCatalog } from './catalog.js';
 import { geoPlaces } from './places.js';
 import {
+  employmentTypeChecks,
   payRangeCheck,
   processingQueueIndexes,
   sourceTierCheck,
@@ -116,6 +117,13 @@ export const companyBoards = pgTable(
     goneCount: integer('gone_count').default(0).notNull(), // S0
     goneFirstAt: timestamp('gone_first_at', TZ), // S0
     retiredReason: text('retired_reason'), // S0
+    readOkAt: timestamp('read_ok_at', TZ), // S0: a listing was last read well (T-828)
+    failReason: text('fail_reason'), // S0: why the last check failed, a CRAWL_FAIL_REASONS code
+    failingSince: timestamp('failing_since', TZ), // S0
+    listedCount: integer('listed_count'), // S0: postings the last full listing named (T-828)
+    elsewhereCount: integer('elsewhere_count'), // S0
+    listingComplete: boolean('listing_complete'), // S0
+    moveCheckedAt: timestamp('move_checked_at', TZ), // S0
     // T-971 D1: the one key of the source, set by a trigger from `ats`, `slug` and `url`.
     sourceKey: text('source_key'), // S0
     ...timestamps(),
@@ -230,6 +238,10 @@ export const jobs = pgTable(
     /** T-961 D3: where the posting came from. Derived by the workers, never typed in. */
     sourceTier: text('source_tier'), // S0
     contentChangedAt: timestamp('content_changed_at', TZ), // S0; T-961 D4, a touch keeps it
+    /** T-830: full_time, part_time, contract, internship or temporary; null when the posting states none. */
+    employmentType: text('employment_type'), // S0
+    /** T-830: 'ats' when the hiring system stated it, 'title' when the rules read it from the title. */
+    employmentTypeSource: text('employment_type_source'), // S0
     ...timestamps(),
   },
   (t) => [
@@ -253,6 +265,7 @@ export const jobs = pgTable(
     payRangeCheck(t),
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
+    ...employmentTypeChecks(t),
     index('jobs_enrich_batch_idx')
       .on(t.enrichBatchId)
       .where(sql`enrich_batch_id is not null`),

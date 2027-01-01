@@ -64,6 +64,8 @@ export const ALLOWED_CORE_NAMES: Readonly<Record<string, string>> = {
   KIND_PACKS: 'reviewed pack text per kind (labels, steps), shown as written (T-845)',
   ACCOMMODATION_NOTE: 'fixed note for a machine-scored step, shown as written (T-845)',
   NO_PROXY_NOTE: 'fixed note that nobody else may sit the step for the person (T-845)',
+  ABOUT_WORK_QUESTION:
+    'fixed question text the by-hand form shows when the screen is unsure (T-741 D11); the API repeats the screen',
   planFor: 'fits the reviewed pack to the days left, pure and deterministic (T-845)',
   InterviewKind: 'type',
   InterviewStage: 'type',

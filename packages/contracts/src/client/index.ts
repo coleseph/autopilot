@@ -219,6 +219,14 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['files.download'], a[0], opts),
       get: (...a: ArgsTuple<R['files.get']>) => callRoute(routes['files.get'], a[0], opts),
     },
+    guestOffer: {
+      claim: (...a: ArgsTuple<R['guestOffer.claim']>) =>
+        callRoute(routes['guestOffer.claim'], a[0], opts),
+      discard: (...a: ArgsTuple<R['guestOffer.discard']>) =>
+        callRoute(routes['guestOffer.discard'], a[0], opts),
+      get: (...a: ArgsTuple<R['guestOffer.get']>) =>
+        callRoute(routes['guestOffer.get'], a[0], opts),
+    },
     health: {
       live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),
       ready: (...a: ArgsTuple<R['health.ready']>) => callRoute(routes['health.ready'], a[0], opts),
@@ -427,6 +435,8 @@ export function createClient(opts: ClientOptions) {
       clear: (...a: ArgsTuple<R['start.clear']>) => callRoute(routes['start.clear'], a[0], opts),
       facts: (...a: ArgsTuple<R['start.facts']>) => callRoute(routes['start.facts'], a[0], opts),
       get: (...a: ArgsTuple<R['start.get']>) => callRoute(routes['start.get'], a[0], opts),
+      messages: (...a: ArgsTuple<R['start.messages']>) =>
+        callRoute(routes['start.messages'], a[0], opts),
     },
     stories: {
       edit: (...a: ArgsTuple<R['stories.edit']>) => callRoute(routes['stories.edit'], a[0], opts),
@@ -441,6 +451,18 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['support.grants_list'], a[0], opts),
       grants_revoke: (...a: ArgsTuple<R['support.grants_revoke']>) =>
         callRoute(routes['support.grants_revoke'], a[0], opts),
+    },
+    visibility: {
+      blockSuggestions: (...a: ArgsTuple<R['visibility.blockSuggestions']>) =>
+        callRoute(routes['visibility.blockSuggestions'], a[0], opts),
+      get: (...a: ArgsTuple<R['visibility.get']>) =>
+        callRoute(routes['visibility.get'], a[0], opts),
+      put: (...a: ArgsTuple<R['visibility.put']>) =>
+        callRoute(routes['visibility.put'], a[0], opts),
+      renew: (...a: ArgsTuple<R['visibility.renew']>) =>
+        callRoute(routes['visibility.renew'], a[0], opts),
+      withdraw: (...a: ArgsTuple<R['visibility.withdraw']>) =>
+        callRoute(routes['visibility.withdraw'], a[0], opts),
     },
     voice: {
       deleteSamples: (...a: ArgsTuple<R['voice.deleteSamples']>) =>

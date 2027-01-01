@@ -156,6 +156,43 @@ export async function loadTailoringInputs(
   };
 }
 
+export interface IntroInputs {
+  readonly roles: TailoringInputs['roles'];
+  readonly facts: TailoringInputs['facts'];
+  readonly voice: TailoringInputs['voice'];
+  /** Null when the answer is not for a posting (a fair table, a general introduction). */
+  readonly posting: TailoringInputs['posting'] | null;
+}
+
+/**
+ * What an introduction answer is made from (T-846): confirmed evidence that passes the model gate,
+ * the person's voice and, when the answer is for a job, its posting. Call inside the user's
+ * transaction. Null when a job id is given and the job does not exist.
+ */
+export async function loadIntroInputs(
+  tx: Tx,
+  userId: string,
+  jobId: string | null,
+): Promise<IntroInputs | null> {
+  if (jobId !== null) {
+    const t = await loadTailoringInputs(tx, userId, jobId);
+    return t === null
+      ? null
+      : { roles: t.roles, facts: t.facts, voice: t.voice, posting: t.posting };
+  }
+  const { roles, facts } = await loadEvidence(tx, userId, true);
+  const voice = await tx.execute<VoiceRow>(sql`
+    SELECT style_features, banned_phrases FROM voice_profile
+     WHERE user_id = ${userId} ORDER BY updated_at DESC LIMIT 1`);
+  const v = voice.rows[0];
+  return {
+    roles,
+    facts,
+    posting: null,
+    voice: { styleFeatures: v?.style_features ?? null, bannedPhrases: v?.banned_phrases ?? [] },
+  };
+}
+
 export interface BaseResumeInputs {
   readonly roles: TailoringInputs['roles'];
   readonly facts: TailoringInputs['facts'];
