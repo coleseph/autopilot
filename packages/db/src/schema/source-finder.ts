@@ -90,9 +90,15 @@ export const sourceFinderRuns = pgTable(
     startedAt: timestamp('started_at', TZ).defaultNow().notNull(), // S0
     stoppedAt: timestamp('stopped_at', TZ), // S0
     stopReason: text('stop_reason'), // S0
+    // Part 2: the run is its own lease; one unfinished run per finder.
+    leasedBy: text('leased_by'), // S0
+    leaseUntil: timestamp('lease_until', TZ), // S0
   },
   (t) => [
     index('source_finder_runs_finder_idx').on(t.finder, t.startedAt),
+    uniqueIndex('source_finder_runs_live_key')
+      .on(t.finder)
+      .where(sql`${t.stoppedAt} IS NULL`),
     check(
       'source_finder_runs_finder_known',
       sql`${t.finder} IN ('common_crawl', 'homepage', 'posting_link')`,

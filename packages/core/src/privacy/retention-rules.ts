@@ -90,6 +90,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'experience_notes',
+    register: '24 hours after it was started',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 24, unit: 'hours' } },
+  },
+  {
     table: 'voice_profile',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -930,6 +935,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     register:
       'until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed',
     rule: { kind: 'age', column: 'last_seen_at', duration: { amount: 90, unit: 'days' } },
+  },
+  {
+    table: 'board_proposals',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'a proposal waits for a person to decide; no user data' },
   },
   {
     table: 'crawl_board_events',

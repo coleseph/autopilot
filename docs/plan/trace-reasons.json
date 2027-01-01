@@ -92,6 +92,11 @@
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the browser journey from sign-up to the first send without the extension, names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
+  "T-973 AC 2": {
+    "kind": "later-part",
+    "reason": "T-973 lands one pull request a system (part 1 is the note lint and the Workday note, which allows no reader); the first part whose note allows a reader (Personio is read next) runs the shared connector contract tests on recorded responses, names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
   "T-969 AC 1": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 3 (the delivery worker's kill-and-rerun integration test, on the part 2 unique copy and receipt) names it in a test title and replaces this entry",
@@ -124,11 +129,6 @@
     "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 3 (the checker, with the integration test from finder to first crawl) names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
-  "T-971 AC 3": {
-    "kind": "later-part",
-    "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 2 (the finders, their budgets and cursors) names this criterion in a test title and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-971 AC 4": {
     "kind": "later-part",
     "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 4 (the weekly report and its alarm) names this criterion in a test title and removes this entry",
@@ -157,11 +157,6 @@
   "T-969 AC 7": {
     "kind": "later-part",
     "reason": "the apply refusal, the one outbox event and the notice to candidates with open applications are built in T-969 part 2 (the outbox definer and its FUNCTION_ALLOWLIST change need the candidate-to-job link), which names this criterion in a test title and removes this entry (moved here from T-966 AC 4)",
-    "until": "2027-01-06"
-  },
-  "T-829 AC 3": {
-    "kind": "later-part",
-    "reason": "T-829 part 1 builds the 404 counting, the retirement and the closing with board_gone, the probes of all six systems and the monthly probe of retired boards; part 2 finds the employer on another hiring system and proposes the new board, names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
   "T-832 AC 1": {
@@ -212,16 +207,6 @@
     "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
     "until": "2027-01-06"
   },
-  "T-980 AC 3": {
-    "kind": "later-part",
-    "reason": "T-980 is built in two parts (part 1: shares, plan limits and the v2 functions; part 2: the ceiling, the pots and the route limits that follow active users); part 2 names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-980 AC 4": {
-    "kind": "later-part",
-    "reason": "The 70% counter and the alarm are part 2 of T-980 (docs/design/T-980.md D6); part 2 names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-866 AC 2": {
     "kind": "later-part",
     "reason": "The model half (the injection set, a name that is not in the catalogue, a removal with no negation) is the route readStartMessage of part 2; the rules half is the property test in packages/core/src/start/read.test.ts (T-866 part 2)",
@@ -247,16 +232,6 @@
     "reason": "The browser journey needs the pages of part 3 (docs/design/T-741.md section 5); part 3 names this criterion in its test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-741 AC 3": {
-    "kind": "later-part",
-    "reason": "The question and the eval are part 1 (the draft, the model route readExperienceNote and its eval); part 1 names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-741 AC 4": {
-    "kind": "later-part",
-    "reason": "No text before the account and consent, and the delete scan, are part 1 (the draft table and routes); part 1 names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-981 AC 4": {
     "kind": "manual",
     "reason": "The Security and infrastructure review signed off the endpoint change on the pull request (comment on #975); a review is not a test"
@@ -280,6 +255,21 @@
     "kind": "later-part",
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 3 (the last-day opening in the simulated fair) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
+  },
+  "T-830 AC 2": {
+    "kind": "later-part",
+    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 2 is hourly pay and the yearly conversion (part 2); that part names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
+  "T-830 AC 4": {
+    "kind": "later-part",
+    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 4 is Lever EU boards and their own budget (part 3); that part names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
+  "T-830 AC 5": {
+    "kind": "later-part",
+    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 5 is matching by work type; it waits for T-869's profile setting (part 4); that part names it in a test title and replaces this entry",
+    "until": "2027-01-07"
   },
   "T-754 AC 6": {
     "kind": "later-part",

@@ -40,6 +40,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-304)',
   },
+  board_proposals: {
+    side: 'system',
+    why: 'Discovery: platform-internal proposals of moved boards (T-829)',
+  },
   company_page_requests: {
     side: 'candidate',
     why: 'Discovery: careers pages the candidate asked to add (T-951)',
@@ -265,6 +269,7 @@ export const TABLE_OWNERS: Readonly<
   },
   question_observations: { side: 'candidate', why: 'Answers: the candidate’s own rows (T-205)' },
   recommendations: { side: 'candidate', why: 'Insights: the candidate’s own rows (T-507)' },
+  experience_notes: { side: 'candidate', why: 'Experience: the candidate’s own draft (T-741)' },
   resume_imports: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
   saved_links: { side: 'candidate', why: 'Discovery: the candidate’s own rows (T-408)' },
   send_approval_profiles: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-955)' },
