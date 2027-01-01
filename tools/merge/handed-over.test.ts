@@ -140,6 +140,7 @@ echo '{"workflow_runs":[{"id":1,"status":"completed","conclusion":"'$c'"}]}'`,
       ...['docs/plan/trace-reasons.json', 'tools/ci/unused-exports-budget.json'],
       ...['package.json', 'apps/web/package.json', 'tsconfig.base.json', 'pnpm-lock.yaml'],
       ...['packages/db/tsconfig.json', '.github/actions/setup/action.yml'],
+      ...['.npmrc', 'turbo.json'],
     ])
       expect(isGate(path), path).toBe(true);
     for (const path of ['', 'apps/api/src/app.ts', 'packages/db/migrations/0001_x.sql'])
