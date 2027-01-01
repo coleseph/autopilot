@@ -39,7 +39,7 @@ It depends on the platform stack and never the reverse. The pipeline does not de
 
 DNSSEC: when the zone answers from the new name servers, take the DS record from the Route 53 console (hosted zone, "DNSSEC signing", "Establish chain of trust") and add it at the registrar. A wrong DS record makes the domain unreachable, so check with `dig +dnssec MX <domain> @8.8.8.8` within the hour.
 
-**Last, in production, once that answer is right:** attach `infra/org/job-mail-domain.scp.json` from the management account, as in infra.md, "Organization SCP". It denies everyone giving up the domain, its zone, its DNSSEC or its contact, and changing the key of section 3. No role is spared, because an administrator could make one with that name. On the rare day a change is needed, detach the policy in the management account, make the change, and attach it again the same day.
+**Last, in production, once that answer is right:** attach `infra/org/job-mail-domain.scp.json` from the management account, as in infra.md, "Organization SCP". It denies everyone giving up the domain, its zone, its DNSSEC or its contact, and changing the key of section 3. No role is spared, because an administrator could make one with that name. On the rare day a change is needed, detach the policy in the management account, make the change, and attach it again the same day. Two effects to know: a deploy that changes the template of the address key makes CloudFormation call `UpdateSecret`, so it fails while the policy is attached; and the Route 53 denies cover every zone of the account, not the mail domain's alone.
 
 ## 3. The key of the addresses
 
