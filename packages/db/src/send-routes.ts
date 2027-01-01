@@ -224,3 +224,6 @@ export async function setDeployedCommit(pool: pg.Pool, commitSha: string | null)
     throw new Error('commit must be 40 lowercase hex characters');
   await pool.query('SELECT app_set_deployed_commit($1)', [commitSha]);
 }
+
+// T-1011: the stored press of Send, exported with the other send tables.
+export * from './send-press.js';
