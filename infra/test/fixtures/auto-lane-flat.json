@@ -1432,6 +1432,26 @@
               "Sid": "ImportStagingOpen"
             },
             {
+              "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note"
+                },
+                "Null": {
+                  "kms:EncryptionContext:user_id": "false",
+                  "kms:EncryptionContext:note_id": "false"
+                },
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": ["purpose", "user_id", "note_id"]
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/Import/Resource", "Arn"]
+              },
+              "Sid": "NoteKeyMintAndOpen"
+            },
+            {
               "Action": "kms:Encrypt",
               "Condition": {
                 "StringEquals": {
@@ -3978,6 +3998,26 @@
                 "getAtt": ["Keys/Import/Resource", "Arn"]
               },
               "Sid": "ImportStagingKeys"
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note"
+                },
+                "Null": {
+                  "kms:EncryptionContext:user_id": "false",
+                  "kms:EncryptionContext:note_id": "false"
+                },
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": ["purpose", "user_id", "note_id"]
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/Import/Resource", "Arn"]
+              },
+              "Sid": "NoteKeyOpen"
             },
             {
               "Action": "kms:Decrypt",
