@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import {
+  CAREER_STAGE_CHOICES,
   COMPANY_SIZES,
   WORK_MODES,
   WORK_TYPES,
@@ -29,6 +30,10 @@ const TRI = [
   { value: '', label: 'Not set' },
   { value: 'yes', label: 'Yes' },
   { value: 'no', label: 'No' },
+];
+const STAGES = [
+  { value: '', label: 'Not said' },
+  ...CAREER_STAGE_CHOICES.map(([value, label]) => ({ value, label })),
 ];
 const BASIS = [
   { value: 'base', label: 'Base pay' },
@@ -212,6 +217,28 @@ function ListFields({ values, errors, set }: Part) {
           onChangeText={(v) => {
             set('excludedCompanyNames', v);
           }}
+        />
+      </Field>
+      <RadioGroup
+        legend="Where are you now?"
+        options={STAGES}
+        value={values.careerStage}
+        onChange={(v) => {
+          set('careerStage', v);
+        }}
+        error={errors.careerStage}
+      />
+      <Field
+        label="Month you finish or finished studying"
+        hint="Year and month, such as 2027-05. Leave empty if it does not apply."
+        error={errors.graduation}
+      >
+        <Input
+          value={values.graduation}
+          onChangeText={(v) => {
+            set('graduation', v);
+          }}
+          autoCapitalize="none"
         />
       </Field>
       <Field

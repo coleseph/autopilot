@@ -6,16 +6,8 @@
  * honest entry-level jobs first, and anyone else is left in the order they came. A posting that calls
  * itself entry level and asks for three years or more never leads.
  */
+import type { CareerStage } from '@autopilot/contracts';
 import type { EarlyCareerKind, EarlyCareerRead } from './early-career.js';
-
-export const CAREER_STAGES = [
-  'student',
-  'recent_graduate',
-  'working',
-  'between_jobs',
-  'changing_field',
-] as const;
-export type CareerStage = (typeof CAREER_STAGES)[number];
 
 export interface StageAnswer {
   readonly stage: CareerStage;

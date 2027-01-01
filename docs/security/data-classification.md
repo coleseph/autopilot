@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-171 tables, 1884 columns: 5 S3, 105 S2, 1005 S1, 769 S0.
+171 tables, 1886 columns: 5 S3, 106 S2, 1006 S1, 769 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -373,6 +373,8 @@ Owner **user** · RLS **yes** · item T-204 · retention: until the user deletes
 | `work_modes` | S1 |  |  |
 | `work_types` | S1 |  | permanent \| contract \| internship (T-869) |
 | `relocation_ok` | S2 |  |  |
+| `career_stage` | S1 |  | student \| recent_graduate \| working \| between_jobs \| changing_field (T-854) |
+| `graduation_month` | S2 |  | YYYY-MM the person finishes or finished; kept, exported and deleted with the profile (T-854) |
 | `company_sizes` | S1 |  |  |
 | `industries` | S1 |  |  |
 | `excluded_company_ids` | S1 |  |  |

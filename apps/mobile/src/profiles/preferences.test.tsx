@@ -42,6 +42,8 @@ const prefs = (over: Partial<Preferences> = {}): Preferences => ({
   workModes: ['remote'],
   workTypes: [],
   relocationOk: null,
+  careerStage: null,
+  graduation: null,
   companySizes: [],
   industries: ['Fintech'],
   excludedCompanies: [{ id: '33333333-3333-4333-8333-333333333333', name: 'Acme' }],
@@ -89,13 +91,21 @@ describe('job preferences (T-921 D8)', () => {
   });
 
   it('builds the same body web builds from the same text', () => {
-    const form = { ...preferencesForm(prefs()), compTarget: '$180,000', relocationOk: 'yes' };
+    const form = {
+      ...preferencesForm(prefs()),
+      compTarget: '$180,000',
+      relocationOk: 'yes',
+      careerStage: 'student',
+      graduation: '2027-05',
+    };
     const built = preferencesInput(form);
     expect(built.ok).toBe(true);
     expect(built.ok ? built.input : null).toMatchObject({
       compFloor: 150000,
       compTarget: 180000,
       relocationOk: true,
+      careerStage: 'student',
+      graduation: '2027-05',
       workModes: ['remote'],
       locations: [{ text: 'Austin, TX', radiusMiles: 25 }],
       excludedCompanyNames: ['Acme', 'Globex'],

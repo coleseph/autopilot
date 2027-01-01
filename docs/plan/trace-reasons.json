@@ -273,12 +273,7 @@
   },
   "T-854 AC 1": {
     "kind": "later-part",
-    "reason": "T-854 lands in parts (part 1 is the reader of internships, co-ops, graduate programmes and entry level jobs, the intern titles, and the three-years label); AC 1 is the student's first ten results: the ordering rule is built and tested (early-career-fit.ts, part 2a); the profile question and the wiring into search are part 2b, which replaces this entry",
-    "until": "2027-01-08"
-  },
-  "T-854 AC 4": {
-    "kind": "later-part",
-    "reason": "T-854 lands in parts; AC 4 is the graduation date in the data register and export, stored with the 'Where are you now?' answer (part 2); that part names it in a test title and replaces this entry",
+    "reason": "T-854 lands in parts (part 1 is the reader of internships, co-ops, graduate programmes and entry level jobs, the intern titles, and the three-years label); AC 1 is the student's first ten results: the ordering rule is built and tested (early-career-fit.ts, part 2a); the profile question is built (part 2b); part 3 stores the kind on each job at the rules step (a jobs column) and orders search by orderForStage, and replaces this entry",
     "until": "2027-01-08"
   },
   "T-1014 AC 1": {
