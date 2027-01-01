@@ -20,6 +20,7 @@ export * from './platform.js';
 export * from './onboarding.js';
 export * from './employer.js';
 export * from './employer-jobs.js';
+export * from './events.js';
 export * from './send-routes.js';
 export * from './employer-answers.js';
 export * from './guest.js';
