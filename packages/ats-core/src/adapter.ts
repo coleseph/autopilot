@@ -11,10 +11,10 @@ import type { SubmitGate } from './guard/submit-gate.js';
 import { buildFillPlan } from './plan/build.js';
 import type { FillContext, FillPlan } from './plan/types.js';
 import { executeFillPlan, type ExecuteDeps, type FillResult } from './run/execute.js';
+import type { Issue } from './run/issues.js';
 import {
   submitForm,
   verifyPage,
-  type Issue,
   type SubmitRequestInput,
   type SubmitResult,
   type SubmitSpec,
