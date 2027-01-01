@@ -11,8 +11,8 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { performance } from 'node:perf_hooks';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { createTestDatabase, loginDatabase } from '../__tests__/db.js';
-import { seedJobSearch } from '../__tests__/seed-job-search.js';
+import { createTestDatabase, loginDatabase } from './db.js';
+import { seedJobSearch } from './seed-job-search.js';
 import { dueSavedSearches, indexCeiling, matchSavedSearch } from '../saved-search-match.js';
 import { withSystemTx } from '../tx.js';
 
