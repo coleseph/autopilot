@@ -108,6 +108,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview queue (real Postgre
     await tdb.pool.query('DELETE FROM user_settings WHERE user_id = $1', [A]);
   });
 
+  it('T-845 AC 2: the person sets the kind; another person gets 404; a bad kind is refused', async () => {
+    const url = `/v1/interviews/${itemId}/kind`;
+    expect((await call(B, 'POST', url, { kind: 'coding' })).statusCode).toBe(404);
+    expect((await call(A, 'POST', url, { kind: 'mock' })).statusCode).toBe(400);
+    const res = await call(A, 'POST', url, { kind: 'system_design' });
+    expect(res.statusCode, res.body).toBe(200);
+    const seen = (await call(A, 'GET', '/v1/interviews'))
+      .json<{
+        items: { id: string; kind?: string; kindSource?: string }[];
+      }>()
+      .items.find((i) => i.id === itemId);
+    expect(seen).toMatchObject({ kind: 'system_design', kindSource: 'chosen' });
+  });
+
   it('T-847 AC 3: the list carries the invitation details and the cancelled mark', async () => {
     const item = async () =>
       (

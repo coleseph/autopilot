@@ -130,6 +130,7 @@ export class JobMailService extends Construct {
         JOB_MAIL_COPY_KEY_ID: jobMail.copies.key.keyArn,
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
+        LLM_DAILY_CEILING_USD: String(config.llmDailyCeilingUsd),
       },
       secrets: {
         ANTHROPIC_API_KEY: ecs.Secret.fromSecretsManager(

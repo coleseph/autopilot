@@ -16,6 +16,7 @@ import {
 import type { EmailClassification } from '../classifier/classify.js';
 import type { InterviewFacts } from '../scheduling/facts.js';
 import type { Invitation } from '../scheduling/ics.js';
+import { suggestKind } from '../scheduling/kind.js';
 import { matchOutcome, type OutcomeHeaders } from './match.js';
 
 export async function recordConsequences(
@@ -27,6 +28,8 @@ export async function recordConsequences(
     readonly cls: EmailClassification;
     readonly headers: OutcomeHeaders;
     readonly interview: InterviewFacts | null;
+    /** Read for the kind of interview (T-845), which is all that is kept of them. */
+    readonly words: { readonly subject: string; readonly text: string };
     readonly invitation: Invitation | null;
     /** False only links the email to its application and moves nothing. */
     readonly live: boolean;
@@ -60,6 +63,7 @@ export async function recordConsequences(
       emailEventId: eventId,
       applicationId: match?.kind === 'transition' ? match.applicationId : null,
       ...m.interview,
+      kind: suggestKind(m.words.subject, m.words.text),
       trace,
     });
   if (invitation !== null && itemId !== null)

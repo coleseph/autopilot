@@ -51,7 +51,7 @@ const db = (tx: UserTx): Tx => tx as Tx;
  * unsure text was confirmed to be about work). `cut` and `unsure` throw one fixed answer each that
  * names no category, and nothing about them is logged or counted.
  */
-function screenedMark(
+export function screenedMark(
   texts: readonly (string | null | undefined)[],
   aboutWork: boolean | undefined,
   path: 'text' | 'title',
@@ -75,7 +75,7 @@ export const importOutboxKey = (importId: string): string => `resume_import:${im
 /** Characters of context shown either side of a fact's span (design section 3.2). */
 export const SOURCE_CONTEXT = 200;
 
-const factHash = (text: string): string =>
+export const factHash = (text: string): string =>
   createHash('sha256').update(normalizeFactText(text)).digest('hex');
 
 function importView(row: ResumeImportRow): ResumeImport {

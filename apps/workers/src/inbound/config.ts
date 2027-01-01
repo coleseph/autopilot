@@ -50,6 +50,8 @@ const MailBootSchema = z.object({
 
   LLM_MODE: z.enum(['replay', 'live']).optional(),
   LLM_ALLOW_LIVE: z.literal('1').optional(),
+  /** The most the product may spend on models in one UTC day (T-980 D4), as the workers have it. */
+  LLM_DAILY_CEILING_USD: z.coerce.number().positive().max(1_000).optional(),
   CI: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().min(20).optional(),
   LLM_REPLAY_DIR: z.string().default('fixtures/llm-replay'),
@@ -79,7 +81,7 @@ function crossChecks(raw: RawEnv, cfg: MailBootConfig): Issue[] {
       if (!hasValue(raw, k))
         issues.push({ path: k, message: 'is required when JOB_MAIL_COPIES=1' });
   if (cfg.LLM_MODE === 'live')
-    for (const k of ['LLM_ALLOW_LIVE', 'ANTHROPIC_API_KEY'])
+    for (const k of ['LLM_ALLOW_LIVE', 'LLM_DAILY_CEILING_USD', 'ANTHROPIC_API_KEY'])
       if (!hasValue(raw, k)) issues.push({ path: k, message: 'is required when LLM_MODE=live' });
   return issues;
 }

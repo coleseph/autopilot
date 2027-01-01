@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DataAccessHandle } from './access.js';
 import { readAiConsent } from './ai-consent.js';
 import { loadEntitlements } from './billing.js';
-import { releaseBudget, reserveUserBudget } from './llm-budget.js';
+import { llmActiveUsers, releaseBudget, reserveUserBudget } from './llm-budget.js';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -123,8 +123,9 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
       'app_mail_copies_due',
       'app_mail_objects',
       'app_mail_recipient',
+      'llm_active_users',
       'llm_budget_release',
-      'llm_budget_reserve',
+      'llm_budget_reserve_v2',
       'llm_budget_settle',
     ]);
     expect(
@@ -154,9 +155,11 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
         worstMicros: 1000,
         userLimitMicros: 1e6,
         routeLimitMicros: 1e7,
+        shareOptions: { share: 'people', potLimitMicros: 1e7 },
       }),
+      people: await llmActiveUsers(tx),
     }));
-    expect(got).toMatchObject({ plan: 'free', consent: null, held: { ok: true } });
+    expect(got).toMatchObject({ plan: 'free', consent: null, held: { ok: true }, people: 0 });
     const { held } = got;
     if (held.ok)
       await data.withUserTx(alice, (tx) =>

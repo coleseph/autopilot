@@ -22,9 +22,25 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("confirmed_via", "S0", "", "import, domain_link or staff; null means not confirmed (T-894)"),
     ("confirm_checked_at", "S0", "", "the weekly domain check"),
     ("confirm_blocked_at", "S0", "", "set by a staff withdrawal; import and domain_link may not confirm while set"),
+    ("confirm_pending_at", "S0", "", "a staff decision whose jobs the worker has not moved yet"),
+    ("confirm_company_id", "S0", "", "the company a staff confirm names, until the worker applies it"),
     ("gone_count", "S0", "", "reads in a row that found the board gone (404 or 410); a clean read clears it (T-829)"),
     ("gone_first_at", "S0", "", "when the first of those reads happened"),
-    ("retired_reason", "S0", "", "gone or errors; null for a board retired before T-829")))
+    ("retired_reason", "S0", "", "gone or errors; null for a board retired before T-829"),
+    ("read_ok_at", "S0", "", "when a listing of this board was last read well; never set by a claim or a probe (T-828)"),
+    ("fail_reason", "S0", "", "reason of the last failed check, a code from the closed list, never text (T-828)"),
+    ("failing_since", "S0", "", "when the current run of failed checks began (T-828)"),
+    ("listed_count", "S0", "", "postings the last full listing named; unchanged by an unchanged answer (T-828)"),
+    ("elsewhere_count", "S0", "", "of those, postings whose job belongs to another active board"),
+    ("listing_complete", "S0", "", "false when the last listing was cut off"),
+    ("move_checked_at", "S0", "", "when the search for an employer that moved ran for this retired board (T-829)"),
+    ("source_key", "S0", "", "the one key of the source, derived from ats, slug and url by a trigger (T-971)")))
+table("board_proposals", "Discovery", "global", "T-829", "kept", [
+    ("id", "S0", "", "uuid v7"), ("retired_board_id", "S0"), ("company_id", "S0"),
+    ("ats", "S0"), ("slug", "S0"), ("evidence", "S0", "", "same_slug or careers_link"),
+    ("detail", "S0", "", "where the careers link was found; no page content"),
+    ("status", "S0", "", "open, accepted or dismissed"), ("created_at", "S0"), ("updated_at", "S0")],
+    note="A proposal only: nothing registers or crawls the board. Holds no user data.")
 table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
     ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
     ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),
@@ -35,6 +51,15 @@ table("crawl_board_events", "Discovery", "global", "T-950", "1 year", [
     ("reason", "S0"), ("pause_count", "S0"), ("paused_until", "S0"), ("lease_seq", "S0"),
     ("trace_id", "S0"), ("created_at", "S0")],
     note="Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.")
+table("crawl_board_runs", "Discovery", "global", "T-828", "30 days", [
+    ("id", "S0", "", "uuid v7; the retention job deletes by id"), ("board_id", "S0"), ("lease_seq", "S0", "", "a lease number is never used twice for a board, so a run is written once"),
+    ("ats", "S0"), ("ended_at", "S0"), ("trace_id", "S0"), ("outcome", "S0", "", "ok, failed or paused"),
+    ("reason", "S0", "", "a closed-list code, only and always for a failed run"),
+    ("listed", "S0", "", "distinct postings the listing named, with those that could not be read"),
+    ("elsewhere", "S0"), ("written", "S0"), ("unchanged", "S0"), ("quarantined", "S0"),
+    ("details_queued", "S0"), ("marked_missing", "S0"), ("closed", "S0"), ("held", "S0"),
+    ("complete", "S0", "", "false when the listing was cut off")],
+    note="Append-only (no UPDATE or TRUNCATE; DELETE only by retention). Holds no user data.")
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))
@@ -52,6 +77,7 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("dedupe_fingerprint", "S0"), ("form_schema_id", "S0"),
     ("normalized_title", "S0", "U", "derived from the posting title"), ("title_match_score", "S0"),
     ("seniority_source", "S0"), ("comp_period", "S0"), ("comp_source", "S0"),
+    ("employment_type", "S0", "", "full_time, part_time, contract, internship or temporary, as stated or read from the title (T-830)"), ("employment_type_source", "S0", "", "ats when the hiring system states the type, title when its words were read (T-830)"),
     ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
     ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"),
     ("embed_claimed_at", "S0", "", "lease while the text is at the embedding provider (T-824)"), ("enrich_level", "S0"), ("enrich_batch_id", "S0"),

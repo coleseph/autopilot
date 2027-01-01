@@ -90,6 +90,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'experience_notes',
+    register: '24 hours after it was started',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 24, unit: 'hours' } },
+  },
+  {
     table: 'voice_profile',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -320,6 +325,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'gmail_connections',
     register: 'purged on disconnect',
     rule: { kind: 'on_event', event: 'disconnect' },
+  },
+  {
+    table: 'gmail_connect_ledger',
+    register: 'kept for the life of the Google project',
+    rule: { kind: 'keep', reason: "Google's limit counts everyone who ever connected" },
   },
   {
     table: 'email_rules',
@@ -777,6 +787,62 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'events',
+    register: 'life of the host organisation; removed with it, by hand',
+    rule: {
+      kind: 'keep',
+      reason: 'kept with the host organisation, removed by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'event_orgs',
+    register: 'with the event',
+    rule: { kind: 'with_parent', parent: 'events' },
+  },
+  {
+    table: 'event_booths',
+    register: 'with the event',
+    rule: { kind: 'with_parent', parent: 'events' },
+  },
+  {
+    table: 'event_booth_jobs',
+    register: 'with the event',
+    rule: { kind: 'with_parent', parent: 'event_booths' },
+  },
+  {
+    table: 'event_sessions',
+    register: 'with the event',
+    rule: { kind: 'with_parent', parent: 'events' },
+  },
+  {
+    table: 'event_registrations',
+    register: '12 months after it was made, for the met list',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 12, unit: 'months' } },
+  },
+  {
+    table: 'event_slots',
+    register: '90 days after the event ends',
+    rule: {
+      kind: 'after_parent',
+      parent: 'events',
+      via: 'event_id',
+      column: 'ends_at',
+      duration: { amount: 90, unit: 'days' },
+    },
+  },
+  {
+    table: 'event_bookings',
+    register: '90 days after the event ends',
+    rule: {
+      kind: 'after_parent',
+      parent: 'events',
+      via: 'event_id',
+      column: 'ends_at',
+      duration: { amount: 90, unit: 'days' },
+    },
+  },
+  {
     table: 'employer_jobs',
     register: 'with the organisation; removed with it, by hand',
     rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
@@ -812,6 +878,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'shared_test_copies',
     register: 'none (no rows outside tests)',
     rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
+  },
+  {
+    table: 'saved_searches',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'saved_search_alerts',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
   },
   {
     table: 'mail_addresses',
@@ -881,10 +957,31 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'last_seen_at', duration: { amount: 90, unit: 'days' } },
   },
   {
+    table: 'board_proposals',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'a proposal waits for a person to decide; no user data' },
+  },
+  {
     table: 'crawl_board_events',
     register: '1 year',
     // Migration 0114: the append-only trigger lets the retention scope delete a row past this age.
     rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
+  },
+  {
+    table: 'crawl_board_runs',
+    register: '30 days',
+    // The ledger migration (T-828 D2): the append-only trigger lets the retention scope delete a row past this age.
+    rule: { kind: 'age', column: 'ended_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
+    table: 'source_candidates',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'the history of the source registry; holds no user data' },
+  },
+  {
+    table: 'source_finder_runs',
+    register: '90 days',
+    rule: { kind: 'age', column: 'started_at', duration: { amount: 90, unit: 'days' } },
   },
   {
     table: 'send_routes',
