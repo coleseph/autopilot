@@ -94,11 +94,16 @@ export async function approveAction(
   if (!buildReviewView(data).canApprove) return fail(NOT_READY_TO_APPROVE);
   const seen = seenVersion(form);
   if (seen === null) return fail(OUTCOME_TEXT.draft_changed);
+  const confirmed = field(form, 'confirmEmployer') === 'yes';
+  // T-998 AC 9: a job at the excluded employer is approved by hand only after the confirmation.
+  if (data.atExcludedEmployer === true && !confirmed)
+    return fail(OUTCOME_TEXT.employer_confirm_needed);
   const out = await source.approve(
     id,
     seen,
     clientKeyOf(form),
     data.coverLetter?.firstApprovalPending === true,
+    confirmed,
   );
   const refused = refusal(out);
   if (refused) return refused;
@@ -124,12 +129,17 @@ export async function sendInAppAction(
   const seen = seenVersion(form);
   const formVersionId = field(form, 'formVersionId');
   if (seen === null || !UUID.test(formVersionId)) return fail(OUTCOME_TEXT.draft_changed);
+  const confirmEmployer = field(form, 'confirmEmployer') === 'yes';
+  // T-998 AC 9, as for Approve: a job at the excluded employer goes out only after the confirmation.
+  if (data.atExcludedEmployer === true && !confirmEmployer)
+    return fail(sendRefusalText('employer_confirm_needed'));
   const out = await source.sendInApp({
     applicationId: id,
     draftVersion: seen,
     formVersionId,
     clientKey: clientKeyOf(form),
     withCoverTemplate: data.coverLetter?.firstApprovalPending === true,
+    confirmEmployer,
   });
   if (out === null) return fail(SEND_UNKNOWN);
   if (!out.ok) return fail(sendRefusalText(out.kind));

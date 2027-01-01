@@ -1,5 +1,7 @@
 import {
   CERTIFY_HEADING,
+  EMPLOYER_CONFIRM_LABEL,
+  EMPLOYER_CONFIRM_SEND_LABEL,
   HANDOFF_DESKTOP,
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
@@ -7,11 +9,14 @@ import {
   SEND_MOVED_ON,
   sendNote,
   type InAppSendView,
+  UNSAVED_EDIT_BLOCK,
+  UNSAVED_EDIT_WARNING,
 } from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { UnsavedEditGuard } from '../../../../components/unsaved-edit-guard.js';
 import { TurnOnAi } from '../../../../components/turn-on-ai.js';
 import { getSession } from '../../../../lib/session.js';
 import { ReviewUnavailableError, getReviewSource } from '../../../../review/source.js';
@@ -87,6 +92,7 @@ function Bullet({
           <Textarea
             id={inputId}
             name="text"
+            data-unsaved-guard=""
             defaultValue={bullet.text}
             maxLength={MAX_BULLET_CHARS}
             rows={3}
@@ -118,8 +124,23 @@ function ApproveOutside({ view }: { view: ReviewView }) {
         disabled={!view.canApprove}
       >
         <DecisionFields view={view} />
+        <EmployerConfirm warning={view.employerWarning} label={EMPLOYER_CONFIRM_LABEL} />
       </ActionForm>
     </>
+  );
+}
+
+/** T-998 AC 9: the warning at the employer the person excluded; the press needs the tick then. */
+function EmployerConfirm({ warning, label }: { warning: string | null; label: string }) {
+  if (warning === null) return null;
+  return (
+    <p role="alert">
+      {warning}
+      <br />
+      <label>
+        <input type="checkbox" name="confirmEmployer" value="yes" /> {label}
+      </label>
+    </p>
   );
 }
 
@@ -147,6 +168,7 @@ function SendInApp({ view, send }: { view: ReviewView; send: InAppSendView }) {
       >
         <DecisionFields view={view} />
         <input type="hidden" name="formVersionId" value={send.formVersionId ?? ''} />
+        <EmployerConfirm warning={view.employerWarning} label={EMPLOYER_CONFIRM_SEND_LABEL} />
       </ActionForm>
     </>
   );
@@ -197,6 +219,7 @@ function ReviewBody({ view }: { view: ReviewView }) {
   return (
     <>
       <PageHeader title={view.heading} />
+      <UnsavedEditGuard warning={UNSAVED_EDIT_WARNING} block={UNSAVED_EDIT_BLOCK} />
       <div className="ap-review">
         {view.placementReasons.length > 0 ? (
           <section aria-labelledby="placement-h">

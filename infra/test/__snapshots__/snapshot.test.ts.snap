@@ -1927,7 +1927,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Properties": {
         "Budget": {
           "BudgetLimit": {
-            "Amount": 150,
+            "Amount": 550,
             "Unit": "USD",
           },
           "BudgetName": "autopilot-dev-monthly",
@@ -3244,21 +3244,34 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "ImportStagingOpen",
             },
             {
-              "Action": "kms:GenerateDataKey",
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
               "Condition": {
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": [
+                    "purpose",
+                    "user_id",
+                    "note_id",
+                  ],
+                },
                 "Null": {
-                  "kms:EncryptionContext:copy_id": "false",
-                  "kms:EncryptionContext:org_id": "false",
+                  "kms:EncryptionContext:note_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note",
                 },
               },
               "Effect": "Allow",
               "Resource": {
                 "Fn::GetAtt": [
-                  "KeysSharedCopies8EE5226C",
+                  "KeysImport32EDB730",
                   "Arn",
                 ],
               },
-              "Sid": "SharedCopyKeys",
+              "Sid": "NoteKeyMintAndOpen",
             },
             {
               "Action": "kms:Encrypt",
@@ -6449,6 +6462,33 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             {
               "Action": "kms:Decrypt",
               "Condition": {
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": [
+                    "purpose",
+                    "user_id",
+                    "note_id",
+                  ],
+                },
+                "Null": {
+                  "kms:EncryptionContext:note_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "NoteKeyOpen",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
                 "Null": {
                   "kms:EncryptionContext:subscription_id": "false",
                   "kms:EncryptionContext:user_id": "false",
@@ -9209,9 +9249,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9250,9 +9287,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9290,9 +9324,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -9446,9 +9477,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9486,9 +9514,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -9603,9 +9628,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9643,9 +9665,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -9685,9 +9704,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
         ],
         "Tags": [
           {
@@ -9725,9 +9741,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
           },
         ],
         "Tags": [
@@ -10783,6 +10796,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilitysendrouteheld57FC93E7",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "Observabilityschedulerstale278AA73E",
                   "Arn",
                 ],
@@ -10840,6 +10860,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "Observabilitynotifysenderunavailable85DF8E54",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitydraftedstuck493618AA",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitydraftpreparefailed7721C856",
                   "Arn",
                 ],
               },
@@ -10918,6 +10952,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsllmrefusalshighA37C2405Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsllmbudgetnearlimit2E3D4A94Arn",
                 ],
               },
               "","",
@@ -11112,7 +11153,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/00d058c7c6588d5c16867ff9c5cab00bbb1b2da9eb7c8ad20c29c7762606f0b4.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/451502d5bf6423bc1f89165bfd21e746220f43738152a518afd33b253bd23f52.json",
             ],
           ],
         },
@@ -11146,7 +11187,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/cc230e6fe5fa4cde64854eefe4f0117500bbee7d40ebf64f03aea46e65b04dbe.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/62f82eccc6b5944522fd492ad90266b642088f86ef25d4bb8c883fab08da7c61.json",
             ],
           ],
         },
@@ -11929,6 +11970,66 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "Observabilitydraftedstuck493618AA": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An application was left drafted with nothing running (T-956): the recovery job queued it again or told the person. See docs/runbooks/drafted-recovery.md.",
+        "AlarmName": "autopilot-dev-drafted-stuck",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "DraftedStuck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitydraftpreparefailed7721C856": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A preparation failed after its retries (T-956): the application went to review unprepared. See docs/runbooks/drafted-recovery.md.",
+        "AlarmName": "autopilot-dev-draft-prepare-failed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "DraftPrepareFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "Observabilityemailreuse7187376C": {
       "Properties": {
         "AlarmActions": [
@@ -12507,6 +12608,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitysendrouteheld57FC93E7": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An open send route has been held for more than a day because its daily health check stopped (T-959; docs/runbooks/zero-click-pilot.md)",
+        "AlarmName": "autopilot-dev-send-route-held",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 2,
+        "MetricName": "send_route.held_hours",
+        "Namespace": "Autopilot/App",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 24,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -13756,7 +13887,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the privacy workers or API role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmDescription": "Something other than the privacy workers role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
         "AlarmName": "autopilot-dev-SharedCopiesKeyOtherCaller",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -13792,21 +13923,14 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
-              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "ComputePrivacyWorkersTaskRole48638454",
                   "Arn",
                 ],
               },
-              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
-              {
-                "Fn::GetAtt": [
-                  "ComputeApiTaskRole2622619E",
-                  "Arn",
-                ],
-              },
-              "")) || ($.userIdentity.type != "AssumedRole")) }",
+              "") || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },
@@ -18596,7 +18720,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Properties": {
         "Budget": {
           "BudgetLimit": {
-            "Amount": 1000,
+            "Amount": 1150,
             "Unit": "USD",
           },
           "BudgetName": "autopilot-prod-monthly",
@@ -19916,21 +20040,34 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "ImportStagingOpen",
             },
             {
-              "Action": "kms:GenerateDataKey",
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+              ],
               "Condition": {
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": [
+                    "purpose",
+                    "user_id",
+                    "note_id",
+                  ],
+                },
                 "Null": {
-                  "kms:EncryptionContext:copy_id": "false",
-                  "kms:EncryptionContext:org_id": "false",
+                  "kms:EncryptionContext:note_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note",
                 },
               },
               "Effect": "Allow",
               "Resource": {
                 "Fn::GetAtt": [
-                  "KeysSharedCopies8EE5226C",
+                  "KeysImport32EDB730",
                   "Arn",
                 ],
               },
-              "Sid": "SharedCopyKeys",
+              "Sid": "NoteKeyMintAndOpen",
             },
             {
               "Action": "kms:Encrypt",
@@ -23121,6 +23258,33 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             {
               "Action": "kms:Decrypt",
               "Condition": {
+                "ForAllValues:StringEquals": {
+                  "kms:EncryptionContextKeys": [
+                    "purpose",
+                    "user_id",
+                    "note_id",
+                  ],
+                },
+                "Null": {
+                  "kms:EncryptionContext:note_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:purpose": "experience_note",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysImport32EDB730",
+                  "Arn",
+                ],
+              },
+              "Sid": "NoteKeyOpen",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
                 "Null": {
                   "kms:EncryptionContext:subscription_id": "false",
                   "kms:EncryptionContext:user_id": "false",
@@ -25820,12 +25984,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
-          },
         ],
         "Tags": [
           {
@@ -26282,12 +26440,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
           },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
-          },
         ],
         "Tags": [
           {
@@ -26325,12 +26477,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "SubnetIds": [
           {
             "Ref": "NetworkVpcappSubnet1SubnetE208FB5D",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet2SubnetC46F4198",
-          },
-          {
-            "Ref": "NetworkVpcappSubnet3Subnet726FBFBA",
           },
         ],
         "Tags": [
@@ -27759,6 +27905,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilitysendrouteheld57FC93E7",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "Observabilityschedulerstale278AA73E",
                   "Arn",
                 ],
@@ -27816,6 +27969,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "Observabilitynotifysenderunavailable85DF8E54",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitydraftedstuck493618AA",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitydraftpreparefailed7721C856",
                   "Arn",
                 ],
               },
@@ -27894,6 +28061,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsllmrefusalshigh6BBDF425Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsllmbudgetnearlimit99598842Arn",
                 ],
               },
               "","",
@@ -28088,7 +28262,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/e1fcbadd032ee83deb2339232d1e76d0141eba0efca9c91c986acd546f347bf6.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/c21959aecf134ce31943d179ff4ea6585a8e1e98e56db7974a7e75bc1bbb1081.json",
             ],
           ],
         },
@@ -28122,7 +28296,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/8686efcd75deedcf563f0264e53d46e48e12003cc7d3d61d66f211973f9b5e89.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/c93e2118d8f5db31c62d3efcdb6386f4f8b213c07ddd202bd75d36deeb4198ff.json",
             ],
           ],
         },
@@ -28905,6 +29079,66 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "Observabilitydraftedstuck493618AA": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An application was left drafted with nothing running (T-956): the recovery job queued it again or told the person. See docs/runbooks/drafted-recovery.md.",
+        "AlarmName": "autopilot-prod-drafted-stuck",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "DraftedStuck",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitydraftpreparefailed7721C856": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A preparation failed after its retries (T-956): the application went to review unprepared. See docs/runbooks/drafted-recovery.md.",
+        "AlarmName": "autopilot-prod-draft-prepare-failed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "DraftPrepareFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "Observabilityemailreuse7187376C": {
       "Properties": {
         "AlarmActions": [
@@ -29483,6 +29717,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitysendrouteheld57FC93E7": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An open send route has been held for more than a day because its daily health check stopped (T-959; docs/runbooks/zero-click-pilot.md)",
+        "AlarmName": "autopilot-prod-send-route-held",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 2,
+        "MetricName": "send_route.held_hours",
+        "Namespace": "Autopilot/App",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 24,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -30737,7 +31001,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the privacy workers or API role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
+        "AlarmDescription": "Something other than the privacy workers role used the shared copies key (applications that employers received). Find the caller in CloudTrail and follow the data key exposure playbook.",
         "AlarmName": "autopilot-prod-SharedCopiesKeyOtherCaller",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -30773,21 +31037,14 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
-              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "ComputePrivacyWorkersTaskRole48638454",
                   "Arn",
                 ],
               },
-              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
-              {
-                "Fn::GetAtt": [
-                  "ComputeApiTaskRole2622619E",
-                  "Arn",
-                ],
-              },
-              "")) || ($.userIdentity.type != "AssumedRole")) }",
+              "") || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },

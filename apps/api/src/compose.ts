@@ -8,28 +8,15 @@
  * signing key and contact key.
  */
 import { withFixtureNetwork } from '@autopilot/config';
-import { randomBytes } from 'node:crypto';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
-import {
-  createContactSuppression,
-  createTxKillSwitch,
-  type ContactKey,
-  type KillSwitch,
-} from '@autopilot/agents';
+import { createContactSuppression, createTxKillSwitch, type KillSwitch } from '@autopilot/agents';
 import {
   createFlagEvaluator,
   createInMemoryFlagStore,
   type FlagDefinition,
 } from '@autopilot/config';
 import type { UserKeyring } from '@autopilot/crypto';
-import {
-  AwsKms,
-  ImportKeyService,
-  LocalKms,
-  SharedCopyKeyService,
-  type KeyManagementService,
-} from '@autopilot/crypto';
-import { sharedWriter } from '@autopilot/sending';
+import { AwsKms, ImportKeyService, LocalKms, type KeyManagementService } from '@autopilot/crypto';
 import {
   createDataAccess,
   createWrappedKeyStore,
@@ -75,10 +62,10 @@ import type { AuthProvider } from './auth/types.js';
 import { WorkOsProvider } from './auth/workos.js';
 import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js';
 import type { AppDeps, Database, Logger, UserTx } from './deps.js';
+import { notesDeps } from './experience/notes.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
 import { createDocumentsService } from './applications/documents.js';
-import { createInAppSendService } from './applications/in-app.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import { createDevDirObjectStore } from './files/dev-dir-store.js';
@@ -88,6 +75,7 @@ import { createFilesService } from './files/service.js';
 import { unconfiguredGmail } from './inbox/unconfigured.js';
 import { createInterviewsService } from './interviews/service.js';
 import { createInsightsService } from './insights/service.js';
+import { createVisibilityService } from './visibility/service.js';
 import { createNeedsYouService } from './needs-you/service.js';
 import { createOnboardingService } from './onboarding/service.js';
 import { createNotifyService } from './notify/service.js';
@@ -95,17 +83,25 @@ import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
 import { createCompanyPagesService } from './company-pages/service.js';
+import { buildGuestOffer, buildStart } from './start/build.js';
 import { createSendApprovalService } from './send-approval/service.js';
 import { catalogAndSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createSessionRevoker } from './privacy/session-revoker.js';
-import { createEmailReuse, type FingerprintKey } from './abuse/email-reuse.js';
+import { inAppSend, sharedCopyKeys } from './compose-in-app.js';
+import {
+  buildContactKeys,
+  buildEmailFingerprintKeys,
+  buildNotifyKeys,
+  localOnly,
+} from './compose-keys.js';
+import { createEmailReuse } from './abuse/email-reuse.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
 import { createNotificationsService } from './notifications/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
-import { sharedCopyKms, SubjectBoundKeyring, subjectBoundKms } from './routing/subject.js';
+import { SubjectBoundKeyring, subjectBoundKms } from './routing/subject.js';
 
 export { CompositionError, type ApiClients, type Ctx, type Keys };
 
@@ -149,11 +145,6 @@ export function apiLogger(log: ObsLogger): Logger {
 }
 type Emit = (msg: string, fields?: LogFields) => void;
 
-export function localOnly(ctx: Ctx, what: string, tag: string): void {
-  if (!isLocal(ctx.cfg.ENV)) throw new CompositionError(`${what} is for dev and test only`);
-  ctx.fallbacks.push(tag);
-}
-
 /** Creates the user's data key right after the users row, so every account has one (T-104). */
 function provisioningIdentities(inner: IdentityStore, keyring: UserKeyring): IdentityStore {
   return {
@@ -191,10 +182,7 @@ function buildKeys(ctx: Ctx): Keys {
     notifyKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'notify');
     copiesKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'shared');
   }
-  const copyKeys =
-    copiesKeyId === undefined
-      ? undefined
-      : new SharedCopyKeyService(sharedCopyKms(kms), copiesKeyId);
+  const copyKeys = sharedCopyKeys(kms, copiesKeyId);
   // CO-19: inside a request, a key operation may only name the authenticated subject.
   kms = subjectBoundKms(kms);
   const keyring = new SubjectBoundKeyring({
@@ -281,38 +269,6 @@ function buildStorage(ctx: Ctx) {
   return { store, filesRepo, files: createFilesService({ repo: filesRepo, store }) };
 }
 
-/** T-604: suppression must work wherever outreach does. */
-function buildContactKeys(ctx: Ctx): readonly ContactKey[] {
-  if (ctx.cfg.CONTACT_KEYS !== undefined) return ctx.cfg.CONTACT_KEYS;
-  localOnly(ctx, 'an ephemeral contact key', 'ephemeral-contact-key');
-  return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
-}
-
-/** CO-24: K_email_fp. Dev and test without it use a per-process key; the signal is still raised. */
-function buildEmailFingerprintKeys(ctx: Ctx): readonly FingerprintKey[] {
-  if (ctx.cfg.EMAIL_FINGERPRINT_KEYS !== undefined) return ctx.cfg.EMAIL_FINGERPRINT_KEYS;
-  localOnly(ctx, 'an ephemeral email fingerprint key', 'ephemeral-email-fingerprint-key');
-  return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
-}
-
-/** T-717: unsubscribe links must work wherever email is sent. Dev and test get a per-process key. */
-function buildNotifyKeys(ctx: Ctx) {
-  if (ctx.cfg.NOTIFY_KEYS !== undefined) return ctx.cfg.NOTIFY_KEYS;
-  localOnly(ctx, 'an ephemeral notify key', 'ephemeral-notify-key');
-  return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
-}
-
-/** T-969: a person's own Send. Files go to the same store as automatic sends, under `shared/` only. */
-function inAppSend(
-  data: Ctx['data'],
-  { keyring, copyKeys }: Keys,
-  store: ObjectStore,
-): Pick<AppDeps, 'inAppSend'> {
-  if (copyKeys === undefined) return {};
-  const shared = sharedWriter((key, sealed) => store.put('clean', key, sealed));
-  return { inAppSend: createInAppSendService({ data, keys: keyring, copyKeys, store: shared }) };
-}
-
 function dbAuthEnv(cfg: BootConfig): Record<string, string | undefined> {
   return {
     DB_IAM_AUTH: cfg.DB_IAM_AUTH,
@@ -381,6 +337,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     logger: obs,
   });
   const auth = { ...baseAuth, emailReuse };
+  const profiles = createProfilesService({ emailReuse });
   const { store, filesRepo, files } = buildStorage(ctx);
   const contactKeys = buildContactKeys(ctx);
   const flags = createFlagEvaluator(createInMemoryFlagStore([...DEFAULT_FLAGS]));
@@ -409,9 +366,15 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
         : { importKeys: new ImportKeyService(keys.kms, keys.importKeyId) }),
       logger: obs,
     }),
-    profiles: createProfilesService({ emailReuse }),
+    ...notesDeps(db, keys.kms, keys.importKeyId, obs),
+    profiles,
     preferences: createPreferencesService(),
     aiConsent,
+    start: buildStart({ data, kv, limits: cfg.START_LIMITS, logger }),
+    guestOffer: buildGuestOffer({
+      ...{ data, kv, logger, services: { profiles } },
+      markKey: auth.secrets.contextKey,
+    }),
     ...{ companyPages: createCompanyPagesService(), sendApproval: createSendApprovalService() },
     ...{ ...catalogAndSearch(ctx.cfg.AUTH_COUNTER_KEY, kv), support: createSupportService() },
     notifications: createNotificationsService({
@@ -434,6 +397,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
+    visibility: createVisibilityService(),
     onboarding: createOnboardingService({ answers, aiConsent }),
     privacy: createPrivacyService({
       data,

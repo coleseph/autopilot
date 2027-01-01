@@ -18,12 +18,18 @@ import {
   DEFAULT_LIMITS,
   createMemoryBudget,
   createMemoryRouteSpend,
-  routeLimit,
+  routeShare,
+  userLimitFor,
   type BudgetHold,
   type BudgetLimits,
   type BudgetStore,
+  type UserLimitsPort,
   type RouteSpendCounter,
 } from './budget.js';
+import type { ActiveUsersPort } from './active-users.js';
+import { limitsForRoute } from './route-limits.js';
+import { noteNearLimit } from './near-limit.js';
+import { potLimits } from './pots.js';
 import { cacheKey, type ResponseCache } from './cache.js';
 import { requireConsent, type ConsentPort } from './consent.js';
 import { LlmGatewayError, type LlmErrorCode } from './errors.js';
@@ -79,6 +85,19 @@ export interface GatewayDeps {
   readonly guests?: GuestPorts;
   readonly ledger: LedgerStore;
   readonly limits?: BudgetLimits;
+  /**
+   * A user's limits from the plan, per share (T-980 D2). Production passes `createPlanLimits`.
+   * Absent: `limits.userDailyMicros` holds for both shares.
+   */
+  readonly userLimits?: UserLimitsPort;
+  /**
+   * The absolute daily ceiling in USD (T-980 D4, config `LLM_DAILY_CEILING_USD`), cut into pots.
+   * Absent: no pots (tests and tools). Production passes it, and the process refuses to start
+   * without it when the live transport is on.
+   */
+  readonly ceilingUsd?: number;
+  /** Route limits follow this number of active people (T-980 D5). Absent: 0, so each route's base. */
+  readonly activeUsers?: ActiveUsersPort;
   /**
    * Budget holds (T-712). Defaults to an in-process store over the ledger and `routeSpend`;
    * production passes `createDbBudget` so every process shares one atomic budget.
@@ -213,12 +232,20 @@ async function reserveBudget<O>(call: Call<O>, request: TransportRequest): Promi
   }
   let decision;
   try {
+    const share = routeShare(route.name);
+    // A plan that cannot be read fails closed here, as any unreadable budget state does.
+    const userLimitMicros =
+      userOf(call.ctx) !== null && rt.userLimits !== undefined
+        ? userLimitFor(await rt.userLimits.forUser(userOf(call.ctx) as string), share)
+        : rt.limits.userDailyMicros;
+    const lim = await limitsForRoute(rt, route.name);
     decision = await rt.budget.reserve({
       userId: userOf(call.ctx),
       route: route.name,
       worstMicros: worst,
-      userLimitMicros: rt.limits.userDailyMicros,
-      routeLimitMicros: routeLimit(rt.limits, route.name),
+      share,
+      userLimitMicros,
+      ...lim,
       at: rt.now(),
     });
   } catch (cause) {
@@ -231,11 +258,18 @@ async function reserveBudget<O>(call: Call<O>, request: TransportRequest): Promi
     return fail(call, 'budget_unavailable', err);
   }
   if (!decision.ok) {
-    const which = decision.denied === 'user' ? 'user daily' : 'route daily';
-    const err = new LlmGatewayError('over_budget', `${which} budget exceeded`, route.name);
+    // Route, pot or open batches: the product's limit, not the person's (T-980 D8).
+    const mine = decision.denied === 'user';
+    const err = new LlmGatewayError(
+      'over_budget',
+      `${mine ? 'user daily' : 'route daily'} budget exceeded`,
+      route.name,
+      { limit: mine ? 'user' : 'product' },
+    );
     return fail(call, 'over_budget', err);
   }
   call.hold = decision.hold;
+  noteNearLimit(rt.logger, rt.now(), route.name, routeShare(route.name), decision);
 }
 
 const LEDGER_FOR: Partial<Record<LlmErrorCode, LedgerOutcome>> = {
@@ -408,6 +442,9 @@ export function createGateway(deps: GatewayDeps): Gateway & BatchGateway {
     guests: deps.guests,
     ledger: deps.ledger,
     limits: deps.limits ?? DEFAULT_LIMITS,
+    userLimits: deps.userLimits,
+    pots: deps.ceilingUsd === undefined ? undefined : potLimits(deps.ceilingUsd),
+    activeUsers: deps.activeUsers,
     budget:
       deps.budget ??
       createMemoryBudget({

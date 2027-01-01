@@ -105,6 +105,10 @@ describe.skipIf(DATABASE_URL === undefined)('send approval withdrawn step (T-955
       `w_${user}`,
       'withdrawn@x.test',
     ]);
+    // T-998: the gate refuses every automatic send until the person has said who they work for now.
+    await tdb.pool.query("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [
+      user,
+    ]);
     profileId = (
       await q<{ id: string }>(
         "INSERT INTO profiles (user_id, name) VALUES ($1, 'main') RETURNING id",

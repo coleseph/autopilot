@@ -2,8 +2,16 @@
  * T-969 part 3a (docs/design/T-969.md D4, conditions 2 and 15): a job an employer wrote in the app is
  * placed like any other job, with its own switch, its employer's terms and no adapter.
  */
+import { randomUUID } from 'node:crypto';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { loadLaneContext, loadMatchJobFacts, loadQueueMatch, sendRouteAllows } from '@autopilot/db';
+import {
+  anySendRouteOpen,
+  extensionMayClaim,
+  loadLaneContext,
+  loadMatchJobFacts,
+  loadQueueMatch,
+  sendRouteAllows,
+} from '@autopilot/db';
 import { DATABASE_URL } from '@autopilot/db/testing';
 import { installTestTracer, originIt } from '@autopilot/observability/testing';
 import { describe, expect, it as vitestIt } from 'vitest';
@@ -59,6 +67,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 placing an in-app application
     ]);
     const app = await r.drafted();
     expect((await place(r, app.id)).reasons).toEqual(['org_new']);
+  });
+
+  it('never goes to a paired browser: a job written in the app is not on a site', async () => {
+    const r = await rig();
+    await r.route('nobody');
+    await r.q(
+      `INSERT INTO extension_pairings (user_id, token_hash, pairing_id, audience, expires_at)
+       VALUES ($1, $2, gen_random_uuid(), 'extension', now() + interval '1 day')`,
+      [r.user, randomUUID().replaceAll('-', '').repeat(2)],
+    );
+    const app = await r.drafted();
+    expect(await r.asWorker((tx) => anySendRouteOpen(tx, r.user, 'autopilot'))).toBe(false);
+    expect(
+      await r.asWorker((tx) => extensionMayClaim(tx, { userId: r.user, applicationId: app.id })),
+    ).toEqual({ allowed: false, reason: 'not_available' });
   });
 
   it('the match stage and the queue know the system and the terms', async () => {
