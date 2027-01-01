@@ -39,6 +39,7 @@ export const STEP_COPY: Record<OnboardingStepId, StepCopy> = {
     what: 'Upload a PDF or DOCX resume. We turn it into roles and facts that every application draws from.',
     href: '/experience',
     linkLabel: 'Upload your resume',
+    also: { href: '/experience/start', linkLabel: "I don't have one" },
   },
   fact_review: {
     what: 'Check the facts we found, fix any that are wrong, add what is missing, and mark any you never want used.',

@@ -7,6 +7,7 @@
  * local KMS, in-memory object store, EICAR-only scanner, fake auth provider, ephemeral token
  * signing key and contact key.
  */
+import { createIntroAnswersService } from './intro-answers/service';
 import { withFixtureNetwork } from '@autopilot/config';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { createContactSuppression, createTxKillSwitch, type KillSwitch } from '@autopilot/agents';
@@ -29,6 +30,7 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
+import { sendPressDeps } from './applications/send-press-wiring.js';
 import { createApplicationsService } from './applications/service.js';
 import { createRevealBudget } from './answers/reveal-budget.js';
 import { createCopySheetService } from './copy-sheet/service.js';
@@ -386,6 +388,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     applications: createApplicationsService({
       adapters: [greenhouse, lever, ashby],
       allowFixtureHosts: isLocal(cfg.ENV),
+      sendPress: sendPressDeps(switches.autoKilled, isLocal(cfg.ENV)),
     }),
     documents,
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
@@ -408,6 +411,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       recipientSuppressed: createContactSuppression(contactKeys),
     }),
     practice: buildPractice(ctx, flags),
+    introAnswers: createIntroAnswersService(),
     extension: createExtensionService({
       db,
       documents,

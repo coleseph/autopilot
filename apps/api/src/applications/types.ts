@@ -1,4 +1,6 @@
+import type { SendPressInput } from './send-press';
 import type {
+  SendView,
   ApplicationDetailView,
   ReviewDraftSaved,
   SkipReason,
@@ -61,6 +63,15 @@ export interface ApplicationsService {
       confirmEmployer?: boolean | undefined;
     },
   ): Promise<{ state: 'approved'; approvedAt: string }>;
+  /** T-1011: what a press of Send would cover, and whether it is offered. */
+  sendView(tx: UserTx, userId: string, applicationId: string): Promise<SendView | null>;
+  /** T-1011: the person's press of Send for exactly the screen `viewHash` names. */
+  sendPress(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+    input: SendPressInput,
+  ): Promise<{ state: 'approved'; pressedAt: string }>;
   /** T-708: leave the pipeline, with a closed reason. */
   reviewSkip(
     tx: UserTx,
