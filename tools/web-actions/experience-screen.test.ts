@@ -74,6 +74,39 @@ describe('the screen on the by-hand forms (T-741 D11)', () => {
     expect(r.values).toEqual({ title: 'Chess club lead', employer: 'Lincoln High' });
   });
 
+  it.each(['screen_unsure', 'screen_cut'] as const)(
+    'an item answered %s hands back kind, dates and the current-job box, not only the words',
+    async (code) => {
+      api.current().failNext({
+        route: experienceItemCreate,
+        code: 'invalid_request',
+        details: detail('title', code),
+      });
+      const r = await experience.addItemAction(
+        NOTE_IDLE,
+        form({
+          itemId: R1,
+          kind: 'volunteer',
+          title: 'Chess club lead',
+          employer: 'Lincoln High',
+          location: 'Austin',
+          startMonth: '2024-09',
+          endMonth: '',
+          isCurrent: 'on',
+        }),
+      );
+      expect(r.values).toMatchObject({
+        kind: 'volunteer',
+        title: 'Chess club lead',
+        employer: 'Lincoln High',
+        location: 'Austin',
+        startMonth: '2024-09',
+        isCurrent: 'on',
+      });
+      expect(r.values).not.toHaveProperty('itemId');
+    },
+  );
+
   it('a yes goes back with aboutWork and then redirects as usual', async () => {
     expect(
       await redirectOf(() =>

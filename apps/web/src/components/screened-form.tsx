@@ -27,10 +27,21 @@ export function ScreenedForm({
   // React resets an uncontrolled form after its action; put the words back in the page's memory.
   useEffect(() => {
     const form = ref.current;
-    if (form === null) return;
-    for (const [name, value] of Object.entries(state.values)) {
-      const el = form.elements.namedItem(name);
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = value;
+    if (form === null || Object.keys(state.values).length === 0) return;
+    for (const el of Array.from(form.elements)) {
+      if (
+        !(
+          el instanceof HTMLInputElement ||
+          el instanceof HTMLTextAreaElement ||
+          el instanceof HTMLSelectElement
+        ) ||
+        el.name === ''
+      )
+        continue;
+      if (el instanceof HTMLInputElement && el.type === 'checkbox')
+        el.checked = el.name in state.values;
+      else if (el instanceof HTMLInputElement && el.type === 'hidden') continue;
+      else if (el.name in state.values) el.value = state.values[el.name] ?? '';
     }
   }, [state]);
 

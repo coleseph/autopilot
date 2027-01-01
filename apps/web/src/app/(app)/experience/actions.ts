@@ -51,23 +51,28 @@ async function screenState(
   fields: readonly string[],
 ): Promise<NoteFormState | undefined> {
   const codes = res.issues.map((i) => i.code);
-  // The fields go back as typed, in the response only, so a form reset never loses an edit and
-  // "Yes" sends exactly what the person wrote.
+  // Everything the form sent goes back, as typed, in the response only: a form reset never loses a
+  // choice (kind, dates, the current-job box), and "Yes" sends exactly what the person wrote.
+  const sent = echoed(form);
   if (codes.includes('screen_unsure'))
-    return {
-      ...NOTE_IDLE,
-      error: ABOUT_WORK_QUESTION,
-      askAboutWork: true,
-      values: Object.fromEntries(fields.map((f) => [f, text(form, f)])),
-    };
+    return { ...NOTE_IDLE, error: ABOUT_WORK_QUESTION, askAboutWork: true, values: sent };
   if (!codes.includes('screen_cut')) return undefined;
-  const values: Record<string, string> = {};
+  const values: Record<string, string> = { ...sent };
   for (const f of fields) {
     const v = text(form, f);
     const out = v === '' ? null : await screenText(await deps(), v);
     values[f] = out?.ok === true ? out.value.text : v;
   }
   return { ...NOTE_IDLE, error: SCREEN_CUT_TEXT, values };
+}
+
+/** Every string the form sent except its hidden ids and React's own fields; a checkbox is `on`. */
+function echoed(form: FormData): Record<string, string> {
+  const skip = new Set(['itemId', 'factId', 'aboutWork']);
+  const out: Record<string, string> = {};
+  for (const [name, value] of form.entries())
+    if (typeof value === 'string' && !skip.has(name) && !name.startsWith('$')) out[name] = value;
+  return out;
 }
 
 const aboutWork = (form: FormData): { aboutWork: true } | Record<string, never> =>
