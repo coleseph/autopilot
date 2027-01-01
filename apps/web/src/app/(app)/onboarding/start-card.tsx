@@ -18,7 +18,7 @@ type Query = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined): string => (typeof v === 'string' ? v : '');
 
 /** How many of the first jobs the page shows (AC 1 asks for at least 10). */
-export const FIRST_JOBS = 10;
+const FIRST_JOBS = 10;
 
 function PlaceFields() {
   return (
