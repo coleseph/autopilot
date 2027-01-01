@@ -132,3 +132,11 @@ export const billingPortal = defineContract({
   stepUp: true,
   externalIo: true,
 });
+
+/** The billing routes, under their names in the route table. */
+export const billingRoutes = {
+  'billing.get': billingGet,
+  'billing.stripe_webhook': billingStripeWebhook,
+  'billing.checkout': billingCheckout,
+  'billing.portal': billingPortal,
+} as const;
