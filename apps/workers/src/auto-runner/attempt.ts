@@ -24,7 +24,6 @@ import {
   anySwitchOn,
   applyTransition,
   closeAttempt,
-  extensionMayClaim,
   freeRunnerSlot,
   getAttempt,
   issueAttempt,
@@ -37,6 +36,7 @@ import {
 } from '@autopilot/db';
 import { currentOrigin, writeAudit, type Logger } from '@autopilot/observability';
 import { issueInSlot, launchInTurn, waitForReport, releaseAndFree } from './cap.js';
+import { browserSeenAt, chooseLaunchRoute } from './route.js';
 
 /** Starts and watches one runner container. The production port is an ECS task (T-409 part 3). */
 export interface RunnerLauncher {
@@ -56,8 +56,11 @@ export interface RunnerLauncher {
 export interface AutoRunnerDeps {
   readonly data: DataAccess;
   readonly launcher: RunnerLauncher;
-  /** False when the user's Auto setting, plan or allowlist no longer allows Auto (fail closed). */
-  readonly autoAvailable: (userId: string) => Promise<boolean>;
+  /**
+   * The runner's gate for this person's application: in production the T-959 switch of its hiring
+   * system (`runnerRouteOpen`, route.ts). False or a throw is closed (T-759 AC 2).
+   */
+  readonly autoAvailable: (userId: string, applicationId: string) => Promise<boolean>;
   /** Reads the global `auto.kill` switch; a read error counts as on. */
   readonly autoKilled?: () => Promise<boolean>;
   readonly now?: () => Date;
@@ -173,16 +176,6 @@ async function killed(deps: AutoRunnerDeps, userId: string): Promise<boolean> {
   }
 }
 
-/** T-957: may the person's own browser send it? An error reads as no, like every send switch. */
-async function browserMaySend(deps: AutoRunnerDeps, input: AutoInput): Promise<boolean> {
-  try {
-    const answer = await deps.data.withUserTx(input.userId, (tx) => extensionMayClaim(tx, input));
-    return answer.allowed;
-  } catch {
-    return false;
-  }
-}
-
 /** T-952: another copy of this role already went out. Nothing is launched; the user is told. */
 async function refuseDuplicate(
   deps: AutoRunnerDeps,
@@ -224,17 +217,23 @@ async function launchAttempt(
     } catch {
       return { ok: false as const };
     }
-    const off = await killed(deps, input.userId);
-    const allowed = (await deps.autoAvailable(input.userId).catch(() => false)) && !off;
-    // T-957: closed to the runner but open to the person's own browser: it waits for the browser.
-    const browser = !allowed && !off && (await browserMaySend(deps, input));
-    return { ok: true as const, host, allowed, browser };
+    // T-759: the runner first wherever its switch is open; the person's browser only otherwise.
+    const route = await chooseLaunchRoute(vendorForTarget(host), {
+      killed: () => killed(deps, input.userId),
+      runnerOpen: () => deps.autoAvailable(input.userId, input.applicationId),
+      browserSeenAt: () => browserSeenAt(deps.data, input),
+      now: () => deps.now?.() ?? new Date(),
+    });
+    return { ok: true as const, host, route };
   });
   if (!state.ok && 'duplicate' in state) return refuseDuplicate(deps, ctl, input, n);
   if (!state.ok) return { kind: 'skip', why: 'not_auto_ready' };
-  if (state.browser) return { kind: 'skip', why: 'browser' };
-  if (!state.allowed) {
-    await move(deps, ctl, input, `demote_policy_${n}`, 'demote_lane', 'lane_policy');
+  if (state.route === 'browser') return { kind: 'skip', why: 'browser' };
+  if (state.route !== 'runner') {
+    // T-759 AC 2: a closed or unreadable switch sends nothing, and the person is told why: the
+    // application needs one click because automatic sending is paused on this site.
+    const why = state.route === 'closed' ? 'send_route_closed' : 'lane_policy';
+    await move(deps, ctl, input, `demote_policy_${n}`, 'demote_lane', why);
     return { kind: 'skip', why: 'demoted' };
   }
   // CO-17: the task runs in its vendor's subnets, which reach only that vendor's exact hosts. A
