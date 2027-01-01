@@ -17,7 +17,7 @@ import {
 import type { AuthedApi } from '../api.js';
 import type { BuildTarget } from '../../hosts.js';
 import { stepPlaceOf } from '../../step-hosts.js';
-import type { SessionStore, TabSession } from './session.js';
+import { stillOpen, type SessionStore, type TabSession } from './session.js';
 import {
   apiFailure,
   askScript,
@@ -177,22 +177,16 @@ async function refused(deps: PressDeps, tabId: number, reason: PressRefusal): Pr
   return no(reason);
 }
 
-/**
- * The session is still this tab's, read anew (Security, part 4 point 1): a Stop, a closed tab or a
- * permission taken away while the server answered ends it, and then nothing is filled or stored.
- */
-async function stillOpen(deps: PressDeps, tabId: number, s: TabSession): Promise<boolean> {
-  const now = await deps.sessions.get(tabId);
-  return now !== null && now.sessionId === s.sessionId;
-}
-
 /** Directly before the fill: the session, the address and the site's permission, all read anew. */
 async function mayFill(
   deps: PressDeps,
   tabId: number,
   s: TabSession,
 ): Promise<PressRefusal | null> {
-  if (!(await stillOpen(deps, tabId, s))) return 'session_ended';
+  if (!(await stillOpen(deps.sessions, tabId, s))) return 'session_ended';
+  // A check still pending for this application, from any tab, stops the fill (point 2).
+  if ((await deps.sessions.checks()).some((c) => c.applicationId === s.applicationId))
+    return 'check_seen';
   const url = await pageUrl(deps, tabId);
   if (url === null) return 'page_gone';
   return (await hasSitePermission(deps, url)) ? null : 'no_permission';
@@ -226,7 +220,7 @@ async function fill(
   } catch (err) {
     return no(apiFailure(err));
   }
-  if (!(await stillOpen(deps, tabId, s))) return no('session_ended');
+  if (!(await stillOpen(deps.sessions, tabId, s))) return no('session_ended');
   await deps.sessions.put(tabId, { ...s, filledAt: deps.now(), pressed: false, askSent: false });
   return { ok: true, status: f.status, counts: f.counts, yours: p.yours };
 }

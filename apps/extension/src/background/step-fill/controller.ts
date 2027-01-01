@@ -13,7 +13,7 @@ import type { BuildTarget } from '../../hosts.js';
 import { stepPlaceOf, stepScriptsFor } from '../../step-hosts.js';
 import type { StepChromeApi } from './chrome.js';
 import { press, type PressReply } from './press.js';
-import { createSessionStore, type SessionStore } from './session.js';
+import { createSessionStore, stillOpen, type SessionStore } from './session.js';
 import { apiFailure, hasSitePermission, pageUrl } from './tab.js';
 import {
   endSession,
@@ -101,6 +101,8 @@ async function noticeRead(
   } catch (err) {
     return { ok: false, reason: apiFailure(err) };
   }
+  // A Stop while the server answered is not undone (Security, part 4).
+  if (!(await stillOpen(base.sessions, tabId, s))) return { ok: false, reason: 'session_ended' };
   await base.sessions.put(tabId, { ...s, noticeSeen: true });
   return press(base, tabId);
 }

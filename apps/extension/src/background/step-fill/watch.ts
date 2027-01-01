@@ -19,7 +19,7 @@ import {
 import type { AuthedApi } from '../api.js';
 import type { BuildTarget } from '../../hosts.js';
 import { stepPlaceOf } from '../../step-hosts.js';
-import type { SessionStore, TabSession } from './session.js';
+import { stillOpen, type SessionStore, type TabSession } from './session.js';
 import { apiFailure, askScript, hasSitePermission, inject, pageUrl, type TabDeps } from './tab.js';
 import { WatchReplySchema } from './wire.js';
 
@@ -111,6 +111,8 @@ async function confirmed(
   } catch (err) {
     if (apiFailure(err) === 'not_paired') return;
   }
+  // A Stop while the server answered is not undone (Security, part 4).
+  if (!(await stillOpen(deps.sessions, tabId, s))) return;
   if (changed) await deps.sessions.drop(tabId);
   else await deps.sessions.put(tabId, { ...s, askSent: true });
   deps.changed(tabId);

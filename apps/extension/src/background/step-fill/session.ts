@@ -28,6 +28,20 @@ export type TabSession = Omit<z.infer<typeof TabSessionSchema>, 'system'> & {
   readonly system: PersonSendsSystem;
 };
 
+/**
+ * True while the tab still holds this very session, read anew. Every write after a server call
+ * asks first, so a Stop, a closed tab or a lost permission in the meantime is never undone
+ * (Security, part 4 point 1).
+ */
+export async function stillOpen(
+  sessions: Pick<SessionStore, 'get'>,
+  tabId: number,
+  s: Pick<TabSession, 'sessionId'>,
+): Promise<boolean> {
+  const now = await sessions.get(tabId);
+  return now !== null && now.sessionId === s.sessionId;
+}
+
 const keyOf = (tabId: number) => `step.tab.${String(tabId)}`;
 /** The tabs with a session, kept in storage too, so a restarted worker still finds them. */
 const TABS = 'step.tabs';
@@ -43,7 +57,7 @@ const PendingCheckSchema = z.strictObject({
   applicationId: z.uuid(),
   reason: z.enum(['check', 'blocked']),
 });
-export type PendingCheck = z.infer<typeof PendingCheckSchema>;
+type PendingCheck = z.infer<typeof PendingCheckSchema>;
 const ChecksSchema = z.array(PendingCheckSchema).max(500);
 
 export interface SessionStore {

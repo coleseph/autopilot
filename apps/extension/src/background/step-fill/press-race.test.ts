@@ -174,3 +174,92 @@ describe('points 3 to 5', () => {
     });
   });
 });
+
+describe("Security's second reading: every write after a server call asks first", () => {
+  it('a Stop while the notice is recorded is not undone', async () => {
+    // The first press meets the notice; reading it is held while the person presses Stop.
+    const unseen = rig(playing(), {
+      'extension.step_fill_open': () => ({
+        allowed: true,
+        sessionId: '0190a0b0-0000-7000-8000-0000000054b1',
+        applicationId: '0190a0b0-0000-7000-8000-0000000054b2',
+        system: 'smartrecruiters',
+        tenant: 'FixtureCo',
+        jobRef: '123',
+        notice: { version: 'fill-notice-v1', seen: false },
+        savedQuestionKeys: [],
+      }),
+      'extension.step_fill_notice': () =>
+        (async () => {
+          await unseen.send({ type: 'step.stop', tabId: 7 });
+          return { seen: true };
+        })(),
+    });
+    expect(await unseen.send({ type: 'step.press', tabId: 7 })).toEqual({
+      ok: false,
+      reason: 'notice',
+    });
+    expect(await unseen.send({ type: 'step.notice', tabId: 7 })).toEqual({
+      ok: false,
+      reason: 'session_ended',
+    });
+    expect(await unseen.step.sessions.get(7)).toBeNull();
+    expect(unseen.events).not.toContain('message:step.fill');
+  });
+
+  it('a Stop while confirmed is answered is not undone, and no watch follows', async () => {
+    const holder: { r?: ReturnType<typeof rig> } = {};
+    const r = rig(playing(), {
+      'extension.step_fill_confirmed': () =>
+        (async () => {
+          if (holder.r !== undefined) await stop(holder.r);
+          return { state: 'approved', changed: false };
+        })(),
+    });
+    holder.r = r;
+    expect(await r.send({ type: 'step.press', tabId: 7 })).toMatchObject({ ok: true });
+    for (const cb of r.listeners.updated) cb(7, { status: 'complete' });
+    for (let i = 0; i < 8; i += 1) await flush();
+    expect(r.ids()).toContain('extension.step_fill_confirmed');
+    expect(await r.step.sessions.get(7)).toBeNull();
+    const watches = r.injected.filter((f) => f.startsWith('watch/')).length;
+    for (const cb of r.listeners.updated) cb(7, { status: 'complete' });
+    for (let i = 0; i < 8; i += 1) await flush();
+    expect(r.injected.filter((f) => f.startsWith('watch/')).length).toBe(watches);
+  });
+
+  it('a check pending from another tab stops a fill of the same application', async () => {
+    const reply = { fill: FILL_OK as object };
+    const script = (msg: { type: string }) =>
+      msg.type === 'step.plan' ? PLAN_OK : msg.type === 'step.fill' ? reply.fill : undefined;
+    let opened = 0;
+    const r = rig(script, {
+      // Each tab gets its own session of the same application.
+      'extension.step_fill_open': () => ({
+        allowed: true,
+        sessionId: `0190a0b0-0000-7000-8000-00000000${String(5500 + (opened += 1))}`,
+        applicationId: '0190a0b0-0000-7000-8000-0000000054a2',
+        system: 'smartrecruiters',
+        tenant: 'FixtureCo',
+        jobRef: '123',
+        notice: { version: 'fill-notice-v1', seen: true },
+        savedQuestionKeys: [],
+      }),
+      'extension.step_fill_ended': () => {
+        throw new Error('down');
+      },
+    });
+    expect(await r.send({ type: 'step.press', tabId: 8 })).toMatchObject({ ok: true });
+    reply.fill = { ...FILL_OK, status: 'check' };
+    await r.send({ type: 'step.press', tabId: 7 });
+    expect(await r.step.sessions.checks()).toHaveLength(1);
+    reply.fill = FILL_OK;
+    const fills = r.events.filter((e) => e === 'message:step.fill').length;
+    expect(await r.send({ type: 'step.press', tabId: 8 })).toEqual({
+      ok: false,
+      reason: 'check_seen',
+    });
+    expect(r.events.filter((e) => e === 'message:step.fill').length).toBe(fills);
+    expect(r.ids().filter((id) => id === 'extension.step_fill_open')).toHaveLength(2);
+  });
+});
