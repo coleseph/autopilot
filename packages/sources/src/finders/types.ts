@@ -3,7 +3,10 @@ import type { SourceIdentity } from '../registry/identity.js';
 /** One sighting of a source by a finder. The key and its address always come from `sourceOf`. */
 export interface FinderProposal {
   readonly source: SourceIdentity;
-  /** Where it was seen, with no query and no fragment: an index page, a homepage, a posting. */
+  /**
+   * Where it was seen: a homepage or a posting with no query and no fragment (`evidenceOf`), or
+   * the index request we made ourselves, whose query is our own pattern and page number.
+   */
   readonly evidenceUrl?: string | undefined;
   readonly companyHint?: string | undefined;
   /** It came from a person's submission. The person is never carried along. */

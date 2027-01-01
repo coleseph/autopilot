@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '863a9cb7d686c72fd3d50198cb4db08cea6bacb31c0bc075fa82f47ddb46a4cb';
+export const REGISTER_HASH = '2b6211a13319232e46d29d20fe18796327759e697f5139d7c2dba7e016279357';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -184,6 +184,10 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'auto_attempts.token_hash': { cls: 'S2', flags: '' },
   'auto_attempts.updated_at': { cls: 'S1', flags: '' },
   'auto_attempts.user_id': { cls: 'S1', flags: '' },
+  'auto_runner_slots.attempt_id': { cls: 'S1', flags: '' },
+  'auto_runner_slots.held_until': { cls: 'S0', flags: '' },
+  'auto_runner_slots.slot': { cls: 'S0', flags: '' },
+  'auto_runner_slots.vendor': { cls: 'S0', flags: '' },
   'billing_card_exceptions.created_at': { cls: 'S0', flags: '' },
   'billing_card_exceptions.fingerprint_hmac': { cls: 'S2', flags: 'H' },
   'billing_card_exceptions.granted_by': { cls: 'S1', flags: '' },
@@ -1574,6 +1578,23 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'send_pilot_runs.route': { cls: 'S0', flags: '' },
   'send_pilot_runs.trace_id': { cls: 'S1', flags: '' },
   'send_pilot_runs.verdict': { cls: 'S0', flags: '' },
+  'send_presses.application_id': { cls: 'S1', flags: '' },
+  'send_presses.attempt_id': { cls: 'S1', flags: '' },
+  'send_presses.client': { cls: 'S0', flags: '' },
+  'send_presses.created_at': { cls: 'S1', flags: '' },
+  'send_presses.draft_version': { cls: 'S1', flags: '' },
+  'send_presses.form_schema_id': { cls: 'S0', flags: '' },
+  'send_presses.id': { cls: 'S1', flags: '' },
+  'send_presses.inputs_hash': { cls: 'S1', flags: 'H' },
+  'send_presses.pressed_at': { cls: 'S1', flags: '' },
+  'send_presses.route': { cls: 'S0', flags: '' },
+  'send_presses.settled_at': { cls: 'S1', flags: '' },
+  'send_presses.statements': { cls: 'S1', flags: 'UF' },
+  'send_presses.status': { cls: 'S1', flags: '' },
+  'send_presses.updated_at': { cls: 'S1', flags: '' },
+  'send_presses.user_id': { cls: 'S1', flags: '' },
+  'send_presses.view_hash': { cls: 'S1', flags: 'H' },
+  'send_presses.void_reason': { cls: 'S1', flags: '' },
   'send_route_health.ats': { cls: 'S0', flags: '' },
   'send_route_health.confirmed_auto': { cls: 'S0', flags: '' },
   'send_route_health.confirmed_hand': { cls: 'S0', flags: '' },
@@ -1656,6 +1677,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'source_candidates.found_by_user': { cls: 'S0', flags: '' },
   'source_candidates.id': { cls: 'S0', flags: '' },
   'source_candidates.last_seen_at': { cls: 'S0', flags: '' },
+  'source_candidates.moved_from_board_id': { cls: 'S0', flags: '' },
   'source_candidates.next_check_at': { cls: 'S0', flags: '' },
   'source_candidates.reason': { cls: 'S0', flags: '' },
   'source_candidates.seen_count': { cls: 'S0', flags: '' },
