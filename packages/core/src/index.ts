@@ -22,3 +22,4 @@ export * from './delivery/index.js';
 export * from './employer/index.js';
 export * from './start/index.js';
 export * from './events/index.js';
+export * from './sponsorship/index.js';
