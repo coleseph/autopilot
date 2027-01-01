@@ -1,5 +1,5 @@
 {
-  "id": "2e1141d7-14f6-465f-8f92-f94bfaf218d1",
+  "id": "ce0aa986-392c-4d43-abf5-3a622b632087",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4871,6 +4871,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "source_key": {
+          "name": "source_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4957,6 +4963,21 @@
             },
             {
               "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_boards_source_key_key": {
+          "name": "company_boards_source_key_key",
+          "columns": [
+            {
+              "expression": "source_key",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -23109,6 +23130,317 @@
         "shared_candidate_cards_skills_ck": {
           "name": "shared_candidate_cards_skills_ck",
           "value": "cardinality(\"shared_candidate_cards\".\"skill_keys\") <= 5"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.source_candidates": {
+      "name": "source_candidates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "source_key": {
+          "name": "source_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finder": {
+          "name": "finder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "found_at": {
+          "name": "found_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "evidence_url": {
+          "name": "evidence_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "company_hint": {
+          "name": "company_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "found_by_user": {
+          "name": "found_by_user",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'proposed'"
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_check_at": {
+          "name": "next_check_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "board_id": {
+          "name": "board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seen_count": {
+          "name": "seen_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "source_candidates_source_key_key": {
+          "name": "source_candidates_source_key_key",
+          "columns": [
+            {
+              "expression": "source_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "source_candidates_next_check_idx": {
+          "name": "source_candidates_next_check_idx",
+          "columns": [
+            {
+              "expression": "next_check_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"source_candidates\".\"status\" = 'proposed'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "source_candidates_board_idx": {
+          "name": "source_candidates_board_idx",
+          "columns": [
+            {
+              "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "source_candidates_board_id_company_boards_id_fk": {
+          "name": "source_candidates_board_id_company_boards_id_fk",
+          "tableFrom": "source_candidates",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_candidates_key_shape": {
+          "name": "source_candidates_key_shape",
+          "value": "\"source_candidates\".\"source_key\" ~ '^(ats|site):[^[:space:]]+$' AND length(\"source_candidates\".\"source_key\") <= 300"
+        },
+        "source_candidates_finder_known": {
+          "name": "source_candidates_finder_known",
+          "value": "\"source_candidates\".\"finder\" IN ('common_crawl', 'homepage', 'posting_link', 'user', 'employer', 'directory')"
+        },
+        "source_candidates_status_known": {
+          "name": "source_candidates_status_known",
+          "value": "\"source_candidates\".\"status\" IN ('proposed', 'accepted', 'rejected', 'duplicate')"
+        },
+        "source_candidates_reason_known": {
+          "name": "source_candidates_reason_known",
+          "value": "\"source_candidates\".\"reason\" IS NULL OR \"source_candidates\".\"reason\" IN ('forbidden_host', 'terms', 'robots_disallowed', 'robots_unreadable', 'not_live', 'no_jobs', 'bot_check', 'unsupported') OR \"source_candidates\".\"reason\" ~ '^same_jobs_as:[0-9a-f-]{36}$'"
+        },
+        "source_candidates_accepted_has_board": {
+          "name": "source_candidates_accepted_has_board",
+          "value": "(\"source_candidates\".\"status\" = 'accepted') = (\"source_candidates\".\"board_id\" IS NOT NULL)"
+        },
+        "source_candidates_lengths": {
+          "name": "source_candidates_lengths",
+          "value": "length(\"source_candidates\".\"url\") <= 2048 AND length(\"source_candidates\".\"evidence_url\") <= 2048 AND length(\"source_candidates\".\"company_hint\") <= 200"
+        },
+        "source_candidates_counts": {
+          "name": "source_candidates_counts",
+          "value": "\"source_candidates\".\"attempts\" >= 0 AND \"source_candidates\".\"seen_count\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.source_finder_runs": {
+      "name": "source_finder_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "finder": {
+          "name": "finder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requests": {
+          "name": "requests",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "stopped_at": {
+          "name": "stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stop_reason": {
+          "name": "stop_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "source_finder_runs_finder_idx": {
+          "name": "source_finder_runs_finder_idx",
+          "columns": [
+            {
+              "expression": "finder",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_finder_runs_finder_known": {
+          "name": "source_finder_runs_finder_known",
+          "value": "\"source_finder_runs\".\"finder\" IN ('common_crawl', 'homepage', 'posting_link')"
+        },
+        "source_finder_runs_stop_reason_known": {
+          "name": "source_finder_runs_stop_reason_known",
+          "value": "\"source_finder_runs\".\"stop_reason\" IS NULL OR \"source_finder_runs\".\"stop_reason\" IN ('done', 'requests', 'bytes', 'time', 'lease_lost', 'error')"
+        },
+        "source_finder_runs_stop_shape": {
+          "name": "source_finder_runs_stop_shape",
+          "value": "(\"source_finder_runs\".\"stopped_at\" IS NULL) = (\"source_finder_runs\".\"stop_reason\" IS NULL)"
+        },
+        "source_finder_runs_counts": {
+          "name": "source_finder_runs_counts",
+          "value": "\"source_finder_runs\".\"requests\" >= 0 AND \"source_finder_runs\".\"bytes\" >= 0"
         }
       },
       "isRLSEnabled": false

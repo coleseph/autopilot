@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'e98bf683e06c00f3514aa27c8f89cc3e60bca7cd4c087e788d3cbde278a3c96a';
+export const REGISTER_HASH = '3382a3c90543c29b2c1bbbb3790e54f506acdccfaa806136888d702584e23eca';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2012,6 +2012,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'retired_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_key',
         cls: 'S0',
         flags: '',
       },
@@ -9373,6 +9378,140 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'hidden',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'source_candidates',
+    owner: 'global',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'url',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'finder',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'found_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'evidence_url',
+        cls: 'S0',
+        flags: 'U',
+      },
+      {
+        name: 'company_hint',
+        cls: 'S0',
+        flags: 'U',
+      },
+      {
+        name: 'found_by_user',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'attempts',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'next_check_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'decided_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seen_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'source_finder_runs',
+    owner: 'global',
+    retention: '90 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'finder',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'cursor',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'requests',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'bytes',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'started_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stopped_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stop_reason',
         cls: 'S0',
         flags: '',
       },
