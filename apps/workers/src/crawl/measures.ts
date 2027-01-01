@@ -6,14 +6,14 @@
  */
 import { CRAWL_SHAPE_VENDORS } from '@autopilot/observability/alert-rules';
 import { currentOrigin, defineGauge } from '@autopilot/observability';
+import { type DataAccess } from '@autopilot/db';
 import {
   crawlRatios,
   readCoverageDayAgo,
   staleHosts,
   writeCrawlMeasures,
   type CrawlMeasureRow,
-  type DataAccess,
-} from '@autopilot/db';
+} from '@autopilot/db/crawl-measures';
 import { sql } from 'drizzle-orm';
 
 /** A value is reported for 30 minutes, three passes, then dropped: a stopped pass shows as missing data. */

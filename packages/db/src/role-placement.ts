@@ -128,9 +128,16 @@ export async function placeJobsInRoles(
     roleOf = await rolesOf(tx, involved);
   }
   await flush();
-  await refreshRoles(tx, { roleIds: [...touched], ...input });
-  // T-828 D4: the commit in which a job first has its role is the end of its first-seen-to-searchable time.
-  const born = (await rolesOf(tx, roleless)).entries();
+  await finish(tx, { touched, roleless, ...input });
+}
+
+/** Refresh the roles a pass touched. T-828 D4: the commit in which a job first has its role ends its first-seen-to-searchable time. */
+async function finish(
+  tx: Tx,
+  a: { touched: ReadonlySet<string>; roleless: readonly string[]; reason: string; traceId: string },
+): Promise<void> {
+  await refreshRoles(tx, { roleIds: [...a.touched], reason: a.reason, traceId: a.traceId });
+  const born = await rolesOf(tx, a.roleless);
   await countSearchable(
     tx,
     [...born].filter(([, role]) => role !== null).map(([id]) => id),
