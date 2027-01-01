@@ -15,7 +15,7 @@ import {
 } from '@autopilot/db/testing';
 import { createGateway, createMemoryLedger, type TransportResponse } from '@autopilot/llm-gateway';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
-import { runIntroRequest } from './intro.js';
+import { buildIntroRequest } from './intro.js';
 
 const it = originIt(vitestIt);
 const A = randomUUID();
@@ -88,20 +88,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 intro request', () => {
     const r = await ask('intro_30', []);
     const gw = gatewayOf(pieces(7));
     expect(
-      await runIntroRequest({ data, gateway: gw }, { userId: A, requestId: r?.id ?? '' }),
+      await buildIntroRequest({ data, gateway: gw }, { userId: A, requestId: r?.id ?? '' }),
     ).toBe('ready');
     const versions = await data.withUserTx(A, (tx) => listIntroVersions(tx, A));
     expect(versions).toHaveLength(1);
     expect(versions[0]?.factIds).toEqual([fact]);
     expect(
-      await runIntroRequest({ data, gateway: gw }, { userId: A, requestId: r?.id ?? '' }),
+      await buildIntroRequest({ data, gateway: gw }, { userId: A, requestId: r?.id ?? '' }),
     ).toBe('skipped');
   });
 
   it('refuses a reason kind with no words without calling the model', async () => {
     seen.length = 0;
     const r = await ask('gap', []);
-    const out = await runIntroRequest(
+    const out = await buildIntroRequest(
       { data, gateway: gatewayOf(pieces(7)) },
       { userId: A, requestId: r?.id ?? '' },
     );
@@ -117,7 +117,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 intro request', () => {
   it('never sends words that the screen would cut, and empties them', async () => {
     seen.length = 0;
     const r = await ask('gap', ['I was out of work because of my depression.']);
-    const out = await runIntroRequest(
+    const out = await buildIntroRequest(
       { data, gateway: gatewayOf(pieces(7)) },
       { userId: A, requestId: r?.id ?? '' },
     );
@@ -133,7 +133,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 intro request', () => {
   it('skips a request that belongs to someone else', async () => {
     const r = await ask('intro_30', []);
     expect(
-      await runIntroRequest(
+      await buildIntroRequest(
         { data, gateway: gatewayOf(pieces(7)) },
         { userId: B, requestId: r?.id ?? '' },
       ),

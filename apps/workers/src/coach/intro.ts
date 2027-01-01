@@ -211,7 +211,7 @@ export async function draftIntro(
   };
 }
 
-export async function buildIntro(deps: IntroDeps, req: IntroRequest): Promise<IntroOutcome> {
+async function buildIntro(deps: IntroDeps, req: IntroRequest): Promise<IntroOutcome> {
   return withSpan(
     'coach.intro_answer',
     async (span) => {
@@ -240,7 +240,7 @@ export type IntroRequestOutcome = 'skipped' | 'ready' | 'off_length' | IntroRefu
  * it came out, and closes the request, which clears the words. The return value is an enum, so it
  * is safe in a workflow checkpoint.
  */
-export async function runIntroRequest(
+export async function buildIntroRequest(
   deps: IntroDeps,
   req: { readonly userId: string; readonly requestId: string },
 ): Promise<IntroRequestOutcome> {
@@ -254,15 +254,14 @@ export async function runIntroRequest(
     jobId: queued.jobId,
     ownWords: queued.ownWords,
   });
-  let refusedAtSave: string | null = null;
-  await deps.data.withUserTx(req.userId, async (tx) => {
+  const savedOk = await deps.data.withUserTx(req.userId, async (tx): Promise<boolean> => {
     if (out.status === 'refused') {
       await completeIntroRequest(tx, req.userId, req.requestId, {
         status: 'refused',
         refusal: out.reason,
         versionId: null,
       });
-      return;
+      return true;
     }
     let saved;
     try {
@@ -274,20 +273,20 @@ export async function runIntroRequest(
       });
     } catch (err) {
       if (!(err instanceof IntroSaveError)) throw err;
-      refusedAtSave = err.reason;
       await completeIntroRequest(tx, req.userId, req.requestId, {
         status: 'refused',
         refusal: `save_${err.reason}`,
         versionId: null,
       });
-      return;
+      return false;
     }
     await completeIntroRequest(tx, req.userId, req.requestId, {
       status: out.status,
       refusal: null,
       versionId: saved.id,
     });
+    return true;
   });
-  if (refusedAtSave !== null) return 'failed';
+  if (!savedOk) return 'failed';
   return out.status === 'refused' ? out.reason : out.status;
 }

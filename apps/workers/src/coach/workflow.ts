@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
 import { startsWorkflow } from '../workflows/dispatcher.js';
 import { step } from '../workflows/steps.js';
-import { runIntroRequest, type IntroDeps, type IntroRequestOutcome } from './intro.js';
+import { buildIntroRequest, type IntroDeps, type IntroRequestOutcome } from './intro.js';
 import { buildPrepPack, type PrepPackDeps, type PrepPackOutcome } from './prep.js';
 
 export const PrepPackInput = z.object({
@@ -44,7 +44,7 @@ export function registerIntroAnswer(deps: IntroDeps) {
   return defineWorkflow(
     'coach.intro_answer',
     IntroAnswerInput,
-    (input): Promise<IntroRequestOutcome> => step('build', () => runIntroRequest(deps, input)),
+    (input): Promise<IntroRequestOutcome> => step('build', () => buildIntroRequest(deps, input)),
   );
 }
 
