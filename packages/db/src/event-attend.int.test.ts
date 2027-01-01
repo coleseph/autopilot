@@ -108,7 +108,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 registering and cancelling', 
     for (const id of [ev.draft, ev.test, randomUUID()])
       expect(await register(users[0], id)).toContain('no such event');
     expect(await register(users[0], ev.over)).toContain('event_over');
-    const n = await admin.query('SELECT count(*)::int AS n FROM event_registrations');
+    const n = await admin.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM event_registrations',
+    );
     expect(n.rows[0]?.n).toBe(0);
   });
 

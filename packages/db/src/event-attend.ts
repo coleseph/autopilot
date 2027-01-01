@@ -24,7 +24,7 @@ export interface EventSummary {
   readonly registration: { readonly id: string; readonly state: string } | null;
 }
 
-interface Row {
+type Row = {
   id: string;
   kind: string;
   place: string;
@@ -40,7 +40,7 @@ interface Row {
   revision: string;
   reg_id: string | null;
   reg_state: string | null;
-}
+};
 
 const SELECT = sql`
   SELECT e.id, e.kind, e.place, e.access, e.status, e.title, e.text, e.address, e.time_zone,
