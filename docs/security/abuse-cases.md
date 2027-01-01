@@ -11,7 +11,7 @@ Ways the product itself could be misused, by users or through users, with the co
 | [AB-05](#ab-05) | Fabricated experience | T-401, T-404, T-203 |
 | [AB-06](#ab-06) | Multi-accounting to evade caps or free tiers | T-103, T-508, T-504 |
 | [AB-07](#ab-07) | Applying on behalf of other people (agency farms) | T-202, T-203 |
-| [AB-08](#ab-08) | Asking the product to beat bot protection | T-405, T-409, T-003, T-954 |
+| [AB-08](#ab-08) | Asking the product to beat bot protection | T-405, T-409, T-003, T-954, T-889 |
 | [AB-09](#ab-09) | Extension used on unsupported or forbidden sites | T-408 |
 | [AB-10](#ab-10) | Using LLM routes as a free general-purpose model | T-106, T-113 |
 | [AB-11](#ab-11) | Hosting abuse on portfolio sites | T-605 |
@@ -106,8 +106,8 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** A user wants Auto to get past CAPTCHA or login walls.
 - **How:** Requests a setting, or reports challenges as bugs.
-- **Controls:** Not possible by design: a visible, interactive or unclassifiable check, an emailed code or a login wall aborts to needs-you; a passive check is never touched or influenced and is passed only openly, through SubmitGate, once the system's T-959 pilot switch is on (ADR-0034); no solver or stealth code exists; Semgrep bans solver, stealth, fingerprint and human-movement packages and any read or write of a check's token.
-- **Owner items:** T-405, T-409, T-003, T-954
+- **Controls:** Not possible by design: a visible, interactive or unclassifiable check, an emailed code or a login wall aborts to needs-you; a passive check is never touched or influenced and is passed only openly, through SubmitGate, once the system's T-959 pilot switch is on (ADR-0034), or by the person's own press after the extension filled the form (T-889); no solver or stealth code exists; Semgrep bans solver, stealth, fingerprint and human-movement packages and any read or write of a check's token.
+- **Owner items:** T-405, T-409, T-003, T-954, T-889
 - **Detection signal:** Challenge-abort rate per board (moves board to One-tap).
 
 ## AB-09
@@ -256,9 +256,9 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** Someone wants to read what another person tells the start chat.
 - **How:** Stores a first fact, puts that cookie into the other person's browser and comes back to read what was added.
-- **Controls:** A __Host- cookie cannot be set from another site, a subdomain or plain HTTP, so this needs hands on the browser; the panel shows every stored fact, and nothing is saved to an account before the person has seen it (T-869). Accepted residual (T-863 D2).
+- **Controls:** Every write of a fact replaces the token and the key, so the planted cookie opens nothing that is saved after it (T-863 D2). A __Host- cookie cannot be set from another site, a subdomain or plain HTTP. Accepted residual: the other person starts with foreign facts; the panel shows them, and nothing is saved to an account before the person has seen it (T-869).
 - **Owner items:** T-863, T-869
-- **Detection signal:** None on our side: it looks like one visitor.
+- **Detection signal:** 409 start_busy for a token replaced long ago.
 
 ## AB-24
 

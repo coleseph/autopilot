@@ -11,6 +11,7 @@ import {
   resolveNotificationPrefs,
   type Profile,
   type RouteContract,
+  type StartAnswer,
 } from '@autopilot/contracts';
 import type { GmailConnectService } from '@autopilot/inbox';
 import type { FastifyInstance } from 'fastify';
@@ -27,6 +28,9 @@ import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { AiConsentService } from '../src/ai-consent/types';
 import type { CompanyPagesService } from '../src/company-pages/types';
+import type { StartService } from '../src/start/types';
+import type { CurrentEmployerService } from '../src/current-employer/types';
+import type { SavedSearchService } from '../src/saved-searches/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
@@ -206,6 +210,19 @@ export const fakeAiConsent: AiConsentService = {
     }),
 };
 
+const NO_START: StartAnswer = {
+  state: { v: 1, facts: {}, asked: [], skipped: [], declined: [] },
+  count: { is: 'not_counted' },
+  jobs: { is: 'not_counted' },
+  rulesOnly: true,
+};
+/** Static start service (T-863); the real one is exercised in start.int.test.ts. */
+export const fakeStart: StartService = {
+  get: () => Promise.resolve(NO_START),
+  change: () => Promise.resolve(NO_START),
+  clear: () => Promise.resolve(NO_START),
+};
+
 export const fakeCompanyPages: CompanyPagesService = {
   list: () => Promise.resolve({ requests: [] }),
   create: (_tx, _userId, input) =>
@@ -234,10 +251,34 @@ export const fakeSendApproval: SendApprovalService = {
   withdraw: () => Promise.resolve({ withdrawnAt: '2026-12-26T00:00:00.000Z', alreadySending: 0 }),
 };
 
+const FAKE_EMPLOYER_VIEW = { answered: false, none: false, employers: [] };
+export const fakeCurrentEmployer: CurrentEmployerService = {
+  view: () => Promise.resolve(FAKE_EMPLOYER_VIEW),
+  save: () => Promise.resolve(FAKE_EMPLOYER_VIEW),
+};
+
+const FAKE_SAVED_SEARCH = {
+  id: '0190f000-0000-7000-8000-0000000000b1',
+  name: 'Staff engineer',
+  filters: {},
+  cadence: 'daily' as const,
+  byEmail: false,
+  byPush: false,
+  paused: false,
+  createdAt: '2026-12-31T00:00:00.000Z',
+};
+export const fakeSavedSearches: SavedSearchService = {
+  list: () => Promise.resolve({ items: [] }),
+  create: () => Promise.resolve(FAKE_SAVED_SEARCH),
+  patch: () => Promise.resolve(FAKE_SAVED_SEARCH),
+  remove: () => Promise.resolve({ deleted: true }),
+};
+
 /** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
 export const fakeGmail: GmailConnectService = {
   status: () =>
     Promise.resolve({
+      offered: true,
       connected: false,
       status: 'not_connected',
       mode: null,
@@ -389,6 +430,7 @@ export const fakeApplications: ApplicationsService = {
       state: 'awaiting_review',
       draftVersion: 1,
       placementReasons: [],
+      atExcludedEmployer: false,
       posting: { title: 'Engineer', company: 'Example', requirements: [] },
       resume: { summary: null, sections: [], skills: [] },
       coverLetter: null,
@@ -477,6 +519,15 @@ export const fakeDocuments: DocumentsService = {
       contentBase64: 'JVBERg==',
     }),
   ensureResume: () => Promise.resolve(null),
+  firstResume: () => Promise.resolve({ sections: [], skills: [], leftOut: [] }),
+  firstResumeFile: (_u, format) =>
+    Promise.resolve({
+      filename: `resume.${format}`,
+      mimeType: 'application/pdf',
+      sha256: 'a'.repeat(64),
+      size: 4,
+      contentBase64: 'JVBERg==',
+    }),
 };
 
 export const fakeInsights: InsightsService = {
@@ -501,6 +552,7 @@ export const fakeInterviews: InterviewsService = {
   list: () => Promise.resolve([]),
   schedule: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'scheduled' }),
   link: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'to_schedule' }),
+  setKind: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'to_schedule' }),
   thankYou: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'done' }),
   dismiss: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'dismissed' }),
   prepPack: (_tx, _u, itemId) =>
@@ -658,7 +710,10 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     preferences: fakePreferences,
     aiConsent: fakeAiConsent,
     companyPages: fakeCompanyPages,
+    start: fakeStart,
     sendApproval: fakeSendApproval,
+    currentEmployer: fakeCurrentEmployer,
+    savedSearches: fakeSavedSearches,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {
       search: () => Promise.resolve({ results: [], next: null }),

@@ -16,6 +16,23 @@ const OWNER: AuthPolicy = {
   idParam: 'itemId',
 };
 
+export const INTERVIEW_KIND_IDS = [
+  'recruiter_screen',
+  'hiring_manager',
+  'technical',
+  'onsite',
+  'one_way_video',
+  'ai_interviewer',
+  'online_assessment',
+  'take_home',
+  'coding',
+  'system_design',
+  'case',
+  'panel',
+] as const;
+export const InterviewKind = z.enum(INTERVIEW_KIND_IDS);
+export type InterviewKind = z.infer<typeof InterviewKind>;
+
 export const InterviewItem = z.object({
   id: Id,
   applicationId: Id.nullable(),
@@ -29,6 +46,23 @@ export const InterviewItem = z.object({
   createdAt: z.iso.datetime(),
   /** The person's IANA zone (T-847): a reply-by day ends at its last second there. Null means UTC. */
   timeZone: z.string().max(64).nullable(),
+  /** When the employer cancelled the calendar event (T-847). Absent or null: not cancelled. */
+  cancelledAt: z.iso.datetime().nullable().optional(),
+  /** The kind of interview (T-845) and who set it: the suggestion from the invitation, or the person. */
+  kind: InterviewKind.nullable().optional(),
+  kindSource: z.enum(['suggested', 'chosen']).nullable().optional(),
+  /** What the invitation's calendar part said: place, link, format, people. Null: none came. */
+  invitation: z
+    .object({
+      endsAt: z.iso.datetime().nullable(),
+      timeZone: z.string().max(64).nullable(),
+      location: z.string().max(200).nullable(),
+      meetingUrl: z.url({ protocol: /^https$/ }).nullable(),
+      format: z.enum(['video', 'phone', 'onsite']).nullable(),
+      interviewers: z.array(z.string().max(80)).max(5),
+    })
+    .nullable()
+    .optional(),
 });
 export type InterviewItem = z.infer<typeof InterviewItem>;
 
@@ -61,6 +95,16 @@ export const interviewsLink = defineContract({
   path: '/v1/interviews/:itemId/link',
   params: Params,
   body: strict({ applicationId: Id }),
+  response: Done,
+  auth: withMobile(OWNER),
+});
+
+export const interviewsKind = defineContract({
+  id: 'interviews.kind',
+  method: 'POST',
+  path: '/v1/interviews/:itemId/kind',
+  params: Params,
+  body: strict({ kind: InterviewKind }),
   response: Done,
   auth: withMobile(OWNER),
 });

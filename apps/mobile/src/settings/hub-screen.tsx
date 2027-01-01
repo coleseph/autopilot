@@ -10,6 +10,7 @@ export const MOBILE_SETTINGS_PAGES = [
   'billing',
   'privacy',
   'sending',
+  'employer',
   'notifications',
 ] as const;
 

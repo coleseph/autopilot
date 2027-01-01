@@ -357,4 +357,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
       { action: 'ops.switch', target_id: 'billing.links.off.ios=on' },
     ]);
   });
+
+  it('T-863: start_chat is off without a row, and an operator opens and closes it on the record', async () => {
+    const turn = (on: boolean) =>
+      withOpsTx(odb, ops, (tx) =>
+        setGlobalSwitch(tx, {
+          key: 'start_chat',
+          on,
+          actor: staff,
+          traceId: testTraceOrigin().traceId,
+        }),
+      );
+    expect(await read(['start_chat'])).toBe(false);
+    await turn(true);
+    expect(await read(['start_chat'])).toBe(true);
+    await turn(false);
+    expect(await read(['start_chat'])).toBe(false);
+    const rows = await tdb.pool.query(
+      "SELECT actor, target_id FROM audit_events WHERE target_id LIKE 'start_chat=%' ORDER BY created_at, id",
+    );
+    expect(rows.rows).toEqual([
+      { actor: staff, target_id: 'start_chat=on' },
+      { actor: staff, target_id: 'start_chat=off' },
+    ]);
+  });
 });

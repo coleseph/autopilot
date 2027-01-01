@@ -10,6 +10,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { FORM_USABLE_J } from './crawl-detail.js';
+import { loadEmployerVerdict } from './employer-facts.js';
 import type { Tx } from './tx.js';
 
 export interface SendFactRow {
@@ -39,6 +40,8 @@ export interface RawSendFacts {
   readonly formBeingRead: boolean;
   /** The T-975 block list is not built yet, so no company is blocked; T-975 wires it here (T-969 D11). */
   readonly companyBlocked: boolean;
+  /** T-998: unanswered, clear, never or uncertain; unanswered is never read as no. */
+  readonly employer: 'unanswered' | 'clear' | 'never' | 'uncertain';
   /**
    * Set for an in-app job (form host `autopilot`, T-969). Until T-969 part 2 reads the organisation's
    * verification date, every in-app organisation counts as new: one-click sends only (condition 2).
@@ -51,6 +54,8 @@ interface Head extends Record<string, unknown> {
   job_id: string | null;
   company_id: string | null;
   dup_company_id: string | null;
+  company_name: string | null;
+  dup_company_name: string | null;
   score: number | null;
   daily_cap: number | null;
   fit_threshold: number | null;
@@ -128,6 +133,7 @@ export async function loadSendFacts(
 ): Promise<RawSendFacts | null> {
   const head = await tx.execute<Head>(sql`
     SELECT a.profile_id, a.job_id, j.company_id, dj.company_id AS dup_company_id, m.score,
+           co.name AS company_name, dco.name AS dup_company_name,
            p.daily_cap, p.fit_threshold,
            EXISTS (SELECT 1 FROM posting_report_flags f
                     WHERE f.job_id IN (a.job_id, j.duplicate_of)
@@ -150,15 +156,18 @@ export async function loadSendFacts(
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
       LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id LEFT JOIN jobs dj ON dj.id = j.duplicate_of
+      LEFT JOIN companies co ON co.id = j.company_id LEFT JOIN companies dco ON dco.id = dj.company_id
       LEFT JOIN matches m ON m.id = a.match_id LEFT JOIN profiles p ON p.id = a.profile_id
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const h = head.rows[0];
   if (h === undefined || h.profile_id === null) return null;
   const answers = await answerFacts(tx, userId, applicationId);
+  const companyIds = [h.company_id, h.dup_company_id].filter((x): x is string => x !== null);
+  const companyNames = [h.company_name, h.dup_company_name].filter((x): x is string => x !== null);
   const unmapped = await unmappedFields(tx, userId, applicationId);
   return {
     profileId: h.profile_id,
-    companyIds: [h.company_id, h.dup_company_id].filter((x): x is string => x !== null),
+    companyIds,
     fit: h.score ?? 0,
     profileDailyCap: h.daily_cap,
     profileFitThreshold: h.fit_threshold,
@@ -169,6 +178,7 @@ export async function loadSendFacts(
     duplicate: h.duplicate,
     formBeingRead: h.form_reading,
     companyBlocked: false,
+    employer: await loadEmployerVerdict(tx, userId, { companyIds, companyNames }),
     employerOrg: h.native ? { verifiedDaysAgo: null } : null,
   };
 }
@@ -193,5 +203,6 @@ export async function countSendingUnder(
 
 // Read with the send facts at the click and at the draft step (T-956 part 4).
 export * from './placement-facts.js';
+export * from './employer-facts.js';
 export * from './draft-placement.js';
 export * from './queue-reserve.js';

@@ -29,7 +29,7 @@ GATE_TITLES = {
     "G7": "Restore drill under RTO and RPO",
     "G8": "Threat model and abuse cases re-reviewed",
     "G9": "ATS and aggregator terms reviewed",
-    "G10": "Google CASA and restricted-scope approval",
+    "G10": "Google CASA approval (blocks offering Gmail, not the launch)",
     "G11": "DEK unwrap isolated to a privacy worker role",
     "G12": "Review carry-overs closed",
 }
@@ -511,8 +511,17 @@ def evaluate(reg, ctx, as_of, reqs=None, na=None, threat_ids=None, mapped=None, 
     # G10
     casa = ctx.text("docs/security/casa/status.json")
     st = json.loads(casa) if casa else {}
-    gate("G10", [f"casa/status.json: {k} not set" for k in ("letterOfValidationOn", "restrictedScopeApprovedOn")
-                 if not st.get(k)])
+    # T-1018 (ADR-0043): Google's approval no longer blocks the launch. It blocks one thing: offering the Gmail
+    # connection. With gmailOffered false the gate passes without a Letter of Validation; with it true (or not
+    # stated) all three records must exist, the last being the answer to lawyer question 39 on Google's AI addendum.
+    offered = st.get("gmailOffered")
+    if offered is False:
+        g10 = []
+    else:
+        g10 = ([] if offered is True else ["casa/status.json: gmailOffered not set (false keeps Gmail off)"]) + [
+            f"casa/status.json: {k} not set" for k in ("letterOfValidationOn", "restrictedScopeApprovedOn",
+                                                      "addendumAnswerRecordedOn") if not st.get(k)]
+    gate("G10", g10)
     # G11
     pol = ctx.text("infra/test/policy.test.ts") or ""
     svc = ctx.text("infra/test/services.test.ts") or ""

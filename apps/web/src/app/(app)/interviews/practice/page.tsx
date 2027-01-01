@@ -2,7 +2,13 @@ import { ActionForm, Badge, Button, EmptyState, ErrorState, PageHeader } from '@
 import type { Metadata } from 'next';
 import { TurnOnAi } from '../../../../components/turn-on-ai.js';
 import { getSession } from '../../../../lib/session.js';
-import { ERROR, NOTICE, REASON_LABEL } from '../../../../lib/practice-view.js';
+import {
+  ERROR,
+  NOTICE,
+  REASON_LABEL,
+  VOICE_TEXT,
+  voiceMinutesLeft,
+} from '../../../../lib/practice-view.js';
 import { getPracticeSource } from '../../../../practice/source.js';
 import { setVoiceConsent, startPractice } from './actions.js';
 
@@ -43,20 +49,14 @@ export default async function PracticePage({ searchParams }: Props) {
         back={{ href: '/interviews', label: 'Back to interviews' }}
       />
       {voice === null ? (
-        <p>
-          Voice practice is not switched on yet. Typing works the same way and stays available
-          afterwards.
-        </p>
+        <p>{VOICE_TEXT.notOn}</p>
       ) : voice.consented ? (
         <section aria-labelledby="voice-h">
-          <h2 id="voice-h">Voice practice is on</h2>
-          <p>
-            You have about {Math.floor(voice.secondsLeft / 60)} minutes of spoken practice left this
-            month. Typing is always available.
-          </p>
+          <h2 id="voice-h">{VOICE_TEXT.onHeading}</h2>
+          <p>{voiceMinutesLeft(voice.secondsLeft)}</p>
           <ActionForm
             action={setVoiceConsent}
-            submitLabel="Switch voice practice off"
+            submitLabel={VOICE_TEXT.switchOff}
             variant="secondary"
           >
             <input type="hidden" name="granted" value="no" />
@@ -64,14 +64,9 @@ export default async function PracticePage({ searchParams }: Props) {
         </section>
       ) : (
         <section aria-labelledby="voice-h">
-          <h2 id="voice-h">Practice out loud</h2>
-          <p>
-            If you turn this on, you can speak your answer. Your recording is sent to Amazon
-            Transcribe to turn it into text, then deleted. Recordings are deleted after
-            transcription, within 24 hours; we keep only the text. The microphone is never opened
-            until you press record, and you can type instead at any time.
-          </p>
-          <ActionForm action={setVoiceConsent} submitLabel="Allow voice practice">
+          <h2 id="voice-h">{VOICE_TEXT.offerHeading}</h2>
+          <p>{VOICE_TEXT.offer}</p>
+          <ActionForm action={setVoiceConsent} submitLabel={VOICE_TEXT.allow}>
             <input type="hidden" name="granted" value="yes" />
           </ActionForm>
         </section>

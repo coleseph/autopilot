@@ -1,6 +1,7 @@
 /** Domain: matching (doc 04 section 3). Classes from docs/security/register/classification.py. */
 import { sql } from 'drizzle-orm';
 import {
+  smallint,
   check,
   doublePrecision,
   index,
@@ -40,6 +41,12 @@ export const matches = pgTable(
     savedAt: timestamp('saved_at', TZ), // S1
     /** T-852: when the user skipped it; a skip can be undone for 30 days. */
     skippedAt: timestamp('skipped_at', TZ), // S1
+    /** T-979: what the stored model answer was about (a hash of what the model read); S1, never logged. */
+    rerankKey: text('rerank_key'), // S1
+    /** T-979: tries for this key that brought no answer; null or 0 once there is an answer. */
+    rerankTries: smallint('rerank_tries'), // S1
+    /** T-979: when the last try was, on the database clock. */
+    rerankTriedAt: timestamp('rerank_tried_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [
@@ -51,6 +58,10 @@ export const matches = pgTable(
       .on(t.userId, t.profileId, t.score.desc(), t.jobId)
       .where(sql`status = 'scored' and score is not null`),
     check('matches_lane_ck', sql`${t.lane} in ('auto', 'one_tap', 'manual')`),
+    check(
+      'matches_rerank_tries_ck',
+      sql`${t.rerankTries} is null or ${t.rerankTries} between 0 and 3`,
+    ),
   ],
 );
 

@@ -27,6 +27,8 @@ export interface ReviewSource {
     draftVersion: number,
     clientKey: string,
     withCoverTemplate?: boolean,
+    /** T-998 AC 9: the person confirmed approving a job at their excluded employer. */
+    confirmEmployer?: boolean,
   ): Promise<ReviewOutcome>;
   skip(applicationId: string, reason: string, clientKey: string): Promise<ReviewOutcome>;
   /** The tailored resume as a PDF or DOCX file (T-704 part 2). Read only; the API audits the download. */

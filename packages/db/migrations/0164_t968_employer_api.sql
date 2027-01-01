@@ -52,6 +52,8 @@ CREATE FUNCTION employer_find_places(p_text text) RETURNS TABLE (id uuid, name t
   SET app.staff_id = ''
   SET app.state_transition = ''
   SET app.trace_id = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -102,6 +104,8 @@ CREATE FUNCTION employer_places(p_ids uuid[]) RETURNS TABLE (id uuid, name text,
   SET app.staff_id = ''
   SET app.state_transition = ''
   SET app.trace_id = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -152,6 +156,8 @@ CREATE FUNCTION employer_close_job(p_job uuid, p_trace text) RETURNS text
   SET app.staff_id = ''
   SET app.state_transition = ''
   SET app.trace_id = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 DECLARE
   v_org uuid := app_current_employer_org();
@@ -218,6 +224,8 @@ CREATE FUNCTION employer_reopen_job(p_job uuid, p_closing_at timestamptz, p_trac
   SET app.staff_id = ''
   SET app.state_transition = ''
   SET app.trace_id = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 DECLARE
   v_org uuid := app_current_employer_org();
