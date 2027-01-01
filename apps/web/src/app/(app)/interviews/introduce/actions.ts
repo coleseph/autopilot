@@ -69,3 +69,14 @@ export async function deleteIntro(_previous: ActionResult, form: FormData): Prom
   revalidatePath(PAGE);
   return { ok: true, message: 'Deleted.' };
 }
+
+/** Takes an answer that did not come out off the list. */
+export async function dismissIntro(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  await requireSession();
+  const id = text(form, 'requestId');
+  if (!ID.test(id)) return failed('invalid');
+  const res = await getIntroduceSource().dismiss(id);
+  if (!res.ok) return failed(res.reason);
+  revalidatePath(PAGE);
+  return { ok: true, message: 'Removed.' };
+}

@@ -69,6 +69,7 @@ export const fixtures: Record<string, RouteFixture> = {
   },
   'introAnswers.edit': { params: { versionId: R1 }, body: { text: 'My own wording.' } },
   'introAnswers.delete': { params: { versionId: R1 } },
+  'introAnswers.dismiss': { params: { requestId: R1 } },
   'practice.create': { body: { questionKey: 'common:q1', mode: 'text' } },
   'practice.answer': { params: { sessionId: R1 }, body: { text: 'My answer.' } },
   'practice.get': { params: { sessionId: R1 } },

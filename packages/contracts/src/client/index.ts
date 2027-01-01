@@ -297,6 +297,8 @@ export function createClient(opts: ClientOptions) {
     introAnswers: {
       delete: (...a: ArgsTuple<R['introAnswers.delete']>) =>
         callRoute(routes['introAnswers.delete'], a[0], opts),
+      dismiss: (...a: ArgsTuple<R['introAnswers.dismiss']>) =>
+        callRoute(routes['introAnswers.dismiss'], a[0], opts),
       edit: (...a: ArgsTuple<R['introAnswers.edit']>) =>
         callRoute(routes['introAnswers.edit'], a[0], opts),
       list: (...a: ArgsTuple<R['introAnswers.list']>) =>
