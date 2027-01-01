@@ -103,3 +103,109 @@ Closing the route (`app_close_send_route`) also moves the sends that were waitin
 Fixtures only: `tools/form-census/census.test.ts` (classification, sampling, politeness, the read-only
 surface), `reader.test.ts`, `reader.e2e.test.ts` (reader mode) and `census.e2e.test.ts` (the fake Greenhouse, Lever and Ashby sites in a real browser, a POST
 blocked at the browser, and the refusal to start a live run without its flags).
+
+# Opening a send route, system by system (T-959)
+
+Automatic sending is decided per hiring system (`greenhouse`, `lever`, `ashby`) and per route
+(`runner`, `extension`) by one row in `send_routes`. Every row starts at `nobody`. This is the only
+switch: no environment value, config key or admin page opens a route (docs/design/T-959.md D3).
+The steps below are for one system and one route. Do them again for the next one.
+
+A route opens to everyone only when the database itself finds the record complete. Nobody can
+assert it. Until T-959 and T-953 part 2d are finished and cole has said so, stop before step 6: a
+route stays at `owner`.
+
+## Where to look
+
+- Admin console, **Send routes** (`/send-routes`, administrators only). It reads and never writes.
+  For each system and route it shows who may send, each part of the record, the last health check
+  and whether the route is held. It shows no user: whether an owner is set, never who.
+- `Export as JSON` on that page, then
+  `node --experimental-strip-types tools/auto-gate/gate.ts routes <export.json>` prints one line per
+  route with what its record still lacks. It exits 1 if a route is open to everyone without a
+  complete record or if a route is held. It reads the file only.
+
+## How an operator writes
+
+Every write is a database function owned by the migrator and granted to `autopilot_ops` only. Use
+the incident switch login (`autopilot_ops_login`, docs/runbooks/infra.md), in one transaction:
+
+```sql
+BEGIN;
+SET LOCAL ROLE autopilot_ops;
+SELECT set_config('app.system_scope', 'ops_switch', true);
+-- one of the calls below; <staff> is your own staff_users id, <trace> a fresh trace id
+COMMIT;
+```
+
+Each call checks that `<staff>` is an active staff member, writes an audit event with the trace id
+and refuses anything the record does not support.
+
+## The steps
+
+1. **Census.** Run the form census above and commit the report. Record it:
+   `SELECT app_record_pilot_census('<ats>', '<sha256 of the report file>', <forms>, '<YYYY-MM-DD>', '<staff>', '<trace>');`
+   It counts for 90 days and needs at least 150 forms.
+2. **Owner.** The pilot owner is one user, cole. Set it once:
+   `SELECT app_set_send_pilot_owner('<user id>', '<staff>', '<trace>');`
+   Changing the owner closes every route that is open to the owner.
+3. **Open to the owner.** First see that the terms register holds a current confirmation for the
+   system (admin console, Terms; T-953): without one no application is placed for automatic
+   sending, whatever the route says. Then:
+   `SELECT app_set_send_route('<ats>', '<route>', 'owner', false, '<staff>', '<trace>');`
+   From now on the daily health check must run for this route (see "Held" below).
+4. **Watch 20 runs.** The owner sends real applications of their own; a staff member watches each.
+   This step is production only, and every send goes through SubmitGate. No test, development or
+   staging environment ever runs it: nothing outside production submits to a real employer.
+   After each one: `SELECT app_record_pilot_run('<attempt id>', NULL, '<none|passive|interactive>', '<staff>', '<trace>');`
+   With `NULL` the database decides: the run is `ok` only if the page confirmed the send **and** an
+   employer confirmation email was matched within 72 hours, so record a run three days after it. The
+   watcher can pass only a bad verdict (`wrong_submit`, `unclear`, `check_mishandled`). Any bad run
+   sets the count back to zero. The record needs the last 20 to be `ok`.
+5. **Review.** A reviewer reads the deployed commit's send path and the 20 runs, then:
+   `SELECT app_record_pilot_review('<ats>', '<route>', '<deployed commit sha>', '<YYYY-MM-DD>', '<staff>', '<trace>');`
+   It counts only if it names the commit that is deployed now (the deploy passes
+   `DEPLOY_COMMIT_SHA`; a deploy without it clears the commit) and is recorded after the 20th run.
+   A new deploy needs a new review.
+6. **Open to everyone.** Only with cole's go-ahead, and only when Send routes shows
+   `Record complete: yes`:
+   `SELECT app_set_send_route('<ats>', '<route>', 'everyone', false, '<staff>', '<trace>');`
+   The function recounts the record in the same call and refuses if any part is missing.
+   Passive bot checks (`true` as the fourth argument) need five of the 20 runs to have met a passive
+   check, and ADR-0034: never an interactive check, never a disguise.
+
+## What watches an open route
+
+The daily job `send_route_health` compares, per open route, the share of automatic sends and of
+hand sends that got an employer confirmation email within 72 hours:
+
+- window: sends in the last 28 days that are at least 72 hours old, from people with Gmail connected;
+- minimum: 100 automatic and 100 hand sends; below that it records `insufficient_sample` and
+  changes nothing;
+- it closes the route when the upper bound (99%) of automatic minus hand is below -0.05, that is,
+  when automatic sends are confirmed clearly less often;
+- it never opens or widens anything.
+
+A send with no intent, a duplicate send or a mishandled check closes the route at once.
+
+Closing sets the route to `nobody`, moves that system's queued automatic applications back to one
+click with a reason the person sees, tells the affected people, and raises the `send-route-closed`
+alarm. An operator closes a route the same way at any time:
+`SELECT app_close_send_route('<ats>', '<route>', 'operator', 'support:<staff>', '<trace>');`
+
+**Re-opening needs a new record.** Only runs and reviews after the last close count, so steps 4 and
+5 are done again in full.
+
+## Held: the alarm `send-route-held`
+
+An open route with no health check row and no change of its own for 48 hours reads as closed to
+everyone, the owner included. Nothing is written: the row still says `owner` or `everyone`. Send
+routes shows `Held since`, and the alarm fires when a hold has lasted more than a day.
+
+1. Look at the scheduler: is `send_route_health` running (alarm `scheduler-stale`, the job's last
+   run in `job_runs`)? Fix the job. The first health row it records lifts the hold; no operator
+   step re-opens the route.
+2. If the job cannot be fixed soon, close the route (`operator`) so that the page, the people's
+   queues and the record all say the same thing.
+3. Do not lift a hold by touching `send_routes`: no role but the migrator can, and a route with no
+   working health check must stay shut.

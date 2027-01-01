@@ -53,6 +53,19 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('T-968 held jobs', ()
     expect(await r.audits(id)).toEqual(['job.held', 'job.staff_cleared', 'job.listed', 'job.held']);
   });
 
+  it('what staff let through is for that form too: a new form alone is held again', async () => {
+    const r = await rig();
+    const id = await r.publish({ description: `Our team builds bridges. ${ASK}` });
+    await r.tick();
+    expect(await decide(r, id, 'clear')).toBe('cleared');
+    expect(await r.tick()).toMatchObject({ listed: 1 });
+    const before = (await r.job(id)).revision;
+    await r.republish(id, formOf(library('email'), library('phone')));
+    expect((await r.job(id)).revision).toBe(before + 1);
+    expect(await r.tick()).toMatchObject({ held: 1 });
+    expect((await r.job(id)).hold_codes).toEqual(['description_asks_blocked']);
+  });
+
   it('letting one thing through does not let another through', async () => {
     const r = await rig();
     const id = await r.publish({ description: `Our team builds bridges. ${ASK}` });

@@ -54,7 +54,12 @@ export interface ApplicationsService {
     tx: UserTx,
     userId: string,
     applicationId: string,
-    input: { clientKey: string; draftVersion: number; approveCoverTemplate?: boolean | undefined },
+    input: {
+      clientKey: string;
+      draftVersion: number;
+      approveCoverTemplate?: boolean | undefined;
+      confirmEmployer?: boolean | undefined;
+    },
   ): Promise<{ state: 'approved'; approvedAt: string }>;
   /** T-708: leave the pipeline, with a closed reason. */
   reviewSkip(

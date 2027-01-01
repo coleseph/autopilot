@@ -20,7 +20,10 @@ import { extractJobFacts } from '../routes/extract-job-facts.js';
 import { extractKnockouts } from '../routes/extract-knockouts.js';
 import { extractRequirements } from '../routes/extract-requirements.js';
 import { gradeRubric } from '../routes/grade-rubric.js';
+import { introAnswer } from '../routes/intro-answer.js';
 import { parseResume } from '../routes/parse-resume.js';
+import { readStartMessage } from '../routes/read-start-message.js';
+import { readExperienceNote } from '../routes/read-experience-note.js';
 import { rerankMatches } from '../routes/rerank-matches.js';
 import { scorePracticeAnswer } from '../routes/score-practice-answer.js';
 import { tailorResume } from '../routes/tailor-resume.js';
@@ -40,7 +43,10 @@ const routes: readonly LlmRoute<unknown>[] = [
   extractKnockouts,
   extractRequirements,
   gradeRubric,
+  introAnswer,
   parseResume,
+  readStartMessage,
+  readExperienceNote,
   rerankMatches,
   scorePracticeAnswer,
   tailorResume,

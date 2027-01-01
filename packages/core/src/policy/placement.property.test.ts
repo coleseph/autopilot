@@ -49,6 +49,7 @@ const arbInput: fc.Arbitrary<LanePolicyInputV2> = fc.record({
   duplicateApplied: fc.boolean(),
   scam: fc.boolean(),
   companyExcluded: fc.boolean(),
+  companyConfirmed: fc.boolean(),
   fit: fc.record({
     score: fc.option(fc.double({ min: 0, max: 100, noNaN: true }), { nil: null }),
     minimum: fc.double({ min: 0, max: 100, noNaN: true }),

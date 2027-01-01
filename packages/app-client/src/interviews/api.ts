@@ -7,6 +7,7 @@ import {
   ApiError,
   callRoute,
   interviewsDismiss,
+  interviewsKind,
   interviewsLink,
   interviewsList,
   interviewsPrepPack,
@@ -18,6 +19,7 @@ import {
   type InterviewItem,
   type PrepPack,
   type PrepStory,
+  type InterviewKind,
 } from '@autopilot/contracts';
 import type { Call } from '../call.js';
 import type { Outcome } from '../outcome.js';
@@ -48,6 +50,18 @@ export function linkInterview(
     async (opts) =>
       (await callRoute(interviewsLink, { params: { itemId }, body: { applicationId } }, opts))
         .status,
+  );
+}
+
+/** T-845: the person says what kind of interview this is (the suggestion can be wrong). */
+export function setInterviewKind(
+  call: Call,
+  itemId: string,
+  kind: InterviewKind,
+): Promise<Outcome<string>> {
+  return call(
+    async (opts) =>
+      (await callRoute(interviewsKind, { params: { itemId }, body: { kind } }, opts)).status,
   );
 }
 

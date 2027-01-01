@@ -195,6 +195,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
     data = await loginDataAccess(tdb, 'app');
     worker = await loginDataAccess(tdb, 'worker');
     await q("INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'w_a', 'a@x.test')", [A]);
+    // T-998: the gate refuses every automatic send until the person has said who they work for now.
+    await q("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [A]);
     await q(
       "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type) VALUES ('email', 1, 'email', 'safe', 'S2', 'email')",
     );
@@ -204,7 +206,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
       )
     ).id;
     const board = await one<{ id: string }>(
-      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'greenhouse', 'acme') RETURNING id",
+      "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'greenhouse', 'acme', 'import') RETURNING id",
       [company],
     );
     baseJob = (

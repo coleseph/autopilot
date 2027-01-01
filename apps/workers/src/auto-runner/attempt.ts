@@ -24,6 +24,7 @@ import {
   anySwitchOn,
   applyTransition,
   closeAttempt,
+  extensionMayClaim,
   getAttempt,
   issueAttempt,
   loadAutoApplication,
@@ -93,7 +94,10 @@ export function runnerPollDelaysMs(): number[] {
 
 type Launched =
   | { readonly kind: 'launched'; readonly attemptId: string; readonly taskArn: string }
-  | { readonly kind: 'skip'; readonly why: 'not_auto_ready' | 'demoted' | 'duplicate_applied' }
+  | {
+      readonly kind: 'skip';
+      readonly why: 'not_auto_ready' | 'demoted' | 'duplicate_applied' | 'browser';
+    }
   | { readonly kind: 'launch_failed' };
 
 type Finished = {
@@ -165,6 +169,16 @@ async function killed(deps: AutoRunnerDeps, userId: string): Promise<boolean> {
   }
 }
 
+/** T-957: may the person's own browser send it? An error reads as no, like every send switch. */
+async function browserMaySend(deps: AutoRunnerDeps, input: AutoInput): Promise<boolean> {
+  try {
+    const answer = await deps.data.withUserTx(input.userId, (tx) => extensionMayClaim(tx, input));
+    return answer.allowed;
+  } catch {
+    return false;
+  }
+}
+
 /** T-952: another copy of this role already went out. Nothing is launched; the user is told. */
 async function refuseDuplicate(
   deps: AutoRunnerDeps,
@@ -206,13 +220,15 @@ async function launchAttempt(
     } catch {
       return { ok: false as const };
     }
-    const allowed =
-      (await deps.autoAvailable(input.userId).catch(() => false)) &&
-      !(await killed(deps, input.userId));
-    return { ok: true as const, host, allowed };
+    const off = await killed(deps, input.userId);
+    const allowed = (await deps.autoAvailable(input.userId).catch(() => false)) && !off;
+    // T-957: closed to the runner but open to the person's own browser: it waits for the browser.
+    const browser = !allowed && !off && (await browserMaySend(deps, input));
+    return { ok: true as const, host, allowed, browser };
   });
   if (!state.ok && 'duplicate' in state) return refuseDuplicate(deps, ctl, input, n);
   if (!state.ok) return { kind: 'skip', why: 'not_auto_ready' };
+  if (state.browser) return { kind: 'skip', why: 'browser' };
   if (!state.allowed) {
     await move(deps, ctl, input, `demote_policy_${String(n)}`, 'demote_lane', 'lane_policy');
     return { kind: 'skip', why: 'demoted' };
@@ -246,6 +262,8 @@ async function launchAttempt(
       // A replay after a crash finds the attempt it already launched and watches that one.
       if (open?.taskArn != null)
         return { kind: 'launched', attemptId: open.attemptId, taskArn: open.taskArn };
+      // T-957: the person's browser is sending it. That attempt is never closed from here.
+      if (open?.channel === 'extension') return { kind: 'skip', why: 'browser' };
       if (open !== null) {
         if (open.state === 'submit_intent')
           return { kind: 'launched', attemptId: open.attemptId, taskArn: 'none' };
@@ -392,6 +410,15 @@ async function decide(
     return f.reasons.every((r) => r === 'not_ready') ? 'skipped' : 'demoted';
   }
   if (n + 1 < MAX_ATTEMPTS) return 'retry';
+  // T-956 part 6 (W2 on #899): the click gate may have deferred the send before this last runner
+  // died. A waiting application keeps its lane and goes out on its day; it is not demoted.
+  const waiting = await ctl.step(`waiting_${k}`, async () => {
+    const app = await deps.data.withUserTx(input.userId, (tx) =>
+      loadAutoApplication(tx, input.userId, input.applicationId),
+    );
+    return app?.waiting === true;
+  });
+  if (waiting) return 'skipped';
   await move(deps, ctl, input, `demote_exhausted_${k}`, 'demote_lane', 'retries_exhausted');
   return 'demoted';
 }

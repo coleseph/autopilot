@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply: Analyst at FixtureCo</title>
+  </head>
+  <body>
+    <form id="apply" action="/step-fixture/FixtureCo/123/submitted" method="get">
+      <section id="s1">
+        <h2>Step 1</h2>
+        <label for="fn">First name</label> <input id="fn" name="first_name" />
+        <label for="em">Email</label> <input id="em" name="email" value="old@example.com" />
+        <fieldset>
+          <legend>Are you authorized to work in the United States?</legend>
+          <label><input type="radio" name="work_auth" value="y" /> Yes</label>
+          <label><input type="radio" name="work_auth" value="n" /> No</label>
+        </fieldset>
+        <label for="co">Country</label>
+        <select id="co" name="country">
+          <option value="">Choose</option>
+          <option value="us">United States</option>
+          <option value="ca">Canada</option>
+        </select>
+        <label for="cv">Resume</label> <input id="cv" type="file" name="resume" />
+        <label for="ssn">Social Security Number</label> <input id="ssn" name="ssn" />
+        <label
+          ><input type="checkbox" name="terms" value="y" /> I agree to the Privacy Policy</label
+        >
+        <a href="#moved" id="trap">
+          <fieldset>
+            <legend>Authorized?</legend>
+            <label><input type="radio" name="via_link" value="y" /> Yes</label>
+            <label><input type="radio" name="via_link" value="n" /> No</label>
+          </fieldset>
+        </a>
+        <input name="honeypot" style="display: none" />
+        <button type="button" id="next">Next</button>
+      </section>
+      <section id="s2" hidden>
+        <h2>Step 2</h2>
+        <label for="ph">Phone</label> <input id="ph" name="phone" />
+        <button type="submit" id="submit">Submit application</button>
+      </section>
+    </form>
+    <script>
+      window.__log = { next: 0, submit: 0, submitEvents: 0, input: 0 };
+      document.getElementById('next').addEventListener('click', () => {
+        window.__log.next += 1;
+        document.getElementById('s1').remove();
+        document.getElementById('s2').hidden = false;
+      });
+      document.getElementById('submit').addEventListener('click', () => {
+        window.__log.submit += 1;
+      });
+      document.getElementById('apply').addEventListener('submit', () => {
+        window.__log.submitEvents += 1;
+      });
+      document.getElementById('fn').addEventListener('input', () => {
+        window.__log.input += 1;
+      });
+    </script>
+  </body>
+</html>

@@ -3,6 +3,7 @@ export * from './state.js';
 export * from './table.js';
 export * from './replies.js';
 export * from './screen.js';
+export * from './claim.js';
 export {
   buildLexicon,
   type LexiconOptions,
@@ -19,3 +20,12 @@ export {
   type ReadResult,
   type UnreadWord,
 } from './read.js';
+export {
+  MAX_SENT_WORDS,
+  pickModelWords,
+  resolveModelTitles,
+  shouldCallModel,
+  type ModelRead,
+  type ModelTitle,
+} from './read.model.js';
+export { buildWordLists, type WordLists } from './read.words.js';
