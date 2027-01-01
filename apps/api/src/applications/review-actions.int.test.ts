@@ -7,6 +7,7 @@ import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { originIt } from '@autopilot/observability/testing';
 import { AppError } from '@autopilot/contracts';
 import { approvalIsCurrent, saveApplicationDraft, type DataAccess } from '@autopilot/db';
+import { normalizeCompanyName } from '@autopilot/core';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -386,6 +387,37 @@ describe.skipIf(DATABASE_URL === undefined)('T-708 review actions', () => {
         as(a, (tx) => svc.reviewApprove(tx, a, app, { clientKey: key(), draftVersion: 1 })),
       );
       expect(err.details).toEqual([{ path: 'state', code: 'approved' }]);
+    });
+
+    it('T-998 AC 9: approving by hand a job at the excluded employer needs the confirmation, and is audited as such', async () => {
+      await q(
+        "INSERT INTO employer_answers (user_id, kind, answer, employer_name, name_key) VALUES ($1,'employer','never','Example Co',$2)",
+        [a, normalizeCompanyName('Example Co')],
+      );
+      try {
+        const app = await makeApp();
+        const err = await detailsOf(
+          as(a, (tx) => svc.reviewApprove(tx, a, app, { clientKey: key(), draftVersion: 1 })),
+        );
+        expect(err.details).toEqual([{ path: 'employer', code: 'employer_confirm_needed' }]);
+        expect(await stateOf(app)).toBe('awaiting_review');
+        const done = await as(a, (tx) =>
+          svc.reviewApprove(tx, a, app, {
+            clientKey: key(),
+            draftVersion: 1,
+            confirmEmployer: true,
+          }),
+        );
+        expect(done.state).toBe('approved');
+        expect(
+          await q(
+            "SELECT 1 FROM audit_events WHERE action = 'application.approve_excluded_employer' AND target_id = $1",
+            [app],
+          ),
+        ).toHaveLength(1);
+      } finally {
+        await q('DELETE FROM employer_answers WHERE user_id = $1', [a]);
+      }
     });
 
     it('CO-16: a posting the scam score hides cannot be prepared or approved; a reviewer clear lifts it', async () => {
