@@ -146,6 +146,38 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 introduction routes (real Pos
     expect(stored.rows).toHaveLength(0);
   });
 
+  it('refuses an edit the screen would cut with the same fixed sentence, and leaves no new version', async () => {
+    const before = await tdb.pool.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM intro_versions WHERE user_id = $1',
+      [A],
+    );
+    const audit = await tdb.pool.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM audit_events WHERE action = 'intro.edited'",
+    );
+    for (const text of [
+      'I build systems. I left because of my depression.',
+      'Call me on 415-555-0199.',
+    ]) {
+      const res = await call(A, 'POST', `/v1/intro-answers/${version}/edit`, { text });
+      expect(res.statusCode).toBe(400);
+      expect(res.body).toContain(WORDS_REFUSED);
+      expect(res.body).not.toContain('depress');
+    }
+    const after = await tdb.pool.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM intro_versions WHERE user_id = $1',
+      [A],
+    );
+    expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
+    const audit2 = await tdb.pool.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM audit_events WHERE action = 'intro.edited'",
+    );
+    expect(audit2.rows[0]?.n).toBe(audit.rows[0]?.n);
+    const stored = await tdb.pool.query(
+      "SELECT 1 FROM intro_versions WHERE spoken_text LIKE '%depression%'",
+    );
+    expect(stored.rows).toHaveLength(0);
+  });
+
   it('keeps the old version on an edit, and is a 404 for anyone else', async () => {
     const edited = await call(A, 'POST', `/v1/intro-answers/${version}/edit`, {
       text: 'My own wording.',

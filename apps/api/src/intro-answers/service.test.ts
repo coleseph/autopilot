@@ -129,6 +129,11 @@ describe('introduction service', () => {
     expect(await code(svc.edit(tx, U, 'v1', 'x'))).toBe('other');
     db.saveIntroEdit.mockResolvedValueOnce(null);
     expect(await code(svc.edit(tx, U, 'gone', 'x'))).toBe('not_found:Not found');
+    db.saveIntroEdit.mockClear();
+    expect(await code(svc.edit(tx, U, 'v1', 'I left because of my depression.'))).toBe(
+      `invalid_request:${WORDS_REFUSED}`,
+    );
+    expect(db.saveIntroEdit).not.toHaveBeenCalled();
   });
 
   it('deletes with an audit row, and a missing version is not found', async () => {

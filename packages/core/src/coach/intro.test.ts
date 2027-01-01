@@ -4,6 +4,7 @@ import {
   INTRO_TARGET_SECONDS,
   SPEAKING_WPM,
   checkIntro,
+  editTextIsClean,
   spokenSeconds,
   withinTarget,
   type IntroContext,
@@ -166,5 +167,18 @@ describe('T-846 AC 3: a gap or a dismissal is never explained by a reason the pe
       ctx(),
     );
     expect(r.pieces[0]?.own).toBe(true);
+  });
+});
+
+describe('editTextIsClean (T-846, W3)', () => {
+  it('accepts plain text, also over the screen limit, sentence by sentence', () => {
+    expect(editTextIsClean('I build payments systems. I like small teams.')).toBe(true);
+    expect(editTextIsClean('I build systems. '.repeat(400))).toBe(true);
+  });
+  it('refuses text the screen would cut, in any sentence, and an empty edit', () => {
+    expect(editTextIsClean('I build systems. I left because of my depression.')).toBe(false);
+    expect(editTextIsClean('Call me on 555 123 4567.')).toBe(false);
+    expect(editTextIsClean('   ')).toBe(false);
+    expect(editTextIsClean('x'.repeat(2_500))).toBe(false);
   });
 });

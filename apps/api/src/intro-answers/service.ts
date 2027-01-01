@@ -4,7 +4,7 @@
  * they are stored, and again in the worker before any model call. A refusal is one fixed sentence
  * that does not say which words or why (security ruling 2026-12-31).
  */
-import { screenOwnWords, spokenSeconds } from '@autopilot/core';
+import { editTextIsClean, screenOwnWords, spokenSeconds } from '@autopilot/core';
 import {
   AppError,
   IntroRefusal,
@@ -88,6 +88,9 @@ async function editVersion(
   versionId: string,
   text: string,
 ): Promise<IntroVersionView> {
+  // The same S3 gate as the request box: an edit walks around nothing (W3). One fixed sentence,
+  // no audit row, and nothing that says what was cut.
+  if (!editTextIsClean(text)) throw new AppError('invalid_request', WORDS_REFUSED);
   let saved: IntroVersionRow | null;
   try {
     saved = await saveIntroEdit(db(tx), userId, versionId, text);
