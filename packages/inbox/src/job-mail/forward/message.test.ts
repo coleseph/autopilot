@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildForward, displayName, replyTo, tripHeader, encodeValue } from './message.js';
+import {
+  buildForward,
+  buildTextForward,
+  displayName,
+  replyTo,
+  tripHeader,
+  encodeValue,
+} from './message.js';
 
 const KEY = Buffer.alloc(32, 7);
 const base = {
@@ -89,5 +96,25 @@ describe('buildForward (T-1016 section 5)', () => {
   it('encodes non-ASCII in words of at most 75 characters', () => {
     const v = encodeValue('é'.repeat(200));
     for (const w of v.split('\r\n ')) expect(w.length).toBeLessThanOrEqual(75);
+  });
+
+  it('the text version has our headers, one base64 text part and a line on top', () => {
+    const b = buildTextForward({
+      ...base,
+      raw: ok,
+      text: 'Hello\nthere',
+      reason: 'virus',
+      receivedAt: new Date('2027-01-01T09:00:00Z'),
+    });
+    const t = b.toString('latin1');
+    const [head, body] = t.split('\r\n\r\n');
+    expect(head).toContain('Content-Type: text/plain; charset=utf-8');
+    expect(head).toContain('Content-Transfer-Encoding: base64');
+    expect(head).toContain('X-Autopilot-Trip:');
+    expect(head).toContain('Reply-To: ann@acme.com');
+    const text = Buffer.from((body ?? '').replace(/\s/gu, ''), 'base64').toString('utf8');
+    expect(text.startsWith('[Autopilot: this came')).toBe(true);
+    expect(text).toContain('Hello\r\nthere');
+    for (const line of t.split('\r\n')) expect(line.length).toBeLessThanOrEqual(998);
   });
 });

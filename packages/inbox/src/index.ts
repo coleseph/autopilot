@@ -33,7 +33,13 @@ export {
   type ForwardRow,
   type SesEvent,
 } from './job-mail/forward/events.js';
-export { buildForward, tripHeader, type ForwardResult } from './job-mail/forward/message.js';
+export {
+  buildForward,
+  buildTextForward,
+  tripHeader,
+  type ForwardResult,
+  type TextReason,
+} from './job-mail/forward/message.js';
 export {
   forwardOne,
   SesError,

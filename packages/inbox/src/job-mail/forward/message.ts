@@ -114,6 +114,74 @@ const messageIdOf = (v: string | undefined): string | null => {
   return m === null ? null : m[0];
 };
 
+/** The headers every forward has, whole or as text: all written by us, from values read and made one line. */
+function commonLines(
+  input: ForwardInput,
+  headers: readonly Header[],
+  senderName: string,
+): string[] {
+  const name = displayName(senderName, input.senderDomain, input.productName, input.senderVerified);
+  const shown = `${input.markedSpam ? 'Possible spam: ' : ''}${name}`;
+  const subject = decodeWords(single(headers, 'subject') ?? '');
+  const refs = (single(headers, 'references') ?? '')
+    .split(/\s+/u)
+    .map((r) => messageIdOf(r))
+    .filter((r): r is string => r !== null)
+    .slice(-10);
+  const id = messageIdOf(single(headers, 'message-id'));
+  const reply = replyTo(single(headers, 'reply-to') ?? single(headers, 'from'), input.ourDomains);
+  return [
+    `From: ${encodeValue(shown)} <${input.from}>`,
+    `To: ${input.to}`,
+    `Subject: ${encodeValue(subject)}`,
+    `Date: ${input.now.toUTCString()}`,
+    ...(id === null ? [] : [`Message-ID: ${id}`]),
+    ...(refs.length > 0 ? [`References: ${refs.join(' ')}`] : []),
+    ...(reply.length > 0 ? [`Reply-To: ${reply.join(', ')}`] : []),
+    'Auto-Submitted: auto-forwarded',
+    'X-Auto-Response-Suppress: All',
+    `X-Autopilot-Trip: ${tripHeader(input.tripKey, input.messageId)}`,
+  ];
+}
+
+export type TextReason = 'virus' | 'unchecked' | 'too_large' | 'form_refused' | 'asked';
+
+const REASON_WORDS: Readonly<Record<TextReason, string>> = {
+  virus: 'the message had a file our check could not clear',
+  unchecked: 'our check of the message did not finish',
+  too_large: 'the message was too large to send whole',
+  form_refused: 'your mailbox would not take the message whole',
+  asked: 'you asked for a text version',
+};
+
+/**
+ * The text version (section 5): the same From, Reply-To, Subject, Message-ID and References, and one
+ * text/plain part in base64. On top stands one line: when it came, why it is text, and that files
+ * are missing, with the advice to ask the employer for a link to them.
+ */
+export function buildTextForward(
+  input: ForwardInput & {
+    readonly text: string;
+    readonly reason: TextReason;
+    readonly receivedAt: Date;
+  },
+): Buffer {
+  const bytes = Buffer.from(input.raw.buffer, input.raw.byteOffset, input.raw.byteLength);
+  const { headers } = readHeaders(bytes, 0, false);
+  const sender = senderOf(single(headers, 'from') ?? '');
+  const top = `[${input.productName}: this came ${input.receivedAt.toUTCString()} as text only, because ${REASON_WORDS[input.reason]}. Files are not included; ask the employer for a link to them.]`;
+  const body = Buffer.from(`${top}\r\n\r\n${input.text.replace(/\r?\n/gu, '\r\n')}\r\n`, 'utf8')
+    .toString('base64')
+    .replace(/(.{76})/gu, '$1\r\n');
+  const lines = [
+    ...commonLines(input, headers, sender?.name ?? ''),
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: base64',
+  ];
+  return Buffer.from(`${lines.join('\r\n')}\r\n\r\n${body}\r\n`, 'latin1');
+}
+
 export function buildForward(input: ForwardInput): ForwardResult {
   const bytes = Buffer.from(input.raw.buffer, input.raw.byteOffset, input.raw.byteLength);
   const { headers, body, cut } = readHeaders(bytes, 0, false);
@@ -129,34 +197,7 @@ export function buildForward(input: ForwardInput): ForwardResult {
     if (!CONTENT_VALUE.test(v)) return { kind: 'text', why: 'content' };
     content.push(`${name.replace(/(^|-)./gu, (c) => c.toUpperCase())}: ${v}`);
   }
-  const name = displayName(
-    sender.name,
-    input.senderDomain,
-    input.productName,
-    input.senderVerified,
-  );
-  const shown = `${input.markedSpam ? 'Possible spam: ' : ''}${name}`;
-  const subject = decodeWords(single(headers, 'subject') ?? '');
-  const refs = (single(headers, 'references') ?? '')
-    .split(/\s+/u)
-    .map((r) => messageIdOf(r))
-    .filter((r): r is string => r !== null)
-    .slice(-10);
-  const id = messageIdOf(single(headers, 'message-id'));
-  const reply = replyTo(single(headers, 'reply-to') ?? single(headers, 'from'), input.ourDomains);
-  const lines = [
-    `From: ${encodeValue(shown)} <${input.from}>`,
-    `To: ${input.to}`,
-    `Subject: ${encodeValue(subject)}`,
-    `Date: ${input.now.toUTCString()}`,
-    ...(id === null ? [] : [`Message-ID: ${id}`]),
-    ...(refs.length > 0 ? [`References: ${refs.join(' ')}`] : []),
-    ...(reply.length > 0 ? [`Reply-To: ${reply.join(', ')}`] : []),
-    'Auto-Submitted: auto-forwarded',
-    'X-Auto-Response-Suppress: All',
-    `X-Autopilot-Trip: ${tripHeader(input.tripKey, input.messageId)}`,
-    ...content,
-  ];
+  const lines = [...commonLines(input, headers, sender.name), ...content];
   const head = Buffer.from(`${lines.join('\r\n')}\r\n\r\n`, 'latin1');
   return { kind: 'whole', bytes: Buffer.concat([head, bytes.subarray(body)]) };
 }
