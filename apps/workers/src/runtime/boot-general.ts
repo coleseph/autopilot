@@ -462,9 +462,15 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   // The source finders are off unless SOURCE_FINDERS=1 and the crawl runtime exists (T-971).
   const sourceFinders =
     ctx.cfg.SOURCE_FINDERS === '1' && discovery !== undefined
-      ? { fetcher: discovery.runtime.fetcher, log: ctx.log }
+      ? {
+          fetcher: discovery.runtime.fetcher,
+          registry: discovery.registry,
+          log: ctx.log,
+          index: ctx.cfg.SOURCE_FINDER_INDEX === '1',
+        }
       : undefined;
   if (sourceFinders === undefined) ctx.disabled.push(...SOURCE_FINDER_JOBS);
+  else if (ctx.cfg.SOURCE_FINDER_INDEX !== '1') ctx.disabled.push('source_finder.common_crawl');
   const built = buildNotify(ctx);
   return {
     data,

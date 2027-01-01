@@ -260,7 +260,12 @@ export interface WorkerWiring {
     };
   };
   /** T-971: the source finders, on the crawl runtime's fetcher; absent unless SOURCE_FINDERS is on. */
-  readonly sourceFinders?: { readonly fetcher: Fetcher; readonly log: Pick<Logger, 'info'> };
+  readonly sourceFinders?: {
+    readonly fetcher: Fetcher;
+    readonly registry: ConnectorRegistry;
+    readonly log: Pick<Logger, 'info'>;
+    readonly index?: boolean;
+  };
   /**
    * T-950 §D2: the crawl's lane loops (crawl role only). Runs until the signal aborts and rejects
    * when a loop fails, so the process stops instead of idling half alive.

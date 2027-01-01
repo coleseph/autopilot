@@ -30,6 +30,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runCommonCrawlFinder: 'source_finder.common_crawl',
   runHomepageFinder: 'source_finder.homepage',
   runPostingLinkFinder: 'source_finder.posting_link',
+  runSourceChecker: 'source_finder.check',
   runRulesPass: 'discovery.rules',
   runEnrichPass: 'discovery.enrich',
   runEnrichBatch: 'discovery.enrich_batch',
