@@ -38,6 +38,11 @@ export interface EnvConfig {
   /** Monthly cost budget in USD; alarms at 80% actual and 100% forecast. */
   readonly monthlyBudgetUsd: number;
   /**
+   * The most the product may spend on models in one UTC day (T-980 D4), cut into the people,
+   * background and visitor pots. Money: only cole changes it (docs/runbooks/capacity.md).
+   */
+  readonly llmDailyCeilingUsd: number;
+  /**
    * T-981 (Security): the budget that sets the daily limit of the model spend alarm
    * (`llm-budget-burn`). It is its own number so that raising `monthlyBudgetUsd` for fixed
    * infrastructure cost never loosens the alarm for runaway model spend.
@@ -235,6 +240,7 @@ export function loadConfig(
       cache: { maxDataGiB: 5, maxEcpuPerSecond: 50_000 },
       monthlyBudgetUsd: 1150,
       llmMonthlyBudgetUsd: 1000,
+      llmDailyCeilingUsd: 400,
       logLock: { mode: 'compliance', days: 365 },
       retainData: true,
     };
@@ -260,6 +266,7 @@ export function loadConfig(
       cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
       monthlyBudgetUsd: 850,
       llmMonthlyBudgetUsd: 300,
+      llmDailyCeilingUsd: 25,
       logLock: { mode: 'governance', days: 30 },
       retainData: true,
     };
@@ -282,6 +289,7 @@ export function loadConfig(
     cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
     monthlyBudgetUsd: 550,
     llmMonthlyBudgetUsd: 150,
+    llmDailyCeilingUsd: 10,
     logLock: { mode: 'governance', days: 30 },
     retainData: false,
   };

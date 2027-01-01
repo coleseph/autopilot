@@ -42,6 +42,7 @@ export const stagingEnv = (role: 'general' | 'privacy' | 'gmail'): Record<string
         AWS_REGION: 'us-east-1',
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
+        LLM_DAILY_CEILING_USD: '25',
         ANTHROPIC_API_KEY: fakeApiKey('anthropic'),
         ...GMAIL_ENV,
       }
@@ -56,6 +57,7 @@ export const stagingEnv = (role: 'general' | 'privacy' | 'gmail'): Record<string
           ? {
               LLM_MODE: 'live',
               LLM_ALLOW_LIVE: '1',
+              LLM_DAILY_CEILING_USD: '25',
               ANTHROPIC_API_KEY: fakeApiKey('anthropic'),
               VOYAGE_API_KEY: fakeApiKey('voyage'),
               CONTACT_KEYS: key32(7),
