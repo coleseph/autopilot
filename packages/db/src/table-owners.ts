@@ -68,6 +68,38 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped by organisation: append-only published forms (T-968 D8)',
   },
+  event_booth_jobs: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation through the booth: featured jobs (T-837)',
+  },
+  event_booths: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: one booth per participating employer (T-837)',
+  },
+  event_bookings: {
+    side: 'candidate',
+    why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
+  },
+  event_orgs: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: who takes part in an event (T-837)',
+  },
+  event_registrations: {
+    side: 'candidate',
+    why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
+  },
+  event_sessions: {
+    side: 'employer',
+    why: 'employer side, scoped through the event the organisation hosts or joins (T-837)',
+  },
+  event_slots: {
+    side: 'shared',
+    why: 'booth and mentor slots; no grant to any role, audited definers only (T-837 part 3)',
+  },
+  events: {
+    side: 'employer',
+    why: 'employer side, scoped to the host and the organisations taking part; status only through event_transition (T-837)',
+  },
   employer_domain_claims: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-966 D1)',
@@ -124,6 +156,10 @@ export const TABLE_OWNERS: Readonly<
   geo_places: {
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-306)',
+  },
+  gmail_connect_ledger: {
+    side: 'candidate',
+    why: 'Inbox: the lifetime count of Gmail connections, read by definer functions only (T-1018)',
   },
   gmail_connections: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
   intent_lexicon: {
@@ -247,6 +283,14 @@ export const TABLE_OWNERS: Readonly<
   send_routes: {
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
+  },
+  saved_searches: {
+    side: 'candidate',
+    why: 'Job search: the person’s own saved searches (T-963)',
+  },
+  saved_search_alerts: {
+    side: 'candidate',
+    why: 'Job search: the person’s own new-match alerts (T-963)',
   },
   employer_answers: {
     side: 'candidate',

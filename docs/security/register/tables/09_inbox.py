@@ -6,6 +6,9 @@ table("gmail_connections", "Inbox", "user", "T-504", "purged on disconnect", U(
     ("history_cursor", "S1", "", "Gmail history id (decimal string) of the last synced change"),
     ("last_sync_at", "S1"), ("last_push_at", "S1"), ("watch_expires_at", "S1"),
     ("mode", "S1", "", "dry_run | active"), ("status", "S1"), ("revoked_at", "S1")))
+table("gmail_connect_ledger", "Inbox", "global", "T-1018", "kept for the life of the Google project", [
+    ("connection_id", "S0", "", "id of a connection ever made; no user id, no address"), ("connected_at", "S0")],
+    note="Counts everyone who ever connected, because Google's limit is for the whole life of the project. Kept after a disconnect or an account deletion on purpose; no user can be named from it.")
 table("email_rules", "Inbox", "user", "T-501", KEEP, U(
     ("kind", "S1"), ("query", "S2", "", "contains the user's plus address"), ("label", "S1"),
     ("action", "S1"), ("version", "S1")))
