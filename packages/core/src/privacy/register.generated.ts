@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'a33f1bfe230f206cf3554d1c6e58b8b224e2b0fffe5d305c663fd43173d2e863';
+export const REGISTER_HASH = 'fa8f75f99fc2f3f59c4b457085961d6d185c4eea2b1fa2d8020c511f02a382a0';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -10186,6 +10186,98 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'lease_until',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_presses',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'client',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'draft_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'form_schema_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'inputs_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'view_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'statements',
+        cls: 'S1',
+        flags: 'UF',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'void_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pressed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'settled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
         flags: '',
       },
     ],
