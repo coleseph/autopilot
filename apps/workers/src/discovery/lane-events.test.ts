@@ -31,7 +31,11 @@ function report(ats: string, outcome: BoardOutcome): LaneEvent[] {
 
 describe('T-822 AC 4: a shape change is reported per hiring system', () => {
   it('names only the hiring system, whichever board failed', () => {
-    const failed: BoardOutcome = { status: 'failed', error: SHAPE_CHANGED };
+    const failed: BoardOutcome = {
+      status: 'failed',
+      error: SHAPE_CHANGED,
+      reason: 'shape_changed',
+    };
     const events = ['a', 'b', 'c'].flatMap(() => report('lever', failed));
     expect(events).toEqual(
       Array.from({ length: 3 }, () => ({ kind: 'shape_failed', lane: 'ats_feed', ats: 'lever' })),
