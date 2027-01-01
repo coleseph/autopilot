@@ -211,8 +211,14 @@ Before step 3 above for this route, on the build that will run it:
    signed in to a MyGreenhouse account, and read the page's facts (`send.page`) with the extension's
    developer tools. Signed out must say `signedIn: false`, signed in `true`. If either is wrong, the
    Greenhouse route stays closed and `isGreenhouseSignedIn` is fixed first.
-3. **Watch the tab.** The form opens in the background, in the group named Autopilot. It is filled,
+3. **The pages after the press.** The extension calls an application sent when it sees the system's
+   confirmation page, and rejected when it sees an error there. Both were read from fixtures only.
+   Compare them with the confirmation page and a form with a missing answer on the real site, in the
+   first watched run.
+4. **Watch the tab.** The form opens in the background, in the group named Autopilot. It is filled,
    sent and closed without taking focus.
+5. **The first real send is watched** with the same steps as the runner's first one
+   (docs/runbooks/auto-runner-gate.md). There is no shorter path for the extension.
 
 A run counts only with a used permit. "Check this one" in the person's list means that the browser
 pressed Submit and saw neither a confirmation nor an error. Look for the employer's email before
