@@ -17,6 +17,8 @@ export interface LoopDeps {
   readonly trace: () => TraceOrigin;
   readonly log: { warn(msg: string, f?: Record<string, unknown>): void };
   readonly sleep: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** Runs one round inside a trace (withSystemTrace in the service); tests run it as is. */
+  readonly scope?: <T>(fn: () => Promise<T>) => Promise<T>;
 }
 
 type ClaimRow = {
@@ -41,7 +43,10 @@ export async function claimDue(deps: LoopDeps, limit: number): Promise<Claimed[]
 }
 
 /** One round: claim, send. Returns how many were in hand. */
-export async function forwardRound(deps: LoopDeps): Promise<number> {
+export const forwardRound = (deps: LoopDeps): Promise<number> =>
+  (deps.scope ?? ((fn) => fn()))(() => round(deps));
+
+async function round(deps: LoopDeps): Promise<number> {
   const claimed = await claimDue(deps, MAX_AT_ONCE);
   await Promise.all(
     claimed.map(async (c) => {

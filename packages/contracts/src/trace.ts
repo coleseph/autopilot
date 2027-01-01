@@ -35,6 +35,8 @@ export const SYSTEM_TASKS = [
   'guest_model_call',
   /** One message to an address of ours (T-1014). */
   'job_mail',
+  /** One claim and send, or one word of SES's, in the forwarder of employers' replies (T-1016). */
+  'mail_forward',
 ] as const;
 export type SystemTask = (typeof SYSTEM_TASKS)[number];
 
