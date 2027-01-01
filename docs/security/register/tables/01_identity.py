@@ -22,7 +22,8 @@ table("users", "Identity", "user", "T-101", KEEP, [
 table("user_settings", "Identity", "user", "T-101", KEEP, U(
     ("timezone", "S1"), ("locale", "S1"), ("notification_prefs", "S1", "", "jsonb"),
     ("quiet_hours", "S1"), ("default_autonomy", "S1", "", "manual | one_tap | auto; auto needs step-up MFA"),
-    ("reply_address", "S1", "", "application | forwarding: the address forms get for employers' replies (T-1014); null is the plain one")))
+    ("reply_address", "S1", "", "application | forwarding: the address forms get for employers' replies (T-1014); null is the plain one"),
+    ("rejection_mail", "S1", "", "forward | summary: whether a rejection that is sure enough waits for the summary (T-1016)")))
 table("onboarding_steps", "Identity", "user", "T-208", KEEP, U(
     ("step", "S1", "", "closed enum of onboarding steps"), ("outcome", "S1", "", "done | skipped"),
     ("completed_at", "S1")))

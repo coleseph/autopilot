@@ -8024,7 +8024,7 @@
                           },
                           "state": {
                             "type": "string",
-                            "enum": ["sorted", "waiting", "held", "deleted"]
+                            "enum": ["sorted", "waiting", "held", "deleted", "forwarded"]
                           },
                           "heldReason": {
                             "anyOf": [
@@ -8036,7 +8036,9 @@
                                   "old_address",
                                   "too_many",
                                   "one_sender",
-                                  "unhandled"
+                                  "unhandled",
+                                  "rejection",
+                                  "refused"
                                 ]
                               },
                               { "type": "null" }

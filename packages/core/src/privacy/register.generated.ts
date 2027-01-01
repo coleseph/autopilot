@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '5285617d94c434311ffb1bddd7016c4aa5e820a35580a399d7e1973400dc17ba';
+export const REGISTER_HASH = '790597b36bdc51b6218676c86a9fcba4da8be1793767a42ca440e2b99e552180';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -156,6 +156,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'reply_address',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'rejection_mail',
         cls: 'S1',
         flags: '',
       },
@@ -9909,6 +9914,145 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'copy_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'sender_verified',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'marked_spam',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'form',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'mail_forwards',
+    owner: 'user',
+    retention: 'goes with its message',
+    columns: [
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'message_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'tries',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'next_try_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'lease_until',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'accepted_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'delayed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'delivered_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_result',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'released_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'released_from',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'text_wanted_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'text_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'mail_destinations',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'mailbox_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'refusals',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'paused_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pause_reason',
         cls: 'S1',
         flags: '',
       },

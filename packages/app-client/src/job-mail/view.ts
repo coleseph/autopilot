@@ -37,6 +37,8 @@ const HELD_TEXT: Readonly<Record<NonNullable<JobMailItem['heldReason']>, string>
   too_many: 'Held: too many messages in a day',
   one_sender: 'Held: too many from one sender',
   unhandled: 'Held: we could not read it',
+  rejection: 'Kept for your summary',
+  refused: 'Held: your mailbox refused it',
 };
 
 export const categoryText = (category: string | null): string =>
@@ -59,10 +61,11 @@ export const domainText = (domain: string | null): string =>
 export function itemSentence(m: JobMailItem): string {
   const what = `${categoryText(m.category)} from ${domainText(m.senderDomain)}`;
   if (m.state === 'held')
-    return `${what}. ${m.heldReason === null ? 'Held' : HELD_TEXT[m.heldReason]}.`;
+    return `${what}. ${m.heldReason === null ? 'Held' : (HELD_TEXT[m.heldReason] ?? 'Held')}.`;
   if (m.state === 'deleted')
     return `${what}. The text is gone after 7 days; the row keeps what it was.`;
   if (m.state === 'waiting') return `${what}. On its way to your inbox.`;
+  if (m.state === 'forwarded') return `${what}. Sent on to your inbox.`;
   return m.group === 'sign_in' ? `${what}. Sent on to your inbox.` : `${what}.`;
 }
 

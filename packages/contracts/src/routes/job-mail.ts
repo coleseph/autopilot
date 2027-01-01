@@ -21,6 +21,10 @@ export const JOB_MAIL_HELD_REASONS = [
   'too_many',
   'one_sender',
   'unhandled',
+  /** T-1016: a rejection that waits for the summary. */
+  'rejection',
+  /** T-1016: the person's mailbox refused what we sent. */
+  'refused',
 ] as const;
 
 export const JobMailItem = z.object({
@@ -34,7 +38,7 @@ export const JobMailItem = z.object({
   senderDomain: z.string().max(255).nullable(),
   receivedAt: z.iso.datetime(),
   /** `sorted`: nothing of the message is kept here. `waiting`: on its way to the person's inbox. */
-  state: z.enum(['sorted', 'waiting', 'held', 'deleted']),
+  state: z.enum(['sorted', 'waiting', 'held', 'deleted', 'forwarded']),
   heldReason: z.enum(JOB_MAIL_HELD_REASONS).nullable(),
   /** Which kind of address it came to: ours (`application`) or the person's own rule (`forwarding`). */
   way: z.enum(['application', 'forwarding']),

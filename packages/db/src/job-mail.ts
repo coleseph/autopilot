@@ -166,7 +166,7 @@ export interface MailObjectRow {
   readonly objectKey: string;
   readonly userId: string;
   readonly addressId: string;
-  readonly state: 'sorted' | 'waiting' | 'held' | 'deleted';
+  readonly state: 'sorted' | 'waiting' | 'held' | 'deleted' | 'forwarded';
   readonly toldAt: Date | null;
   readonly createdAt: Date;
 }
@@ -250,7 +250,7 @@ export interface JobMailRow {
   readonly category: string | null;
   readonly senderDomain: string | null;
   readonly receivedAt: Date;
-  readonly state: 'sorted' | 'waiting' | 'held' | 'deleted';
+  readonly state: 'sorted' | 'waiting' | 'held' | 'deleted' | 'forwarded';
   readonly heldReason: HeldReason | null;
   readonly way: 'application' | 'forwarding';
   readonly applicationId: string | null;

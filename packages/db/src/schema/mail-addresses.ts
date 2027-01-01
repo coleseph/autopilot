@@ -5,6 +5,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   index,
@@ -88,7 +89,15 @@ export const mailRuleTargets = pgTable(
 );
 
 /** Why a message of way 1 was not sent on at once (T-1013 section 3.5). */
-export type HeldReason = 'spam' | 'virus' | 'old_address' | 'too_many' | 'one_sender' | 'unhandled';
+export type HeldReason =
+  | 'spam'
+  | 'virus'
+  | 'old_address'
+  | 'too_many'
+  | 'one_sender'
+  | 'unhandled'
+  | 'rejection'
+  | 'refused';
 
 /**
  * inbound_messages (user, T-1014). Retention: 18 months. One row per message that came to an address of
@@ -106,7 +115,7 @@ export const inboundMessages = pgTable(
     mailAddressId: uuid('mail_address_id')
       .notNull()
       .references(() => mailAddresses.id, { onDelete: 'cascade' }), // S1
-    state: text('state').$type<'sorted' | 'waiting' | 'held' | 'deleted'>().notNull(), // S1
+    state: text('state').$type<'sorted' | 'waiting' | 'held' | 'deleted' | 'forwarded'>().notNull(), // S1
     heldReason: text('held_reason').$type<HeldReason>(), // S1
     objectKey: text('object_key'), // S1
     senderKey: hmac('sender_key'), // S2 H
@@ -116,16 +125,24 @@ export const inboundMessages = pgTable(
     copyObject: text('copy_object'), // S1
     copyAt: timestamp('copy_at', TZ), // S1
     toldAt: timestamp('told_at', TZ), // S1
+    /** T-1016: the sender passed the archive bar; SES's own spam mark; whole message or text only. */
+    senderVerified: boolean('sender_verified').notNull().default(false), // S1
+    markedSpam: boolean('marked_spam').notNull().default(false), // S1
+    form: text('form').$type<'whole' | 'text'>().notNull().default('whole'), // S1
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('inbound_messages_event_key').on(t.emailEventId),
     index('inbound_messages_user_idx').on(t.userId, t.createdAt),
     index('inbound_messages_address_idx').on(t.mailAddressId),
-    check('inbound_messages_state_ck', sql`${t.state} in ('sorted', 'waiting', 'held', 'deleted')`),
+    check(
+      'inbound_messages_state_ck',
+      sql`${t.state} in ('sorted', 'waiting', 'held', 'deleted', 'forwarded')`,
+    ),
+    check('inbound_messages_form_ck', sql`${t.form} in ('whole', 'text')`),
     check(
       'inbound_messages_held_ck',
-      sql`(${t.state} in ('held', 'deleted')) = (${t.heldReason} is not null) and ${t.heldReason} in ('spam', 'virus', 'old_address', 'too_many', 'one_sender', 'unhandled')`,
+      sql`(${t.state} in ('held', 'deleted')) = (${t.heldReason} is not null) and ${t.heldReason} in ('spam', 'virus', 'old_address', 'too_many', 'one_sender', 'unhandled', 'rejection', 'refused')`,
     ),
     check(
       'inbound_messages_event_ck',
@@ -140,6 +157,80 @@ export const inboundMessages = pgTable(
       'inbound_messages_copy_ck',
       sql`(${t.copyKey} is null) = (${t.copyObject} is null) and (${t.copyObject} is null) = (${t.copyAt} is null)`,
     ),
-    check('inbound_messages_object_ck', sql`(${t.state} = 'sorted') = (${t.objectKey} is null)`),
+    check(
+      'inbound_messages_object_ck',
+      sql`(${t.state} = 'sorted') = (${t.objectKey} is null) or ${t.state} = 'forwarded'`,
+    ),
+  ],
+);
+
+/** How the sending of one message stands (T-1016, docs/design/T-1016.md section 3). A person's; goes with its message. */
+export const mailForwards = pgTable(
+  'mail_forwards',
+  {
+    messageId: uuid('message_id')
+      .primaryKey()
+      .references(() => inboundMessages.id, { onDelete: 'cascade' }), // S1
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    tries: integer('tries').notNull().default(0), // S1
+    nextTryAt: timestamp('next_try_at', TZ), // S1
+    leaseUntil: timestamp('lease_until', TZ), // S1
+    acceptedAt: timestamp('accepted_at', TZ), // S1
+    delayedAt: timestamp('delayed_at', TZ), // S1
+    deliveredAt: timestamp('delivered_at', TZ), // S1
+    lastResult: text('last_result').$type<
+      | 'bounced'
+      | 'soft_bounced'
+      | 'complained'
+      | 'rejected_form'
+      | 'rejected_virus'
+      | 'refused_address'
+      | 'no_word'
+    >(), // S1
+    releasedAt: timestamp('released_at', TZ), // S1
+    releasedFrom: text('released_from'), // S1
+    textWantedAt: timestamp('text_wanted_at', TZ), // S1
+    textKey: text('text_key'), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('mail_forwards_user_idx').on(t.userId),
+    index('mail_forwards_due_idx')
+      .on(t.nextTryAt)
+      .where(sql`delivered_at IS NULL`),
+    check('mail_forwards_tries_ck', sql`${t.tries} >= 0`),
+    check(
+      'mail_forwards_result_ck',
+      sql`${t.lastResult} is null or ${t.lastResult} in ('bounced', 'soft_bounced', 'complained', 'rejected_form', 'rejected_virus', 'refused_address', 'no_word')`,
+    ),
+    check(
+      'mail_forwards_released_ck',
+      sql`${t.releasedFrom} is null or ${t.releasedFrom} in ('rejection', 'spam', 'virus', 'one_sender', 'too_many', 'refused')`,
+    ),
+  ],
+);
+
+/** The mailbox we send to, and why forwarding stopped (T-1016 section 3). One row a person; another mailbox starts fresh. */
+export const mailDestinations = pgTable(
+  'mail_destinations',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    mailboxHash: hmac('mailbox_hash'), // S2 H
+    refusals: integer('refusals').notNull().default(0), // S1
+    pausedAt: timestamp('paused_at', TZ), // S1
+    pauseReason: text('pause_reason').$type<'refused' | 'complaint'>(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    check('mail_destinations_hash_ck', sql`octet_length(${t.mailboxHash}) = 32`),
+    check('mail_destinations_refusals_ck', sql`${t.refusals} >= 0`),
+    check(
+      'mail_destinations_pause_ck',
+      sql`(${t.pausedAt} is null) = (${t.pauseReason} is null) and (${t.pauseReason} is null or ${t.pauseReason} in ('refused', 'complaint'))`,
+    ),
   ],
 );

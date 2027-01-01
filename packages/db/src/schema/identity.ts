@@ -74,10 +74,16 @@ export const userSettings = pgTable(
     defaultAutonomy: text('default_autonomy'), // S1
     /** Which address forms get for employers' replies (T-1014); null is the plain one. */
     replyAddress: text('reply_address').$type<'application' | 'forwarding'>(), // S1
+    /** T-1016: a rejection that is sure enough waits for the summary, or is forwarded like any other mail. */
+    rejectionMail: text('rejection_mail')
+      .$type<'forward' | 'summary'>()
+      .notNull()
+      .default('forward'), // S1
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('user_settings_user_key').on(t.userId),
+    check('user_settings_rejection_mail_ck', sql`${t.rejectionMail} in ('forward', 'summary')`),
     check(
       'user_settings_default_autonomy_ck',
       sql`${t.defaultAutonomy} in ('manual', 'one_tap', 'auto')`,

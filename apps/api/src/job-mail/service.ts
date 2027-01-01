@@ -33,9 +33,12 @@ import type { UserTx } from '../deps';
 import type { JobMailService } from './types';
 
 /** A mail of any category that is held needs the person; a sign-in code and a rejection stay apart. */
-export function groupOf(row: Pick<JobMailRow, 'category' | 'state'>): JobMailGroup {
+export function groupOf(
+  row: Pick<JobMailRow, 'category' | 'state'> & { readonly heldReason?: JobMailRow['heldReason'] },
+): JobMailGroup {
   if (row.category === 'verification_code') return 'sign_in';
-  if (row.state === 'held') return 'needs_you';
+  // A rejection kept for the summary is quiet, like any other rejection.
+  if (row.state === 'held') return row.heldReason === 'rejection' ? 'rejections' : 'needs_you';
   switch (row.category) {
     case 'rejection':
       return 'rejections';
