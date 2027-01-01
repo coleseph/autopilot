@@ -63,6 +63,40 @@ describe("T-846 AC 1: every claim has a fact id or is the person's own words, ma
     );
     expect(forged.pieces).toEqual([]);
   });
+
+  it('refuses a fragment of what was typed, which can say the opposite (W2 on #1012)', () => {
+    const typed = ['I was not fired, I left to care for my dad', 'I never managed a team'];
+    for (const text of ['fired', 'managed a team', 'ire', 'I was not fired', 'never managed'])
+      expect(
+        checkIntro(
+          { kind: 'gap', pieces: [{ text, factIds: [], own: true }] },
+          ctx({ ownWords: typed }),
+        ).pieces,
+        text,
+      ).toEqual([]);
+    const whole = checkIntro(
+      {
+        kind: 'gap',
+        pieces: [
+          { text: 'I was not fired, I left to care for my dad', factIds: [], own: true },
+          { text: 'I never managed a team', factIds: [], own: true },
+        ],
+      },
+      ctx({ ownWords: typed }),
+    );
+    expect(whole.pieces).toHaveLength(2);
+  });
+
+  it('accepts one whole sentence of a longer box, and ignores case and spacing', () => {
+    const r = checkIntro(
+      {
+        kind: 'gap',
+        pieces: [{ text: 'i  left to care for my dad.', factIds: [], own: true }],
+      },
+      ctx({ ownWords: ['I left in May. I left to care for my dad. I came back in June.'] }),
+    );
+    expect(r.pieces).toHaveLength(1);
+  });
 });
 
 describe('T-846 AC 2: spoken length is within 15% of the target at a normal pace', () => {
