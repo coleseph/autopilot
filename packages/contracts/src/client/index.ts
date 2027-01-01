@@ -241,6 +241,8 @@ export function createClient(opts: ClientOptions) {
     interviews: {
       dismiss: (...a: ArgsTuple<R['interviews.dismiss']>) =>
         callRoute(routes['interviews.dismiss'], a[0], opts),
+      kind: (...a: ArgsTuple<R['interviews.kind']>) =>
+        callRoute(routes['interviews.kind'], a[0], opts),
       link: (...a: ArgsTuple<R['interviews.link']>) =>
         callRoute(routes['interviews.link'], a[0], opts),
       list: (...a: ArgsTuple<R['interviews.list']>) =>

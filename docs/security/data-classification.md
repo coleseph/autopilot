@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-165 tables, 1787 columns: 5 S3, 100 S2, 959 S1, 723 S0.
+165 tables, 1789 columns: 5 S3, 100 S2, 961 S1, 723 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1503,6 +1503,8 @@ Owner **user** · RLS **yes** · item T-506 · retention: until the user deletes
 | `provider` | S0 |  |  |
 | `sender_verified` | S1 |  |  |
 | `cancelled_at` | S1 |  | the organizer cancelled the invitation (T-847) |
+| `kind` | S1 |  | kind of interview: suggested from the invitation, or chosen (T-845) |
+| `kind_source` | S1 |  | suggested or chosen |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
