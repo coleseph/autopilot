@@ -27,6 +27,8 @@ export interface ApplicationCostRow {
   readonly users: number;
   readonly p50Usd: number;
   readonly p90Usd: number;
+  /** T-980 D7: checked against the estimated cost of a draft (DRAFT_COST_MICROS in the gateway). */
+  readonly p95Usd: number;
   readonly meanUsd: number;
 }
 
@@ -90,6 +92,7 @@ async function perApplication(tx: Tx, w: CogsWindow): Promise<ApplicationCostRow
     SELECT lane, ats, count(*)::text AS applications, count(DISTINCT user_id)::text AS users,
            percentile_cont(0.5) WITHIN GROUP (ORDER BY micros)::text AS p50,
            percentile_cont(0.9) WITHIN GROUP (ORDER BY micros)::text AS p90,
+           percentile_cont(0.95) WITHIN GROUP (ORDER BY micros)::text AS p95,
            avg(micros)::text AS mean
       FROM per_app GROUP BY lane, ats
     HAVING count(DISTINCT user_id) >= ${MIN_GROUP}
@@ -101,6 +104,7 @@ async function perApplication(tx: Tx, w: CogsWindow): Promise<ApplicationCostRow
     users: Number(r['users']),
     p50Usd: usd(r['p50']),
     p90Usd: usd(r['p90']),
+    p95Usd: usd(r['p95']),
     meanUsd: usd(r['mean']),
   }));
 }
