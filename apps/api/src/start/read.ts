@@ -57,7 +57,7 @@ export function gatewayModel(gateway: Pick<Gateway, 'run'>): StartModel {
   };
 }
 
-export interface MessageRead {
+interface MessageRead {
   readonly changes: readonly ReadChange[];
   readonly choice: StartAnswer['choice'];
   readonly rulesOnly: boolean;
