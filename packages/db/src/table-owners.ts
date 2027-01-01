@@ -244,6 +244,8 @@ export const TABLE_OWNERS: Readonly<
   },
   inbound_messages: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
   mail_addresses: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
+  mail_destinations: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1016)' },
+  mail_forwards: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1016)' },
   mail_setups: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1017)' },
   mail_rule_targets: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
   matches: { side: 'candidate', why: 'Matching: the candidate’s own rows (T-309)' },

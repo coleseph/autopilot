@@ -259,7 +259,7 @@ export const mailDestinations = pgTable(
     userId: uuid('user_id')
       .primaryKey()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
-    mailboxHash: hmac('mailbox_hash'), // S2 H
+    mailboxHash: hmac('mailbox_hash').notNull(), // S2 H
     refusals: integer('refusals').notNull().default(0), // S1
     pausedAt: timestamp('paused_at', TZ), // S1
     pauseReason: text('pause_reason').$type<'refused' | 'complaint'>(), // S1
