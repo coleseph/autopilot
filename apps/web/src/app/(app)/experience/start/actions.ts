@@ -126,11 +126,13 @@ function parseConfirm(form: FormData): Parsed {
 
 /** The same values with every text replaced by what the screen would keep. */
 async function cleaned(values: Record<string, string>): Promise<Record<string, string>> {
-  const out = { ...values };
-  for (const k of Object.keys(values))
-    if (k === 'title' || k === 'organisation' || k.startsWith('line-'))
-      out[k] = await offered(values[k] ?? '');
-  return out;
+  const out = new Map<string, string>();
+  for (const [k, v] of Object.entries(values))
+    out.set(
+      k,
+      k === 'title' || k === 'organisation' || k.startsWith('line-') ? await offered(v) : v,
+    );
+  return Object.fromEntries(out);
 }
 
 /** "These are right": one transaction in the API writes the entry and its lines (D8). */
@@ -139,9 +141,11 @@ export async function confirmNoteAction(
   form: FormData,
 ): Promise<NoteFormState> {
   await requireSession();
-  const values: Record<string, string> = {};
-  for (const [k, v] of form.entries())
-    if (typeof v === 'string' && k !== 'aboutWork') values[k] = v;
+  const values = Object.fromEntries(
+    [...form.entries()].filter(
+      (e): e is [string, string] => typeof e[1] === 'string' && e[0] !== 'aboutWork',
+    ),
+  );
   const parsed = parseConfirm(form);
   if (!parsed.ok) return stop(noteFailureText('invalid', 'invalid'), values);
   const out = await confirmNote(await serverDeps(), parsed.id, parsed.body);
