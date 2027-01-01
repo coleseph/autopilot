@@ -148,6 +148,7 @@ CREATE OR REPLACE FUNCTION terms_active_confirmations() RETURNS TABLE (system te
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -190,6 +191,7 @@ CREATE OR REPLACE FUNCTION staff_terms_effective(p_actor uuid) RETURNS TABLE (sy
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -239,6 +241,7 @@ CREATE FUNCTION staff_fill_terms_confirm(p_actor uuid, p_system text, p_entry_ha
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 DECLARE v_id uuid;
@@ -292,6 +295,7 @@ CREATE FUNCTION terms_active_fill_confirmations()
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -336,6 +340,7 @@ CREATE FUNCTION app_record_fill_pilot(p_system text, p_result text, p_staff uuid
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -384,6 +389,7 @@ CREATE FUNCTION fill_pilot_passed(p_system text)
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -430,6 +436,7 @@ CREATE FUNCTION app_set_fill_switch(p_system text, p_audience text, p_entry_hash
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -516,6 +523,7 @@ CREATE FUNCTION app_close_fill_switch(p_system text, p_reason text, p_actor text
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -572,6 +580,7 @@ CREATE FUNCTION app_fill_switch_allows(p_system text)
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -620,6 +629,7 @@ CREATE FUNCTION app_fill_switches(p_staff uuid, p_trace text)
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -664,6 +674,7 @@ CREATE FUNCTION staff_fill_switches(p_actor uuid)
   SET app.detail_request = ''
   SET app.invite_redeem = ''
   SET app.job_archive = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
