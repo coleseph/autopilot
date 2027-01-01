@@ -113,3 +113,12 @@ export const visibilityBlockSuggestions = defineContract({
   response: VisibilityBlockSuggestions,
   auth: WEB,
 });
+
+/** The five routes under one name, so the route table stays under its line limit. */
+export const visibilityRoutes = {
+  'visibility.get': visibilityGet,
+  'visibility.put': visibilityPut,
+  'visibility.renew': visibilityRenew,
+  'visibility.withdraw': visibilityWithdraw,
+  'visibility.blockSuggestions': visibilityBlockSuggestions,
+} as const;
