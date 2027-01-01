@@ -112,7 +112,7 @@
       "title": "Threat model and abuse cases re-reviewed"
     },
     "G9": {
-      "blocking": 16,
+      "blocking": 17,
       "excepted": false,
       "ok": false,
       "title": "ATS and aggregator terms reviewed"
