@@ -10,6 +10,8 @@
 #   - it changes design documents only (docs/design/*.md), which no code and no test reads;
 #   - the same change passed before and the branch only took main since. The queue lands such a pull request
 #     only on the merge train, which runs everything. The queue reads from the run whether it was whole.
+# took-main also prints handed=true when the queue itself made that commit from a train that passed
+# (tools/merge/handed-over.ts). Then the type check and the lint run are left out as well.
 set -uo pipefail
 
 # Whether <from>..<to> changes design documents and nothing else.
@@ -58,6 +60,10 @@ case "${1:-}" in
     if [ "$(git rev-parse HEAD)" = "$2" ] && [ -f "$script" ] &&
       answer=$(node --experimental-strip-types --no-warnings "$script" --base "$2" --head "$3"); then
       echo "$answer"
+      # A second question, about such a branch only: did the queue put it there from a train that passed?
+      if [ "$answer" = "light=true" ]; then
+        node --experimental-strip-types --no-warnings tools/merge/handed-over.ts --base "$2" --head "$3" || echo "handed=false"
+      fi
     else
       echo "light=false"
     fi

@@ -1077,6 +1077,13 @@
       "idx": 153,
       "version": "7",
       "when": 1798745589994,
+      "tag": "0157_t863_start_chat_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1798745590994,
       "tag": "0157_t956_drafted_recovery",
       "breakpoints": true
     }
