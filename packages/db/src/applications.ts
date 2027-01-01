@@ -285,7 +285,7 @@ export async function applyTransition(
   const oneTap =
     event === 'demote_lane' ||
     event === 'undo_system_skip' ||
-    (event === 'undo_observed_submit' && (undoTo === 'auto_ready' || undoTo === 'needs_you'));
+    (event === 'undo_observed_submit' && undoTo === 'auto_ready');
   await tx
     .update(applications)
     .set({ state: result.to, ...(oneTap ? { lane: 'one_tap' } : {}), ...sentTimeOf(event) })
@@ -374,6 +374,18 @@ export async function applyTransition(
         traceId: input.trace.traceId,
       });
     }
+  }
+  if (result.event === 'undo_observed_submit' && result.to === 'needs_you') {
+    // T-1021: the mark closed the open items in its own transaction (resolved_at = that event's
+    // time). Taking it back reopens exactly those, so the application is not left in needs_you with
+    // nothing open. Items closed earlier, or by anyone else, stay closed.
+    await tx.execute(sql`
+      UPDATE needs_you_items SET resolved_at = NULL, resolution_kind = NULL
+       WHERE application_id = ${row.id} AND resolution_kind = 'withdrawn'
+         AND resolved_at = (SELECT max(e.created_at) FROM application_events e
+                             WHERE e.application_id = ${row.id}
+                               AND e.event = 'mark_submitted_manually'
+                               AND e.reason = 'user_reported')`);
   }
   if (result.event === 'undo_observed_submit') {
     // The submit did not really happen: it must not be billed (T-508).

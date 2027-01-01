@@ -685,11 +685,23 @@ describe('I sent it myself (T-1021)', () => {
     ).toThrow(InvalidTransitionError);
   });
 
-  it('T-1021 AC 6: undo returns a waiting or stopped send as One-tap review, never auto_ready', () => {
-    for (const undoTo of ['auto_ready', 'needs_you'] as const) {
-      const r = transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo });
-      expect(r.to).toBe('awaiting_review');
+  it('T-1021 AC 6: undo never returns to a state that something sends from without a press', () => {
+    // Every state a claim (start_submit, retry_submit) starts from: a worker or the extension sends there.
+    const claimed = new Set<ApplicationState>([
+      ...TRANSITIONS.start_submit.from,
+      ...TRANSITIONS.retry_submit.from,
+    ]);
+    for (const from of TRANSITIONS.mark_submitted_manually.from) {
+      const r = transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo: from });
+      expect(claimed.has(r.to), `${from} -> ${r.to}`).toBe(false);
       expect(r.effects.some((e) => e.topic === 'workflow.submit')).toBe(false);
     }
+    // A mark from needs_you returns to needs_you, never through resume.
+    expect(
+      transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo: 'needs_you' }).to,
+    ).toBe('needs_you');
+    expect(
+      transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo: 'auto_ready' }).to,
+    ).toBe('awaiting_review');
   });
 });

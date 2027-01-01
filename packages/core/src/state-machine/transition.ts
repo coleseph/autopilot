@@ -111,8 +111,9 @@ const UNDO_TARGETS: ReadonlySet<ApplicationState> = new Set([
   'awaiting_review',
   'approved',
   'manual_prep',
-  // T-1021: a self-reported send from these two comes back as One-tap review, never as auto_ready
-  // (entering it would start a send by itself).
+  // T-1021: a self-reported send from auto_ready comes back as One-tap review, never as auto_ready
+  // (entering it would start a send by itself). From needs_you it comes back to needs_you, and
+  // never through `resume`, which can name `submitting`.
   'auto_ready',
   'needs_you',
 ]);
@@ -170,7 +171,7 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
       throw new InvalidTransitionError('undo_not_allowed', app.state, input.event);
     }
     // T-708: only `approve` enters `approved`, so the approval time is always the approval itself.
-    return ['approved', 'auto_ready', 'needs_you'].includes(input.undoTo)
+    return ['approved', 'auto_ready'].includes(input.undoTo)
       ? 'awaiting_review'
       : input.undoTo;
   }

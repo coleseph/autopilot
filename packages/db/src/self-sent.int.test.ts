@@ -4,6 +4,7 @@ import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyTransition } from './applications.js';
 import { type Database } from './client.js';
+import { placesTakenToday } from './daily-places.js';
 import { markSentByPerson, SelfSentRefusedError } from './self-sent.js';
 import { withUserTx } from './tx.js';
 import {
@@ -70,7 +71,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1021 I sent it myself', () => {
     ['approved', 'awaiting_review'],
     ['manual_prep', 'manual_prep'],
     ['auto_ready', 'awaiting_review'],
-    ['needs_you', 'awaiting_review'],
+    ['needs_you', 'needs_you'],
   ] as const)(
     'T-1021 AC 2 and 6: marks %s as sent, counts it once, and undo returns %s',
     async (from, back) => {
@@ -86,7 +87,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1021 I sent it myself', () => {
       const after = await stateOf(id);
       expect(after).toMatchObject({ state: back, sent: false });
       // Undo never starts a send by itself: what waited for the cloud is now the person's own review.
-      if (from === 'auto_ready' || from === 'needs_you') expect(after?.lane).toBe('one_tap');
+      if (from === 'auto_ready') expect(after?.lane).toBe('one_tap');
     },
   );
 
@@ -108,6 +109,42 @@ describe.skipIf(DATABASE_URL === undefined)('T-1021 I sent it myself', () => {
       [id],
     );
     expect(open.rows).toHaveLength(0);
+  });
+
+  it('T-1021 AC 6: undo of a mark from needs_you reopens the items the mark closed, and only those', async () => {
+    const id = await app('needs_you');
+    await tdb.pool.query(
+      "INSERT INTO needs_you_items (user_id, application_id, kind, reason) VALUES ($1,$2,'application','submit_interrupted')",
+      [user, id],
+    );
+    await tdb.pool.query(
+      "INSERT INTO needs_you_items (user_id, application_id, kind, reason, resolved_at, resolution_kind) VALUES ($1,$2,'application','draft_failed', now() - interval '1 day','done')",
+      [user, id],
+    );
+    await mark(id);
+    await undo(id);
+    const open = await tdb.pool.query<{ reason: string }>(
+      'SELECT reason FROM needs_you_items WHERE application_id = $1 AND resolved_at IS NULL',
+      [id],
+    );
+    expect(open.rows.map((r) => r.reason)).toEqual(['submit_interrupted']);
+  });
+
+  it('T-1021 AC 2: mark, undo, mark again takes one place today, and none while undone', async () => {
+    const one = await app('awaiting_review');
+    const places = () =>
+      withUserTx(db, user, (tx) =>
+        placesTakenToday(tx, user, null, new Date(Date.now() - 24 * 3600_000)),
+      );
+    const before = await places();
+    await mark(one);
+    expect(await places()).toBe(before + 1);
+    await undo(one);
+    expect(await places()).toBe(before);
+    // The API writes the snapshot again on every press; the undo removed the earlier one.
+    await insertTestSnapshot(tdb.pool, user, one);
+    await mark(one);
+    expect(await places()).toBe(before + 1);
   });
 
   it('refuses a needs_you application whose item names a workflow, or that has no draft', async () => {

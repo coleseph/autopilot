@@ -2482,8 +2482,9 @@ resolve_needs_you by worker:drafts:
     manual_prep -> manual_prep reason=null []
 undo_observed_submit by user:
     none discovered matched skipped queued drafting drafted submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x undo_not_allowed
-    awaiting_review approved auto_ready needs_you -> awaiting_review reason=null []
+    awaiting_review approved auto_ready -> awaiting_review reason=null []
     manual_prep -> manual_prep reason=null []
+    needs_you -> needs_you reason=null []
 undo_observed_submit by worker:drafts:
     none discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x undo_not_allowed
 undo_email_outcome by user:
