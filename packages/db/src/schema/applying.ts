@@ -310,6 +310,9 @@ export const attemptTraces = pgTable(
   ],
 );
 
+/** The states of an attempt that is not over (T-957). */
+const NOT_OVER = sql.raw("('issued', 'bundle_served', 'permit_issued', 'submit_intent')");
+
 /** auto_attempts (user, T-409). One Auto runner attempt: a one-time token (only its hash is stored), the target host and the attempt's state. Retention: until the user deletes it or the account (crypto-shred, D-16). */
 export const autoAttempts = pgTable(
   'auto_attempts',
@@ -329,6 +332,10 @@ export const autoAttempts = pgTable(
     result: jsonb('result'), // S1
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     settledAt: timestamp('settled_at', TZ), // S1
+    /** 'runner' or 'extension' (T-957); immutable. */
+    channel: text('channel').default('runner').notNull(), // S1
+    /** The paired browser of an extension attempt (`extension_pairings.pairing_id`); immutable. */
+    pairingId: uuid('pairing_id'), // S1
     ...timestamps(),
   },
   (t) => [
@@ -338,9 +345,21 @@ export const autoAttempts = pgTable(
     uniqueIndex('auto_attempts_active_key')
       .on(t.applicationId)
       .where(sql`${t.state} in ('issued', 'bundle_served', 'submit_intent')`),
+    // T-957: the same with `permit_issued`. The key above goes once no release before it runs.
+    uniqueIndex('auto_attempts_open_key')
+      .on(t.applicationId)
+      .where(sql`${t.state} in ${NOT_OVER}`),
+    // T-957: a person's browser runs one send at a time.
+    uniqueIndex('auto_attempts_extension_active_key')
+      .on(t.userId)
+      .where(sql`${t.channel} = 'extension' AND ${t.state} in ${NOT_OVER}`),
     check(
       'auto_attempts_state_ck',
-      sql`${t.state} in ('issued', 'bundle_served', 'submit_intent', 'settled', 'expired')`,
+      sql`${t.state} in ('issued', 'bundle_served', 'permit_issued', 'submit_intent', 'settled', 'expired')`,
+    ),
+    check(
+      'auto_attempts_channel_ck',
+      sql`${t.channel} in ('runner', 'extension') AND (${t.channel} = 'extension') = (${t.pairingId} is not null)`,
     ),
     check('auto_attempts_token_hash_ck', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
     check(

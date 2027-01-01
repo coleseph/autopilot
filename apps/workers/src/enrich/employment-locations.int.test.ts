@@ -187,4 +187,38 @@ describe.skipIf(DATABASE_URL === undefined)('locations and employment type (T-83
       last_seen_at: null,
     });
   });
+
+  it('T-830 AC 2: the rules keep the period and the figures as written of stated hourly pay', async () => {
+    await upsert([
+      job('hourly', { compMin: 25, compMax: 32.5, payPeriod: 'hour', compCurrency: 'USD' }),
+      job('monthly', { compMin: 4_000, compMax: 5_000, payPeriod: 'month', compCurrency: 'USD' }),
+    ]);
+    await runRulesPass(data, { enrichAll: false });
+    const pay = async (externalId: string): Promise<Record<string, unknown> | undefined> =>
+      (
+        await tdb.pool.query<Record<string, unknown>>(
+          `SELECT comp_min, comp_max, comp_period, comp_source, pay_orig_min::float8 AS lo,
+                  pay_orig_max::float8 AS hi FROM jobs WHERE external_id = $1`,
+          [externalId],
+        )
+      ).rows[0];
+    expect(await pay('hourly')).toEqual({
+      comp_min: 52_000,
+      comp_max: 67_600,
+      comp_period: 'hour',
+      comp_source: 'ats',
+      lo: 25,
+      hi: 32.5,
+    });
+    expect(await pay('monthly')).toMatchObject({
+      comp_min: 48_000,
+      comp_period: 'month',
+      lo: 4_000,
+    });
+    // A refresh of the same entries changes nothing.
+    await upsert([
+      job('hourly', { compMin: 25, compMax: 32.5, payPeriod: 'hour', compCurrency: 'USD' }),
+    ]);
+    expect(await pay('hourly')).toMatchObject({ comp_min: 52_000, comp_period: 'hour', lo: 25 });
+  });
 });

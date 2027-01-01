@@ -12,6 +12,7 @@ import { crawlSupportTx, type CrawlSupportTx } from './support-crawl.js';
 import { heldJobsStaffTx, type HeldJobsStaffTx } from './support-held-jobs.js';
 import { deriveInviteKey, inviteHash, newInviteCode } from './invites.js';
 import { inviteStaffTx, type InviteStaffTx } from './support-invites.js';
+import { sendRoutesSupportTx, type SendRoutesSupportTx } from './support-send-routes.js';
 import { termsStaffTx, type TermsStaffTx } from './support-terms.js';
 
 /** Source columns each scope function reads (table.column). A test checks none is S3 or flagged N, E, K or H. */
@@ -99,7 +100,7 @@ type Row = Record<string, unknown>;
 
 type SupportDbTx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-export interface SupportTx extends CrawlSupportTx {
+export interface SupportTx extends CrawlSupportTx, SendRoutesSupportTx {
   /** Rows of a scope view for one user. Throws SQLSTATE 42501 without an active grant for that scope. */
   read(scope: SupportScope, userId: string, grantId: string): Promise<Row[]>;
   listGrants(): Promise<SupportGrantRef[]>;
@@ -229,6 +230,7 @@ function wrap(tx: SupportDbTx): SupportTx {
       }));
     },
     ...crawlSupportTx(tx),
+    ...sendRoutesSupportTx(tx),
     async requeueOutbox(id, ticketRef) {
       const res = await tx.execute<{ ok: boolean }>(
         sql`select support_outbox_requeue(${id}::uuid, ${ticketRef}) as ok`,
@@ -465,3 +467,4 @@ export type { Database as SupportDatabase };
 // T-991: the console makes codes with the same key and hash as sign-up.
 export { deriveInviteKey, inviteHash, newInviteCode };
 export type { InviteRow } from './support-invites.js';
+export { PILOT_RECORD, ROUTE_HOLD_HOURS, type SendRouteView } from './support-send-routes.js';

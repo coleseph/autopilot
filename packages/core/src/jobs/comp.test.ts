@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeComp, parseCompFromText } from './comp.js';
+import { annualize, normalizeComp, parseCompFromText } from './comp.js';
 
 type Expect = readonly [number, number, string, string] | null; // min, max, currency, period
 
@@ -68,11 +68,35 @@ describe('parseCompFromText', () => {
   });
 });
 
+describe('the yearly conversion (T-830 AC 2)', () => {
+  it('is 2,080 hours or 12 months a year, rounded to the unit', () => {
+    expect(annualize(25, 'hour')).toBe(52_000);
+    expect(annualize(22.5, 'hour')).toBe(46_800);
+    expect(annualize(4_500, 'month')).toBe(54_000);
+    expect(annualize(120_000, 'year')).toBe(120_000);
+  });
+  it('keeps the hourly and monthly figures of a text as written', () => {
+    expect(parseCompFromText('Pay: $45 - $60 per hour')?.original).toEqual({ min: 45, max: 60 });
+    expect(parseCompFromText('Salary range is $8,000 - $10,000 per month')?.original).toEqual({
+      min: 8_000,
+      max: 10_000,
+    });
+    expect(parseCompFromText('Salary: $120k-$150k')?.original).toBeNull();
+  });
+});
+
 describe('normalizeComp', () => {
   it('prefers the connector figures', () => {
     expect(
       normalizeComp({ min: 100_000, max: 120_000, currency: 'USD' }, 'Pay range $1 - $2'),
-    ).toEqual({ min: 100_000, max: 120_000, currency: 'USD', period: 'year', source: 'ats' });
+    ).toEqual({
+      min: 100_000,
+      max: 120_000,
+      currency: 'USD',
+      period: 'year',
+      source: 'ats',
+      original: null,
+    });
   });
   it('treats one figure as a point range', () => {
     expect(normalizeComp({ min: 90_000 }, null)?.max).toBe(90_000);
@@ -82,6 +106,27 @@ describe('normalizeComp', () => {
     expect(normalizeComp({ min: 12, max: 400_000 }, 'Salary: $100,000 - $130,000')?.source).toBe(
       'text',
     );
+  });
+  it('T-830 AC 2: keeps the period and the figures as written for an hourly posting', () => {
+    expect(
+      normalizeComp(
+        {
+          min: annualize(25, 'hour'),
+          max: annualize(32.5, 'hour'),
+          currency: 'USD',
+          period: 'hour',
+          original: { min: 25, max: 32.5 },
+        },
+        null,
+      ),
+    ).toEqual({
+      min: 52_000,
+      max: 67_600,
+      currency: 'USD',
+      period: 'hour',
+      source: 'ats',
+      original: { min: 25, max: 32.5 },
+    });
   });
   it('returns null with nothing to parse', () => {
     expect(normalizeComp(undefined, undefined)).toBeNull();

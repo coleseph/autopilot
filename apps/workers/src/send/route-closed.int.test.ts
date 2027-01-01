@@ -13,6 +13,8 @@ import {
   TEST_TERMS_FLAGS,
   type TestDatabase,
   loginDataAccess,
+  browserAttempt,
+  pairBrowser,
 } from '@autopilot/db/testing';
 import { installTestTracer, originIt } from '@autopilot/observability/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
@@ -32,10 +34,10 @@ describe.skipIf(DATABASE_URL === undefined)('send route closed step (T-959 D9)',
   const q = async <T extends object>(text: string, values: unknown[] = []) =>
     (await tdb.pool.query<T & Record<string, unknown>>(text, values)).rows;
   /** The route opened straight in the table: the pilot record is send-routes.int.test.ts's. */
-  const openRunner = (audience: 'everyone' | 'nobody' = 'everyone') =>
+  const openRunner = (audience: 'everyone' | 'nobody' = 'everyone', route = 'runner') =>
     q(
-      "UPDATE send_routes SET audience = $1, changed_at = now() WHERE ats = 'greenhouse' AND route = 'runner'",
-      [audience],
+      "UPDATE send_routes SET audience = $1, changed_at = now() WHERE ats = 'greenhouse' AND route = $2",
+      [audience, route],
     );
   const close = (route = 'runner') =>
     q(
@@ -107,6 +109,7 @@ describe.skipIf(DATABASE_URL === undefined)('send route closed step (T-959 D9)',
   beforeEach(async () => {
     await q("DELETE FROM outbox WHERE topic IN ('send_route.closed', 'notify.send_route_paused')");
     await openRunner('nobody');
+    await openRunner('nobody', 'extension');
   });
 
   it('T-959 AC 3: a close moves queued sends on that system to one click with the reason and queues the notices', async () => {
@@ -152,10 +155,10 @@ describe.skipIf(DATABASE_URL === undefined)('send route closed step (T-959 D9)',
     expect(await notices()).toHaveLength(2);
   });
 
-  it('queues nothing for a route that was already closed, for the extension route, or with no queue', async () => {
+  it('queues nothing for a route that was already closed', async () => {
     await newApp(cat);
     await close(); // already nobody
-    await close('extension');
+    await close('extension'); // the same
     expect(await steps()).toEqual([]);
   });
 
@@ -167,5 +170,38 @@ describe.skipIf(DATABASE_URL === undefined)('send route closed step (T-959 D9)',
     await drain();
     expect(await stateOf(id)).toBe('auto_ready');
     expect(await notices()).toEqual([]);
+  });
+
+  it('T-957: a closed browser route burns the unused permits and moves the queue when no other route is left', async () => {
+    await openRunner('everyone', 'extension');
+    await pairBrowser(tdb.pool, ben);
+    const id = await newApp(ben);
+    const attempt = await browserAttempt(tdb.pool, ben, id, 'permit_issued');
+    await q(
+      `INSERT INTO send_permits (user_id, attempt_id, pairing_id, permit_hash, target_host, path_prefix, env, check_class, expires_at)
+       VALUES ($1, $2, gen_random_uuid(), $3, 'boards.greenhouse.io', '/x', 'prod', 'none', now() + interval '60 seconds')`,
+      [ben, attempt, 'd'.repeat(64)],
+    );
+    await close('extension');
+    expect((await steps()).map((s) => s.user_id)).toContain(ben);
+    expect((await drain()).failed).toBe(0);
+    const permits = await q<{ state: string }>(
+      'SELECT state FROM send_permits WHERE attempt_id = $1',
+      [attempt],
+    );
+    expect(permits).toEqual([{ state: 'revoked' }]);
+    expect(await stateOf(id)).toBe('awaiting_review');
+  });
+
+  it('T-957: a closed route moves nothing while the other one is open for the person', async () => {
+    await openRunner();
+    await openRunner('everyone', 'extension');
+    await q('DELETE FROM extension_pairings');
+    await pairBrowser(tdb.pool, ben);
+    const [waits, moves] = [await newApp(ben), await newApp(cat)];
+    await close();
+    expect((await drain()).failed).toBe(0);
+    expect(await stateOf(waits)).toBe('auto_ready'); // ben's browser can still send it
+    expect(await stateOf(moves)).toBe('awaiting_review'); // cat has no browser paired
   });
 });
