@@ -692,16 +692,22 @@ describe('I sent it myself (T-1021)', () => {
       ...TRANSITIONS.retry_submit.from,
     ]);
     for (const from of TRANSITIONS.mark_submitted_manually.from) {
-      const r = transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo: from });
+      const r = transition(app('submitted'), {
+        event: 'undo_observed_submit',
+        actor,
+        undoTo: from,
+      });
       expect(claimed.has(r.to), `${from} -> ${r.to}`).toBe(false);
       expect(r.effects.some((e) => e.topic === 'workflow.submit')).toBe(false);
     }
     // A mark from needs_you returns to needs_you, never through resume.
     expect(
-      transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo: 'needs_you' }).to,
+      transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo: 'needs_you' })
+        .to,
     ).toBe('needs_you');
     expect(
-      transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo: 'auto_ready' }).to,
+      transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo: 'auto_ready' })
+        .to,
     ).toBe('awaiting_review');
   });
 });
