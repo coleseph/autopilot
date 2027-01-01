@@ -23,6 +23,7 @@ import { fakeAnswers as security } from './security.js';
 import { fakeAnswers as sendApproval } from './send-approval.js';
 import { fakeAnswers as support } from './support.js';
 import { fakeAnswers as today } from './today.js';
+import { fakeAnswers as visibility } from './visibility.js';
 
 export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...agents,
@@ -48,4 +49,5 @@ export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...sendApproval,
   ...support,
   ...today,
+  ...visibility,
 ];
