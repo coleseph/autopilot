@@ -4,15 +4,27 @@ export type CompPeriod = 'year' | 'month' | 'hour';
 export type CompSource = 'ats' | 'text';
 
 export interface NormalizedComp {
-  /** Always annual. */
+  /** Always annual: the figures as stated, converted by `annualize` when the period is not a year. */
   readonly min: number;
   readonly max: number;
   readonly currency: string;
+  /** How the posting wrote the pay. Only a year needs no conversion. */
   readonly period: CompPeriod;
   readonly source: CompSource;
+  /**
+   * T-830: the figures exactly as the posting wrote them (per hour, per month), so an hourly job
+   * shows its hourly pay. Null for a yearly figure, and when the original is not known.
+   */
+  readonly original: { readonly min: number; readonly max: number } | null;
 }
 
-const HOURS_PER_YEAR = 2_080;
+/**
+ * The documented conversion to a yearly figure (T-830): an hour is 1/2,080 of a year (40 hours for
+ * 52 weeks), a month is 1/12. It is a computed value, used to sort and to filter by a yearly floor;
+ * the stored `comp_period` says it was computed.
+ */
+export const HOURS_PER_YEAR = 2_080;
+export const MONTHS_PER_YEAR = 12;
 export const COMP_FLOOR = 10_000;
 export const COMP_CEILING = 2_000_000;
 const MAX_SPREAD = 4;
@@ -20,11 +32,14 @@ const MAX_SPREAD = 4;
 const SYMBOLS: Readonly<Record<string, string>> = { $: 'USD', '£': 'GBP', '€': 'EUR', '₹': 'INR' };
 const ISO = /\b(USD|CAD|GBP|EUR|AUD|INR|CHF|SEK|NZD|SGD)\b/;
 
-function annualize(value: number, period: CompPeriod): number {
+export function annualize(value: number, period: CompPeriod): number {
   if (period === 'hour') return Math.round(value * HOURS_PER_YEAR);
-  if (period === 'month') return Math.round(value * 12);
+  if (period === 'month') return Math.round(value * MONTHS_PER_YEAR);
   return Math.round(value);
 }
+
+/** Pay figures are kept to the cent. */
+export const cents = (value: number): number => Math.round(value * 100) / 100;
 
 /** Drops a range that cannot be a real annual salary rather than storing a wrong number. */
 function sane(min: number, max: number): boolean {
@@ -39,9 +54,14 @@ function sane(min: number, max: number): boolean {
 }
 
 export interface StructuredComp {
+  /** Yearly figures (already converted when `period` is not a year). */
   readonly min?: number | undefined;
   readonly max?: number | undefined;
   readonly currency?: string | undefined;
+  /** T-830: how the posting wrote the pay; a year when absent. */
+  readonly period?: CompPeriod | undefined;
+  /** T-830: the figures as written, for a period that is not a year. */
+  readonly original?: { readonly min: number; readonly max: number } | null | undefined;
 }
 
 const NUM = String.raw`(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s?([kKmM])?`;
@@ -131,6 +151,15 @@ function candidatesIn(text: string): Candidate[] {
   return out;
 }
 
+/** The figures as written, when every range used is in one period that is not a year. */
+function originalOf(used: readonly Candidate[], period: CompPeriod): NormalizedComp['original'] {
+  if (period === 'year' || used.length === 0 || used.some((c) => c.period !== period)) return null;
+  return {
+    min: cents(Math.min(...used.map((c) => c.min))),
+    max: cents(Math.max(...used.map((c) => c.max))),
+  };
+}
+
 /** Parses pay out of a description. Returns null when nothing safe is found. */
 export function parseCompFromText(text: string): NormalizedComp | null {
   const found = candidatesIn(text)
@@ -144,6 +173,7 @@ export function parseCompFromText(text: string): NormalizedComp | null {
   const min = Math.min(...same.map((c) => c.aMin));
   const max = Math.max(...same.map((c) => c.aMax));
   const period = same[0]?.period ?? 'year';
+  const original = originalOf(same, period);
   if (!sane(min, max)) {
     // Mixed tables can exceed the spread; fall back to the first range alone.
     const first = same[0];
@@ -154,9 +184,27 @@ export function parseCompFromText(text: string): NormalizedComp | null {
       currency: cur,
       period: first.period,
       source: 'text',
+      original: originalOf([first], first.period),
     };
   }
-  return { min, max, currency: cur, period, source: 'text' };
+  return { min, max, currency: cur, period, source: 'text', original };
+}
+
+/** The connector's own figures as a comp, when they are a plausible yearly salary. */
+function statedComp(structured: StructuredComp | undefined): NormalizedComp | null {
+  const min = structured?.min;
+  const max = structured?.max ?? structured?.min;
+  if (structured === undefined || min === undefined || max === undefined || !sane(min, max))
+    return null;
+  const period = structured.period ?? 'year';
+  return {
+    min,
+    max,
+    currency: structured.currency ?? 'USD',
+    period,
+    source: 'ats',
+    original: period === 'year' ? null : (structured.original ?? null),
+  };
 }
 
 /** Structured comp from the connector wins; otherwise the description is parsed. */
@@ -164,11 +212,8 @@ export function normalizeComp(
   structured: StructuredComp | undefined,
   description: string | null | undefined,
 ): NormalizedComp | null {
-  const min = structured?.min;
-  const max = structured?.max ?? structured?.min;
-  if (min !== undefined && max !== undefined && sane(min, max)) {
-    return { min, max, currency: structured?.currency ?? 'USD', period: 'year', source: 'ats' };
-  }
+  const stated = statedComp(structured);
+  if (stated !== null) return stated;
   if (description === null || description === undefined || description === '') return null;
   return parseCompFromText(description);
 }
