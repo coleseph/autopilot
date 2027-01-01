@@ -19,6 +19,8 @@ export interface LoopDeps {
     warn(msg: string, f?: Record<string, unknown>): void;
     info?(msg: string, f?: Record<string, unknown>): void;
   };
+  /** T-1016 section 8: takes the asks for a bounce to a closed address; returns how many it took. */
+  readonly bounce?: () => Promise<number>;
   readonly sleep: (ms: number, signal: AbortSignal) => Promise<void>;
   /** Runs one round inside a trace (withSystemTrace in the service); tests run it as is. */
   readonly scope?: <T>(fn: () => Promise<T>) => Promise<T>;
@@ -115,6 +117,11 @@ export async function runForwarder(deps: LoopDeps, signal: AbortSignal): Promise
     } catch (err) {
       deps.log.warn('claim failed', { outcome: err instanceof Error ? err.name : 'unknown' });
     }
+    if (deps.bounce !== undefined)
+      n += await deps.bounce().catch((err: unknown) => {
+        deps.log.warn('bounce failed', { outcome: err instanceof Error ? err.name : 'unknown' });
+        return 0;
+      });
     if (n === 0) await deps.sleep(2_000, signal);
   }
 }

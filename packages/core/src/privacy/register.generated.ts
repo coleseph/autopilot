@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '70809c35055ea0f63bb7919e1545a7b73a966e1394998960be4aa7bebc5b7514';
+export const REGISTER_HASH = '9484734f4c1e6b96d90a0eae0585695a33818acb1c869e7b3de23e94835c178c';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -10048,6 +10048,48 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'closed_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'mail_bounce_asks',
+    owner: 'system',
+    retention: '2 days (a bounce is due for 12 hours)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ses_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'to_address',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'sender_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'claimed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'done_at',
         cls: 'S1',
         flags: '',
       },

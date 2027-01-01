@@ -920,6 +920,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'mail_bounce_asks',
+    register: '2 days (a bounce is due for 12 hours)',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 2, unit: 'days' } },
+  },
+  {
     table: 'mail_setups',
     register: '1 day (it ends in 30 minutes; the code goes when it is shown)',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'days' } },

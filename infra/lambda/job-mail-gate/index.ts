@@ -3,7 +3,6 @@
  * may run two functions and read no table (T-1014 part 2 creates both).
  */
 import { readFileSync } from 'node:fs';
-import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { openMailGateStore } from '@autopilot/db/mail-gate';
 import { PROVEN_FORWARDERS, type BounceRequest } from '@autopilot/inbox/job-mail';
@@ -16,8 +15,6 @@ const env = z
     AWS_REGION: z.string().min(1),
     JOB_MAIL_DOMAIN: z.string().min(1),
     ADDRESS_KEY_SECRET_ID: z.string().min(1),
-    // T-1016 section 8: where the request for one bounce goes. Without it no bounce is asked.
-    BOUNCE_QUEUE_URL: z.url().optional(),
     DB_HOST: z.string().min(1),
     DB_USER: z.string().min(1),
     // Where the Node.js runtime keeps the certificates of Amazon RDS.
@@ -40,7 +37,6 @@ const store = openMailGateStore({
   connectMs: FIRST_BUDGET_MS,
 });
 const secrets = new SecretsManagerClient({});
-const sqs = new SQSClient({});
 let addressKey: Promise<Uint8Array> | undefined;
 
 /** Read once for each instance; a failed read is tried again with the next message. */
@@ -72,16 +68,9 @@ export const handler = createGate({
   },
   budgetMs: BUDGET_MS,
   firstBudgetMs: FIRST_BUDGET_MS,
-  ...(env.BOUNCE_QUEUE_URL === undefined
-    ? {}
-    : {
-        bounce: async (request: BounceRequest) => {
-          await sqs.send(
-            new SendMessageCommand({
-              QueueUrl: env.BOUNCE_QUEUE_URL,
-              MessageBody: JSON.stringify(request),
-            }),
-          );
-        },
-      }),
+  // T-1016 section 8: one request for a bounce is one row through a function of the database, which also
+  // keeps the limits. The gate holds no queue and no network path but the database it already uses.
+  bounce: async (request: BounceRequest) => {
+    await store.askBounce(request);
+  },
 });

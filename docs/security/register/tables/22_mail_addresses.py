@@ -30,6 +30,13 @@ table("mail_address_hashes", "Inbox", "system", "T-1014", "for good: an address 
     ("address_hash", "S2", "H", "keyed hash of an address we gave out; no person"),
     ("closed_at", "S1", "", "when the address closed or its account was gone; the gate says closed for 12 months, then unknown")], rls=True,
     note="Written only by app_mail_address_claim, which also makes the mail_addresses row. No application role reads it.")
+table("mail_bounce_asks", "Inbox", "system", "T-1016", "2 days (a bounce is due for 12 hours)", [
+    ("id", "S1"), ("created_at", "S1", "", "when the ask was made; the day's limits count from it"),
+    ("ses_id", "S1", "", "SES's id of the message that came to a closed address"),
+    ("to_address", "S1", "", "our closed address it came to; no person"),
+    ("sender_hash", "S2", "H", "keyed hash of the envelope sender, under a label of its own; the limit of one a day for each sender"),
+    ("claimed_at", "S1", "", "when the forwarder took it"), ("done_at", "S1", "", "when the bounce was sent")], rls=True,
+    note="T-1016 section 8: no sender address is kept. Only app_mail_gate_bounce, app_mail_bounce_next and app_mail_bounce_done touch it.")
 table("inbound_messages", "Inbox", "user", "T-1014", "18 months", U(
     ("email_event_id", "S1", "", "what the message was; null when it was never sorted"), ("mail_address_id", "S1"),
     ("state", "S1", "", "sorted (nothing of it is left) | waiting (to be sent on, T-1016) | held (until 7 days after the person was told) | deleted (after that) | forwarded (sent on; its object goes with the next clean-up)"),

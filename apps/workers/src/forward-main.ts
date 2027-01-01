@@ -17,12 +17,14 @@ import {
   withSystemTrace,
 } from '@autopilot/observability';
 import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { SESClient } from '@aws-sdk/client-ses';
 import { SESv2Client } from '@aws-sdk/client-sesv2';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { loadForwardConfig, type ForwardBootConfig } from './forward/config.js';
 import { handleSesEvent } from './forward/handler.js';
 import { runForwarder } from './forward/loop.js';
 import { createForwardPorts } from './forward/ports.js';
+import { sendBounces, type BounceDeps } from './forward/bounce.js';
 import { createSesSend } from './forward/ses-send.js';
 import { consumeJobMail, pause } from './inbound/consume.js';
 import { emailAllowed, parseAllowList } from './notify/allowlist.js';
@@ -35,6 +37,8 @@ export interface ForwardClients {
   readonly s3?: Pick<S3Client, 'send'>;
   readonly sqs?: Pick<SQSClient, 'send'>;
   readonly ses?: Pick<SESv2Client, 'send'>;
+  /** SES v1: `SendBounce` exists only there. */
+  readonly sesBounce?: Pick<SESClient, 'send'>;
 }
 
 function compose(cfg: ForwardBootConfig, clients: ForwardClients) {
@@ -88,7 +92,23 @@ function compose(cfg: ForwardBootConfig, clients: ForwardClients) {
     now: () => new Date(),
     trace: currentOrigin,
   };
-  return { log, data, ports, config, events, sqs: clients.sqs ?? new SQSClient(region) };
+  const bounces: BounceDeps = {
+    data,
+    client: clients.sesBounce ?? new SESClient(region),
+    from: `mailer-daemon@fwd.${cfg.JOB_MAIL_DOMAIN}`,
+    reportingMta: `fwd.${cfg.JOB_MAIL_DOMAIN}`,
+    trace: currentOrigin,
+    log,
+  };
+  return {
+    log,
+    data,
+    ports,
+    config,
+    events,
+    bounces,
+    sqs: clients.sqs ?? new SQSClient(region),
+  };
 }
 
 export interface RunningForwarder {
@@ -119,7 +139,7 @@ export async function mainForward(
     mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),
     service: 'workers',
   });
-  const { log, data, ports, config, events, sqs } = compose(cfg, clients);
+  const { log, data, ports, config, events, bounces, sqs } = compose(cfg, clients);
   const health = await startHealthServer({
     host: cfg.HEALTH_HOST,
     port: cfg.HEALTH_PORT,
@@ -143,6 +163,7 @@ export async function mainForward(
       config,
       trace: currentOrigin,
       log,
+      bounce: () => sendBounces(bounces),
       sleep: pause,
       scope: (fn) => withSystemTrace('mail_forward', fn),
     },

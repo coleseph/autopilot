@@ -27,6 +27,8 @@ interface MailGateRecord {
 interface MailGateStore {
   /** What we know of an address by its hash, or null. Names no person and no mailbox. */
   find(addressHash: string): Promise<MailGateRecord | null>;
+  /** One request for a bounce to a closed address; false when a limit or a repeat says no (T-1016 section 8). */
+  askBounce(request: { sesId: string; to: string; senderHash: string }): Promise<boolean>;
   /** One forwarded copy was dropped; `ownMailbox` when the person's own mailbox provably sent it. */
   countDrop(addressHash: string, ownMailbox: boolean): Promise<void>;
 }
@@ -55,6 +57,14 @@ export function mailGateStore(db: {
         mailboxHash: row.mailbox_hash,
         setupOpen: row.setup_open,
       };
+    },
+    async askBounce(request) {
+      const { rows } = await db.query('SELECT app_mail_gate_bounce($1, $2, $3) AS asked', [
+        request.sesId,
+        request.to,
+        request.senderHash,
+      ]);
+      return (rows[0] as { asked?: boolean } | undefined)?.asked === true;
     },
     async countDrop(addressHash, ownMailbox) {
       await db.query('SELECT app_mail_gate_drop($1, $2)', [addressHash, ownMailbox]);

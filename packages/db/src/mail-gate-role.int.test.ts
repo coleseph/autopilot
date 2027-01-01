@@ -43,7 +43,7 @@ describe.skipIf(DATABASE_URL === undefined)('the mail gate role (T-1014)', () =>
               AND has_function_privilege($1, p.oid, 'EXECUTE') ORDER BY 1`,
           [role],
         ),
-      ).toEqual(['app_mail_gate', 'app_mail_gate_drop']);
+      ).toEqual(['app_mail_gate', 'app_mail_gate_bounce', 'app_mail_gate_drop']);
     // And nobody else may ask the gate's questions.
     expect(
       await names(
@@ -152,6 +152,90 @@ describe.skipIf(DATABASE_URL === undefined)('the mail gate role (T-1014)', () =>
 
     it('an address we never gave, and one given and still open, say nothing more than they are', async () => {
       expect(await asGate(randomBytes(32).toString('hex'))).toEqual([]);
+    });
+  });
+
+  describe('T-1016 section 8: the ask for one bounce', () => {
+    const as = async <T>(role: string, sql: string, values: unknown[] = []) => {
+      const c = await tdb.pool.connect();
+      try {
+        await c.query(`SET ROLE ${role}`);
+        return (await c.query<T & Record<string, unknown>>(sql, values)).rows;
+      } finally {
+        await c.query('RESET ROLE');
+        c.release();
+      }
+    };
+    const ask = async (ses: string, sender: string) =>
+      (
+        await as<{ asked: boolean }>(
+          'autopilot_mail_gate',
+          'SELECT app_mail_gate_bounce($1, $2, $3) AS asked',
+          [ses, 'gone@replies.example', sender],
+        )
+      )[0]?.asked;
+    const hash = () => randomBytes(32).toString('hex');
+
+    it('takes one ask for a message, and one a day for a sender', async () => {
+      await tdb.pool.query('DELETE FROM mail_bounce_asks');
+      const sender = hash();
+      expect(await ask('ses-a', sender)).toBe(true);
+      expect(await ask('ses-a', hash())).toBe(false);
+      expect(await ask('ses-b', sender)).toBe(false);
+      expect(await ask('ses-c', hash())).toBe(true);
+    });
+
+    it('takes 500 a day and no more', async () => {
+      await tdb.pool.query('DELETE FROM mail_bounce_asks');
+      await tdb.pool.query(
+        `INSERT INTO mail_bounce_asks (ses_id, to_address, sender_hash)
+         SELECT 'fill-' || n, 'gone@replies.example', md5(n::text) || md5(n::text) FROM generate_series(1, 500) n`,
+      );
+      expect(await ask('ses-over', hash())).toBe(false);
+      await tdb.pool.query(
+        "UPDATE mail_bounce_asks SET created_at = now() - interval '1 day' WHERE ses_id = 'fill-1'",
+      );
+      expect(await ask('ses-under', hash())).toBe(true);
+    });
+
+    it('gives the forwarder one due ask at a time, and not again before it is done or 2 minutes pass', async () => {
+      await tdb.pool.query('DELETE FROM mail_bounce_asks');
+      await ask('ses-d', hash());
+      const first = await as<{ id: string; ses_id: string }>(
+        'autopilot_forward',
+        'SELECT * FROM app_mail_bounce_next()',
+      );
+      expect(first.map((r) => r.ses_id)).toEqual(['ses-d']);
+      expect(await as('autopilot_forward', 'SELECT * FROM app_mail_bounce_next()')).toEqual([]);
+      await as('autopilot_forward', 'SELECT app_mail_bounce_done($1)', [first[0]?.id]);
+      await tdb.pool.query("UPDATE mail_bounce_asks SET claimed_at = now() - interval '5 minutes'");
+      expect(await as('autopilot_forward', 'SELECT * FROM app_mail_bounce_next()')).toEqual([]);
+    });
+
+    it('forgets what is over 12 hours for the sending and over 2 days for the table', async () => {
+      await tdb.pool.query('DELETE FROM mail_bounce_asks');
+      await ask('ses-old', hash());
+      await tdb.pool.query("UPDATE mail_bounce_asks SET created_at = now() - interval '13 hours'");
+      expect(await as('autopilot_forward', 'SELECT * FROM app_mail_bounce_next()')).toEqual([]);
+      await tdb.pool.query("UPDATE mail_bounce_asks SET created_at = now() - interval '3 days'");
+      await as('autopilot_forward', 'SELECT * FROM app_mail_bounce_next()');
+      expect((await tdb.pool.query('SELECT 1 FROM mail_bounce_asks')).rows).toEqual([]);
+    });
+
+    it('the forwarder cannot ask, the gate cannot take, and no role reads the table', async () => {
+      await expect(
+        as('autopilot_forward', "SELECT app_mail_gate_bounce('x', 'y', $1)", [hash()]),
+      ).rejects.toThrow(/permission denied/u);
+      await expect(
+        as('autopilot_mail_gate', 'SELECT * FROM app_mail_bounce_next()'),
+      ).rejects.toThrow(/permission denied/u);
+      for (const role of ['autopilot_app', 'autopilot_mail', 'autopilot_forward'])
+        await expect(as(role, 'SELECT * FROM mail_bounce_asks')).rejects.toThrow(
+          /permission denied|row-level/u,
+        );
+      // The worker may read only what the retention policy allows: nothing that is young.
+      await ask('ses-read', hash());
+      expect(await as('autopilot_worker', 'SELECT * FROM mail_bounce_asks')).toEqual([]);
     });
   });
 });

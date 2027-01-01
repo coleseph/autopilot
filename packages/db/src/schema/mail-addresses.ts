@@ -274,3 +274,25 @@ export const mailDestinations = pgTable(
     ),
   ],
 );
+
+/** mail_bounce_asks (system, T-1016 section 8): one ask for one bounce to a closed address. Only two functions touch it. */
+export const mailBounceAsks = pgTable(
+  'mail_bounce_asks',
+  {
+    id: pk(), // S1
+    sesId: text('ses_id').notNull().unique('mail_bounce_asks_ses_key'), // S1
+    toAddress: text('to_address').notNull(), // S1
+    senderHash: text('sender_hash').notNull(), // S2 H
+    claimedAt: timestamp('claimed_at', TZ), // S1
+    doneAt: timestamp('done_at', TZ), // S1
+    createdAt: timestamp('created_at', TZ).notNull().defaultNow(), // S1
+  },
+  (t) => [
+    index('mail_bounce_asks_day_idx').on(t.createdAt),
+    check('mail_bounce_asks_hash_ck', sql`${t.senderHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      'mail_bounce_asks_size_ck',
+      sql`char_length(${t.sesId}) <= 200 AND char_length(${t.toAddress}) <= 320`,
+    ),
+  ],
+);

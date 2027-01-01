@@ -238,6 +238,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Inbox: hashes of every address ever given; no role reads it (T-1014)',
   },
+  mail_bounce_asks: {
+    side: 'system',
+    why: 'Inbox: one ask for a bounce to a closed address; only two functions touch it (T-1016)',
+  },
   inbound_messages: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
   mail_addresses: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
   mail_setups: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1017)' },

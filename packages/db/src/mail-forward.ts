@@ -440,3 +440,19 @@ export async function oldestDueSeconds(tx: Tx): Promise<number> {
   const res = await tx.execute<{ age: number }>(sql`SELECT app_mail_forward_oldest() AS age`);
   return res.rows[0]?.age ?? 0;
 }
+
+/** T-1016 section 8: the next ask for one bounce to a closed address that is due, or null. Our address and SES's id only. */
+export async function nextBounce(
+  tx: Tx,
+): Promise<{ id: string; sesId: string; to: string } | null> {
+  const res = await tx.execute<{ id: string; ses_id: string; to_address: string }>(
+    sql`SELECT * FROM app_mail_bounce_next()`,
+  );
+  const r = res.rows[0];
+  return r === undefined ? null : { id: r.id, sesId: r.ses_id, to: r.to_address };
+}
+
+/** The bounce was sent, or SES will never take it (too old, unknown message). */
+export async function bounceDone(tx: Tx, id: string): Promise<void> {
+  await tx.execute(sql`SELECT app_mail_bounce_done(${id})`);
+}
