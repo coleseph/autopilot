@@ -98,7 +98,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the reply address in a fill
     await tdb.drop();
   });
 
-  it('fills the address, without an S3 audit row', async () => {
+  it('T-1014 AC 5: fills the address, without an S3 audit row', async () => {
     expect((await plan()).ops).toMatchObject([
       { signature: 'gh:email', kind: 'type', value: ADDRESS },
     ]);

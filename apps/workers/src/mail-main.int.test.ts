@@ -182,7 +182,7 @@ describe.skipIf(DATABASE_URL === undefined)('the mail service (T-1014 part 3)', 
   }, 60_000);
 
   it(
-    'T-1014 AC 8: keeps up with 20 messages a second',
+    'T-1014 AC 9: keeps up with 20 messages a second',
     async () => {
       const people = await Promise.all(Array.from({ length: 10 }, person));
       const already = c.took.length;

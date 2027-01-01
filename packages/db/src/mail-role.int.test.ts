@@ -1,5 +1,5 @@
 /**
- * T-1014 AC 7: the role of the sorter holds exactly what sorting one message needs. An exact list, so
+ * T-1014 AC 8: the role of the sorter holds exactly what sorting one message needs. An exact list, so
  * that a grant added later fails here until it stands here with its reason.
  */
 import { randomUUID } from 'node:crypto';
@@ -78,7 +78,7 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
     await tdb.drop();
   });
 
-  it('T-1014 AC 7: holds these tables and columns and no other', async () => {
+  it('T-1014 AC 8: holds these tables and columns and no other', async () => {
     const { rows } = await tdb.pool.query<{ t: string; p: string }>(
       `SELECT c.relname AS t, string_agg(v.verb, ',' ORDER BY v.verb) AS p
          FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace AND s.nspname = 'public'
@@ -102,7 +102,7 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
     ).toEqual(COLUMNS);
   });
 
-  it('T-1014 AC 7: may run these definers and no other, and only it may ask whose address one is', async () => {
+  it('T-1014 AC 8: may run these definers and no other, and only it may ask whose address one is', async () => {
     expect(
       await names(
         `SELECT p.proname AS n FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace
@@ -124,7 +124,7 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
     ).toEqual(['autopilot_mail', 'autopilot_mail_login', 'autopilot_migrator']);
   });
 
-  it('T-1014 AC 7: every policy that lets it in names the person, and none a schedule or a queue', async () => {
+  it('T-1014 AC 8: every policy that lets it in names the person, and none a schedule or a queue', async () => {
     const { rows } = await tdb.pool.query<{ p: string; q: string }>(
       `SELECT tablename || '.' || policyname AS p, coalesce(qual, with_check) AS q FROM pg_policies
         WHERE 'autopilot_mail' = ANY(roles) OR 'public' = ANY(roles)`,

@@ -75,7 +75,7 @@ describe('T-1014: the mail service', () => {
     ]);
   });
 
-  it('T-1014 AC 7: may take mail from one bucket and one queue, and has no right to send', () => {
+  it('T-1014 AC 8: may take mail from one bucket and one queue, and has no right to send', () => {
     const statements = Object.entries(access.findResources('AWS::IAM::Policy'))
       .filter(([id]) => id.startsWith('SorterTaskRole'))
       .flatMap(
@@ -109,7 +109,7 @@ describe('T-1014: the mail service', () => {
       expect(id).not.toMatch(/JobMail/u);
   });
 
-  it('T-1014 AC 8: one to six tasks by the age of the oldest message, long before the page', () => {
+  it('T-1014 AC 9: one to six tasks by the age of the oldest message, long before the page', () => {
     services.hasResourceProperties('AWS::ApplicationAutoScaling::ScalableTarget', {
       MinCapacity: 1,
       MaxCapacity: 6,

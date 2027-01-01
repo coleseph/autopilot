@@ -218,6 +218,15 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
       expect(await eventsOf(p.id)).toMatchObject([{ linked: false }]);
     });
 
+    it('a forged From inside a valid forward moves no application in way 2', async () => {
+      const p = await person('forwarding');
+      // The mailbox really forwarded it, to the right address; only the employer's signature is missing.
+      const got = await send(p.address, reply({ to: jobsOf(p.id), dmarc: 'FAIL' }));
+      expect(got).toEqual(['sorted']);
+      expect(await stateOf(p.application)).toBe('submitted');
+      expect(await eventsOf(p.id)).toMatchObject([{ linked: false }]);
+    });
+
     it('a header of the message cannot vouch for it', async () => {
       const p = await person('application');
       const a = announce([p.address], reply({ dmarc: 'FAIL' }));
@@ -256,7 +265,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     });
   });
 
-  it('T-1014 AC 5: a copy that is not addressed to the +jobs address leaves nothing behind', async () => {
+  it('T-1014 AC 6: a copy that is not addressed to the +jobs address leaves nothing behind', async () => {
     const p = await person('forwarding');
     const before = store.size;
     for (const to of [emailOf(p.id), `"${jobsOf(p.id)}" <x@evil.example>`, p.address])
@@ -266,7 +275,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     expect(await stateOf(p.application)).toBe('submitted');
   });
 
-  describe('T-1014 AC 6: a copy counts once', () => {
+  describe('T-1014 AC 7: a copy counts once', () => {
     it('the same message again is dropped, and the one we keep stays', async () => {
       const p = await person('application');
       const one = reply({ id: '<one@ashbyhq.com>' });
@@ -346,7 +355,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     expect(await stateOf(p.application)).toBe('submitted');
   });
 
-  it('T-1014: the model is asked last, sees no S3 sentence, and a refusal of it stops nothing', async () => {
+  it('T-1014 AC 2: the model is asked last, sees no S3 sentence, and a refusal of it stops nothing', async () => {
     const p = await person('application');
     asked.length = 0;
     const vague = 'We wanted to give you an update about the role and the team.';
@@ -407,7 +416,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     expect(rows).toEqual([{ application_id: p.application, interviewers: ['Bill Lumbergh'] }]);
   });
 
-  it('T-1014 AC 10: the rows leave with the account, and nobody else sees them', async () => {
+  it('T-1014 AC 11: the rows leave with the account, and nobody else sees them', async () => {
     const [a, b] = [await person('application'), await person('application')];
     await send(a.address, reply());
     const seen = (as: string) =>
