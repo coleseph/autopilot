@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardRef, RawPosting } from '../../core/connector.js';
 import { ashbyConnector } from '../ashby.js';
-import { employmentTypeOf, joinLocations } from '../common.js';
+import { employmentTypeOf, joinLocations, payPeriodOf } from '../common.js';
 import { leverConnector } from '../lever.js';
 import { recruiteeConnector } from '../recruitee.js';
 import { smartrecruitersConnector } from '../smartrecruiters.js';
@@ -157,5 +157,19 @@ describe('the other connectors', () => {
       board('smartrecruiters'),
     );
     expect(job.employmentType).toBe('temporary');
+  });
+});
+
+describe('payPeriodOf', () => {
+  it.each([
+    ['1 YEAR', 'year'],
+    ['per-hour-wage', 'hour'],
+    ['monthly', 'month'],
+    ['semi-monthly', undefined],
+    ['bi-weekly', undefined],
+    ['twice a month', undefined],
+    ['week', undefined],
+  ])('reads %s as %s', (label, want) => {
+    expect(payPeriodOf(label)).toBe(want);
   });
 });

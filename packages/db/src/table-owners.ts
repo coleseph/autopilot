@@ -277,11 +277,16 @@ export const TABLE_OWNERS: Readonly<
   saved_links: { side: 'candidate', why: 'Discovery: the candidate’s own rows (T-408)' },
   send_approval_profiles: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-955)' },
   send_approvals: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-955)' },
+  send_permits: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-957)' },
   send_pilot_census: { side: 'system', why: 'Platform: pilot evidence, platform-internal (T-959)' },
   send_pilot_owner: { side: 'system', why: 'Platform: pilot evidence, platform-internal (T-959)' },
   send_pilot_reviews: {
     side: 'system',
     why: 'Platform: pilot evidence, platform-internal (T-959)',
+  },
+  auto_runner_slots: {
+    side: 'system',
+    why: 'Platform: places for runner attempts per hiring system, platform-internal (T-759)',
   },
   send_pilot_runs: { side: 'system', why: 'Platform: pilot evidence, platform-internal (T-959)' },
   send_route_health: {
@@ -303,6 +308,10 @@ export const TABLE_OWNERS: Readonly<
   employer_answers: {
     side: 'candidate',
     why: 'Apply engine: the person’s own current employer and whether to apply there (T-998)',
+  },
+  send_presses: {
+    side: 'candidate',
+    why: 'Apply engine: the person’s own press of Send for one application (T-1011)',
   },
   candidate_visibility: {
     side: 'candidate',

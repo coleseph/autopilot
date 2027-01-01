@@ -30,6 +30,8 @@ export type RateClass =
   | 'company_pages'
   // T-961 D11: search and role reads, per user; fails open to the local share like other reads.
   | 'job_search'
+  // T-957: the paired browser's send steps, per user.
+  | 'extension_send'
   // T-863 D9: visitors without an account, per address. `start` reads and saves facts, `start_message`
   // is for messages, `start_clear` keeps "Clear everything" working when `start` is used up.
   | 'start'

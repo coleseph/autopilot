@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '6533160a7fe9411cd5e0a8551843882f667c0504516dcb1f6d3e55dbb1a7bf69';
+export const REGISTER_HASH = 'dcd17bc54f44d1297e90ab7f36bbe0a371db1f92f9a6e810dd7f0831e1c24cbe';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2631,6 +2631,16 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'pay_orig_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_orig_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'description_hash',
         cls: 'S0',
         flags: '',
@@ -4208,6 +4218,93 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'settled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'channel',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pairing_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_permits',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pairing_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'permit_hash',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'target_host',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'path_prefix',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'env',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'check_class',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'used_at',
         cls: 'S1',
         flags: '',
       },
@@ -8950,6 +9047,33 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'auto_runner_slots',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'vendor',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'slot',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'held_until',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'employer_domain_claims',
     owner: 'system',
     retention: 'until the organisation is removed',
@@ -8971,6 +9095,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'method',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'side',
         cls: 'S1',
         flags: '',
       },
@@ -9048,6 +9177,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'claimant_org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'side',
         cls: 'S1',
         flags: '',
       },
@@ -10035,6 +10169,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'moved_from_board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'seen_count',
         cls: 'S0',
         flags: '',
@@ -10099,6 +10238,98 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'lease_until',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_presses',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'client',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'draft_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'form_schema_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'inputs_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'view_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'statements',
+        cls: 'S1',
+        flags: 'UF',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'void_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pressed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'settled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
         flags: '',
       },
     ],

@@ -1,4 +1,4 @@
-import { ConnectorRegistry } from '@autopilot/sources';
+import { boardConnectors, ConnectorRegistry } from '@autopilot/sources';
 import { getEventListeners } from 'node:events';
 import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
 import type { DataAccess } from '@autopilot/db';
@@ -79,7 +79,12 @@ const full: WorkerWiring = {
     },
     organizations: { send: () => Promise.resolve({}) } as never,
   },
-  sourceFinders: { fetcher: () => Promise.reject(new Error('unused')), log: { info: vi.fn() } },
+  sourceFinders: {
+    fetcher: () => Promise.reject(new Error('unused')),
+    registry: boardConnectors(),
+    log: { info: vi.fn() },
+    index: true,
+  },
   guestFiles: { erase: () => Promise.resolve(0), eraseAll: () => Promise.resolve(0) },
   filesSweep: { store: { deleteAllVersions: () => Promise.resolve() } },
   breakglassReview: {
@@ -101,6 +106,7 @@ const full: WorkerWiring = {
   matchFanout: { data, userLimitMicros: 1 },
   opsSnapshot: { data },
   routeHealth: { data, log: {} as NonNullable<WorkerWiring['routeHealth']>['log'] },
+  extensionSweep: { data, log: {} as NonNullable<WorkerWiring['extensionSweep']>['log'] },
   auditExport: {
     data,
     sink: { put: () => Promise.resolve() },
@@ -132,6 +138,7 @@ const GENERAL_JOBS = [
   'source_finder.common_crawl',
   'source_finder.homepage',
   'source_finder.posting_link',
+  'source_finder.check',
   'discovery.rules',
   'discovery.enrich',
   'discovery.enrich_batch',
@@ -142,6 +149,7 @@ const GENERAL_JOBS = [
   'match.fanout',
   'ops.metrics_snapshot',
   'send.route_health',
+  'send.extension_sweep',
   'audit.export',
   'audit.export_reconcile',
   'billing.reconcile',

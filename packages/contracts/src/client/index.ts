@@ -42,6 +42,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.outcome'], a[0], opts),
       prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>
         callRoute(routes['applications.prepare_answers'], a[0], opts),
+      pressOffer: (...a: ArgsTuple<R['applications.pressOffer']>) =>
+        callRoute(routes['applications.pressOffer'], a[0], opts),
       ready: (...a: ArgsTuple<R['applications.ready']>) =>
         callRoute(routes['applications.ready'], a[0], opts),
       resumeArtifact: (...a: ArgsTuple<R['applications.resumeArtifact']>) =>
@@ -58,6 +60,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.reviewEdit'], a[0], opts),
       reviewSkip: (...a: ArgsTuple<R['applications.reviewSkip']>) =>
         callRoute(routes['applications.reviewSkip'], a[0], opts),
+      sendPress: (...a: ArgsTuple<R['applications.sendPress']>) =>
+        callRoute(routes['applications.sendPress'], a[0], opts),
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
         callRoute(routes['applications.snapshot'], a[0], opts),
       undo_submit: (...a: ArgsTuple<R['applications.undo_submit']>) =>
@@ -200,6 +204,16 @@ export function createClient(opts: ClientOptions) {
       fill_session: (...a: ArgsTuple<R['extension.fill_session']>) =>
         callRoute(routes['extension.fill_session'], a[0], opts),
     },
+    extension_send: {
+      next: (...a: ArgsTuple<R['extension_send.next']>) =>
+        callRoute(routes['extension_send.next'], a[0], opts),
+      permit: (...a: ArgsTuple<R['extension_send.permit']>) =>
+        callRoute(routes['extension_send.permit'], a[0], opts),
+      redeem: (...a: ArgsTuple<R['extension_send.redeem']>) =>
+        callRoute(routes['extension_send.redeem'], a[0], opts),
+      result: (...a: ArgsTuple<R['extension_send.result']>) =>
+        callRoute(routes['extension_send.result'], a[0], opts),
+    },
     files: {
       complete: (...a: ArgsTuple<R['files.complete']>) =>
         callRoute(routes['files.complete'], a[0], opts),
@@ -273,6 +287,16 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['interviews.schedule'], a[0], opts),
       thankYou: (...a: ArgsTuple<R['interviews.thankYou']>) =>
         callRoute(routes['interviews.thankYou'], a[0], opts),
+    },
+    introAnswers: {
+      delete: (...a: ArgsTuple<R['introAnswers.delete']>) =>
+        callRoute(routes['introAnswers.delete'], a[0], opts),
+      edit: (...a: ArgsTuple<R['introAnswers.edit']>) =>
+        callRoute(routes['introAnswers.edit'], a[0], opts),
+      list: (...a: ArgsTuple<R['introAnswers.list']>) =>
+        callRoute(routes['introAnswers.list'], a[0], opts),
+      request: (...a: ArgsTuple<R['introAnswers.request']>) =>
+        callRoute(routes['introAnswers.request'], a[0], opts),
     },
     jobs: {
       save: (...a: ArgsTuple<R['jobs.save']>) => callRoute(routes['jobs.save'], a[0], opts),
@@ -425,6 +449,8 @@ export function createClient(opts: ClientOptions) {
       clear: (...a: ArgsTuple<R['start.clear']>) => callRoute(routes['start.clear'], a[0], opts),
       facts: (...a: ArgsTuple<R['start.facts']>) => callRoute(routes['start.facts'], a[0], opts),
       get: (...a: ArgsTuple<R['start.get']>) => callRoute(routes['start.get'], a[0], opts),
+      messages: (...a: ArgsTuple<R['start.messages']>) =>
+        callRoute(routes['start.messages'], a[0], opts),
     },
     stories: {
       edit: (...a: ArgsTuple<R['stories.edit']>) => callRoute(routes['stories.edit'], a[0], opts),

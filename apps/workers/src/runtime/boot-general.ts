@@ -462,9 +462,15 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   // The source finders are off unless SOURCE_FINDERS=1 and the crawl runtime exists (T-971).
   const sourceFinders =
     ctx.cfg.SOURCE_FINDERS === '1' && discovery !== undefined
-      ? { fetcher: discovery.runtime.fetcher, log: ctx.log }
+      ? {
+          fetcher: discovery.runtime.fetcher,
+          registry: discovery.registry,
+          log: ctx.log,
+          index: ctx.cfg.SOURCE_FINDER_INDEX === '1',
+        }
       : undefined;
   if (sourceFinders === undefined) ctx.disabled.push(...SOURCE_FINDER_JOBS);
+  else if (ctx.cfg.SOURCE_FINDER_INDEX !== '1') ctx.disabled.push('source_finder.common_crawl');
   const built = buildNotify(ctx);
   return {
     data,
@@ -576,6 +582,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     opsSnapshot: { data },
     // T-959 part 2: the daily send route health measure; it can only close a route.
     routeHealth: { data, log: ctx.log },
+    // T-957: browser sends nobody reported on.
+    extensionSweep: { data, log: ctx.log },
     ...(auditExport ? { auditExport } : {}),
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };

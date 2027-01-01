@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-170 tables, 1870 columns: 5 S3, 104 S2, 995 S1, 766 S0.
+173 tables, 1912 columns: 5 S3, 105 S2, 1024 S1, 778 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -81,6 +81,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`needs_you_items`](#needs_you_items) | Applying | user | yes | S2 | T-410 | resolved items kept 1 year |
 | [`attempt_traces`](#attempt_traces) | Applying | user | yes | S3 | T-405 | 30 days (D-16), S3 lifecycle rule |
 | [`auto_attempts`](#auto_attempts) | Applying | user | yes | S2 | T-409 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`send_permits`](#send_permits) | Applying | user | yes | S2 | T-957 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`gmail_connections`](#gmail_connections) | Inbox | user | yes | S2 | T-504 | purged on disconnect |
 | [`gmail_connect_ledger`](#gmail_connect_ledger) | Inbox | global | no | S0 | T-1018 | kept for the life of the Google project |
 | [`email_rules`](#email_rules) | Inbox | user | yes | S2 | T-501 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -164,6 +165,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
+| [`auto_runner_slots`](#auto_runner_slots) | Platform | system | yes | S1 | T-759 | kept |
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
@@ -183,6 +185,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
+| [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
 | [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
 | [`event_booths`](#event_booths) | Events | system | yes | S1 | T-837 | with the event |
@@ -960,6 +963,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `comp_source` | S0 |  |  |
 | `employment_type` | S0 |  | full_time, part_time, contract, internship or temporary, as stated or read from the title (T-830) |
 | `employment_type_source` | S0 |  | ats when the hiring system states the type, title when its words were read (T-830) |
+| `pay_orig_min` | S0 |  | the pay figure as the posting wrote it, per its period (T-830) |
+| `pay_orig_max` | S0 |  | the pay figure as the posting wrote it, per its period (T-830) |
 | `description_hash` | S0 |  |  |
 | `enrich_status` | S0 |  |  |
 | `enrich_attempts` | S0 |  |  |
@@ -1419,12 +1424,35 @@ Owner **user** · RLS **yes** · item T-409 · retention: until the user deletes
 | `application_id` | S1 |  |  |
 | `token_hash` | S2 |  | sha256 of a 256-bit one-time token; the token is never stored and expires in 15 minutes |
 | `target_host` | S0 |  | the one ATS host the runner may reach |
-| `state` | S1 |  | issued \| bundle_served \| submit_intent \| settled \| expired |
+| `state` | S1 |  | issued \| bundle_served \| permit_issued \| submit_intent \| settled \| expired |
 | `submit_intent_at` | S1 |  | set when the click gate passed; after it the attempt is never retried |
 | `task_arn` | S0 |  | the runner task, for the stop event |
 | `result` | S1 |  | closed shape: outcome, challenge kind, counts; no field values |
 | `expires_at` | S1 |  |  |
 | `settled_at` | S1 |  |  |
+| `channel` | S1 |  | runner \| extension (T-957); immutable |
+| `pairing_id` | S1 |  | the paired browser of an extension attempt; immutable |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### send_permits
+
+Owner **user** · RLS **yes** · item T-957 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `attempt_id` | S1 |  |  |
+| `pairing_id` | S1 |  | the paired browser the permit was given to |
+| `permit_hash` | S2 |  | sha256 of 32 random bytes; the permit is never stored, lasts 60 seconds and works once |
+| `target_host` | S0 |  | the one host the click may happen on |
+| `path_prefix` | S1 |  | the posting's apply path on that host |
+| `env` | S0 |  | the deployment that issued it |
+| `check_class` | S0 |  | none \| passive: the bot check the server saw at the permit |
+| `state` | S1 |  | issued \| used \| revoked \| expired |
+| `expires_at` | S1 |  |  |
+| `used_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -2952,6 +2980,19 @@ Daily send health per system and route (T-959 part 2): aggregate counts only. Ap
 | `trace_id` | S1 |  |  |
 | `recorded_at` | S0 |  |  |
 
+#### auto_runner_slots
+
+Owner **system** · RLS **yes** · item T-759 · retention: kept
+
+Places for runner attempts at once per hiring system (T-759): 25 seeded rows a system, never inserted or deleted. Worker only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `vendor` | S0 |  |  |
+| `slot` | S0 |  |  |
+| `attempt_id` | S1 |  | the attempt holding the place, or null |
+| `held_until` | S0 |  | the place frees itself at this time |
+
 ### Employer
 
 #### employer_domain_claims
@@ -2965,7 +3006,8 @@ One organisation's claim on one domain. A partial unique index allows one verifi
 | `id` | S1 |  |  |
 | `org_id` | S1 |  |  |
 | `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
-| `method` | S1 |  | dns \| file |
+| `method` | S1 |  | dns \| file \| school_contact |
+| `side` | S1 |  | hiring \| campus, set from the organisation kind by a trigger, never by the caller (T-836) |
 | `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
 | `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
 | `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
@@ -2989,6 +3031,7 @@ Staff-only. The employer role holds no privilege on it; opened when a second org
 | `domain` | S1 |  |  |
 | `holder_org_id` | S1 |  |  |
 | `claimant_org_id` | S1 |  |  |
+| `side` | S1 |  | hiring \| campus (T-836) |
 | `status` | S1 |  | open \| resolved |
 | `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
 | `reason` | S1 |  | a code from a closed list |
@@ -3314,7 +3357,7 @@ Holds no user id and nothing a person typed. The registry's history, so it is ke
 | `id` | S0 |  | uuid v7 |
 | `source_key` | S0 |  | the one key of the source: ats:<system>:<slug> or site:<host> |
 | `url` | S0 |  | the address the key is stored with, built from the key |
-| `finder` | S0 |  | common_crawl, homepage, posting_link, user, employer or directory |
+| `finder` | S0 |  | common_crawl, homepage, posting_link, user, employer, directory or board_move |
 | `found_at` | S0 |  |  |
 | `evidence_url` | S0 | U | where it was first seen; for a person's submission only the address built from the key, never what they typed |
 | `company_hint` | S0 | U | a name or domain from the place where it was found |
@@ -3325,6 +3368,7 @@ Holds no user id and nothing a person typed. The registry's history, so it is ke
 | `next_check_at` | S0 |  |  |
 | `decided_at` | S0 |  |  |
 | `board_id` | S0 |  | the board it became when accepted |
+| `moved_from_board_id` | S0 |  | the retired or failing board whose employer moved here |
 | `seen_count` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
 
@@ -3346,6 +3390,34 @@ One row per finder run. Holds no user data.
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 | `leased_by` | S0 |  | worker id holding the run |
 | `lease_until` | S0 |  |  |
+
+### Apply engine
+
+#### send_presses
+
+Owner **user** · RLS **yes** · item T-1011 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1011: one press covers one application at one version. At most one pending and one consumed press per application. Leaves with the application and the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `route` | S0 |  | runner: the only route a press may use |
+| `client` | S0 |  | web \| mobile: where the person pressed |
+| `draft_version` | S1 |  | the draft the person saw |
+| `form_schema_id` | S0 |  | the stored form the screen was built from |
+| `inputs_hash` | S1 | H | SHA-256 of every input the fill reads, as applications.approval_inputs |
+| `view_hash` | S1 | H | SHA-256 of what the Send screen showed; the press names it |
+| `statements` | S1 | UF | the statements the person agreed to, word for word: employer-authored text, never an answer value |
+| `status` | S1 |  | pending \| consumed \| void |
+| `void_reason` | S1 |  | revised \| form_changed \| switch_closed \| withdrawn |
+| `attempt_id` | S1 |  | the runner attempt that took the press |
+| `pressed_at` | S1 |  |  |
+| `settled_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 ### Events
 
