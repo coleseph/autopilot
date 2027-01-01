@@ -275,7 +275,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-741 AC 4 (D2, D10): the note rout
     expect(await rows('SELECT 1 FROM experience_notes')).toHaveLength(0);
   });
 
-  it('no column of the note, its outbox rows or the bank holds the words after a delete', async () => {
+  it('T-741 AC 4: no column of the note, its outbox rows or the bank holds the words after a delete', async () => {
     const r = await call(USER, 'POST', '/v1/experience/notes', { label: 'club', text: STORY });
     expect(r.statusCode, r.body).toBe(200);
     const id = String(json(r.body)['id']);
