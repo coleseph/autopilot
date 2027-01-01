@@ -2,7 +2,9 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
+  primaryKey,
   index,
   integer,
   jsonb,
@@ -13,8 +15,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { TZ, pk } from './columns.js';
-import { companyBoards, jobs, jobSources } from './discovery.js';
+import { TZ, pk, timestamps } from './columns.js';
+import { companies, companyBoards, jobs, jobSources } from './discovery.js';
 
 /** crawl_host_holds (global, T-950 §D4). Claims skip every board on a held host. Overwritten, never purged. */
 export const crawlHostHolds = pgTable(
@@ -57,6 +59,44 @@ export const crawlBoardEvents = pgTable(
       sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`,
     ),
     index('crawl_board_events_board_idx').on(t.boardId, t.createdAt),
+  ],
+);
+
+/**
+ * crawl_board_runs (global, T-828 D2). The crawl ledger: one row per run that learned something,
+ * written inside the refresh transaction behind the lease check. Append-only; retention 30 days.
+ */
+export const crawlBoardRuns = pgTable(
+  'crawl_board_runs',
+  {
+    id: uuid('id')
+      .default(sql`uuid_generate_v7()`)
+      .notNull(), // S0: the retention job deletes by id
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => companyBoards.id, { onDelete: 'cascade' }), // S0
+    leaseSeq: bigint('lease_seq', { mode: 'number' }).notNull(), // S0
+    ats: text('ats').notNull(), // S0
+    endedAt: timestamp('ended_at', TZ).defaultNow().notNull(), // S0
+    traceId: text('trace_id'), // S0
+    outcome: text('outcome').notNull(), // S0
+    reason: text('reason'), // S0
+    listed: integer('listed').default(0).notNull(), // S0
+    elsewhere: integer('elsewhere').default(0).notNull(), // S0
+    written: integer('written').default(0).notNull(), // S0
+    unchanged: integer('unchanged').default(0).notNull(), // S0
+    quarantined: integer('quarantined').default(0).notNull(), // S0
+    detailsQueued: integer('details_queued').default(0).notNull(), // S0
+    markedMissing: integer('marked_missing').default(0).notNull(), // S0
+    closed: integer('closed').default(0).notNull(), // S0
+    held: boolean('held').default(false).notNull(), // S0
+    complete: boolean('complete').default(true).notNull(), // S0
+  },
+  (t) => [
+    primaryKey({ columns: [t.boardId, t.leaseSeq] }),
+    uniqueIndex('crawl_board_runs_id_key').on(t.id),
+    check('crawl_board_runs_outcome_known', sql`${t.outcome} IN ('ok', 'failed', 'paused')`),
+    index('crawl_board_runs_ended_idx').on(t.endedAt),
   ],
 );
 
@@ -139,5 +179,33 @@ export const postingDetailQueue = pgTable(
     check('posting_detail_queue_state_known', sql`${t.state} IN ('waiting', 'given_up', 'gone')`),
     check('posting_detail_queue_priority_range', sql`${t.priority} BETWEEN 0 AND 3`),
     check('posting_detail_queue_ref_small', sql`pg_column_size(${t.detailRef}) <= 1024`),
+  ],
+);
+
+/**
+ * board_proposals (global, T-829 part 2). A board that may be where an employer moved to after its
+ * board was retired as gone, with the evidence. Only a proposal: nothing registers or crawls it.
+ * Retention: kept.
+ */
+export const boardProposals = pgTable(
+  'board_proposals',
+  {
+    id: pk(),
+    retiredBoardId: uuid('retired_board_id')
+      .notNull()
+      .references(() => companyBoards.id, { onDelete: 'cascade' }), // S0
+    companyId: uuid('company_id').references(() => companies.id), // S0
+    ats: text('ats').notNull(), // S0
+    slug: text('slug').notNull(), // S0
+    evidence: text('evidence').notNull(), // S0
+    detail: text('detail'), // S0
+    status: text('status').default('open').notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    check('board_proposals_evidence_known', sql`${t.evidence} IN ('same_slug', 'careers_link')`),
+    check('board_proposals_status_known', sql`${t.status} IN ('open', 'accepted', 'dismissed')`),
+    uniqueIndex('board_proposals_board_ats_slug_key').on(t.retiredBoardId, t.ats, t.slug),
+    index('board_proposals_company_idx').on(t.companyId),
   ],
 );

@@ -25,7 +25,8 @@ import {
   type MeterReportDeps,
   type ReconcileDeps,
 } from '../billing/index.js';
-import { prepPackHandler, type PrepPackInput } from '../coach/workflow.js';
+import { introAnswerHandler, prepPackHandler, type IntroAnswerInput } from '../coach/workflow.js';
+import { type PrepPackInput } from '../coach/workflow.js';
 import {
   reviewBreakglassSession,
   runBreakglassReviews,
@@ -52,7 +53,7 @@ import {
   type EnrichDeps,
 } from '../enrich/index.js';
 import { gmailHandlers, pollGmail } from '../gmail/index.js';
-import { runHealthPass } from '../registry/index.js';
+import { runHealthPass, searchMovedBoards } from '../registry/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
 import {
   notifyHandlers,
@@ -73,6 +74,7 @@ import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
+import { runVisibilityExpire } from '../visibility/expire.js';
 import { runCardStats } from '../visibility/stats.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -84,17 +86,25 @@ import {
   type PracticeInput,
 } from '../practice/index.js';
 import {
+  experienceNotePurgeHandler,
+  experienceNoteReadHandler,
+  type NotePurgeInput,
+  type NoteReadInput,
+} from '../experience-notes/index.js';
+import {
   resumeImportHandler,
   resumeImportPurgeHandler,
   type ResumeImportInput,
   type ResumeImportPurgeInput,
 } from '../resume/index.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
+import { runDraftedRecovery } from '../draft/recovery.js';
 import { runFilesSweep } from '../files/sweep.js';
 import { runGuestSweep } from '../privacy/guest-sweep.js';
 import type { GuestFiles } from '../privacy/object-eraser.js';
 import type { QuarantineStore } from '../files/quarantine-store.js';
 import type { ScheduledJobs } from '../workflows/scheduled.js';
+import { sourceFinderJobs } from '../source-finder/jobs.js';
 import {
   forwardNeedsYouResolution,
   startsWorkflow,
@@ -141,6 +151,9 @@ export interface WorkerWiring {
   /** T-728 D7, dev/test only: divides every scheduled period (SCHEDULE_SCALE). */
   readonly scheduleScale?: number;
   readonly workflows?: {
+    /** T-741: read one described experience; with its purge, 24 hours after it was started. */
+    readonly experienceNoteRead?: Def<NoteReadInput>;
+    readonly experienceNotePurge?: Def<NotePurgeInput>;
     readonly resumeImport?: Def<ResumeImportInput>;
     /** Always with resumeImport: drops staged import text after 24 hours. */
     readonly resumeImportPurge?: Def<ResumeImportPurgeInput>;
@@ -150,6 +163,7 @@ export interface WorkerWiring {
     readonly prepareAnswers?: Def<PrepareAnswersInput>;
     readonly agentRun?: Def<AgentRunInput>;
     readonly prepPack?: Def<PrepPackInput>;
+    readonly introAnswer?: Def<IntroAnswerInput>;
     readonly practice?: Def<PracticeInput>;
     readonly filesScan?: Def<FilesScanInput>;
     readonly autoAttempt?: Def<AutoAttemptInput>;
@@ -165,8 +179,12 @@ export interface WorkerWiring {
   readonly retentionPurge?: boolean;
   /** Turns on the closed-job sweep (T-706): applications on a closed job go to needs_you. General service only. */
   readonly closedJobSweep?: boolean;
+  /** Turns on the recovery of applications left in `drafted` (T-956 part 6). General service only. */
+  readonly draftedRecovery?: boolean;
   /** T-975: the 15-minute recount of shared candidate cards. General service only. */
   readonly cardStats?: boolean;
+  /** T-975 part 3: the every-minute sweep of expired candidate cards (general role). */
+  readonly visibilityExpire?: boolean;
   /** Turns on the daily archive of closed jobs (T-827). */
   readonly jobArchive?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
@@ -220,6 +238,8 @@ export interface WorkerWiring {
       readonly shared: NonNullable<DiscoveryRuntime['shared']>;
     };
   };
+  /** T-971: the source finders, on the crawl runtime's fetcher; absent unless SOURCE_FINDERS is on. */
+  readonly sourceFinders?: { readonly fetcher: Fetcher; readonly log: Pick<Logger, 'info'> };
   /**
    * T-950 §D2: the crawl's lane loops (crawl role only). Runs until the signal aborts and rejects
    * when a loop fails, so the process stops instead of idling half alive.
@@ -269,6 +289,12 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
   const wf = w.workflows ?? {};
   return {
     'workflow.needs_you_resolved': forwardNeedsYouResolution(w.data),
+    ...(wf.experienceNoteRead
+      ? { 'workflow.experience_note_read': experienceNoteReadHandler(wf.experienceNoteRead) }
+      : {}),
+    ...(wf.experienceNotePurge
+      ? { 'workflow.experience_note_purge': experienceNotePurgeHandler(wf.experienceNotePurge) }
+      : {}),
     ...(wf.resumeImport ? { 'workflow.resume_import': resumeImportHandler(wf.resumeImport) } : {}),
     ...(wf.resumeImportPurge
       ? { 'workflow.resume_import_purge': resumeImportPurgeHandler(wf.resumeImportPurge) }
@@ -280,6 +306,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
       : {}),
     ...(wf.agentRun ? { 'workflow.agent_run': agentRunHandler(wf.agentRun) } : {}),
     ...(wf.prepPack ? { 'workflow.prep_pack': prepPackHandler(wf.prepPack) } : {}),
+    ...(wf.introAnswer ? { 'workflow.intro_answer': introAnswerHandler(wf.introAnswer) } : {}),
     ...(wf.practice ? { 'workflow.practice': practiceHandler(wf.practice) } : {}),
     ...(wf.filesScan ? { 'files.scan': filesScanHandler(wf.filesScan) } : {}),
     ...(wf.autoAttempt ? { 'workflow.submit': autoAttemptHandler(wf.autoAttempt) } : {}),
@@ -324,6 +351,8 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'workflow.ghost_timer': 'alarm_only',
     'files.scan': 'alarm_only',
     'workflow.practice': 'alarm_only',
+    'workflow.experience_note_read': 'alarm_only',
+    'workflow.experience_note_purge': 'alarm_only',
     'workflow.resume_import': 'alarm_only',
     'workflow.resume_import_purge': 'alarm_only',
     'workflow.needs_you_resolved': 'alarm_only',
@@ -331,6 +360,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'workflow.export_download_cleanup': 'alarm_only',
     'workflow.match_profile': 'alarm_only',
     'workflow.prep_pack': 'alarm_only',
+    'workflow.intro_answer': 'alarm_only',
     'application.approved': 'alarm_only',
     'notify.needs_you': 'alarm_only',
     'notify.export_ready': 'alarm_only',
@@ -397,6 +427,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           },
         }
       : {}),
+    ...(w.draftedRecovery === true
+      ? {
+          'applications.drafted_recovery': {
+            run: async () => {
+              await runDraftedRecovery({ data: w.data });
+            },
+          },
+        }
+      : {}),
     ...(audio
       ? {
           'privacy.audio_sweep': {
@@ -438,6 +477,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'visibility.card_stats': {
             run: async () => {
               await runCardStats({ data: w.data });
+            },
+          },
+        }
+      : {}),
+    ...(w.visibilityExpire === true
+      ? {
+          'visibility.expire': {
+            run: async () => {
+              await runVisibilityExpire({ data: w.data });
             },
           },
         }
@@ -503,10 +551,13 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.registry_health': {
             run: async (signal) => {
               await runHealthPass(w.data, discovery.runtime.fetcher, 200, signal);
+              // T-829 part 2: an employer that left a retired board may be on another system.
+              await searchMovedBoards(w.data, discovery.registry, discovery.runtime, signal);
             },
           },
         }
       : {}),
+    ...(w.sourceFinders ? sourceFinderJobs({ data: w.data, ...w.sourceFinders }) : {}),
     ...(enrich
       ? {
           // T-824: beside the model pass, not inside it, so a spent budget never holds it back.

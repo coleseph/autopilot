@@ -17,6 +17,8 @@ export interface QueueItemFacts {
   /** The person's IANA zone (T-847). Null or unknown means UTC. */
   readonly timeZone?: string | null;
   readonly hasSchedulingLink: boolean;
+  /** The employer cancelled the calendar event (T-847): no reminder is due for it. */
+  readonly cancelled?: boolean;
 }
 
 export function bucketOf(i: QueueItemFacts): QueueBucket {
@@ -34,6 +36,10 @@ const HOUR = 3_600_000;
 
 /** The single most urgent reminder for an item at `now`, or null. */
 export function reminderFor(i: QueueItemFacts, now: Date): Reminder | null {
+  return i.cancelled === true ? null : dueReminder(i, now);
+}
+
+function dueReminder(i: QueueItemFacts, now: Date): Reminder | null {
   const b = bucketOf(i);
   if (b === 'ready_to_schedule' && i.replyBy !== null) {
     const end = endOfDayInZone(i.replyBy, i.timeZone).getTime();

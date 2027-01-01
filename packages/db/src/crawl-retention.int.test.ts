@@ -88,4 +88,35 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 crawl retention and key trigg
     await tdb.pool.query('UPDATE company_boards SET failure_count = 1 WHERE id = $1', [id]);
     expect(await keys()).toEqual({ crawl_lane: 'company_site', host_key: 'new.example.test' });
   });
+
+  it('T-828 AC 1: a ledger row is purged after 30 days, in the retention scope and no other', async () => {
+    const b = (
+      await tdb.pool.query<{ id: string }>(
+        "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'ledger-age') RETURNING id",
+      )
+    ).rows[0]?.id as string;
+    const add = (seq: number, days: number) =>
+      tdb.pool.query(
+        `INSERT INTO crawl_board_runs (board_id, lease_seq, ats, outcome, ended_at)
+         VALUES ($1, $2, 'greenhouse', 'ok', now() - make_interval(days => $3))`,
+        [b, seq, days],
+      );
+    await add(1, 40);
+    await add(2, 10);
+    const purge = (seq: number, scope: string | null) =>
+      asRole(tdb.pool, 'autopilot_worker', null, async (c) => {
+        if (scope !== null)
+          await c.query("SELECT set_config('app.system_scope', $1, true)", [scope]);
+        return (
+          await c.query('DELETE FROM crawl_board_runs WHERE board_id = $1 AND lease_seq = $2', [
+            b,
+            seq,
+          ])
+        ).rowCount;
+      });
+    await expect(purge(1, null)).rejects.toThrow(/append-only/u);
+    await expect(purge(1, 'discovery')).rejects.toThrow(/append-only/u);
+    expect(await purge(1, 'retention_purge')).toBe(1);
+    await expect(purge(2, 'retention_purge')).rejects.toThrow(/append-only/u);
+  });
 });

@@ -12,6 +12,7 @@
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isRenumberOnly } from './carry.ts';
+import { openGates, openGatesText } from './clash.ts';
 import { fileAt, git } from './diff.ts';
 import * as github from './github.ts';
 import { overlap, workspaceDeps } from './overlap.ts';
@@ -63,6 +64,8 @@ export interface Facts {
   readonly lockIsStale: boolean;
   /** It rewrites journal entries of migrations that main already has. */
   readonly journalRewritten?: boolean;
+  /** Gates on main that a database function of this one does not pin, as `function: gate`. */
+  readonly openGates?: readonly string[];
   /** The tests of slow.yml on this commit. Absent when they are not its own to run (see slowTests). */
   readonly slow?: SlowTests;
   /** This commit already failed on its own on top of main. */
@@ -85,6 +88,8 @@ export type Decision =
 export function decide(f: Facts): Decision {
   if (!f.fromThisRepo) return { do: 'wait', why: 'comes from a fork' };
   if (f.draft) return { do: 'wait', why: 'is a draft' };
+  if (f.openGates !== undefined && f.openGates.length > 0)
+    return { do: 'tell', why: openGatesText(f.openGates) };
   if (f.conflict && f.prep !== undefined) {
     // Every push costs a full `ci` run, so an unreviewed one waits.
     if (f.review?.ok === false)
@@ -198,6 +203,7 @@ function factsOf(p: github.Pull, mainResult: string, onTrain: boolean): Facts {
       : { prep: prepStopped(comments, sha) ? ('stopped' as const) : ('auto' as const) }),
     review,
     journalRewritten: rewritesJournal(sha),
+    openGates: openGates(git(['merge-base', 'origin/main', sha]).trim(), sha, 'origin/main'),
     ...(slow === undefined || slow === 'docs' || slow === 'train' ? {} : { slow }),
     lockIsStale:
       held &&
@@ -268,11 +274,19 @@ function queued(dryRun: boolean, coming: readonly train.Car[]): Queued[] {
   return queue.map((p) => {
     const riding = coming.some((c) => c.number === p.number);
     const d = decide(factsOf(p, mainResult, riding));
-    log(`#${p.number} ${d.do === 'merge' ? 'ready' : `${d.do}: ${d.why}`}`);
-    if (!dryRun && !(riding && d.do !== 'rerun') && !(coming.length > 0 && d.do === 'prep'))
-      act(p, d);
+    // Main moves with every landing, so a branch prepared now would conflict again with the next one.
+    const held = coming.length > 0 && d.do === 'prep';
+    log(`#${p.number} ${sayOf(d, held && !riding)}`);
+    if (!dryRun && !(riding && d.do !== 'rerun') && !held) act(p, d);
     return { pull: p, decision: d };
   });
+}
+
+/** The log's words for a decision; `held` when the train that is landing comes first. */
+export function sayOf(d: Decision, held: boolean): string {
+  if (d.do === 'merge') return 'ready';
+  if (held) return `wait: ${d.why}, and main is taken in once the train has landed`;
+  return `${d.do}: ${d.why}`;
 }
 
 function act(p: github.Pull, d: Decision): void {

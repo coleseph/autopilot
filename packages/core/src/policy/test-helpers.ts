@@ -31,6 +31,7 @@ export const SENDABLE: LanePolicyInputV2 = {
   duplicateApplied: false,
   scam: false,
   companyExcluded: false,
+  companyConfirmed: true,
   fit: { score: 82, minimum: 70 },
 };
 
@@ -40,3 +41,10 @@ export const with_ = (over: Partial<LanePolicyInputV2>): LanePolicyInputV2 => ({
   ...over,
 });
 export const codes = (i: unknown) => placeApplication(i).reasons.map((r) => r.code);
+
+/** The T-998 employer reasons: their rows are in placement.employer.test.ts. */
+export const EMPLOYER_REASON_CODES = [
+  'employer_unanswered',
+  'employer_never',
+  'employer_uncertain',
+] as const;

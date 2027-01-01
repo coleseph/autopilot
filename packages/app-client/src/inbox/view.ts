@@ -62,9 +62,9 @@ const STATUS_TEXT: Readonly<Record<GmailStatus['status'], string>> = {
 };
 export const statusText = (s: GmailStatus): string => STATUS_TEXT[s.status];
 
-/** Connect is offered unless a connection is working or being torn down. */
+/** Connect is offered unless Gmail is off (T-1018) or a connection is working or being torn down. */
 export const canConnect = (s: GmailStatus): boolean =>
-  s.status === 'not_connected' || s.status === 'revoked' || s.status === 'error';
+  s.offered && (s.status === 'not_connected' || s.status === 'revoked' || s.status === 'error');
 export const canDisconnect = (s: GmailStatus): boolean =>
   s.status === 'active' || s.status === 'error' || s.status === 'revoked';
 

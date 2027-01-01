@@ -98,7 +98,19 @@ export function regionCodes(r: RegionLadder): readonly string[] {
 }
 
 /** A key is at most 40 characters of [a-z0-9 +#./-]; anything else is dropped, which stops emails, URLs and phone numbers. */
-export const SKILL_KEY = /^[a-z0-9 +#./-]{1,40}$/;
+const SKILL_CHARS = /^[a-z0-9 +#./-]{1,40}$/;
+const DOMAIN_SHAPED = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/.*)?$/;
+
+/**
+ * A key needs a letter, at most four digits in all (no phone number, id or year list) and must not
+ * look like a domain or a URL (`label.tld`, with or without a path). The same rule is in
+ * `app_visibility_write_card`, which refuses a card with any other key (watchdog condition 2 on #820).
+ */
+export function isSkillKey(key: string): boolean {
+  if (!SKILL_CHARS.test(key) || !/[a-z]/.test(key)) return false;
+  if ((key.match(/[0-9]/g) ?? []).length > 4) return false;
+  return !DOMAIN_SHAPED.test(key.replace(/ /g, ''));
+}
 
 export const normaliseSkill = (name: string): string =>
   name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -208,5 +220,5 @@ function regionDropped(
 }
 
 function uniq(keys: readonly string[]): string[] {
-  return [...new Set(keys.map(normaliseSkill).filter((k) => SKILL_KEY.test(k)))];
+  return [...new Set(keys.map(normaliseSkill).filter(isSkillKey))];
 }

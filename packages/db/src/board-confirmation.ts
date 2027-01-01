@@ -32,8 +32,19 @@ export async function setBoardConfirmation(
   if (row === undefined) return 'missing';
   if (via !== 'staff' && row.confirm_blocked_at !== null) return 'blocked';
   const company = companyId ?? row.company_id;
+  const left = row.company_id;
   await tx.execute(sql`
-    UPDATE company_boards SET company_id = ${company}, confirmed_via = ${via} WHERE id = ${boardId}`);
+    UPDATE company_boards SET company_id = ${company}, confirmed_via = ${via},
+           confirm_pending_at = NULL, confirm_company_id = NULL WHERE id = ${boardId}`);
+  // W2 (T-894): somebody may have excluded the company this board left. It takes the real
+  // company's normalized name, so the same-name widening of an exclusion still covers the moved
+  // jobs. Only when no other board is on it: a company with other boards keeps its own name.
+  if (left !== null && company !== null && left !== company) {
+    await tx.execute(sql`
+      UPDATE companies SET normalized_name = (SELECT normalized_name FROM companies WHERE id = ${company})
+       WHERE id = ${left} AND coalesce((SELECT normalized_name FROM companies WHERE id = ${company}), '') <> ''
+         AND NOT EXISTS (SELECT 1 FROM company_boards WHERE company_id = ${left} AND id <> ${boardId})`);
+  }
   await tx.execute(sql`
     UPDATE jobs SET company_id = ${company}, dedupe_fingerprint = NULL, content_changed_at = now()
     WHERE board_id = ${boardId}`);
@@ -58,7 +69,7 @@ export async function addUserBoardRow(
   },
 ): Promise<{ created: boolean; confirmed: boolean }> {
   let created = false;
-  let board = await boardFor(tx, input.ats, input.slug);
+  let board = await boardFor(tx, input);
   if (board === undefined) {
     const c = await tx.execute<{ id: string }>(sql`
       INSERT INTO companies (name, normalized_name) VALUES (${input.company}, ${input.normalizedName})
@@ -66,15 +77,19 @@ export async function addUserBoardRow(
     const inserted = await tx.execute<{ id: string }>(sql`
       INSERT INTO company_boards (company_id, ats, slug, url, health, discovered_via)
       VALUES (${c.rows[0]?.id ?? null}, ${input.ats}, ${input.slug}, ${input.url ?? null}, 'unknown', 'user')
-      ON CONFLICT (ats, slug) DO NOTHING RETURNING id`);
+      ON CONFLICT DO NOTHING RETURNING id`);
     created = inserted.rows.length > 0;
     if (!created && c.rows[0] !== undefined)
       await tx.execute(sql`DELETE FROM companies WHERE id = ${c.rows[0].id}`);
     board = created
       ? { id: inserted.rows[0]?.id ?? '', confirmed: false }
-      : await boardFor(tx, input.ats, input.slug);
+      : await boardFor(tx, input);
   }
   if (board === undefined) return { created: false, confirmed: false };
+  // D6: a board the weekly check retired because nobody had it comes back when somebody adds it.
+  await tx.execute(sql`
+    UPDATE company_boards SET retired_at = NULL, retired_reason = NULL, confirm_checked_at = NULL
+     WHERE id = ${board.id} AND retired_reason = 'unclaimed'`);
   await tx.execute(sql`
     INSERT INTO user_boards (user_id, board_id) VALUES (${input.userId}, ${board.id})
     ON CONFLICT DO NOTHING`);
@@ -82,13 +97,14 @@ export async function addUserBoardRow(
   return { created, confirmed: board.confirmed };
 }
 
+/** The board with the input's source key (T-971 D1), however its slug or address is written. */
 async function boardFor(
   tx: Tx,
-  ats: string,
-  slug: string,
+  input: { readonly ats: string; readonly slug: string; readonly url?: string | undefined },
 ): Promise<{ id: string; confirmed: boolean } | undefined> {
   const r = await tx.execute<{ id: string; confirmed_via: string | null }>(sql`
-    SELECT id, confirmed_via FROM company_boards WHERE ats = ${ats} AND slug = ${slug}`);
+    SELECT id, confirmed_via FROM company_boards
+    WHERE source_key = app_source_key(${input.ats}, ${input.slug}, ${input.url ?? null})`);
   const row = r.rows[0];
   return row === undefined ? undefined : { id: row.id, confirmed: row.confirmed_via !== null };
 }

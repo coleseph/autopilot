@@ -150,6 +150,14 @@ export function createClient(opts: ClientOptions) {
     csp: {
       report: (...a: ArgsTuple<R['csp.report']>) => callRoute(routes['csp.report'], a[0], opts),
     },
+    currentEmployer: {
+      get: (...a: ArgsTuple<R['currentEmployer.get']>) =>
+        callRoute(routes['currentEmployer.get'], a[0], opts),
+      patch: (...a: ArgsTuple<R['currentEmployer.patch']>) =>
+        callRoute(routes['currentEmployer.patch'], a[0], opts),
+      put: (...a: ArgsTuple<R['currentEmployer.put']>) =>
+        callRoute(routes['currentEmployer.put'], a[0], opts),
+    },
     experience: {
       factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
         callRoute(routes['experience.factCreate'], a[0], opts),
@@ -171,6 +179,22 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['experience.itemDelete'], a[0], opts),
       itemUpdate: (...a: ArgsTuple<R['experience.itemUpdate']>) =>
         callRoute(routes['experience.itemUpdate'], a[0], opts),
+      notesAnswer: (...a: ArgsTuple<R['experience.notesAnswer']>) =>
+        callRoute(routes['experience.notesAnswer'], a[0], opts),
+      notesConfirm: (...a: ArgsTuple<R['experience.notesConfirm']>) =>
+        callRoute(routes['experience.notesConfirm'], a[0], opts),
+      notesCreate: (...a: ArgsTuple<R['experience.notesCreate']>) =>
+        callRoute(routes['experience.notesCreate'], a[0], opts),
+      notesCurrent: (...a: ArgsTuple<R['experience.notesCurrent']>) =>
+        callRoute(routes['experience.notesCurrent'], a[0], opts),
+      notesDelete: (...a: ArgsTuple<R['experience.notesDelete']>) =>
+        callRoute(routes['experience.notesDelete'], a[0], opts),
+      resumeFile: (...a: ArgsTuple<R['experience.resumeFile']>) =>
+        callRoute(routes['experience.resumeFile'], a[0], opts),
+      resumeGet: (...a: ArgsTuple<R['experience.resumeGet']>) =>
+        callRoute(routes['experience.resumeGet'], a[0], opts),
+      screen: (...a: ArgsTuple<R['experience.screen']>) =>
+        callRoute(routes['experience.screen'], a[0], opts),
     },
     extension: {
       fill_session: (...a: ArgsTuple<R['extension.fill_session']>) =>
@@ -184,6 +208,14 @@ export function createClient(opts: ClientOptions) {
       download: (...a: ArgsTuple<R['files.download']>) =>
         callRoute(routes['files.download'], a[0], opts),
       get: (...a: ArgsTuple<R['files.get']>) => callRoute(routes['files.get'], a[0], opts),
+    },
+    guestOffer: {
+      claim: (...a: ArgsTuple<R['guestOffer.claim']>) =>
+        callRoute(routes['guestOffer.claim'], a[0], opts),
+      discard: (...a: ArgsTuple<R['guestOffer.discard']>) =>
+        callRoute(routes['guestOffer.discard'], a[0], opts),
+      get: (...a: ArgsTuple<R['guestOffer.get']>) =>
+        callRoute(routes['guestOffer.get'], a[0], opts),
     },
     health: {
       live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),
@@ -227,6 +259,8 @@ export function createClient(opts: ClientOptions) {
     interviews: {
       dismiss: (...a: ArgsTuple<R['interviews.dismiss']>) =>
         callRoute(routes['interviews.dismiss'], a[0], opts),
+      kind: (...a: ArgsTuple<R['interviews.kind']>) =>
+        callRoute(routes['interviews.kind'], a[0], opts),
       link: (...a: ArgsTuple<R['interviews.link']>) =>
         callRoute(routes['interviews.link'], a[0], opts),
       list: (...a: ArgsTuple<R['interviews.list']>) =>
@@ -361,6 +395,16 @@ export function createClient(opts: ClientOptions) {
     roles: {
       get: (...a: ArgsTuple<R['roles.get']>) => callRoute(routes['roles.get'], a[0], opts),
     },
+    savedSearches: {
+      create: (...a: ArgsTuple<R['savedSearches.create']>) =>
+        callRoute(routes['savedSearches.create'], a[0], opts),
+      delete: (...a: ArgsTuple<R['savedSearches.delete']>) =>
+        callRoute(routes['savedSearches.delete'], a[0], opts),
+      list: (...a: ArgsTuple<R['savedSearches.list']>) =>
+        callRoute(routes['savedSearches.list'], a[0], opts),
+      patch: (...a: ArgsTuple<R['savedSearches.patch']>) =>
+        callRoute(routes['savedSearches.patch'], a[0], opts),
+    },
     selfId: {
       get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),
       put: (...a: ArgsTuple<R['selfId.put']>) => callRoute(routes['selfId.put'], a[0], opts),
@@ -377,6 +421,11 @@ export function createClient(opts: ClientOptions) {
       withdraw: (...a: ArgsTuple<R['sendApproval.withdraw']>) =>
         callRoute(routes['sendApproval.withdraw'], a[0], opts),
     },
+    start: {
+      clear: (...a: ArgsTuple<R['start.clear']>) => callRoute(routes['start.clear'], a[0], opts),
+      facts: (...a: ArgsTuple<R['start.facts']>) => callRoute(routes['start.facts'], a[0], opts),
+      get: (...a: ArgsTuple<R['start.get']>) => callRoute(routes['start.get'], a[0], opts),
+    },
     stories: {
       edit: (...a: ArgsTuple<R['stories.edit']>) => callRoute(routes['stories.edit'], a[0], opts),
       hide: (...a: ArgsTuple<R['stories.hide']>) => callRoute(routes['stories.hide'], a[0], opts),
@@ -390,6 +439,18 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['support.grants_list'], a[0], opts),
       grants_revoke: (...a: ArgsTuple<R['support.grants_revoke']>) =>
         callRoute(routes['support.grants_revoke'], a[0], opts),
+    },
+    visibility: {
+      blockSuggestions: (...a: ArgsTuple<R['visibility.blockSuggestions']>) =>
+        callRoute(routes['visibility.blockSuggestions'], a[0], opts),
+      get: (...a: ArgsTuple<R['visibility.get']>) =>
+        callRoute(routes['visibility.get'], a[0], opts),
+      put: (...a: ArgsTuple<R['visibility.put']>) =>
+        callRoute(routes['visibility.put'], a[0], opts),
+      renew: (...a: ArgsTuple<R['visibility.renew']>) =>
+        callRoute(routes['visibility.renew'], a[0], opts),
+      withdraw: (...a: ArgsTuple<R['visibility.withdraw']>) =>
+        callRoute(routes['visibility.withdraw'], a[0], opts),
     },
     voice: {
       deleteSamples: (...a: ArgsTuple<R['voice.deleteSamples']>) =>
