@@ -77,10 +77,12 @@ BEGIN
     RAISE EXCEPTION 'a hash is 64 hex digits' USING ERRCODE = 'check_violation';
   END IF;
   PERFORM set_config('app.mail_gate', 'on', true);
-  -- The gate waits 300 ms at most; a wait for the lock must not hold its one connection for longer.
-  PERFORM set_config('statement_timeout', '250ms', true);
+  -- The gate waits 300 ms at most; lock_timeout (above) keeps a wait for the lock from holding its one connection longer.
   -- One at a time, so that two asks cannot both pass the limits.
   PERFORM pg_advisory_xact_lock(hashtext('mail_bounce_asks'));
+  -- The name is cleared after 12 hours here too, so it stays no longer while bounces are off.
+  UPDATE "mail_bounce_asks" SET "to_address" = NULL
+   WHERE "to_address" IS NOT NULL AND "created_at" < now() - interval '12 hours';
   INSERT INTO "mail_bounce_asks" ("ses_id", "to_address", "sender_hash")
     SELECT p_ses_id, p_to, p_sender_hash
      WHERE (SELECT count(*) FROM "mail_bounce_asks" WHERE "created_at" >= date_trunc('day', now())) < 500

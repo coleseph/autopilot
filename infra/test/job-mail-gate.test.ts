@@ -3,8 +3,12 @@
  * fails, and what it writes to its log. The rules themselves: packages/inbox/src/job-mail.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { bounceLimitKey,
-  jobMailHash, PROVEN_FORWARDERS, type AddressRecord } from '@autopilot/inbox/job-mail';
+import {
+  bounceLimitKey,
+  jobMailHash,
+  PROVEN_FORWARDERS,
+  type AddressRecord,
+} from '@autopilot/inbox/job-mail';
 import { createGate, type GateDeps } from '../lambda/job-mail-gate/gate-handler.js';
 import { gateMetric } from '../lambda/job-mail-gate/metric.js';
 
@@ -272,7 +276,11 @@ describe('T-1016 section 8: one bounce for a closed address', () => {
     expect(req).toEqual({
       sesId: 'ses-1',
       to: CLOSED,
-      senderHash: jobMailHash(KEY, 'bounce_sender', bounceLimitKey(CLOSED, 'bounces@mail.acme.example')),
+      senderHash: jobMailHash(
+        KEY,
+        'bounce_sender',
+        bounceLimitKey(CLOSED, 'bounces@mail.acme.example'),
+      ),
     });
     expect(JSON.stringify(req)).not.toContain('acme');
   });
