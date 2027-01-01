@@ -9824,6 +9824,20 @@
                                       { "type": "string", "enum": ["year", "month", "hour"] },
                                       { "type": "null" }
                                     ]
+                                  },
+                                  "original": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": { "type": "number" },
+                                          "max": { "type": "number" }
+                                        },
+                                        "required": ["min", "max"],
+                                        "additionalProperties": false
+                                      },
+                                      { "type": "null" }
+                                    ]
                                   }
                                 },
                                 "required": ["min", "max", "currency", "period"],
@@ -10204,6 +10218,20 @@
                                   "period": {
                                     "anyOf": [
                                       { "type": "string", "enum": ["year", "month", "hour"] },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "original": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": { "type": "number" },
+                                          "max": { "type": "number" }
+                                        },
+                                        "required": ["min", "max"],
+                                        "additionalProperties": false
+                                      },
                                       { "type": "null" }
                                     ]
                                   }
@@ -10762,7 +10790,8 @@
                               "billing_blocked",
                               "ready_on_computer",
                               "new_sign_in",
-                              "send_route_paused"
+                              "send_route_paused",
+                              "visibility_ending"
                             ]
                           },
                           "email": { "type": "boolean" },
@@ -10813,7 +10842,7 @@
                 "type": "object",
                 "properties": {
                   "kinds": {
-                    "maxItems": 9,
+                    "maxItems": 10,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -10829,7 +10858,8 @@
                             "billing_blocked",
                             "ready_on_computer",
                             "new_sign_in",
-                            "send_route_paused"
+                            "send_route_paused",
+                            "visibility_ending"
                           ]
                         },
                         "email": { "type": "boolean" },
@@ -10882,7 +10912,8 @@
                               "billing_blocked",
                               "ready_on_computer",
                               "new_sign_in",
-                              "send_route_paused"
+                              "send_route_paused",
+                              "visibility_ending"
                             ]
                           },
                           "email": { "type": "boolean" },
@@ -16962,9 +16993,31 @@
                                   "min": { "type": ["number", "null"] },
                                   "max": { "type": ["number", "null"] },
                                   "currency": { "type": ["string", "null"] },
-                                  "source": { "type": "string", "enum": ["ats", "text"] }
+                                  "source": { "type": "string", "enum": ["ats", "text"] },
+                                  "period": { "type": "string", "enum": ["year", "month", "hour"] },
+                                  "original": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": { "type": "number" },
+                                          "max": { "type": "number" }
+                                        },
+                                        "required": ["min", "max"],
+                                        "additionalProperties": false
+                                      },
+                                      { "type": "null" }
+                                    ]
+                                  }
                                 },
-                                "required": ["min", "max", "currency", "source"],
+                                "required": [
+                                  "min",
+                                  "max",
+                                  "currency",
+                                  "source",
+                                  "period",
+                                  "original"
+                                ],
                                 "additionalProperties": false
                               },
                               { "type": "null" }
@@ -17358,9 +17411,34 @@
                                     "min": { "type": ["number", "null"] },
                                     "max": { "type": ["number", "null"] },
                                     "currency": { "type": ["string", "null"] },
-                                    "source": { "type": "string", "enum": ["ats", "text"] }
+                                    "source": { "type": "string", "enum": ["ats", "text"] },
+                                    "period": {
+                                      "type": "string",
+                                      "enum": ["year", "month", "hour"]
+                                    },
+                                    "original": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "min": { "type": "number" },
+                                            "max": { "type": "number" }
+                                          },
+                                          "required": ["min", "max"],
+                                          "additionalProperties": false
+                                        },
+                                        { "type": "null" }
+                                      ]
+                                    }
                                   },
-                                  "required": ["min", "max", "currency", "source"],
+                                  "required": [
+                                    "min",
+                                    "max",
+                                    "currency",
+                                    "source",
+                                    "period",
+                                    "original"
+                                  ],
                                   "additionalProperties": false
                                 },
                                 { "type": "null" }

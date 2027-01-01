@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-172 tables, 1882 columns: 5 S3, 104 S2, 998 S1, 775 S0.
+173 tables, 1902 columns: 5 S3, 105 S2, 1012 S1, 780 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -81,6 +81,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`needs_you_items`](#needs_you_items) | Applying | user | yes | S2 | T-410 | resolved items kept 1 year |
 | [`attempt_traces`](#attempt_traces) | Applying | user | yes | S3 | T-405 | 30 days (D-16), S3 lifecycle rule |
 | [`auto_attempts`](#auto_attempts) | Applying | user | yes | S2 | T-409 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`send_permits`](#send_permits) | Applying | user | yes | S2 | T-957 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`gmail_connections`](#gmail_connections) | Inbox | user | yes | S2 | T-504 | purged on disconnect |
 | [`gmail_connect_ledger`](#gmail_connect_ledger) | Inbox | global | no | S0 | T-1018 | kept for the life of the Google project |
 | [`email_rules`](#email_rules) | Inbox | user | yes | S2 | T-501 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -962,6 +963,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `comp_source` | S0 |  |  |
 | `employment_type` | S0 |  | full_time, part_time, contract, internship or temporary, as stated or read from the title (T-830) |
 | `employment_type_source` | S0 |  | ats when the hiring system states the type, title when its words were read (T-830) |
+| `pay_orig_min` | S0 |  | the pay figure as the posting wrote it, per its period (T-830) |
+| `pay_orig_max` | S0 |  | the pay figure as the posting wrote it, per its period (T-830) |
 | `description_hash` | S0 |  |  |
 | `enrich_status` | S0 |  |  |
 | `enrich_attempts` | S0 |  |  |
@@ -1421,12 +1424,35 @@ Owner **user** · RLS **yes** · item T-409 · retention: until the user deletes
 | `application_id` | S1 |  |  |
 | `token_hash` | S2 |  | sha256 of a 256-bit one-time token; the token is never stored and expires in 15 minutes |
 | `target_host` | S0 |  | the one ATS host the runner may reach |
-| `state` | S1 |  | issued \| bundle_served \| submit_intent \| settled \| expired |
+| `state` | S1 |  | issued \| bundle_served \| permit_issued \| submit_intent \| settled \| expired |
 | `submit_intent_at` | S1 |  | set when the click gate passed; after it the attempt is never retried |
 | `task_arn` | S0 |  | the runner task, for the stop event |
 | `result` | S1 |  | closed shape: outcome, challenge kind, counts; no field values |
 | `expires_at` | S1 |  |  |
 | `settled_at` | S1 |  |  |
+| `channel` | S1 |  | runner \| extension (T-957); immutable |
+| `pairing_id` | S1 |  | the paired browser of an extension attempt; immutable |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### send_permits
+
+Owner **user** · RLS **yes** · item T-957 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `attempt_id` | S1 |  |  |
+| `pairing_id` | S1 |  | the paired browser the permit was given to |
+| `permit_hash` | S2 |  | sha256 of 32 random bytes; the permit is never stored, lasts 60 seconds and works once |
+| `target_host` | S0 |  | the one host the click may happen on |
+| `path_prefix` | S1 |  | the posting's apply path on that host |
+| `env` | S0 |  | the deployment that issued it |
+| `check_class` | S0 |  | none \| passive: the bot check the server saw at the permit |
+| `state` | S1 |  | issued \| used \| revoked \| expired |
+| `expires_at` | S1 |  |  |
+| `used_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -2964,7 +2990,8 @@ One organisation's claim on one domain. A partial unique index allows one verifi
 | `id` | S1 |  |  |
 | `org_id` | S1 |  |  |
 | `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
-| `method` | S1 |  | dns \| file |
+| `method` | S1 |  | dns \| file \| school_contact |
+| `side` | S1 |  | hiring \| campus, set from the organisation kind by a trigger, never by the caller (T-836) |
 | `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
 | `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
 | `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
@@ -2988,6 +3015,7 @@ Staff-only. The employer role holds no privilege on it; opened when a second org
 | `domain` | S1 |  |  |
 | `holder_org_id` | S1 |  |  |
 | `claimant_org_id` | S1 |  |  |
+| `side` | S1 |  | hiring \| campus (T-836) |
 | `status` | S1 |  | open \| resolved |
 | `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
 | `reason` | S1 |  | a code from a closed list |

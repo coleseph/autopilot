@@ -266,11 +266,6 @@
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 3 (the last-day opening in the simulated fair) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-830 AC 2": {
-    "kind": "later-part",
-    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 2 is hourly pay and the yearly conversion (part 2); that part names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-830 AC 4": {
     "kind": "later-part",
     "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 4 is Lever EU boards and their own budget (part 3); that part names it in a test title and replaces this entry",
@@ -370,5 +365,30 @@
     "kind": "later-part",
     "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); parts 5 and 6 (the SmartRecruiters and Workable adapters on saved fixtures) name this criterion in a test title and remove this entry",
     "until": "2027-01-08"
+  },
+  "T-957 AC 1": {
+    "kind": "later-part",
+    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b and part 2 add the routes and the send module; the extension e2e names this criterion, and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-957 AC 2": {
+    "kind": "later-part",
+    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b adds the server rule and part 2 the per-build guard, and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-957 AC 4": {
+    "kind": "later-part",
+    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b reads both switches again for every permit, and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-957 AC 6": {
+    "kind": "later-part",
+    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 2 replaces the three guards, and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-957 AC 7": {
+    "kind": "later-part",
+    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b refuses a signed-in page and part 2 detects it, and removes this entry",
+    "until": "2027-01-07"
   }
 }

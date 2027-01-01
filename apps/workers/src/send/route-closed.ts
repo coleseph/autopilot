@@ -7,11 +7,19 @@
  *
  * The click gate already refuses these sends, because it reads the route again at every click;
  * this step makes the list tell the truth. If the route allows this user again by the time it
- * runs (re-opened under a new record), nothing moves. An application that already clicked is not
+ * runs (re-opened under a new record), or another route is still open for them (T-957: the runner or
+ * their own browser), nothing moves. Unused permits of a closed browser route are burnt either way. An application that already clicked is not
  * `auto_ready` any more and is left alone.
  */
 import { InvalidTransitionError } from '@autopilot/core';
-import { applyTransition, enqueueOutbox, sendRouteAllows, type DataAccess } from '@autopilot/db';
+import {
+  anySendRouteOpen,
+  applyTransition,
+  enqueueOutbox,
+  revokeSendPermits,
+  sendRouteAllows,
+  type DataAccess,
+} from '@autopilot/db';
 import { currentOrigin } from '@autopilot/observability';
 import { sql } from 'drizzle-orm';
 import type { OutboxHandler } from '../workflows/dispatcher.js';
@@ -24,7 +32,9 @@ export function sendRouteClosedHandler(data: DataAccess): OutboxHandler<'send_ro
     await data.withSystemTx(
       { scope: 'workflow_step', userId, reason: 'send route closed', trace: currentOrigin() },
       async (tx) => {
-        if ((await sendRouteAllows(tx, ats, 'runner')).allowed) return;
+        if (!(await sendRouteAllows(tx, ats, 'extension')).allowed)
+          await revokeSendPermits(tx, userId, { ats });
+        if (await anySendRouteOpen(tx, userId, ats)) return;
         const queued = await tx.execute<{ id: string }>(sql`
           SELECT id FROM applications
            WHERE user_id = ${userId} AND ats = ${ats} AND state = 'auto_ready' ORDER BY id`);

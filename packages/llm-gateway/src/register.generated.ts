@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '6b1a9e69c3cd8f928fcd0e9c2c75cf7881a47de0f8d3aad16d854600aa8ab50d';
+export const REGISTER_HASH = 'f0611ea85898337b0be06a367adf146fe66fdc52cbb4a46c81422aec329ac031';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -170,9 +170,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'audit_export_days.stream': { cls: 'S0', flags: '' },
   'audit_export_days.updated_at': { cls: 'S0', flags: '' },
   'auto_attempts.application_id': { cls: 'S1', flags: '' },
+  'auto_attempts.channel': { cls: 'S1', flags: '' },
   'auto_attempts.created_at': { cls: 'S1', flags: '' },
   'auto_attempts.expires_at': { cls: 'S1', flags: '' },
   'auto_attempts.id': { cls: 'S1', flags: '' },
+  'auto_attempts.pairing_id': { cls: 'S1', flags: '' },
   'auto_attempts.result': { cls: 'S1', flags: '' },
   'auto_attempts.settled_at': { cls: 'S1', flags: '' },
   'auto_attempts.state': { cls: 'S1', flags: '' },
@@ -442,6 +444,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_domain_claims.last_checked_at': { cls: 'S1', flags: '' },
   'employer_domain_claims.method': { cls: 'S1', flags: '' },
   'employer_domain_claims.org_id': { cls: 'S1', flags: '' },
+  'employer_domain_claims.side': { cls: 'S1', flags: '' },
   'employer_domain_claims.status': { cls: 'S1', flags: '' },
   'employer_domain_claims.token_hash': { cls: 'S2', flags: '' },
   'employer_domain_claims.updated_at': { cls: 'S1', flags: '' },
@@ -538,6 +541,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_verification_disputes.reason': { cls: 'S1', flags: '' },
   'employer_verification_disputes.resolved_at': { cls: 'S1', flags: '' },
   'employer_verification_disputes.resolved_by': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.side': { cls: 'S1', flags: '' },
   'employer_verification_disputes.status': { cls: 'S1', flags: '' },
   'employer_verification_disputes.updated_at': { cls: 'S1', flags: '' },
   'entitlements.agent_drafts_week': { cls: 'S1', flags: '' },
@@ -1046,6 +1050,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.normalized_title': { cls: 'S0', flags: 'U' },
   'jobs.pay_max': { cls: 'S0', flags: '' },
   'jobs.pay_min': { cls: 'S0', flags: '' },
+  'jobs.pay_orig_max': { cls: 'S0', flags: '' },
+  'jobs.pay_orig_min': { cls: 'S0', flags: '' },
   'jobs.posted_at': { cls: 'S0', flags: '' },
   'jobs.remote_type': { cls: 'S0', flags: '' },
   'jobs.repost_count': { cls: 'S0', flags: '' },
@@ -1527,6 +1533,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'send_approvals.updated_at': { cls: 'S1', flags: '' },
   'send_approvals.user_id': { cls: 'S1', flags: '' },
   'send_approvals.withdrawn_at': { cls: 'S1', flags: '' },
+  'send_permits.attempt_id': { cls: 'S1', flags: '' },
+  'send_permits.check_class': { cls: 'S0', flags: '' },
+  'send_permits.created_at': { cls: 'S1', flags: '' },
+  'send_permits.env': { cls: 'S0', flags: '' },
+  'send_permits.expires_at': { cls: 'S1', flags: '' },
+  'send_permits.id': { cls: 'S1', flags: '' },
+  'send_permits.pairing_id': { cls: 'S1', flags: '' },
+  'send_permits.path_prefix': { cls: 'S1', flags: '' },
+  'send_permits.permit_hash': { cls: 'S2', flags: '' },
+  'send_permits.state': { cls: 'S1', flags: '' },
+  'send_permits.target_host': { cls: 'S0', flags: '' },
+  'send_permits.updated_at': { cls: 'S1', flags: '' },
+  'send_permits.used_at': { cls: 'S1', flags: '' },
+  'send_permits.user_id': { cls: 'S1', flags: '' },
   'send_pilot_census.ats': { cls: 'S0', flags: '' },
   'send_pilot_census.id': { cls: 'S0', flags: '' },
   'send_pilot_census.measured_on': { cls: 'S0', flags: '' },
