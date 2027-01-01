@@ -1,5 +1,5 @@
 {
-  "id": "78d91654-01b2-46f4-86b3-f9795d06a1d0",
+  "id": "2cb0653e-dfab-4248-8bf6-23aff9df7c8b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -20981,6 +20981,258 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.org_affiliations": {
+      "name": "org_affiliations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "student_org_id": {
+          "name": "student_org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "school_org_id": {
+          "name": "school_org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "school_name": {
+          "name": "school_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'requested'"
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_by": {
+          "name": "confirmed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end_reason": {
+          "name": "end_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "org_affiliations_live_key": {
+          "name": "org_affiliations_live_key",
+          "columns": [
+            {
+              "expression": "student_org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "state IN ('requested', 'confirmed')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "org_affiliations_student_idx": {
+          "name": "org_affiliations_student_idx",
+          "columns": [
+            {
+              "expression": "student_org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "org_affiliations_school_idx": {
+          "name": "org_affiliations_school_idx",
+          "columns": [
+            {
+              "expression": "school_org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "org_affiliations_requested_by_idx": {
+          "name": "org_affiliations_requested_by_idx",
+          "columns": [
+            {
+              "expression": "requested_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "org_affiliations_confirmed_by_idx": {
+          "name": "org_affiliations_confirmed_by_idx",
+          "columns": [
+            {
+              "expression": "confirmed_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "org_affiliations_student_org_id_employer_orgs_id_fk": {
+          "name": "org_affiliations_student_org_id_employer_orgs_id_fk",
+          "tableFrom": "org_affiliations",
+          "tableTo": "employer_orgs",
+          "columnsFrom": [
+            "student_org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "org_affiliations_school_org_id_employer_orgs_id_fk": {
+          "name": "org_affiliations_school_org_id_employer_orgs_id_fk",
+          "tableFrom": "org_affiliations",
+          "tableTo": "employer_orgs",
+          "columnsFrom": [
+            "school_org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "org_affiliations_requested_by_employer_users_id_fk": {
+          "name": "org_affiliations_requested_by_employer_users_id_fk",
+          "tableFrom": "org_affiliations",
+          "tableTo": "employer_users",
+          "columnsFrom": [
+            "requested_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "org_affiliations_confirmed_by_employer_users_id_fk": {
+          "name": "org_affiliations_confirmed_by_employer_users_id_fk",
+          "tableFrom": "org_affiliations",
+          "tableTo": "employer_users",
+          "columnsFrom": [
+            "confirmed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "org_affiliations_state_ck": {
+          "name": "org_affiliations_state_ck",
+          "value": "\"org_affiliations\".\"state\" IN ('requested', 'confirmed', 'ended')"
+        },
+        "org_affiliations_school_ck": {
+          "name": "org_affiliations_school_ck",
+          "value": "(\"org_affiliations\".\"school_org_id\" IS NOT NULL) <> (\"org_affiliations\".\"school_name\" IS NOT NULL)"
+        },
+        "org_affiliations_name_ck": {
+          "name": "org_affiliations_name_ck",
+          "value": "\"org_affiliations\".\"school_name\" IS NULL OR length(btrim(\"org_affiliations\".\"school_name\")) BETWEEN 1 AND 200"
+        },
+        "org_affiliations_reason_ck": {
+          "name": "org_affiliations_reason_ck",
+          "value": "\"org_affiliations\".\"end_reason\" IS NULL OR \"org_affiliations\".\"end_reason\" ~ '^[a-z_]{1,40}$'"
+        },
+        "org_affiliations_self_ck": {
+          "name": "org_affiliations_self_ck",
+          "value": "\"org_affiliations\".\"school_org_id\" IS NULL OR \"org_affiliations\".\"school_org_id\" <> \"org_affiliations\".\"student_org_id\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.shared_test_copies": {

@@ -1282,6 +1282,20 @@
       "when": 1798824050736,
       "tag": "0186_t963_unsubscribe_new_matches",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1798824124086,
+      "tag": "0187_t836_affiliations",
+      "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1798824224086,
+      "tag": "0188_t836_verified_means_hiring",
+      "breakpoints": true
     }
   ]
 }
