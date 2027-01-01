@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-180 tables, 1975 columns: 5 S3, 105 S2, 1066 S1, 799 S0.
+181 tables, 2004 columns: 5 S3, 106 S2, 1067 S1, 826 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -56,6 +56,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`crawl_board_runs`](#crawl_board_runs) | Discovery | global | no | S0 | T-828 | 30 days |
+| [`crawl_latency_hourly`](#crawl_latency_hourly) | Discovery | global | no | S0 | T-828 | 90 days |
+| [`crawl_measures`](#crawl_measures) | Discovery | global | no | S0 | T-828 | 400 days |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
 | [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827) |
 | [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
@@ -189,7 +191,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
-| [`source_finder_reports`](#source_finder_reports) | Discovery | global | no | S0 | T-971 | kept |
 | [`fill_switches`](#fill_switches) | Platform | system | yes | S1 | T-754 | kept |
 | [`fill_pilot_results`](#fill_pilot_results) | Platform | system | yes | S1 | T-754 | kept |
 | [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -382,6 +383,8 @@ Owner **user** · RLS **yes** · item T-204 · retention: until the user deletes
 | `work_modes` | S1 |  |  |
 | `work_types` | S1 |  | permanent \| contract \| internship (T-869) |
 | `relocation_ok` | S2 |  |  |
+| `career_stage` | S1 |  | student \| recent_graduate \| working \| between_jobs \| changing_field (T-854) |
+| `graduation_month` | S2 |  | YYYY-MM the person finishes or finished; kept, exported and deleted with the profile (T-854) |
 | `company_sizes` | S1 |  |  |
 | `industries` | S1 |  |  |
 | `excluded_company_ids` | S1 |  |  |
@@ -912,6 +915,55 @@ Append-only (no UPDATE or TRUNCATE; DELETE only by retention). Holds no user dat
 | `closed` | S0 |  |  |
 | `held` | S0 |  |  |
 | `complete` | S0 |  | false when the listing was cut off |
+
+#### crawl_latency_hourly
+
+Owner **global** · RLS **no** · item T-828 · retention: 90 days
+
+Counts only. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `hour` | S0 |  |  |
+| `ats` | S0 |  |  |
+| `kind` | S0 |  | searchable or closed |
+| `within_n` | S0 |  | finished within the threshold |
+| `over_n` | S0 |  | finished over it |
+
+#### crawl_measures
+
+Owner **global** · RLS **no** · item T-828 · retention: 400 days
+
+Counts only, never ratios: whoever reads it divides. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `hour` | S0 |  |  |
+| `ats` | S0 |  |  |
+| `boards_active` | S0 |  |  |
+| `boards_never_read` | S0 |  |  |
+| `boards_fresh` | S0 |  |  |
+| `boards_paused` | S0 |  |  |
+| `boards_failing` | S0 |  |  |
+| `boards_cut_off` | S0 |  |  |
+| `listed` | S0 |  |  |
+| `elsewhere` | S0 |  |  |
+| `stored` | S0 |  |  |
+| `covered` | S0 |  |  |
+| `leftover` | S0 |  |  |
+| `jobs_open` | S0 |  |  |
+| `jobs_unconfirmed` | S0 |  |  |
+| `quarantined` | S0 |  |  |
+| `details_waiting` | S0 |  |  |
+| `searchable_within` | S0 |  |  |
+| `searchable_over` | S0 |  |  |
+| `searchable_waiting` | S0 |  |  |
+| `closed_within` | S0 |  |  |
+| `closed_over` | S0 |  |  |
+| `closed_waiting` | S0 |  |  |
+| `listed_now_cohort` | S0 |  | postings listed now by boards that also had a complete listing a day ago |
+| `listed_then_cohort` | S0 |  | what those same boards listed a day ago (from the ledger) |
+| `measured_at` | S0 |  |  |
 
 #### job_sources
 
@@ -3479,19 +3531,6 @@ One row per finder run. Holds no user data.
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 | `leased_by` | S0 |  | worker id holding the run |
 | `lease_until` | S0 |  |  |
-
-#### source_finder_reports
-
-Owner **global** · RLS **no** · item T-971 · retention: kept
-
-One row per week. Counts only. Kept, so one week can be compared with the last.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S0 |  | uuid v7 |
-| `week_start` | S0 |  | the Monday (UTC) the week starts |
-| `figures` | S0 |  | counts by finder and reason, dead share, budget use; no address, company or user |
-| `created_at` | S0 |  |  |
 
 ### Platform
 

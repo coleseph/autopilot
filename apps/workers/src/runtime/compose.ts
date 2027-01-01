@@ -42,6 +42,7 @@ import {
 } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
+import { runCrawlMeasures, type CrawlMeasuresDeps } from '../crawl/measures.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
 import { runExtensionSweep, type ExtensionSweepDeps } from '../send/extension-sweep.js';
 import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
@@ -293,6 +294,7 @@ export interface WorkerWiring {
   };
   /** Database gauges for the dashboard (T-718 D5); database only. */
   readonly opsSnapshot?: OpsSnapshotDeps;
+  readonly crawlMeasures?: CrawlMeasuresDeps;
   /** T-959 part 2: the daily send route health measure. */
   readonly routeHealth?: RouteHealthDeps;
   readonly extensionSweep?: ExtensionSweepDeps;
@@ -653,6 +655,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
               const fanout = w.matchFanout as NonNullable<WorkerWiring['matchFanout']>;
               const summary = await runMatchFanout(fanout, { signal });
               fanout.onSummary?.(summary);
+            },
+          },
+        }
+      : {}),
+    ...(w.crawlMeasures
+      ? {
+          'crawl.measures': {
+            run: async () => {
+              await runCrawlMeasures(w.crawlMeasures as CrawlMeasuresDeps);
             },
           },
         }

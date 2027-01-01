@@ -106,6 +106,7 @@ const full: WorkerWiring = {
   dedupe: true,
   matchFanout: { data, userLimitMicros: 1 },
   opsSnapshot: { data },
+  crawlMeasures: { data },
   routeHealth: { data, log: {} as NonNullable<WorkerWiring['routeHealth']>['log'] },
   extensionSweep: { data, log: {} as NonNullable<WorkerWiring['extensionSweep']>['log'] },
   auditExport: {
@@ -151,6 +152,7 @@ const GENERAL_JOBS = [
   'discovery.scam_score',
   'job_search.reconcile',
   'match.fanout',
+  'crawl.measures',
   'ops.metrics_snapshot',
   'send.route_health',
   'send.extension_sweep',

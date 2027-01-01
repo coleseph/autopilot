@@ -13,8 +13,7 @@
  * A job takes part once the rules have run on it (`enrich_level` basic or full). One posting stands
  * for a role: the role's primary posting, never a copy. Unknown data never filters, as in
  * `hardFilter` (packages/core/src/scoring/fit.ts), which still runs on every job recalled here.
- * To add a filter (employment type comes with T-830 and T-869): one field in RecallFilter and one
- * line in `eligible`.
+ * To add a filter: one field in RecallFilter and one line in `eligible` (employment type, T-830).
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from './tx.js';
@@ -44,6 +43,11 @@ export interface RecallFilter {
   readonly levels?: readonly string[] | undefined;
   /** The job's work mode is unknown or one of these. */
   readonly workModes?: readonly string[] | undefined;
+  /**
+   * The job states no employment type, or only a guess from its title (source not `ats`), or one of
+   * these. A guessed type never leaves a job out.
+   */
+  readonly employmentTypes?: readonly string[] | undefined;
   /** The job is remote, has no known place, or has a place in one of these countries. */
   readonly countries?: readonly string[] | undefined;
   /** The job is remote, has no known place in the US, or has one in one of these areas. */
@@ -133,6 +137,10 @@ export function eligible(filter: RecallFilter = {}, outsideAreas = false): SQL {
   }
   if (some(filter.workModes)) {
     parts.push(sql`(j.remote_type IS NULL OR j.remote_type = ANY(${texts(filter.workModes)}))`);
+  }
+  if (some(filter.employmentTypes)) {
+    parts.push(sql`(j.employment_type IS NULL OR j.employment_type_source IS DISTINCT FROM 'ats'
+      OR j.employment_type = ANY(${texts(filter.employmentTypes)}))`);
   }
   if (some(filter.excludedCompanyIds)) {
     parts.push(

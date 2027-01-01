@@ -12,6 +12,16 @@ export interface PreferencesInputValue {
   /** Absent leaves the stored ones (T-869). */
   workTypes?: ('permanent' | 'contract' | 'internship')[] | undefined;
   relocationOk?: boolean | null | undefined;
+  /** Absent leaves the stored one; null clears it (T-854). */
+  careerStage?:
+    | 'student'
+    | 'recent_graduate'
+    | 'working'
+    | 'between_jobs'
+    | 'changing_field'
+    | null
+    | undefined;
+  graduation?: string | null | undefined;
   companySizes?: string[] | undefined;
   industries?: string[] | undefined;
   excludedCompanyIds?: string[] | undefined;
