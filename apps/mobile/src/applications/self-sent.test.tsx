@@ -1,5 +1,4 @@
 /** T-1021: "I sent it myself" and its Undo on the phone's application detail. */
-import { describe, expect, it } from '@jest/globals';
 import { screen, userEvent } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import type { Transport } from '@autopilot/app-client';
