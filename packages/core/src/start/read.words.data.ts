@@ -296,6 +296,11 @@ export const WORK_EXTRA: readonly string[] = [
  * military. Compared with the word as typed, its stem, and its singular and plural.
  */
 export const FORBIDDEN_EXTRA: readonly string[] = [
+  // what W2's fresh sentences showed (T-866 part 2 review)
+  'limp',
+  'sda',
+  'retiree',
+  'retired',
   // the military
   'army',
   'navy',

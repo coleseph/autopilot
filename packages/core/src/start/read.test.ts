@@ -304,3 +304,18 @@ describe('T-866 property: what the reader returns is always valid', () => {
     }
   });
 });
+
+describe('T-866 part 2: "at" is an employer, not a state', () => {
+  it('does not read a bare state after "at", and still reads it after "in"', () => {
+    const lex = testLexicon();
+    for (const t of ['working at texas roadhouse', 'cook at texas roadhouse']) {
+      expect(
+        readByRules(t, lex, EMPTY_START_STATE).changes.find((c) => c.key === 'where'),
+        t,
+      ).toBeUndefined();
+    }
+    expect(
+      readByRules('cook in texas', lex, EMPTY_START_STATE).changes.find((c) => c.key === 'where'),
+    ).toBeDefined();
+  });
+});

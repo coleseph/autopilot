@@ -12,6 +12,9 @@ import { buildWordLists } from './read.words.js';
 import { SCREEN_LIST_WORDS } from './screen.lists.js';
 import { idOf, testLexicon } from './read.fixtures.js';
 import { screenStartText } from './screen.js';
+import fresh from './screen.fresh.fixtures.json';
+import { FORBIDDEN_EXTRA } from './read.words.data.js';
+import { buildLexicon } from './lexicon.js';
 
 const lex = testLexicon();
 const lists = buildWordLists(lex);
@@ -195,5 +198,41 @@ describe('T-866 D6 what is done with the answer', () => {
   it('keeps what the state has and holds at five titles', () => {
     const r = resolve([{ name: 'Nurse', from: [0], wanted: true }], ['nurse'], withTitle);
     expect(titles(r)).toEqual([[idOf('Welder'), idOf('Nurse')]]);
+  });
+});
+
+describe('T-866 D5 the vocabulary alone cannot send a word that says who the person is', () => {
+  it('sends no forbidden or screen word from any of the fresh sentences, with a Work list that holds every word of them', () => {
+    const everyWord = new Set(
+      fresh.sentences.flatMap((s) => s.toLowerCase().match(/\p{L}{2,40}/gu) ?? []),
+    );
+    const worst = buildLexicon(
+      [...everyWord].map((w, i) => ({
+        id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        title: w,
+        family: null,
+        aliases: [],
+      })),
+      [],
+      {},
+    );
+    const worstLists = buildWordLists(worst);
+    const banned = new Set([...SCREEN_LIST_WORDS, ...FORBIDDEN_EXTRA]);
+    for (const sentence of fresh.sentences) {
+      const screened = screenStartText(sentence).text;
+      const sent = pickModelWords(
+        readByRules(screened, worst, EMPTY_START_STATE).unread,
+        worstLists,
+      );
+      expect(
+        sent.filter((w) => banned.has(w)),
+        sentence,
+      ).toEqual([]);
+    }
+  });
+
+  it('holds back limp, SDA and retiree, the words that W2 found sent', () => {
+    for (const w of ['limp', 'sda', 'retiree', 'retired'])
+      expect(buildWordLists(lex).forbidden(w), w).toBe(true);
   });
 });
