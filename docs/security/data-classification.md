@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-171 tables, 1886 columns: 5 S3, 106 S2, 1006 S1, 769 S0.
+171 tables, 1888 columns: 5 S3, 106 S2, 1008 S1, 769 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -2989,7 +2989,8 @@ One organisation's claim on one domain. A partial unique index allows one verifi
 | `id` | S1 |  |  |
 | `org_id` | S1 |  |  |
 | `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
-| `method` | S1 |  | dns \| file |
+| `method` | S1 |  | dns \| file \| school_contact |
+| `side` | S1 |  | hiring \| campus, set from the organisation kind by a trigger, never by the caller (T-836) |
 | `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
 | `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
 | `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
@@ -3013,6 +3014,7 @@ Staff-only. The employer role holds no privilege on it; opened when a second org
 | `domain` | S1 |  |  |
 | `holder_org_id` | S1 |  |  |
 | `claimant_org_id` | S1 |  |  |
+| `side` | S1 |  | hiring \| campus (T-836) |
 | `status` | S1 |  | open \| resolved |
 | `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
 | `reason` | S1 |  | a code from a closed list |

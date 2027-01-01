@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'c6bd61e48fbb09af80c51dacff19e8e69c4253522e134ef825fd5f4bbdc9bfc9';
+export const REGISTER_HASH = '75fd50de17018965ff0c0d8b6327cecca91049d94ed27487a9109472ad9c7f51';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -444,6 +444,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_domain_claims.last_checked_at': { cls: 'S1', flags: '' },
   'employer_domain_claims.method': { cls: 'S1', flags: '' },
   'employer_domain_claims.org_id': { cls: 'S1', flags: '' },
+  'employer_domain_claims.side': { cls: 'S1', flags: '' },
   'employer_domain_claims.status': { cls: 'S1', flags: '' },
   'employer_domain_claims.token_hash': { cls: 'S2', flags: '' },
   'employer_domain_claims.updated_at': { cls: 'S1', flags: '' },
@@ -540,6 +541,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_verification_disputes.reason': { cls: 'S1', flags: '' },
   'employer_verification_disputes.resolved_at': { cls: 'S1', flags: '' },
   'employer_verification_disputes.resolved_by': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.side': { cls: 'S1', flags: '' },
   'employer_verification_disputes.status': { cls: 'S1', flags: '' },
   'employer_verification_disputes.updated_at': { cls: 'S1', flags: '' },
   'entitlements.agent_drafts_week': { cls: 'S1', flags: '' },
