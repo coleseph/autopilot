@@ -117,3 +117,26 @@ export function announceLetter(
     },
   };
 }
+
+/** What the sorter recorded for this person, oldest first. */
+export async function mailEventsOf(tdb: TestDatabase, userId: string) {
+  return (
+    await tdb.pool.query<{
+      id: string;
+      source: string;
+      category: string;
+      method: string | null;
+      sender_domain: string | null;
+      linked: boolean;
+      state: string;
+      held_reason: string | null;
+      object_key: string | null;
+    }>(
+      `SELECT e.id, e.source, e.category, e.method, e.sender_domain,
+            e.linked_application_id IS NOT NULL AS linked, i.state, i.held_reason, i.object_key
+       FROM email_events e JOIN inbound_messages i ON i.email_event_id = e.id
+      WHERE e.user_id = $1 ORDER BY e.created_at, e.id`,
+      [userId],
+    )
+  ).rows;
+}
