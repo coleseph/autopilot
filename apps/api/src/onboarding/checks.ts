@@ -1,8 +1,8 @@
 /**
  * What the server checks before it records a step as done (T-208, T-853 AC 2,
  * docs/design/T-853.md D1). Each check reads only whether a row exists, in the person's own RLS
- * transaction, never a value. A step that is a choice (autonomy is saved by its card, sending is
- * T-955's) still needs its choice to be saved; only the AI question is never recorded here.
+ * transaction, never a value. Autonomy is a choice that its card saves before it records the step.
+ * The sending choice (T-955 D14) and the AI question (T-924, never recorded here) have no check.
  */
 import type { OnboardingStep } from '@autopilot/core';
 import type { Tx } from '@autopilot/db';
@@ -75,6 +75,6 @@ export function stepChecks(
         WHERE user_id = ${u} AND audience = 'extension' AND revoked_at IS NULL AND expires_at > now()`,
     ),
     // The first match run has finished for a profile (T-705): the first jobs are there.
-    first_results: exists((u) => sql`${activeProfile(u)} AND last_matched_at IS NOT NULL`),
+    first_results: firstRunDone,
   };
 }

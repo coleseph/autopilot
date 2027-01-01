@@ -62,7 +62,6 @@ export const STEP_COPY: Record<OnboardingStepId, StepCopy> = {
     what: 'A short set of questions for your kind of role, so screener questions can be answered from your own words.',
     href: '/answers',
     linkLabel: 'Answer role questions',
-    unmet: 'There are no role questions for your titles yet, so skip this for now.',
     skipNote: 'You can skip this and answer these when an application asks.',
   },
   targets: {

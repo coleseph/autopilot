@@ -85,6 +85,10 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
       [a],
     );
     await record(a, 'titles', 'done');
+    // A profile that was archived again is no profile: the step waits for an active one.
+    await q(`UPDATE profiles SET archived_at = now() WHERE user_id = $1`, [a]);
+    await expect(record(a, 'profile', 'done')).rejects.toThrow(/precondition_unmet:profile/);
+    await q(`UPDATE profiles SET archived_at = NULL WHERE user_id = $1`, [a]);
     expect((await record(a, 'profile', 'done')).currentStep).toBe('targets');
     await expect(record(a, 'targets', 'done')).rejects.toThrow(/precondition_unmet:targets/);
     await q(
