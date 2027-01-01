@@ -624,6 +624,7 @@ CREATE OR REPLACE FUNCTION employer_close_job(p_job uuid, p_trace text) RETURNS 
   SET app.staff_id = ''
   SET app.state_transition = ''
   SET app.trace_id = ''
+  SET app.mail_gate = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
 AS $$
