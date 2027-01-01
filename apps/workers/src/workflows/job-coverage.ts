@@ -41,10 +41,6 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runMatchFanout: 'match.fanout',
   runOpsSnapshot: 'ops.metrics_snapshot',
   runCrawlMeasures: 'crawl.measures',
-  runRetiredBoardClose: {
-    reason: 'a step of the crawl.measures job, run after the measures pass',
-    owner: 'T-828',
-  },
   runRouteHealth: 'send.route_health',
   runExtensionSweep: 'send.extension_sweep',
   runAuditExport: 'audit.export',
