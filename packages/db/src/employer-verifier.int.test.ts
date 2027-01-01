@@ -160,11 +160,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier store', () => {
   });
 
   it('T-836: a claim never changes a student organisation: a school verifies it, not a claim', async () => {
+    // The claim goes in first: the side trigger refuses a claim on a student organisation at insert.
+    const id = await claim(orgA, 'club.example', 'pending');
     await admin.query(
       "UPDATE employer_orgs SET kind = 'student_org', verification_status = 'lapsed' WHERE id = $1",
       [orgA],
     );
-    const id = await claim(orgA, 'club.example', 'pending');
     const out = await verifierTx((tx) =>
       verifierSettleClaim(tx, {
         claimId: id,
