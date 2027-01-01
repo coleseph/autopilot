@@ -13,7 +13,6 @@ import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { keptRemoteType, listColumns, needsWrite, WHOLE_POSTING } from './job-upsert-columns.js';
 import { discoveredRows, type DiscoveredJob } from './discovery-rows.js';
-import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 import { clockAt, holdHost, type PauseReason } from './crawl-hold.js';
 
