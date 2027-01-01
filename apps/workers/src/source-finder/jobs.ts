@@ -5,6 +5,7 @@ import type { Logger } from '@autopilot/observability';
 import type { ConnectorRegistry, Fetcher } from '@autopilot/sources';
 import type { ScheduledJobs } from '../workflows/scheduled.js';
 import { runSourceChecker } from './checker.js';
+import { runWeeklyReport } from './report.js';
 import {
   runCommonCrawlFinder,
   runHomepageFinder,
@@ -18,6 +19,7 @@ export const SOURCE_FINDER_JOBS = [
   'source_finder.homepage',
   'source_finder.posting_link',
   'source_finder.check',
+  'source_finder.weekly_report',
 ] as const satisfies readonly ScheduledJobName[];
 
 export interface SourceFinderWiring {
@@ -25,7 +27,7 @@ export interface SourceFinderWiring {
   readonly fetcher: Fetcher;
   /** The readers of the hiring systems, for the checker's one listing call. */
   readonly registry: ConnectorRegistry;
-  readonly log: Pick<Logger, 'info'>;
+  readonly log: Pick<Logger, 'info' | 'warn'>;
   /** The Common Crawl index finder has a switch of its own (SOURCE_FINDER_INDEX); absent is off. */
   readonly index?: boolean | undefined;
 }
@@ -86,6 +88,11 @@ export function sourceFinderJobs(w: SourceFinderWiring): ScheduledJobs {
           outcome: s.released > 0 ? 'stopped' : 'done',
           count: s.accepted,
         });
+      },
+    },
+    'source_finder.weekly_report': {
+      run: async () => {
+        await runWeeklyReport({ data: w.data, log: w.log });
       },
     },
   };

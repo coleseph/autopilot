@@ -979,6 +979,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'the history of the source registry; holds no user data' },
   },
   {
+    table: 'source_finder_reports',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'weekly counts of the source finder; holds no user data' },
+  },
+  {
     table: 'source_finder_runs',
     register: '90 days',
     rule: { kind: 'age', column: 'started_at', duration: { amount: 90, unit: 'days' } },

@@ -154,3 +154,17 @@ people's own boards hang on each row. For each key:
 
 After the migration the same case cannot be created: an import or a person who names a known source
 another way gets the existing board.
+
+## The source finder's weekly report and its ticket (T-971)
+
+The job `source_finder.weekly_report` counts the week that just ended (Monday to Monday, UTC) and stores one row in `source_finder_reports`. It runs daily and rewrites the same week, so a missed Monday is caught up. An administrator reads the last 12 weeks in the console under **New job sources** (`/crawl/sources`): sources added by finder, rejections by finder and reason, duplicates, employers found at a new address, each finder's budget use, and the dead share.
+
+**The dead share** of a finder is the part of the boards it added in the last 90 days that are now retired or failing (3 or more failed reads in a row). The alarm `source-finder-dead-share` is a ticket, not a page: it fires when a finder with at least 10 such boards is above 50% two weeks running.
+
+What to do with the ticket:
+
+1. Open the report and find the finder. Compare its rejections by reason with earlier weeks: a rise in `not_live` or `no_jobs` on the way in usually comes before a rise in dead boards.
+2. Look at a sample of its dead boards (`source_candidates` joined to `company_boards` on `board_id`, by `finder`). A pattern in the addresses (one hiring system, one kind of page) points at the rule to tighten in `packages/sources/src/finders`.
+3. If no rule can be fixed quickly, leave `SOURCE_FINDERS` unset for the workers until one is. The finders and the checker stop; boards already added keep their normal crawl and retire by the usual rules.
+
+Nothing is deleted by the report or by turning the finders off. Candidates are the registry's history and are kept.

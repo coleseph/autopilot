@@ -149,6 +149,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'source_finder.common_crawl',
       'source_finder.homepage',
       'source_finder.posting_link',
+      'source_finder.weekly_report',
     ]);
     expect(privacy.composed.disabled).toEqual([]);
   });

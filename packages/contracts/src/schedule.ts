@@ -220,6 +220,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-971',
   },
   /**
+   * T-971 D6: counts the week that just ended (added, rejected, duplicates, dead share, budget
+   * use), stores it and logs it. Daily, so a missed Monday is caught up; it rewrites the same week.
+   */
+  'source_finder.weekly_report': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /**
    * T-824: reads title, level, place, work type and pay of every stored job by fixed rules, until
    * none waits. The first step after the crawl, so it runs every few seconds. No model, no budget.
    */

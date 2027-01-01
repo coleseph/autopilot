@@ -10621,6 +10621,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilitysourcefinderdeadshare567D33FD",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilitysendrouteclosedF5629F58",
                   "Arn",
                 ],
@@ -11020,7 +11027,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/451502d5bf6423bc1f89165bfd21e746220f43738152a518afd33b253bd23f52.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/ee04c83b7567f00570cc9e3eca90bd1b5c38cf12d3406a30dd3b072e16056234.json",
             ],
           ],
         },
@@ -12505,6 +12512,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 24,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitysourcefinderdeadshare567D33FD": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Over half of the boards a source finder added in the last 90 days are retired or failing, two weeks running (T-971; docs/runbooks/crawl.md)",
+        "AlarmName": "autopilot-dev-source-finder-dead-share",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SourceFinderDeadShare",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -27530,6 +27567,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilitysourcefinderdeadshare567D33FD",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilitysendrouteclosedF5629F58",
                   "Arn",
                 ],
@@ -27929,7 +27973,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/c21959aecf134ce31943d179ff4ea6585a8e1e98e56db7974a7e75bc1bbb1081.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/37acfee5a4253247ba95a2e47b3d6282ab6066247a278b872ecfffe37526b183.json",
             ],
           ],
         },
@@ -29414,6 +29458,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 24,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitysourcefinderdeadshare567D33FD": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Over half of the boards a source finder added in the last 90 days are retired or failing, two weeks running (T-971; docs/runbooks/crawl.md)",
+        "AlarmName": "autopilot-prod-source-finder-dead-share",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SourceFinderDeadShare",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",

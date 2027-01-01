@@ -173,6 +173,10 @@ export const METRIC_EVENTS = {
   auditExportGap: 'audit.export.gap',
   /** T-959 D9: the health monitor closed automatic sending on one hiring system and route (`route`). */
   sendRouteClosed: 'send.route_closed',
+  /** T-971 D6: one line per finder and outcome of the week (`component`, `outcome`, `count`). */
+  sourceFinderWeekly: 'source_finder.weekly',
+  /** T-971 D6: over half of a finder's boards of the last 90 days are dead, two weeks running (`component`, `ratio`); a ticket. */
+  sourceFinderDeadShare: 'source_finder.dead_share_high',
 } as const;
 
 /** CO-20: alarm when the audit export is this many seconds past its 15 minute window (3 runs missed). */

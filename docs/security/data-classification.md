@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-173 tables, 1908 columns: 5 S3, 105 S2, 1022 S1, 776 S0.
+174 tables, 1912 columns: 5 S3, 105 S2, 1022 S1, 780 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -185,6 +185,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
+| [`source_finder_reports`](#source_finder_reports) | Discovery | global | no | S0 | T-971 | kept |
 | [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
 | [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
@@ -3386,6 +3387,19 @@ One row per finder run. Holds no user data.
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 | `leased_by` | S0 |  | worker id holding the run |
 | `lease_until` | S0 |  |  |
+
+#### source_finder_reports
+
+Owner **global** · RLS **no** · item T-971 · retention: kept
+
+One row per week. Counts only. Kept, so one week can be compared with the last.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `week_start` | S0 |  | the Monday (UTC) the week starts |
+| `figures` | S0 |  | counts by finder and reason, dead share, budget use; no address, company or user |
+| `created_at` | S0 |  |  |
 
 ### Apply engine
 
