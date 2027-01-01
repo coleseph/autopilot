@@ -1,9 +1,5 @@
 {
-<<<<<<<< HEAD:packages/db/migrations/meta/0155_snapshot.json
-  "id": "8eef44ed-85d7-4943-9809-fd4ad3aa62a8",
-========
-  "id": "0d7c46e2-35d4-4596-9b75-3c47198afab6",
->>>>>>>> origin/main:packages/db/migrations/meta/0156_snapshot.json
+  "id": "c5b6767b-d92d-42d5-990c-9d6fb55d5a44",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4875,7 +4871,6 @@
           "primaryKey": false,
           "notNull": false
         },
-<<<<<<<< HEAD:packages/db/migrations/meta/0155_snapshot.json
         "read_ok_at": {
           "name": "read_ok_at",
           "type": "timestamp with time zone",
@@ -4884,15 +4879,10 @@
         },
         "fail_reason": {
           "name": "fail_reason",
-========
-        "source_key": {
-          "name": "source_key",
->>>>>>>> origin/main:packages/db/migrations/meta/0156_snapshot.json
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-<<<<<<<< HEAD:packages/db/migrations/meta/0155_snapshot.json
         "failing_since": {
           "name": "failing_since",
           "type": "timestamp with time zone",
@@ -4917,8 +4907,12 @@
           "primaryKey": false,
           "notNull": false
         },
-========
->>>>>>>> origin/main:packages/db/migrations/meta/0156_snapshot.json
+        "source_key": {
+          "name": "source_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
