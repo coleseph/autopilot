@@ -85,12 +85,30 @@ describe.skipIf(DATABASE_URL === undefined)('send route health (T-959 part 2)', 
     expect((await window()).auto.sends).toBe(1);
   });
 
-  it('has no automatic arm on the extension route until attempts carry a channel (T-957)', async () => {
+  it('each route measures the sends of its own channel (T-957)', async () => {
     await sends('auto', 3, 3);
-    await sends('hand', 3, 3);
-    const w = await window('greenhouse', 'extension');
-    expect(w.auto.sends).toBe(0);
-    expect(w.hand.sends).toBe(3);
+    await sends('auto', 2, 1, { channel: 'extension' });
+    await sends('hand', 4, 4);
+    const [runner, browser] = [
+      await window('greenhouse', 'runner'),
+      await window('greenhouse', 'extension'),
+    ];
+    expect(runner.auto).toMatchObject({ sends: 3, confirmed: 3 });
+    expect(browser.auto).toMatchObject({ sends: 2, confirmed: 1 });
+    // A browser send is never a hand send, on either route.
+    expect([runner.hand.sends, browser.hand.sends]).toEqual([4, 4]);
+  });
+
+  it('a duplicate send closes every route that took part in it (T-957)', async () => {
+    const [first] = await sends('auto', 1, 1, { job: world.jobId, users: [owner] });
+    const [second] = await sends('auto', 1, 1, {
+      job: world.jobId,
+      users: [owner],
+      channel: 'extension',
+    });
+    expect(first?.id).not.toBe(second?.id);
+    expect((await window('greenhouse', 'runner')).incident).toBe('duplicate_send');
+    expect((await window('greenhouse', 'extension')).incident).toBe('duplicate_send');
   });
 
   it("starts the window at the route's last close (condition 4 of #757)", async () => {
