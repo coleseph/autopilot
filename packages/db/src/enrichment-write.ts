@@ -35,13 +35,9 @@ export interface EnrichedJobWrite {
     readonly max: number;
     readonly currency: string;
     readonly period: 'year' | 'month' | 'hour';
-<<<<<<< HEAD
     readonly source: 'ats' | 'text' | 'employer';
-=======
-    readonly source: 'ats' | 'text';
     /** T-830: the figures as written, for an hourly or monthly posting. */
     readonly original: { readonly min: number; readonly max: number } | null;
->>>>>>> origin/main
   } | null;
   /** `kept` leaves the stored places: an employer picked them from the gazetteer (T-968). */
   readonly locations: readonly JobLocationRow[] | 'kept';

@@ -138,22 +138,14 @@ function viewOf(h: HeadRow, copies: readonly CopyRow[]): RoleView {
         : null,
     seniority: h.seniority,
     pay:
-<<<<<<< HEAD
       stated && isStatedPay(h.comp_source)
-=======
-      stated && (h.comp_source === 'ats' || h.comp_source === 'text')
->>>>>>> origin/main
         ? {
             min: h.pay_min,
             max: h.pay_max,
             currency: h.pay_currency,
-<<<<<<< HEAD
             // 'ats' on the wire means the pay had its own field, which an employer's own job has too.
             source: h.comp_source === 'text' ? ('text' as const) : ('ats' as const),
-=======
-            source: h.comp_source,
             ...payPeriodOf(h),
->>>>>>> origin/main
           }
         : null,
     firstListedAt: h.first_listed_at,
