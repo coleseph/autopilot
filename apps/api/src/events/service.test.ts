@@ -25,7 +25,7 @@ vi.mock('@autopilot/db', () => {
   return { ...db, EventRegisterError };
 });
 
-import { AppError } from '@autopilot/contracts';
+import type { AppError } from '@autopilot/contracts';
 import { createEventsService } from './service';
 
 const { EventRegisterError } = (await import('@autopilot/db')) as unknown as {
