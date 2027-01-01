@@ -33,12 +33,14 @@ function rig(
 ) {
   const log: string[] = [];
   const sent: Uint8Array[] = [];
+  const recipients: string[] = [];
   const ports: ForwardPorts = {
     switchOn: () => Promise.resolve(o.on ?? true),
     load: () => Promise.resolve(o.loaded === undefined ? loaded() : o.loaded),
     allowed: () => o.allowed ?? true,
     readObject: () => Promise.resolve(raw),
-    sendRaw: async (b) => {
+    sendRaw: async (b, to) => {
+      recipients.push(to);
       await (o.send?.() ?? Promise.resolve());
       sent.push(b);
       log.push('sent');
@@ -60,7 +62,7 @@ function rig(
       return Promise.resolve();
     },
   };
-  return { ports, log, sent };
+  return { ports, log, sent, recipients };
 }
 
 describe('forwardOne (T-1016 section 4)', () => {
@@ -69,6 +71,7 @@ describe('forwardOne (T-1016 section 4)', () => {
     expect(await forwardOne(c, r.ports, cfg)).toBe('sent');
     expect(r.log).toEqual(['sent', 'accepted']);
     expect(r.sent).toHaveLength(1);
+    expect(r.recipients).toEqual(['me@example.org']);
   });
   it('does not trust the claim: the switch, the row and the mailbox are read again', async () => {
     for (const [o, want] of [

@@ -44,7 +44,7 @@ export interface ForwardPorts {
   /** Outside prod only the allow-list of T-717 may receive anything. */
   allowed(address: string): boolean;
   readObject(key: string): Promise<Uint8Array>;
-  sendRaw(bytes: Uint8Array, tags: { forward: string; try: number }): Promise<void>;
+  sendRaw(bytes: Uint8Array, to: string, tags: { forward: string; try: number }): Promise<void>;
   /** SES took it: `accepted_at` is stored. */
   recordAccepted(c: Claimed, at: Date): Promise<void>;
   /** Give the lease back; the row is due again at `at`. */
@@ -124,7 +124,7 @@ export async function forwardOne(
   }
   // 3. Send. The recipient stands only in the call and the To header.
   try {
-    await p.sendRaw(built.bytes, { forward: c.messageId, try: row.tries });
+    await p.sendRaw(built.bytes, box.address, { forward: c.messageId, try: row.tries });
   } catch (err) {
     if (err instanceof SesError && err.failure === 'refused') {
       if (err.code === 'MessageRejected' || err.code === 'MessageTooLarge') {

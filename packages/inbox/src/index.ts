@@ -37,6 +37,7 @@ export { buildForward, tripHeader, type ForwardResult } from './job-mail/forward
 export {
   forwardOne,
   SesError,
+  type SendFailure,
   type Claimed,
   type ForwardConfig,
   type ForwardPorts,
