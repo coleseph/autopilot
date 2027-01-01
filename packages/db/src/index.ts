@@ -1,5 +1,4 @@
 // Public surface of @autopilot/db. No raw pool or client is exported (T-102).
-/* eslint-disable max-lines -- the package barrel is one export line per module; it passed the limit with the T-1011 send-press export */
 export * from './auth-repo.js';
 export {
   createDataAccess,
@@ -375,7 +374,6 @@ export * from './application-list.js';
 export * from './switches.js';
 export * from './send-permits.js';
 export * from './send-routes.js';
-export * from './send-press.js';
 export * from './route-health.js';
 export * from './not-before.js';
 export * from './llm-budget.js';

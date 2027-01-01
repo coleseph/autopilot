@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- the one route table; every route is one line and it passed the limit with the two T-1011 routes */
 import {
   applicationsCopySheet,
   applicationsCopySheetField,
@@ -21,8 +20,6 @@ import {
   applicationsReview,
   applicationsReviewApprove,
   applicationsReviewApproveCover,
-  applicationsSendPress,
-  applicationsPressOffer,
   applicationsReviewEdit,
   applicationsReviewSkip,
   applicationsResumeFile,
@@ -179,12 +176,7 @@ import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
 import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
 import { startClear, startFacts, startGet, startMessages } from './start';
-import {
-  sendApprovalGet,
-  sendApprovalGrant,
-  sendApprovalNarrow,
-  sendApprovalWithdraw,
-} from './send-approval';
+import { sendRoutes } from './send-routes';
 import {
   notificationsGetPrefs,
   notificationsSetPrefs,
@@ -213,8 +205,6 @@ export const routes = {
   'applications.reviewEdit': applicationsReviewEdit,
   'applications.reviewApproveCover': applicationsReviewApproveCover,
   'applications.reviewApprove': applicationsReviewApprove,
-  'applications.pressOffer': applicationsPressOffer,
-  'applications.sendPress': applicationsSendPress,
   'applications.reviewSkip': applicationsReviewSkip,
   'applications.resumeFile': applicationsResumeFile,
   'applications.copySheet': applicationsCopySheet,
@@ -335,10 +325,7 @@ export const routes = {
   'currentEmployer.get': currentEmployerGet,
   'currentEmployer.patch': currentEmployerPatch,
   'currentEmployer.put': currentEmployerPut,
-  'sendApproval.get': sendApprovalGet,
-  'sendApproval.grant': sendApprovalGrant,
-  'sendApproval.narrow': sendApprovalNarrow,
-  'sendApproval.withdraw': sendApprovalWithdraw,
+  ...sendRoutes,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,
