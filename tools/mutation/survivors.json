@@ -22,7 +22,8 @@
       "replacement": "true"
     }
   ],
-  "api-routing": [
+  "api-routing": [],
+  "api-requests": [
     {
       "file": "apps/api/src/routing/defineRoute.ts",
       "mutator": "StringLiteral",

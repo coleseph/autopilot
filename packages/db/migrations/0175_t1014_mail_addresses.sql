@@ -151,6 +151,8 @@ CREATE FUNCTION app_mail_gate(p_hash text) RETURNS TABLE (way text, state text, 
   SET app.mail_gate = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
+  SET app.employer_listing = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -188,6 +190,8 @@ CREATE FUNCTION app_mail_gate_drop(p_hash text, p_own boolean) RETURNS void
   SET app.mail_gate = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
+  SET app.employer_listing = ''
 AS $$
 BEGIN
   IF p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN
@@ -224,6 +228,8 @@ CREATE FUNCTION app_mail_address_claim(p_hash text) RETURNS boolean
   SET app.mail_gate = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
+  SET app.employer_listing = ''
 AS $$
 DECLARE
   v_taken boolean;

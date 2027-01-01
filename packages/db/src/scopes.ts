@@ -10,6 +10,11 @@
  *   scope (migration 0003) grant any rows.
  */
 export const SYSTEM_SCOPES = {
+  /** Event life-cycle sweep (T-837): moves events through event_transition only. No user. */
+  event_sweep: {
+    subject: 'none',
+    description: 'Move events through their life cycle: publish, go live, end, report',
+  },
   /** Scheduled retention purge across users (T-210). Policies: <table>_retention_select/delete (migration 0011). */
   retention_purge: {
     subject: 'none',
@@ -141,6 +146,16 @@ export const SYSTEM_SCOPES = {
     description: 'Find applications that point at a closed job, and archive jobs nobody uses',
   },
   /**
+   * Lists applications (any user) left in `drafted` with no workflow to move them on (T-956 part
+   * 6): the app_stuck_drafted_applications() SECURITY DEFINER function (migration 0136, gate
+   * app.drafted_recovery) returns user and application ids only. The worker then acts per user
+   * under `workflow_step`.
+   */
+  drafted_recovery: {
+    subject: 'none',
+    description: 'Find applications whose preparation stopped before they were placed',
+  },
+  /**
    * Match fan-out (T-705 section 5): turns requested profiles and profiles with a newly enriched
    * job on one of their titles into match runs (per profile and database hour, at most one edit run
    * and one cycle run), through the app_match_fanout SECURITY DEFINER function (gate
@@ -212,6 +227,16 @@ export const SYSTEM_SCOPES = {
   visibility_stats: {
     subject: 'none',
     description: 'Refresh the counts of shared candidate cards',
+  },
+  /**
+   * The every-minute expiry sweep and the reminder finder (T-975 part 3): calls only
+   * app_visibility_expire and app_visibility_due_reminders (SECURITY DEFINER). They read no fact of a
+   * candidate; the second returns user ids and a step number so the worker can notify each in their
+   * own transaction.
+   */
+  visibility_expire: {
+    subject: 'none',
+    description: 'Remove expired shared candidate cards and find due reminders',
   },
   /**
    * The weekly terms watcher (T-953 part 2b): calls only terms_watch_last, terms_watch_record and

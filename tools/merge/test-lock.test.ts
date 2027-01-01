@@ -149,6 +149,35 @@ describe('the approval print', () => {
     put('packages/db/src/__tests__/m.test.ts', 'it("0095_more", () => { b(); });\n');
     expect(lockBetween('main', save(), dir).print).not.toBe(first);
   });
+
+  it('T-887: survives a trace reason whose neighbours changed on main, and moves when its own text does', () => {
+    const REASONS = 'docs/plan/trace-reasons.json';
+    const reasons = (entries: Record<string, string>): void => {
+      const all = Object.entries(entries).map(([k, reason]) => [k, { reason }]);
+      put(REASONS, `${JSON.stringify(Object.fromEntries(all), null, 2)}\n`);
+    };
+    reasons({ 'T-1 AC 1': 'a', 'T-2 AC 1': 'b' });
+    base = save();
+    sh('checkout', '-qb', 'pr');
+    reasons({ 'T-1 AC 1': 'a', 'T-5 AC 1': 'mine' });
+    const first = lockBetween('main', save(), dir);
+    expect(first.held.map((h) => h.path)).toEqual([REASONS]);
+
+    sh('checkout', '-q', 'main');
+    reasons({ 'T-1 AC 1': 'a', 'T-2 AC 1': 'b', 'T-8 AC 1': 'main' });
+    save();
+    sh('checkout', '-q', 'pr');
+    sh('merge', '-q', '-s', 'ours', 'main');
+    // As merge:prep leaves it: the branch's entry is no longer the last one.
+    reasons({ 'T-1 AC 1': 'a', 'T-5 AC 1': 'mine', 'T-8 AC 1': 'main' });
+    expect(lockBetween('main', save(), dir).print).toBe(first.print);
+
+    reasons({ 'T-1 AC 1': 'a', 'T-5 AC 1': 'other', 'T-8 AC 1': 'main' });
+    expect(lockBetween('main', save(), dir).print).not.toBe(first.print);
+    // Dropping main's own entry is a change of the branch, never a neighbour that moved.
+    reasons({ 'T-1 AC 1': 'a', 'T-5 AC 1': 'mine' });
+    expect(lockBetween('main', save(), dir).print).not.toBe(first.print);
+  });
 });
 
 describe('limits', () => {

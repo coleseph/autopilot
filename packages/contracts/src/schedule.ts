@@ -103,6 +103,17 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-827',
   },
   /**
+   * T-956 part 6: finds applications left in `drafted` with no workflow to move them on (a run
+   * that ended in an error, a dead preparation row) and queues their preparation again; after
+   * three tries it tells the person. Ids only across users; it holds no data key.
+   */
+  'applications.drafted_recovery': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-956',
+  },
+  /**
    * T-717: drains the SES bounce and complaint queue into the email suppression list. Each run
    * long-polls for up to 20 s, so the period is only the pause between polls.
    */
@@ -154,6 +165,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-975',
   },
   /**
+   * T-975 part 3: removes expired shared candidate cards and marks the candidates' rows expired
+   * (design D5). Every minute; an alarm fires when the lag since `expires_at` passes 120 seconds.
+   */
+  'visibility.expire': {
+    role: 'general',
+    everyMs: MINUTE_MS,
+    timeoutMs: 45_000,
+    item: 'T-975',
+  },
+  /**
    * T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. T-829: every
    * hour, 200 boards, so a board nobody crawls has a result at most a week old; a retired board is
    * probed once a month.
@@ -163,6 +184,30 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: HOUR_MS,
     timeoutMs: 30 * MINUTE_MS,
     item: 'T-304',
+  },
+  /**
+   * T-971 D3: reads the newest Common Crawl URL index for hiring-system board addresses, 200
+   * requests a run. Registered only when SOURCE_FINDERS is on (off by default), like the two below.
+   */
+  'source_finder.common_crawl': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 25 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /** T-971 D3: looks for a careers link on the homepage of 500 companies that have no live board. */
+  'source_finder.homepage': {
+    role: 'general',
+    everyMs: 6 * HOUR_MS,
+    timeoutMs: 35 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /** T-971 D3: proposes sources from addresses already in our data. It fetches nothing. */
+  'source_finder.posting_link': {
+    role: 'general',
+    everyMs: HOUR_MS,
+    timeoutMs: 6 * MINUTE_MS,
+    item: 'T-971',
   },
   /**
    * T-824: reads title, level, place, work type and pay of every stored job by fixed rules, until
