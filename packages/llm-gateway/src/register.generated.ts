@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'ce251c12ebdabcf18e88fb6a338e370b771c000063fa9dd0248b21b3b1305f22';
+export const REGISTER_HASH = 'e3912903bbdab21f085419cd466f77befd607be1816858a96f754efa84c38c7c';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -782,6 +782,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'interview_items.deadline_at': { cls: 'S1', flags: '' },
   'interview_items.email_event_id': { cls: 'S1', flags: '' },
   'interview_items.id': { cls: 'S1', flags: '' },
+  'interview_items.kind': { cls: 'S1', flags: '' },
+  'interview_items.kind_source': { cls: 'S1', flags: '' },
   'interview_items.provider': { cls: 'S0', flags: '' },
   'interview_items.scheduled_at': { cls: 'S1', flags: '' },
   'interview_items.scheduling_url': { cls: 'S2', flags: 'U' },

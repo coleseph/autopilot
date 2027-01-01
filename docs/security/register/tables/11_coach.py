@@ -4,7 +4,9 @@ table("interview_items", "Coach/agents", "user", "T-506", KEEP, U(
     ("scheduling_url", "S2", "U", "extracted link; opened by the user, never fetched by us"),
     ("deadline_at", "S1", "", "reply-by time from the email"), ("status", "S1"),
     ("scheduled_at", "S1"), ("thank_you_sent_at", "S1"), ("provider", "S0"), ("sender_verified", "S1"),
-    ("cancelled_at", "S1", "", "the organizer cancelled the invitation (T-847)")))
+    ("cancelled_at", "S1", "", "the organizer cancelled the invitation (T-847)"),
+    ("kind", "S1", "", "kind of interview: suggested from the invitation, or chosen (T-845)"),
+    ("kind_source", "S1", "", "suggested or chosen")))
 table("interview_invitations", "Coach/agents", "user", "T-847", "18 months", [
     ("id", "S1"), ("user_id", "S1", "", "RLS key"), ("interview_item_id", "S1"),
     ("ical_uid", "S2", "", "the calendar's id for the event; a later invitation for it replaces this row"),
