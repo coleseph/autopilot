@@ -199,3 +199,18 @@ export const waiting = (...tables: readonly string[]): void => {
   git('fetch', '-q', 'origin');
   git('checkout', '-qB', 'main', 'origin/main');
 };
+
+/** Pushes another commit to an approved pull request, and approves that. */
+export function amend(number: number, files: Readonly<Record<string, string>>): void {
+  git('checkout', '-qB', `pr${number}`, `origin/pr${number}`);
+  for (const [path, text] of Object.entries(files)) put(path, text);
+  const head = save();
+  git('push', '-q', 'origin', `pr${number}`);
+  git('checkout', '-q', 'main');
+  change((s) => {
+    const pull = s.pulls.find((p) => p.number === number);
+    if (pull)
+      pull.comments = [`Watchdog Opus review: APPROVED at ${head}\n\nTest changes: approved`];
+  });
+  passChecks(number);
+}
