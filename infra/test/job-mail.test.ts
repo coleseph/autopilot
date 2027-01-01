@@ -173,7 +173,12 @@ describe('T-1014 AC 6: the gate runs before a message is stored', () => {
       ...statementsOf('AWS::S3::BucketPolicy', 'PolicyDocument'),
       ...statementsOf('AWS::SNS::TopicPolicy', 'PolicyDocument'),
       ...statementsOf('AWS::KMS::Key', 'KeyPolicy'),
-    ].filter((s) => JSON.stringify(s.Principal) === '{"Service":"ses.amazonaws.com"}');
+    ].filter(
+      (s) =>
+        JSON.stringify(s.Principal) === '{"Service":"ses.amazonaws.com"}' &&
+        // Forwarding's own statements come from its configuration set (job-mail-forward.test.ts).
+        !JSON.stringify(s.Condition).includes('configuration-set'),
+    );
     expect(ses).toHaveLength(3);
     for (const s of ses)
       expect(s.Condition).toEqual({
@@ -248,8 +253,10 @@ describe('T-1014 AC 3: the store lets go of everything', () => {
   });
 
   it('nobody but our queue may subscribe, since SNS would open each subject for them', () => {
-    const denies = statementsOf('AWS::SNS::TopicPolicy', 'PolicyDocument').filter((s) =>
-      JSON.stringify(s).includes('sns:Subscribe'),
+    const denies = statementsOf('AWS::SNS::TopicPolicy', 'PolicyDocument').filter(
+      (s) =>
+        JSON.stringify(s).includes('sns:Subscribe') &&
+        JSON.stringify(s.Resource).includes('StoreTopic'),
     ) as { Effect: string; Condition: { StringNotEquals: Record<string, unknown> } }[];
     expect(denies.map((d) => d.Effect)).toEqual(['Deny', 'Deny']);
     expect(denies[0]?.Condition.StringNotEquals).toEqual({ 'sns:Protocol': 'sqs' });
@@ -259,11 +266,13 @@ describe('T-1014 AC 3: the store lets go of everything', () => {
   });
 
   it('the announcement carries a subject: the same key for the topic and both queues, 7 days', () => {
-    const queues = Object.values(prod.findResources('AWS::SQS::Queue')).map(
-      (r) => (r as { Properties: Record<string, unknown> }).Properties,
-    );
+    const queues = Object.entries(prod.findResources('AWS::SQS::Queue'))
+      .filter(([id]) => id.startsWith('Store'))
+      .map(([, r]) => (r as { Properties: Record<string, unknown> }).Properties);
     expect(queues).toHaveLength(2);
-    const [topic] = Object.values(prod.findResources('AWS::SNS::Topic')) as {
+    const [topic] = Object.entries(prod.findResources('AWS::SNS::Topic'))
+      .filter(([id]) => id.startsWith('Store'))
+      .map(([, r]) => r) as {
       Properties: { KmsMasterKeyId: unknown };
     }[];
     const topicKey = JSON.stringify(topic?.Properties.KmsMasterKeyId);

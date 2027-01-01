@@ -48,6 +48,13 @@ export const JOB_MAIL_ACKNOWLEDGEMENTS: readonly Ack[] = [
       'only effect is that the counts start again. Only the sorter reads it (T-1017, Security).',
   },
   {
+    path: 'Forward/TripKey',
+    ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
+    reason:
+      'The mark on a forward and the hash of a mailbox only tell our own forward from new mail. A new key makes ' +
+      'the forwards of the last 30 days count as new mail once; it may be replaced by hand (T-1016 section 7).',
+  },
+  {
     path: 'Store/Bucket',
     ids: () => ['AwsSolutions::AwsSolutions-S1'],
     reason:

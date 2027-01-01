@@ -11,6 +11,7 @@ import type { EnvConfig } from '../config.js';
 import { JobMailCopies } from '../constructs/job-mail-copies.js';
 import { JobMailChangeAlarm } from '../constructs/job-mail-change-alarm.js';
 import { JobMailDns } from '../constructs/job-mail-dns.js';
+import { JobMailForward } from '../constructs/job-mail-forward.js';
 import { JobMailGate } from '../constructs/job-mail-gate.js';
 import {
   APPLICATION_PREFIX,
@@ -55,6 +56,8 @@ export class JobMailStack extends Stack {
   public readonly domain: string;
   /** The hashes of messages and senders. Read by the sorter only. */
   public readonly messageKey: secretsmanager.Secret;
+  /** Sending of forwards (T-1016 section 9): identity, configuration set and the events. */
+  public readonly forward: JobMailForward;
 
   constructor(scope: Construct, id: string, props: JobMailStackProps) {
     super(scope, id, props);
@@ -120,6 +123,14 @@ export class JobMailStack extends Stack {
       retainData: config.retainData,
     });
     this.sorter.taskRole.addManagedPolicy(this.copies.sorterPolicy);
+    this.forward = new JobMailForward(this, 'Forward', {
+      envName,
+      domain,
+      zone: this.dns.zone,
+      store: this.store,
+      secretsKey: platform.keys.secrets,
+      retainData: config.retainData,
+    });
     this.addressKeyReaders(envName, platform);
     this.receive(domain, ruleSetName, receiptRuleArn);
     this.gateAlarms(envName);
