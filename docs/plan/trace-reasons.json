@@ -280,5 +280,55 @@
     "kind": "later-part",
     "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 5 is matching by work type; it waits for T-869's profile setting (part 4); that part names it in a test title and replaces this entry",
     "until": "2027-01-07"
+  },
+  "T-1014 AC 1": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 2": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 3": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for the backstops of the bucket and the queue; part 3 adds the deletion after sorting and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 4": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 5": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in parts (part 1 is the domain, the gate and the store); part 2b (the address on a form) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 6": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for the gate; part 3 adds the sorter's second check and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 7": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 8": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for the gate's role; part 3 makes the sorter's role with its service, names it and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 10": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for what the gate counts; part 4 adds the pause and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 11": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 2 (the tables) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
   }
 }
