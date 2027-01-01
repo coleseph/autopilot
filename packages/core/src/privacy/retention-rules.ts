@@ -90,6 +90,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'experience_notes',
+    register: '24 hours after it was started',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 24, unit: 'hours' } },
+  },
+  {
     table: 'voice_profile',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },

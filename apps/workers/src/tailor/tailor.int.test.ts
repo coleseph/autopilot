@@ -17,6 +17,7 @@ import {
   createDbConsent,
   createGateway,
   createMemoryLedger,
+  type BudgetLimits,
   type ModelTransport,
   type TransportRequest,
   type TransportResponse,
@@ -175,6 +176,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-401 tailorResumeForJob', () => {
       { userId: user, jobId },
     );
     expect(out).toEqual({ kind: 'needs_you', reason: 'model_refused' });
+  });
+
+  it("says the person's own spent allowance only when the limit was theirs (T-980 D8)", async () => {
+    const t = scripted(() => {
+      throw new Error('must not be called');
+    });
+    const gatewayLimited = (limits: BudgetLimits) =>
+      createGateway({
+        consent: allowAllConsent(),
+        transport: t,
+        ledger: createMemoryLedger(),
+        limits,
+      });
+    const base = { userDailyMicros: 1e12, routeDailyMicros: {}, defaultRouteDailyMicros: 1e12 };
+    const mine = await tailorResumeForJob(
+      { data, gateway: gatewayLimited({ ...base, userDailyMicros: 1 }) },
+      { userId: user, jobId },
+    );
+    expect(mine).toEqual({ kind: 'needs_you', reason: 'over_budget' });
+    const ours = await tailorResumeForJob(
+      { data, gateway: gatewayLimited({ ...base, defaultRouteDailyMicros: 1 }) },
+      { userId: user, jobId },
+    );
+    expect(ours).toEqual({ kind: 'needs_you', reason: 'model_failed' });
   });
 
   it('is needs_you without a model call when the user has no citable facts', async () => {

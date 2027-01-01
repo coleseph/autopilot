@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '272afbf0f852f553b6f252b035df7579d94cb8bcbc0a2a060a8ffd327e27bed1';
+export const REGISTER_HASH = '245855d85b8b4a46b4a7512181136fab004673de6cfa281f58aef00064e5a80c';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -466,6 +466,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_jobs.checked_at': { cls: 'S0', flags: '' },
   'employer_jobs.checked_register_version': { cls: 'S0', flags: '' },
   'employer_jobs.closed_at': { cls: 'S0', flags: '' },
+  'employer_jobs.closed_hold_codes': { cls: 'S1', flags: '' },
   'employer_jobs.closing_at': { cls: 'S0', flags: '' },
   'employer_jobs.created_at': { cls: 'S1', flags: '' },
   'employer_jobs.created_by': { cls: 'S1', flags: '' },
@@ -662,6 +663,19 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'experience_items.title': { cls: 'S1', flags: 'F' },
   'experience_items.updated_at': { cls: 'S1', flags: '' },
   'experience_items.user_id': { cls: 'S1', flags: '' },
+  'experience_notes.asked': { cls: 'S1', flags: '' },
+  'experience_notes.created_at': { cls: 'S1', flags: '' },
+  'experience_notes.enc_reading': { cls: 'S2', flags: 'EFU' },
+  'experience_notes.enc_text': { cls: 'S2', flags: 'EFU' },
+  'experience_notes.error_code': { cls: 'S1', flags: '' },
+  'experience_notes.id': { cls: 'S1', flags: '' },
+  'experience_notes.label': { cls: 'S1', flags: '' },
+  'experience_notes.prompt_version': { cls: 'S1', flags: '' },
+  'experience_notes.round': { cls: 'S1', flags: '' },
+  'experience_notes.status': { cls: 'S1', flags: '' },
+  'experience_notes.updated_at': { cls: 'S1', flags: '' },
+  'experience_notes.user_id': { cls: 'S1', flags: '' },
+  'experience_notes.wrapped_key': { cls: 'S2', flags: 'K' },
   'export_jobs.created_at': { cls: 'S1', flags: '' },
   'export_jobs.expires_at': { cls: 'S1', flags: '' },
   'export_jobs.file_id': { cls: 'S3', flags: 'P' },
