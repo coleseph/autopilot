@@ -1,0 +1,18 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`T-964 public role catalogue > T-964 AC 1: the three views expose exactly these columns, and none is a description of a crawled job 1`] = `
+[
+  {
+    "cols": "company_id,name,slug,domain,open_role_count,refreshed_at",
+    "v": "public_company_pages",
+  },
+  {
+    "cols": "company_id,role_id,title,company_name,locations,remote_type,remote_countries,pay_min,pay_max,pay_currency,seniority,first_listed_at,summary",
+    "v": "public_company_roles",
+  },
+  {
+    "cols": "role_id,state,moved_to,closed_at,tier,title,company_id,company_name,locations,remote_type,remote_countries,pay_min,pay_max,pay_currency,seniority,sponsorship,first_listed_at,last_seen_at,skills,summary,description,postings,ghost_high,refreshed_at",
+    "v": "public_role_pages",
+  },
+]
+`;
