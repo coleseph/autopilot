@@ -44,6 +44,10 @@
     {
       "path": "packages/db/src/staff.int.test.ts",
       "reason": "Asserts the staff audit CHECK lists exactly the actions of that release's contract list; a newer migration that widens it (T-953 adds terms.confirm, terms.withdraw and terms.grant) is meant to differ. The new release's own copy of the test still runs in CI."
+    },
+    {
+      "path": "apps/api/src/saved-searches/saved-searches.int.test.ts",
+      "reason": "Counts the row security policies of saved_searches and saved_search_alerts as exactly one per table (the owner policy); a newer migration adds the matcher's scope-keyed policies beside them (T-963 part 2) and is meant to differ. The new release's own copy of the test counts tables and still runs in CI."
     }
   ]
 }
