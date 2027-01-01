@@ -29,6 +29,7 @@ ALTER TABLE "experience_notes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoin
 ALTER TABLE "experience_notes" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "experience_notes_user_isolation" ON "experience_notes" FOR ALL TO autopilot_app, autopilot_worker USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "experience_notes" TO autopilot_app, autopilot_worker;--> statement-breakpoint
+GRANT SELECT ("id", "user_id", "label", "status", "round", "asked", "error_code", "prompt_version", "created_at", "updated_at") ON "experience_notes" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON TABLE "experience_notes" IS 'owner=user item=T-741';--> statement-breakpoint
 COMMENT ON COLUMN "experience_notes"."id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "experience_notes"."user_id" IS 'class=S1 flags=';--> statement-breakpoint
