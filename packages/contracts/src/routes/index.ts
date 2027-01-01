@@ -71,6 +71,7 @@ import {
   experienceNotesCurrent,
   experienceNotesDelete,
 } from './experience-notes';
+import { introAnswerRoutes } from './intro-answers';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -108,12 +109,6 @@ import { clientEvents } from './client-events';
 import { queueAccept, queueList, queueSave, queueShelf, queueSkip, queueUnskip } from './queue';
 import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
-import {
-  introAnswersDelete,
-  introAnswersEdit,
-  introAnswersList,
-  introAnswersRequest,
-} from './intro-answers';
 import {
   practiceAnswer,
   practiceCreate,
@@ -268,10 +263,7 @@ export const routes = {
   'outreach.optOut': optOut,
   'notify.unsubscribe': notifyUnsubscribe,
   'outreach.startRun': outreachRunsStart,
-  'introAnswers.list': introAnswersList,
-  'introAnswers.request': introAnswersRequest,
-  'introAnswers.edit': introAnswersEdit,
-  'introAnswers.delete': introAnswersDelete,
+  ...introAnswerRoutes,
   'practice.create': practiceCreate,
   'practice.answer': practiceAnswer,
   'practice.get': practiceGet,

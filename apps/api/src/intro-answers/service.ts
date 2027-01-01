@@ -60,6 +60,59 @@ function requestView(r: IntroRequestRow): IntroRequestView {
   };
 }
 
+async function requestDraft(
+  tx: UserTx,
+  userId: string,
+  body: Parameters<IntroAnswersService['request']>[2],
+): Promise<IntroRequestView> {
+  const words = screenOwnWords(body.ownWords);
+  if (words === null) throw new AppError('invalid_request', WORDS_REFUSED);
+  const row = await createIntroRequest(db(tx), userId, {
+    kind: body.kind,
+    profileKey: body.profileKey,
+    jobId: body.jobId ?? null,
+    ownWords: words,
+  });
+  if (row === null)
+    throw new AppError('rate_limited', 'Wait for your other drafts to finish first');
+  const trace = currentOrigin();
+  // Exactly one outbox row per request, in this transaction (W2's condition).
+  await enqueueIntroAnswer(db(tx), userId, row.id, trace);
+  await auditIntroAction(db(tx), userId, 'intro.requested', 'intro_request', row.id, trace.traceId);
+  return requestView(row);
+}
+
+async function editVersion(
+  tx: UserTx,
+  userId: string,
+  versionId: string,
+  text: string,
+): Promise<IntroVersionView> {
+  let saved: IntroVersionRow | null;
+  try {
+    saved = await saveIntroEdit(db(tx), userId, versionId, text);
+  } catch (err) {
+    if (err instanceof IntroSaveError && err.reason === 'full')
+      throw new AppError(
+        'conflict',
+        `A profile keeps ${String(INTRO_VERSIONS_PER_PROFILE)} versions. Delete one first.`,
+      );
+    if (err instanceof IntroSaveError)
+      throw new AppError('invalid_request', 'That cannot be saved');
+    throw err;
+  }
+  if (saved === null) throw new AppError('not_found', 'Not found');
+  await auditIntroAction(
+    db(tx),
+    userId,
+    'intro.edited',
+    'intro_version',
+    saved.id,
+    currentOrigin().traceId,
+  );
+  return { ...versionView(saved), seconds: Math.max(1, spokenSeconds(saved.spokenText)) };
+}
+
 export function createIntroAnswersService(): IntroAnswersService {
   return {
     owns: (tx, userId, versionId) => introVersionOwned(db(tx), userId, versionId),
@@ -70,55 +123,8 @@ export function createIntroAnswersService(): IntroAnswersService {
       return { versions: versions.map(versionView), requests: requests.map(requestView) };
     },
 
-    async request(tx, userId, body) {
-      const words = screenOwnWords(body.ownWords);
-      if (words === null) throw new AppError('invalid_request', WORDS_REFUSED);
-      const row = await createIntroRequest(db(tx), userId, {
-        kind: body.kind,
-        profileKey: body.profileKey,
-        jobId: body.jobId ?? null,
-        ownWords: words,
-      });
-      if (row === null)
-        throw new AppError('rate_limited', 'Wait for your other drafts to finish first');
-      const trace = currentOrigin();
-      await enqueueIntroAnswer(db(tx), userId, row.id, trace);
-      await auditIntroAction(
-        db(tx),
-        userId,
-        'intro.requested',
-        'intro_request',
-        row.id,
-        trace.traceId,
-      );
-      return requestView(row);
-    },
-
-    async edit(tx, userId, versionId, text) {
-      let saved: IntroVersionRow | null;
-      try {
-        saved = await saveIntroEdit(db(tx), userId, versionId, text);
-      } catch (err) {
-        if (err instanceof IntroSaveError && err.reason === 'full')
-          throw new AppError(
-            'conflict',
-            `A profile keeps ${String(INTRO_VERSIONS_PER_PROFILE)} versions. Delete one first.`,
-          );
-        if (err instanceof IntroSaveError)
-          throw new AppError('invalid_request', 'That cannot be saved');
-        throw err;
-      }
-      if (saved === null) throw new AppError('not_found', 'Not found');
-      await auditIntroAction(
-        db(tx),
-        userId,
-        'intro.edited',
-        'intro_version',
-        saved.id,
-        currentOrigin().traceId,
-      );
-      return { ...versionView(saved), seconds: Math.max(1, spokenSeconds(saved.spokenText)) };
-    },
+    request: requestDraft,
+    edit: editVersion,
 
     async delete(tx, userId, versionId) {
       if (!(await deleteIntroVersion(db(tx), userId, versionId)))

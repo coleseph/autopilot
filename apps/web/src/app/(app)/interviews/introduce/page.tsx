@@ -50,6 +50,35 @@ function Version({ v, aiAllowed }: { readonly v: IntroVersionView; readonly aiAl
   );
 }
 
+function NewAnswer() {
+  return (
+    <section aria-labelledby="new-h">
+      <h2 id="new-h">Write a new one</h2>
+      <ActionForm action={requestIntro} submitLabel="Write it">
+        <label>
+          Which answer
+          <select name="kind" defaultValue="intro_30">
+            {INTRO_ANSWER_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {INTRO_KIND_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Keep it under this name
+          <input name="profileKey" defaultValue="default" maxLength={INTRO_PROFILE_MAX} required />
+        </label>
+        <label>
+          In your own words (needed for{' '}
+          {INTRO_NEEDS_WORDS.map((k) => INTRO_KIND_LABEL[k]).join('; ')})
+          <textarea name="words0" rows={3} maxLength={600} />
+        </label>
+      </ActionForm>
+    </section>
+  );
+}
+
 export default async function IntroducePage() {
   const res = await getIntroduceSource().list();
   const aiAllowed = (await getSession())?.aiAllowed === true;
@@ -75,39 +104,7 @@ export default async function IntroducePage() {
         description="Answers to “tell me about yourself”, a fair table, why this company, why you are leaving, a gap or a change of career. Each line comes from your confirmed experience or your own words. A reason is never written for you."
         back={back}
       />
-      {aiAllowed ? (
-        <section aria-labelledby="new-h">
-          <h2 id="new-h">Write a new one</h2>
-          <ActionForm action={requestIntro} submitLabel="Write it">
-            <label>
-              Which answer
-              <select name="kind" defaultValue="intro_30">
-                {INTRO_ANSWER_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {INTRO_KIND_LABEL[k]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Keep it under this name
-              <input
-                name="profileKey"
-                defaultValue="default"
-                maxLength={INTRO_PROFILE_MAX}
-                required
-              />
-            </label>
-            <label>
-              In your own words (needed for{' '}
-              {INTRO_NEEDS_WORDS.map((k) => INTRO_KIND_LABEL[k]).join('; ')})
-              <textarea name="words0" rows={3} maxLength={600} />
-            </label>
-          </ActionForm>
-        </section>
-      ) : (
-        <TurnOnAi what="Writing an answer needs AI." />
-      )}
+      {aiAllowed ? <NewAnswer /> : <TurnOnAi what="Writing an answer needs AI." />}
       {waiting.map((r) => (
         <p key={r.id} role="status">
           {INTRO_KIND_LABEL[r.kind]}: {introRequestText(r)}

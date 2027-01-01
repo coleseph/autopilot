@@ -121,3 +121,11 @@ export const introAnswersDelete = defineContract({
   response: z.object({ ok: z.literal(true) }),
   auth: owner('versionId'),
 });
+
+/** The four routes, for the route table. */
+export const introAnswerRoutes = {
+  'introAnswers.list': introAnswersList,
+  'introAnswers.request': introAnswersRequest,
+  'introAnswers.edit': introAnswersEdit,
+  'introAnswers.delete': introAnswersDelete,
+} as const;

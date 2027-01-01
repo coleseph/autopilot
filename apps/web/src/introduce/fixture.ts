@@ -9,6 +9,28 @@ import type { IntroduceSource } from './source.js';
 
 const ok = <T>(value: T) => Promise.resolve({ ok: true as const, value });
 
+const LEAD = 'I build payments systems and I keep them running.';
+
+/** The fixed draft: one fact-backed sentence, then the person's own words as typed. */
+function draftOf(
+  id: string,
+  input: { readonly kind: IntroVersionView['kind']; readonly profileKey: string },
+  words: readonly string[],
+  createdAt: string,
+): IntroVersionView {
+  const text = [LEAD, ...words].join(' ');
+  return {
+    id,
+    kind: input.kind,
+    profileKey: input.profileKey,
+    pieces: [{ text: LEAD, own: false }, ...words.map((w) => ({ text: w, own: true }))],
+    text,
+    seconds: Math.max(1, Math.round((text.split(/\s+/u).length / 150) * 60)),
+    edited: false,
+    createdAt,
+  };
+}
+
 export function createFixtureIntroduceSource(): IntroduceSource {
   const versions: IntroVersionView[] = [];
   const requests: IntroRequestView[] = [];
@@ -31,20 +53,7 @@ export function createFixtureIntroduceSource(): IntroduceSource {
         requests.push(r);
         return ok(r);
       }
-      const text = ['I build payments systems and I keep them running.', ...words].join(' ');
-      const v: IntroVersionView = {
-        id: id(),
-        kind: input.kind,
-        profileKey: input.profileKey,
-        pieces: [
-          { text: 'I build payments systems and I keep them running.', own: false },
-          ...words.map((w) => ({ text: w, own: true })),
-        ],
-        text,
-        seconds: Math.max(1, Math.round((text.split(/\s+/u).length / 150) * 60)),
-        edited: false,
-        createdAt: now(),
-      };
+      const v = draftOf(id(), input, words, now());
       versions.push(v);
       const r: IntroRequestView = { ...base, status: 'ready', refusal: null, versionId: v.id };
       requests.push(r);
