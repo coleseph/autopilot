@@ -8,7 +8,8 @@ import { z } from 'zod';
 import { awsIamToken } from './pool-auth.js';
 
 const AddressRow = z.object({
-  way: z.enum(['application', 'forwarding']),
+  /** Null for an address that is gone and only its hash is left (T-1016 section 8). */
+  way: z.enum(['application', 'forwarding']).nullable(),
   state: z.enum(['active', 'paused', 'forward_only', 'closed']),
   jobs_hashes: z.array(z.string()),
   mailbox_hash: z.string().nullable(),
@@ -16,7 +17,7 @@ const AddressRow = z.object({
 });
 
 interface MailGateRecord {
-  readonly way: 'application' | 'forwarding';
+  readonly way: 'application' | 'forwarding' | null;
   readonly state: 'active' | 'paused' | 'forward_only' | 'closed';
   readonly jobsHashes: readonly string[];
   readonly mailboxHash: string | null;

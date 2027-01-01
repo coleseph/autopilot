@@ -18,7 +18,8 @@ export interface GateMail {
 
 /** What the database knows of one address. It names no person and no mailbox. */
 export interface AddressRecord {
-  readonly way: Way;
+  /** Null: the address is gone and only its hash is left. The gate says it is closed. */
+  readonly way: Way | null;
   readonly state: 'active' | 'paused' | 'forward_only' | 'closed';
   /** Way 2: the hashes of the +jobs addresses a forwarded copy may be addressed to: one for each tag in use. */
   readonly jobsHashes: readonly string[];
@@ -123,6 +124,7 @@ export function judge(
   record: AddressRecord | null,
   key: Uint8Array,
 ): Verdict {
+  if (record?.way === null) return stop('closed');
   // An address on the wrong host is as unknown as one we never gave.
   if (record?.way !== way) return stop('unknown');
   if (record.state === 'paused') return stop('paused');

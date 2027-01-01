@@ -23,7 +23,10 @@ import { emailEvents } from './inbox.js';
 /** mail_address_hashes (system, T-1014). Kept for good: an address is never given twice. No role reads it. */
 export const mailAddressHashes = pgTable(
   'mail_address_hashes',
-  { addressHash: hmac('address_hash').primaryKey() }, // S2 H
+  {
+    addressHash: hmac('address_hash').primaryKey(), // S2 H
+    closedAt: timestamp('closed_at', TZ), // S1
+  },
   (t) => [check('mail_address_hashes_hash_ck', sql`octet_length(${t.addressHash}) = 32`)],
 );
 

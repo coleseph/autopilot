@@ -1,5 +1,5 @@
 {
-  "id": "e946b84c-1758-4b51-9dfe-7c3a7f5b44c7",
+  "id": "d7492ce5-980a-44b1-9a05-04ad53fbb4e0",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -24953,6 +24953,12 @@
           "type": "bytea",
           "primaryKey": true,
           "notNull": true
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

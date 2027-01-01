@@ -175,7 +175,14 @@ describe.skipIf(DATABASE_URL === undefined)('addresses for replies (T-1014)', ()
     await tdb.pool.query('DELETE FROM users WHERE id = $1', [gone]);
     const left = await tdb.pool.query('SELECT 1 FROM mail_addresses WHERE user_id = $1', [gone]);
     expect(left.rows).toEqual([]);
-    expect(await find(address)).toBeNull();
+    // Only the hash is left: the gate still says it was given and is closed (T-1016 section 8).
+    expect(await find(address)).toEqual({
+      way: null,
+      state: 'closed',
+      jobsHashes: [],
+      mailboxHash: null,
+      setupOpen: false,
+    });
 
     const next = await newUser();
     let call = 0;

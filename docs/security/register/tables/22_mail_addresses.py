@@ -27,7 +27,8 @@ table("mail_rule_targets", "Inbox", "user", "T-1014", KEEP, U(
     analytics=False,
     note="T-1014: a forwarded copy is stored only when it is addressed to one of these. Old tags stay, because employers answer to the tag they were given.")
 table("mail_address_hashes", "Inbox", "system", "T-1014", "for good: an address is never given twice", [
-    ("address_hash", "S2", "H", "keyed hash of an address we gave out; no person, no time")], rls=True,
+    ("address_hash", "S2", "H", "keyed hash of an address we gave out; no person"),
+    ("closed_at", "S1", "", "when the address closed or its account was gone; the gate says closed for 12 months, then unknown")], rls=True,
     note="Written only by app_mail_address_claim, which also makes the mail_addresses row. No application role reads it.")
 table("inbound_messages", "Inbox", "user", "T-1014", "18 months", U(
     ("email_event_id", "S1", "", "what the message was; null when it was never sorted"), ("mail_address_id", "S1"),

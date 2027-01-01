@@ -2,6 +2,7 @@
  * T-1014 (T-1013 section 3.1): the login of the job mail gate may run its two functions and read no
  * table, and no role at all reads the list of addresses that were ever given.
  */
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
@@ -81,5 +82,76 @@ describe.skipIf(DATABASE_URL === undefined)('the mail gate role (T-1014)', () =>
       await c.query('RESET ROLE');
       c.release();
     }
+  });
+
+  describe('T-1016 section 8: closed or never given', () => {
+    const asGate = async (hash: string) => {
+      const c = await tdb.pool.connect();
+      try {
+        await c.query('SET ROLE autopilot_mail_gate');
+        return (
+          await c.query<{ way: string | null; state: string }>(
+            'SELECT way, state FROM app_mail_gate($1)',
+            [hash],
+          )
+        ).rows;
+      } finally {
+        await c.query('RESET ROLE');
+        c.release();
+      }
+    };
+    async function given() {
+      const [user, id, hash] = [randomUUID(), randomUUID(), randomBytes(32).toString('hex')];
+      await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        user,
+        `w_${user}`,
+        `p-${user}@example.test`,
+      ]);
+      await tdb.pool.query(
+        "INSERT INTO mail_address_hashes (address_hash) VALUES (decode($1, 'hex'))",
+        [hash],
+      );
+      await tdb.pool.query(
+        `INSERT INTO mail_addresses (id, user_id, way, domain, enc_address, address_hash)
+         VALUES ($1, $2, 'application', 'replies.example', '\\x01', decode($3, 'hex'))`,
+        [id, user, hash],
+      );
+      return { user, id, hash };
+    }
+    const closedAt = async (hash: string) =>
+      (
+        await tdb.pool.query<{ t: string | null }>(
+          "SELECT closed_at AS t FROM mail_address_hashes WHERE address_hash = decode($1, 'hex')",
+          [hash],
+        )
+      ).rows[0]?.t ?? null;
+
+    it('an address that closes keeps its row as closed, and its hash gets a date', async () => {
+      const a = await given();
+      expect(await closedAt(a.hash)).toBeNull();
+      expect(await asGate(a.hash)).toEqual([{ way: 'application', state: 'active' }]);
+      await tdb.pool.query(
+        "UPDATE mail_addresses SET state = 'closed', closed_at = now() WHERE id = $1",
+        [a.id],
+      );
+      expect(await closedAt(a.hash)).not.toBeNull();
+      expect(await asGate(a.hash)).toEqual([{ way: 'application', state: 'closed' }]);
+    });
+
+    it('an address whose account is gone is still closed, with no way and no person, for 12 months', async () => {
+      const a = await given();
+      await tdb.pool.query('DELETE FROM users WHERE id = $1', [a.user]);
+      expect(await closedAt(a.hash)).not.toBeNull();
+      expect(await asGate(a.hash)).toEqual([{ way: null, state: 'closed' }]);
+      await tdb.pool.query(
+        "UPDATE mail_address_hashes SET closed_at = now() - interval '13 months' WHERE address_hash = decode($1, 'hex')",
+        [a.hash],
+      );
+      expect(await asGate(a.hash)).toEqual([]);
+    });
+
+    it('an address we never gave, and one given and still open, say nothing more than they are', async () => {
+      expect(await asGate(randomBytes(32).toString('hex'))).toEqual([]);
+    });
   });
 });

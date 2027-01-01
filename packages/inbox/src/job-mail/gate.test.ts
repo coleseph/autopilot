@@ -154,6 +154,15 @@ describe('T-1014: the gate, line by line of the table in section 3.1', () => {
     ).toBe(false);
   });
 
+  it('T-1016 section 8: an address that is gone, of which only the hash is left, is closed on either host', () => {
+    const gone: AddressRecord = { way: null, state: 'closed', jobsHashes: [], mailboxHash: null };
+    for (const way of ['application', 'forwarding'] as const)
+      expect(judge(mail([['To', JOBS]]), way, gone, KEY)).toEqual({
+        pass: false,
+        reason: 'closed',
+      });
+  });
+
   it('T-1014: without an answer from the database, way 1 goes through and way 2 stops', () => {
     expect(judgeWithoutRecord('application').pass).toBe(true);
     expect(judgeWithoutRecord('forwarding').pass).toBe(false);
