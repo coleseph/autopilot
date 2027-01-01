@@ -8,7 +8,7 @@ import { START_NOTICE } from '@autopilot/contracts';
 import { DATABASE_URL } from '@autopilot/db/testing';
 import type { ModelTitle } from '@autopilot/core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Browser, startRig, useStartDatabase } from '../../test/start-rig';
+import { Browser, failLaterReads, startRig, useStartDatabase } from '../../test/start-rig';
 import { apiLogger } from '../compose';
 import type { StartModel } from './read';
 
@@ -172,15 +172,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-866 the typed message (real Postg
   });
 
   it('is 503 without word lists while the form still works', async () => {
-    let reads = 0;
     // The first read is the `start_chat` switch; the lists come second and fail.
-    const data = {
-      ...w.data,
-      withGlobalReadTx: ((fn: Parameters<typeof w.data.withGlobalReadTx>[0]) =>
-        (reads += 1) === 1
-          ? w.data.withGlobalReadTx(fn)
-          : Promise.reject(new Error('down'))) as typeof w.data.withGlobalReadTx,
-    };
+    const data = failLaterReads(w.data);
     const b = new Browser((await startRig(data)).app);
     const res = await b.say('I weld pipes');
     expect(res.status).toBe(503);

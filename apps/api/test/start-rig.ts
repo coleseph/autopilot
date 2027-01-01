@@ -144,6 +144,19 @@ export class Browser {
 /** Enough to count: a title and a place. */
 export const COUNTABLE = { titles: [TITLE], where: { modes: ['remote'], places: [] } };
 
+/** The same data access, but every global read after the first one fails (the switch read passes). */
+export function failLaterReads<T extends { withGlobalReadTx: (fn: never) => Promise<unknown> }>(
+  data: T,
+): T {
+  let reads = 0;
+  const read = data.withGlobalReadTx.bind(data) as (fn: never) => Promise<unknown>;
+  return {
+    ...data,
+    withGlobalReadTx: ((fn: never) =>
+      (reads += 1) === 1 ? read(fn) : Promise.reject(new Error('down'))) as T['withGlobalReadTx'],
+  };
+}
+
 export async function startRig(
   data: DataAccessHandle,
   opts: {
