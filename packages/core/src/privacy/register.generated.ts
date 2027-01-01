@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'e223dcc6ee65daf81d96936a303209fc3ac948c40319050cc1837f48b1bf409d';
+export const REGISTER_HASH = '5ddc6cad1a0c0e2a55c5be41cb363fad6fe4da7489321fef01fea76758d17f57';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1997,6 +1997,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'confirm_blocked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirm_pending_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirm_company_id',
         cls: 'S0',
         flags: '',
       },
@@ -4443,6 +4453,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'cancelled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind_source',
         cls: 'S1',
         flags: '',
       },
@@ -9396,6 +9416,115 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'hidden',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_searches',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'name',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'filters',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'cadence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'by_email',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'by_push',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'paused',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'seen_seq',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_search_alerts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'search_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'found_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'read_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'emailed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pushed_at',
+        cls: 'S1',
         flags: '',
       },
     ],
