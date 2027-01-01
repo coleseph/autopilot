@@ -443,19 +443,9 @@ export const OUTBOX_PAYLOADS = {
   'notify.ready_on_computer': z
     .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
-  /**
-   * T-963: new jobs matched the person's saved searches. One message per person and channel, with
-   * the count only: no search name, filter, job or company. The idempotency key names the channel
-   * and the run, so a retry sends nothing twice.
-   */
-  'notify.new_matches': z
-    .object({
-      userId: UUID,
-      channel: z.enum(['email', 'push']),
-      count: z.int().min(1).max(100_000),
-      trace: TraceCarrierPayloadSchema.optional(),
-    })
-    .strict(),
+  /** T-963: new jobs matched saved searches: one message per person and channel, the count only. */
+  // prettier-ignore
+  'notify.new_matches': z.object({ userId: UUID, channel: z.enum(['email', 'push']), count: z.int().min(1).max(100_000), trace: TraceCarrierPayloadSchema.optional() }).strict(),
   /**
    * T-510 CO-21: a sign-in from a browser this account has not used before
    * (docs/design/T-510-new-device.md D4). Enums and ints only: no IP, user agent, session id or
