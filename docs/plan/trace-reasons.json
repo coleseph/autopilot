@@ -395,5 +395,19 @@
     "kind": "later-part",
     "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b refuses a signed-in page and part 2 detects it, and removes this entry",
     "until": "2027-01-07"
+  },
+  "T-853 AC 1": {
+    "kind": "later-part",
+    "reason": "T-853 lands in parts (docs/design/T-853.md section 5); part 1 is the order and the server checks. Part 2 puts the titles and place card and the first jobs on the onboarding page, names this criterion in a browser test title and removes this entry",
+    "until": "2027-01-10"
+  },
+  "T-853 AC 3": {
+    "kind": "later-part",
+    "reason": "T-853 part 5 (browser journeys for four people with the time model) names this criterion in a test title and removes this entry",
+    "until": "2027-01-10"
+  },
+  "T-853 AC 4": {
+    "kind": "manual",
+    "reason": "The consent, send approval and self-identification tests pass unchanged, in their own files and the named T-924 D6, T-869 AC 1 and T-955 tests of apps/api/src/onboarding/onboarding.int.test.ts; the order in docs/design/T-853.md D1 was chosen so that they do. No test can assert that other tests were not edited"
   }
 }

@@ -139,7 +139,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-869 sign-up keeps what was said',
     await p.signIn();
     expect((await save(p)).body.is).toBe('claimed');
     const steps = (await p.send<OnboardingView>('GET', '/v1/onboarding')).body;
-    expect(steps.steps.find((s) => s.id === 'targets')?.status).toBe('upcoming');
+    expect(steps.steps.find((s) => s.id === 'targets')?.status).not.toBe('done');
 
     const bare = await newcomer(rig, { level: 'senior', titles: [randomUUID()] });
     await bare.signIn();

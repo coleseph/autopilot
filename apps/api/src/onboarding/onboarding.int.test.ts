@@ -36,6 +36,18 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
         client: 'web',
       }),
     );
+  /** A fact the person wrote themselves (T-741): it may be used and needs no review. */
+  const confirmedFact = (u: string, text = 'Led the move to a new billing system') =>
+    q(`INSERT INTO experience_facts (user_id, text, origin) VALUES ($1, $2, 'user')`, [u, text]);
+  const newUser = async () => {
+    const id = randomUUID();
+    await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
+      id,
+      `wos_${id}`,
+      `${id}@example.test`,
+    ]);
+    return id;
+  };
   const get = (u: string) => data.withUserTx(u, (tx) => svc().get(tx, u));
   const record = (
     u: string,
@@ -65,11 +77,22 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
   });
 
   it('checks server-side preconditions before recording done', async () => {
-    await record(a, 'titles', 'done');
-    await expect(record(a, 'profile', 'done')).rejects.toThrow(/precondition_unmet:profile/);
+    await expect(record(a, 'titles', 'done')).rejects.toThrow(/precondition_unmet:titles/);
     await q(`INSERT INTO profiles (user_id, name, is_default) VALUES ($1,'main', true)`, [a]);
+    await q(
+      `INSERT INTO profile_titles (user_id, profile_id, title_id)
+       SELECT $1, p.id, (SELECT id FROM title_catalog ORDER BY id LIMIT 1) FROM profiles p WHERE p.user_id = $1`,
+      [a],
+    );
+    await record(a, 'titles', 'done');
+    expect((await record(a, 'profile', 'done')).currentStep).toBe('targets');
+    await expect(record(a, 'targets', 'done')).rejects.toThrow(/precondition_unmet:targets/);
+    await q(
+      `INSERT INTO profile_preferences (user_id, profile_id, work_modes) SELECT $1, id, '{remote}' FROM profiles WHERE user_id = $1`,
+      [a],
+    );
     // The consent step waits for an answer (T-924); it is never recorded through the stepper.
-    expect((await record(a, 'profile', 'done')).currentStep).toBe('ai_consent');
+    expect((await record(a, 'targets', 'done')).currentStep).toBe('ai_consent');
     await expect(record(a, 'resume', 'done')).rejects.toMatchObject({ code: 'conflict' });
     await expect(record(a, 'ai_consent', 'done')).rejects.toThrow(/answered_elsewhere/);
     // Not now is an answer too, and it moves the step on.
@@ -83,6 +106,7 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
         ])
       ).rowCount,
     ).toBe(0);
+    await confirmedFact(a);
     await record(a, 'resume', 'done');
     await record(a, 'fact_review', 'done');
     await expect(record(a, 'standard_questions', 'done')).rejects.toThrow(
@@ -103,6 +127,7 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
     expect(after.steps.filter((s) => s.status === 'done').map((s) => s.id)).toEqual([
       'titles',
       'profile',
+      'targets',
       'ai_consent',
       'resume',
       'fact_review',
@@ -112,16 +137,13 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
 
   it('allows declining the inbox and the extension, and completes once every step has an outcome', async () => {
     await record(a, 'title_pack', 'skipped');
-    await q(
-      `INSERT INTO profile_preferences (user_id, profile_id) SELECT $1, id FROM profiles WHERE user_id = $1`,
-      [a],
-    );
-    await record(a, 'targets', 'done');
+    await q(`UPDATE profiles SET autonomy = 'one_tap' WHERE user_id = $1`, [a]);
     await record(a, 'autonomy', 'done');
     await record(a, 'send_approval', 'done');
     await record(a, 'inbox', 'skipped');
     expect((await get(a)).complete).toBe(false);
     await record(a, 'extension', 'skipped');
+    await q(`UPDATE profiles SET last_matched_at = now() WHERE user_id = $1`, [a]);
     const last = await record(a, 'first_results', 'done');
     expect(last).toMatchObject({ complete: true, currentStep: null });
   });
@@ -226,5 +248,85 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
   it('keeps each user separate', async () => {
     expect((await get(b)).currentStep).toBe('titles');
     expect((await q('SELECT 1 FROM onboarding_steps WHERE user_id = $1', [b])).rowCount).toBe(0);
+  });
+
+  it("T-853 AC 2: no step is ticked on the person's word when the server can check it", async () => {
+    const u = await newUser();
+    for (const step of ['titles', 'profile', 'targets', 'fact_review'])
+      await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
+        u,
+        step,
+        'done',
+      ]);
+    await answerConsent(u, 'granted');
+    expect((await get(u)).currentStep).toBe('resume');
+    // No import and no fact: the resume is not there.
+    await expect(record(u, 'resume', 'done')).rejects.toThrow(/precondition_unmet:resume/);
+    // An import that was read to the end is a resume; its facts still wait for the review.
+    await q(`INSERT INTO resume_imports (user_id, status) VALUES ($1, 'review')`, [u]);
+    await record(u, 'resume', 'done');
+    await expect(record(u, 'fact_review', 'done')).rejects.toThrow(
+      /precondition_unmet:fact_review/,
+    );
+    await q(`UPDATE resume_imports SET status = 'done' WHERE user_id = $1`, [u]);
+    await confirmedFact(u);
+    await q(
+      `INSERT INTO experience_facts (user_id, text, origin, source_import_id, span_start, span_end)
+       SELECT $1, 'Ran the support desk', 'resume', id, 0, 5 FROM resume_imports WHERE user_id = $1`,
+      [u],
+    );
+    // A resume fact nobody has confirmed or set aside still waits.
+    await expect(record(u, 'fact_review', 'done')).rejects.toThrow(
+      /precondition_unmet:fact_review/,
+    );
+    await q(
+      `UPDATE experience_facts SET never_use = true WHERE user_id = $1 AND origin = 'resume'`,
+      [u],
+    );
+    await record(u, 'fact_review', 'done');
+    // Later steps wait for their own data, too.
+    selfIdDone = true;
+    await record(u, 'standard_questions', 'done');
+    await expect(record(u, 'title_pack', 'done')).rejects.toThrow(/precondition_unmet:title_pack/);
+    await record(u, 'title_pack', 'skipped');
+    await expect(record(u, 'autonomy', 'done')).rejects.toThrow(/precondition_unmet:autonomy/);
+    await q(`INSERT INTO user_settings (user_id, default_autonomy) VALUES ($1, 'manual')`, [u]);
+    await record(u, 'autonomy', 'done');
+    await record(u, 'send_approval', 'done');
+    await expect(record(u, 'inbox', 'done')).rejects.toThrow(/precondition_unmet:inbox/);
+    await record(u, 'inbox', 'skipped');
+    await expect(record(u, 'extension', 'done')).rejects.toThrow(/precondition_unmet:extension/);
+    await record(u, 'extension', 'skipped');
+    // The first jobs are there once the first match run has finished.
+    await expect(record(u, 'first_results', 'done')).rejects.toThrow(
+      /precondition_unmet:first_results/,
+    );
+    // Once the run has finished they are ticked by the server, with no press.
+    await q(
+      `INSERT INTO profiles (user_id, name, is_default, last_matched_at) VALUES ($1,'main', true, now())`,
+      [u],
+    );
+    const done = await get(u);
+    expect(done.steps.find((s) => s.id === 'first_results')?.status).toBe('done');
+    expect(done.complete).toBe(true);
+  });
+
+  it('T-853 D2: an account past the old place step is not pushed back, and an AI answer alone passes nothing', async () => {
+    const old = await newUser();
+    for (const step of ['titles', 'profile', 'resume', 'fact_review'])
+      await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
+        old,
+        step,
+        'done',
+      ]);
+    const view = await get(old);
+    expect(view.steps.find((s) => s.id === 'targets')?.status).toBe('done');
+    expect(view.currentStep).toBe('standard_questions');
+    const fresh = await newUser();
+    await answerConsent(fresh, 'granted');
+    const v = await get(fresh);
+    expect(v.currentStep).toBe('titles');
+    expect(v.steps.find((s) => s.id === 'targets')?.status).toBe('upcoming');
+    expect(v.steps.find((s) => s.id === 'ai_consent')?.status).toBe('done');
   });
 });
