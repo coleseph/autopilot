@@ -34,6 +34,11 @@ export const ROLE_TAMPER_ACTIONS = [
   'iam:DeleteRolePermissionsBoundary',
 ] as const;
 
+/** The fixed execution role name of the API: the job mail stack attaches the address-key read to it (T-1017). */
+export function apiExecutionRoleName(envName: string): string {
+  return `autopilot-${envName}-api-exec`;
+}
+
 /** The fixed task role name for a Compute service (see compute.ts). */
 export function taskRoleName(envName: string, service: string): string {
   return `autopilot-${envName}-${service}-task`;

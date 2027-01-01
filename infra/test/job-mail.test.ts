@@ -303,6 +303,7 @@ describe('T-1014 AC 9: what pages', () => {
 
   it('a gate that fails, is slow, blind or cannot read, a changed path, and tried addresses', () => {
     expect(alarms.map((a) => a['AlarmName']).sort()).toEqual([
+      'autopilot-prod-JobMailAddressKeyReadByOther',
       'autopilot-prod-JobMailCopyKeyMadeByOther',
       'autopilot-prod-JobMailCopyKeyManyOpens',
       'autopilot-prod-JobMailCopyKeyOpenedByOther',
@@ -435,5 +436,38 @@ describe('T-1015: the readable copy has a bucket and a key of its own', () => {
   it('a change to the copy bucket pages like a change to the mail bucket', () => {
     const changes = trailFilters().filter((p) => p.includes('PutBucketPolicy'));
     expect(changes.some((p) => p.includes('Copies'))).toBe(true);
+  });
+
+  /** Logical ids of the policies that let a principal read one of the two address secrets. */
+  const readersOf = (secret: string): string[] =>
+    ['AWS::IAM::Policy', 'AWS::IAM::ManagedPolicy'].flatMap((type) =>
+      Object.entries(prod.findResources(type))
+        .filter(([, r]) =>
+          asArray(
+            (r as { Properties: { PolicyDocument: { Statement: Statement[] } } }).Properties
+              .PolicyDocument.Statement,
+          ).some(
+            (st) =>
+              JSON.stringify(st.Action).includes('secretsmanager:GetSecretValue') &&
+              JSON.stringify(st.Resource).includes(secret),
+          ),
+        )
+        .map(([id]) => id),
+    );
+
+  it('T-1017: the address key is read by the gate, the sorter’s and the API’s execution roles, and no one else', () => {
+    const readers = readersOf('AddressKey');
+    expect(readers).toHaveLength(3);
+    expect(readers.some((id) => id.startsWith('GateRole') || id.startsWith('GateFn'))).toBe(true);
+    expect(readers.some((id) => id.startsWith('SorterExecutionRole'))).toBe(true);
+    expect(readers.some((id) => id.startsWith('ApiAddressKeyPolicy'))).toBe(true);
+    // The pages of the alarm: any other caller of GetSecretValue on it.
+    expect(trailFilters().some((p) => p.includes('job-mail-address-key'))).toBe(true);
+  });
+
+  it('T-1017: the message key is read by the sorter’s execution role only', () => {
+    const readers = readersOf('MessageKey');
+    expect(readers).toHaveLength(1);
+    expect(readers[0]).toMatch(/^SorterExecutionRole/);
   });
 });

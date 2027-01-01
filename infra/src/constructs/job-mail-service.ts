@@ -138,6 +138,10 @@ export class JobMailService extends Construct {
         ),
         // The whole text, as the gate reads it: both must make the same hashes.
         JOB_MAIL_ADDRESS_KEY: ecs.Secret.fromSecretsManager(secret('AddressKey', gate.addressKey)),
+        // Hashes of messages and senders: a secret of its own, replaceable (T-1017).
+        JOB_MAIL_MESSAGE_KEY: ecs.Secret.fromSecretsManager(
+          secret('MessageKey', jobMail.messageKey),
+        ),
       },
     };
   }

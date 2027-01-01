@@ -12,6 +12,7 @@ const PROD = {
   JOB_MAIL_BUCKET: 'job-mail',
   JOB_MAIL_QUEUE_URL: 'https://sqs.us-east-1.amazonaws.com/1/q',
   JOB_MAIL_ADDRESS_KEY: 'planted'.repeat(8),
+  JOB_MAIL_MESSAGE_KEY: 'message'.repeat(8),
   LLM_MODE: 'live',
   LLM_ALLOW_LIVE: '1',
   ANTHROPIC_API_KEY: 'planted'.repeat(5),
@@ -38,6 +39,7 @@ describe('the mail service’s settings', () => {
     ['LLM_ALLOW_LIVE', { LLM_ALLOW_LIVE: undefined }],
     ['ANTHROPIC_API_KEY', { ANTHROPIC_API_KEY: undefined }],
     ['JOB_MAIL_ADDRESS_KEY', { JOB_MAIL_ADDRESS_KEY: 'planted' }],
+    ['JOB_MAIL_MESSAGE_KEY', { JOB_MAIL_MESSAGE_KEY: 'message' }],
     ['JOB_MAIL_DOMAIN', { JOB_MAIL_DOMAIN: 'Replies' }],
   ])('refuses to start with a wrong %s, naming no value', (name, over) => {
     const said = issues(over);

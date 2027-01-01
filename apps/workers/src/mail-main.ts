@@ -86,6 +86,7 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
       clients.parserScript ?? new URL('./mail-parse.js', import.meta.url).pathname,
     ),
     key: Buffer.from(cfg.JOB_MAIL_ADDRESS_KEY, 'utf8'),
+    messageKey: Buffer.from(cfg.JOB_MAIL_MESSAGE_KEY, 'utf8'),
     domain: cfg.JOB_MAIL_DOMAIN,
     logger: log,
   };

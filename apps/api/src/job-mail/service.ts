@@ -169,7 +169,7 @@ export function createJobMailService(opts: JobMailOptions): JobMailService {
         const out = await chooseReplyAddress(
           tx,
           { user, address: setup.key },
-          { userId, choice, domain: setup.domain, name: '' },
+          { userId, choice, domain: setup.domain },
         );
         if (out.kind === 'wait')
           return shown(

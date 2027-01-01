@@ -34,7 +34,7 @@ describe.skipIf(DATABASE_URL === undefined)('choosing the reply address (T-1017)
       chooseReplyAddress(
         tx,
         { user: new UserKey(userId, 1, Buffer.alloc(32, 7)), address: KEY },
-        { userId, choice, domain: DOMAIN, name: 'Jane Doe' },
+        { userId, choice, domain: DOMAIN },
       ),
     );
   const targets = async (userId: string) =>
@@ -56,9 +56,11 @@ describe.skipIf(DATABASE_URL === undefined)('choosing the reply address (T-1017)
 
   it('an address of ours is made once, and choosing it again returns the same one', async () => {
     const id = await newUser();
+    await tdb.pool.query("UPDATE users SET legal_name = 'Jane Doe' WHERE id = $1", [id]);
     const a = await choose(id, 'application');
     if (a.kind !== 'chosen') throw new Error('not chosen');
     expect(a.state.applicationAddress).toMatch(new RegExp(`@${DOMAIN}$`));
+    expect(a.state.applicationAddress).toMatch(/^jane\.doe\./u);
     const b = await choose(id, 'application');
     expect(b).toMatchObject({
       kind: 'chosen',

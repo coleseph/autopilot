@@ -106,6 +106,10 @@ export interface EnvInputs {
   readonly gmail?: GmailInputs;
   /** T-1015: where the 7-day readable copies of employers' replies lie; set when the job mail stack exists. */
   readonly jobMailCopies?: { readonly bucket: string; readonly keyArn: string };
+  /** T-1017: the mail domain, so the API can make addresses; its key comes as a secret (services-stack). */
+  readonly jobMailDomain?: string;
+  /** T-1017: the address key's ARN, for the API's secret (by ARN: the job mail stack grants the read). */
+  readonly jobMailAddressKeyArn?: string;
   /** The public half of the VAPID key pair (not a secret), for the API's `vapid-public-key` route. */
   readonly vapidPublicKey?: string;
   /** Google federation settings for Android push (T-934); none is a secret. */
@@ -158,6 +162,7 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
               JOB_MAIL_COPY_BUCKET: i.jobMailCopies.bucket,
               KMS_MAIL_COPY_KEY_ID: i.jobMailCopies.keyArn,
             }),
+        ...(i.jobMailDomain === undefined ? {} : { JOB_MAIL_DOMAIN: i.jobMailDomain }),
         // T-890: every deployed environment signs with KMS, so dev and staging prove it before prod.
         AUTH_SIGNING_KMS_KEY_ID: i.tokenSigning.signingAlias,
         ...(i.tokenSigning.otherPublishedAliases.length === 0

@@ -74,6 +74,11 @@ export interface JobMailSorterDeps {
   readonly parse: (bytes: Uint8Array) => Promise<RawMail | null>;
   /** The key behind the address hashes. */
   readonly key: Uint8Array;
+  /**
+   * The key behind the hashes of a message and of a sender (Security, T-1017). A secret of its own that only
+   * the sorter reads, so that it can be replaced; the address key never can.
+   */
+  readonly messageKey: Uint8Array;
   readonly domain: string;
   /** The classifier's model for one user; null means rules only. */
   readonly model: ((userId: string) => EmailModel) | null;
@@ -152,7 +157,7 @@ function messageKey(deps: JobMailSorterDeps, s: Seen, authenticated: string | nu
     authenticated === null || id === null
       ? ['ses', s.a.mail.messageId]
       : ['mail', authenticated, id];
-  return createHmac('sha256', deps.key)
+  return createHmac('sha256', deps.messageKey)
     .update(JSON.stringify(['job-mail:v1:message', s.to.userId, ...parts]))
     .digest('hex');
 }
@@ -163,7 +168,7 @@ function messageKey(deps: JobMailSorterDeps, s: Seen, authenticated: string | nu
  */
 function senderKey(deps: JobMailSorterDeps, s: Seen, vouched: boolean, code: boolean): string {
   const sender = s.mail?.from?.address.toLowerCase() ?? '';
-  return createHmac('sha256', deps.key)
+  return createHmac('sha256', deps.messageKey)
     .update(JSON.stringify(['job-mail:v1:sender', s.to.userId, vouched, code, sender]))
     .digest('hex');
 }

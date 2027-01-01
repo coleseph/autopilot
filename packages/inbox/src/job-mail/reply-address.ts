@@ -63,7 +63,6 @@ export async function chooseReplyAddress(
     readonly userId: string;
     readonly choice: ReplyAddressChoice;
     readonly domain: string;
-    readonly name: string;
   },
 ): Promise<ChooseResult> {
   const { userId, choice } = input;
@@ -78,7 +77,8 @@ export async function chooseReplyAddress(
       userId,
       way: choice,
       domain: input.domain,
-      name: input.name,
+      // The name on their applications, so that the address starts with it (design 4.1).
+      name: who.legalName,
       accountEmail: who.accountEmail,
       jobsAddresses: who.jobsAddresses,
     });

@@ -4,6 +4,7 @@ import * as cw from 'aws-cdk-lib/aws-cloudwatch';
 import { ApplicationScalingAction, SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
@@ -150,6 +151,8 @@ export class ServicesStack extends Stack {
               bucket: jobMail.copies.bucket.bucketName,
               keyArn: jobMail.copies.key.keyArn,
             },
+            jobMailDomain: jobMail.domain,
+            jobMailAddressKeyArn: jobMail.gate.addressKey.secretArn,
           }),
       ...(config.services.vapidPublicKey === undefined
         ? {}
@@ -251,6 +254,16 @@ export class ServicesStack extends Stack {
     });
   }
 
+  /** T-1017: the API makes the person's addresses, so it holds the address key. By ARN, so that ECS adds no
+   * grant of its own: the job mail stack attaches the read right to the API's execution role. */
+  private addAddressKey(secrets: Record<string, ecs.Secret>): void {
+    const arn = this.inputs.jobMailAddressKeyArn;
+    if (arn === undefined) return;
+    secrets.JOB_MAIL_ADDRESS_KEY = ecs.Secret.fromSecretsManager(
+      secretsmanager.Secret.fromSecretCompleteArn(this, 'ApiAddressKey', arn),
+    );
+  }
+
   /** The common shape of a service from our own images (T-702 5.1 and section 3.3). */
   private appService(service: AppService, family: string, digest: string): ecs.FargateService {
     const { compute, registry } = this.platform;
@@ -265,6 +278,7 @@ export class ServicesStack extends Stack {
         f.name,
       );
     }
+    if (service === 'api') this.addAddressKey(secrets);
     const image = registry.imageRef(IMAGE_OF[service], digest);
     const linux = new ecs.LinuxParameters(this, `${family}Linux`, { initProcessEnabled: true });
     linux.dropCapabilities(ecs.Capability.ALL);

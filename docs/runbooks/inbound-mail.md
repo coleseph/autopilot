@@ -141,3 +141,9 @@ forwarding; the message is simply without a copy.
 **End of a copy:** the app refuses it 7 days after the message arrived. The hourly clean-up deletes the object and clears
 the wrapped key 7 days after the copy was made (`copies=` in the `job mail tidied` line). A copy that cannot be deleted
 is tried again the next hour and shows as `failed`. The bucket's rule (8 days) is only the backstop.
+
+## 9. The two keys (T-1017)
+
+- `job-mail-address-key` makes the hashes of addresses. It can never be replaced: closed addresses exist only as hashes under it. It is read by the gate, the mail sorter's execution role and the API's execution role, and by nobody else. The API holds it to make a person's address; only `apps/api/src/job-mail` gets it, as bytes. An alarm (`JobMailAddressKeyReadByOther`) pages when any other principal reads it. Treat that page as a leak: the key cannot be changed, so tell Security at once.
+- `job-mail-message-key` makes the hashes of messages and senders (duplicates, the limit of one sender). Only the sorter reads it. If it leaks or must change, replace the secret and restart the mail service: counts start again, nothing else is lost.
+- The API's address key is set together with `JOB_MAIL_DOMAIN`, or not at all. Without them the page "Address for employers" says "Not open yet".

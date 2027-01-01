@@ -121,6 +121,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
       },
       parse: (bytes) => parse(bytes),
       key: KEY,
+      messageKey: Buffer.alloc(32, 5),
       domain: DOMAIN,
       model: () => (input) => {
         asked.push(JSON.stringify(input));

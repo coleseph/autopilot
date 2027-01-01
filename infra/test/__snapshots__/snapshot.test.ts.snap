@@ -2728,6 +2728,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "ECS task execution (Api): image pull, logs, its own secrets",
+        "RoleName": "autopilot-dev-api-exec",
         "Tags": [
           {
             "Key": "app",
@@ -19149,6 +19150,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "Version": "2012-10-17",
         },
         "Description": "ECS task execution (Api): image pull, logs, its own secrets",
+        "RoleName": "autopilot-prod-api-exec",
         "Tags": [
           {
             "Key": "app",

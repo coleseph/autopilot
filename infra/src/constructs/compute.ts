@@ -10,7 +10,7 @@ import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { clusterName, migrateExecutionRoleName, migrateLogGroupName } from '../names.js';
-import { taskRoleName } from '../org-guardrails.js';
+import { apiExecutionRoleName, taskRoleName } from '../org-guardrails.js';
 import type { AppSecretName } from './secrets.js';
 import {
   AUDIO_OBJECTS,
@@ -318,6 +318,8 @@ export class Compute extends Construct {
     const { account, region } = Stack.of(this);
     const role = new iam.Role(this, `${name}ExecutionRole`, {
       assumedBy,
+      // The API's is named: the job mail stack attaches the address-key read to it by name (T-1017).
+      ...(service === 'api' ? { roleName: apiExecutionRoleName(this.envName) } : {}),
       description: `ECS task execution (${name}): image pull, logs, its own secrets`,
     });
     role.addToPolicy(

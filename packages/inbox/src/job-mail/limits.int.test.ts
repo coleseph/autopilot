@@ -59,6 +59,7 @@ describe.skipIf(DATABASE_URL === undefined)('limits and clean-up of employers’
     },
     parse: (bytes: Uint8Array) => Promise.resolve(readRawMail(bytes)),
     key: KEY,
+    messageKey: Buffer.alloc(32, 5),
     domain: DOMAIN,
     logger: Object.fromEntries(
       ['info', 'warn', 'error'].map((l) => [

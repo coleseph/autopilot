@@ -187,7 +187,9 @@ export async function jobsAddressesOf(
   tx: Tx,
   userId: string,
 ): Promise<{ accountEmail: string; legalName: string; jobsAddresses: string[] } | null> {
-  const u = await tx.execute<{ email: string }>(sql`SELECT email FROM users WHERE id = ${userId}`);
+  const u = await tx.execute<{ email: string; legal_name: string | null }>(
+    sql`SELECT email, legal_name FROM users WHERE id = ${userId}`,
+  );
   const accountEmail = u.rows[0]?.email;
   if (accountEmail === undefined) return null;
   const p = await tx.execute<{ tagged: string | null }>(
@@ -195,5 +197,5 @@ export async function jobsAddressesOf(
   );
   const all = new Set<string>([jobsAddress(accountEmail)]);
   for (const r of p.rows) if (r.tagged !== null) all.add(r.tagged.toLowerCase());
-  return { accountEmail, legalName: '', jobsAddresses: [...all] };
+  return { accountEmail, legalName: u.rows[0]?.legal_name ?? '', jobsAddresses: [...all] };
 }

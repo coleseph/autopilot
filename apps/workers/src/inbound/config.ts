@@ -45,6 +45,8 @@ const MailBootSchema = z.object({
   JOB_MAIL_COPIES: z.literal('1').optional(),
   /** The key behind the address hashes, the same text the gate reads. It can never change. */
   JOB_MAIL_ADDRESS_KEY: z.string().min(43).max(512),
+  /** Hashes of messages and senders; replaceable, unlike the address key (T-1017). */
+  JOB_MAIL_MESSAGE_KEY: z.string().min(43).max(512),
 
   LLM_MODE: z.enum(['replay', 'live']).optional(),
   LLM_ALLOW_LIVE: z.literal('1').optional(),

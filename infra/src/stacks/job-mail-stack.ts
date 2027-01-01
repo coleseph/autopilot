@@ -1,7 +1,8 @@
-import { CfnOutput, Duration, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as cw from 'aws-cdk-lib/aws-cloudwatch';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as ses from 'aws-cdk-lib/aws-ses';
 import type { Construct } from 'constructs';
 import { forwardingHost } from '@autopilot/inbox/job-mail';
@@ -18,7 +19,8 @@ import {
 } from '../constructs/job-mail-store.js';
 import { JobMailSorterAccess } from '../constructs/job-mail-sorter-access.js';
 import { KeyUseAlarm } from '../constructs/key-use-alarm.js';
-import { taskRoleName } from '../org-guardrails.js';
+import { SecretReadAlarm } from '../constructs/secret-read-alarm.js';
+import { apiExecutionRoleName, taskRoleName } from '../org-guardrails.js';
 import type { PlatformStack } from './platform-stack.js';
 
 interface JobMailStackProps extends StackProps {
@@ -51,6 +53,8 @@ export class JobMailStack extends Stack {
   /** The mail service's roles; the services stack runs it with the image of the deploy. */
   public readonly sorter: JobMailSorterAccess;
   public readonly domain: string;
+  /** The hashes of messages and senders. Read by the sorter only. */
+  public readonly messageKey: secretsmanager.Secret;
 
   constructor(scope: Construct, id: string, props: JobMailStackProps) {
     super(scope, id, props);
@@ -92,6 +96,14 @@ export class JobMailStack extends Stack {
       secretsKey: platform.keys.secrets,
       retainData: config.retainData,
     });
+    // The hashes of messages and senders (T-1017): only the sorter reads it, and unlike the address key it may be replaced.
+    this.messageKey = new secretsmanager.Secret(this, 'MessageKey', {
+      secretName: `autopilot/${envName}/job-mail-message-key`,
+      description: `Autopilot ${envName}: hashes of job mail messages and senders. Read by the mail sorter only`,
+      encryptionKey: platform.keys.secrets,
+      generateSecretString: { passwordLength: 64, excludePunctuation: true },
+      removalPolicy: config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    });
     this.sorter = new JobMailSorterAccess(this, 'Sorter', {
       envName,
       vpc: platform.network.vpc,
@@ -100,10 +112,15 @@ export class JobMailStack extends Stack {
       databaseResourceId: database.instanceResourceId ?? '',
       logKey: platform.keys.telemetry,
       secretsKey: platform.keys.secrets,
-      secrets: [this.gate.addressKey, platform.appSecrets.secrets['anthropic-api-key']],
+      secrets: [
+        this.gate.addressKey,
+        this.messageKey,
+        platform.appSecrets.secrets['anthropic-api-key'],
+      ],
       retainData: config.retainData,
     });
     this.sorter.taskRole.addManagedPolicy(this.copies.sorterPolicy);
+    this.addressKeyReaders(envName, platform);
     this.receive(domain, ruleSetName, receiptRuleArn);
     this.gateAlarms(envName);
     this.verdictAlarms(envName);
@@ -187,6 +204,45 @@ export class JobMailStack extends Stack {
       eventNames: ['Decrypt', 'GenerateDataKey'],
       description:
         'Page: something other than the mail sorter or the forwarder used the job mail key. Follow docs/runbooks/inbound-mail.md.',
+    });
+  }
+
+  /**
+   * Who reads the address key (Security, T-1017): the gate, the sorter's execution role and the API's
+   * execution role. The API's right is attached from here, so that the platform stack does not depend on this one.
+   */
+  private addressKeyReaders(envName: string, platform: PlatformStack): void {
+    const { region } = Stack.of(this);
+    const apiExec = iam.Role.fromRoleName(this, 'ApiExecRole', apiExecutionRoleName(envName));
+    apiExec.addManagedPolicy(
+      new iam.ManagedPolicy(this, 'ApiAddressKeyPolicy', {
+        description: 'API execution role: start with the job mail address key; nothing else',
+        statements: [
+          new iam.PolicyStatement({
+            sid: 'AddressKeyRead',
+            actions: ['secretsmanager:GetSecretValue'],
+            resources: [this.gate.addressKey.secretArn],
+          }),
+          new iam.PolicyStatement({
+            sid: 'AddressKeyOpen',
+            actions: ['kms:Decrypt'],
+            resources: [platform.keys.secrets.keyArn],
+            conditions: {
+              StringEquals: { 'kms:ViaService': `secretsmanager.${region}.amazonaws.com` },
+            },
+          }),
+        ],
+      }),
+    );
+    new SecretReadAlarm(this, 'AddressKeyReadByOther', {
+      envName,
+      trailLogGroup: platform.trailLogGroup,
+      topic: platform.alarmTopic,
+      name: 'JobMailAddressKeyReadByOther',
+      secretName: 'job-mail-address-key',
+      allowedRole: this.gate.role,
+      alsoAllowed: [this.sorter.executionRole, apiExec],
+      description: `Page: something other than the gate, the mail sorter or the API read the job mail address key. It can never be changed. ${runbook}`,
     });
   }
 

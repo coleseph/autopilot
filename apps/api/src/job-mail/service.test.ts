@@ -140,3 +140,83 @@ describe('opening a readable copy (T-1015)', () => {
     expect([audits, opened]).toEqual([[], []]);
   });
 });
+
+describe('choosing the reply address (T-1017)', () => {
+  const PLANTED = 'planted-address-key-'.repeat(3);
+
+  async function build(outcome: unknown) {
+    vi.resetModules();
+    const audits: unknown[] = [];
+    vi.doMock('@autopilot/db', () => ({
+      readReplyAddressChoice: () => Promise.resolve(null),
+      listJobMail: () => Promise.resolve([]),
+    }));
+    vi.doMock('@autopilot/inbox', () => ({
+      correctJobMail: () => Promise.resolve({ kind: 'not_found' }),
+      readReplyAddresses: () =>
+        Promise.resolve({ choice: null, applicationAddress: null, forwardingAddress: null }),
+      chooseReplyAddress: (_tx: unknown, keys: { address: Uint8Array }) => {
+        // The key reaches the inbox code as bytes and nowhere else.
+        expect(Buffer.from(keys.address).toString()).toBe(PLANTED);
+        return Promise.resolve(outcome);
+      },
+    }));
+    vi.doMock('@autopilot/observability', () => ({
+      currentOrigin: () => ({}),
+      writeAudit: (_tx: unknown, e: unknown) => {
+        audits.push(e);
+        return Promise.resolve();
+      },
+    }));
+    const { createJobMailService } = await import('./service');
+    const svc = createJobMailService({
+      db: { withUserTx: (_u, fn) => fn({} as never) },
+      budget: { take: () => Promise.resolve() },
+      addresses: {
+        domain: 'replies.example.test',
+        key: Buffer.from(PLANTED),
+        keyring: { get: () => Promise.resolve({} as never) },
+      },
+    });
+    return { svc, audits };
+  }
+
+  it('an answer and the audit event carry neither the key nor a hash', async () => {
+    const { svc, audits } = await build({
+      kind: 'chosen',
+      state: {
+        choice: 'application',
+        applicationAddress: 'jane.doe.x1@replies.example.test',
+        forwardingAddress: null,
+      },
+    });
+    const out = await svc.addressChoose('u1', 'application');
+    expect(out).toMatchObject({ available: true, choice: 'application' });
+    expect(JSON.stringify([out, audits])).not.toContain(PLANTED);
+    expect(audits).toEqual([
+      expect.objectContaining({ action: 'job_mail.address_choose', reason: 'user_request' }),
+    ]);
+    expect(JSON.stringify(audits)).not.toContain('@');
+  });
+
+  it('says when a new address cannot be made yet, and audits nothing', async () => {
+    const { svc, audits } = await build({ kind: 'wait', nextAt: new Date('2027-01-08T00:00:00Z') });
+    const out = await svc.addressChoose('u1', 'forwarding');
+    expect(out.waitUntil).toBe('2027-01-08T00:00:00.000Z');
+    expect(audits).toEqual([]);
+  });
+
+  it('is closed without the key and the domain', async () => {
+    vi.resetModules();
+    vi.doMock('@autopilot/db', () => ({}));
+    vi.doMock('@autopilot/inbox', () => ({}));
+    vi.doMock('@autopilot/observability', () => ({}));
+    const { createJobMailService } = await import('./service');
+    const svc = createJobMailService({
+      db: { withUserTx: (_u, fn) => fn({} as never) },
+      budget: { take: () => Promise.resolve() },
+    });
+    expect(await svc.addressGet('u1')).toMatchObject({ available: false, choice: null });
+    await expect(svc.addressChoose('u1', 'application')).rejects.toThrow('Not found');
+  });
+});

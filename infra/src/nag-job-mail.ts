@@ -41,6 +41,13 @@ export const JOB_MAIL_ACKNOWLEDGEMENTS: readonly Ack[] = [
       'would forget them all, and every open address with them. It never rotates (docs/runbooks/inbound-mail.md).',
   },
   {
+    path: 'MessageKey',
+    ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
+    reason:
+      'Hashes of messages and senders only count duplicates and limits. The key may be replaced by hand, and the ' +
+      'only effect is that the counts start again. Only the sorter reads it (T-1017, Security).',
+  },
+  {
     path: 'Store/Bucket',
     ids: () => ['AwsSolutions::AwsSolutions-S1'],
     reason:

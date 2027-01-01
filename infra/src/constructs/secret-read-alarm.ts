@@ -14,6 +14,8 @@ interface SecretReadAlarmProps {
   readonly secretName: string;
   /** The only role expected to read it (the workers task role). */
   readonly allowedRole: iam.IRole;
+  /** Other roles that may read it, when more than one does (the job mail address key, T-1017). */
+  readonly alsoAllowed?: readonly iam.IRole[];
   readonly topic: sns.ITopic;
   readonly name: string;
   readonly description: string;
@@ -39,10 +41,14 @@ export class SecretReadAlarm extends Construct {
         // A wildcard on the secret's name covers all three.
         logs.FilterPattern.stringValue('$.requestParameters.secretId', '=', SECRET_ID_PATTERN),
         logs.FilterPattern.any(
-          logs.FilterPattern.stringValue(
-            '$.userIdentity.sessionContext.sessionIssuer.arn',
-            '!=',
-            props.allowedRole.roleArn,
+          logs.FilterPattern.all(
+            ...[props.allowedRole, ...(props.alsoAllowed ?? [])].map((r) =>
+              logs.FilterPattern.stringValue(
+                '$.userIdentity.sessionContext.sessionIssuer.arn',
+                '!=',
+                r.roleArn,
+              ),
+            ),
           ),
           logs.FilterPattern.stringValue('$.userIdentity.type', '!=', 'AssumedRole'),
         ),

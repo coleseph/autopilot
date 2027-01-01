@@ -144,6 +144,7 @@ describe.skipIf(DATABASE_URL === undefined)('the mail service (T-1014 part 3)', 
         JOB_MAIL_BUCKET: 'job-mail',
         JOB_MAIL_QUEUE_URL: 'https://sqs.us-east-1.amazonaws.com/1/q',
         JOB_MAIL_ADDRESS_KEY: KEY,
+        JOB_MAIL_MESSAGE_KEY: 'm'.repeat(43),
       },
       {
         ...c.clients,

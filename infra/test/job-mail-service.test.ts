@@ -72,6 +72,7 @@ describe('T-1014: the mail service', () => {
     expect(container?.Secrets.map((s) => s.Name).sort()).toEqual([
       'ANTHROPIC_API_KEY',
       'JOB_MAIL_ADDRESS_KEY',
+      'JOB_MAIL_MESSAGE_KEY',
     ]);
   });
 

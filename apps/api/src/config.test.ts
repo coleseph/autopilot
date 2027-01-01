@@ -385,3 +385,43 @@ describe('T-728 dev object directory', () => {
     ).toBe('/tmp/objs');
   });
 });
+
+describe('T-1017 the job mail address key', () => {
+  const PLANTED = 'planted-address-key-'.repeat(3);
+  it('needs the domain and the key together, and an error never shows the key', () => {
+    let text = '';
+    try {
+      loadBootConfig({ ...DEV_ENV, JOB_MAIL_ADDRESS_KEY: PLANTED });
+    } catch (err) {
+      expect(err).toBeInstanceOf(ConfigError);
+      text = formatConfigError(err);
+    }
+    expect(text).toContain('JOB_MAIL_DOMAIN');
+    expect(text).not.toContain(PLANTED);
+  });
+
+  it('a key that is too short is named by its variable, and its value stays out of the error', () => {
+    let text = '';
+    try {
+      loadBootConfig({
+        ...DEV_ENV,
+        JOB_MAIL_DOMAIN: 'replies.example.test',
+        JOB_MAIL_ADDRESS_KEY: 'planted-short',
+      });
+    } catch (err) {
+      text = formatConfigError(err);
+    }
+    expect(text).toContain('JOB_MAIL_ADDRESS_KEY');
+    expect(text).not.toContain('planted-short');
+  });
+
+  it('both set is accepted', () => {
+    expect(() =>
+      loadBootConfig({
+        ...DEV_ENV,
+        JOB_MAIL_DOMAIN: 'replies.example.test',
+        JOB_MAIL_ADDRESS_KEY: PLANTED,
+      }),
+    ).not.toThrow();
+  });
+});
