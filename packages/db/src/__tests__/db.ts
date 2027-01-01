@@ -286,6 +286,13 @@ export {
   transactionTimes,
   type RealClockCall,
 } from './database-clock.js';
+export {
+  browserAttempt,
+  pairBrowser,
+  seedQueuedAuto,
+  seedSendablePosting,
+  setRouteAudience,
+} from './extension-seed.js';
 export { clearPostingFlagForTest } from './posting-clear.js';
 export {
   employerAuditsForTest,
@@ -300,3 +307,5 @@ export {
   type ListingReads,
 } from './listing-seed.js';
 export { seedStaffForTest, staffAuditsForTest } from './staff-seed.js';
+export { inOrder } from './in-order.js';
+export { addRouteHealthRowForTest, setSendRouteAgeForTest } from './send-route-hold.js';

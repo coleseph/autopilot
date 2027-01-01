@@ -67,7 +67,11 @@ function placeAndPay(p: PreparedJob): Pick<EnrichedJobWrite, 'remoteType' | 'com
       comp: p.norm.comp,
       locations: p.norm.locations.map((l) => ({ ...l })),
     };
-  const comp = { min, max, currency, period: stated.period, source: 'employer' as const };
+  const { payOrigMin, payOrigMax } = p.job;
+  const original =
+    payOrigMin === null || payOrigMax === null ? null : { min: payOrigMin, max: payOrigMax };
+  const pay = { min, max, currency, period: stated.period, original };
+  const comp = { ...pay, source: 'employer' as const };
   return { remoteType, comp, locations: 'kept' };
 }
 

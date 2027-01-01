@@ -210,6 +210,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-971',
   },
   /**
+   * T-971 D4: checks up to 50 proposed sources (allowed, live, has jobs, not known already); one
+   * that passes becomes a board, due in its normal lane. Registered only when SOURCE_FINDERS is on.
+   */
+  'source_finder.check': {
+    role: 'general',
+    everyMs: 30 * MINUTE_MS,
+    timeoutMs: 20 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /**
    * T-824: reads title, level, place, work type and pay of every stored job by fixed rules, until
    * none waits. The first step after the crawl, so it runs every few seconds. No model, no budget.
    */
@@ -299,6 +309,13 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: DAY_MS,
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-959',
+  },
+  /** T-957 (D6): settles browser sends nobody reported on for 15 minutes; never sends anything. */
+  'send.extension_sweep': {
+    role: 'general',
+    everyMs: MINUTE_MS,
+    timeoutMs: 50_000,
+    item: 'T-957',
   } /**
    * CO-20: copies audit_events and staff_audit_events (pseudonymised) to the Object Lock store.
    * Registered only where AUDIT_EXPORT_BUCKET is set. Single writer: the scheduler lease.

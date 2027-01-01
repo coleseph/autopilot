@@ -1,5 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Each test runs dependency-cruiser, which passes the 5 s default on a busy runner.
+vi.setConfig({ testTimeout: 60_000 });
 
 function cruise(fixture: string) {
   const r = spawnSync(
@@ -105,6 +108,14 @@ describe('dependency-cruiser boundary rules', () => {
 
   it('fails when the extension reaches the submit step or server packages (T-408)', () => {
     expect(cruise('bad').out).toContain('extension-never-submits');
+  });
+
+  it('fails when the step filler reaches code that can press Next or Submit (T-754 AC 1)', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('step-fill-never-navigates');
+    expect(r.out).toContain('packages/ats-core/src/step/reaches-submit.ts');
+    expect(r.out).toContain('packages/ats-core/src/step/reaches-through.ts');
+    expect(cruise('good').status).toBe(0);
   });
 
   it('fails when the employer app imports candidate contracts or client code (T-965 D11)', () => {

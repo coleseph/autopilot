@@ -87,6 +87,16 @@
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the browser journey from sign-up to the first send without the extension, names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
+  "T-1011 AC 1": {
+    "kind": "later-part",
+    "reason": "T-1011 lands in three parts (docs/design/T-1011.md section 6); part 1 is the stored press. Part 2 builds the Send screens and part 3 the runner taking a pressed application; the journey from the review screen to sent, on web and phone, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1011 AC 6": {
+    "kind": "later-part",
+    "reason": "T-1011 lands in three parts (docs/design/T-1011.md section 6); part 1 is the stored press. Part 3 writes the snapshot of a pressed send (what was sent and that the person pressed Send) and names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
   "T-973 AC 2": {
     "kind": "later-part",
     "reason": "T-973 lands one pull request a system (part 1 is the note lint and the Workday note, which allows no reader); the first part whose note allows a reader (Personio is read next) runs the shared connector contract tests on recorded responses, names it in a test title and replaces this entry",
@@ -118,11 +128,6 @@
   "T-835 AC 3": {
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
-  },
-  "T-971 AC 2": {
-    "kind": "later-part",
-    "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 3 (the checker, with the integration test from finder to first crawl) names this criterion in a test title and removes this entry",
-    "until": "2027-01-07"
   },
   "T-971 AC 4": {
     "kind": "later-part",
@@ -261,11 +266,6 @@
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 3 (the last-day opening in the simulated fair) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-830 AC 2": {
-    "kind": "later-part",
-    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 2 is hourly pay and the yearly conversion (part 2); that part names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-830 AC 4": {
     "kind": "later-part",
     "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 4 is Lever EU boards and their own budget (part 3); that part names it in a test title and replaces this entry",
@@ -349,6 +349,66 @@
   "T-836 AC 5": {
     "kind": "later-part",
     "reason": "the move of a published event and the rebooking are part 2 of T-836 (clock test), which names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-754 AC 6": {
+    "kind": "later-part",
+    "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); part 2 (the fill terms and the per-system switch) and part 4 (the optional permission in the extension) name this criterion in a test title and remove this entry",
+    "until": "2027-01-08"
+  },
+  "T-754 AC 7": {
+    "kind": "later-part",
+    "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); part 3 (the confirmed and reported-sent routes and records) names this criterion in a test title and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-754 AC 8": {
+    "kind": "later-part",
+    "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); parts 5 and 6 (the SmartRecruiters and Workable adapters on saved fixtures) name this criterion in a test title and remove this entry",
+    "until": "2027-01-08"
+  },
+  "T-957 AC 1": {
+    "kind": "later-part",
+    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b and part 2 add the routes and the send module; the extension e2e names this criterion, and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-957 AC 2": {
+    "kind": "later-part",
+    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b adds the server rule and part 2 the per-build guard, and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-957 AC 6": {
+    "kind": "later-part",
+    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 2 replaces the three guards, and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-957 AC 7": {
+    "kind": "later-part",
+    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b refuses a signed-in page and part 2 detects it, and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-962 AC 3": {
+    "kind": "later-part",
+    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds the four tabs, the old lane addresses and the sentence table; it names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-962 AC 4": {
+    "kind": "later-part",
+    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds Hide and its way back; it names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-962 AC 5": {
+    "kind": "later-part",
+    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds Apply from a search result with the duplicate check; it names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-962 AC 6": {
+    "kind": "later-part",
+    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 adds the 390px and axe browser test; the parity row for the job page is in part 1; it names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-962 AC 7": {
+    "kind": "later-part",
+    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). The API already filters unconfirmed user-added boards (T-894); part 2 adds the web test over a fixture result; it names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   }
 }

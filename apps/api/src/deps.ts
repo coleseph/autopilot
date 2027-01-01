@@ -8,6 +8,7 @@ import type { FilesService } from './files/service';
 import type { OnboardingService } from './onboarding/types';
 import type { NotifyService } from './notify/types';
 import type { OutreachService } from './outreach/types';
+import type { IntroAnswersService } from './intro-answers/types';
 import type { PracticeService } from './practice/types';
 import type { AgentsApiService } from './agents/types';
 import type { PrivacyService } from './privacy/types';
@@ -34,6 +35,7 @@ import type { InsightsService } from './insights/types';
 import type { VisibilityService } from './visibility/types';
 import type { NeedsYouService } from './needs-you/types';
 import type { AutoAttemptService } from './auto-attempt/types';
+import type { ExtensionSendService } from './extension-send/types';
 import type { ExtensionService } from './extension/types';
 import type { QueueService } from './queue/types';
 import type { BillingService } from './billing/types';
@@ -166,6 +168,8 @@ export interface AppDeps {
   extension: ExtensionService;
   /** The Auto runner's one-time-token attempt API (T-409). */
   autoAttempt: AutoAttemptService;
+  /** The paired browser's own send steps (T-957). */
+  extensionSend: ExtensionSendService;
   /** Ranked queue and caps (T-311). */
   queue: QueueService;
   /** Plan and limits view (T-508). */
@@ -176,6 +180,8 @@ export interface AppDeps {
   notify: NotifyService;
   /** Interview practice sessions and the review queue (T-602). */
   practice: PracticeService;
+  /** Introduction answers: requests, saved versions per profile (T-846). */
+  introAnswers: IntroAnswersService;
   /** Agent drafts awaiting approval, and the approve, reject and execute handoff (T-604 9c). */
   agents: AgentsApiService;
   /** Outcome insights and accept or dismiss (T-724). */

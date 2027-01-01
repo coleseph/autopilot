@@ -124,6 +124,9 @@ export async function scanHomepage(
   // A homepage that redirects to another site is that site's page, not this company's.
   const landed = sourceOf(res.url);
   if (landed?.kind !== 'site' || landed.key !== home.key) return [];
+  // The page we were sent to (say `www.`) has a robots.txt of its own: what it closes is not used.
+  if (res.url !== homeUrl.href && !(await deps.robots.isAllowed(new URL(res.url), { signal })))
+    return [];
   const links = anchors(res.body.toString('utf8'));
   const seen = evidenceOf(res.url);
   const out = new Map<string, FinderProposal>();

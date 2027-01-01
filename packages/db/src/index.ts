@@ -95,6 +95,8 @@ export * from './processing-stages.js';
 export * from './geo.js';
 export * from './insights.js';
 export * from './auto-attempts.js';
+export * from './extension-attempts.js';
+export * from './extension-route.js';
 export * from './snapshots.js';
 export * from './submit-facts.js';
 export * from './breakglass-use.js';
@@ -182,52 +184,7 @@ export {
   type ListenOptions,
   type OutboxListener,
 } from './outbox-listen.js';
-export {
-  laneBacklog,
-  mostPausedHost,
-  nextDueAt,
-  notifyCrawlDue,
-  type LaneBacklog,
-  type PausedHost,
-} from './crawl-lanes.js';
-export {
-  BOARD_BACKOFF_MAX_SECONDS,
-  BOARD_REFRESH_SECONDS,
-  DETAIL_SWEEP_BUCKETS,
-  ensureJobSources,
-  holdHost,
-  loadListingHashes,
-  markPostingsSeen,
-  upsertDiscoveredJobs,
-  type BoardCadence,
-  type BoardCheck,
-  type DiscoveredJob,
-  type DueBoard,
-  type JobSourceDef,
-  type SeenPosting,
-} from './discovery.js';
-export {
-  countActiveCompanyPages,
-  countPendingCompanyPages,
-  lockCompanyPages,
-  decideCompanyPage,
-  insertCompanyPage,
-  listCompanyPages,
-  claimCompanyPages,
-  type CompanyPageRow,
-} from './company-pages.js';
-export {
-  claimLeasedBoards,
-  fenceBoard,
-  LeaseLost,
-  recordLeasedBoardCheck,
-  releaseBoardLease,
-  renewBoardLease,
-  withBoardLease,
-  type BoardLease,
-  type LeasedBoard,
-  type LeasedClaim,
-} from './crawl-lease.js';
+export * from './index-crawl.js';
 export * from './retention.js';
 export * from './board-confirmation.js';
 export * from './board-unconfirm.js';
@@ -245,7 +202,7 @@ export {
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';
-export * from './source-finder.js';
+export * from './source-finding.js';
 export {
   deleteGmailData,
   getGmailConnection,
@@ -283,19 +240,6 @@ export * from './job-closure.js';
 export * from './job-archive.js';
 export { clearBoardListed } from './last-seen.js';
 export * from './pay.js';
-export {
-  DETAIL_GIVE_UP_AFTER,
-  enqueueDetails,
-  formStateOf,
-  postingFormState,
-  usableFormSchemaId,
-  applicationFormState,
-  type DetailEnqueue,
-  type DetailReason,
-  type DetailRef,
-  type DetailState,
-  type PostingFormState,
-} from './crawl-detail.js';
 export * from './crawl-detail-claim.js';
 export { countElsewhere, NO_STATS, recordBoardRun, type RunStats } from './crawl-runs.js';
 export {
@@ -375,6 +319,7 @@ export * from './outreach-crawls.js';
 export * from './agent-run-request.js';
 export * from './application-list.js';
 export * from './switches.js';
+export * from './send-permits.js';
 export * from './send-routes.js';
 export * from './route-health.js';
 export * from './not-before.js';
@@ -399,3 +344,5 @@ export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
 export * from './match-rerank.js';
 export * from './visibility-settings.js';
+export * from './employer-search.js';
+export * from './start-lexicon.js';
