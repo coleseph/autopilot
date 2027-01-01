@@ -61,8 +61,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 D8 which board owns a job', (
   const board = async (slug: string, company: string, host: string) =>
     (
       await tdb.pool.query<{ id: string }>(
-        `INSERT INTO company_boards (ats, slug, company_id, crawl_lane, host_key)
-         VALUES ('fixture', $1, $2, CASE WHEN $3 = 'ha' THEN 'ats_feed' ELSE 'job_board' END, $3) RETURNING id`,
+        `INSERT INTO company_boards (ats, slug, company_id, crawl_lane, host_key, confirmed_via)
+         VALUES ('fixture', $1, $2, CASE WHEN $3 = 'ha' THEN 'ats_feed' ELSE 'job_board' END, $3, 'import') RETURNING id`,
         [slug, company, host],
       )
     ).rows[0]?.id as string;
@@ -161,12 +161,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 D8 which board owns a job', (
     expect(q?.leased_by).toBeNull();
   });
 
-  const userBoard = async (slug: string, company: string) =>
+  const userBoard = async (slug: string, company: string, via = 'user') =>
     (
       await tdb.pool.query<{ id: string }>(
         `INSERT INTO company_boards (ats, slug, company_id, crawl_lane, host_key, discovered_via)
-         VALUES ('fixture', $1, $2, 'job_board', 'hu', 'user') RETURNING id`,
-        [slug, company],
+         VALUES ('fixture', $1, $2, 'job_board', 'hu', $3) RETURNING id`,
+        [slug, company, via],
       )
     ).rows[0]?.id as string;
 
@@ -183,6 +183,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 D8 which board owns a job', (
     await tdb.pool.query(`UPDATE company_boards SET confirmed_via = 'staff' WHERE id = $1`, [u]);
     await upsert(u, 'h3');
     expect((await owner())?.board_id).toBe(u);
+  });
+
+  it('a hidden board of any origin never takes a job a confirmed board just missed once', async () => {
+    const a = await board('a', companyA, 'ha');
+    const h = await userBoard('h', companyB, 'homepage');
+    await upsert(a);
+    await tdb.pool.query(`UPDATE jobs SET missing_count = 1, first_missing_at = now()`);
+    await upsert(h, 'h2');
+    await seen(h);
+    expect(await owner()).toEqual({ board_id: a, company_id: companyA });
   });
 
   it('a job that changes company loses its fingerprint and is marked changed', async () => {

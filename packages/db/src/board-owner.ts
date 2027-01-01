@@ -15,10 +15,10 @@ const ownerGone = (alias: string): SQL => {
     OR EXISTS (SELECT 1 FROM company_boards ob WHERE ob.id = ${j}.board_id AND ob.retired_at IS NOT NULL))`;
 };
 
-/** True when the board `boardId` is a user's unconfirmed board, which the other users do not see. */
+/** True when the board `boardId` is unconfirmed (of any origin): only the person who added it sees its jobs. */
 const unconfirmed = (boardId: string): SQL =>
   sql`EXISTS (SELECT 1 FROM company_boards tb WHERE tb.id = ${boardId}::uuid
-                AND tb.discovered_via = 'user' AND tb.confirmed_via IS NULL)`;
+                AND tb.confirmed_via IS NULL)`;
 
 /**
  * True when the listing's board may take the job: its owner is gone, and the listing is not an
@@ -28,7 +28,7 @@ const mayTake = (alias: string, boardId: string): SQL => {
   const j = sql.raw(alias);
   return sql`(${ownerGone(alias)} AND NOT (${unconfirmed(boardId)}
     AND NOT EXISTS (SELECT 1 FROM company_boards ob2 WHERE ob2.id = ${j}.board_id
-                      AND ob2.discovered_via = 'user' AND ob2.confirmed_via IS NULL)
+                      AND ob2.confirmed_via IS NULL)
     AND ${j}.board_id IS NOT NULL))`;
 };
 
