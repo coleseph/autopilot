@@ -52,6 +52,10 @@
     {
       "path": "apps/api/src/saved-searches/saved-searches.int.test.ts",
       "reason": "Counts the row security policies of saved_searches and saved_search_alerts as exactly one per table (the owner policy); a newer migration adds the matcher's scope-keyed policies beside them (T-963 part 2) and is meant to differ. The new release's own copy of the test counts tables and still runs in CI."
+    },
+    {
+      "path": "packages/db/src/start-count.int.test.ts",
+      "reason": "Asserts that the start count role reads start_roles and nothing else; a newer migration that grants it one view (T-865 part 3b: start_role_cards) is meant to differ. The new release's own copy of the test, which lists the view, still runs in CI."
     }
   ]
 }
