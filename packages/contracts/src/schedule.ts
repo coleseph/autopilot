@@ -165,6 +165,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-975',
   },
   /**
+   * T-1016 section 6: once a day at 9:00 local (the job runs every 10 minutes and a key per local day
+   * keeps it to one), queues `notify.mail_held` for people with held mail nobody told them of.
+   */
+  'mail.held_notice': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 2 * MINUTE_MS,
+    item: 'T-1016',
+  },
+  /**
    * T-975 part 3: removes expired shared candidate cards and marks the candidates' rows expired
    * (design D5). Every minute; an alarm fires when the lag since `expires_at` passes 120 seconds.
    */

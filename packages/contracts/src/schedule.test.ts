@@ -23,7 +23,7 @@ describe('scheduled job catalog (T-703)', () => {
         expect(s.everyMs, name).toBeGreaterThanOrEqual(1000);
         expect(s.everyMs + s.timeoutMs, name).toBeLessThan(staleAfterMs);
       }
-      expect(s.item).toMatch(/^T-\d{3}$/);
+      expect(s.item).toMatch(/^T-\d{3,4}$/);
     }
   });
 

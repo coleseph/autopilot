@@ -37,7 +37,7 @@ describe('scheduled job coverage (T-703 AC 3)', () => {
     expect(missing).toEqual([]);
     for (const [n, u] of Object.entries(UNSCHEDULED_FUNCTIONS)) {
       expect(u.reason.length, n).toBeGreaterThan(10);
-      expect(u.owner, n).toMatch(/^(T-\d{3}|CO-\d+)$/);
+      expect(u.owner, n).toMatch(/^(T-\d{3,4}|CO-\d+)$/);
     }
   });
 

@@ -24,6 +24,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runTermsWatch: 'terms.watch',
   runCardStats: 'visibility.card_stats',
   runVisibilityExpire: 'visibility.expire',
+  runHeldNotice: 'mail.held_notice',
   runHealthPass: 'discovery.registry_health',
   runCommonCrawlFinder: 'source_finder.common_crawl',
   runHomepageFinder: 'source_finder.homepage',
@@ -104,6 +105,10 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
   runExport: { reason: 'data export workflow body', owner: 'T-210' },
   runVoicePath: { reason: 'practice workflow step', owner: 'T-602' },
   pollDelaysMs: { reason: 'a delay table, not a job', owner: 'T-602' },
+  runForwarder: {
+    reason: 'the service loop of the forwarder task (forward-main.ts), not a job with a lease',
+    owner: 'T-1016',
+  },
   flushDeferred: {
     reason: 'per user; needs a cross-user lister of deferred notifications with the real senders',
     owner: 'T-717',

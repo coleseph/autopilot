@@ -519,6 +519,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     draftedRecovery: true,
     cardStats: true,
     visibilityExpire: true,
+    heldNotice: true,
     jobArchive: true,
     intentSeed: true,
     titleSeed: { load: () => ctx.data.loadTitleCatalog() },

@@ -252,6 +252,15 @@ export const SYSTEM_SCOPES = {
    * candidate; the second returns user ids and a step number so the worker can notify each in their
    * own transaction.
    */
+  /**
+   * The daily notice that employers' replies are held (T-1016 section 6): calls only
+   * app_mail_held_untold (SECURITY DEFINER), which returns user ids, then queues one outbox row per
+   * person. The words are read when the notice is sent; nothing of the mail is read here.
+   */
+  mail_held_notice: {
+    subject: 'none',
+    description: 'Find people with held employer mail nobody told them of and queue the notice',
+  },
   visibility_expire: {
     subject: 'none',
     description: 'Remove expired shared candidate cards and find due reminders',
