@@ -54,6 +54,8 @@ export const DEFINER_GATES = [
   'app.employer_listing',
   // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
   'app.job_archive',
+  // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.
+  'app.drafted_recovery',
 ] as const;
 
 /**

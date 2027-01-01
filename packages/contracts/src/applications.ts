@@ -224,7 +224,8 @@ export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
  * (`draft_failed`) carries. A closed set, so the web has words for each and no free text is stored.
  * `delivery_failed`: the draft never started because its outbox delivery went dead; the user's
  * "done" starts a new draft. `form_being_read` (T-821): the job's application form was still being
- * read a day after the application was queued.
+ * read a day after the application was queued. `preparation_failed` (T-956 part 6): the draft was
+ * written but the application could not be prepared and placed, after every automatic try.
  */
 export const DRAFT_ITEM_REASONS = [
   'application_not_found',
@@ -237,6 +238,7 @@ export const DRAFT_ITEM_REASONS = [
   'delivery_failed',
   'ai_consent_required',
   'form_being_read',
+  'preparation_failed',
 ] as const;
 export type DraftItemReason = (typeof DRAFT_ITEM_REASONS)[number];
 
@@ -286,7 +288,13 @@ export const OUTBOX_PAYLOADS = {
    * (`awaiting_review`) or manual prep (`manual_prep`). Ids only; the worker loads the rest.
    */
   'workflow.prepare_answers': z
-    .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .object({
+      applicationId: UUID,
+      userId: UUID,
+      /** T-956 part 6: `unprepared` is the last recovery try. Nothing is prepared; a drafted application goes to review. */
+      mode: z.enum(['unprepared']).optional(),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
     .strict(),
   /**
    * T-604 part 9b: run an agent the user started (TM-INB-04: only from the user's own request,

@@ -90,6 +90,7 @@ import {
   type ResumeImportPurgeInput,
 } from '../resume/index.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
+import { runDraftedRecovery } from '../draft/recovery.js';
 import { runFilesSweep } from '../files/sweep.js';
 import { runGuestSweep } from '../privacy/guest-sweep.js';
 import type { GuestFiles } from '../privacy/object-eraser.js';
@@ -165,6 +166,8 @@ export interface WorkerWiring {
   readonly retentionPurge?: boolean;
   /** Turns on the closed-job sweep (T-706): applications on a closed job go to needs_you. General service only. */
   readonly closedJobSweep?: boolean;
+  /** Turns on the recovery of applications left in `drafted` (T-956 part 6). General service only. */
+  readonly draftedRecovery?: boolean;
   /** T-975: the 15-minute recount of shared candidate cards. General service only. */
   readonly cardStats?: boolean;
   /** Turns on the daily archive of closed jobs (T-827). */
@@ -392,6 +395,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.archive_jobs': {
             run: async () => {
               await runJobArchive({ data: w.data });
+            },
+          },
+        }
+      : {}),
+    ...(w.draftedRecovery === true
+      ? {
+          'applications.drafted_recovery': {
+            run: async () => {
+              await runDraftedRecovery({ data: w.data });
             },
           },
         }
