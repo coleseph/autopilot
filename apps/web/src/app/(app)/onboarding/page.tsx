@@ -19,6 +19,7 @@ import {
 import { reviewFirstAction } from '../settings/sending/actions.js';
 import { recordStepAction } from './actions.js';
 import { FirstJobs, StartCard } from './start-card.js';
+import { FactReviewCard, ResumeCard } from './evidence-cards.js';
 import {
   START_CARD_STEPS,
   progressLine,
@@ -121,6 +122,10 @@ function StepCard({
             titlesOpen={view.steps.find((x) => x.id === 'titles')?.status !== 'done'}
             placeOpen={view.steps.find((x) => x.id === 'targets')?.status !== 'done'}
           />
+        ) : current && s.id === 'resume' ? (
+          <ResumeCard q={q} />
+        ) : current && s.id === 'fact_review' ? (
+          <FactReviewCard q={q} />
         ) : current && s.id === 'ai_consent' ? (
           <ConsentStep />
         ) : current && s.id === 'send_approval' ? (
