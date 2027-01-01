@@ -112,6 +112,10 @@ row("Send approval: status and stop", ["settings/sending"],
     a("settings/sending", "sendCodeAction saveSendApprovalAction stopSendingAction reviewFirstAction"),
     "sendApproval.get sendApproval.withdraw", "T-931",
     "The phone shows whether automatic sending is on and one Stop button. Turning it on, widening and narrowing stay on the web until the full page lands, which needs step-up in the app")
+row("Let employers find me", ["settings/visibility"],
+    a("settings/visibility", "saveVisibilityAction renewVisibilityAction stopVisibilityAction"),
+    "visibility.get visibility.put visibility.renew visibility.withdraw visibility.blockSuggestions", "T-931",
+    "Web first (T-975 part 4a). The phone needs the visibility routes opened to the phone audience, then the same screen")
 row("AI consent", ["settings/privacy"], [], "aiConsent.get aiConsent.put aiConsent.withdraw", "T-924",
     "The phone's Privacy and AI screen: the answer, the disclosure, Allow AI or Not now, and Turn AI off. Its first-run step is T-925")
 row("Saved searches", [], [], "savedSearches.list savedSearches.create savedSearches.patch savedSearches.delete", "T-917",
