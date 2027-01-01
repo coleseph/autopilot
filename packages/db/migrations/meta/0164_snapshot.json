@@ -1,5 +1,5 @@
 {
-  "id": "f2156270-0816-4d82-a6f6-0e76b1185673",
+  "id": "04ca1eb3-5630-4683-99cf-982eadd11e03",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -10264,6 +10264,22 @@
         },
         "auto_attempts_active_key": {
           "name": "auto_attempts_active_key",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"auto_attempts\".\"state\" in ('issued', 'bundle_served', 'submit_intent')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "auto_attempts_open_key": {
+          "name": "auto_attempts_open_key",
           "columns": [
             {
               "expression": "application_id",
