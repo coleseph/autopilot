@@ -8,6 +8,7 @@ import type { FilesService } from './files/service';
 import type { OnboardingService } from './onboarding/types';
 import type { NotifyService } from './notify/types';
 import type { OutreachService } from './outreach/types';
+import type { IntroAnswersService } from './intro-answers/types';
 import type { PracticeService } from './practice/types';
 import type { AgentsApiService } from './agents/types';
 import type { PrivacyService } from './privacy/types';
@@ -179,6 +180,8 @@ export interface AppDeps {
   notify: NotifyService;
   /** Interview practice sessions and the review queue (T-602). */
   practice: PracticeService;
+  /** Introduction answers: requests, saved versions per profile (T-846). */
+  introAnswers: IntroAnswersService;
   /** Agent drafts awaiting approval, and the approve, reject and execute handoff (T-604 9c). */
   agents: AgentsApiService;
   /** Outcome insights and accept or dismiss (T-724). */

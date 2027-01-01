@@ -34,6 +34,7 @@ import { registerQueueRoutes } from '../queue/routes';
 import { registerBillingRoutes } from '../billing/routes';
 import { registerNotifyRoutes } from '../notify/routes';
 import { registerOutreachRoutes } from '../outreach/routes';
+import { registerIntroAnswersRoutes } from '../intro-answers/routes';
 import { registerPracticeRoutes } from '../practice/routes';
 import { registerAgentRoutes } from '../agents/routes';
 import { registerNotificationsRoutes } from '../notifications/routes';
@@ -77,6 +78,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerOutreachRoutes(app);
   registerNotifyRoutes(app);
   registerPracticeRoutes(app);
+  registerIntroAnswersRoutes(app);
   registerAgentRoutes(app);
   registerInsightsRoutes(app);
   registerVisibilityRoutes(app);
