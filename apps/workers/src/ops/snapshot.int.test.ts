@@ -10,6 +10,7 @@ import {
   createTestDatabase,
   DATABASE_URL,
   loginDataAccess,
+  setSendRouteAgeForTest,
   type TestDatabase,
 } from '@autopilot/db/testing';
 import { EmfMetricExporter, initMetrics, type MetricsHandle } from '@autopilot/observability';
@@ -91,7 +92,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-718 ops snapshot job', () => {
     // T-824 AC 4: every processing step reports, also while nothing waits.
     const waiting = named('processing.oldest_waiting_seconds');
     expect(waiting.map((d) => d['stage']).sort()).toEqual(['embed', 'model', 'roles', 'rules']);
+    // T-959 part 3: no route is open here, so none is held.
+    expect(named('send_route.held_hours')[0]?.['send_route.held_hours']).toBe(0);
     expect(JSON.stringify(docs)).not.toContain(user);
+  });
+
+  it('T-959 part 3: reports how long an open send route has been held', async () => {
+    const route = { ats: 'lever', route: 'runner' } as const;
+    await setSendRouteAgeForTest(tdb.pool, { ...route, audience: 'owner', changedHoursAgo: 75 });
+    await runOpsSnapshot({ data });
+    await meters.forceFlush();
+    expect(named('send_route.held_hours')[0]?.['send_route.held_hours']).toBeCloseTo(27, 0);
+    await setSendRouteAgeForTest(tdb.pool, { ...route, audience: 'nobody', changedHoursAgo: 0 });
   });
 
   it('drops job names outside the catalog and computes the board ratio', async () => {

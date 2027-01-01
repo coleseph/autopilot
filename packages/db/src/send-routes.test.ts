@@ -15,6 +15,13 @@ const MIGRATION = 'packages/db/migrations/0107_t959_send_routes.sql';
 const HEALTH_MIGRATION = 'packages/db/migrations/0117_t959_route_health.sql';
 /** Part 2b: the 48-hour hold and the record's own bound check (redefines two functions). */
 const HOLD_MIGRATION = 'packages/db/migrations/0119_t959_route_hold.sql';
+/** T-957: the same writers, each reading the attempt's own channel (redefines four functions). */
+const CHANNEL_MIGRATION = `packages/db/migrations/${
+  // By name: the merge queue numbers a migration anew until it is on main.
+  readdirSync(join(ROOT, 'packages/db/migrations')).find((f) =>
+    f.endsWith('_t957_extension_sends.sql'),
+  ) ?? 'missing'
+}`;
 
 /** By name, so a renumbered migration still matches. */
 const IN_APP_MIGRATION = `packages/db/migrations/${
@@ -41,10 +48,15 @@ const ALLOWED = new Set([
   // T-959 part 2: the health monitor may close a route, never open one.
   HEALTH_MIGRATION,
   HOLD_MIGRATION,
+  CHANNEL_MIGRATION,
+  // T-957: sets a route's audience in a test database, for the browser route's tests.
+  'packages/db/src/__tests__/extension-seed.ts',
   'packages/db/src/route-health.ts',
   'packages/db/src/route-health.int.test.ts',
   'packages/db/src/route-hold.int.test.ts',
   'packages/db/src/__tests__/route-health-world.ts',
+  // T-959 part 3: the one test helper that ages a route for the hold's read views; never opens to everyone.
+  'packages/db/src/__tests__/send-route-hold.ts',
   'apps/workers/src/send/route-health.ts',
   'apps/workers/src/send/route-health.int.test.ts',
   'apps/workers/src/send/route-closed.int.test.ts',
@@ -87,6 +99,7 @@ function outsideBodies(text: string): string {
     .replace(/AS \$\$[\s\S]*?\$\$;/g, 'AS <body>;')
     .replace(/DO \$\$[\s\S]*?\$\$;/g, 'DO <block>;')
     .replace(/^CREATE TRIGGER .*$/gm, '')
+    .replace(/\bON (DELETE|UPDATE) (no action|cascade|set null|restrict)\b/gi, '')
     .replace(/^\s*--.*$/gm, '');
 }
 
@@ -108,7 +121,7 @@ describe('T-959: only a staff session writes the pilot (review condition 2)', ()
   });
 
   it('the health migrations write nothing outside their function bodies', () => {
-    for (const file of [HEALTH_MIGRATION, HOLD_MIGRATION]) {
+    for (const file of [HEALTH_MIGRATION, HOLD_MIGRATION, CHANNEL_MIGRATION]) {
       const top = outsideBodies(readFileSync(join(ROOT, file), 'utf8'));
       expect(
         top.match(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?\w+"?[^;]*;/gi) ?? [],

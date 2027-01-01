@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'c9c87b9b5df2442a50cad925c17c28bb8c875cbd085c7b9b0edbd9d55a558b98';
+export const REGISTER_HASH = '3f6ebc7e801a023674387c5fceec72f44ddc000828a5aca04b1fec4de70e2ace';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4208,6 +4208,93 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'settled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'channel',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pairing_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_permits',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pairing_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'permit_hash',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'target_host',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'path_prefix',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'env',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'check_class',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'used_at',
         cls: 'S1',
         flags: '',
       },
