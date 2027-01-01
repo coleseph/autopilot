@@ -145,4 +145,11 @@ describe('buildCatalogPlan (acceptance 2: every title maps to a family)', () => 
     const used = new Set(buildCatalogPlan().titles.map((t) => t.familyName));
     for (const f of FAMILIES) expect(used.has(f.name), f.name).toBe(true);
   });
+
+  it('T-854: the catalog builds intern titles, so a student who searches "intern" finds them', () => {
+    const titles = buildCatalogPlan().titles.map((t) => t.title);
+    for (const t of ['Software Engineer Intern', 'Data Analyst Intern', 'Product Manager Intern'])
+      expect(titles, t).toContain(t);
+    expect(titles).not.toContain('Solutions Architect Intern');
+  });
 });

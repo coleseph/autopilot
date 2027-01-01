@@ -5,3 +5,4 @@ export * from './strength.js';
 export * from './types.js';
 export * from './weights.js';
 export * from './recall-filter.js';
+export * from './work-types.js';
