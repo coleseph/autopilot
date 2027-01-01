@@ -21,6 +21,10 @@ type Callback = (err: Error | null, res?: Result) => void;
 export const FAIL_CLOSED_CLASSES: ReadonlySet<string> = new Set([
   'auth',
   'llm',
+  // T-863 D9: without the shared store there is no visitor to serve either.
+  'start',
+  'start_message',
+  'start_clear',
   // T-965 D12: employer sign-in, organisation creation and invitations are the fake-employer abuse
   // surface, so a store outage refuses them rather than letting each task allow its own share.
   'employer_auth',

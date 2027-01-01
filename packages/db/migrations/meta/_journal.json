@@ -1077,7 +1077,14 @@
       "idx": 153,
       "version": "7",
       "when": 1798745589994,
-      "tag": "0157_t968_employer_api",
+      "tag": "0157_t863_start_chat_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1798766548488,
+      "tag": "0158_t968_employer_api",
       "breakpoints": true
     }
   ]

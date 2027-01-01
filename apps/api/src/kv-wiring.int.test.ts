@@ -83,6 +83,10 @@ describe.skipIf(DATABASE_URL === undefined || VALKEY_URL === undefined)(
         'employer_org',
         'employer_publish',
         'llm',
+        // T-863: a visitor's model calls, and what bounds them, are never counted per task.
+        'start',
+        'start_clear',
+        'start_message',
       ]);
       // Signed in: sign-in itself needs the store, so the caller is fixed for the llm route. The
       // rate limiter, its store and the classes are the composed ones.
