@@ -246,6 +246,16 @@ export const SYSTEM_SCOPES = {
     description: 'Refresh the counts of shared candidate cards',
   },
   /**
+   * Saved-search matching (T-963 part 2): reads every live saved search, records the alerts found
+   * and moves each search's `seen_seq`, in one transaction with one audit row. Scope policies on
+   * saved_searches (select, update of seen_seq only) and saved_search_alerts (select, insert); the
+   * names and the text of a search are never read.
+   */
+  saved_search_match: {
+    subject: 'none',
+    description: 'Match new jobs to saved searches and record the alerts',
+  },
+  /**
    * The every-minute expiry sweep and the reminder finder (T-975 part 3): calls only
    * app_visibility_expire and app_visibility_due_reminders (SECURITY DEFINER). They read no fact of a
    * candidate; the second returns user ids and a step number so the worker can notify each in their
