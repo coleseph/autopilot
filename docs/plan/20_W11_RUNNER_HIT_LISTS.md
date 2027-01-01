@@ -40,7 +40,7 @@ cole asked for this on 2026-12-30, so lanes may start sub-agents for it. Items a
 
 ## Why this many runners
 
-What is left adds up to 298 size units (S=1, M=2, L=3, XL=5) in 140 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 64 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 302 size units (S=1, M=2, L=3, XL=5) in 142 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 68 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -157,7 +157,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 21 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
 | 22 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
 
-### S10 — Job search and job board, then the phone app (Sonnet 5.5; 34 tasks, load 64)
+### S10 — Job search and job board, then the phone app (Sonnet 5.5; 36 tasks, load 68)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
@@ -177,24 +177,26 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 14 | T-1015 | See employers' replies in the app | after T-1014 | M | HIGH | T-1014 (O7) |
 | 15 | T-1017 | Choose the application address, and set up a rule for your own | after T-1014 | L | HIGH | T-1014 (O7) |
 | 16 | T-1016 | Forward employers' replies to the person's inbox | after T-1015 | M | HIGH | T-1014 (O7), T-1015 |
-| 17 | T-984 | Tell people when a company that rejected them opens a better fit | all of it | M | MEDIUM | T-963 |
-| 18 | T-753 | Sales jobs: base pay and total pay shown apart | all of it | M | MEDIUM | T-830 (S9), T-852, T-962 |
-| 19 | T-758 | Sales in any field: titles, track record, questions and a page | all of it | L | HIGH | T-753, T-857 (L1) |
-| 20 | T-855 | Honest signals for people who need sponsorship | all of it | M | MEDIUM | T-852 |
-| 21 | T-992 | Find civilian job titles from a military job | all of it | S | MEDIUM | — |
-| 22 | T-743 | Phone: email me the link to finish on a computer | all of it | S | MEDIUM | — |
-| 23 | T-979 | Score a match with the model once, and again only when it changes | build, after its design | M | HIGH | T-979-design (O7) |
-| 24 | T-980 | Model budgets that fit the plan and grow with users | build, after its design | M | HIGH | T-980-design (O7) |
-| 25 | T-981 | AWS budgets above the real floor, and fewer idle endpoints | all of it | S | MEDIUM | — |
-| 26 | T-982 | Write a cover letter only when the form can take one | all of it | M | MEDIUM | — |
-| 27 | T-983 | Check a recruiter's email and turn it into a job card | build, after its design and Security's agreement | L | MEDIUM | T-983-design (O7) |
-| 28 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
-| 29 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-759 (O4) |
-| 30 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-924, T-853 (L1) |
-| 31 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925, T-928, T-935 |
-| 32 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
-| 33 | T-742 | A work-search record for people on unemployment benefits | after the launch, not before 2027-03-24 | M | LOW | T-847 (S11) |
-| 34 | T-752 | Start without knowing which job to look for | after the launch, not before 2027-03-24 | L | LOW | T-854 (S9), T-856 (L1), T-961 |
+| 17 | T-1019 | Send my own resume file, unchanged | before the launch; its design first | M | HIGH | T-745 (L1) |
+| 18 | T-984 | Tell people when a company that rejected them opens a better fit | all of it | M | MEDIUM | T-963 |
+| 19 | T-753 | Sales jobs: base pay and total pay shown apart | all of it | M | MEDIUM | T-830 (S9), T-852, T-962 |
+| 20 | T-758 | Sales in any field: titles, track record, questions and a page | all of it | L | HIGH | T-753, T-857 (L1) |
+| 21 | T-855 | Honest signals for people who need sponsorship | all of it | M | MEDIUM | T-852 |
+| 22 | T-992 | Find civilian job titles from a military job | all of it | S | MEDIUM | — |
+| 23 | T-743 | Phone: email me the link to finish on a computer | all of it | S | MEDIUM | — |
+| 24 | T-979 | Score a match with the model once, and again only when it changes | build, after its design | M | HIGH | T-979-design (O7) |
+| 25 | T-980 | Model budgets that fit the plan and grow with users | build, after its design | M | HIGH | T-980-design (O7) |
+| 26 | T-981 | AWS budgets above the real floor, and fewer idle endpoints | all of it | S | MEDIUM | — |
+| 27 | T-982 | Write a cover letter only when the form can take one | all of it | M | MEDIUM | — |
+| 28 | T-983 | Check a recruiter's email and turn it into a job card | build, after its design and Security's agreement | L | MEDIUM | T-983-design (O7) |
+| 29 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
+| 30 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-759 (O4) |
+| 31 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-924, T-853 (L1) |
+| 32 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925, T-928, T-935 |
+| 33 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
+| 34 | T-742 | A work-search record for people on unemployment benefits | after the launch, not before 2027-03-24 | M | LOW | T-847 (S11) |
+| 35 | T-752 | Start without knowing which job to look for | after the launch, not before 2027-03-24 | L | LOW | T-854 (S9), T-856 (L1), T-961 |
+| 36 | T-1020 | Add applications made outside Autopilot | after the launch, not before 2027-03-24 | M | LOW | T-1010 (O4) |
 
 ### S11 — Interview preparation, and events for candidates (Sonnet 5.5; 15 tasks, load 34)
 

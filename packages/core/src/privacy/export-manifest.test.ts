@@ -52,7 +52,7 @@ describe('export plan', () => {
     expect(users.find((c) => c.name === 'wrapped_dek')?.treatment).toBe('omit');
   });
 
-  it('T-1014 AC 10: the addresses for replies are in the export, opened, without their hashes', () => {
+  it('T-1014 AC 11: the addresses for replies are in the export, opened, without their hashes', () => {
     const columns = plan.find((p) => p.table === 'mail_addresses')?.columns ?? [];
     expect(columns.find((c) => c.name === 'enc_address')?.treatment).toBe('decrypt');
     for (const hash of ['address_hash', 'mailbox_hash'])
