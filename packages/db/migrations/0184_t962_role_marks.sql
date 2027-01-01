@@ -19,7 +19,7 @@ ALTER TABLE "user_role_marks" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY "user_role_marks_user_isolation" ON "user_role_marks" FOR ALL TO autopilot_app, autopilot_worker USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "user_role_marks" TO autopilot_app;
+GRANT SELECT, INSERT, DELETE ON "user_role_marks" TO autopilot_app;
 --> statement-breakpoint
 GRANT SELECT ON "user_role_marks" TO autopilot_worker;
 --> statement-breakpoint

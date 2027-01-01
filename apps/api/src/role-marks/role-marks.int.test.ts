@@ -4,7 +4,15 @@
  * one person never sees another's marks; the per-person limit holds.
  */
 import { AppError, type JobSearchResult } from '@autopilot/contracts';
-import { backfillRolesBatch, mergeRoles, ROLE_MARK_LIMIT, type DataAccess } from '@autopilot/db';
+import {
+  backfillRolesBatch,
+  mergeRoles,
+  ROLE_MARK_LIMIT,
+  setRoleMark,
+  type DataAccess,
+  type Tx,
+} from '@autopilot/db';
+import { sql } from 'drizzle-orm';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -127,6 +135,49 @@ describe.skipIf(DATABASE_URL === undefined)('role marks (T-962)', () => {
     const r = await set(A, gone, 'saved', true);
     expect(r.roleId).toBe(keep);
     expect((await listed(A, 'saved')).roleIds).toContain(keep);
+    // A mark made before the merge goes when the person turns it off on the survivor.
+    const before = await newRole('Mrg Tanner Three');
+    await set(A, before, 'saved', true);
+    await worker.withSystemTx({ scope: 'discovery', reason: 'test', trace: currentOrigin() }, (t) =>
+      mergeRoles(t, {
+        survivor: keep,
+        losers: [before],
+        reason: 'test',
+        traceId: currentOrigin().traceId,
+      }),
+    );
+    expect((await listed(A, 'saved')).roleIds.filter((id) => id === keep)).toHaveLength(1);
+    await set(A, keep, 'saved', false);
+    expect((await listed(A, 'saved')).roleIds).not.toContain(keep);
+    const n = await app.withUserTx(A, async (tx) => {
+      const res = await (tx as unknown as Tx).execute<{ n: string }>(
+        sql`SELECT count(*)::text AS n FROM user_role_marks WHERE role_id = ${before}`,
+      );
+      return Number(res.rows[0]?.n);
+    });
+    expect(n).toBe(0);
+  });
+
+  it('the policy itself hides one person’s marks from another (no user filter in the query)', async () => {
+    const role = await newRole('Rls Cutler');
+    await set(A, role, 'saved', true);
+    const seen = await app.withUserTx(B, async (tx) => {
+      const res = await (tx as unknown as Tx).execute<{ n: string }>(
+        sql`SELECT count(*)::text AS n FROM user_role_marks WHERE role_id = ${role}`,
+      );
+      return Number(res.rows[0]?.n);
+    });
+    expect(seen).toBe(0);
+  });
+
+  it('a repeated press changes nothing and Undo with no mark says so', async () => {
+    const role = await newRole('Rpt Weaver');
+    const one = await app.withUserTx(A, (tx) => setRoleMark(tx as Tx, A, role, 'saved', true));
+    const two = await app.withUserTx(A, (tx) => setRoleMark(tx as Tx, A, role, 'saved', true));
+    expect([one.changed, two.changed]).toEqual([true, false]);
+    await set(A, role, 'saved', false);
+    const off = await app.withUserTx(A, (tx) => setRoleMark(tx as Tx, A, role, 'saved', false));
+    expect(off.changed).toBe(false);
   });
 
   it('refuses a role that does not exist, and a mark past the limit', async () => {

@@ -17,14 +17,16 @@ export function createRoleMarkService(): RoleMarkService {
           { path: 'body', code: 'role_mark_limit' },
         ]);
       }
-      // The audit row names the role only (the kind is in the action's own target type).
-      await writeAudit(db(tx), {
-        userId,
-        actor: `user:${userId}`,
-        action: on ? 'role_mark.set' : 'role_mark.clear',
-        target: { type: 'job_role', id: `${kind}:${r.roleId}` },
-        reason: 'user_request',
-      });
+      // A press that changed nothing (the same one again, or Undo with no mark) leaves no audit row.
+      if (r.changed) {
+        await writeAudit(db(tx), {
+          userId,
+          actor: `user:${userId}`,
+          action: on ? 'role_mark.set' : 'role_mark.clear',
+          target: { type: 'job_role', id: `${kind}:${r.roleId}` },
+          reason: 'user_request',
+        });
+      }
       return { roleId: r.roleId, on };
     },
 

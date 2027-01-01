@@ -27,6 +27,7 @@ describe('role marks repository (T-962)', () => {
     expect(await setRoleMark(tx, 'u', ROLE, 'hidden', true)).toEqual({
       result: 'no_such_role',
       roleId: ROLE,
+      changed: false,
     });
     expect(seen).toHaveLength(1);
   });
@@ -36,6 +37,7 @@ describe('role marks repository (T-962)', () => {
     expect(await setRoleMark(tx, 'u', ROLE, 'hidden', false)).toEqual({
       result: 'removed',
       roleId: 'survivor',
+      changed: false,
     });
     expect(seen[1]).toContain('DELETE FROM user_role_marks');
   });

@@ -24,17 +24,18 @@ export async function setRoleMark(
   roleId: string,
   kind: RoleMarkKind,
   on: boolean,
-): Promise<{ result: SetMarkResult; roleId: string }> {
+): Promise<{ result: SetMarkResult; roleId: string; changed: boolean }> {
   const role = await tx.execute<{ id: string }>(
     sql`SELECT coalesce(merged_into, id) AS id FROM job_roles WHERE id = ${roleId}`,
   );
   const target = role.rows[0]?.id;
-  if (target === undefined) return { result: 'no_such_role', roleId };
+  if (target === undefined) return { result: 'no_such_role', roleId, changed: false };
   if (!on) {
-    await tx.execute(
-      sql`DELETE FROM user_role_marks WHERE user_id = ${userId} AND role_id IN (${roleId}, ${target}) AND kind = ${kind}`,
-    );
-    return { result: 'removed', roleId: target };
+    // Every mark that reads as this role: its own, the role asked for, and any role merged into it.
+    const gone = await tx.execute(sql`
+      DELETE FROM user_role_marks WHERE user_id = ${userId} AND kind = ${kind}
+        AND role_id IN (SELECT id FROM job_roles WHERE id IN (${roleId}, ${target}) OR merged_into = ${target})`);
+    return { result: 'removed', roleId: target, changed: (gone.rowCount ?? 0) > 0 };
   }
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${`user_role_marks:${userId}`}, 0))`,
@@ -43,11 +44,11 @@ export async function setRoleMark(
     SELECT count(*)::text AS n, count(*) FILTER (WHERE role_id = ${target})::text AS here
     FROM user_role_marks WHERE user_id = ${userId} AND kind = ${kind}`);
   if (Number(held.rows[0]?.here ?? 0) === 0 && Number(held.rows[0]?.n ?? 0) >= ROLE_MARK_LIMIT)
-    return { result: 'limit', roleId: target };
-  await tx.execute(sql`
+    return { result: 'limit', roleId: target, changed: false };
+  const added = await tx.execute(sql`
     INSERT INTO user_role_marks (user_id, role_id, kind) VALUES (${userId}, ${target}, ${kind})
     ON CONFLICT (user_id, role_id, kind) DO NOTHING`);
-  return { result: 'set', roleId: target };
+  return { result: 'set', roleId: target, changed: (added.rowCount ?? 0) > 0 };
 }
 
 /** The role ids the person marked, newest first, at most `ROLE_MARK_LIMIT`. */
