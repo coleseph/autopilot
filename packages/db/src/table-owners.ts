@@ -309,6 +309,14 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Platform: daily send health counts, platform-internal (T-959)',
   },
+  fill_switches: {
+    side: 'system',
+    why: 'Platform: the per-system fill switch, platform-internal (T-754)',
+  },
+  fill_pilot_results: {
+    side: 'system',
+    why: 'Platform: own-account fill results, platform-internal (T-754)',
+  },
   send_routes: {
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
