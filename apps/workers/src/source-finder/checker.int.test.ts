@@ -340,7 +340,8 @@ describe.skipIf(DATABASE_URL === undefined)('the source checker (T-971, real Pos
     await gh('flaky-co');
     const key = 'ats:greenhouse:flaky-co';
     const day = 86_400_000;
-    let at = Date.now();
+    // A second ahead: the row's `next_check_at` is now() in microseconds, this clock is in milliseconds.
+    let at = Date.now() + 1000;
     const run = () =>
       runSourceChecker({ data, fetcher: runtime().fetcher, registry, now: () => new Date(at) });
     const seen: unknown[] = [];
