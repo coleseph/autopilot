@@ -12,7 +12,12 @@ import {
   employerAffiliationList,
   employerAffiliationRequest,
 } from './employer-affiliations.js';
+import { employerSearchCards } from './employer-search.js';
 import { withEmployerTx } from './tx.js';
+import { sql } from 'drizzle-orm';
+
+const refused = (re: RegExp) => (e: { cause?: { message?: string } }) =>
+  re.test(e.cause?.message ?? '');
 
 describe.skipIf(DATABASE_URL === undefined)('T-836 affiliations', () => {
   const world = useEmployerWorld();
@@ -137,5 +142,41 @@ describe.skipIf(DATABASE_URL === undefined)('T-836 affiliations', () => {
     ).rejects.toSatisfy((e: { cause?: { message?: string } }) =>
       /code/.test(e.cause?.message ?? ''),
     );
+  });
+  it('T-836: a verified student organisation is refused by the definers that trust `verified`', async () => {
+    const school = await org('school', ids.a1, 'verified');
+    const student = await org('student_org', ids.b1);
+    const made = await as(ids.b1, student, (tx) =>
+      employerAffiliationRequest(tx, { schoolOrgId: school }, TRACE),
+    );
+    const id = made.kind === 'created' ? made.id : '';
+    await as(ids.a1, school, (tx) => employerAffiliationConfirm(tx, id, TRACE));
+    expect(await status(student)).toBe('verified');
+    // Candidate search: the definer itself refuses, not only the route.
+    await expect(
+      as(ids.b1, student, (tx) =>
+        employerSearchCards(tx, {
+          key: Buffer.alloc(32, 1),
+          filters: { workModes: ['remote'] },
+          page: 0,
+          trace: TRACE,
+        }),
+      ),
+    ).rejects.toSatisfy(refused(/not allowed/));
+    // Publishing and reopening a job, whatever the route lets through.
+    await expect(
+      as(ids.b1, student, (tx) =>
+        tx.execute(
+          sql`SELECT employer_reopen_job(${randomUUID()}::uuid, now() + interval '1 day', ${TRACE})`,
+        ),
+      ),
+    ).rejects.toSatisfy(refused(/org_not_verified/));
+    await expect(
+      as(ids.b1, student, (tx) =>
+        tx.execute(
+          sql`SELECT * FROM employer_publish_job(${randomUUID()}::uuid, '{}'::jsonb, 'h', 'b', true, ${TRACE})`,
+        ),
+      ),
+    ).rejects.toSatisfy(refused(/org_not_verified/));
   });
 });
