@@ -13,6 +13,7 @@
     "./billing": "./src/billing/index.ts",
     "./company-pages": "./src/company-pages/index.ts",
     "./current-employer": "./src/current-employer/index.ts",
+    "./saved-searches": "./src/saved-searches/index.ts",
     "./contacts": "./src/contacts/index.ts",
     "./copy-sheet": "./src/copy-sheet/index.ts",
     "./inbox": "./src/inbox/index.ts",
