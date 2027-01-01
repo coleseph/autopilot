@@ -925,6 +925,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'send_presses',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'candidate_visibility',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -992,6 +997,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'source_finder_runs',
     register: '90 days',
     rule: { kind: 'age', column: 'started_at', duration: { amount: 90, unit: 'days' } },
+  },
+  {
+    table: 'auto_runner_slots',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'a fixed set of places per hiring system (T-759); no user data' },
   },
   {
     table: 'send_routes',

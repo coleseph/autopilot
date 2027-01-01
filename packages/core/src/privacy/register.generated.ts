@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'a3a1f09ab701310d4708b7d62092e7d3115c1414cce79057e823137db2c7f892';
+export const REGISTER_HASH = '768de94751c332d27283943e71e0f494d2ba416b6a184748e64d2ed4dc3d120b';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -9032,6 +9032,33 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'auto_runner_slots',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'vendor',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'slot',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'held_until',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'employer_domain_claims',
     owner: 'system',
     retention: 'until the organisation is removed',
@@ -10253,6 +10280,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'moved_from_board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'seen_count',
         cls: 'S0',
         flags: '',
@@ -10317,6 +10349,98 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'lease_until',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_presses',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'client',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'draft_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'form_schema_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'inputs_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'view_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'statements',
+        cls: 'S1',
+        flags: 'UF',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'void_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pressed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'settled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
         flags: '',
       },
     ],
