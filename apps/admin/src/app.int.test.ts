@@ -610,7 +610,8 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     const exported = JSON.parse((await call('GET', '/send-routes.json')).body) as {
       routes: { ats: string; route: string; audience: string; heldSince: string | null }[];
     };
-    expect(exported.routes).toHaveLength(6);
+    // Two for each of the three hiring systems, and the in-app one (T-969).
+    expect(exported.routes).toHaveLength(7);
     expect(exported.routes.filter((r) => r.heldSince !== null).map((r) => r.ats)).toEqual([
       'ashby',
     ]);
