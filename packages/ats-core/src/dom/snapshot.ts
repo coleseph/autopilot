@@ -338,7 +338,7 @@ export function captureDomSnapshot(target?: Document): DomSnapshot {
     );
     const mine =
       /my\s?greenhouse/i.test(said) ||
-      /\bmy\.greenhouse\.io\b/i.test(el.getAttribute('href') || '');
+      ('hostname' in el && String(el.hostname).toLowerCase() === 'my.greenhouse.io');
     const invites =
       /(sign|log)[\s-]?in|auto-?fill|quick apply|create|connect|with my\s?greenhouse/i.test(said);
     const says = /(sign|log)[\s-]?out/i.test(said)
