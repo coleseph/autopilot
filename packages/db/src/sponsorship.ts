@@ -91,3 +91,17 @@ export async function importSignals(tx: Tx, rows: readonly SignalRow[]): Promise
                 file_name = EXCLUDED.file_name, file_url = EXCLUDED.file_url`,
     );
 }
+
+/** The check of a reported match (worker): `kept` shows the signal again and stays shown; `wrong` keeps it hidden. */
+export async function resolveFlag(
+  tx: Tx,
+  companyKey: string,
+  employerId: string,
+  state: 'kept' | 'wrong',
+): Promise<boolean> {
+  const res = await tx.execute(
+    sql`UPDATE sponsorship_flags SET state = ${state}
+         WHERE company_key = ${companyKey} AND employer_id = ${employerId} AND state = 'open'`,
+  );
+  return (res.rowCount ?? 0) > 0;
+}

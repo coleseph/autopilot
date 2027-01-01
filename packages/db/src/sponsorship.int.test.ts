@@ -17,6 +17,7 @@ import {
   flagWrongMatch,
   hiddenPairs,
   importSignals,
+  resolveFlag,
   signalsByKeys,
   type SignalRow,
 } from './sponsorship.js';
@@ -87,5 +88,30 @@ describe.skipIf(DATABASE_URL === undefined)('sponsorship signals (T-855)', () =>
     await expect(
       app.withUserTx(a, (tx) => tx.execute(sql`UPDATE sponsorship_signals SET certified = 999`)),
     ).rejects.toThrow();
+  });
+
+  it('T-855 AC 2: the check shows a kept pair again and keeps a wrong one hidden', async () => {
+    const check = (state: 'kept' | 'wrong', key: string, id: string) =>
+      worker.withSystemTx(
+        { scope: 'sponsorship_import', reason: 'check a reported match', trace: testTraceOrigin() },
+        (tx) => resolveFlag(tx, key, id, state),
+      );
+    await app.withUserTx(randomUUID(), (tx) =>
+      flagWrongMatch(tx, 'northwind data', 'northwind data|WA'),
+    );
+    expect(await check('wrong', 'northwind data', 'northwind data|WA')).toBe(true);
+    expect(await check('kept', 'northwind data', 'northwind data|WA')).toBe(false);
+    expect(await check('kept', 'harbor robotics', 'harbor robotics|CA')).toBe(true);
+    const hidden = await app.withUserTx(randomUUID(), (tx) =>
+      hiddenPairs(tx, ['harbor robotics', 'northwind data']),
+    );
+    expect([...hidden]).toEqual(['northwind data|northwind data|WA']);
+    // A kept pair is not hidden again by a new report.
+    await app.withUserTx(randomUUID(), (tx) =>
+      flagWrongMatch(tx, 'harbor robotics', 'harbor robotics|CA'),
+    );
+    expect(
+      (await app.withUserTx(randomUUID(), (tx) => hiddenPairs(tx, ['harbor robotics']))).size,
+    ).toBe(0);
   });
 });
