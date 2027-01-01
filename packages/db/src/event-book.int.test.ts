@@ -276,4 +276,52 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 booking and the waitlist', ()
     ]);
     expect(await view(stranger)).toEqual([]);
   });
+
+  it('never gives one place to two people, also when they ask at the same moment (T-837 AC 2)', async () => {
+    const s = await slot(booths[0], 60);
+    const bk = await book(users[0], s);
+    await call(users[1], 'event_waitlist_join($1)', [s]);
+    await call(users[2], 'event_waitlist_join($1)', [s]);
+    // The place frees while the second person leaves the queue and a stranger tries to book it.
+    const entry2 = (
+      await admin.query<{ id: string }>(`SELECT id FROM event_waitlist WHERE user_id = $1`, [
+        users[2],
+      ])
+    ).rows[0]?.id;
+    await Promise.all([
+      call(users[0], 'event_cancel_booking($1)', [bk]),
+      call(users[2], 'event_waitlist_leave($1)', [entry2]),
+      book(users[3], s),
+    ]);
+    const bookings = await admin.query(
+      `SELECT user_id FROM event_bookings WHERE slot_id = $1 AND state = 'booked'`,
+      [s],
+    );
+    const offers = await admin.query(
+      `SELECT user_id FROM event_waitlist WHERE target_id = $1 AND state = 'offered'`,
+      [s],
+    );
+    // One place: either the stranger has it, or the first in the queue was offered it. Never both.
+    expect(bookings.rows.length + offers.rows.length).toBeLessThanOrEqual(1);
+    const slotState = (
+      await admin.query<{ state: string }>(`SELECT state FROM event_slots WHERE id = $1`, [s])
+    ).rows[0]?.state;
+    expect(['booked', 'offered', 'open']).toContain(slotState);
+    if (offers.rows.length === 1) {
+      expect(slotState).toBe('offered');
+      // The one offered takes it while another tries at the same moment: exactly one booking results.
+      const entry = (
+        await admin.query<{ id: string }>(`SELECT id FROM event_waitlist WHERE state = 'offered'`)
+      ).rows[0]?.id;
+      await Promise.all([call(users[1], 'event_waitlist_take($1)', [entry]), book(users[3], s)]);
+      expect(
+        (
+          await admin.query(
+            `SELECT 1 FROM event_bookings WHERE slot_id = $1 AND state = 'booked'`,
+            [s],
+          )
+        ).rows,
+      ).toHaveLength(1);
+    }
+  });
 });
