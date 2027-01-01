@@ -10,8 +10,10 @@ ALTER TABLE "employer_verification_disputes" ADD CONSTRAINT "employer_verificati
 ALTER TABLE "employer_domain_claims" DROP CONSTRAINT "employer_domain_claims_method_ck";--> statement-breakpoint
 ALTER TABLE "employer_domain_claims" ADD CONSTRAINT "employer_domain_claims_method_ck" CHECK ("method" IN ('dns', 'file', 'school_contact') AND (("side" = 'hiring' AND "method" IN ('dns', 'file')) OR ("side" = 'campus' AND "method" = 'school_contact')));--> statement-breakpoint
 CREATE UNIQUE INDEX "employer_domain_claims_verified_side_key" ON "employer_domain_claims" USING btree ("domain", "side") WHERE status = 'verified';--> statement-breakpoint
+-- @contract drop-unique employer_domain_claims.employer_domain_claims_verified_key released-in f75a48b1bdc37c8d9ad718a9de2b90b7136215af
 DROP INDEX "employer_domain_claims_verified_key";--> statement-breakpoint
 CREATE UNIQUE INDEX "employer_verification_disputes_open_side_key" ON "employer_verification_disputes" USING btree ("domain", "side") WHERE status = 'open';--> statement-breakpoint
+-- @contract drop-unique employer_verification_disputes.employer_verification_disputes_open_key released-in f75a48b1bdc37c8d9ad718a9de2b90b7136215af
 DROP INDEX "employer_verification_disputes_open_key";--> statement-breakpoint
 GRANT SELECT ("side") ON "employer_domain_claims" TO autopilot_employer;--> statement-breakpoint
 -- The side is the kind of the organisation, set by this trigger (it runs as the inserting role, so it needs
