@@ -7,6 +7,7 @@ import {
   newPhoneContent,
   readyOnComputerContent,
   statusContent,
+  visibilityEndingContent,
   ACCOUNT_KINDS,
   NOTIFY_STATES,
   URGENT_KINDS,
@@ -237,5 +238,20 @@ describe('ready on your computer (T-732 §6)', () => {
       timezone: null,
     });
     expect(saved.channels.ready_on_computer).toEqual({ email: false, push: false });
+  });
+});
+
+describe('visibility ending notice (T-975 D5)', () => {
+  it('T-975: says how many days are left and names no fact of the card or company', () => {
+    const week = visibilityEndingContent(1);
+    const day = visibilityEndingContent(2);
+    expect(week.title).toBe('Employers can find you for 7 more days');
+    expect(day.title).toBe('Employers can find you for 1 more day');
+    for (const c of [week, day]) {
+      expect(c.kind).toBe('visibility_ending');
+      expect(c.link).toBe('/settings');
+      expect(c.body).toContain('Nothing renews by itself');
+      expect(ACCOUNT_KINDS.has(c.kind)).toBe(true);
+    }
   });
 });
