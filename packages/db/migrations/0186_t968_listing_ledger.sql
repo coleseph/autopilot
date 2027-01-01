@@ -45,6 +45,7 @@ CREATE FUNCTION listing_record_embedding(p_model text, p_tokens bigint, p_cost_m
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.mail_gate = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
 AS $$
