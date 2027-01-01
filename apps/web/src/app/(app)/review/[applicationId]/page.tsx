@@ -6,7 +6,7 @@ import {
   FIRST_COVER_NOTE,
   SEND_MOVED_ON,
   sendNote,
-  type SendView,
+  type InAppSendView,
 } from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
@@ -25,7 +25,7 @@ import {
   approveAction,
   downloadResumeAction,
   editBulletAction,
-  sendAction,
+  sendInAppAction,
   skipAction,
 } from './actions.js';
 
@@ -124,7 +124,7 @@ function ApproveOutside({ view }: { view: ReviewView }) {
 }
 
 /** Send for a job an employer wrote in the app, with what the person certifies in full (T-969 D5). */
-function SendInApp({ view, send }: { view: ReviewView; send: SendView }) {
+function SendInApp({ view, send }: { view: ReviewView; send: InAppSendView }) {
   return (
     <>
       <p>{sendNote(view.company)}</p>
@@ -140,7 +140,7 @@ function SendInApp({ view, send }: { view: ReviewView; send: SendView }) {
       ) : null}
       {send.blocker !== null ? <p>{send.blocker}</p> : null}
       <ActionForm
-        action={sendAction}
+        action={sendInAppAction}
         submitLabel="Send"
         pendingText="Sending…"
         disabled={send.blocker !== null}

@@ -15,7 +15,7 @@ export interface InAppJob {
 }
 
 /** What the screen shows around Send; null in the view when the job is on another system. */
-export interface SendView {
+export interface InAppSendView {
   /** The form version on screen; `applications.send` names it. Null while the job has no form. */
   readonly formVersionId: string | null;
   /** The statements the person agrees to by pressing Send, word for word. */
@@ -31,10 +31,10 @@ export const SEND_CLOSED =
 
 const WAITING: ReadonlySet<string> = new Set(['awaiting_review', 'needs_you']);
 
-export function sendView(
+export function inAppSendView(
   data: { readonly inApp?: InAppJob | null | undefined; readonly state?: string },
   approveBlocker: string | null,
-): SendView | null {
+): InAppSendView | null {
   if (data.inApp == null) return null;
   const { formVersionId, takingApplications, certifications } = data.inApp;
   const open = takingApplications && formVersionId !== null;
@@ -65,7 +65,7 @@ export const SEND_REFUSAL_TEXT = {
 } as const;
 type SendRefusal = keyof typeof SEND_REFUSAL_TEXT;
 
-export type SendOutcome =
+export type InAppSendOutcome =
   | { readonly ok: true; readonly sentAt: string }
   | { readonly ok: false; readonly kind: SendRefusal };
 
@@ -96,7 +96,7 @@ export function sendRefusalOf(err: unknown): SendRefusal | null {
   return first.path === 'state' ? 'state' : 'not_sent';
 }
 
-export interface SendPress {
+export interface InAppSendPress {
   readonly applicationId: string;
   /** The draft and form versions that were on screen: anything newer is refused. */
   readonly draftVersion: number;
@@ -108,8 +108,8 @@ export interface SendPress {
 }
 
 /** Approves and sends. A failure with no answer from the route stays the call's own failure. */
-export function sendReview(call: Call, press: SendPress): Promise<Outcome<SendOutcome>> {
-  return call(async (opts): Promise<SendOutcome> => {
+export function sendReview(call: Call, press: InAppSendPress): Promise<Outcome<InAppSendOutcome>> {
+  return call(async (opts): Promise<InAppSendOutcome> => {
     try {
       const sent = await callRoute(
         applicationsSend,

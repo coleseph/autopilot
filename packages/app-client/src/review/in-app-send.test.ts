@@ -13,13 +13,13 @@ import {
   sendRefusalOf,
   sendRefusalText,
   sendReview,
-  sendView,
+  inAppSendView,
   type ReviewData,
-  type SendPress,
+  type InAppSendPress,
 } from './index.js';
 
 const FORM = '018f0000-0000-7000-8000-0000000000f1';
-const press: SendPress = {
+const press: InAppSendPress = {
   applicationId: ID,
   draftVersion: 3,
   formVersionId: FORM,
@@ -113,7 +113,7 @@ describe('sending an application in the app (T-969)', () => {
   it('keeps Send off when the job is closed, has no form, or the draft is not ready', () => {
     const open = { formVersionId: FORM, takingApplications: true, certifications: [] };
     const blocker = (over: object, approve: string | null = null) =>
-      sendView({ inApp: { ...open, ...over } }, approve)?.blocker;
+      inAppSendView({ inApp: { ...open, ...over } }, approve)?.blocker;
     expect(blocker({ takingApplications: false })).toBe(SEND_CLOSED);
     expect(blocker({ formVersionId: null }, 'Fix it')).toBe(SEND_CLOSED);
     expect(blocker({}, 'Fix it')).toBe('Fix it');

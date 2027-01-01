@@ -107,7 +107,10 @@ export async function approveAction(
 }
 
 /** Approves and sends to an employer in the app: one press, on exactly what was on screen (T-969). */
-export async function sendAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+export async function sendInAppAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
   await requireSession();
   const id = idOf(form);
   if (id === null) return fail(NOT_FOUND);
@@ -121,7 +124,7 @@ export async function sendAction(_previous: ActionResult, form: FormData): Promi
   const seen = seenVersion(form);
   const formVersionId = field(form, 'formVersionId');
   if (seen === null || !UUID.test(formVersionId)) return fail(OUTCOME_TEXT.draft_changed);
-  const out = await source.send({
+  const out = await source.sendInApp({
     applicationId: id,
     draftVersion: seen,
     formVersionId,
