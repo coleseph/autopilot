@@ -228,13 +228,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verified-organisation gate at
     expect((await gated()).status).toBe(200);
   });
 
-  it('T-836: a verified school or student organisation gets 403 on a route for employers, and says nothing about why', async () => {
+  it('T-836: a verified school or student organisation gets 403 on the real publish and reopen routes, and says nothing about why', async () => {
     await setStatus('verified');
+    const job = randomUUID();
+    const calls = [
+      () => call('POST', `/v1/employer/orgs/${org}/jobs/${job}/publish`, { flagReasons: [] }),
+      () =>
+        call('POST', `/v1/employer/orgs/${org}/jobs/${job}/reopen`, {
+          closingAt: '2027-03-01T00:00:00.000Z',
+        }),
+    ];
     for (const kind of ['school', 'student_org', 'employer']) {
       await tdb.pool.query('UPDATE employer_orgs SET kind = $2 WHERE id = $1', [org, kind]);
-      const r = await publish();
-      expect([kind, r.status]).toEqual([kind, kind === 'employer' ? 200 : 403]);
-      if (kind !== 'employer') expect(r.body.error?.code).toBe('forbidden');
+      for (const send of calls) {
+        const r = await send();
+        // An employer gets past the kind check and the verified check to the handler, which finds no such job (404);
+        // a school or student organisation is refused at the gate, before the handler reads anything (403).
+        expect([kind, r.status]).toEqual([kind, kind === 'employer' ? 404 : 403]);
+        expect(r.body.error?.code).toBe(kind === 'employer' ? 'not_found' : 'forbidden');
+      }
     }
   });
 
