@@ -1,9 +1,5 @@
 {
-<<<<<<<< HEAD:packages/db/migrations/meta/0158_snapshot.json
-  "id": "4960d6b9-d79f-4ad5-a971-c85f0940ab47",
-========
-  "id": "fda223d2-efcf-45f2-b2bc-a16a54453e7d",
->>>>>>>> 4fccda2f (T-963: match new jobs to saved searches as they arrive (part 2)):packages/db/migrations/meta/0154_snapshot.json
+  "id": "9e13c154-a2d1-4cbd-a8c5-cf963cccba70",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
