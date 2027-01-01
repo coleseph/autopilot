@@ -9,7 +9,7 @@ import { claimDueAlerts, enqueueOutbox, usersWithDueAlerts, type DataAccess } fr
 import { currentOrigin } from '@autopilot/observability';
 
 /** People handled in one run; the rest are due again at the next. */
-export const SAVED_SEARCH_NOTIFY_USERS = 500;
+const SAVED_SEARCH_NOTIFY_USERS = 500;
 
 export interface SavedSearchNotifyDeps {
   readonly data: DataAccess;

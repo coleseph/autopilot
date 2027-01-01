@@ -10,9 +10,9 @@ import { dueSavedSearches, indexCeiling, matchSavedSearch, type DataAccess } fro
 import { currentOrigin } from '@autopilot/observability';
 
 /** Searches handled in one transaction. */
-export const SAVED_SEARCH_BATCH = 500;
+const SAVED_SEARCH_BATCH = 500;
 /** 40 × 500 = 20,000 searches per run. */
-export const SAVED_SEARCH_MAX_BATCHES = 40;
+const SAVED_SEARCH_MAX_BATCHES = 40;
 
 export interface SavedSearchMatchDeps {
   readonly data: DataAccess;
