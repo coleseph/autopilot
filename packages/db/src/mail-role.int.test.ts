@@ -137,7 +137,14 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
           WHERE p.proname IN ('app_mail_recipient', 'app_mail_objects', 'app_mail_copies_due') AND NOT r.rolsuper AND r.rolname LIKE 'autopilot\\_%'
             AND has_function_privilege(r.oid, p.oid, 'EXECUTE') ORDER BY 1`,
       ),
-    ).toEqual(['autopilot_mail', 'autopilot_mail_login', 'autopilot_migrator']);
+      // T-1016: the forwarder may ask which rows still owe an object (app_mail_objects) before it deletes one.
+    ).toEqual([
+      'autopilot_forward',
+      'autopilot_forward_login',
+      'autopilot_mail',
+      'autopilot_mail_login',
+      'autopilot_migrator',
+    ]);
   });
 
   it('T-1014 AC 8: every policy that lets it in names the person, and none a schedule or a queue', async () => {
