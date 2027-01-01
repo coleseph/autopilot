@@ -278,6 +278,7 @@ export const fakeSavedSearches: SavedSearchService = {
 export const fakeGmail: GmailConnectService = {
   status: () =>
     Promise.resolve({
+      offered: true,
       connected: false,
       status: 'not_connected',
       mode: null,

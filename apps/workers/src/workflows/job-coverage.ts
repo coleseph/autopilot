@@ -73,6 +73,11 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
     reason: "a loop of the crawl role's lane run (companyPagesLoop), not a job of its own",
     owner: 'T-951',
   },
+  runBoardConfirmation: {
+    reason:
+      "a step of the crawl role's company pages loop (companyPagesLoop), not a job of its own",
+    owner: 'T-894',
+  },
   runDirectorySeed: {
     reason:
       'ops CLI (pnpm ops:seed-directory <file>), run by a person; the import is a one-time file',
