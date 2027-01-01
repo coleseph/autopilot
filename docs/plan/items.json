@@ -4638,7 +4638,7 @@
   "dec": [],
   "hot": "apps/web/applications",
   "title": "Show what was sent, what is waiting and why",
-  "delivers": "With no click there is no moment when the user sees an application go, so the app must show it. On Today and Applications: sent automatically (when, from where, what was sent, with the snapshot), waiting for your browser to open, waiting for tomorrow's limit, needs one click and the exact reason, asked once, and check this one. A daily summary notification, a pause button on every page that lists sends, and an undo window before a send that the user can set to zero. When jobs wait for the person's press, Today puts them first, the one that closes soonest on top, with 'Go through them one by one' (page 2 of the mock-ups, https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ). When a limit stops sending, the page says which one was reached: the daily limit for automatic sending or the plan's own. A waiting job that closes before the limit starts again says so, with the link to apply on the employer's site. The daily summary and Today say how many jobs were found, skipped, sent and waiting; on a day with nothing sent they name the most common reason and link to the setting behind it (from user feedback on competitors, 2026-12-31). While sending is paused, the waiting list can be read and emptied in one step, after a confirmation that shows the count; the jobs go to the Skipped tab, where they can be brought back for 30 days. When five prepared applications wait for the person's press, no more of that kind are prepared until one is sent or skipped (cole, 2026-12-31: 'Yes, pause at five'); new matches still show, Today says why preparing stopped, and automatic sending goes on. The number is one constant.",
+  "delivers": "With no click there is no moment when the user sees an application go, so the app must show it. On Today and Applications: sent automatically (when, from where, what was sent, with the snapshot), waiting for your browser to open, waiting for tomorrow's limit, needs one click and the exact reason, asked once, and check this one. A daily summary notification, a pause button on every page that lists sends, and an undo window before a send that the user can set to zero. When jobs wait for the person's press, Today puts them first, the one that closes soonest on top, with 'Go through them one by one' (page 2 of the mock-ups, https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ). When a limit stops sending, the page says which one was reached: the daily limit for automatic sending or the plan's own. A waiting job that closes before the limit starts again says so, with the link to apply on the employer's site. The daily summary and Today say how many jobs were found, skipped, sent and waiting; on a day with nothing sent they name the most common reason and link to the setting behind it (from user feedback on competitors, 2026-12-31). While sending is paused, the waiting list can be read and emptied in one step, after a confirmation that shows the count; the jobs go to the Skipped tab, where they can be brought back for 30 days. When five prepared applications wait for the person's press, no more of that kind are prepared until one is sent or skipped (cole, 2026-12-31: 'Yes, pause at five'); new matches still show, Today says why preparing stopped, and automatic sending goes on. The number is one constant. T-759 stores and returns the reason for a wait; this item uses the same codes and adds none of its own.",
   "acc": [
    "Every automatic send can be opened to the exact answers and files that were sent",
    "Each waiting or one-click item states its reason in one sentence with the next step",
@@ -5903,7 +5903,7 @@
   ],
   "hot": "packages/core/policy",
   "title": "Our cloud sends first, and nobody has to install anything",
-  "delivers": "cole chose this on 2026-12-31 ('Cloud now, test sign-in after launch'); ADR-0042 holds the rules. Today `chooseSendRoute` (packages/core/src/policy/send-route.ts) picks a paired extension first and the runner only after 24 hours without one. Turn the order around for Greenhouse, Lever and Ashby: the runner when its T-959 switch is open for that person, otherwise the extension when it is paired and T-957 is on main, otherwise wait with the reason. Every rule of the send check, the approval, the terms register and SubmitGate stays. **Network first:** the runner network is a /23 with /27 subnets and at most 25 attempts at once per hiring system, near its limit at about 1,000 users (Architect's estimate), and changing it later replaces the whole network. Its first pull request picks the range and the cap for the first year and must be on main before the first production deploy. It lays out the address blocks for three zones from the start and builds one, because adding a zone later can move the blocks of the existing subnets. It runs in one zone in dev, staging and the production pilot; three zones is a named step in the runbook before a system opens to everyone. **At the cap an attempt waits its turn;** today the launch fails and the application falls back to a press. **At a visible check, an emailed code or a login** the runner stops as ADR-0034 says, and the person gets the prepared answers and the link to send it in their own browser. **Pilot order,** in docs/runbooks/auto-runner-gate.md: first deploy with the task limit raised, the four network checks of infra.md, 100 clean fixture runs on the deployed commit, the T-959 switch for the owner only, 20 watched runs per system on cole's own account and by cole's own choice of jobs, the reviewer's date, and only then the switch for others. The pilot records minutes per attempt, image size and the checks met per system, so the cost and the share a server can finish are measured. The runbook's old note about an `auto_runner` flag for others is replaced by the T-959 switch. No screen tells a person to install the extension before they can send; it is offered only on a form where it helps.",
+  "delivers": "cole chose this on 2026-12-31 ('Cloud now, test sign-in after launch'); ADR-0042 holds the rules. Today `chooseSendRoute` (packages/core/src/policy/send-route.ts) picks a paired extension first and the runner only after 24 hours without one. Turn the order around for Greenhouse, Lever and Ashby: the runner when its T-959 switch is open for that person, otherwise the extension when it is paired and T-957 is on main, otherwise wait with the reason. Every rule of the send check, the approval, the terms register and SubmitGate stays. **Network first:** the runner network is a /23 with /27 subnets and at most 25 attempts at once per hiring system, near its limit at about 1,000 users (Architect's estimate), and changing it later replaces the whole network. Its first pull request picks the range and the cap for the first year and must be on main before the first production deploy. It lays out the address blocks for three zones from the start and builds one, because adding a zone later can move the blocks of the existing subnets. It runs in one zone in dev, staging and the production pilot; three zones is a named step in the runbook before a system opens to everyone. **At the cap an attempt waits its turn;** today the launch fails and the application falls back to a press. **At a visible check, an emailed code or a login** the runner stops as ADR-0034 says, and the person gets the prepared answers and the link to send it in their own browser. **Pilot order,** in docs/runbooks/auto-runner-gate.md: first deploy with the task limit raised, the four network checks of infra.md, 100 clean fixture runs on the deployed commit, the T-959 switch for the owner only, 20 watched runs per system on cole's own account and by cole's own choice of jobs, the reviewer's date, and only then the switch for others. The pilot records minutes per attempt, image size and the checks met per system, so the cost and the share a server can finish are measured. The runbook's old note about an `auto_runner` flag for others is replaced by the T-959 switch. No screen tells a person to install the extension before they can send; it is offered only on a form where it helps. **The reason is part of this item:** the API returns why an application waits, as one closed code (the 25 at once for that hiring system, the daily limit, the switch), and the application's own page on web and phone says it in one sentence. T-960 then brings the reasons together on Today.",
   "acc": [
    "With no extension paired, a covered fixture application on each of the three systems is sent by the runner and recorded once; with one paired, the runner still goes first (route table test)",
    "With the runner's switch closed or unreadable for that system, nothing is sent by it, and the reason is shown",
@@ -6389,6 +6389,49 @@
   "round": 12
  },
  {
+  "id": "T-1021",
+  "wave": 11,
+  "lane": "U",
+  "model": "S",
+  "review": true,
+  "size": "S",
+  "pri": "HIGH",
+  "deps": [
+   "T-1010"
+  ],
+  "dec": [],
+  "hot": "apps/web/applications",
+  "title": "Say 'I sent it myself' on web and phone",
+  "delivers": "Found by lane O4 on T-759. The copy sheet on the web tells the person to mark a sent application 'from the browser extension or the application page', and the application page has no such control; the phone has none either. Only the extension can record it. Once our cloud goes first and nobody needs the extension, a person who finishes an application on the employer's site has no way to tell us, so the job stays on their list, could be sent a second time, and does not count toward the daily limit as T-1010 asks. Add 'I sent it myself' to the application page and the copy sheet, on web and phone, through the event that exists (`mark_submitted_manually`). Today that event starts only from `awaiting_review`, `approved` and `manual_prep`. An application that the cloud gave back at a visible check, an emailed code or a login is in `needs_you`, and one waiting in line for the cloud is in `auto_ready`; both must be able to take it too. Marking a waiting one takes it out of the line in the same transaction. While an application is being sent the control is not offered. After an unclear result it is the answer to 'Did it arrive?'. The mark reads 'sent, you told me', is never shown as confirmed by the site, and does not enter the record of how well a way of sending works (T-959). One press of Undo takes it back to where it was, as for an observed send. Undo never starts a send by itself: an application that was waiting for the cloud comes back as one that waits for the person's press.",
+  "acc": [
+   "The application page and the copy sheet offer it on web and phone, and every sentence that points to the control names a place where it exists",
+   "It works from each state in which a person can have sent it, also after the cloud stopped at a check, an emailed code or a login (table test)",
+   "A marked application is never sent by the cloud or the extension, also when the mark and the claim come at the same moment (two-connection test)",
+   "It is not offered and is refused while the application is being sent",
+   "It counts once toward the daily limit and is never shown or counted as confirmed by the site",
+   "Undo brings back the earlier state, stops the count and starts no send (test)",
+   "The state changes only through the state machine, with an audit event",
+   "Each new action has a parity row"
+  ],
+  "tests": [
+   "State machine table tests",
+   "Two-connection test against the claim",
+   "Browser and phone journeys with axe"
+  ],
+  "files": [
+   "packages/core/src/state-machine/*",
+   "packages/db/src/applications.ts",
+   "packages/contracts/src/applications.ts",
+   "apps/api/src/applications/*",
+   "apps/web/src/app/(app)/applications/**",
+   "packages/app-client/**",
+   "apps/mobile/src/**",
+   "docs/plan/mobile/tools/parity.py"
+  ],
+  "why": "Small and close to existing code; Opus reviews because it must never lead to a second send.",
+  "round": 4
+ },
+ {
   "id": "T-832",
   "wave": 11,
   "lane": "D",
@@ -6654,7 +6697,8 @@
    "No employer route, page, export, email or log returns who used a seat, when, or how many are used (planted-value test); asking for a refund or trying a code again tells the employer nothing either",
    "Two people racing on one code give one seat, and a replayed Stripe webhook creates no second pack",
    "The purchase uses the hosted Stripe page, and a whole pack can be refunded while its codes are unopened; after that no refund, and no refusal of one, depends on whether seats are used",
-   "With the flag off, no page sells a seat"
+   "With the flag off, no page sells a seat",
+   "A work address of the employer who bought the seats is refused as the account's address, also when it arrives through 'Continue with Google' (test)"
   ],
   "tests": [
    "Stripe test-mode integration tests",
@@ -8542,11 +8586,12 @@
   "dec": [],
   "hot": "apps/admin/queue",
   "title": "One work queue for operators",
-  "delivers": "Closes F-87. Staff have separate pages for sessions, billing, grants, outbox and terms, and no list of what waits for a person: employer and school verifications, reported postings, reported employers and events, crawler proposals, wrong sponsorship matches, stuck exports. Build one queue with kind, age, promise time, owner and a link to the right audited action, a daily summary, and an alarm when something passes its time. It shows no candidate data beyond what each existing page already allows.",
+  "delivers": "Closes F-87. Staff have separate pages for sessions, billing, grants, outbox and terms, and no list of what waits for a person: employer and school verifications, reported postings, reported employers and events, crawler proposals, wrong sponsorship matches, stuck exports. Build one queue with kind, age, promise time, owner and a link to the right audited action, a daily summary, and an alarm when something passes its time. It shows no candidate data beyond what each existing page already allows. The daily summary is the top of the queue page, computed when it is opened: for each kind, how many wait, came in and were closed in the last 24 hours, are due within 24 hours and are overdue. It counts only the kinds that the staff member's role may see, and no summary email is sent, because one would show counts to people without the role. What has to reach somebody who does not open the page goes through the existing alarm topic: one alarm for each overdue item, and a second one of `ticket` level while anything is due within 24 hours. Both name only the environment and link to the queue.",
   "acc": [
    "Every kind of staff task in the code appears in the queue, enforced by a test that lists the producers",
    "A staff member without a role sees neither the item nor its count",
-   "An overdue item raises one alarm"
+   "An overdue item raises one alarm",
+   "The alarm for items due within 24 hours fires and clears by itself, and neither alarm names a kind, count, company or person (test)"
   ],
   "tests": [
    "Producer list test",
