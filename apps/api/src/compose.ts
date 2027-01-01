@@ -389,6 +389,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       adapters: [greenhouse, lever, ashby],
       allowFixtureHosts: isLocal(cfg.ENV),
       sendPress: sendPressDeps(switches.autoKilled, isLocal(cfg.ENV)),
+      selfSent: { db, keys: keyring },
     }),
     documents,
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
