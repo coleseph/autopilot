@@ -405,20 +405,22 @@ export async function upsertDiscoveredJobs(
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,
                         location, remote_type, comp_min, comp_max, pay_min, pay_max,
-                        comp_currency, employment_type, employment_type_source, description_text,
+                        comp_period, pay_orig_min, pay_orig_max, comp_currency, employment_type, employment_type_source, description_text,
                         posted_at, first_seen_at, last_seen_at, terms_flags,
                         normalized_title, description_hash, content_hash, version, enrich_status,
                         listing_hash, content_changed_at)
       SELECT ${input.sourceId}::uuid, ${input.boardId}::uuid,
              (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
              r.external_id, r.canonical_url, r.title, r.location, r.remote_type, r.comp_min,
-             r.comp_max, r.pay_min, r.pay_max, r.comp_currency, r.employment_type,
+             r.comp_max, r.pay_min, r.pay_max, r.comp_period, r.pay_orig_min, r.pay_orig_max,
+             r.comp_currency, r.employment_type,
              r.employment_type_source, r.description_text, r.posted_at, now(), now(),
              r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
              r.listing_hash, now()
         FROM jsonb_to_recordset(${jsonRows(chunk)}::jsonb) AS r(
                external_id text, canonical_url text, title text, location text, remote_type text,
                comp_min integer, comp_max integer, pay_min bigint, pay_max bigint,
+               comp_period text, pay_orig_min numeric, pay_orig_max numeric,
                comp_currency text, employment_type text, employment_type_source text,
                description_text text, posted_at timestamptz, terms_flags jsonb, normalized_title text,
                description_hash text, content_hash text, listing_hash text)

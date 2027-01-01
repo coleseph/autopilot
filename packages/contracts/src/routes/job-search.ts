@@ -99,6 +99,10 @@ export const RoleSummary = z.object({
       max: z.number().nullable(),
       currency: z.string().nullable(),
       source: z.enum(['ats', 'text']),
+      /** How the posting wrote the pay; min and max are yearly, computed (2,080 hours, 12 months) when not a year. */
+      period: z.enum(['year', 'month', 'hour']),
+      /** The figures as the posting wrote them, for an hour or a month; null for a yearly figure. */
+      original: z.object({ min: z.number(), max: z.number() }).nullable(),
     })
     .nullable(),
   seniority: z.string().nullable(),
