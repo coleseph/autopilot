@@ -75,29 +75,32 @@ const no = (reason: FillTermsReason, entryHash?: string): Decision => ({
 const field = (row: unknown, key: string): unknown =>
   (row as Record<string, unknown> | null | undefined)?.[key];
 
+/** For an entry that is not barred: `resolve` has answered for every barred one before this. */
 function decide(entry: FillTermsEntry, input: FillTermsResolveInput): Decision {
   const entryHash = fillEntryContentHash(entry);
-  if (entry.verdict === 'fill_barred') return no('fill_terms_barred', entryHash);
   if (input.today > entry.rereadBy) return no('fill_terms_expired', entryHash);
+  // A confirmation that does not read as one counts for nothing.
   const live = input.confirmations
     .map((c) => FillTermsConfirmationSchema.safeParse(c))
-    .flatMap((p) => (p.success ? [p.data] : []))
     .filter(
-      (c) => c.system === entry.system && c.entryHash === entryHash && c.withdrawnAt === null,
+      (p): p is typeof p & { success: true } =>
+        p.success &&
+        p.data.system === entry.system &&
+        p.data.entryHash === entryHash &&
+        p.data.withdrawnAt === null,
     );
   if (live.length === 0) return no('fill_terms_unconfirmed', entryHash);
   const counsel =
     entry.needs === 'counsel' ||
     FILL_COUNSEL_ALWAYS.includes(entry.system) ||
     input.audience === 'everyone';
-  if (counsel && !live.some((c) => c.capacity === 'counsel'))
+  if (counsel && !live.some((p) => p.data.capacity === 'counsel'))
     return no('fill_terms_need_counsel', entryHash);
   return { allowed: true, reason: 'fill_terms_allow', entryHash };
 }
 
 function resolve(input: FillTermsResolveInput): Decision {
   const rows = input.register.entries.filter((r) => field(r, 'system') === input.system);
-  if (rows.length === 0) return no('fill_terms_unread');
   // Barred first, also for a row that does not parse and when a system is listed twice.
   if (rows.some((r) => field(r, 'verdict') === 'fill_barred')) {
     const parsed = FillTermsEntrySchema.safeParse(
@@ -105,6 +108,7 @@ function resolve(input: FillTermsResolveInput): Decision {
     );
     return no('fill_terms_barred', parsed.success ? fillEntryContentHash(parsed.data) : undefined);
   }
+  // No row is unread, and so is a system listed twice.
   if (rows.length !== 1) return no('fill_terms_unread');
   const parsed = FillTermsEntrySchema.safeParse(rows[0]);
   return parsed.success ? decide(parsed.data, input) : no('fill_terms_unread');

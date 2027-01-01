@@ -16,12 +16,14 @@ import {
 import { describe, expect, it } from 'vitest';
 import snapshotFile from './fill-terms.hashes.json';
 import {
+  FILL_EARLY_SAVING_DECIDED,
   FILL_TERMS_REGISTER,
   FILL_TERMS_REGISTER_VERSION,
   fillEntryContentHash,
   resolveFillTerms,
 } from './fill-terms.js';
-import { TERMS_REGISTER, entryContentHash } from './submission-terms.js';
+import { sha256Hex } from './sha256.js';
+import { TERMS_REGISTER, canonicalTermsJson, entryContentHash } from './submission-terms.js';
 
 const SNAPSHOT: Record<string, Record<string, string>> = snapshotFile;
 const TODAY = '2027-01-10';
@@ -218,6 +220,54 @@ describe('resolveFillTerms (T-754 D15)', () => {
     expect(r).toMatchObject({ allowed: false, reason: 'fill_terms_barred' });
   });
 
+  it('names the entry it decided on, and names none when there is none to name', () => {
+    const allowed = entry();
+    const barred = entry({ verdict: 'fill_barred' });
+    const reg = (entries: unknown[]) => ({ version: 'fill-terms-v1', entries });
+    expect(resolveFillTerms(ask()).entryHash).toBe(fillEntryContentHash(allowed));
+    expect(resolveFillTerms(ask({ register: reg([barred]) })).entryHash).toBe(
+      fillEntryContentHash(barred),
+    );
+    // Listed twice: the hash is the barred row's, wherever it stands.
+    expect(resolveFillTerms(ask({ register: reg([allowed, barred]) })).entryHash).toBe(
+      fillEntryContentHash(barred),
+    );
+    const unread = resolveFillTerms(ask({ register: reg([]) }));
+    expect(unread.reason).toBe('fill_terms_unread');
+    expect('entryHash' in unread).toBe(false);
+    const junk = resolveFillTerms(
+      ask({ register: reg([{ system: 'workable', verdict: 'fill_barred', junk: true }]) }),
+    );
+    expect('entryHash' in junk).toBe(false);
+  });
+
+  it('an unreadable confirmation in the list neither counts nor spoils a readable one', () => {
+    const e = entry();
+    const r = resolveFillTerms(ask({ confirmations: [{ junk: true }, null, confirmation(e)] }));
+    expect(r).toMatchObject({ allowed: true, reason: 'fill_terms_allow' });
+  });
+
+  it('counsel among several live confirmations is enough where counsel is needed', () => {
+    const e = entry();
+    const r = resolveFillTerms(
+      ask({
+        audience: 'everyone',
+        confirmations: [confirmation(e), confirmation(e, { capacity: 'counsel' })],
+      }),
+    );
+    expect(r).toMatchObject({ allowed: true, reason: 'fill_terms_allow' });
+  });
+
+  it('an unusable input finds the barred row among others, and only for the system asked', () => {
+    const barred = { system: 'workable', verdict: 'fill_barred' };
+    const other = { system: 'smartrecruiters', verdict: 'fill_allowed' };
+    const bad = (system: string, entries: unknown[]) =>
+      resolveFillTerms({ system, today: 'x', register: { entries } });
+    expect(bad('workable', [null, other, barred]).reason).toBe('fill_terms_barred');
+    expect(bad('smartrecruiters', [other, barred]).reason).toBe('fill_terms_unread');
+    expect(bad('workable', [other]).reason).toBe('fill_terms_unread');
+  });
+
   it('is exhaustive over system, audience and capacity: allowed only in the rows the rule names', () => {
     for (const system of PERSON_SENDS_SYSTEMS) {
       const always = FILL_COUNSEL_ALWAYS.includes(system);
@@ -255,6 +305,10 @@ describe('the fill register lint (T-754 D15)', () => {
       problems.push('names a site that is never automated');
     return problems;
   };
+
+  it('early saving is not decided in this part, so no switch may leave nobody', () => {
+    expect(FILL_EARLY_SAVING_DECIDED).toBe(false);
+  });
 
   it('the shipped register is clean', () => {
     expect(lint(FILL_TERMS_REGISTER)).toEqual([]);
@@ -308,6 +362,8 @@ describe('the fill register lint (T-754 D15)', () => {
     expect(fillEntryContentHash({ ...a, verdict: 'fill_barred' })).not.toBe(
       fillEntryContentHash(a),
     );
+    // The subject is part of what is hashed, so the same words about sending hash differently.
+    expect(fillEntryContentHash(a)).toBe(sha256Hex(canonicalTermsJson({ subject: 'fill', ...a })));
     const sendHashes = TERMS_REGISTER.map(entryContentHash);
     expect(sendHashes).not.toContain(fillEntryContentHash(a));
   });

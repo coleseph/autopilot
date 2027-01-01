@@ -39,12 +39,7 @@ export {
   type SignInDevice,
   type SignInDeviceOutcome,
 } from './known-devices.js';
-export {
-  postingFlag,
-  reportPosting,
-  userKnowsJob,
-  type PostingReportInput,
-} from './posting-reports.js';
+export * from './posting-reports.js';
 export {
   AUTO_FLAG_SIGNALS,
   applicationPostingFlagged,
