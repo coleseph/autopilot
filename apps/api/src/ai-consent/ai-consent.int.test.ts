@@ -190,8 +190,39 @@ describe.skipIf(DATABASE_URL === undefined)('T-924 AI consent (real Postgres)', 
   });
 
   it('withdraws: declined at the current version, the answer is not asked again, one audit row (AC 2, 3)', async () => {
+    // T-979 AC 8: each person holds a stored model answer when A withdraws.
+    for (const u of [A, B]) {
+      await tdb.pool.query(
+        `INSERT INTO matches (user_id, profile_id, policy_version, status, score, components,
+                              rerank_key, rerank_tries, rerank_tried_at)
+         SELECT $1, id, 'p1', 'scored', 70,
+                '{"rerank": {"value": 5, "note": "model words"}}'::jsonb, 'k1', 0, now()
+           FROM profiles WHERE user_id = $1`,
+        [u],
+      );
+    }
+    await tdb.pool.query('UPDATE profiles SET match_requested_at = NULL');
     const res = await call(A, 'DELETE', '/v1/ai-consent?client=web');
     expect(res.statusCode, res.body).toBe(200);
+    const kept = await tdb.pool.query<{
+      user_id: string;
+      key: string | null;
+      rerank: { value: number | null; note: string };
+    }>(
+      "SELECT user_id, rerank_key AS key, components -> 'rerank' AS rerank FROM matches ORDER BY user_id",
+    );
+    expect(kept.rows.find((r) => r.user_id === A)).toMatchObject({
+      key: null,
+      rerank: { value: null, note: 'not reranked' },
+    });
+    expect(kept.rows.find((r) => r.user_id === B)).toMatchObject({
+      key: 'k1',
+      rerank: { value: 5 },
+    });
+    const asked = await tdb.pool.query<{ user_id: string }>(
+      'SELECT user_id FROM profiles WHERE match_requested_at IS NOT NULL',
+    );
+    expect(asked.rows).toEqual([{ user_id: A }]);
     const body = res.json<{ answer: string; stopped: string[] }>();
     expect(body.answer).toBe('declined');
     expect(body.stopped).toEqual([...AI_DISCLOSURE.without]);

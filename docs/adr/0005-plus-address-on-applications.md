@@ -1,6 +1,6 @@
 # ADR-0005 — Plus address on applications by default
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by ADR-0043
 - **Date:** 2026-12-19
 - **Deciders:** cole
 - **Source:** D-04b

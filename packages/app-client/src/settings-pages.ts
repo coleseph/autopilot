@@ -35,6 +35,11 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     summary: 'Whether we send applications for you within your limits, or show you each one first.',
   },
   {
+    href: '/settings/employer',
+    label: 'Current employer',
+    summary: 'Who you work for now, and whether we may apply there.',
+  },
+  {
     href: '/settings/data',
     label: 'Your data',
     summary: 'Export what we hold about you, or delete your account.',

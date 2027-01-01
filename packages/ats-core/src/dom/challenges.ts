@@ -183,7 +183,7 @@ export function challengeClassOf(challenges: readonly Challenge[]): ChallengeCla
 }
 
 /**
- * The checks that stop a run. While passive checks are closed (the default, and always until the
+ * The checks that stop a run. While passive checks are closed (the default, and in the runner until the
  * system's T-959 switch is on) that is every check, exactly as before T-954. When they are open,
  * only interactive ones stop it; passive ones are left alone, never touched or waited on.
  */
