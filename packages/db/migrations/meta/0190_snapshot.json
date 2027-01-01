@@ -1,9 +1,5 @@
 {
-<<<<<<<< HEAD:packages/db/migrations/meta/0185_snapshot.json
-  "id": "561b6bb5-4f4d-4ff2-89f8-aaf09b2cc29e",
-========
   "id": "15aa8139-0cc9-47a1-b921-64168785ae7a",
->>>>>>>> origin/t-836-student-claims:packages/db/migrations/meta/0190_snapshot.json
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
