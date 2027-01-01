@@ -378,7 +378,6 @@ export async function loadListingHashes(tx: Tx, boardId: string): Promise<Map<st
   return new Map(r.rows.map((row) => [row.external_id, row.listing_hash]));
 }
 
-
 /**
  * Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags (T-301) and a
  * content hash (T-306): when the hash changes the job's version goes up and it is queued for
