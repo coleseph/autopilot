@@ -44,10 +44,11 @@ export const APPS = {
   },
   workers: {
     // `mail.js` is the mail service (T-1014), its own process and login; `mail-parse.js` the child that
-    // reads one hostile message for it.
+    // reads one hostile message for it. `forward.js` is the forwarder (T-1016), its own process and login.
     entries: {
       main: 'apps/workers/src/main.ts',
       mail: 'apps/workers/src/mail-main.ts',
+      forward: 'apps/workers/src/forward-main.ts',
       'mail-parse': 'apps/workers/src/inbound/parse-child.ts',
     },
     assets: [
