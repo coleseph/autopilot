@@ -38,7 +38,7 @@ export async function withdrawBoardConfirmation(
       UNION SELECT j.id FROM jobs j
              WHERE j.duplicate_of IN (SELECT id FROM mine)
                 OR j.duplicate_of IN (SELECT duplicate_of FROM mine WHERE duplicate_of IS NOT NULL))
-    UPDATE jobs SET dedupe_fingerprint = NULL, content_changed_at = now()
+    UPDATE jobs SET dedupe_fingerprint = NULL, duplicate_of = NULL, content_changed_at = now()
      WHERE id IN (SELECT id FROM ids)
        AND (board_id = ${boardId} OR description_text IS NOT NULL)`);
   const own = await tx.execute<{ id: string }>(sql`
@@ -46,7 +46,7 @@ export async function withdrawBoardConfirmation(
     RETURNING id`);
   const companyId = own.rows[0]?.id ?? null;
   await tx.execute(sql`
-    UPDATE company_boards SET company_id = ${companyId}, confirmed_via = NULL,
+    UPDATE company_boards SET company_id = ${companyId}, confirmed_via = NULL, confirm_pending_at = NULL, confirm_company_id = NULL,
            confirm_blocked_at = CASE WHEN ${w.blockedByStaff} THEN now() ELSE confirm_blocked_at END
      WHERE id = ${boardId}`);
   await tx.execute(sql`UPDATE jobs SET company_id = ${companyId} WHERE board_id = ${boardId}`);

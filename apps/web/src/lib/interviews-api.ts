@@ -3,7 +3,7 @@
  * `@autopilot/app-client/interviews`; web supplies its cookie transport through `call()`.
  */
 import * as api from '@autopilot/app-client/interviews';
-import type { InterviewItem } from '@autopilot/contracts';
+import type { InterviewItem, InterviewKind } from '@autopilot/contracts';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
 export function loadInterviews(deps: SupportApiDeps): Promise<Outcome<readonly InterviewItem[]>> {
@@ -32,4 +32,12 @@ export function linkInterviewItem(
   applicationId: string,
 ): Promise<Outcome<string>> {
   return api.linkInterview((fn) => call(deps, fn), itemId, applicationId);
+}
+
+export function setInterviewKindOf(
+  deps: SupportApiDeps,
+  itemId: string,
+  kind: InterviewKind,
+): Promise<Outcome<string>> {
+  return api.setInterviewKind((fn) => call(deps, fn), itemId, kind);
 }

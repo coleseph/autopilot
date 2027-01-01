@@ -18,6 +18,7 @@ import { companies, jobs } from './discovery.js';
 import { users } from './identity.js';
 import { experienceItems } from './experience.js';
 import { emailEvents } from './inbox.js';
+import { kindChecks } from './interview-kind-checks.js';
 import { files } from './storage.js';
 
 /** interview_items (user, T-506). Retention: until the user deletes it or the account (crypto-shred, D-16). */
@@ -41,6 +42,9 @@ export const interviewItems = pgTable(
     senderVerified: boolean('sender_verified').default(false).notNull(), // S1
     /** When the organizer cancelled the invitation (T-847); the item stays so the person sees it. */
     cancelledAt: timestamp('cancelled_at', TZ), // S1
+    /** The kind of interview (T-845): suggested from the invitation, or chosen by the person. */
+    kind: text('kind'), // S1
+    kindSource: text('kind_source'), // S1
     ...timestamps(),
   },
   (t) => [
@@ -51,6 +55,7 @@ export const interviewItems = pgTable(
     uniqueIndex('interview_items_user_event_key')
       .on(t.userId, t.emailEventId)
       .where(sql`email_event_id is not null`),
+    ...kindChecks(t),
     check(
       'interview_items_status_ck',
       sql`${t.status} in ('to_schedule', 'scheduled', 'done', 'dismissed')`,
