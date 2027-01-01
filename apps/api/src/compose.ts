@@ -16,14 +16,7 @@ import {
   type FlagDefinition,
 } from '@autopilot/config';
 import type { UserKeyring } from '@autopilot/crypto';
-import {
-  AwsKms,
-  ImportKeyService,
-  LocalKms,
-  SharedCopyKeyService,
-  type KeyManagementService,
-} from '@autopilot/crypto';
-import { sharedWriter } from '@autopilot/sending';
+import { AwsKms, ImportKeyService, LocalKms, type KeyManagementService } from '@autopilot/crypto';
 import {
   createDataAccess,
   createWrappedKeyStore,
@@ -73,7 +66,6 @@ import { notesDeps } from './experience/notes.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
 import { createDocumentsService } from './applications/documents.js';
-import { createInAppSendService } from './applications/in-app.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
 import { createDevDirObjectStore } from './files/dev-dir-store.js';
@@ -96,6 +88,7 @@ import { createSendApprovalService } from './send-approval/service.js';
 import { catalogAndSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createSessionRevoker } from './privacy/session-revoker.js';
+import { inAppSend, sharedCopyKeys } from './compose-in-app.js';
 import {
   buildContactKeys,
   buildEmailFingerprintKeys,
@@ -108,7 +101,7 @@ import { createQueueService } from './queue/service.js';
 import { createNotificationsService } from './notifications/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
-import { sharedCopyKms, SubjectBoundKeyring, subjectBoundKms } from './routing/subject.js';
+import { SubjectBoundKeyring, subjectBoundKms } from './routing/subject.js';
 
 export { CompositionError, type ApiClients, type Ctx, type Keys };
 
@@ -189,10 +182,7 @@ function buildKeys(ctx: Ctx): Keys {
     notifyKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'notify');
     copiesKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'shared');
   }
-  const copyKeys =
-    copiesKeyId === undefined
-      ? undefined
-      : new SharedCopyKeyService(sharedCopyKms(kms), copiesKeyId);
+  const copyKeys = sharedCopyKeys(kms, copiesKeyId);
   // CO-19: inside a request, a key operation may only name the authenticated subject.
   kms = subjectBoundKms(kms);
   const keyring = new SubjectBoundKeyring({
@@ -277,17 +267,6 @@ function buildStorage(ctx: Ctx) {
   }
   const filesRepo = createDrizzleFilesRepo(ctx.data);
   return { store, filesRepo, files: createFilesService({ repo: filesRepo, store }) };
-}
-
-/** T-969: a person's own Send. Files go to the same store as automatic sends, under `shared/` only. */
-function inAppSend(
-  data: Ctx['data'],
-  { keyring, copyKeys }: Keys,
-  store: ObjectStore,
-): Pick<AppDeps, 'inAppSend'> {
-  if (copyKeys === undefined) return {};
-  const shared = sharedWriter((key, sealed) => store.put('clean', key, sealed));
-  return { inAppSend: createInAppSendService({ data, keys: keyring, copyKeys, store: shared }) };
 }
 
 function dbAuthEnv(cfg: BootConfig): Record<string, string | undefined> {
