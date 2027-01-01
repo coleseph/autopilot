@@ -507,5 +507,4 @@ END $$;
 GRANT SELECT ("expires_at") ON "auto_attempts" TO autopilot_migrator;--> statement-breakpoint
 ALTER FUNCTION app_silent_extension_attempts(integer, integer) OWNER TO autopilot_migrator;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app_silent_extension_attempts(integer, integer) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION app_silent_extension_attempts(integer, integer) TO autopilot_worker;--> statement-breakpoint
-SELECT app_breakglass_cover();
+GRANT EXECUTE ON FUNCTION app_silent_extension_attempts(integer, integer) TO autopilot_worker;
