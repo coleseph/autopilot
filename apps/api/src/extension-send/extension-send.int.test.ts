@@ -16,6 +16,7 @@ import {
 import {
   createTestDatabase,
   DATABASE_URL,
+  inOrder,
   loginDataAccess,
   pairBrowser,
   seedSendablePosting,
@@ -26,14 +27,7 @@ import {
 import { installTestTracer, originIt } from '@autopilot/observability/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
-import {
-  browserApp,
-  grantSends,
-  inOrder,
-  PROD,
-  queueSend,
-  STAGING,
-} from '../../test/extension-send-app';
+import { browserApp, grantSends, PROD, queueSend, STAGING } from '../../test/extension-send-app';
 import { confirmTermsForTest, EMAIL_ONLY_FORM } from '../../test/terms';
 import type { Database } from '../deps';
 import { createSendApprovalService } from '../send-approval/service';
