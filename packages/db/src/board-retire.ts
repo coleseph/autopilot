@@ -118,7 +118,7 @@ export async function settleRetirement(
  * so people see the posting whose apply address still works. A copy on an unconfirmed or retired
  * board does not count (#884 condition 1).
  */
-async function handOverToCopies(tx: Tx, boardId: string): Promise<number> {
+export async function handOverToCopies(tx: Tx, boardId: string): Promise<number> {
   const picked = await tx.execute<{ copy_id: string; orig: string }>(sql`
     SELECT DISTINCT ON (c.duplicate_of) c.id AS copy_id, c.duplicate_of AS orig
       FROM jobs c

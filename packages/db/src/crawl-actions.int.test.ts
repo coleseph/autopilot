@@ -166,6 +166,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 support acts on a crawl board
     expect((await events(id)).map((e) => e.kind)).toEqual(['retired']);
   });
 
+  it('T-828 AC 4: retiring a board without a company makes the boards that list postings stored elsewhere read in full, and only them', async () => {
+    const mk = async (slug: string, elsewhere: number | null) =>
+      (
+        await q<{ id: string }>(
+          `INSERT INTO company_boards (ats, slug, etag, listing_hash, elsewhere_count)
+           VALUES ('greenhouse', $1, 'e', 'h', $2) RETURNING id`,
+          [slug, elsewhere],
+        )
+      )[0]?.id ?? '';
+    const lone = await mk('nc-retire', null);
+    const holder = await mk('nc-holder', 3);
+    const plain = await mk('nc-plain', 0);
+    expect(await as(admin, (tx) => tx.retireCrawlBoard(lone, 'nc-retire', 'SUP-4'))).toBe('done');
+    expect(await row(holder)).toMatchObject({ due: true, etag: null, listing_hash: null });
+    expect(await row(plain)).toMatchObject({ etag: 'e', listing_hash: 'h' });
+  });
+
   it('T-828 AC 4: restore undoes only an operator retirement, and the next listing is read in full', async () => {
     const mine = await board('rs-a');
     await as(admin, (tx) => tx.retireCrawlBoard(mine, 'rs-a', 'SUP-4'));

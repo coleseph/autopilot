@@ -1,5 +1,5 @@
 /**
- * The support console's four actions on a crawl board (T-828 D7, migration 0155): recheck, pause,
+ * The support console's four actions on a crawl board (T-828 D7, the crawl actions migration): recheck, pause,
  * retire and restore. Each is a `support_crawl_*` SECURITY DEFINER function that checks the acting
  * administrator itself, needs a ticket reference, writes a board event and an audit row, and is
  * limited per staff member and hour. Each answers `done` or the reason it refused.

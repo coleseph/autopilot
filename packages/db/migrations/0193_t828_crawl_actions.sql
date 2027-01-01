@@ -9,8 +9,8 @@
 -- support_crawl_pause(board, days, ticket): 7, 30 or 90 days, reason 'operator'; raises lease_seq and
 --   clears the lease, so a refresh already running writes nothing (T-950 fence); refused when paused or retired.
 -- support_crawl_retire(board, slug, ticket): the slug typed must equal the board's slug. Raises lease_seq,
---   marks retired_by 'operator', and makes the other active boards of the same system and company due at
---   once for a full read (hash, etag and last_modified cleared), so they take over what they list (D8).
+--   marks retired_by 'operator', and makes the other active boards of the same system that share the company or list postings stored
+--   elsewhere (elsewhere_count > 0) due at once for a full read (hash, etag and last_modified cleared), so they take over what they list (D8).
 -- support_crawl_restore(board, ticket): only for retired_by 'operator'; clears retirement, etag,
 --   last_modified and listing_hash; due now.
 -- Each: active admin only, a ticket reference, an event on the board, an audit row `crawl.<action>`
@@ -35,7 +35,7 @@ CREATE POLICY "audit_events_support_crawl_select" ON "audit_events" FOR SELECT T
   USING ("user_id" IS NULL AND "action" IN ('crawl.pause_cleared', 'board.confirmed', 'board.unconfirmed',
                                             'crawl.recheck', 'crawl.pause', 'crawl.retire', 'crawl.restore')
     AND current_setting('app.posting_clear', true) = 'on');--> statement-breakpoint
-GRANT SELECT ("id", "ats", "slug", "company_id", "retired_by", "due_at", "paused_until", "pause_count", "lease_seq", "retired_at"),
+GRANT SELECT ("id", "ats", "slug", "company_id", "elsewhere_count", "retired_by", "due_at", "paused_until", "pause_count", "lease_seq", "retired_at"),
       UPDATE ("due_at", "paused_until", "paused_reason", "retired_at", "retired_by", "retired_reason", "lease_seq",
               "leased_by", "lease_until", "etag", "last_modified", "listing_hash")
   ON "company_boards" TO autopilot_migrator;--> statement-breakpoint
@@ -48,7 +48,7 @@ CREATE FUNCTION support_crawl_recheck(p_board uuid, p_ticket text) RETURNS text
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
-  SET app.employer_claims = '' SET app.drafted_recovery = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = '' SET app.employer_listing = '' SET app.mail_gate = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -89,7 +89,7 @@ BEGIN
     RETURN 'missing';
   END IF;
   IF b.retired_at IS NOT NULL THEN RETURN 'retired'; END IF;
-  IF b.paused_until IS NOT NULL THEN RETURN 'paused'; END IF;
+  IF b.paused_until IS NOT NULL AND b.paused_until > now() THEN RETURN 'paused'; END IF;
   UPDATE "company_boards" SET "due_at" = now() WHERE "id" = p_board;
   PERFORM pg_notify('crawl_due', '');
   INSERT INTO "crawl_board_events"
@@ -116,7 +116,7 @@ CREATE FUNCTION support_crawl_pause(p_board uuid, p_days integer, p_ticket text)
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
-  SET app.employer_claims = '' SET app.drafted_recovery = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = '' SET app.employer_listing = '' SET app.mail_gate = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -160,7 +160,7 @@ BEGIN
     RETURN 'missing';
   END IF;
   IF b.retired_at IS NOT NULL THEN RETURN 'retired'; END IF;
-  IF b.paused_until IS NOT NULL THEN RETURN 'paused'; END IF;
+  IF b.paused_until IS NOT NULL AND b.paused_until > now() THEN RETURN 'paused'; END IF;
   -- The lease number is raised and the lease cleared: a refresh that began earlier writes nothing.
   UPDATE "company_boards"
      SET "paused_until" = now() + make_interval(days => p_days), "paused_reason" = 'operator',
@@ -190,7 +190,7 @@ CREATE FUNCTION support_crawl_retire(p_board uuid, p_slug text, p_ticket text) R
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
-  SET app.employer_claims = '' SET app.drafted_recovery = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = '' SET app.employer_listing = '' SET app.mail_gate = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -242,12 +242,12 @@ BEGIN
          "lease_seq" = "lease_seq" + 1, "leased_by" = NULL, "lease_until" = NULL
    WHERE "id" = p_board;
   -- D7 step 1: the boards that may list the same postings read in full now and take over what they list.
-  IF b.company_id IS NOT NULL THEN
-    UPDATE "company_boards" o
-       SET "due_at" = now(), "listing_hash" = NULL, "etag" = NULL, "last_modified" = NULL
-     WHERE o."id" <> p_board AND o."retired_at" IS NULL AND o."ats" = b.ats AND o."company_id" = b.company_id;
-    PERFORM pg_notify('crawl_due', '');
-  END IF;
+  -- The same system and company, or a board whose last listing held postings stored under another board (D7).
+  UPDATE "company_boards" o
+     SET "due_at" = now(), "listing_hash" = NULL, "etag" = NULL, "last_modified" = NULL
+   WHERE o."id" <> p_board AND o."retired_at" IS NULL AND o."ats" = b.ats
+     AND ((b.company_id IS NOT NULL AND o."company_id" = b.company_id) OR o."elsewhere_count" > 0);
+  PERFORM pg_notify('crawl_due', '');
   INSERT INTO "crawl_board_events"
       ("board_id", "kind", "reason", "pause_count", "paused_until", "lease_seq", "trace_id")
     SELECT c."id", 'retired', 'operator', c."pause_count", c."paused_until", c."lease_seq",
@@ -272,7 +272,7 @@ CREATE FUNCTION support_crawl_restore(p_board uuid, p_ticket text) RETURNS text
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
-  SET app.employer_claims = '' SET app.drafted_recovery = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = '' SET app.employer_listing = '' SET app.mail_gate = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -354,7 +354,7 @@ CREATE FUNCTION support_crawl_board(p_ats text, p_slug text)
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
-  SET app.employer_claims = '' SET app.drafted_recovery = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = '' SET app.employer_listing = '' SET app.mail_gate = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -380,7 +380,7 @@ BEGIN
            (SELECT count(*)::integer FROM "jobs" j WHERE j."board_id" = b."id" AND j."closed_at" IS NULL),
            (SELECT count(*)::integer FROM "company_boards" o
              WHERE o."id" <> b."id" AND o."retired_at" IS NULL AND o."ats" = b."ats"
-               AND b."company_id" IS NOT NULL AND o."company_id" = b."company_id")
+               AND ((b."company_id" IS NOT NULL AND o."company_id" = b."company_id") OR o."elsewhere_count" > 0))
       FROM "company_boards" b WHERE b."ats" = left(p_ats, 40) AND b."slug" = left(p_slug, 200);
 END $$;--> statement-breakpoint
 ALTER FUNCTION support_crawl_board(text, text) OWNER TO autopilot_migrator;--> statement-breakpoint
@@ -405,7 +405,7 @@ CREATE FUNCTION support_crawl_measures(p_days integer)
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
-  SET app.employer_claims = '' SET app.drafted_recovery = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = '' SET app.employer_listing = '' SET app.mail_gate = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -448,7 +448,7 @@ CREATE FUNCTION support_crawl_reasons()
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
-  SET app.employer_claims = '' SET app.drafted_recovery = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = '' SET app.employer_listing = '' SET app.mail_gate = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -486,7 +486,7 @@ CREATE FUNCTION support_crawl_worst(p_limit integer)
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
-  SET app.employer_claims = '' SET app.drafted_recovery = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = '' SET app.employer_listing = '' SET app.mail_gate = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -539,7 +539,7 @@ CREATE FUNCTION support_crawl_backlogs()
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
-  SET app.employer_claims = '' SET app.drafted_recovery = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = '' SET app.employer_listing = '' SET app.mail_gate = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$

@@ -187,12 +187,12 @@ Release order: the migration only adds. `app_ops_snapshot` keeps today's definit
 
 `/crawl` lists paused boards; "Find a board" (`/crawl/board`) opens one board by system and slug. Admin role only; every action needs a ticket reference, is recorded as a board event and as an audit row (`crawl.recheck`, `crawl.pause`, `crawl.retire`, `crawl.restore`, actor `support:<staff>`), and is limited to 20 an hour per person (60 for recheck).
 
-| Action  | Effect                                                                                                                                                          | Refused when               |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| Recheck | The board is due now (host budget and holds still apply).                                                                                                       | paused, retired            |
-| Pause   | 7, 30 or 90 days, reason `operator`. A refresh already running writes nothing (the lease number is raised).                                                     | paused, retired            |
-| Retire  | You type the slug again. The board stops being read; other boards of the same system and company are read in full at once and take over the postings they list. | retired                    |
-| Restore | Only for a retirement by an operator. The next listing is read in full.                                                                                         | not retired by an operator |
+| Action  | Effect                                                                                                                                                                                                                   | Refused when               |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| Recheck | The board is due now (host budget and holds still apply).                                                                                                                                                                | paused, retired            |
+| Pause   | 7, 30 or 90 days, reason `operator`. A refresh already running writes nothing (the lease number is raised).                                                                                                              | paused, retired            |
+| Retire  | You type the slug again. The board stops being read; other boards of the same system that share the company, or list postings stored under another board, are read in full at once and take over the postings they list. | retired                    |
+| Restore | Only for a retirement by an operator. The next listing is read in full.                                                                                                                                                  | not retired by an operator |
 
 A board an operator retired is brought back by nothing else: not a good health probe, not the feed pass. The jobs nobody took over are closed (reason `board_retired`, 500 a transaction) by the `crawl.measures` job once every sibling board has read since the retirement, or after 24 hours; they are not counted in the closed-within-36-hours measure. A restore before that closes nothing.
 
