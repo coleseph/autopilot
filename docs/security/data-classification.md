@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1659 columns: 5 S3, 96 S2, 884 S1, 674 S0.
+154 tables, 1684 columns: 5 S3, 96 S2, 884 S1, 699 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -173,6 +173,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
+| [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
+| [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
 
 ## 3. Columns by table
 
@@ -770,6 +772,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
 | `gone_first_at` | S0 |  | when the first of those reads happened |
 | `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
+| `source_key` | S0 |  | the one key of the source, derived from ats, slug and url by a trigger (T-971) |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -3102,4 +3105,46 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `states` | S0 |  |  |
 | `first_listed_at` | S0 |  |  |
 | `hidden` | S0 |  |  |
+
+#### source_candidates
+
+Owner **global** · RLS **no** · item T-971 · retention: kept
+
+Holds no user id and nothing a person typed. The registry's history, so it is kept.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `source_key` | S0 |  | the one key of the source: ats:<system>:<slug> or site:<host> |
+| `url` | S0 |  | the address the key is stored with, built from the key |
+| `finder` | S0 |  | common_crawl, homepage, posting_link, user, employer or directory |
+| `found_at` | S0 |  |  |
+| `evidence_url` | S0 | U | where it was first seen; for a person's submission only the address built from the key, never what they typed |
+| `company_hint` | S0 | U | a name or domain from the place where it was found |
+| `found_by_user` | S0 |  | true when it came from a person's submission; the person is not stored |
+| `status` | S0 |  | proposed, accepted, rejected or duplicate |
+| `reason` | S0 |  | why it was rejected, or same_jobs_as:<board id> for a duplicate |
+| `attempts` | S0 |  |  |
+| `next_check_at` | S0 |  |  |
+| `decided_at` | S0 |  |  |
+| `board_id` | S0 |  | the board it became when accepted |
+| `seen_count` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+
+#### source_finder_runs
+
+Owner **global** · RLS **no** · item T-971 · retention: 90 days
+
+One row per finder run. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `finder` | S0 |  | common_crawl, homepage or posting_link |
+| `cursor` | S0 |  | where the run stopped, so the next one resumes there |
+| `requests` | S0 |  |  |
+| `bytes` | S0 |  |  |
+| `started_at` | S0 |  |  |
+| `stopped_at` | S0 |  |  |
+| `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 

@@ -867,6 +867,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
   },
   {
+    table: 'source_candidates',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'the history of the source registry; holds no user data' },
+  },
+  {
+    table: 'source_finder_runs',
+    register: '90 days',
+    rule: { kind: 'age', column: 'started_at', duration: { amount: 90, unit: 'days' } },
+  },
+  {
     table: 'send_routes',
     register: 'kept',
     rule: { kind: 'keep', reason: 'one row per hiring system and route; no user data' },
