@@ -27,6 +27,7 @@ const PLACES: Readonly<Record<string, string>> = {
   'packages/db/src/employer.ts': 'an employer user, not a candidate',
   'apps/api/src/profiles/service.ts': 'checks a tag against the account address',
   'apps/api/src/auth/workos.ts': 'sign-in',
+  'apps/api/src/start/claim-store.ts': 'names the account to its own person on the keep page',
   'apps/workers/src/notify/deliver.ts': 'our own notifications to the person',
 };
 
