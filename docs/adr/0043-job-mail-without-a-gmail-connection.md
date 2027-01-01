@@ -25,14 +25,14 @@ Options 1 and 3 together, and Gmail later. cole: "We're gonna have to build both
 - **Their own address:** +jobs as in ADR-0005, and the person's own rule forwards a copy of that mail to a private address with us. We send nothing back. Rejections leave their inbox only by their own filter, which we help to make.
 - **The Gmail connection** stays in the code, switched off in production until Google has approved it and the question about the addendum is answered.
 - **One address per person for forwarded mail,** not one central address. cole asked about a central one and answered "Okay approved" to one hard-to-guess address per person (message `cmsg_012TUKQvKZnsendvkXPtrai99yRBTddUyoN3C87ywDzxri`).
+- **Gmail's own forwarding code is shown, once.** This is the one exception to the rule that we never handle an emailed code. The card asked "Let us show people Gmail's own code when they set up forwarding to us?" and cole chose "Yes, show it once" on 2026-12-31: "Gmail emails us a code to confirm forwarding. We show it once to the person who started the setup, then delete it. They enter it in Gmail themselves." (card `cmsg_012TUKQvKZnsendvkXPtrai9KNo7FUwvLaT6kr5FbnZTy1`).
 
 **Limits set by Security:**
 
+- **Checks on Gmail's code:** shown only when the message is signed by google.com and names the person's own open set-up. We never enter it, open its link, log it or send it to a model. The matching line in CLAUDE.md is merged before the step ships.
 - **Forms with an account** always get the person's plain address, so no password reset reaches us.
 - **Codes:** we never extract, use, show or log a sign-in code from an employer.
 - **The extension does not read Gmail's page.** That access would cover the whole mailbox, password resets included. This is the answer to cole's question above, and cole was told on 2026-12-31.
-
-**Proposed, not decided:** one exception to the rule that we never handle an emailed code. Gmail sends its confirmation of a forwarding address to that address, so to us. During a set-up the person started, we would show it to them once and delete it, and they confirm it themselves. This changes a hard rule, so it was put to cole on a card on 2026-12-31. It is not built before cole's yes.
 
 **Settled by the design** (`docs/design/T-1013.md`), once Security and the Architect have agreed to it:
 

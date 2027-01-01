@@ -138,7 +138,7 @@ type Rule = {
   }[];
 };
 
-describe('T-1014 AC 5: the gate runs before a message is stored', () => {
+describe('T-1014 AC 6: the gate runs before a message is stored', () => {
   it('each way has a rule of its own: the gate, waited for, and only then the bucket', () => {
     const rules = Object.values(prod.findResources('AWS::SES::ReceiptRule')).map(
       (r) => (r as { Properties: { Rule: Rule } }).Properties.Rule,
@@ -177,7 +177,7 @@ describe('T-1014 AC 5: the gate runs before a message is stored', () => {
       });
   });
 
-  it('T-1014 AC 7: the gate holds its log, one secret and one login; no bucket, queue or sending', () => {
+  it('T-1014 AC 8: the gate holds its log, one secret and one login; no bucket, queue or sending', () => {
     const allowed = statementsOf('AWS::IAM::Policy', 'PolicyDocument', 'GateRole').filter(
       (s) => s.Effect === 'Allow',
     );
@@ -277,7 +277,7 @@ describe('T-1014 AC 3: the store lets go of everything', () => {
   });
 });
 
-describe('T-1014 AC 8: what pages', () => {
+describe('T-1014 AC 9: what pages', () => {
   const alarms = Object.values(prod.findResources('AWS::CloudWatch::Alarm')).map(
     (r) => (r as { Properties: Record<string, unknown> }).Properties,
   );

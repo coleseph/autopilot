@@ -25,7 +25,7 @@ interface JobMailSorterAccessProps {
 }
 
 /**
- * What the mail service may do (T-1013 section 3.3, T-1014 AC 7): take from its one queue, open and
+ * What the mail service may do (T-1013 section 3.3, T-1014 AC 8): take from its one queue, open and
  * delete mail in its one bucket, and log in as its own login. It reads what strangers write, so it
  * has no right to send, no other key, no other bucket and no Google token. The service itself stands in
  * the services stack, with the image of the deploy.

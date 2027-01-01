@@ -1,5 +1,5 @@
 /**
- * T-1014 AC 9 (T-1013 section 7): a rule that forwards everything pauses its own address, and a stranger
+ * T-1014 AC 10 (T-1013 section 7): a rule that forwards everything pauses its own address, and a stranger
  * who knows the address cannot. Asked as the gate asks, under its own login role.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -58,15 +58,19 @@ describe.skipIf(DATABASE_URL === undefined)('the pause of a forwarding address (
       ])
     ).rows[0]?.state;
 
-  it('T-1014 AC 9: a stranger’s 1,000 messages stop nothing', async () => {
+  it('T-1014 AC 10: a stranger’s 1,000 messages stop nothing', async () => {
     const a = await address();
     await drop(a.hash, false, 1_000);
     expect(await state(a.id)).toBe('active');
   }, 30_000);
 
+<<<<<<< HEAD
   // An employer's reply by Bcc is such a message too: the +jobs address stands in no header. Ten a day
   // are far more than a person gets, and an address with more replies than that needs more to stop.
-  it('T-1014 AC 9: the eleventh message of the person’s own rule that is not a reply pauses it', async () => {
+  it('T-1014 AC 10: the eleventh message of the person’s own rule that is not a reply pauses it', async () => {
+=======
+  it('T-1014 AC 10: the eleventh message of the person’s own rule that is not a reply pauses it', async () => {
+>>>>>>> t-1014-part4
     const a = await address();
     await drop(a.hash, true, 10);
     expect(await state(a.id)).toBe('active');
@@ -74,7 +78,7 @@ describe.skipIf(DATABASE_URL === undefined)('the pause of a forwarding address (
     expect(await state(a.id)).toBe('paused');
   });
 
-  it('T-1014 AC 9: a stranger’s junk does not help to pause it', async () => {
+  it('T-1014 AC 10: a stranger’s junk does not help to pause it', async () => {
     const a = await address();
     await drop(a.hash, true, 10);
     await drop(a.hash, false, 50);
@@ -94,7 +98,7 @@ describe.skipIf(DATABASE_URL === undefined)('the pause of a forwarding address (
     expect(await state(b.id)).toBe('paused');
   });
 
-  it('T-1014 AC 9: an application address never pauses', async () => {
+  it('T-1014 AC 10: an application address never pauses', async () => {
     const a = await address('application');
     await drop(a.hash, true, 50);
     expect(await state(a.id)).toBe('active');

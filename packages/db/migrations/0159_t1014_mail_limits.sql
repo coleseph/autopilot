@@ -54,6 +54,8 @@ CREATE OR REPLACE FUNCTION app_mail_gate_drop(p_hash text, p_own boolean) RETURN
   SET app.send_health = '' SET app.crawl_demand = '' SET app.detail_request = '' SET app.invite_redeem = ''
   SET app.job_archive = ''
   SET app.mail_gate = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 BEGIN
   IF p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN
@@ -90,6 +92,8 @@ CREATE FUNCTION app_mail_objects(p_keys text[])
   SET app.send_health = '' SET app.crawl_demand = '' SET app.detail_request = '' SET app.invite_redeem = ''
   SET app.job_archive = ''
   SET app.mail_gate = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN

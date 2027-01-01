@@ -12,19 +12,19 @@ const at = (over: Partial<Parameters<typeof applicationEmail>[0]> = {}) =>
 
 describe('which address a form gets (T-1014, T-1013 section 4.2)', () => {
   it.each(['workday', 'taleo', 'icims'])(
-    'T-1014: a form of %s makes an account, so it gets the plain address whatever is chosen',
+    'T-1014 AC 5: a form of %s makes an account, so it gets the plain address whatever is chosen',
     (ats) => {
       for (const choice of ['application', 'forwarding', null] as const)
         expect(at({ ats, choice })).toBe('plain');
     },
   );
 
-  it('T-1014: our address when it is chosen and accepts mail, or the plain one', () => {
+  it('T-1014 AC 5: our address when it is chosen and accepts mail, or the plain one', () => {
     expect(at()).toBe('application');
     expect(at({ hasApplicationAddress: false })).toBe('plain');
   });
 
-  it('T-1014: the tagged address for a mail rule, also when an old address of ours is left', () => {
+  it('T-1014 AC 5: the tagged address for a mail rule, also when an old address of ours is left', () => {
     expect(at({ choice: 'forwarding' })).toBe('jobs');
     expect(at({ choice: 'forwarding', hasApplicationAddress: false })).toBe('jobs');
   });
