@@ -79,7 +79,7 @@ const isVendor = (v: string | null): v is AutoVendor =>
  * route `runner`, read in the person's own transaction. A system the runner does not serve, an
  * application that is not the person's, or any error is closed.
  */
-export function runnerRouteOpen(
+export function isRunnerRouteOpen(
   data: DataAccess,
 ): (userId: string, applicationId: string) => Promise<boolean> {
   return (userId, applicationId) =>

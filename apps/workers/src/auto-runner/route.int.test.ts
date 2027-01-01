@@ -1,6 +1,6 @@
 /**
  * T-759 AC 1 and AC 2 against real Postgres, with the production reader of the runner's gate
- * (`runnerRouteOpen`: the T-959 switch of the application's hiring system) and a fake launcher that
+ * (`isRunnerRouteOpen`: the T-959 switch of the application's hiring system) and a fake launcher that
  * plays the runner through the database functions the attempt API uses. Nothing here reaches a
  * hiring system: the hosts are only names in rows.
  */
@@ -31,7 +31,7 @@ import {
   type AutoRunnerDeps,
   type RunnerLauncher,
 } from './attempt.js';
-import { runnerRouteOpen } from './route.js';
+import { isRunnerRouteOpen } from './route.js';
 
 const it = originIt(vitestIt);
 const ctl: AutoControl = { step: (_n, fn) => fn(), sleep: () => Promise.resolve() };
@@ -97,7 +97,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the runner goes first (real P
   const deps = (gate?: AutoRunnerDeps['autoAvailable']): AutoRunnerDeps => ({
     data,
     launcher,
-    autoAvailable: gate ?? runnerRouteOpen(data),
+    autoAvailable: gate ?? isRunnerRouteOpen(data),
     autoKilled: () => Promise.resolve(false),
   });
   const run = (id: string, gate?: AutoRunnerDeps['autoAvailable']) =>
@@ -234,7 +234,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the runner goes first (real P
     await setRouteAudience(tdb.pool, 'runner', 'everyone');
     try {
       const mine = await newApp('greenhouse', 'boards.greenhouse.io');
-      const gate = runnerRouteOpen(data);
+      const gate = isRunnerRouteOpen(data);
       expect(await gate(U, mine)).toBe(true);
       const other = randomUUID();
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [

@@ -58,7 +58,7 @@ export interface AutoRunnerDeps {
   readonly launcher: RunnerLauncher;
   /**
    * The runner's gate for this person's application: in production the T-959 switch of its hiring
-   * system (`runnerRouteOpen`, route.ts). False or a throw is closed (T-759 AC 2).
+   * system (`isRunnerRouteOpen`, route.ts). False or a throw is closed (T-759 AC 2).
    */
   readonly autoAvailable: (userId: string, applicationId: string) => Promise<boolean>;
   /** Reads the global `auto.kill` switch; a read error counts as on. */

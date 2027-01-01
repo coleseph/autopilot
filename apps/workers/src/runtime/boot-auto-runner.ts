@@ -4,7 +4,7 @@
  * per attempt through the ECS launcher.
  *
  * Composing this opens nothing. The workflow asks the T-959 switch of the application's hiring
- * system for the runner route before every launch (`runnerRouteOpen`), in the person's own
+ * system for the runner route before every launch (`isRunnerRouteOpen`), in the person's own
  * transaction, and a closed or unreadable switch launches nothing. The switch is closed for
  * everyone until an operator opens it for the pilot owner (docs/runbooks/auto-runner-gate.md).
  *
@@ -17,7 +17,7 @@ import {
   registerAutoAttempt,
   type AutoAttemptInput,
 } from '../auto-runner/index.js';
-import { runnerRouteOpen } from '../auto-runner/route.js';
+import { isRunnerRouteOpen } from '../auto-runner/route.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
 import { s3Client, WorkerCompositionError, type WorkerCtx } from './boot-context.js';
 import { workerGroupEnabled } from './config.js';
@@ -49,7 +49,7 @@ export function buildAutoAttempt(ctx: WorkerCtx): WorkflowDefinition<AutoAttempt
     data: ctx.data,
     launcher,
     // The runner's gate: the T-959 switch, read fresh for every launch. Nothing else opens it.
-    autoAvailable: runnerRouteOpen(ctx.data),
+    autoAvailable: isRunnerRouteOpen(ctx.data),
     logger: ctx.log,
   });
 }
