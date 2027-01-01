@@ -65,8 +65,6 @@ export const REGISTER_OUTPUTS: readonly string[] = [
   'docs/security/masvs-map.md',
   'docs/security/abuse-cases.md',
   'docs/security/threat-model.md',
-  'docs/security/launch-gate.md',
-  'docs/security/launch-gate.json',
   'docs/legal/subprocessors.md',
   'packages/contracts/src/ai-consent.generated.ts',
   'packages/contracts/src/send-approval.generated.ts',
@@ -77,8 +75,6 @@ export const REGISTER_OUTPUTS: readonly string[] = [
 /** The generators of REGISTER_OUTPUTS, each run only when its script is in the tree. */
 export const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
   ['python3', 'docs/security/tools/gen.py'],
-  // It counts the threats nobody has re-reviewed, so two branches that each add one both move its count.
-  ['python3', 'docs/security/tools/launch_gate.py'],
   ['python3', 'packages/llm-gateway/scripts/gen_register.py'],
   ['node', 'tools/observability/gen-classification.mjs'],
   ['python3', 'tools/privacy/gen-register.py'],

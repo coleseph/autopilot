@@ -168,31 +168,6 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     expect(sh('status', '--porcelain')).toBe('');
   });
 
-  it('counts the launch gate again when both sides added a threat (T-887)', () => {
-    // Both sides moved the count from 2 to 3, so git merges them without a conflict, and it stays 3.
-    const count = 'docs/security/launch-gate.json';
-    writeFileSync(
-      join(root, 'bin/python3'),
-      `#!/bin/sh\ncase "$*" in *launch_gate.py) grep -c TM- threats.txt > ${count};; esac\n`,
-    );
-    put('docs/security/tools/launch_gate.py', '# generator\n');
-    put('threats.txt', 'TM-1\nx\ny\nz\nTM-2\n');
-    put(count, '2\n');
-    save();
-    sh('checkout', '-q', 'main');
-    sh('merge', '-q', 'pr');
-    put('threats.txt', 'TM-0\nTM-1\nx\ny\nz\nTM-2\n');
-    put(count, '3\n');
-    save();
-    sh('checkout', '-q', 'pr');
-    put('threats.txt', 'TM-1\nx\ny\nz\nTM-2\nTM-3\n');
-    put(count, '3\n');
-    save();
-    expect(prep()).toMatchObject({ status: 0 });
-    expect(readFileSync(join(dir, count), 'utf8').trim()).toBe('4');
-    expect(sh('status', '--porcelain')).toBe('');
-  });
-
   it('keeps the prose of both sides in a file generated in part, and stops on two edits of it (T-887)', () => {
     const file = 'docs/security/threat-model.md';
     const doc = (first: string, rows: string, last: string): string =>
