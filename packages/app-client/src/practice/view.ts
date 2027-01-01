@@ -93,10 +93,16 @@ export const VOICE_TEXT = {
     'If you turn this on, you can speak your answer. Your recording is sent to Amazon Transcribe to turn it into text, then deleted. Recordings are deleted after transcription, within 24 hours; we keep only the text. The microphone is never opened until you press record, and you can type instead at any time.',
   onHeading: 'Voice practice is on',
   /** Phone only, until the recorder screen lands (T-928 part 3b): voice is allowed but answering is typed. */
-  phoneTypedForNow: 'Speaking your answer is not on the phone yet. Type it for now.',
+  phoneTypedForNow: 'Open a question and press Answer out loud, or type it.',
   allow: 'Allow voice practice',
   switchOff: 'Switch voice practice off',
 } as const;
 
-export const voiceMinutesLeft = (secondsLeft: number): string =>
-  `You have about ${String(Math.floor(secondsLeft / 60))} minutes of spoken practice left this month. Typing is always available.`;
+export const voiceMinutesLeft = (secondsLeft: number): string => {
+  const minutes = Math.floor(secondsLeft / 60);
+  const left =
+    minutes < 1
+      ? 'less than a minute'
+      : `about ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  return `You have ${left} of spoken practice left this month. Typing is always available.`;
+};

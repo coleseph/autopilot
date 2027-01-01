@@ -32,6 +32,7 @@ describe('inbox (T-723)', () => {
   const bodies: unknown[] = [];
 
   const view = () => ({
+    offered: true,
     connected: gmail.status === 'active',
     status: gmail.status,
     mode: gmail.mode,
