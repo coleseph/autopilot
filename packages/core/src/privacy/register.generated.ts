@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'afd433f1662283eea40b3f7a772db27b2621b73952598ec51289cd4ec9309fdb';
+export const REGISTER_HASH = '3819a06c7e6c0ec008484e470ad22713b94e279485a1c36dec34413fc0bdabc8';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2103,6 +2103,36 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'read_ok_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fail_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'failing_since',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listed_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'elsewhere_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listing_complete',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'move_checked_at',
         cls: 'S0',
         flags: '',
@@ -2260,6 +2290,103 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'crawl_board_runs',
+    owner: 'global',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ended_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'outcome',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listed',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'elsewhere',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'written',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'unchanged',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'quarantined',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'details_queued',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'marked_missing',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'held',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'complete',
         cls: 'S0',
         flags: '',
       },

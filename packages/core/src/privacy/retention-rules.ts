@@ -958,6 +958,12 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
   },
   {
+    table: 'crawl_board_runs',
+    register: '30 days',
+    // The ledger migration (T-828 D2): the append-only trigger lets the retention scope delete a row past this age.
+    rule: { kind: 'age', column: 'ended_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
     table: 'source_candidates',
     register: 'kept',
     rule: { kind: 'keep', reason: 'the history of the source registry; holds no user data' },

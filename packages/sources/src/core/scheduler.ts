@@ -9,6 +9,7 @@
  * detail call. Otherwise detail is fetched only for new or changed postings (and the day's sweep
  * bucket); unchanged postings are only marked seen. Each outcome carries the board's next interval.
  */
+import type { CrawlFailReason } from '@autopilot/contracts';
 import {
   dueInSeconds,
   listingHash,
@@ -18,6 +19,7 @@ import {
   type ListingChange,
 } from './cadence.js';
 import { CrawlChallengeError } from './challenge.js';
+import { crawlFailReason } from './fail-reason.js';
 import type { Fetcher } from './fetcher.js';
 import {
   HostBudgetExhausted,
@@ -99,7 +101,8 @@ export type BoardOutcome =
       readonly lastModified?: string;
     }
   | { readonly status: 'unsupported' }
-  | { readonly status: 'failed'; readonly error: string }
+  /** T-828 D1: `reason` is from the closed list; `error` stays the class and code for the board's text. */
+  | { readonly status: 'failed'; readonly error: string; readonly reason?: CrawlFailReason }
   /**
    * T-950 §D5: a bot check or a robots.txt refusal. The board pauses until a review (the store
    * decides the length, doubling per pause); `hostWide` also holds the host, because one careers
@@ -142,6 +145,8 @@ export interface RefreshWrite {
   readonly quarantined?: readonly QuarantinedPosting[];
   /** T-821: the details this listing wants read; queued in the same transaction. Absent when none. */
   readonly details?: readonly DetailWant[];
+  /** T-828: distinct postings the listing named, with those that could not be read or had no id. */
+  readonly listed?: number;
 }
 
 /** Keeps a claimed board's lease alive while it is refreshed (T-950 §D3). */
@@ -354,7 +359,7 @@ async function refreshListed(
     // T-822: one bad posting never fails a board, but a listing that is mostly unreadable means
     // the hiring system changed its shape: fail, store nothing and close nothing.
     if (shapeChanged(got.bad, hashed.length + rejected.length)) {
-      return { status: 'failed', error: SHAPE_CHANGED };
+      return { status: 'failed', error: SHAPE_CHANGED, reason: 'shape_changed' };
     }
     const { jobs, unchanged, quarantined } = got;
     // An entry without a readable id may be any job of the board: the listing closes nothing.
@@ -363,7 +368,10 @@ async function refreshListed(
       ...(quarantined.length === 0 ? {} : { quarantined }),
       ...(got.wants.length === 0 ? {} : { details: got.wants }),
     };
-    const write: RefreshWrite = { jobs, unchanged, complete, ...aside };
+    const named = new Set(hashed.map(({ posting }) => posting.externalId));
+    for (const r of rejected) if (r.externalId !== undefined) named.add(r.externalId);
+    const listedCount = named.size + rejected.filter((r) => r.externalId === undefined).length;
+    const write: RefreshWrite = { jobs, unchanged, complete, listed: listedCount, ...aside };
     if (deps.store.commit === undefined) {
       if (complete && quarantined.length === 0 && got.wants.length === 0)
         await deps.sink.upsert(board, jobs, unchanged);
@@ -402,7 +410,7 @@ async function refreshListed(
     if (err instanceof HostBudgetUnavailable) {
       return { status: 'deferred', reason: 'budget_unavailable' };
     }
-    return { status: 'failed', error: describe(err) };
+    return { status: 'failed', error: describe(err), reason: crawlFailReason(err) };
   }
 }
 

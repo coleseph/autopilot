@@ -293,6 +293,7 @@ export {
   type PostingFormState,
 } from './crawl-detail.js';
 export * from './crawl-detail-claim.js';
+export { countElsewhere, NO_STATS, recordBoardRun, type RunStats } from './crawl-runs.js';
 export {
   commitDetailBatch,
   type DetailColumns,
@@ -393,3 +394,4 @@ export * from './email-outcomes.js';
 export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
 export * from './match-rerank.js';
+export * from './visibility-settings.js';

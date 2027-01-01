@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-169 tables, 1842 columns: 5 S3, 104 S2, 993 S1, 740 S0.
+170 tables, 1866 columns: 5 S3, 104 S2, 993 S1, 764 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -55,6 +55,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`board_proposals`](#board_proposals) | Discovery | global | no | S0 | T-829 | kept |
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
+| [`crawl_board_runs`](#crawl_board_runs) | Discovery | global | no | S0 | T-828 | 30 days |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
 | [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827) |
 | [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
@@ -812,6 +813,12 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
 | `gone_first_at` | S0 |  | when the first of those reads happened |
 | `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
+| `read_ok_at` | S0 |  | when a listing of this board was last read well; never set by a claim or a probe (T-828) |
+| `fail_reason` | S0 |  | reason of the last failed check, a code from the closed list, never text (T-828) |
+| `failing_since` | S0 |  | when the current run of failed checks began (T-828) |
+| `listed_count` | S0 |  | postings the last full listing named; unchanged by an unchanged answer (T-828) |
+| `elsewhere_count` | S0 |  | of those, postings whose job belongs to another active board |
+| `listing_complete` | S0 |  | false when the last listing was cut off |
 | `move_checked_at` | S0 |  | when the search for an employer that moved ran for this retired board (T-829) |
 | `source_key` | S0 |  | the one key of the source, derived from ats, slug and url by a trigger (T-971) |
 | `created_at` | S0 |  |  |
@@ -867,6 +874,33 @@ Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.
 | `lease_seq` | S0 |  |  |
 | `trace_id` | S0 |  |  |
 | `created_at` | S0 |  |  |
+
+#### crawl_board_runs
+
+Owner **global** · RLS **no** · item T-828 · retention: 30 days
+
+Append-only (no UPDATE or TRUNCATE; DELETE only by retention). Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7; the retention job deletes by id |
+| `board_id` | S0 |  |  |
+| `lease_seq` | S0 |  | a lease number is never used twice for a board, so a run is written once |
+| `ats` | S0 |  |  |
+| `ended_at` | S0 |  |  |
+| `trace_id` | S0 |  |  |
+| `outcome` | S0 |  | ok, failed or paused |
+| `reason` | S0 |  | a closed-list code, only and always for a failed run |
+| `listed` | S0 |  | distinct postings the listing named, with those that could not be read |
+| `elsewhere` | S0 |  |  |
+| `written` | S0 |  |  |
+| `unchanged` | S0 |  |  |
+| `quarantined` | S0 |  |  |
+| `details_queued` | S0 |  |  |
+| `marked_missing` | S0 |  |  |
+| `closed` | S0 |  |  |
+| `held` | S0 |  |  |
+| `complete` | S0 |  | false when the listing was cut off |
 
 #### job_sources
 
