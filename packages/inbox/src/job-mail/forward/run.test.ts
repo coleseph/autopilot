@@ -24,6 +24,7 @@ const loaded = (o: Partial<Loaded> = {}): Loaded => ({
   senderVerified: true,
   markedSpam: false,
   wantsText: false,
+  textKey: null,
   mailbox: { address: 'me@example.org', verified: true, paused: false },
   ...o,
 });
@@ -136,6 +137,22 @@ describe('forwardOne (T-1016 section 4)', () => {
     expect(a.log).toEqual(['fail:refused_address']);
     const b = rig({ send: () => Promise.reject(new SesError('refused', 'MessageRejected')) });
     expect(await forwardOne(c, b.ports, cfg)).toBe('text_wanted');
+  });
+  it('a text version is sent with the To line added, and once refused it is a failed try', async () => {
+    const ready = loaded({ wantsText: true, textKey: 'text/1' });
+    const a = rig({ loaded: ready });
+    expect(await forwardOne(c, a.ports, cfg)).toBe('sent');
+    expect(
+      Buffer.from(a.sent[0] ?? [])
+        .toString('latin1')
+        .startsWith('To: me@example.org\r\n'),
+    ).toBe(true);
+    const b = rig({
+      loaded: ready,
+      send: () => Promise.reject(new SesError('refused', 'MessageRejected')),
+    });
+    expect(await forwardOne(c, b.ports, cfg)).toBe('failed');
+    expect(b.log).toEqual(['fail:refused_address']);
   });
   it('a message asked as text, or one that cannot go whole, is not sent raw', async () => {
     const a = rig();

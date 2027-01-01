@@ -13,6 +13,7 @@ export interface ForwardState {
   readonly senderVerified: boolean;
   readonly markedSpam: boolean;
   readonly textWanted: boolean;
+  readonly textKey: string | null;
   readonly email: string;
   readonly emailVerified: boolean;
   readonly paused: boolean;
@@ -46,12 +47,13 @@ export async function loadForward(
     sender_verified: boolean;
     marked_spam: boolean;
     text_wanted: boolean;
+    text_key: string | null;
     email: string;
     verified: boolean;
     paused: boolean;
   }>(sql`
     SELECT i.state, f.tries, e.sender_domain, i.sender_verified, i.marked_spam,
-           (f.text_wanted_at IS NOT NULL) AS text_wanted, u.email,
+           (f.text_wanted_at IS NOT NULL) AS text_wanted, f.text_key, u.email,
            (u.email_verified_at IS NOT NULL) AS verified, (d.paused_at IS NOT NULL) AS paused
       FROM inbound_messages i
       JOIN mail_forwards f ON f.message_id = i.id
@@ -68,6 +70,7 @@ export async function loadForward(
     senderVerified: r.sender_verified,
     markedSpam: r.marked_spam,
     textWanted: r.text_wanted,
+    textKey: r.text_key,
     email: r.email,
     emailVerified: r.verified,
     paused: r.paused,
@@ -131,18 +134,19 @@ export async function markDelivered(
   userId: string,
   messageId: string,
   at: Date,
-): Promise<string | null> {
-  await tx.execute(sql`
-    UPDATE mail_forwards SET delivered_at = coalesce(delivered_at, ${at.toISOString()}),
-           lease_until = NULL, next_try_at = NULL, last_result = NULL
-     WHERE message_id = ${messageId}`);
+): Promise<{ objectKey: string | null; textKey: string | null }> {
+  const text = await tx.execute<{ text_key: string | null }>(sql`
+    UPDATE mail_forwards f SET delivered_at = coalesce(f.delivered_at, ${at.toISOString()}),
+           lease_until = NULL, next_try_at = NULL, last_result = NULL, text_key = NULL
+      FROM (SELECT message_id, text_key FROM mail_forwards WHERE message_id = ${messageId}) old
+     WHERE f.message_id = old.message_id RETURNING old.text_key`);
   const moved = await tx.execute<{ object_key: string | null }>(sql`
     UPDATE inbound_messages SET state = 'forwarded', held_reason = NULL
      WHERE id = ${messageId} AND state IN ('waiting', 'held') RETURNING object_key`);
   await tx.execute(sql`
     UPDATE mail_destinations SET refusals = 0, paused_at = NULL, pause_reason = NULL
      WHERE user_id = ${userId}`);
-  return moved.rows[0]?.object_key ?? null;
+  return { objectKey: moved.rows[0]?.object_key ?? null, textKey: text.rows[0]?.text_key ?? null };
 }
 
 /** The object is gone: the key is cleared. Only a `forwarded` row may lose it. */

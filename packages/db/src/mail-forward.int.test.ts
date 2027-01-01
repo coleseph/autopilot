@@ -146,7 +146,7 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
     await data.withUserTx(a.user, async (tx) => {
       await markAccepted(tx, mine, new Date());
       const key = await markDelivered(tx, a.user, mine, new Date());
-      expect(key).not.toBeNull();
+      expect(key.objectKey).not.toBeNull();
       await clearForwardedObject(tx, mine);
     });
     const { rows } = await tdb.pool.query(

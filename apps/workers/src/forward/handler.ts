@@ -48,11 +48,13 @@ export async function handleSesEvent(deps: HandlerDeps, body: string): Promise<H
     const row = await readForwardRow(tx, read.messageId);
     if (row === null) return null;
     let object: string | null = null;
+    let text: string | null = null;
     const fx = applyEvent(row, read.event);
     await saveForwardRow(tx, read.messageId, fx.row, fx.lastResult);
     if (fx.forwarded) {
       const key = await markDelivered(tx, owner, read.messageId, read.event.at);
-      object = key;
+      object = key.objectKey;
+      text = key.textKey;
     }
     if (fx.held === 'virus') await holdForVirus(tx, read.messageId);
     if (fx.failedTry)
@@ -65,10 +67,11 @@ export async function handleSesEvent(deps: HandlerDeps, body: string): Promise<H
       );
     if (fx.refusals === 'up') await countRefusal(tx, owner, 'refused');
     if (fx.complaint) await countRefusal(tx, owner, 'complaint');
-    return { object };
+    return { object, text };
   });
   if (out === null) return 'gone';
-  const { object } = out;
+  const { object, text } = out;
+  if (text !== null) await deps.deleteObject(text);
   if (object !== null && !(await othersOweIt(deps, object))) {
     // The object goes first, then the key: a stop in between is finished by the hourly clean-up.
     await deps.deleteObject(object);

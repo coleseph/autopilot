@@ -56,6 +56,7 @@ export function createForwardPorts(d: PortDeps): ForwardPorts {
         senderVerified: s.senderVerified,
         markedSpam: s.markedSpam,
         wantsText: s.textWanted,
+        textKey: s.textKey,
         mailbox: { address: s.email, verified: s.emailVerified, paused: s.paused },
       };
     },

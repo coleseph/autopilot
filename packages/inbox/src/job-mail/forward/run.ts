@@ -21,6 +21,8 @@ export interface Loaded {
   readonly senderVerified: boolean;
   readonly markedSpam: boolean;
   readonly wantsText: boolean;
+  /** Where the text version lies, once the sorter has made it. */
+  readonly textKey: string | null;
   readonly mailbox: {
     readonly address: string;
     readonly verified: boolean;
@@ -99,11 +101,7 @@ export async function forwardOne(
     return 'deferred';
   }
   const asText = c.form === 'text' || row.wantsText;
-  if (asText) {
-    // The text version is the sorter's work; here it is only asked for.
-    await p.wantText(c, now);
-    return 'text_wanted';
-  }
+  if (asText) return sendText(c, row, box, p, cfg, now);
   const raw = await p.readObject(c.objectKey);
   const built = buildForward({
     raw,
@@ -122,12 +120,41 @@ export async function forwardOne(
     await p.wantText(c, now);
     return 'text_wanted';
   }
-  // 3. Send. The recipient stands only in the call and the To header.
+  return sendAndRecord(c, built.bytes, box.address, row.tries, { p, cfg, now, text: false });
+}
+
+/** A text version: asked for, then sent when the sorter has made it. The To line is added here. */
+async function sendText(
+  c: Claimed,
+  row: Loaded,
+  box: NonNullable<Loaded['mailbox']>,
+  p: ForwardPorts,
+  cfg: ForwardConfig,
+  now: Date,
+): Promise<Outcome> {
+  if (row.textKey === null) {
+    await p.wantText(c, now);
+    return 'text_wanted';
+  }
+  const text = await p.readObject(row.textKey);
+  const bytes = Buffer.concat([Buffer.from(`To: ${box.address}\r\n`, 'latin1'), text]);
+  return sendAndRecord(c, bytes, box.address, row.tries, { p, cfg, now, text: true });
+}
+
+/** 3. Send: the recipient stands only in the call and the To header. 4. SES answered: store it. */
+async function sendAndRecord(
+  c: Claimed,
+  bytes: Uint8Array,
+  to: string,
+  tries: number,
+  { p, cfg, now, text }: { p: ForwardPorts; cfg: ForwardConfig; now: Date; text: boolean },
+): Promise<Outcome> {
   try {
-    await p.sendRaw(built.bytes, box.address, { forward: c.messageId, try: row.tries });
+    await p.sendRaw(bytes, to, { forward: c.messageId, try: tries });
   } catch (err) {
     if (err instanceof SesError && err.failure === 'refused') {
-      if (err.code === 'MessageRejected' || err.code === 'MessageTooLarge') {
+      // A text version that is refused has no smaller form to fall back to: it is a failed try.
+      if (!text && (err.code === 'MessageRejected' || err.code === 'MessageTooLarge')) {
         await p.wantText(c, now);
         return 'text_wanted';
       }

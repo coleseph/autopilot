@@ -97,6 +97,21 @@ describe.skipIf(DATABASE_URL === undefined)('handleSesEvent', () => {
     expect(await handleSesEvent(deps(), word(id, 'Delivery'))).toBe('applied');
   });
 
+  it('a delivery also deletes the text version, when there is one', async () => {
+    const p = await person();
+    const id = await sent(p);
+    await tdb.pool.query("UPDATE mail_forwards SET text_key = 'text/xyz' WHERE message_id = $1", [
+      id,
+    ]);
+    await handleSesEvent(deps(), word(id, 'Delivery'));
+    expect(deleted).toContain('text/xyz');
+    const { rows } = await tdb.pool.query(
+      'SELECT text_key FROM mail_forwards WHERE message_id = $1',
+      [id],
+    );
+    expect(rows[0]).toEqual({ text_key: null });
+  });
+
   it('an object that another row is still owed stays', async () => {
     const p = await person();
     const key = randomUUID();
