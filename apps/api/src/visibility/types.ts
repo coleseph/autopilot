@@ -6,7 +6,7 @@ import type {
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
-export interface VisibilityPutInput {
+interface VisibilityPutInput {
   readonly chosenFacts: VisibilityFacts;
   readonly blocks: readonly { companyId: string; source: 'current_job' | 'past_job' | 'added' }[];
 }
