@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '10d03c44201288534c3906b9f073e959fa54a720082d4766dc5af77a39817fa0';
+export const REGISTER_HASH = '43621b63afc2295ab21e682f425059fdc6a1feb4bef4e428b8a1bd6bac577a72';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -352,6 +352,37 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'crawl_host_holds.set_at': { cls: 'S0', flags: '' },
   'crawl_host_holds.set_by': { cls: 'S0', flags: '' },
   'crawl_host_holds.until': { cls: 'S0', flags: '' },
+  'crawl_latency_hourly.ats': { cls: 'S0', flags: '' },
+  'crawl_latency_hourly.hour': { cls: 'S0', flags: '' },
+  'crawl_latency_hourly.kind': { cls: 'S0', flags: '' },
+  'crawl_latency_hourly.over_n': { cls: 'S0', flags: '' },
+  'crawl_latency_hourly.within_n': { cls: 'S0', flags: '' },
+  'crawl_measures.ats': { cls: 'S0', flags: '' },
+  'crawl_measures.boards_active': { cls: 'S0', flags: '' },
+  'crawl_measures.boards_cut_off': { cls: 'S0', flags: '' },
+  'crawl_measures.boards_failing': { cls: 'S0', flags: '' },
+  'crawl_measures.boards_fresh': { cls: 'S0', flags: '' },
+  'crawl_measures.boards_never_read': { cls: 'S0', flags: '' },
+  'crawl_measures.boards_paused': { cls: 'S0', flags: '' },
+  'crawl_measures.closed_over': { cls: 'S0', flags: '' },
+  'crawl_measures.closed_waiting': { cls: 'S0', flags: '' },
+  'crawl_measures.closed_within': { cls: 'S0', flags: '' },
+  'crawl_measures.covered': { cls: 'S0', flags: '' },
+  'crawl_measures.details_waiting': { cls: 'S0', flags: '' },
+  'crawl_measures.elsewhere': { cls: 'S0', flags: '' },
+  'crawl_measures.hour': { cls: 'S0', flags: '' },
+  'crawl_measures.jobs_open': { cls: 'S0', flags: '' },
+  'crawl_measures.jobs_unconfirmed': { cls: 'S0', flags: '' },
+  'crawl_measures.leftover': { cls: 'S0', flags: '' },
+  'crawl_measures.listed': { cls: 'S0', flags: '' },
+  'crawl_measures.listed_now_cohort': { cls: 'S0', flags: '' },
+  'crawl_measures.listed_then_cohort': { cls: 'S0', flags: '' },
+  'crawl_measures.measured_at': { cls: 'S0', flags: '' },
+  'crawl_measures.quarantined': { cls: 'S0', flags: '' },
+  'crawl_measures.searchable_over': { cls: 'S0', flags: '' },
+  'crawl_measures.searchable_waiting': { cls: 'S0', flags: '' },
+  'crawl_measures.searchable_within': { cls: 'S0', flags: '' },
+  'crawl_measures.stored': { cls: 'S0', flags: '' },
   'dbos_workflow_state.created_at': { cls: 'S0', flags: '' },
   'dbos_workflow_state.id': { cls: 'S0', flags: '' },
   'dbos_workflow_state.inputs': { cls: 'S1', flags: '' },
