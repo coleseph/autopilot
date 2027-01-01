@@ -630,10 +630,57 @@ BEGIN
     FROM "fill_switches" s ORDER BY s."system";
 END $$;
 --> statement-breakpoint
+-- The same list for the support console's terms page: a confirmer or an admin, read only.
+CREATE FUNCTION staff_fill_switches(p_actor uuid)
+  RETURNS TABLE (system text, audience text, closed_reason text, closed_at timestamptz, changed_at timestamptz, changed_by text, pilot_passed boolean)
+  LANGUAGE plpgsql SECURITY DEFINER STABLE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.auth_lookup = ''
+  SET app.billing_lookup = ''
+  SET app.gmail_lookup = ''
+  SET app.support_user = ''
+  SET app.support_scope = ''
+  SET app.support_check = ''
+  SET app.audio_sweep = ''
+  SET app.job_closure = ''
+  SET app.llm_budget = ''
+  SET app.enrich_demand = ''
+  SET app.notify_lookup = ''
+  SET app.files_sweep = ''
+  SET app.outbox_admin = ''
+  SET app.match_fanout = ''
+  SET app.ops_metrics = ''
+  SET app.email_fingerprint = ''
+  SET app.audit_export = ''
+  SET app.account_flags = ''
+  SET app.posting_clear = ''
+  SET app.push_token_claim = ''
+  SET app.employer_user_id = ''
+  SET app.employer_org_id = ''
+  SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
+  SET app.send_health = ''
+  SET app.crawl_demand = ''
+  SET app.detail_request = ''
+  SET app.invite_redeem = ''
+  SET app.job_archive = ''
+AS $$
+#variable_conflict use_column
+BEGIN
+  IF NOT EXISTS (SELECT u."id" FROM "staff_users" u
+     WHERE u."id" = p_actor AND u."disabled_at" IS NULL AND (u."terms_confirmer" OR u."role" = 'admin')) THEN
+    RAISE EXCEPTION 'a confirmer or an admin is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  SELECT s."system", s."audience", s."closed_reason", s."closed_at", s."changed_at", s."changed_by",
+         fill_pilot_passed(s."system")
+    FROM "fill_switches" s ORDER BY s."system";
+END $$;
+--> statement-breakpoint
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['staff_fill_terms_confirm(uuid, text, text, text, text, text)', 'terms_active_fill_confirmations()', 'app_record_fill_pilot(text, text, uuid, text)', 'fill_pilot_passed(text)', 'app_set_fill_switch(text, text, text, uuid, text)', 'app_close_fill_switch(text, text, text, text)', 'app_fill_switch_allows(text)', 'app_fill_switches(uuid, text)', 'app_fill_check_system(text)']
+  FOREACH f IN ARRAY ARRAY['staff_fill_terms_confirm(uuid, text, text, text, text, text)', 'terms_active_fill_confirmations()', 'app_record_fill_pilot(text, text, uuid, text)', 'fill_pilot_passed(text)', 'app_set_fill_switch(text, text, text, uuid, text)', 'app_close_fill_switch(text, text, text, text)', 'app_fill_switch_allows(text)', 'app_fill_switches(uuid, text)', 'staff_fill_switches(uuid)', 'app_fill_check_system(text)']
   LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO autopilot_migrator', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -655,3 +702,5 @@ GRANT EXECUTE ON FUNCTION app_close_fill_switch(text, text, text, text) TO autop
 GRANT EXECUTE ON FUNCTION app_fill_switch_allows(text) TO autopilot_app;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app_fill_switches(uuid, text) TO autopilot_ops;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION staff_fill_switches(uuid) TO autopilot_support;

@@ -61,7 +61,6 @@ async function code(p: Promise<unknown>): Promise<string> {
   }
 }
 
-// eslint-disable-next-line max-lines-per-function -- one world, many rules
 describe.skipIf(DATABASE_URL === undefined)('T-754 fill switches (database)', () => {
   let tdb: TestDatabase;
   let app: Database;
@@ -377,5 +376,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-754 fill switches (database)', ()
         ),
       ),
     ).toBe('42501');
+  });
+  it('the support console reads the switches only as a confirmer or an admin, and cannot change one', async () => {
+    const read = (who: string) =>
+      withStaffTx(support, { traceId: 'trace-t' }, (tx) => tx.listFillSwitches(who));
+    const seen = await read(staffIds['owner'] ?? '');
+    expect(seen.map((s) => s.system)).toEqual([...PERSON_SENDS_SYSTEMS].sort());
+    expect(await code(read(randomUUID()))).toBe('42501');
+    // The support login has no path to the table itself, and no function that writes it.
+    expect(await code(support.execute(sql`SELECT * FROM fill_switches`))).toBe('42501');
+    expect(await code(support.execute(sql`UPDATE fill_switches SET audience = 'everyone'`))).toBe(
+      '42501',
+    );
+    for (const db of [app, worker, ops]) {
+      expect(
+        await code(db.execute(sql`SELECT * FROM staff_fill_switches(${randomUUID()}::uuid)`)),
+      ).toBe('42501');
+    }
   });
 });

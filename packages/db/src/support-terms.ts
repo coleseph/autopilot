@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { TermsConfirmationSchema, type TermsConfirmation } from '@autopilot/contracts';
+import { listFillSwitchesForStaff, type FillSwitchRow } from './fill-switches.js';
 import type { Tx } from './tx.js';
 
 export interface TermsConfirmInput {
@@ -69,6 +70,8 @@ export interface TermsStaffTx {
   listEffectiveTermsConfirmations(actorId: string): Promise<TermsConfirmation[]>;
   /** The open watcher tasks and the 20 newest closed ones (confirmers and admins only). */
   listTermsTasks(actorId: string): Promise<TermsTaskRow[]>;
+  /** T-754: the per-system fill switches, read only. */
+  listFillSwitches(actorId: string): Promise<FillSwitchRow[]>;
   /** Closes an open task with a note of 10 to 500 characters; audited as terms.close. Throws 42501 without the grant or a key, 23514 for a bad note, P0002 when none is open. Moves no entry and no confirmation. */
   closeTermsTask(actorId: string, id: string, note: string): Promise<void>;
 }
@@ -131,8 +134,22 @@ const toRow = (r: ListRow): TermsConfirmationRow => ({
   withdrawnAt: r.withdrawn_at === null ? null : new Date(r.withdrawn_at),
 });
 
+/** T-754: the two fill methods of the terms console, kept apart from the send ones. */
+function fillStaffTx(tx: Tx): Pick<TermsStaffTx, 'confirmFillTerms' | 'listFillSwitches'> {
+  return {
+    async confirmFillTerms(actorId, i) {
+      const res = await tx.execute<{ id: string }>(
+        sql`select staff_fill_terms_confirm(${actorId}::uuid, ${i.system}, ${i.entryHash}, ${i.registerVersion}, ${i.capacity}, ${i.evidence}) as id`,
+      );
+      return res.rows[0]?.id ?? '';
+    },
+    listFillSwitches: (actorId) => listFillSwitchesForStaff(tx, actorId),
+  };
+}
+
 export function termsStaffTx(tx: Tx): TermsStaffTx {
   return {
+    ...fillStaffTx(tx),
     async termsConfirmer(staffId) {
       const res = await tx.execute<{ ok: boolean }>(
         sql`select staff_terms_confirmer(${staffId}::uuid) as ok`,
@@ -147,12 +164,6 @@ export function termsStaffTx(tx: Tx): TermsStaffTx {
     async confirmTerms(actorId, i) {
       const res = await tx.execute<{ id: string }>(
         sql`select staff_terms_confirm(${actorId}::uuid, ${i.system}, ${i.employer}, ${i.entryHash}, ${i.registerVersion}, ${i.capacity}, ${i.evidence}) as id`,
-      );
-      return res.rows[0]?.id ?? '';
-    },
-    async confirmFillTerms(actorId, i) {
-      const res = await tx.execute<{ id: string }>(
-        sql`select staff_fill_terms_confirm(${actorId}::uuid, ${i.system}, ${i.entryHash}, ${i.registerVersion}, ${i.capacity}, ${i.evidence}) as id`,
       );
       return res.rows[0]?.id ?? '';
     },

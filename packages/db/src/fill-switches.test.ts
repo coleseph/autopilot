@@ -22,6 +22,8 @@ const ALLOWED = new Set([
   'packages/db/src/fill-switches.test.ts',
   'packages/db/src/fill-switches.int.test.ts',
   'packages/db/src/support-terms.ts',
+  // The console's key-touch step that confirms an entry's words. It moves no switch (tested below).
+  'apps/admin/src/routes/terms.ts',
   // The privacy register's notes name a writer; it is data for the generator, not code.
   'docs/security/register/tables/23_fill_switches.py',
 ]);
@@ -63,6 +65,15 @@ describe('T-754 D14: only a staff session opens a fill switch', () => {
   it('no file outside the allowed list names a writer', () => {
     const offenders = files(ROOT).filter(
       (f) => !ALLOWED.has(f) && WRITERS.test(readFileSync(join(ROOT, f), 'utf8')),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('the support console confirms words and reads switches; nothing in it opens one or records a run', () => {
+    const opener =
+      /\b(app_set_fill_switch|app_record_fill_pilot|setFillSwitch|recordFillPilot|app_close_fill_switch|closeFillSwitch)\b/;
+    const offenders = files(join(ROOT, 'apps', 'admin')).filter((f) =>
+      opener.test(readFileSync(join(ROOT, f), 'utf8')),
     );
     expect(offenders).toEqual([]);
   });

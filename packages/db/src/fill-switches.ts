@@ -225,26 +225,44 @@ export interface FillSwitchRow {
   readonly pilotPassed: boolean;
 }
 
-/** Every switch, for the admin page. Read only. Run inside `withOpsTx`. */
+interface SwitchRecord {
+  system: string;
+  audience: string;
+  closed_reason: string | null;
+  closed_at: string | Date | null;
+  changed_at: string | Date;
+  changed_by: string;
+  pilot_passed: boolean;
+  [column: string]: unknown;
+}
+
+const toSwitchRow = (r: SwitchRecord): FillSwitchRow => ({
+  system: oneOf(PERSON_SENDS_SYSTEMS, r.system, 'person-sends system'),
+  audience: oneOf(FILL_AUDIENCES, r.audience, 'audience'),
+  closedReason:
+    r.closed_reason === null ? null : oneOf(FILL_CLOSE_REASONS, r.closed_reason, 'close reason'),
+  closedAt: r.closed_at === null ? null : new Date(r.closed_at),
+  changedAt: new Date(r.changed_at),
+  changedBy: r.changed_by,
+  pilotPassed: r.pilot_passed,
+});
+
+/** Every switch, for an operator. Read only. Run inside `withOpsTx`. */
 export async function listFillSwitches(tx: Tx, who: OpsChange): Promise<FillSwitchRow[]> {
   const staff = staffId(who.actor);
-  const res = await tx.execute<{
-    system: string;
-    audience: string;
-    closed_reason: string | null;
-    closed_at: string | Date | null;
-    changed_at: string | Date;
-    changed_by: string;
-    pilot_passed: boolean;
-  }>(sql`SELECT * FROM app_fill_switches(${staff}::uuid, ${who.traceId})`);
-  return res.rows.map((r) => ({
-    system: oneOf(PERSON_SENDS_SYSTEMS, r.system, 'person-sends system'),
-    audience: oneOf(FILL_AUDIENCES, r.audience, 'audience'),
-    closedReason:
-      r.closed_reason === null ? null : oneOf(FILL_CLOSE_REASONS, r.closed_reason, 'close reason'),
-    closedAt: r.closed_at === null ? null : new Date(r.closed_at),
-    changedAt: new Date(r.changed_at),
-    changedBy: r.changed_by,
-    pilotPassed: r.pilot_passed,
-  }));
+  const res = await tx.execute<SwitchRecord>(
+    sql`SELECT * FROM app_fill_switches(${staff}::uuid, ${who.traceId})`,
+  );
+  return res.rows.map(toSwitchRow);
+}
+
+/**
+ * Every switch, for the support console's terms page. Read only: the console has no function that
+ * changes a switch. The database refuses anyone who is not a confirmer or an admin.
+ */
+export async function listFillSwitchesForStaff(tx: Tx, actorId: string): Promise<FillSwitchRow[]> {
+  const res = await tx.execute<SwitchRecord>(
+    sql`SELECT * FROM staff_fill_switches(${actorId}::uuid)`,
+  );
+  return res.rows.map(toSwitchRow);
 }
