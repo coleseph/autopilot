@@ -109,16 +109,21 @@ export const companyBoards = pgTable(
     confirmedVia: text('confirmed_via'), // S0
     confirmCheckedAt: timestamp('confirm_checked_at', TZ), // S0
     confirmBlockedAt: timestamp('confirm_blocked_at', TZ), // S0
+    // T-894 part 4: a staff decision whose jobs a worker has not moved yet.
+    confirmPendingAt: timestamp('confirm_pending_at', TZ), // S0
+    confirmCompanyId: uuid('confirm_company_id'), // S0: the company a staff confirm names, until applied
     // T-829: reads in a row that found the board gone (404, 410), and when the first did.
     goneCount: integer('gone_count').default(0).notNull(), // S0
     goneFirstAt: timestamp('gone_first_at', TZ), // S0
     retiredReason: text('retired_reason'), // S0
+    // T-971 D1: the one key of the source, set by a trigger from `ats`, `slug` and `url`.
+    sourceKey: text('source_key'), // S0
     ...timestamps(),
   },
   (t) => [
     check(
       'company_boards_retired_reason_ck',
-      sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors')`,
+      sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors', 'unclaimed')`,
     ),
     check(
       'company_boards_confirmed_via_ck',
@@ -136,6 +141,9 @@ export const companyBoards = pgTable(
       .on(t.crawlLane, sql`(coalesce(${t.dueAt}, ${t.lastCheckedAt}))`, t.id)
       .where(sql`${t.retiredAt} IS NULL`),
     index('company_boards_host_key_idx').on(t.hostKey),
+    index('company_boards_confirm_pending_idx')
+      .on(t.confirmPendingAt)
+      .where(sql`${t.confirmPendingAt} IS NOT NULL`),
     check(
       'company_boards_paused_reason_known',
       sql`${t.pausedReason} IS NULL OR ${t.pausedReason} IN ('robots_disallowed', 'bot_check', 'terms_withdrawn')`,
@@ -148,6 +156,7 @@ export const companyBoards = pgTable(
       .on(t.pausedUntil)
       .where(sql`${t.pausedUntil} IS NOT NULL`),
     uniqueIndex('company_boards_ats_slug_key').on(t.ats, t.slug),
+    uniqueIndex('company_boards_source_key_key').on(t.sourceKey),
     index('company_boards_company_idx').on(t.companyId),
   ],
 );
