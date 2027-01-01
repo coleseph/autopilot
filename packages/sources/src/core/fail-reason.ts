@@ -26,6 +26,8 @@ const CONNECTOR: Readonly<Record<string, CrawlFailReason>> = {
   bad_json: 'not_json',
   bad_slug: 'address_refused',
   shape_changed: 'shape_changed',
+  // T-973: a Teamtailor feed that is not readable RSS is a page whose shape we no longer know.
+  bad_feed: 'shape_changed',
 };
 
 const SYSTEM: Readonly<Record<string, CrawlFailReason>> = {

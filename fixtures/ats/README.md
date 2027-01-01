@@ -13,7 +13,7 @@ In tests: `const s = await startFixtureServer(); s.applyUrl('lever', 'eeoc'); s.
 ## Variants (15 per vendor, defined as JSON-serializable data in `src/variants`)
 
 `minimal`, `standard`, `custom-all-types`, `work-auth`, `eeoc`, `demographics`, `gdpr`, `file-upload`, `validation`, `multi-page`, `long-form`, `compensation`, `kitchen-sink`, `challenge-captcha`, `challenge-email-code`, `challenge-login`, `job-closed`.
-Browse them at `/`. Append `?challenge=captcha|email-code|login|none` to any hosted form URL to override its challenge.
+Browse them at `/`. Append `?challenge=captcha|email-code|login|none` to any hosted form URL to override its challenge, and `?account=signed_in|signed_out` to a Greenhouse one to show its account header.
 
 ## URLs
 
