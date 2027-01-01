@@ -526,6 +526,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     closedJobSweep: true,
     draftedRecovery: true,
     cardStats: true,
+    savedSearchMatch: true,
     visibilityExpire: true,
     jobArchive: true,
     intentSeed: true,
