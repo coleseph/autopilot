@@ -716,6 +716,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
         confirmation(p, { from: '"Gmail Team" <forwarding-noreply@google.com.evil.example>' }),
       );
       await take(p, confirmation(p, { dmarc: 'FAIL' }));
+      await take(p, confirmation(p, { dkim: 'FAIL' }));
       await take(
         p,
         confirmation(p, {
@@ -728,6 +729,27 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
       expect(sealed).toHaveLength(n);
       expect(await held(p)).toBe('0');
       expect(await held(q)).toBe('0');
+    });
+  });
+
+  describe('T-1017 F7b: Gmail’s sender is consumed on the application way too', () => {
+    it('never reaches the classifier or a row, whatever the language', async () => {
+      const p = await person('application');
+      const before = store.size;
+      const l: Letter = {
+        from: '"Gmail Team" <forwarding-noreply@google.com>',
+        subject: 'Bestätigung der Weiterleitung',
+        text: 'Bestätigungscode: 123456789',
+        spf: 'PASS',
+      };
+      expect(await setting.handle(announce([p.address], l))).toEqual(['setup']);
+      expect(await eventsOf(p.id)).toHaveLength(0);
+      expect(
+        (await tdb.pool.query('SELECT 1 FROM inbound_messages WHERE user_id = $1', [p.id]))
+          .rowCount,
+      ).toBe(0);
+      expect((await tdb.pool.query('SELECT 1 FROM llm_calls')).rowCount).toBe(0);
+      expect(store.size).toBe(before);
     });
   });
 

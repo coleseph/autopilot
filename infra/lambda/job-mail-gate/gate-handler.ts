@@ -7,6 +7,7 @@
  * is not documented, and it writes counts and enums to its log, never a header or an address.
  */
 import {
+  bounceLimitKey,
   bounceWanted,
   jobMailHash,
   judge,
@@ -154,7 +155,7 @@ export function createGate(deps: GateDeps): (event: unknown) => Promise<Disposit
         deps.bounce({
           sesId,
           to: address.trim().toLowerCase(),
-          senderHash: jobMailHash(key, 'bounce_sender', mail.envelopeFrom),
+          senderHash: jobMailHash(key, 'bounce_sender', bounceLimitKey(address, mail.envelopeFrom)),
         }),
       );
       deps.log({ gate: 'job_mail', reason: 'bounce_asked' });

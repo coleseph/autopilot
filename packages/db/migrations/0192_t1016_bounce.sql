@@ -3,12 +3,13 @@
 -- queue; a row written through a function of the database the gate already uses does the same without a new
 -- network path (an SQS endpoint in the VPC), and it keeps the limits in the same place: one a day for each
 -- sender, 500 a day for all. The row holds SES's id, our closed address and a keyed hash of the sender, and no
--- sender address. SES takes SendBounce for 24 hours after the message came; a row is due for 12. Only the two
+-- sender address. The closed address holds the person's name, so it is cleared when the ask ends and when
+-- the 12 hours pass. SES takes SendBounce for 24 hours after the message came; a row is due for 12. Only the two
 -- functions read or write it. Expand only.
 CREATE TABLE "mail_bounce_asks" (
 	"id" uuid PRIMARY KEY DEFAULT uuid_generate_v7() NOT NULL,
 	"ses_id" text NOT NULL,
-	"to_address" text NOT NULL,
+	"to_address" text,
 	"sender_hash" text NOT NULL,
 	"claimed_at" timestamp with time zone,
 	"done_at" timestamp with time zone,
@@ -41,7 +42,7 @@ COMMENT ON COLUMN "mail_bounce_asks"."id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "mail_bounce_asks"."ses_id" IS 'class=S1 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "mail_bounce_asks"."to_address" IS 'class=S1 flags=';
+COMMENT ON COLUMN "mail_bounce_asks"."to_address" IS 'class=S2 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "mail_bounce_asks"."sender_hash" IS 'class=S2 flags=H';
 --> statement-breakpoint
@@ -55,6 +56,7 @@ COMMENT ON COLUMN "mail_bounce_asks"."created_at" IS 'class=S1 flags=';
 CREATE FUNCTION app_mail_gate_bounce(p_ses_id text, p_to text, p_sender_hash text) RETURNS boolean
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
+  SET lock_timeout = '250ms'
   SET app.auth_lookup = '' SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.support_user = ''
   SET app.support_scope = '' SET app.support_check = '' SET app.audio_sweep = '' SET app.job_closure = ''
   SET app.llm_budget = '' SET app.enrich_demand = '' SET app.notify_lookup = '' SET app.files_sweep = ''
@@ -75,6 +77,8 @@ BEGIN
     RAISE EXCEPTION 'a hash is 64 hex digits' USING ERRCODE = 'check_violation';
   END IF;
   PERFORM set_config('app.mail_gate', 'on', true);
+  -- The gate waits 300 ms at most; a wait for the lock must not hold its one connection for longer.
+  PERFORM set_config('statement_timeout', '250ms', true);
   -- One at a time, so that two asks cannot both pass the limits.
   PERFORM pg_advisory_xact_lock(hashtext('mail_bounce_asks'));
   INSERT INTO "mail_bounce_asks" ("ses_id", "to_address", "sender_hash")
@@ -117,6 +121,8 @@ AS $$
 BEGIN
   PERFORM set_config('app.mail_gate', 'on', true);
   DELETE FROM "mail_bounce_asks" WHERE "created_at" < now() - interval '2 days';
+  UPDATE "mail_bounce_asks" SET "to_address" = NULL
+   WHERE "to_address" IS NOT NULL AND "created_at" < now() - interval '12 hours';
   RETURN QUERY
     UPDATE "mail_bounce_asks" a SET "claimed_at" = now()
      WHERE a."id" = (SELECT b."id" FROM "mail_bounce_asks" b
@@ -152,7 +158,7 @@ CREATE FUNCTION app_mail_bounce_done(p_id uuid) RETURNS void
 AS $$
 BEGIN
   PERFORM set_config('app.mail_gate', 'on', true);
-  UPDATE "mail_bounce_asks" SET "done_at" = now() WHERE "id" = p_id AND "done_at" IS NULL;
+  UPDATE "mail_bounce_asks" SET "done_at" = now(), "to_address" = NULL WHERE "id" = p_id AND "done_at" IS NULL;
   PERFORM set_config('app.mail_gate', '', true);
 END $$;
 --> statement-breakpoint

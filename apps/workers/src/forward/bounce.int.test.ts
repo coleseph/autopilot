@@ -21,6 +21,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1016 the bounce for a closed addr
   const sent: SendBounceCommand[] = [];
   const warned: string[] = [];
   let fail: Error | null = null;
+  let allowed = true;
   const deps = (): BounceDeps => ({
     data,
     client: {
@@ -30,6 +31,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1016 the bounce for a closed addr
         return Promise.resolve({});
       },
     },
+    enabled: () => Promise.resolve(allowed),
     from: 'mailer-daemon@fwd.replies.example',
     reportingMta: 'fwd.replies.example',
     trace: testTraceOrigin,
@@ -67,13 +69,33 @@ describe.skipIf(DATABASE_URL === undefined)('T-1016 the bounce for a closed addr
       'This address is no longer in use. Please use another way to reach the applicant.',
     );
     expect(await open()).toBe(0);
+    // The closed address holds a name: it is gone once the ask has ended.
+    expect(
+      (
+        await tdb.pool.query(
+          'SELECT count(*)::int AS n FROM mail_bounce_asks WHERE to_address IS NOT NULL AND done_at IS NOT NULL',
+        )
+      ).rows[0]?.n,
+    ).toBe(0);
     expect(await sendBounces(deps())).toBe(0);
     expect(sent).toHaveLength(1);
   });
 
-  it('ends an ask that SES will never take, and keeps one it only throttled', async () => {
+  it('sends nothing while the kill switch, prod rule or trial flag says no, and leaves the ask', async () => {
+    await ask('ses-off');
+    allowed = false;
+    const before = sent.length;
+    expect(await sendBounces(deps())).toBe(0);
+    expect(sent).toHaveLength(before);
+    expect(await open()).toBe(1);
+    allowed = true;
+    await sendBounces(deps());
+    expect(await open()).toBe(0);
+  });
+
+  it('ends an ask when SES fails in any way but throttling, and keeps one it only throttled', async () => {
     await ask('ses-old');
-    fail = Object.assign(new Error('planted@example.test is too old'), { name: 'MessageRejected' });
+    fail = Object.assign(new Error('planted@example.test timed out'), { name: 'TimeoutError' });
     await sendBounces(deps());
     expect(await open()).toBe(0);
     await ask('ses-busy');

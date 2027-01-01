@@ -178,6 +178,7 @@ export class JobMailStack extends Stack {
       store: this.store,
       copies: this.copies,
       hostedZoneId: this.dns.zone.hostedZoneId,
+      forwardTopicArn: this.forward.topic.topicArn,
     });
     new CfnOutput(this, 'RuleSetName', {
       description: 'Make it the active one by hand (docs/runbooks/inbound-mail.md)',

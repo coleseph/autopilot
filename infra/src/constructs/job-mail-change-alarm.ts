@@ -13,6 +13,8 @@ interface JobMailChangeAlarmProps {
   readonly store: JobMailStore;
   readonly copies: JobMailCopies;
   readonly hostedZoneId: string;
+  /** The topic of the forwarder's events (T-1016): who subscribes to it sees the headers of mail. */
+  readonly forwardTopicArn?: string;
 }
 
 interface Watched {
@@ -75,6 +77,7 @@ export class JobMailChangeAlarm extends Construct {
     store,
     copies,
     hostedZoneId,
+    forwardTopicArn,
   }: JobMailChangeAlarmProps): Record<string, Watched> {
     const { topicArn } = store.topic;
     return {
@@ -109,6 +112,26 @@ export class JobMailChangeAlarm extends Construct {
           ['subscriptionArn', `${topicArn}:*`],
         ],
       },
+      ...(forwardTopicArn === undefined
+        ? {}
+        : {
+            ForwardTopic: {
+              source: 'sns.amazonaws.com',
+              events: [
+                'Subscribe',
+                'Unsubscribe',
+                'SetTopicAttributes',
+                'SetSubscriptionAttributes',
+                'AddPermission',
+                'RemovePermission',
+                'DeleteTopic',
+              ],
+              names: [
+                ['topicArn', forwardTopicArn],
+                ['subscriptionArn', `${forwardTopicArn}:*`],
+              ],
+            },
+          }),
       Bucket: {
         source: 's3.amazonaws.com',
         events: [

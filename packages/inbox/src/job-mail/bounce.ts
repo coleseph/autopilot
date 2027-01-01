@@ -16,7 +16,8 @@ export interface BounceRequest {
   readonly senderHash: string;
 }
 
-const hostOf = (address: string): string => address.trim().toLowerCase().split('@').at(-1) ?? '';
+export const hostOf = (address: string): string =>
+  address.trim().toLowerCase().split('@').at(-1) ?? '';
 
 /** The envelope host is the `From` domain or a host below it. */
 function aligned(envelopeFrom: string, from: string): boolean {
@@ -42,3 +43,10 @@ export function bounceWanted(mail: GateMail, dmarcPass: boolean): boolean {
     ['bulk', 'list', 'junk'].includes(v.trim().toLowerCase()),
   );
 }
+
+/**
+ * What one bounce a day is counted on: our closed address and the envelope host, not the envelope sender,
+ * since many systems use a new sender for every message. Hashed by the caller; never kept in the clear.
+ */
+export const bounceLimitKey = (to: string, envelopeFrom: string): string =>
+  `${to.trim().toLowerCase()}\n${hostOf(envelopeFrom)}`;

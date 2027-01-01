@@ -344,14 +344,15 @@ async function isOurForward(deps: JobMailSorterDeps, s: Seen): Promise<boolean> 
  * sealed into the open set-up of this address, once; otherwise it is dropped.
  */
 async function isGmailConfirmation(deps: JobMailSorterDeps, s: Seen): Promise<boolean> {
-  if (
-    s.to.way !== 'forwarding' ||
-    s.mail?.from?.address.toLowerCase() !== GMAIL_CONFIRMATION_SENDER
-  )
-    return false;
+  if (s.mail?.from?.address.toLowerCase() !== GMAIL_CONFIRMATION_SENDER) return false;
+  // On the application way too (Security, F7b): mail from this sender is consumed before anything reads it,
+  // or one in another language could reach the model. Only the forwarding way may keep a code.
+  if (s.to.way !== 'forwarding') return true;
   const { userId, addressId, mailboxHash } = s.to;
   const sealer = deps.setupSealer;
-  const dmarcPass = s.a.receipt.dmarcVerdict.status === 'PASS';
+  // Our rule says DKIM and the reader asks DMARC; both must pass (F7a).
+  const dmarcPass =
+    s.a.receipt.dmarcVerdict.status === 'PASS' && s.a.receipt.dkimVerdict?.status === 'PASS';
   if (sealer === undefined || !dmarcPass || mailboxHash === null) return true;
   const read = readGmailConfirmation({
     mail: s.mail,

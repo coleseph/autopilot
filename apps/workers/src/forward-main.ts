@@ -98,6 +98,9 @@ function compose(cfg: ForwardBootConfig, clients: ForwardClients) {
     from: `mailer-daemon@fwd.${cfg.JOB_MAIL_DOMAIN}`,
     reportingMta: `fwd.${cfg.JOB_MAIL_DOMAIN}`,
     trace: currentOrigin,
+    // Outside prod a bounce goes to a stranger and no allow-list can apply: none, except for the operator's trial.
+    enabled: async () =>
+      (cfg.ENV === 'prod' || cfg.FWD_BOUNCE_TRIAL === '1') && (await ports.switchOn()),
     log,
   };
   return {

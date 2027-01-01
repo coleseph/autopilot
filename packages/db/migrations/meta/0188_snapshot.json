@@ -1,5 +1,5 @@
 {
-  "id": "d873e6df-260b-40db-a050-678906974f3d",
+  "id": "15513bcb-077a-44f3-866b-7972926d5579",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -25215,7 +25215,7 @@
           "name": "to_address",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "sender_hash": {
           "name": "sender_hash",
@@ -25279,7 +25279,7 @@
         },
         "mail_bounce_asks_size_ck": {
           "name": "mail_bounce_asks_size_ck",
-          "value": "char_length(\"mail_bounce_asks\".\"ses_id\") <= 200 AND char_length(\"mail_bounce_asks\".\"to_address\") <= 320"
+          "value": "char_length(\"mail_bounce_asks\".\"ses_id\") <= 200 AND (\"mail_bounce_asks\".\"to_address\" is null or char_length(\"mail_bounce_asks\".\"to_address\") <= 320)"
         }
       },
       "isRLSEnabled": false
@@ -25298,7 +25298,7 @@
           "name": "mailbox_hash",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "refusals": {
           "name": "refusals",

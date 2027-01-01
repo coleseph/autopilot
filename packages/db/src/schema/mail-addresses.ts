@@ -281,7 +281,7 @@ export const mailBounceAsks = pgTable(
   {
     id: pk(), // S1
     sesId: text('ses_id').notNull().unique('mail_bounce_asks_ses_key'), // S1
-    toAddress: text('to_address').notNull(), // S1
+    toAddress: text('to_address'), // S2
     senderHash: text('sender_hash').notNull(), // S2 H
     claimedAt: timestamp('claimed_at', TZ), // S1
     doneAt: timestamp('done_at', TZ), // S1
@@ -292,7 +292,7 @@ export const mailBounceAsks = pgTable(
     check('mail_bounce_asks_hash_ck', sql`${t.senderHash} ~ '^[0-9a-f]{64}$'`),
     check(
       'mail_bounce_asks_size_ck',
-      sql`char_length(${t.sesId}) <= 200 AND char_length(${t.toAddress}) <= 320`,
+      sql`char_length(${t.sesId}) <= 200 AND (${t.toAddress} is null or char_length(${t.toAddress}) <= 320)`,
     ),
   ],
 );

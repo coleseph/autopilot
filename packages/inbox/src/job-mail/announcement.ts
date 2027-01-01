@@ -17,6 +17,7 @@ export const Announcement = z.object({
     virusVerdict: Check,
     spfVerdict: Check,
     dmarcVerdict: Check,
+    dkimVerdict: Check.optional(),
     action: z.object({ type: z.literal('S3'), objectKey: z.string().min(1).max(1_024) }),
   }),
   mail: z.object({

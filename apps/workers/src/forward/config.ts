@@ -45,6 +45,8 @@ const ForwardBootSchema = z.object({
   FWD_EVENT_QUEUE_URL: z.url(),
   /** The mark on a forward (section 7, loops) and the hash of the mailbox. Not the address key. */
   JOB_MAIL_TRIP_KEY: z.string().min(43).max(512),
+  /** Operator flag for the dev-account trial of the bounce (T-1016 section 8): outside prod a bounce goes to a stranger, so none is sent without it. */
+  FWD_BOUNCE_TRIAL: z.enum(['1']).optional(),
   /** Outside prod only (T-717): without a match, nothing is sent. */
   NOTIFY_ALLOW_EMAILS: z.string().max(2000).optional(),
 });

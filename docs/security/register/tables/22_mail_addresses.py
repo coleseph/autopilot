@@ -33,7 +33,7 @@ table("mail_address_hashes", "Inbox", "system", "T-1014", "for good: an address 
 table("mail_bounce_asks", "Inbox", "system", "T-1016", "2 days (a bounce is due for 12 hours)", [
     ("id", "S1"), ("created_at", "S1", "", "when the ask was made; the day's limits count from it"),
     ("ses_id", "S1", "", "SES's id of the message that came to a closed address"),
-    ("to_address", "S1", "", "our closed address it came to; no person"),
+    ("to_address", "S2", "", "our closed address it came to; holds the person's name; cleared when the ask ends or after 12 hours"),
     ("sender_hash", "S2", "H", "keyed hash of the envelope sender, under a label of its own; the limit of one a day for each sender"),
     ("claimed_at", "S1", "", "when the forwarder took it"), ("done_at", "S1", "", "when the bounce was sent")], rls=True,
     note="T-1016 section 8: no sender address is kept. Only app_mail_gate_bounce, app_mail_bounce_next and app_mail_bounce_done touch it.")
