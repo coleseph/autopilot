@@ -52,6 +52,11 @@ export const TABLE_OWNERS: Readonly<
   contact_suppressions: { side: 'system', why: 'Coach/agents: platform-internal (T-604)' },
   contacts: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },
   crawl_board_runs: { side: 'system', why: 'Discovery: the crawl ledger, one row per run (T-828)' },
+  crawl_latency_hourly: {
+    side: 'system',
+    why: 'Discovery: counts behind the crawl measures (T-828)',
+  },
+  crawl_measures: { side: 'system', why: 'Discovery: the hourly crawl measures (T-828)' },
   crawl_board_events: { side: 'system', why: 'Discovery: platform-internal crawl log (T-950)' },
   crawl_host_holds: { side: 'system', why: 'Discovery: platform-internal crawl state (T-950)' },
   deletion_requests: { side: 'system', why: 'Platform: platform-internal (T-210)' },
@@ -104,6 +109,10 @@ export const TABLE_OWNERS: Readonly<
   events: {
     side: 'employer',
     why: 'employer side, scoped to the host and the organisations taking part; status only through event_transition (T-837)',
+  },
+  org_affiliations: {
+    side: 'employer',
+    why: 'employer side, scoped to either organisation of the pair; written only by the affiliation definers (T-836)',
   },
   employer_domain_claims: {
     side: 'employer',
@@ -310,6 +319,14 @@ export const TABLE_OWNERS: Readonly<
   send_route_health: {
     side: 'system',
     why: 'Platform: daily send health counts, platform-internal (T-959)',
+  },
+  fill_switches: {
+    side: 'system',
+    why: 'Platform: the per-system fill switch, platform-internal (T-754)',
+  },
+  fill_pilot_results: {
+    side: 'system',
+    why: 'Platform: own-account fill results, platform-internal (T-754)',
   },
   send_routes: {
     side: 'system',
