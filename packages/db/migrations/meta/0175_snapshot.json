@@ -1,5 +1,5 @@
 {
-  "id": "41c06c2d-dbe7-4b0f-b617-daa95f0ed17f",
+  "id": "664b5b86-c55c-4d95-8d1c-511c4810aecd",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -23043,6 +23043,81 @@
         "events_rounds_ck": {
           "name": "events_rounds_ck",
           "value": "(\"events\".\"booking_opens_at\" is null or \"events\".\"round2_opens_at\" is null or \"events\".\"booking_opens_at\" <= \"events\".\"round2_opens_at\") and (\"events\".\"round2_opens_at\" is null or \"events\".\"open_to_all_at\" is null or \"events\".\"round2_opens_at\" <= \"events\".\"open_to_all_at\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.auto_runner_slots": {
+      "name": "auto_runner_slots",
+      "schema": "",
+      "columns": {
+        "vendor": {
+          "name": "vendor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "held_until": {
+          "name": "held_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "auto_runner_slots_attempt_key": {
+          "name": "auto_runner_slots_attempt_key",
+          "columns": [
+            {
+              "expression": "attempt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "attempt_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "auto_runner_slots_pk": {
+          "name": "auto_runner_slots_pk",
+          "columns": [
+            "vendor",
+            "slot"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "auto_runner_slots_vendor_ck": {
+          "name": "auto_runner_slots_vendor_ck",
+          "value": "\"auto_runner_slots\".\"vendor\" in ('greenhouse', 'lever', 'ashby')"
+        },
+        "auto_runner_slots_slot_ck": {
+          "name": "auto_runner_slots_slot_ck",
+          "value": "\"auto_runner_slots\".\"slot\" between 1 and 25"
+        },
+        "auto_runner_slots_held_ck": {
+          "name": "auto_runner_slots_held_ck",
+          "value": "(\"auto_runner_slots\".\"attempt_id\" is null) = (\"auto_runner_slots\".\"held_until\" is null)"
         }
       },
       "isRLSEnabled": false

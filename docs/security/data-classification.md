@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-171 tables, 1882 columns: 5 S3, 105 S2, 1005 S1, 767 S0.
+172 tables, 1886 columns: 5 S3, 105 S2, 1006 S1, 770 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -165,6 +165,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
+| [`auto_runner_slots`](#auto_runner_slots) | Platform | system | yes | S1 | T-759 | kept |
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
@@ -2971,6 +2972,19 @@ Daily send health per system and route (T-959 part 2): aggregate counts only. Ap
 | `recorded_by` | S1 |  |  |
 | `trace_id` | S1 |  |  |
 | `recorded_at` | S0 |  |  |
+
+#### auto_runner_slots
+
+Owner **system** · RLS **yes** · item T-759 · retention: kept
+
+Places for runner attempts at once per hiring system (T-759): 25 seeded rows a system, never inserted or deleted. Worker only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `vendor` | S0 |  |  |
+| `slot` | S0 |  |  |
+| `attempt_id` | S1 |  | the attempt holding the place, or null |
+| `held_until` | S0 |  | the place frees itself at this time |
 
 ### Employer
 
