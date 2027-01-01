@@ -23,6 +23,7 @@ export const PREFERENCE_FIELDS = [
   'compBasis',
   'locations',
   'workModes',
+  'workTypes',
   'relocationOk',
   'companySizes',
   'industries',
@@ -43,6 +44,7 @@ export function preferencesForm(p: Preferences): PreferencesForm {
     compBasis: p.compBasis,
     locations: formatLocations(p),
     workModes: p.workModes.join(','),
+    workTypes: p.workTypes.join(','),
     relocationOk: triValue(p.relocationOk),
     companySizes: p.companySizes.join(','),
     industries: p.industries.join('\n'),
@@ -52,7 +54,7 @@ export function preferencesForm(p: Preferences): PreferencesForm {
   };
 }
 
-const MULTI = new Set<string>(['workModes', 'companySizes']);
+const MULTI = new Set<string>(['workModes', 'workTypes', 'companySizes']);
 
 function asFormLike(form: PreferencesForm): FormLike {
   return {
