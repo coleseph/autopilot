@@ -54,19 +54,31 @@ export const MODULES: Readonly<Record<string, MutationModule>> = {
     mutate: ['packages/crypto/src/**/*.ts'],
     tests: ['packages/crypto/src/**/*.test.ts'],
   },
-  // The API's route rules, split in two so each PR job stays well under its 10-minute budget.
+  // The API's route rules, split in three so each PR job stays well under its 10-minute budget.
   'api-authz': {
     mutate: ['apps/api/src/routing/authz.ts', 'apps/api/src/routing/subject.ts'],
     tests: [
       'apps/api/test/authz-rules.oracle.test.ts',
+      'apps/api/test/guest-routes.test.ts',
       'apps/api/test/subject-binding.test.ts',
       'apps/api/test/kms-subject.test.ts',
     ],
   },
+  // api-routing is what a route must declare, api-requests is how a request is served. Every test that
+  // builds the app registers every route, so api-routing runs only the tests of the rules.
   'api-routing': {
+    mutate: ['apps/api/src/routing/registration.ts'],
+    tests: [
+      'apps/api/test/defineRoute.test.ts',
+      'apps/api/test/defineRoute.mutants.test.ts',
+      'apps/api/test/guest-routes.test.ts',
+    ],
+  },
+  'api-requests': {
     mutate: ['apps/api/src/routing/defineRoute.ts'],
     tests: [
       'apps/api/test/defineRoute.test.ts',
+      'apps/api/test/guest-routes.test.ts',
       'apps/api/test/defineRoute.mutants.test.ts',
       'apps/api/test/defineRoute.requests.mutants.test.ts',
       'apps/api/test/behaviour.test.ts',

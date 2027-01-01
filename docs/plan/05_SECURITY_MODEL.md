@@ -49,6 +49,7 @@ The column-level register is [docs/security/data-classification.md](../security/
 - **Headers:** strict CSP (nonces), frame-ancestors none, X-Content-Type-Options, Referrer-Policy, Permissions-Policy.
 - **Rate limiting:** per IP and per user on auth, uploads, LLM-backed routes.
 - **Logging:** structured logs with a redaction layer keyed on the data classification; no S2/S3 values in logs or traces; audit events for every sensitive action (view of S3 answers, export, delete, enabling Auto, agent approvals).
+- **Free text the person saves (T-741 D11):** every entry title, organisation and fact text goes through the S3 screen (`screenStartText`) in the API before it is stored, and again before it is embedded or sent to a model. `clean` saves; `cut` is not saved as typed (the page offers the text without that part); `unsure` asks one fixed question and a "yes" saves it with a mark, the hash of exactly that text, which an edit clears. Rows from before the gate have no mark and are screened on every use. The wording never names a category, and a cut, a question or a "no" is never logged, counted or stored. Resume imports have the same gap (T-896).
 - **Errors:** typed error model; no stack traces to clients.
 
 ## 5. CI security gates (T-003)

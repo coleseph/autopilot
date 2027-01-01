@@ -4,7 +4,8 @@
  *
  * - `issueSendPermit` moves the attempt `bundle_served -> permit_issued` and stores the hash of 32
  *   random bytes, bound to the attempt, the paired browser, the host, the apply URL's path and the
- *   environment, for 60 seconds. The caller has run every send rule first.
+ *   environment, for 60 seconds. The caller has run every send rule first. The database holds
+ *   the same conditions (policy `send_permits_app_insert` and both guards).
  * - `checkSendPermit` answers the precise reason a permit is not good, for the audit row. The API
  *   tells its caller nothing but "no". It locks the row, so a withdrawal or a second redemption on
  *   another connection waits and then sees the final state.
@@ -38,9 +39,9 @@ export async function issueSendPermit(
   token: ParsedAttemptToken & { readonly pairingId: string },
   bind: PermitPage & { readonly env: string; readonly checkClass: 'none' | 'passive' },
 ): Promise<IssuedPermit | null> {
-  const moved = await tx
-    .update(autoAttempts)
-    .set({ state: 'permit_issued' })
+  const mine = await tx
+    .select({ id: autoAttempts.id })
+    .from(autoAttempts)
     .where(
       and(
         eq(autoAttempts.id, token.attemptId),
@@ -51,8 +52,8 @@ export async function issueSendPermit(
         gt(autoAttempts.expiresAt, sql`now()`),
       ),
     )
-    .returning({ id: autoAttempts.id });
-  if (moved.length === 0) return null;
+    .for('update');
+  if (mine.length === 0) return null;
   const permit = randomBytes(32).toString('base64url');
   const rows = await tx
     .insert(sendPermits)
@@ -70,6 +71,11 @@ export async function issueSendPermit(
     .returning({ expiresAt: sendPermits.expiresAt });
   const row = rows[0];
   if (row === undefined) throw new Error('permit insert returned no row');
+  // The permit first: the database lets an attempt reach `permit_issued` only when it has one.
+  await tx
+    .update(autoAttempts)
+    .set({ state: 'permit_issued' })
+    .where(eq(autoAttempts.id, token.attemptId));
   return { permit, expiresAt: row.expiresAt };
 }
 
@@ -128,12 +134,18 @@ export async function checkSendPermit(
   return null;
 }
 
-/** issued -> used. False when another call was first. */
+/** issued -> used, before the attempt moves to `submit_intent`. False when another call was first or the time ran out. */
 export async function useSendPermit(tx: Tx, attemptId: string): Promise<boolean> {
   const rows = await tx
     .update(sendPermits)
     .set({ state: 'used', usedAt: sql`now()` })
-    .where(and(eq(sendPermits.attemptId, attemptId), eq(sendPermits.state, 'issued')))
+    .where(
+      and(
+        eq(sendPermits.attemptId, attemptId),
+        eq(sendPermits.state, 'issued'),
+        gt(sendPermits.expiresAt, sql`clock_timestamp()`),
+      ),
+    )
     .returning({ id: sendPermits.id });
   return rows.length === 1;
 }

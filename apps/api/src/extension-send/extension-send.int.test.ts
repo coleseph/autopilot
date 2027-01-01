@@ -180,6 +180,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
         `w_${n}`,
         `${n}@x.test`,
       ]);
+    // T-998: nothing is sent until the person has said who they work for now.
+    await q("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [A]);
     const seeded = await seedSendablePosting(tdb.pool, {
       userId: A,
       jobUrl: JOB_URL,

@@ -145,6 +145,10 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       `w_${user}`,
       'd@x.test',
     ]);
+    // T-998: an automatic send waits until the person has said who they work for now.
+    await tdb.pool.query("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [
+      user,
+    ]);
     fact = (
       await q<{ id: string }>(
         'INSERT INTO experience_facts (user_id, text) VALUES ($1, $2) RETURNING id',

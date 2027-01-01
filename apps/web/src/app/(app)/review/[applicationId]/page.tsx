@@ -1,4 +1,5 @@
 import {
+  EMPLOYER_CONFIRM_LABEL,
   HANDOFF_DESKTOP,
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
@@ -242,6 +243,16 @@ function ReviewBody({ view }: { view: ReviewView }) {
               <input type="hidden" name="applicationId" value={view.applicationId} />
               <input type="hidden" name="clientKey" value={approveKey} />
               <input type="hidden" name="draftVersion" value={view.draftVersion} />
+              {view.employerWarning === null ? null : (
+                <p role="alert">
+                  {view.employerWarning}
+                  <br />
+                  <label>
+                    <input type="checkbox" name="confirmEmployer" value="yes" />{' '}
+                    {EMPLOYER_CONFIRM_LABEL}
+                  </label>
+                </p>
+              )}
             </ActionForm>
           </>
         )}

@@ -195,6 +195,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
         `w_${n}`,
         `${n}@x.test`,
       ]);
+      // T-998: the gate refuses every automatic send until the person has said who they work for now.
+      await q("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [id]);
     }
     await q(
       "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type) VALUES ('email', 1, 'email', 'safe', 'S2', 'email')",

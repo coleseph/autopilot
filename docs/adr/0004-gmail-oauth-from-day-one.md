@@ -1,6 +1,6 @@
 # ADR-0004 — Gmail: OAuth gmail.modify and CASA from day one
 
-- **Status:** Accepted (differs from the recommendation)
+- **Status:** Accepted (differs from the recommendation), amended by ADR-0043
 - **Date:** 2026-12-19
 - **Deciders:** cole
 - **Source:** D-04

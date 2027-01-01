@@ -16,7 +16,12 @@ const HEALTH_MIGRATION = 'packages/db/migrations/0117_t959_route_health.sql';
 /** Part 2b: the 48-hour hold and the record's own bound check (redefines two functions). */
 const HOLD_MIGRATION = 'packages/db/migrations/0119_t959_route_hold.sql';
 /** T-957: the same writers, each reading the attempt's own channel (redefines four functions). */
-const CHANNEL_MIGRATION = 'packages/db/migrations/0149_t957_extension_sends.sql';
+const CHANNEL_MIGRATION = `packages/db/migrations/${
+  // By name: the merge queue numbers a migration anew until it is on main.
+  readdirSync(join(ROOT, 'packages/db/migrations')).find((f) =>
+    f.endsWith('_t957_extension_sends.sql'),
+  ) ?? 'missing'
+}`;
 
 /** The writers, by their SQL and TypeScript names. */
 const WRITERS =

@@ -63,7 +63,7 @@ describe('attempt API private path', () => {
     expect(JSON.stringify(ingress[0]?.SourceSecurityGroupId)).toContain('AttemptApiNlbSg');
     const nlb = sgs.find(([id]) => id.startsWith('AttemptApiNlbSg'))?.[1].Properties ?? {};
     expect(nlb.SecurityGroupIngress).toEqual([
-      expect.objectContaining({ CidrIp: '10.30.0.0/23', FromPort: 443, ToPort: 443 }),
+      expect.objectContaining({ CidrIp: '10.30.0.0/19', FromPort: 443, ToPort: 443 }),
     ]);
     const lbs = all.filter(([, r]) => r.Type === 'AWS::ElasticLoadBalancingV2::LoadBalancer');
     const nlbRes = lbs.find(([, r]) => r.Properties?.Type === 'network')?.[1].Properties ?? {};

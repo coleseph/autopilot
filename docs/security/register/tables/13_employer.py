@@ -13,6 +13,7 @@ table("employer_users", "Employer", "system", "T-965", EMPLOYER_KEEP, [
 table("employer_orgs", "Employer", "system", "T-965", EMPLOYER_KEEP, [
     ("id", "S1"), ("name", "S1", "", "organisation name the employer typed"),
     ("verification_status", "S1", "", "unverified | pending | verified | rejected; shared reads need verified (D12, T-966)"),
+    ("kind", "S1", "", "employer | school | student_org; what the organisation may reach (T-837)"),
     ("created_by", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
     rls=True, note="RLS: the current organisation only, through app_current_employer_org().")
 table("employer_memberships", "Employer", "system", "T-965", EMPLOYER_KEEP, [
