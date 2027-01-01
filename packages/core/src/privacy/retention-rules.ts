@@ -372,6 +372,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'intro_requests',
+    register: '30 days',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
+    table: 'intro_versions',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'story_bank',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },

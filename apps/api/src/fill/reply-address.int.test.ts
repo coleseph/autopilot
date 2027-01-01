@@ -9,7 +9,6 @@ import { UserKey } from '@autopilot/crypto';
 import {
   claimMailAddress,
   encryptField,
-  insertMailAddress,
   mailAddressRef,
   saveApplicationAnswer,
   type DataAccessHandle,
@@ -67,8 +66,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the reply address in a fill
     );
     await data.withUserTx(user, async (tx) => {
       const hash = 'ab'.repeat(32);
-      await claimMailAddress(tx, hash);
-      await insertMailAddress(tx, {
+      const claimed = await claimMailAddress(tx, {
         id: address,
         userId: user,
         way: 'application',
@@ -77,6 +75,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the reply address in a fill
         addressHash: hash,
         mailboxHash: null,
       });
+      expect(claimed).toBe(true);
       await saveApplicationAnswer(tx, {
         trace: testTraceOrigin(),
         userId: user,
