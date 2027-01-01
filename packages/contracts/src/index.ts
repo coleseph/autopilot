@@ -79,6 +79,7 @@ export * from './schedule';
 export * from './time-zone';
 export * from './trace';
 export * from './shared-application';
+export * from './public-role';
 export * from './start';
 export * from './start-notice';
 export * from './routes/start';

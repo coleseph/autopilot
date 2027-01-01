@@ -18,6 +18,7 @@ export * from './interviews/index.js';
 export * from './queue/index.js';
 export * from './billing/index.js';
 export * from './visibility/index.js';
+export * from './public-pages/index.js';
 export * from './delivery/index.js';
 export * from './employer/index.js';
 export * from './start/index.js';
