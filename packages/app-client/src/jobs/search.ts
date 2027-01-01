@@ -155,3 +155,18 @@ export function loosenHint(q: JobSearchQuery): string {
   if (q.remote !== undefined) return 'Try more work styles.';
   return 'Try fewer or different words.';
 }
+
+/**
+ * The address to put in an href: an https address, or null (T-962, watchdog condition). The API
+ * already sends only https; this keeps a later API change from putting `javascript:` or `http:` in
+ * a link on any screen, web or phone.
+ */
+export function safeLink(url: string | null): string | null {
+  if (url === null) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && u.username === '' && u.password === '' ? u.href : null;
+  } catch {
+    return null;
+  }
+}

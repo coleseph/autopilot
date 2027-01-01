@@ -107,3 +107,18 @@ describe('words', () => {
     expect(loosenHint({})).toMatch(/words/);
   });
 });
+
+describe('safeLink', () => {
+  it('keeps an https address and nothing else', async () => {
+    const { safeLink } = await import('./search.js');
+    expect(safeLink('https://acme.test/jobs/1')).toBe('https://acme.test/jobs/1');
+    for (const bad of [
+      'javascript:alert(1)',
+      'http://acme.test',
+      'https://u:p@acme.test',
+      'nope',
+      null,
+    ])
+      expect(safeLink(bad)).toBeNull();
+  });
+});

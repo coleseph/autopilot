@@ -7,6 +7,7 @@ import {
   roleAgeText,
   rolePayText,
   roleWhere,
+  safeLink,
   SPONSORSHIP_TEXT,
 } from '@autopilot/app-client/jobs';
 import { serverDeps } from '../../../../../lib/server-api.js';
@@ -62,10 +63,10 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
       <ul>
         {role.postings.map((p) => (
           <li key={`${p.tier}-${p.sourceName ?? ''}-${p.url ?? ''}`}>
-            {p.url === null ? (
+            {safeLink(p.url) === null ? (
               (p.sourceName ?? 'Another site')
             ) : (
-              <a href={p.url} rel="noopener noreferrer">
+              <a href={safeLink(p.url) ?? ''} rel="noopener noreferrer">
                 {p.sourceName ?? 'The posting'}
               </a>
             )}
