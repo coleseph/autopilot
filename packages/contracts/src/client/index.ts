@@ -391,6 +391,11 @@ export function createClient(opts: ClientOptions) {
       withdraw: (...a: ArgsTuple<R['sendApproval.withdraw']>) =>
         callRoute(routes['sendApproval.withdraw'], a[0], opts),
     },
+    start: {
+      clear: (...a: ArgsTuple<R['start.clear']>) => callRoute(routes['start.clear'], a[0], opts),
+      facts: (...a: ArgsTuple<R['start.facts']>) => callRoute(routes['start.facts'], a[0], opts),
+      get: (...a: ArgsTuple<R['start.get']>) => callRoute(routes['start.get'], a[0], opts),
+    },
     stories: {
       edit: (...a: ArgsTuple<R['stories.edit']>) => callRoute(routes['stories.edit'], a[0], opts),
       hide: (...a: ArgsTuple<R['stories.hide']>) => callRoute(routes['stories.hide'], a[0], opts),
