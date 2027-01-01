@@ -35,6 +35,7 @@ describe('wordCount', () => {
 describe('voiceMinutesLeft', () => {
   it('rounds down to whole minutes', () => {
     expect(voiceMinutesLeft(600)).toContain('about 10 minutes');
-    expect(voiceMinutesLeft(119)).toContain('about 1 minutes');
+    expect(voiceMinutesLeft(119)).toContain('about 1 minute of');
+    expect(voiceMinutesLeft(59)).toContain('less than a minute of');
   });
 });
