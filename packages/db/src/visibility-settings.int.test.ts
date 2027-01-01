@@ -219,6 +219,46 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 part 3: the candidate side', 
     expect((await row(id)).card_id).toBeNull();
   });
 
+  it('T-975 D5: the sweep that ends a visibility queues the one notice with it, and a second sweep queues none', async () => {
+    const id = await person();
+    await withProfile(id);
+    await withUserTx(app, id, (tx) =>
+      optIn(tx, id, { chosen: FACTS, blocks: [], now: new Date() }),
+    );
+    await pool.query(
+      `UPDATE candidate_visibility SET expires_at = now() - interval '5 seconds' WHERE user_id = $1`,
+      [id],
+    );
+    const sweep = () =>
+      withSystemTx(
+        worker,
+        { scope: 'visibility_expire', reason: 'sweep', trace: testTraceOrigin() },
+        (tx) => expireCards(tx),
+      );
+    const notices = async () =>
+      (
+        await pool.query<{
+          topic: string;
+          payload: { userId: string; step: number };
+          status: string;
+        }>(
+          `SELECT topic, payload, status FROM outbox WHERE user_id = $1 AND topic = 'notify.visibility_ending'`,
+          [id],
+        )
+      ).rows;
+    expect((await sweep()).expired).toBeGreaterThanOrEqual(1);
+    expect(await notices()).toEqual([
+      {
+        topic: 'notify.visibility_ending',
+        payload: { userId: id, step: 3 },
+        status: 'pending',
+      },
+    ]);
+    expect((await row(id)).status).toBe('expired');
+    expect((await sweep()).expired).toBe(0);
+    expect(await notices()).toHaveLength(1);
+  });
+
   it('T-975: the sweep and the reminder finder run only in the visibility_expire scope', async () => {
     for (const fn of ['expireCards', 'dueReminders'] as const) {
       const wrong = withSystemTx(
