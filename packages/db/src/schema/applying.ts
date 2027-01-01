@@ -310,6 +310,9 @@ export const attemptTraces = pgTable(
   ],
 );
 
+/** The states of an attempt that is not over (T-957). */
+const NOT_OVER = sql.raw("('issued', 'bundle_served', 'permit_issued', 'submit_intent')");
+
 /** auto_attempts (user, T-409). One Auto runner attempt: a one-time token (only its hash is stored), the target host and the attempt's state. Retention: until the user deletes it or the account (crypto-shred, D-16). */
 export const autoAttempts = pgTable(
   'auto_attempts',
@@ -345,13 +348,11 @@ export const autoAttempts = pgTable(
     // T-957: the same with `permit_issued`. The key above goes once no release before it runs.
     uniqueIndex('auto_attempts_open_key')
       .on(t.applicationId)
-      .where(sql`${t.state} in ('issued', 'bundle_served', 'permit_issued', 'submit_intent')`),
+      .where(sql`${t.state} in ${NOT_OVER}`),
     // T-957: a person's browser runs one send at a time.
     uniqueIndex('auto_attempts_extension_active_key')
       .on(t.userId)
-      .where(
-        sql`${t.channel} = 'extension' AND ${t.state} in ('issued', 'bundle_served', 'permit_issued', 'submit_intent')`,
-      ),
+      .where(sql`${t.channel} = 'extension' AND ${t.state} in ${NOT_OVER}`),
     check(
       'auto_attempts_state_ck',
       sql`${t.state} in ('issued', 'bundle_served', 'permit_issued', 'submit_intent', 'settled', 'expired')`,
