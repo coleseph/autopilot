@@ -73,6 +73,10 @@ row("Interview queue", ["interviews"], a("interviews", "interviewAction"),
     "interviews.list interviews.schedule interviews.link interviews.kind interviews.thankYou interviews.dismiss", "T-927")
 row("Prep pack and stories", ["interviews/[itemId]", "interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
     "interviews.prepPack interviews.prepPackRegenerate stories.edit stories.hide", "T-927")
+row("Events: list, page, register, cancel, calendar file", ["events", "events/[eventId]"],
+    a("events", "registerAction cancelAction") + a("events/[eventId]/calendar.ics", "GET"),
+    "events.list events.get events.register events.cancel events.calendar", "web-only",
+    "Web first (T-837 part 2); the phone screens come with T-842")
 row("Practice sessions", ["interviews/practice", "interviews/practice/[sessionId]"],
     a("interviews/practice", "startPractice typeInstead setVoiceConsent answerPractice deletePractice") + a("interviews/practice/[sessionId]/voice", "POST"),
     "practice.create practice.answer practice.get practice.delete practice.queue practice.voiceStatus practice.voiceConsent files.createUpload files.complete files.get",

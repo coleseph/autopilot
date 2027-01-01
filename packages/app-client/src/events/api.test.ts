@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import {
+  cancelEventRegistration,
+  EVENT_KIND_LABEL,
+  eventWhen,
+  loadEvent,
+  loadEventCalendar,
+  loadEvents,
+  registerForEvent,
+  reminderSentence,
+} from './index.js';
+import { ID, setup } from '../testing/section-setup.js';
+
+describe('Events through a Call (T-837)', () => {
+  it('lists, opens, registers, cancels and reads the calendar file', async () => {
+    const { api, call } = setup();
+    const list = await loadEvents(call);
+    expect(list).toMatchObject({ ok: true });
+    expect(await loadEvent(call, ID)).toMatchObject({ ok: true });
+    expect(await registerForEvent(call, ID)).toMatchObject({ ok: true });
+    expect(await cancelEventRegistration(call, ID)).toEqual({ ok: true, value: true });
+    expect(await loadEventCalendar(call, ID)).toMatchObject({ ok: true });
+    expect(api.seen).toEqual([
+      'GET /v1/events',
+      `GET /v1/events/${ID}`,
+      `POST /v1/events/${ID}/registration`,
+      `DELETE /v1/events/${ID}/registration`,
+      `GET /v1/events/${ID}/calendar`,
+    ]);
+  });
+});
+
+describe('words and times for the event screens', () => {
+  const base = {
+    id: ID,
+    kind: 'fair' as const,
+    place: 'in_person' as const,
+    access: 'open' as const,
+    title: 'Fair',
+    text: '',
+    address: '1 Main St',
+    timeZone: 'America/Los_Angeles',
+    viewerTimeZone: 'America/New_York',
+    startsAt: '2027-03-15T17:00:00.000Z',
+    endsAt: '2027-03-15T19:00:00.000Z',
+    capacity: 10,
+    ended: false,
+    registration: null,
+  };
+  it('shows the start in the person zone and the event zone for an in-person event', () => {
+    const w = eventWhen(base);
+    expect(w.local).toContain('1:00 PM');
+    expect(w.eventZone).toContain('10:00 AM');
+    expect(eventWhen({ ...base, place: 'online' }).eventZone).toBeNull();
+    expect(eventWhen({ ...base, viewerTimeZone: null }).local).toContain('UTC');
+  });
+  it('names the reminders still ahead and says so when none are', () => {
+    expect(reminderSentence(base, new Date('2027-03-01T00:00:00Z'))).toContain('a week before');
+    expect(reminderSentence(base, new Date('2027-03-15T16:30:00Z'))).not.toContain('a week');
+    expect(reminderSentence(base, new Date('2027-03-15T17:30:00Z'))).toContain('no reminders');
+    expect(EVENT_KIND_LABEL.fair).toBe('Job fair');
+  });
+});

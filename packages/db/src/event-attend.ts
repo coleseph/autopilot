@@ -84,7 +84,7 @@ export async function getEventForCandidate(tx: Tx, id: string): Promise<EventSum
 }
 
 /** The reasons a registration is refused, from the definer's exception messages. */
-export type RegisterRefusal = 'not_found' | 'needs_access' | 'event_over' | 'event_full';
+type RegisterRefusal = 'not_found' | 'needs_access' | 'event_over' | 'event_full';
 
 export class EventRegisterError extends Error {
   constructor(readonly refusal: RegisterRefusal) {

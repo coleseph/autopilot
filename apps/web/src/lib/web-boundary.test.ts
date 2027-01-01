@@ -55,6 +55,8 @@ export const ALLOWED_CORE_NAMES: Readonly<Record<string, string>> = {
   STEP_SPECS: 'step labels for the onboarding view',
   DECLINE: 'the decline option label',
   bucketOf: 'groups queue items for display',
+  remindersFor: 'which event reminders are still ahead, for the register screen (T-837)',
+  whenText: 'an event start in the person zone and the event zone (T-837)',
   compareScope:
     'picks grant or narrow for a send approval edit; the API repeats the comparison and refuses a mismatch (T-955)',
   reminderFor: 'display text for an interview reminder',

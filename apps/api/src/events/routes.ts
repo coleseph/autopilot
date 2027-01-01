@@ -22,9 +22,9 @@ export function registerEventsRoutes(app: FastifyInstance): void {
   const uid = (c: { principal: Principal | null }): string => need(c.principal, 'principal').userId;
 
   defineRoute(app, eventsList, {
-    handler: async (c) => ({ events: [...(await svc().list(tx(c)))] }),
+    handler: async (c) => ({ events: [...(await svc().list(tx(c), uid(c)))] }),
   });
-  defineRoute(app, eventsGet, { handler: (c) => svc().get(tx(c), c.params.eventId) });
+  defineRoute(app, eventsGet, { handler: (c) => svc().get(tx(c), uid(c), c.params.eventId) });
   defineRoute(app, eventsRegister, {
     handler: (c) => svc().register(tx(c), uid(c), c.params.eventId),
   });

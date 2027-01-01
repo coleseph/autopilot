@@ -16,6 +16,7 @@
     "./contacts": "./src/contacts/index.ts",
     "./copy-sheet": "./src/copy-sheet/index.ts",
     "./inbox": "./src/inbox/index.ts",
+    "./events": "./src/events/index.ts",
     "./experience": "./src/experience/index.ts",
     "./insights": "./src/insights/index.ts",
     "./interviews": "./src/interviews/index.ts",

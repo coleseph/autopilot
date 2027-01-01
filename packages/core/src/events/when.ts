@@ -4,7 +4,7 @@
  * the instant. An in-person event shows the event's zone as well.
  */
 
-export interface WhenText {
+interface WhenText {
   readonly local: string;
   readonly eventZone: string | null;
 }

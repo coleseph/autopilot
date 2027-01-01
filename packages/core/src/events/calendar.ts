@@ -77,12 +77,14 @@ export function calendarFile(e: CalendarEvent): string {
 
 /** "Add to Google Calendar" link: the same instants, no account needed. */
 export function googleCalendarLink(e: CalendarEvent): string {
-  const p = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: e.title,
-    dates: `${utc(e.startsAt)}/${utc(e.endsAt)}`,
-  });
-  if (e.location !== undefined && e.location !== '') p.set('location', e.location);
-  if (e.description !== undefined && e.description !== '') p.set('details', e.description);
-  return `https://calendar.google.com/calendar/render?${p.toString()}`;
+  const q: [string, string][] = [
+    ['action', 'TEMPLATE'],
+    ['text', e.title],
+    ['dates', `${utc(e.startsAt)}/${utc(e.endsAt)}`],
+  ];
+  if (e.location !== undefined && e.location !== '') q.push(['location', e.location]);
+  if (e.description !== undefined && e.description !== '') q.push(['details', e.description]);
+  return `https://calendar.google.com/calendar/render?${q
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join('&')}`;
 }

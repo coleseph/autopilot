@@ -36,6 +36,7 @@
                           "text": { "type": "string" },
                           "address": { "type": ["string", "null"] },
                           "timeZone": { "type": "string" },
+                          "viewerTimeZone": { "type": ["string", "null"] },
                           "startsAt": {
                             "type": "string",
                             "format": "date-time",
@@ -83,6 +84,7 @@
                           "text",
                           "address",
                           "timeZone",
+                          "viewerTimeZone",
                           "startsAt",
                           "endsAt",
                           "capacity",
@@ -148,6 +150,7 @@
                     "text": { "type": "string" },
                     "address": { "type": ["string", "null"] },
                     "timeZone": { "type": "string" },
+                    "viewerTimeZone": { "type": ["string", "null"] },
                     "startsAt": {
                       "type": "string",
                       "format": "date-time",
@@ -195,6 +198,7 @@
                     "text",
                     "address",
                     "timeZone",
+                    "viewerTimeZone",
                     "startsAt",
                     "endsAt",
                     "capacity",
@@ -255,6 +259,7 @@
                     "text": { "type": "string" },
                     "address": { "type": ["string", "null"] },
                     "timeZone": { "type": "string" },
+                    "viewerTimeZone": { "type": ["string", "null"] },
                     "startsAt": {
                       "type": "string",
                       "format": "date-time",
@@ -302,6 +307,7 @@
                     "text",
                     "address",
                     "timeZone",
+                    "viewerTimeZone",
                     "startsAt",
                     "endsAt",
                     "capacity",

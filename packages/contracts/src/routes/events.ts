@@ -28,6 +28,8 @@ export const EventView = z.object({
   address: z.string().nullable(),
   /** IANA zone of the event; for an in-person event the screen shows this zone as well. */
   timeZone: z.string(),
+  /** The person's own zone from their settings, or null (shown as UTC). */
+  viewerTimeZone: z.string().nullable(),
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
   capacity: z.int(),

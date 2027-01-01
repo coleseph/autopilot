@@ -542,6 +542,7 @@ const EVENT_VIEW = {
   text: '',
   address: null,
   timeZone: 'America/New_York',
+  viewerTimeZone: null,
   startsAt: '2027-03-15T17:00:00.000Z',
   endsAt: '2027-03-15T18:00:00.000Z',
   capacity: 100,

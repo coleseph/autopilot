@@ -7,6 +7,7 @@ import {
   getEventForCandidate,
   listEventsForCandidate,
   registerForEvent,
+  userTimeZone,
   type EventSummary,
   type Tx,
 } from '@autopilot/db';
@@ -28,7 +29,7 @@ function pick<T extends string>(all: readonly T[], v: string): T {
   return found;
 }
 
-function view(e: EventSummary, now: Date): EventView {
+function view(e: EventSummary, now: Date, viewerTimeZone: string | null): EventView {
   return {
     id: e.id,
     kind: pick(KINDS, e.kind),
@@ -38,6 +39,7 @@ function view(e: EventSummary, now: Date): EventView {
     text: e.text,
     address: e.address,
     timeZone: e.timeZone,
+    viewerTimeZone,
     startsAt: e.startsAt.toISOString(),
     endsAt: e.endsAt.toISOString(),
     capacity: e.capacity,
@@ -64,12 +66,13 @@ function refused(r: EventRegisterError): AppError {
 
 export function createEventsService(now: () => Date = () => new Date()): EventsService {
   return {
-    async list(tx) {
-      return (await listEventsForCandidate(db(tx))).map((e) => view(e, now()));
+    async list(tx, userId) {
+      const zone = await userTimeZone(db(tx), userId);
+      return (await listEventsForCandidate(db(tx))).map((e) => view(e, now(), zone));
     },
 
-    async get(tx, eventId) {
-      return view(await need(tx, eventId), now());
+    async get(tx, userId, eventId) {
+      return view(await need(tx, eventId), now(), await userTimeZone(db(tx), userId));
     },
 
     async register(tx, userId, eventId) {
@@ -82,7 +85,7 @@ export function createEventsService(now: () => Date = () => new Date()): EventsS
         if (e instanceof EventRegisterError) throw refused(e);
         throw e;
       }
-      return view(await need(tx, eventId), now());
+      return view(await need(tx, eventId), now(), await userTimeZone(db(tx), userId));
     },
 
     async cancel(tx, userId, eventId) {
