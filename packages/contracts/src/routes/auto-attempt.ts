@@ -118,3 +118,10 @@ export const autoAttemptResult = defineContract({
   bodyLimitBytes: 4 * 1024,
   externalIo: true,
 });
+
+/** The runner’s three steps, under their names in the route table. */
+export const autoAttemptRoutes = {
+  'auto_attempt.bundle': autoAttemptBundle,
+  'auto_attempt.submit_intent': autoAttemptSubmitIntent,
+  'auto_attempt.result': autoAttemptResult,
+} as const;
