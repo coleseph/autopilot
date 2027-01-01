@@ -9,6 +9,7 @@ import { OUTBOX_TOPICS, SCHEDULED_JOBS } from '@autopilot/contracts';
 import {
   PROCESSING_STAGES,
   readOpsSnapshot,
+  readSendRouteHoldHours,
   readStageLag,
   type DataAccess,
   type OpsSnapshot,
@@ -67,6 +68,18 @@ export const reviewBacklogOldest = defineGauge({
   ttlMs: SNAPSHOT_TTL_MS,
 });
 
+/**
+ * T-959 part 3: an open send route with no health check for 48 hours is held (nobody can send on
+ * it) and nothing else says so. Hours the longest hold has lasted; alarms past a day.
+ */
+const sendRouteHeldHours = defineGauge({
+  name: 'send_route.held_hours',
+  description: 'Hours the longest-held open send route has been held for want of a health check',
+  unit: '1',
+  attributes: [],
+  ttlMs: SNAPSHOT_TTL_MS,
+});
+
 /** T-824: the steps after the crawl (packages/db processing-stages.ts); 0 when nothing waits. */
 const processingOldestWaiting = defineGauge({
   name: 'processing.oldest_waiting_seconds',
@@ -104,6 +117,13 @@ export async function runOpsSnapshot(deps: OpsSnapshotDeps): Promise<OpsSnapshot
     (tx) => readOpsSnapshot(tx),
   );
   setOpsGauges(snapshot);
+  sendRouteHeldHours.set(
+    await deps.data.withSystemTx(
+      { scope: 'ops_metrics', reason: 'read send route holds', trace: currentOrigin() },
+      (tx) => readSendRouteHoldHours(tx),
+    ),
+    {},
+  );
   // After the gauges above, so a slow read of the job table never blanks them.
   const lag = await deps.data.withSystemTx(
     { scope: 'discovery', reason: 'read processing lag', trace: currentOrigin() },
