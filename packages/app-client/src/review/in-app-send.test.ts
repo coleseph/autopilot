@@ -25,6 +25,7 @@ const press: InAppSendPress = {
   formVersionId: FORM,
   clientKey: '018f0000-0000-7000-8000-0000000000b2',
   withCoverTemplate: false,
+  confirmEmployer: false,
 };
 const refusal = (status: number, code: string, details: { path: string; code: string }[] = []) =>
   new ApiError(status, { error: { code, message: 'x', details } } as never);
@@ -60,10 +61,15 @@ describe('sending an application in the app (T-969)', () => {
       value: { ok: true, sentAt: '2026-12-31T10:00:00.000Z' },
     });
     await sendReview(call, { ...press, withCoverTemplate: true });
-    expect(api.seen).toEqual(Array(2).fill(`POST /v1/applications/${ID}/review/send`));
+    await sendReview(call, { ...press, confirmEmployer: true });
+    expect(api.seen).toEqual(Array(3).fill(`POST /v1/applications/${ID}/review/send`));
     const bodies = api.bodies.map((b) => JSON.parse(b) as unknown);
     const body = { clientKey: press.clientKey, draftVersion: 3, formVersionId: FORM };
-    expect(bodies).toEqual([body, { ...body, approveCoverTemplate: true }]);
+    expect(bodies).toEqual([
+      body,
+      { ...body, approveCoverTemplate: true },
+      { ...body, confirmEmployer: true },
+    ]);
   });
 
   it('gives every refusal its own words, and leaves a lost answer to the call', async () => {
@@ -71,6 +77,10 @@ describe('sending an application in the app (T-969)', () => {
       [refusal(409, 'conflict', [{ path: 'send', code: 'form_changed' }]), 'form_changed'],
       [refusal(409, 'conflict', [{ path: 'send', code: 'changed_meanwhile' }]), 'draft_changed'],
       [refusal(409, 'conflict', [{ path: 'send', code: 'job_not_listed' }]), 'closed'],
+      [
+        refusal(409, 'conflict', [{ path: 'employer', code: 'employer_confirm_needed' }]),
+        'employer_confirm_needed',
+      ],
       [refusal(409, 'conflict', [{ path: 'send', code: 'already_delivered' }]), 'already_applied'],
       [refusal(409, 'conflict', [{ path: 'q1', code: 'needs_you_open' }]), 'needs_you_open'],
       [refusal(409, 'conflict', [{ path: 'state', code: 'submitted' }]), 'state'],
@@ -108,6 +118,12 @@ describe('sending an application in the app (T-969)', () => {
     expect(buildReviewView({ ...data, state: 'submitted' }).send?.waiting).toBe(false);
     expect(buildReviewView({ ...data, inApp: null }).send).toBeNull();
     expect(buildReviewView({ ...data, inApp: undefined }).send).toBeNull();
+  });
+
+  it('T-998 AC 9: warns in the words of Send when this may be the current employer', async () => {
+    const data = await inApp({ atExcludedEmployer: true });
+    expect(buildReviewView(data).employerWarning).toContain('You can still send it yourself');
+    expect(buildReviewView({ ...data, inApp: null }).employerWarning).toContain('still approve it');
   });
 
   it('keeps Send off when the job is closed, has no form, or the draft is not ready', () => {
