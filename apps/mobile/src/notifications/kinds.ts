@@ -70,6 +70,12 @@ export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
     web: '/settings',
     channel: 'account',
   },
+  mail_held: {
+    title: 'Replies are waiting',
+    body: 'Open Autopilot to see mail we kept back.',
+    web: '/inbox/replies',
+    channel: 'account',
+  },
   send_route_paused: {
     title: 'Automatic sending is paused',
     body: 'Some applications need one click from you.',

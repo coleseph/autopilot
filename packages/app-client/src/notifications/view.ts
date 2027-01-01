@@ -29,6 +29,10 @@ export const KIND_TEXT: Readonly<Record<NotificationKind, { label: string; hint:
     label: 'New sign-ins',
     hint: 'Someone signed in from a browser this account has not used before. Always on.',
   },
+  mail_held: {
+    label: 'Replies held back',
+    hint: 'Mail from employers that we kept back, and how to ask for it. Always on.',
+  },
   send_route_paused: {
     label: 'Automatic sending paused',
     hint: 'We paused automatic sending on a job site and your queued applications need one click. Always on.',

@@ -29,6 +29,7 @@ export const KINDS = [
   'ready_on_computer',
   'new_sign_in',
   'send_route_paused',
+  'mail_held',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -41,6 +42,7 @@ export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>([
   'billing_blocked',
   'new_sign_in',
   'send_route_paused',
+  'mail_held',
 ]);
 
 /** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
@@ -240,6 +242,11 @@ export function sendRoutePausedContent(ats: AtsKind, count: number): Notificatio
     body: `Automatic sending to job sites run on ${ATS_NAMES[ats]} is paused while we check its results. ${what} that were queued to send now need one click from you.`,
     link: '/applications',
   };
+}
+
+/** T-1016 section 6: the words come from `buildHeldNotice`, which lists domains in a form nothing can follow. */
+export function mailHeldContent(notice: { title: string; body: string }): NotificationContent {
+  return { kind: 'mail_held', title: notice.title, body: notice.body, link: '/inbox/replies' };
 }
 
 /** D6: the notices the hourly cap held back, reported together when the window ends. */

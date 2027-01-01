@@ -520,6 +520,10 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  /** T-1016 section 6: tell this person that mail is held. The words are read when it is sent: no domain, no count. */
+  'notify.mail_held': z
+    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
   /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
   'gmail.sync': z
     .object({

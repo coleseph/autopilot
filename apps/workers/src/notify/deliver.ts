@@ -26,7 +26,10 @@ import {
   type DataAccess,
   type OutboxMessage,
   type Tx,
+  heldUntold,
+  markTold,
 } from '@autopilot/db';
+import { buildHeldNotice, type HeldReason } from '@autopilot/inbox';
 import { createLogger, type Logger } from '@autopilot/observability';
 import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { OutboxHandlers } from '../workflows/dispatcher.js';
@@ -45,6 +48,7 @@ import {
   type Channel,
   type Kind,
   type NotificationContent,
+  mailHeldContent,
 } from './kinds.js';
 import { addressHashes, currentKey, tokenHash, unsubscribeToken, type NotifyKey } from './hash.js';
 import { decide, localParts, resolvePrefs, type ResolvedPrefs } from './prefs.js';
@@ -59,6 +63,9 @@ import {
 } from './senders.js';
 
 import { currentOrigin } from '@autopilot/observability';
+/** Days a held message stays after its owner was told (tidy.ts). */
+const HELD_KEPT_DAYS = 7;
+
 export interface NotifyDeps {
   readonly data: DataAccess;
   readonly email: EmailSender;
@@ -351,6 +358,16 @@ export async function deliverNotification(
   baseKey: string,
   content: NotificationContent,
 ): Promise<void> {
+  await deliverNotificationReport(deps, userId, baseKey, content);
+}
+
+/** Like `deliverNotification`; says whether an email went to SES (false: skipped, or the address is suppressed). */
+export async function deliverNotificationReport(
+  deps: NotifyDeps,
+  userId: string,
+  baseKey: string,
+  content: NotificationContent,
+): Promise<boolean> {
   const now = (deps.now ?? (() => new Date()))();
   const planned = await deps.data.withSystemTx(
     request(userId, `notify ${content.kind}`),
@@ -375,8 +392,36 @@ export async function deliverNotification(
       };
     },
   );
-  if (planned === null) return;
+  if (planned === null) return false;
   await sendClaimed(deps, userId, planned.email, planned.prepared);
+  return planned.prepared.claimed.some((c) => c.channel === 'email');
+}
+
+/**
+ * T-1016 section 6: tell a person that mail is held. The rows are read now, so nothing of the kind lies
+ * in the outbox, and a person who asked for all of it meanwhile gets nothing. The rows are marked told
+ * once SES took the notice, or 'app' when no email can go (the list in the app shows them anyway).
+ */
+export async function sendHeldNotice(
+  deps: NotifyDeps,
+  userId: string,
+  baseKey: string,
+): Promise<'sent' | 'skipped'> {
+  const now = (deps.now ?? (() => new Date()))();
+  const rows = await deps.data.withUserTx(userId, (tx) => heldUntold(tx));
+  if (rows.length === 0) return 'skipped';
+  const notice = buildHeldNotice(
+    rows.map((r) => ({
+      domain: r.domain,
+      verified: r.verified,
+      reason: r.reason as HeldReason,
+      goesOn: new Date(now.getTime() + HELD_KEPT_DAYS * 86_400_000),
+    })),
+  );
+  const emailed = await deliverNotificationReport(deps, userId, baseKey, mailHeldContent(notice));
+  const ids = rows.map((r) => r.id);
+  await deps.data.withUserTx(userId, (tx) => markTold(tx, ids, emailed ? 'email' : 'app'));
+  return 'sent';
 }
 
 /** Send notifications that were deferred by quiet hours and are now due. */
@@ -504,6 +549,9 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
     },
     'notify.send_route_paused': ({ payload: p, idempotencyKey }) =>
       deliverNotification(deps, p.userId, idempotencyKey, sendRoutePausedContent(p.ats, p.count)),
+    'notify.mail_held': async ({ payload: p, idempotencyKey }) => {
+      await sendHeldNotice(deps, p.userId, idempotencyKey);
+    },
     'notify.new_phone': (message: OutboxMessage<'notify.new_phone'>) =>
       deliverNotification(deps, message.payload.userId, message.idempotencyKey, newPhoneContent()),
     'notify.new_sign_in_summary': async (message: OutboxMessage<'notify.new_sign_in_summary'>) => {
