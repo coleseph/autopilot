@@ -92,6 +92,8 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
   event_booths: { SELECT: 'table' },
   event_booth_jobs: { SELECT: 'table' },
   event_sessions: { SELECT: 'table' },
+  // T-836: either organisation of an affiliation reads it; the definers write it.
+  org_affiliations: { SELECT: 'table' },
   // T-966: the non-secret columns of its own organisation's claims; never token_hash.
   employer_domain_claims: {
     SELECT: [
@@ -120,6 +122,9 @@ const FUNCTION_ALLOWLIST = [
   'app_current_employer_role()',
   'app_current_employer_user()',
   'employer_accept_invitation(bytea,text)',
+  'employer_affiliation_confirm(uuid,text)',
+  'employer_affiliation_end(uuid,text,text)',
+  'employer_affiliation_request(uuid,text,text)',
   'employer_claim_check(uuid,text)',
   'employer_claim_create(text,text,bytea,text)',
   'employer_claim_withdraw(uuid,text)',

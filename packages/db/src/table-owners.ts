@@ -105,6 +105,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped to the host and the organisations taking part; status only through event_transition (T-837)',
   },
+  org_affiliations: {
+    side: 'employer',
+    why: 'employer side, scoped to either organisation of the pair; written only by the affiliation definers (T-836)',
+  },
   employer_domain_claims: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-966 D1)',

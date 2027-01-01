@@ -17,3 +17,12 @@ table("employer_verification_disputes", "Employer", "system", "T-966", "until th
     ("reason", "S1", "", "a code from a closed list"),
     ("resolved_at", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
     rls=True, note="Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.")
+table("org_affiliations", "Employer", "system", "T-836", "until the organisation is removed", [
+    ("id", "S1"), ("student_org_id", "S1"), ("school_org_id", "S1", "", "a verified school organisation on Autopilot; null when school_name is used"),
+    ("school_name", "S1", "", "a school that is not on Autopilot, confirmed by staff from its public list; a public name, not personal data"),
+    ("state", "S1", "", "requested | confirmed | ended"),
+    ("requested_by", "S1"), ("confirmed_by", "S1"), ("confirmed_at", "S1"),
+    ("ends_at", "S1", "", "12 months after confirmation, because student officers change"),
+    ("ended_at", "S1"), ("end_reason", "S1", "", "a code from a closed list"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="Links a student organisation to the school that vouches for it (T-835 3.2). Written only by the three affiliation definers; either organisation of the pair reads the row.")
