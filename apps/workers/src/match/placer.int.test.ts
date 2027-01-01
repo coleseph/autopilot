@@ -210,6 +210,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
     expect(await q('SELECT 1 FROM needs_you_items WHERE user_id = $1', [who.user])).toEqual([]);
   });
 
+  it('T-956 part 5: a match still placed by the old rules is not reserved until it is placed again', async () => {
+    const who = await person();
+    const old = await match(who, { score: 90 });
+    await q("UPDATE matches SET policy_version = 'lane-v1' WHERE id = $1", [old.id]);
+    await approve(who);
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 0, refused: 0 });
+    expect(await reserved(who.user)).toEqual([]);
+    await q("UPDATE matches SET policy_version = 'lane-v2' WHERE id = $1", [old.id]);
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 1, refused: 0 });
+  });
+
   it('a profile the person reviews or applies by hand, and one outside the approval, are left to them', async () => {
     const reviewer = await person({ autonomy: 'one_tap' });
     await match(reviewer);
@@ -282,6 +293,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
     expect((await reserved(who.user)).map((r) => r.match_id)).toEqual([first.id, second.id]);
     // Today's limit is used up: the next run reserves nothing more.
     expect(await place(who)).toEqual({ status: 'placed', reserved: 0, refused: 0 });
+  });
+
+  it('T-894 D4: a same-named company of an excluded one is not reserved either', async () => {
+    const who = await person();
+    const excluded = await match(who, { score: 97 });
+    const name = await one('SELECT normalized_name AS id FROM companies WHERE id = $1', [
+      excluded.company,
+    ]);
+    const twin = await one(
+      'INSERT INTO companies (name, normalized_name) VALUES ($1, $1) RETURNING id',
+      [name],
+    );
+    await match(who, { score: 96, company: twin });
+    const other = await match(who, { score: 95 });
+    await approve(who, { excludedCompanyIds: [excluded.company] });
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 1, refused: 0 });
+    expect((await reserved(who.user)).map((r) => r.match_id)).toEqual([other.id]);
   });
 
   it('two runs at once reserve a role once', async () => {

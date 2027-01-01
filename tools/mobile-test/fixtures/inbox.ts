@@ -6,6 +6,7 @@ const DAY = 24 * 60;
 const iso = (minutesFromNow: number) => new Date(FIXED_NOW + minutesFromNow * 60_000).toISOString();
 
 const CONNECTED = {
+  offered: true,
   connected: true,
   status: 'active' as const,
   mode: 'dry_run' as const,
@@ -50,6 +51,7 @@ export const inboxNotConnected = defineScenario({
   state: () => ({}),
   handlers: {
     'inbox.gmail_status': {
+      offered: true,
       connected: false,
       status: 'not_connected',
       mode: null,

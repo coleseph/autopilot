@@ -20,15 +20,12 @@ let copy = '';
 beforeAll(() => {
   // A copy of the tracked files, because the check rewrites what it finds stale.
   copy = mkdtempSync(join(tmpdir(), 'generated-'));
-  const files = execFileSync(
-    'git',
-    ['ls-files', '-z', '--', '*.json', 'docs', 'tools', 'packages'],
-    {
-      cwd: root,
-      encoding: 'utf8',
-      maxBuffer: 1 << 26,
-    },
-  ).split('\0');
+  // Every tracked file: the launch gate looks for its evidence anywhere in the repository.
+  const files = execFileSync('git', ['ls-files', '-z'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 1 << 26,
+  }).split('\0');
   for (const f of [
     ...files,
     '.semgrep/s3-fields.generated.yml',

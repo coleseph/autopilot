@@ -33,6 +33,7 @@ describe('T-847 parseInvitation reads the calendar part as data', () => {
     );
     expect(inv).toEqual({
       method: 'request',
+      organizer: 'dana@acme.example',
       uid: 'abc123@google.com',
       sequence: 0,
       cancelled: false,

@@ -16,11 +16,13 @@
  * Audit: `artifact.rendered` when a file is recorded, `artifact.downloaded` on every download. Both
  * name the files row (whose sha256 is the content hash) and carry the trace id; no text.
  */
-import { AppError, type ResumeFormat } from '@autopilot/contracts';
-import type { TailoredResume } from '@autopilot/core';
+import { AppError, type FirstResume, type ResumeFormat } from '@autopilot/contracts';
+import { composeBaseResume, type BaseResume, type TailoredResume } from '@autopilot/core';
 import { objectKeyFor, uuidv7, type UserKeyring } from '@autopilot/crypto';
 import {
   findRenderedArtifact,
+  loadBaseResumeInputs,
+  loadResumeHeader,
   loadResumeRenderInputs,
   recordRenderedArtifact,
   type Tx,
@@ -76,6 +78,23 @@ function renderOrConflict(inputs: {
   }
 }
 
+function toFirstResume(r: BaseResume): FirstResume {
+  return {
+    sections: r.doc.sections.map((s) => ({
+      itemId: s.roleId,
+      kind: s.header.kind ?? 'role',
+      title: s.header.title,
+      employer: s.header.employer,
+      startDate: s.header.startDate,
+      endDate: s.header.endDate,
+      isCurrent: s.header.isCurrent,
+      lines: s.bullets.map((b) => ({ factId: b.factIds[0] ?? '', text: b.text })),
+    })),
+    skills: [...r.doc.skills],
+    leftOut: r.leftOut.map((l) => ({ factId: l.factId, code: l.code })),
+  };
+}
+
 export function createDocumentsService(deps: DocumentsDeps): DocumentsService {
   const max = deps.maxInFlight ?? DEFAULT_MAX_IN_FLIGHT_RENDERS;
   let inFlight = 0;
@@ -114,7 +133,49 @@ export function createDocumentsService(deps: DocumentsDeps): DocumentsService {
     });
   const ensureResume: DocumentsService['ensureResume'] = (userId, applicationId, format) =>
     bounded(() => ensure(userId, applicationId, format));
-  return { resumeFile, ensureResume };
+  const loadFirst = (userId: string): Promise<BaseResume> =>
+    deps.db.withUserTx(userId, async (tx) =>
+      composeBaseResume(await loadBaseResumeInputs(db(tx), userId)),
+    );
+  const firstResume: DocumentsService['firstResume'] = async (userId) => {
+    const first = await loadFirst(userId);
+    // D9: the document is given out only when its report is ok, the preview included.
+    if (!first.report.ok)
+      throw new AppError('conflict', 'The first resume could not be made', [
+        { path: 'resume', code: 'invalid' },
+      ]);
+    return toFirstResume(first);
+  };
+  const firstResumeFile: DocumentsService['firstResumeFile'] = (userId, format) =>
+    bounded(async () => {
+      const { first, header } = await deps.db.withUserTx(userId, async (tx) => ({
+        first: composeBaseResume(await loadBaseResumeInputs(db(tx), userId)),
+        header: await loadResumeHeader(db(tx), userId),
+      }));
+      const conflict = (code: string): AppError =>
+        new AppError('conflict', 'The first resume could not be made', [{ path: 'resume', code }]);
+      if (first.doc.sections.length === 0) throw conflict('no_confirmed_facts');
+      if (header.name === null) throw conflict('name_missing');
+      if (!first.report.ok) throw conflict('invalid');
+      const file = renderOrConflict({ ...header, resume: first.doc })[format];
+      await deps.db.withUserTx(userId, (tx) =>
+        writeAudit(db(tx), {
+          userId,
+          actor: `user:${userId}`,
+          action: 'resume.base_downloaded',
+          target: { type: 'user', id: userId },
+          reason: 'user_request',
+        }),
+      );
+      return {
+        filename: `resume.${format}`,
+        mimeType: file.mime,
+        sha256: file.sha256,
+        size: file.bytes.length,
+        contentBase64: file.bytes.toString('base64'),
+      };
+    });
+  return { resumeFile, ensureResume, firstResume, firstResumeFile };
 
   async function ensure(
     userId: string,

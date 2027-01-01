@@ -29,6 +29,7 @@ import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
 import { auditEvents } from './schema/platform.js';
+import { sentTimeOf } from './sent-time.js';
 import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
 import { closeSharedCopy as closeCopy } from './in-app-delivery.js';
 import { reviewReadyObserver, type ReviewReadyLane } from './review-ready.js';
@@ -283,7 +284,7 @@ export async function applyTransition(
   const oneTap = event === 'demote_lane' || event === 'undo_system_skip';
   await tx
     .update(applications)
-    .set({ state: result.to, ...(oneTap ? { lane: 'one_tap' } : {}) })
+    .set({ state: result.to, ...(oneTap ? { lane: 'one_tap' } : {}), ...sentTimeOf(event) })
     .where(eq(applications.id, row.id));
   // T-956 deferral: wait until the next UTC midnight, never earlier than an existing wait (the
   // guard trigger refuses that too).
@@ -436,12 +437,6 @@ async function insertEvent(
   return inserted.id;
 }
 
-export interface ApplicationHead {
-  readonly state: ApplicationState;
-  /** The most recent application_events row, if any. */
-  readonly lastEvent: { readonly event: string; readonly actor: string } | null;
-}
-
 /**
  * T-810: the event behind the application's current draft attempt, the latest event that wrote a
  * `workflow.draft` row, derived from core's DRAFT_START (the rule effectsFor applies). A
@@ -471,21 +466,4 @@ export async function latestDraftStartEventId(
   return row?.id ?? null;
 }
 
-/** Current state and latest event of one application (idempotent workflow steps use this). */
-export async function readApplicationHead(
-  tx: Tx,
-  applicationId: string,
-): Promise<ApplicationHead | null> {
-  const [row] = await tx
-    .select({ state: applications.state })
-    .from(applications)
-    .where(eq(applications.id, applicationId));
-  if (row === undefined) return null;
-  const [last] = await tx
-    .select({ event: applicationEvents.event, actor: applicationEvents.actor })
-    .from(applicationEvents)
-    .where(eq(applicationEvents.applicationId, applicationId))
-    .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
-    .limit(1);
-  return { state: row.state as ApplicationState, lastEvent: last ?? null };
-}
+export { readApplicationHead, type ApplicationHead } from './application-head.js';

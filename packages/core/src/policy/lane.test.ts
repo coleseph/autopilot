@@ -31,6 +31,7 @@ const AUTO: LanePolicyInput = {
   riskyIntents: [{ intent: 'work_authorization.us', confirmed: true }],
   knockoutUnknowns: 0,
   daysSinceChallenge: null,
+  companyConfirmed: true,
   autonomy: 'auto',
   autoAvailable: true,
   autoConfirmed: true,
@@ -83,6 +84,7 @@ describe('lane policy: table (AC 1)', () => {
       'one_tap',
       { ...AUTO, form: { ...AUTO.form, minRequiredConfidence: 0.949 } },
     ],
+    ['company_unconfirmed', 'one_tap', { ...AUTO, companyConfirmed: false }],
     ['recent_challenge', 'one_tap', { ...AUTO, daysSinceChallenge: 29 }],
     ['auto_cap_reached', 'one_tap', { ...AUTO, autoCapRemaining: 0 }],
     ['fit_unscored', 'one_tap', { ...AUTO, fit: { score: null, threshold: 70 } }],
@@ -211,6 +213,7 @@ const arbRandom: fc.Arbitrary<LanePolicyInput> = fc.record({
   ),
   knockoutUnknowns: fc.integer({ min: 0, max: 3 }),
   daysSinceChallenge: fc.option(fc.integer({ min: 0, max: 90 }), { nil: null }),
+  companyConfirmed: fc.boolean(),
   autonomy: fc.constantFrom('manual', 'one_tap', 'auto'),
   autoAvailable: fc.boolean(),
   autoConfirmed: fc.boolean(),
@@ -404,5 +407,21 @@ describe('exact reasons and messages (T-816 mutants)', () => {
     const lanes = ['manual', 'one_tap', 'auto'] as const;
     for (const [ai, a] of lanes.entries())
       for (const [bi, b] of lanes.entries()) expect(laneAtLeast(a, b)).toBe(ai >= bi);
+  });
+});
+
+describe('Workday stays with the person (T-973)', () => {
+  it('T-973 AC 3: a Workday job is Manual whatever else is true, adapter or not', async () => {
+    await fc.assert(
+      fc.property(arbRandom, fc.boolean(), (input, adapterReady) => {
+        const out = classifyLane({ ...input, ats: { kind: 'workday', adapterReady } });
+        expect(out.lane).toBe('manual');
+        expect(out.reasons.map((r) => r.code)).toContain('ats_manual_only');
+      }),
+    );
+    // Even from the input where every other rule passes.
+    expect(classifyLane({ ...AUTO, ats: { kind: 'workday', adapterReady: true } }).lane).toBe(
+      'manual',
+    );
   });
 });

@@ -12,6 +12,7 @@
 import { fileURLToPath } from 'node:url';
 import { changesBetween, fileAt, fingerprint, git, type FileChange } from './diff.ts';
 import { pullRequest, verdicts } from './github.ts';
+import { REASONS } from './reasons.ts';
 import { approvalFor, testChangesReason } from './review.ts';
 
 export interface Held {
@@ -44,6 +45,14 @@ const LIMITS: Readonly<Record<string, 'min' | 'max'>> = {
   'tools/ci/unused-exports-budget.json': 'max',
   'apps/web/perf-budgets.json': 'max',
 };
+
+/** What else decides how strict the type check and the lint run are: scripts, compiler options, tool versions. */
+const TOOLING =
+  /(^|\/)(package\.json|tsconfig[^/]*\.json|turbo\.json|\.npmrc|\.prettierrc[^/]*)$|^pnpm-(lock|workspace)\.yaml$/u;
+
+/** Whether a change to this file can make a gate more lenient (handed-over.ts). */
+export const isGate = (path: string): boolean =>
+  GATE_CONFIG.some((re) => re.test(path)) || LIMITS[path] !== undefined || TOOLING.test(path);
 
 const SKIPS =
   /\b(describe|it|test)\.(skip|only|todo|fails|skipIf|runIf)\b|\bx(describe|it|test)\(|@(pytest\.mark\.(skip|xfail)|unittest\.skip)|\bpytest\.skip\(|\bretry:\s*\d/u;
@@ -104,6 +113,27 @@ export function loosened(kind: 'min' | 'max', before: string, after: string): st
   }
   if (kind === 'max') for (const key of b.keys()) if (!a.has(key)) out.push(`${key} added`);
   return out;
+}
+
+/**
+ * Whether a change to this file may have made a gate more lenient for another pull request on the same
+ * train (handed-over.ts). A limit that only got tighter did not, and trace-reasons.json holds one entry for
+ * each criterion: the pull request that is judged passed the trace gate with its own entries.
+ */
+export function relaxes(
+  path: string,
+  before: string | undefined,
+  after: string | undefined,
+): boolean {
+  if (path === REASONS) return false;
+  const limit = LIMITS[path];
+  if (limit === undefined) return isGate(path);
+  if (before === undefined || after === undefined) return true;
+  try {
+    return loosened(limit, before, after).length > 0;
+  } catch {
+    return true;
+  }
 }
 
 /** Existing package.json scripts that changed: CI calls the gates through them. */

@@ -10,6 +10,11 @@ export const WORK_MODES = [
   ['hybrid', 'Hybrid'],
   ['onsite', 'On-site'],
 ] as const;
+export const WORK_TYPES = [
+  ['permanent', 'Permanent'],
+  ['contract', 'Contract'],
+  ['internship', 'Internship'],
+] as const;
 export const COMPANY_SIZES = ['1-10', '11-50', '51-200', '201-1000', '1001-5000', '5000+'] as const;
 
 /** What the parser reads from a form: a browser `FormData` fits, and so does any plain map. */
@@ -78,6 +83,7 @@ export interface PreferencesBody {
   compBasis: 'base' | 'total';
   locations: { text: string; radiusMiles?: number }[];
   workModes: ('remote' | 'hybrid' | 'onsite')[];
+  workTypes: (typeof WORK_TYPES)[number][0][];
   relocationOk: Tri;
   companySizes: (typeof COMPANY_SIZES)[number][];
   industries: string[];
@@ -96,6 +102,7 @@ export function inputFromForm(
   const target = money(get('compTarget'));
   if (target === 'invalid') return { ok: false, field: 'compTarget' };
   const modes = form.getAll('workModes').filter((v): v is string => typeof v === 'string');
+  const types = form.getAll('workTypes').filter((v): v is string => typeof v === 'string');
   const sizes = form.getAll('companySizes').filter((v): v is string => typeof v === 'string');
   return {
     ok: true,
@@ -106,6 +113,7 @@ export function inputFromForm(
       compBasis: get('compBasis') === 'total' ? 'total' : 'base',
       locations: parseLocations(get('locations')),
       workModes: WORK_MODES.map(([k]) => k).filter((k) => modes.includes(k)),
+      workTypes: WORK_TYPES.map(([k]) => k).filter((k) => types.includes(k)),
       relocationOk: tri(get('relocationOk')),
       companySizes: COMPANY_SIZES.filter((s) => sizes.includes(s)),
       industries: lines(get('industries')),
