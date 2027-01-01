@@ -23,6 +23,7 @@ const PREFERENCES = {
   compBasis: 'base',
   locations: [],
   workModes: ['remote'],
+  workTypes: [],
   relocationOk: null,
   companySizes: [],
   industries: [],

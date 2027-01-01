@@ -52,7 +52,7 @@ import {
   type EnrichDeps,
 } from '../enrich/index.js';
 import { gmailHandlers, pollGmail } from '../gmail/index.js';
-import { runHealthPass } from '../registry/index.js';
+import { runHealthPass, searchMovedBoards } from '../registry/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
 import {
   notifyHandlers,
@@ -104,6 +104,7 @@ import { runGuestSweep } from '../privacy/guest-sweep.js';
 import type { GuestFiles } from '../privacy/object-eraser.js';
 import type { QuarantineStore } from '../files/quarantine-store.js';
 import type { ScheduledJobs } from '../workflows/scheduled.js';
+import { sourceFinderJobs } from '../source-finder/jobs.js';
 import {
   forwardNeedsYouResolution,
   startsWorkflow,
@@ -252,6 +253,8 @@ export interface WorkerWiring {
       readonly shared: NonNullable<DiscoveryRuntime['shared']>;
     };
   };
+  /** T-971: the source finders, on the crawl runtime's fetcher; absent unless SOURCE_FINDERS is on. */
+  readonly sourceFinders?: { readonly fetcher: Fetcher; readonly log: Pick<Logger, 'info'> };
   /**
    * T-950 §D2: the crawl's lane loops (crawl role only). Runs until the signal aborts and rejects
    * when a loop fails, so the process stops instead of idling half alive.
@@ -553,10 +556,13 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.registry_health': {
             run: async (signal) => {
               await runHealthPass(w.data, discovery.runtime.fetcher, 200, signal);
+              // T-829 part 2: an employer that left a retired board may be on another system.
+              await searchMovedBoards(w.data, discovery.registry, discovery.runtime, signal);
             },
           },
         }
       : {}),
+    ...(w.sourceFinders ? sourceFinderJobs({ data: w.data, ...w.sourceFinders }) : {}),
     ...(enrich
       ? {
           // T-824: beside the model pass, not inside it, so a spent budget never holds it back.

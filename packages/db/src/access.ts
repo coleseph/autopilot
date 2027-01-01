@@ -15,6 +15,7 @@ import {
   withUserTx,
   type PollingTxRequest,
   withGlobalReadTx,
+  withClaimTx,
   withGuestTx,
   withOpsTx,
   type OpsTxRequest,
@@ -70,6 +71,12 @@ export function createOpsDataAccess(options: PoolOptions): OpsDataAccess {
 export interface DataAccessHandle extends DataAccess {
   /** One visitor without an account (T-863). Only the API's login may become the role. */
   withGuestTx<T>(guestId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
+  /** A visitor's row becomes a user's profile, in one transaction (T-869). Null: there was no row. */
+  withClaimTx<S, T>(
+    ids: { readonly guestId: string; readonly userId: string },
+    take: (tx: Tx) => Promise<S | null>,
+    write: (tx: Tx, taken: S) => Promise<T>,
+  ): Promise<T | null>;
   /** Loads the curated job title list (T-989); the tables are global and hold no user data. */
   loadTitleCatalog(): Promise<ImportResult>;
   /** `select 1` on a pooled connection; rejects when the database is unreachable. */
@@ -103,6 +110,7 @@ export function createDataAccess(options: DataAccessOptions): DataAccessHandle {
       withSystemTxIfAny(db, request, fn, count, systemRole),
     withGlobalReadTx: (fn) => withGlobalReadTx(db, fn, userRole),
     withGuestTx: (guestId, fn) => withGuestTx(db, guestId, fn),
+    withClaimTx: (ids, take, write) => withClaimTx(db, ids, take, write),
     listenOutbox: (options) => listenOutboxOn(pool, options),
     listenCrawlDue: (options) => listenOutboxOn(pool, { ...options, channel: CRAWL_CHANNEL }),
     close: () => pool.end(),

@@ -84,6 +84,13 @@ What this leaves open: the train checks its last state, not the ones in between.
 
 If one of them is pushed to, loses its approval or fails a check, the rest of the train is dropped and `ci` runs on main, which then holds a part of what was tested. Without the App the train takes one migration at a time, as before. The queue stacks at most twice for one state of main; after that it also goes on with what fits. To see what it did, read the newest run of `merge-train`.
 
+**Two that clash (T-887).** `build` also reads what makes two pull requests fail together although each passes alone (`tools/merge/clash.ts`), because finding that out from a failed train takes most of an hour:
+
+- **A new gate.** Every `SECURITY DEFINER` function must pin every gate (`packages/db/src/definer-gates.int.test.ts`). The migration that adds a gate pins it on the functions that exist by then, so a pull request that adds one goes last on the train. Two that each add a gate and a function do not fit: the second stays off, and the job's log names the function and the gate. When the first has landed, the queue tells the second the same in a comment.
+- **The budget of unused exports.** One that puts the count over the budget, with the ones ahead of it, stays off.
+
+One that stays off waits for the next train. The first one always goes, so none waits for ever. A train on which nothing conflicts is not stacked and not checked this way.
+
 Never push to `merge-train`; the queue deletes and rebuilds it.
 
 ## Checks and tokens

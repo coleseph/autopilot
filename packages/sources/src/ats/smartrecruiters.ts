@@ -23,6 +23,7 @@ import type { DetailRef, PostingDetail } from '../core/detail.js';
 import {
   assertSlug,
   defined,
+  employmentTypeOf,
   jsonBody,
   parseDate,
   publicApiTerms,
@@ -50,6 +51,7 @@ const ListItem = z.looseObject({
   name: z.string().min(1),
   releasedDate: z.string().nullish(),
   location: Location,
+  typeOfEmployment: z.looseObject({ label: z.string().nullish() }).nullish(),
 });
 const Page = z.looseObject({
   offset: z.number().int().nonnegative().nullish(),
@@ -186,6 +188,7 @@ export const smartrecruitersConnector: SourceConnector = {
       applyUrl: detail?.applyUrl ?? undefined,
       title: item.name,
       location: locationText(loc),
+      employmentType: employmentTypeOf(item.typeOfEmployment?.label),
       remoteType: loc?.remote === true ? 'remote' : loc?.hybrid === true ? 'hybrid' : undefined,
       descriptionText: detail === undefined ? undefined : descriptionOf(detail),
       postedAt: parseDate(item.releasedDate),
