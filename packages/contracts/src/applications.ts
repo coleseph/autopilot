@@ -452,6 +452,9 @@ export const OUTBOX_PAYLOADS = {
    * One per user per UTC day (idempotency key `ready_on_computer:<user>:<day>`).
    */
   'notify.ready_on_computer': USER_ONLY,
+  /** T-963: new jobs matched saved searches: one message per person and channel, the count only. */
+  // prettier-ignore
+  'notify.new_matches': z.object({ userId: UUID, channel: z.enum(['email', 'push']), count: z.int().min(1).max(100_000), trace: TraceCarrierPayloadSchema.optional() }).strict(),
   /**
    * T-510 CO-21: a sign-in from a browser this account has not used before
    * (docs/design/T-510-new-device.md D4). Enums and ints only: no IP, user agent, session id or
