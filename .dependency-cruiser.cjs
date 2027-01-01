@@ -179,6 +179,26 @@ module.exports = {
       },
     },
     {
+      name: 'step-fill-never-navigates',
+      comment:
+        'T-754 D3 (AC 1, ADR-0040 limit 1): on systems where the person sends, the step filler holds no code that can press Next, Save or Submit. Nothing it imports, directly or through other modules, may reach the form executor, the submit step, a driver with click(selector), the adapter interface, the ats-core barrel that exports them, or the send-capable content scripts. The built-bundle test checks what ships.',
+      severity: 'error',
+      from: {
+        path: [`${PKG}ats-core/src/step/`, '(^|/)apps/extension/src/step/'],
+        pathNot: '\\.test\\.ts$',
+      },
+      to: {
+        path: [
+          `${PKG}ats-core/src/run/`,
+          `${PKG}ats-core/src/driver/(dom|playwright)\\.ts$`,
+          `${PKG}ats-core/src/adapter\\.ts$`,
+          `${PKG}ats-core/src/index\\.ts$`,
+          '(^|/)apps/extension/src/content/',
+        ],
+        reachable: true,
+      },
+    },
+    {
       name: 'copy-sheet-never-reaches-a-model',
       comment:
         'T-732 §4: the copy-sheet service decrypts S3 answers for their owner, so nothing it imports, directly or through other modules, may reach the model gateway.',
