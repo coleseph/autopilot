@@ -4,14 +4,14 @@
  * left is found again when its lease ends. The oldest-due age is reported so that silence pages too.
  */
 import type { TraceOrigin } from '@autopilot/contracts';
-import type { DataAccess } from '@autopilot/db';
+import { holdSilent, silentForwards, type DataAccess } from '@autopilot/db';
 import { forwardOne, type Claimed, type ForwardConfig, type ForwardPorts } from '@autopilot/inbox';
 import { sql } from 'drizzle-orm';
 
 export const MAX_AT_ONCE = 5;
 
 export interface LoopDeps {
-  readonly data: Pick<DataAccess, 'withSystemTx'>;
+  readonly data: Pick<DataAccess, 'withSystemTx' | 'withUserTx'>;
   readonly ports: ForwardPorts;
   readonly config: ForwardConfig;
   readonly trace: () => TraceOrigin;
@@ -42,6 +42,22 @@ export async function claimDue(deps: LoopDeps, limit: number): Promise<Claimed[]
   }));
 }
 
+/**
+ * What SES accepted and never reported on for 26 hours is held as `unhandled` (section 4). The count is
+ * logged as a warning, which the alarm on the log reads; no id or address is written.
+ */
+export async function sweepSilent(deps: LoopDeps): Promise<number> {
+  const silent = await deps.data.withSystemTx(
+    { scope: 'mail_forward', reason: 'find mail nobody reported on', trace: deps.trace() },
+    (tx) => silentForwards(tx, 50),
+  );
+  let held = 0;
+  for (const s of silent)
+    if (await deps.data.withUserTx(s.userId, (tx) => holdSilent(tx, s.messageId))) held += 1;
+  if (held > 0) deps.log.warn('forward silent', { outcome: 'unhandled', count: held });
+  return held;
+}
+
 /** One round: claim, send. Returns how many were in hand. */
 export const forwardRound = (deps: LoopDeps): Promise<number> =>
   (deps.scope ?? ((fn) => fn()))(() => round(deps));
@@ -62,8 +78,15 @@ async function round(deps: LoopDeps): Promise<number> {
 }
 
 export async function runForwarder(deps: LoopDeps, signal: AbortSignal): Promise<void> {
+  let lastSweep = 0;
   while (!signal.aborted) {
     let n = 0;
+    if (Date.now() - lastSweep >= 60_000) {
+      lastSweep = Date.now();
+      await (deps.scope ?? ((fn) => fn()))(() => sweepSilent(deps)).catch((err: unknown) => {
+        deps.log.warn('sweep failed', { outcome: err instanceof Error ? err.name : 'unknown' });
+      });
+    }
     try {
       n = await forwardRound(deps);
     } catch (err) {

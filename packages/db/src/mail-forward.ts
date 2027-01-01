@@ -357,3 +357,24 @@ export async function forwardSeen(tx: Tx, messageId: string, userId: string): Pr
   );
   return res.rows[0]?.seen === true;
 }
+
+/** Held because SES said nothing for 26 hours. Only a message still waiting and not delivered. */
+export async function holdSilent(tx: Tx, messageId: string): Promise<boolean> {
+  const res = await tx.execute<{ id: string }>(sql`
+    UPDATE inbound_messages SET state = 'held', held_reason = 'unhandled'
+     WHERE id = ${messageId} AND state = 'waiting'
+       AND NOT EXISTS (SELECT 1 FROM mail_forwards f WHERE f.message_id = ${messageId} AND f.delivered_at IS NOT NULL)
+    RETURNING id`);
+  return res.rows.length > 0;
+}
+
+/** Messages SES accepted more than 26 hours ago and never reported on (ids only). */
+export async function silentForwards(
+  tx: Tx,
+  limit: number,
+): Promise<{ userId: string; messageId: string }[]> {
+  const res = await tx.execute<{ user_id: string; message_id: string }>(
+    sql`SELECT * FROM app_mail_forward_silent(${limit})`,
+  );
+  return res.rows.map((r) => ({ userId: r.user_id, messageId: r.message_id }));
+}

@@ -23,6 +23,8 @@ import {
   resumeForwarding,
   setTextKey,
   textsDue,
+  holdSilent,
+  silentForwards,
 } from './mail-forward.js';
 
 describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
@@ -243,6 +245,35 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
     } finally {
       await appData.close();
     }
+  });
+
+  it('a message SES accepted 26 hours ago and never reported on is held as unhandled', async () => {
+    const p = await person();
+    const old = await waiting(p, 'interview', 5);
+    const fresh = await waiting(p, 'interview', 5);
+    const done = await waiting(p, 'interview', 5);
+    for (const [m, hours, delivered] of [
+      [old, 27, false],
+      [fresh, 25, false],
+      [done, 30, true],
+    ] as const)
+      await tdb.pool.query(
+        `INSERT INTO mail_forwards (message_id, user_id, accepted_at, delivered_at)
+         VALUES ($1, $2, now() - make_interval(hours => $3::int), CASE WHEN $4 THEN now() END)`,
+        [m, p.user, hours, delivered],
+      );
+    const silent = await data.withSystemTx(
+      { scope: 'mail_forward', reason: 'test', trace: testTraceOrigin() },
+      (tx) => silentForwards(tx, 50),
+    );
+    expect(silent.map((s) => s.messageId)).toEqual([old]);
+    expect(await data.withUserTx(p.user, (tx) => holdSilent(tx, old))).toBe(true);
+    const row = await tdb.pool.query<{ state: string; held_reason: string }>(
+      'SELECT state, held_reason FROM inbound_messages WHERE id = $1',
+      [old],
+    );
+    expect(row.rows[0]).toEqual({ state: 'held', held_reason: 'unhandled' });
+    expect(await data.withUserTx(p.user, (tx) => holdSilent(tx, done))).toBe(false);
   });
 
   it('the sorter asks which messages want a text version, and sets where it lies', async () => {
