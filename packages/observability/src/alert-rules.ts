@@ -92,6 +92,13 @@ export const METRIC_EVENTS = {
    * unverified sender), not about one message. Mail is held and retried; the first one alarms.
    */
   notifySenderUnavailable: 'notify.sender_unavailable',
+  /**
+   * T-956 part 6: the recovery job found an application left in `drafted` with nothing running
+   * (one line per application and run, `outcome` says what it did). The first one alarms.
+   */
+  draftedStuck: 'applications.drafted_stuck',
+  /** T-956: a preparation failed after its retries; the application went to review unprepared. */
+  draftPrepareFailed: 'draft.prepare_failed',
   /** The shared KV store (ADR-0027) failed a command; see apps/api/src/app.ts. */
   kvUnavailable: 'kv.unavailable',
   /** A model budget hold could not be settled (T-712); its spend may be missing from the day. */
