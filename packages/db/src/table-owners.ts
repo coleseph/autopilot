@@ -301,6 +301,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Job search: the person’s own saved searches (T-963)',
   },
+  user_role_marks: {
+    side: 'candidate',
+    why: 'Job search: the person’s own saved and hidden roles (T-962)',
+  },
   saved_search_alerts: {
     side: 'candidate',
     why: 'Job search: the person’s own new-match alerts (T-963)',

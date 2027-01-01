@@ -132,6 +132,9 @@ export const AUDIT_ACTIONS = [
   /** T-998: the current-employer answers. Target is the answer count by kind (`never:1,usual:0`), never a name. */
   'employer_answers.set',
   'employer_answers.loosen',
+  /** T-962: a person's saved or hidden job role. Target is the role id, never anything the person typed. */
+  'role_mark.set',
+  'role_mark.clear',
   /** T-963: saved searches. Target is the search's own id, never its name or filters. */
   'saved_search.create',
   'saved_search.update',
@@ -258,6 +261,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'ai_consent.withdraw': 'T-924',
   'employer_answers.set': 'T-998',
   'employer_answers.loosen': 'T-998',
+  'role_mark.set': 'T-962',
+  'role_mark.clear': 'T-962',
   'saved_search.create': 'T-963',
   'saved_search.update': 'T-963',
   'saved_search.delete': 'T-963',
@@ -307,6 +312,8 @@ export const AUDIT_TARGET_TYPES = [
   'send_approval',
   /** T-957: our own auto_attempts uuid. */
   'send_attempt',
+  /** T-962: the job role's own id. */
+  'job_role',
   /** T-963: the saved search's own id; never its name or filters. */
   'saved_search',
   /** T-998: `<kind>:<count>` pairs, never an employer name. */

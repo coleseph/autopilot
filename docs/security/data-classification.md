@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-173 tables, 1908 columns: 5 S3, 105 S2, 1022 S1, 776 S0.
+174 tables, 1913 columns: 5 S3, 105 S2, 1026 S1, 777 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -181,6 +181,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
+| [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
@@ -3302,6 +3303,20 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `hidden` | S0 |  |  |
 
 ### Job search
+
+#### user_role_marks
+
+Owner **user** · RLS **yes** · item T-962 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-962: the mark stays on the role the person acted on. At most 500 marks per person (service).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `role_id` | S0 |  | the job role marked |
+| `kind` | S1 |  | saved \| hidden |
+| `created_at` | S1 |  |  |
 
 #### saved_searches
 

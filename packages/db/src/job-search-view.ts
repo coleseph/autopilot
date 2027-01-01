@@ -213,3 +213,4 @@ export async function roleHead(tx: Tx, roleId: string): Promise<RoleHead | null>
   );
   return { roleId, resolvedRoleId: r.merged_into, open: survivor.rows[0]?.open ?? false };
 }
+export * from './role-marks-repo.js';
