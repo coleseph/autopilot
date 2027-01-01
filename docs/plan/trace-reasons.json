@@ -129,11 +129,6 @@
     "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 3 (the checker, with the integration test from finder to first crawl) names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
-  "T-971 AC 3": {
-    "kind": "later-part",
-    "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 2 (the finders, their budgets and cursors) names this criterion in a test title and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-971 AC 4": {
     "kind": "later-part",
     "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 4 (the weekly report and its alarm) names this criterion in a test title and removes this entry",
@@ -162,11 +157,6 @@
   "T-969 AC 7": {
     "kind": "later-part",
     "reason": "the apply refusal, the one outbox event and the notice to candidates with open applications are built in T-969 part 2 (the outbox definer and its FUNCTION_ALLOWLIST change need the candidate-to-job link), which names this criterion in a test title and removes this entry (moved here from T-966 AC 4)",
-    "until": "2027-01-06"
-  },
-  "T-829 AC 3": {
-    "kind": "later-part",
-    "reason": "T-829 part 1 builds the 404 counting, the retirement and the closing with board_gone, the probes of all six systems and the monthly probe of retired boards; part 2 finds the employer on another hiring system and proposes the new board, names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
   "T-832 AC 1": {
@@ -275,5 +265,20 @@
     "kind": "later-part",
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 3 (the last-day opening in the simulated fair) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
+  },
+  "T-830 AC 2": {
+    "kind": "later-part",
+    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 2 is hourly pay and the yearly conversion (part 2); that part names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
+  "T-830 AC 4": {
+    "kind": "later-part",
+    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 4 is Lever EU boards and their own budget (part 3); that part names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
+  "T-830 AC 5": {
+    "kind": "later-part",
+    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 5 is matching by work type; it waits for T-869's profile setting (part 4); that part names it in a test title and replaces this entry",
+    "until": "2027-01-07"
   }
 }

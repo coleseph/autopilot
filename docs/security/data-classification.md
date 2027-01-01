@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-169 tables, 1837 columns: 5 S3, 103 S2, 998 S1, 731 S0.
+170 tables, 1853 columns: 5 S3, 103 S2, 999 S1, 746 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -52,6 +52,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`seniority_levels`](#seniority_levels) | Catalog | global | no | S0 | T-201 | versioned |
 | [`companies`](#companies) | Discovery | global | no | S1 | T-304 | kept; retired flag |
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
+| [`board_proposals`](#board_proposals) | Discovery | global | no | S0 | T-829 | kept |
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
@@ -369,6 +370,7 @@ Owner **user** · RLS **yes** · item T-204 · retention: until the user deletes
 | `locations` | S2 |  | jsonb: places + radius |
 | `home_geo` | S2 | N | geocoded point; never leaves the matcher |
 | `work_modes` | S1 |  |  |
+| `work_types` | S1 |  | permanent \| contract \| internship (T-869) |
 | `relocation_ok` | S2 |  |  |
 | `company_sizes` | S1 |  |  |
 | `industries` | S1 |  |  |
@@ -812,7 +814,27 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
 | `gone_first_at` | S0 |  | when the first of those reads happened |
 | `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
+| `move_checked_at` | S0 |  | when the search for an employer that moved ran for this retired board (T-829) |
 | `source_key` | S0 |  | the one key of the source, derived from ats, slug and url by a trigger (T-971) |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### board_proposals
+
+Owner **global** · RLS **no** · item T-829 · retention: kept
+
+A proposal only: nothing registers or crawls the board. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `retired_board_id` | S0 |  |  |
+| `company_id` | S0 |  |  |
+| `ats` | S0 |  |  |
+| `slug` | S0 |  |  |
+| `evidence` | S0 |  | same_slug or careers_link |
+| `detail` | S0 |  | where the careers link was found; no page content |
+| `status` | S0 |  | open, accepted or dismissed |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -904,6 +926,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `seniority_source` | S0 |  |  |
 | `comp_period` | S0 |  |  |
 | `comp_source` | S0 |  |  |
+| `employment_type` | S0 |  | full_time, part_time, contract, internship or temporary, as stated or read from the title (T-830) |
+| `employment_type_source` | S0 |  | ats when the hiring system states the type, title when its words were read (T-830) |
 | `description_hash` | S0 |  |  |
 | `enrich_status` | S0 |  |  |
 | `enrich_attempts` | S0 |  |  |
@@ -3305,6 +3329,8 @@ One row per finder run. Holds no user data.
 | `started_at` | S0 |  |  |
 | `stopped_at` | S0 |  |  |
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
+| `leased_by` | S0 |  | worker id holding the run |
+| `lease_until` | S0 |  |  |
 
 ### Events
 

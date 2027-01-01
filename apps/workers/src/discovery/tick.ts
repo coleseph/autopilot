@@ -320,6 +320,7 @@ function toDiscovered(j: JobRecord): DiscoveredJob {
     compMin: j.compMin,
     compMax: j.compMax,
     compCurrency: j.compCurrency,
+    employmentType: j.employmentType,
     descriptionText: j.descriptionText,
     postedAt: j.postedAt,
     termsFlags: j.termsFlags,

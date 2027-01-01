@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b7c29e336f2b4200d9f438f4c08dd41f624ef3ef2441b35760e701502bab9f6d';
+export const REGISTER_HASH = '7212930b20c3577282555d3b30e1f80bb549e9927ef165da92ddcf67e52d1d69';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -195,6 +195,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'billing_customers.stripe_customer_id': { cls: 'S2', flags: '' },
   'billing_customers.updated_at': { cls: 'S0', flags: '' },
   'billing_customers.user_id': { cls: 'S1', flags: '' },
+  'board_proposals.ats': { cls: 'S0', flags: '' },
+  'board_proposals.company_id': { cls: 'S0', flags: '' },
+  'board_proposals.created_at': { cls: 'S0', flags: '' },
+  'board_proposals.detail': { cls: 'S0', flags: '' },
+  'board_proposals.evidence': { cls: 'S0', flags: '' },
+  'board_proposals.id': { cls: 'S0', flags: '' },
+  'board_proposals.retired_board_id': { cls: 'S0', flags: '' },
+  'board_proposals.slug': { cls: 'S0', flags: '' },
+  'board_proposals.status': { cls: 'S0', flags: '' },
+  'board_proposals.updated_at': { cls: 'S0', flags: '' },
   'candidate_visibility.card_id': { cls: 'S1', flags: '' },
   'candidate_visibility.chosen_facts': { cls: 'S1', flags: '' },
   'candidate_visibility.created_at': { cls: 'S1', flags: '' },
@@ -250,6 +260,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.listed_at': { cls: 'S0', flags: '' },
   'company_boards.listing_hash': { cls: 'S0', flags: '' },
   'company_boards.listing_held_at': { cls: 'S0', flags: '' },
+  'company_boards.move_checked_at': { cls: 'S0', flags: '' },
   'company_boards.pause_count': { cls: 'S0', flags: '' },
   'company_boards.paused_reason': { cls: 'S0', flags: '' },
   'company_boards.paused_until': { cls: 'S0', flags: '' },
@@ -984,6 +995,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.description_text': { cls: 'S0', flags: 'U' },
   'jobs.duplicate_of': { cls: 'S0', flags: '' },
   'jobs.embed_claimed_at': { cls: 'S0', flags: '' },
+  'jobs.employment_type': { cls: 'S0', flags: '' },
+  'jobs.employment_type_source': { cls: 'S0', flags: '' },
   'jobs.enrich_attempts': { cls: 'S0', flags: '' },
   'jobs.enrich_batch_id': { cls: 'S0', flags: '' },
   'jobs.enrich_claimed_at': { cls: 'S0', flags: '' },
@@ -1327,6 +1340,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'profile_preferences.user_id': { cls: 'S1', flags: '' },
   'profile_preferences.visa_sponsorship_needed': { cls: 'S2', flags: '' },
   'profile_preferences.work_modes': { cls: 'S1', flags: '' },
+  'profile_preferences.work_types': { cls: 'S1', flags: '' },
   'profile_resume_variants.created_at': { cls: 'S1', flags: '' },
   'profile_resume_variants.file_id': { cls: 'S2', flags: 'P' },
   'profile_resume_variants.id': { cls: 'S1', flags: '' },
@@ -1609,6 +1623,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'source_finder_runs.cursor': { cls: 'S0', flags: '' },
   'source_finder_runs.finder': { cls: 'S0', flags: '' },
   'source_finder_runs.id': { cls: 'S0', flags: '' },
+  'source_finder_runs.lease_until': { cls: 'S0', flags: '' },
+  'source_finder_runs.leased_by': { cls: 'S0', flags: '' },
   'source_finder_runs.requests': { cls: 'S0', flags: '' },
   'source_finder_runs.started_at': { cls: 'S0', flags: '' },
   'source_finder_runs.stop_reason': { cls: 'S0', flags: '' },
