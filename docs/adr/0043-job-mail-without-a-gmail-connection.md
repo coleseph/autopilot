@@ -25,14 +25,14 @@ Options 1 and 3 together, and Gmail later. cole: "We're gonna have to build both
 - **Their own address:** +jobs as in ADR-0005, and the person's own rule forwards a copy of that mail to a private address with us. We send nothing back. Rejections leave their inbox only by their own filter, which we help to make.
 - **The Gmail connection** stays in the code, switched off in production until Google has approved it and the question about the addendum is answered.
 - **One address per person for forwarded mail,** not one central address. cole asked about a central one and answered "Okay approved" to one hard-to-guess address per person (message `cmsg_012TUKQvKZnsendvkXPtrai99yRBTddUyoN3C87ywDzxri`).
+- **Gmail's own forwarding code is shown, once.** This is the one exception to the rule that we never handle an emailed code. The card asked "Let us show people Gmail's own code when they set up forwarding to us?" and cole chose "Yes, show it once" on 2026-12-31: "Gmail emails us a code to confirm forwarding. We show it once to the person who started the setup, then delete it. They enter it in Gmail themselves." (card `cmsg_012TUKQvKZnsendvkXPtrai9KNo7FUwvLaT6kr5FbnZTy1`).
 
 **Limits set by Security:**
 
+- **Checks on Gmail's code:** shown only when the message is signed by google.com and names the person's own open set-up. We never enter it, open its link, log it or send it to a model. The matching line in CLAUDE.md is merged before the step ships.
 - **Forms with an account** always get the person's plain address, so no password reset reaches us.
 - **Codes:** we never extract, use, show or log a sign-in code from an employer.
 - **The extension does not read Gmail's page.** That access would cover the whole mailbox, password resets included. This is the answer to cole's question above, and cole was told on 2026-12-31.
-
-**Proposed, not decided:** one exception to the rule that we never handle an emailed code. Gmail sends its confirmation of a forwarding address to that address, so to us. During a set-up the person started, we would show it to them once and delete it, and they confirm it themselves. This changes a hard rule, so it was put to cole on a card on 2026-12-31. It is not built before cole's yes.
 
 **Settled by the design** (`docs/design/T-1013.md`), once Security and the Architect have agreed to it:
 
@@ -42,12 +42,12 @@ Options 1 and 3 together, and Gmail later. cole: "We're gonna have to build both
 - Mail to our address that we do not send on is held, and goes only 7 days after the person was told of it, with the choice to have it sent on. This is how "never auto-delete user email" holds where ours is the only copy. It is encrypted, nobody can read it with us, and it is normally gone after 14 days, later only when the notice was late. Sign-in codes are no exception.
 - Someone who leaves chooses between 12 more months of forwarding and a stop. The first waits for question 40 of the lawyer list.
 
-**Proposed, not decided:** a readable copy of mail to our address for 7 days, encrypted and seen by the person only. D-16 says that no bodies are stored, so this needs cole's yes.
+**Decided by cole on 2026-12-31** (card `cmsg_012TUKQvKZnsendvkXPtrai9NiwyDPWML7RvdNkjcuorpq`): a readable copy of mail to our address for 7 days, encrypted and seen by the person only. D-16 is changed for this one case.
 
 ## Consequences
 
 - We become the way an interview invitation reaches a person. A mistake or an outage of ours can cost one, so the app shows every message we received, and waiting mail raises an alarm.
-- The mail domain is permanent, because employers keep the address. It can be neutral and separate from the product's name. cole picks it.
+- The mail domain is permanent, because employers keep the address. cole was asked on 2026-12-31 whether to take a neutral one now, and chose to wait for the final product name (card `cmsg_012TUKQvKZnsendvkXPtrai97Uv1brfaiG3wRGkNGcadEN`). So no real mail arrives before the name is chosen. The build does not wait.
 - Mail that an employer sends to the address on the resume is not seen by us, unless the design finds a safe answer.
 - By our reading, Google's verification, the lab check, the limit of 100 and the addendum do not apply to either way, because we call no Google API. That is not legal advice.
 - Automatic messages from the person's Gmail (ADR-0039) still need Google.

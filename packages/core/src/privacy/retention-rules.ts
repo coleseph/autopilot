@@ -90,6 +90,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'experience_notes',
+    register: '24 hours after it was started',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 24, unit: 'hours' } },
+  },
+  {
     table: 'voice_profile',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -363,6 +368,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
   },
   {
     table: 'prep_packs',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'intro_requests',
+    register: '30 days',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
+    table: 'intro_versions',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
   },
@@ -937,10 +952,21 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'last_seen_at', duration: { amount: 90, unit: 'days' } },
   },
   {
+    table: 'board_proposals',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'a proposal waits for a person to decide; no user data' },
+  },
+  {
     table: 'crawl_board_events',
     register: '1 year',
     // Migration 0114: the append-only trigger lets the retention scope delete a row past this age.
     rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
+  },
+  {
+    table: 'crawl_board_runs',
+    register: '30 days',
+    // The ledger migration (T-828 D2): the append-only trigger lets the retention scope delete a row past this age.
+    rule: { kind: 'age', column: 'ended_at', duration: { amount: 30, unit: 'days' } },
   },
   {
     table: 'source_candidates',

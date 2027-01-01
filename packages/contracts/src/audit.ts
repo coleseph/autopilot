@@ -41,6 +41,8 @@ export const AUDIT_ACTIONS = [
   'artifact.downloaded',
   /** T-741 part 2: the owner downloaded the first resume made from confirmed facts (no ids, no text). */
   'resume.base_downloaded',
+  /** T-741 part 1c: the person confirmed the lines read from their note (counts only, no text). */
+  'experience.note_confirmed',
   /** CO-16: a user reported a posting (job id only; the reason and note stay in posting_reports). */
   'posting.reported',
   /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
@@ -143,6 +145,10 @@ export const AUDIT_ACTIONS = [
   'company_page.decided',
   /** T-863: a visitor without an account pressed "Clear everything". No visitor id, address or fact. */
   'guest.cleared',
+  /** T-869: a person saved what their browser's visitor had said. Target is the new profile, the reason the names of what was saved, never a value. */
+  'guest.claimed',
+  /** T-869: a signed-in person discarded it. */
+  'guest.discarded',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -180,6 +186,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'artifact.rendered': 'T-704',
   'artifact.downloaded': 'T-704',
   'resume.base_downloaded': 'T-741',
+  'experience.note_confirmed': 'T-741',
   'posting.reported': 'T-301',
   'application.submit.anomaly': 'T-409',
   'agent.action.approve': 'T-607',
@@ -254,6 +261,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'company_page.request': 'T-951',
   'company_page.decided': 'T-951',
   'guest.cleared': 'T-863',
+  'guest.claimed': 'T-869',
+  'guest.discarded': 'T-869',
   'send_approval.grant': 'T-955',
   'send_approval.widen': 'T-955',
   'send_approval.narrow': 'T-955',
@@ -277,6 +286,8 @@ export const AUDIT_TARGET_TYPES = [
   'route',
   'system_scope',
   'resume_import',
+  /** T-741: a confirmed note; the id is the new experience item's (the note itself is deleted). */
+  'experience_note',
   'contact',
   'recommendation',
   'push_subscription',

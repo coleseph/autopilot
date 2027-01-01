@@ -92,7 +92,7 @@ export async function makeEmployerStack(
 export async function employerRequest(
   stack: EmployerStack,
   jar: Jar,
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   opts: { body?: object; csrf?: boolean; headers?: Record<string, string> } = {},
 ): Promise<LightMyRequestResponse> {

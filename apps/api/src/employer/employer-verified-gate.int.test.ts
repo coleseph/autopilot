@@ -1,8 +1,8 @@
 /**
  * T-966 part 3 (D6): the verified-organisation gate at the employer API, over a real database as the
- * deployed employer login. No route that publishes, receives or invites candidates exists yet (T-968,
- * T-969, T-977 build them), so the gate is proved on a test-only route and the registration rule
- * keeps a later route from skipping it. The real routes of those items prove the gate on themselves.
+ * deployed employer login. The gate is proved on a test-only route, and the registration rule keeps a later
+ * route from skipping it. The real routes (T-968's publish and reopen; T-969's and T-977's to come)
+ * prove the gate on themselves.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { defineContract, type RouteContract } from '@autopilot/contracts';
@@ -30,12 +30,16 @@ const org = randomUUID();
 const GATED = defineContract({
   id: 'employer.test.gated',
   method: 'POST',
-  path: '/v1/employer/orgs/:orgId/jobs/:jobId/publish',
-  params: z.strictObject({ orgId: z.uuid(), jobId: z.uuid() }),
+  path: '/v1/employer/orgs/:orgId/fairs/:fairId',
+  params: z.strictObject({ orgId: z.uuid(), fairId: z.uuid() }),
   response: z.object({ ok: z.literal(true) }),
   auth: { kind: 'org_member', audiences: ['employer'], roles: ['owner'] },
   requiresVerifiedOrg: true,
+  requiresOrgKind: ['employer'],
 });
+
+/** The real routes that reach candidates; T-969 and T-977 add theirs. Closing a job takes it down, so it stays open. */
+const GATED_ROUTES = ['employer.jobs.publish', 'employer.jobs.reopen'];
 
 describe('T-966 registration rule', () => {
   const base = {
@@ -62,7 +66,9 @@ describe('T-966 registration rule', () => {
         assertEmployerContract(org(path));
       }, path).toThrow(/states requiresVerifiedOrg/);
       expect(() => {
-        assertEmployerContract(org(path, { requiresVerifiedOrg: true }));
+        assertEmployerContract(
+          org(path, { requiresVerifiedOrg: true, requiresOrgKind: ['employer'] }),
+        );
       }, path).not.toThrow();
     }
   });
@@ -82,6 +88,24 @@ describe('T-966 registration rule', () => {
       }, path).toThrow(/requiresVerifiedOrg: true/);
   });
 
+  it('T-836: a route that reaches candidates must state requiresOrgKind, and an empty list is refused', () => {
+    const path = '/v1/employer/orgs/:orgId/jobs/:jobId/publish';
+    expect(() => {
+      assertEmployerContract(org(path, { requiresVerifiedOrg: true }));
+    }).toThrow(/states requiresOrgKind/);
+    expect(() => {
+      assertEmployerContract(org(path, { requiresVerifiedOrg: true, requiresOrgKind: [] }));
+    }).toThrow(/at least one kind/);
+    expect(() => {
+      assertEmployerContract(
+        org('/v1/employer/orgs/:orgId/members', {
+          requiresVerifiedOrg: false,
+          requiresOrgKind: ['school'],
+        }),
+      );
+    }).not.toThrow();
+  });
+
   it('T-966 AC 1: the flag is for organisation routes, and every real employer contract states its choice', () => {
     const open = defineContract({
       ...base,
@@ -98,7 +122,7 @@ describe('T-966 registration rule', () => {
         assertEmployerContract(c);
       }, c.id).not.toThrow();
       if (c.auth.kind === 'org_member')
-        expect((c as RouteContract).requiresVerifiedOrg, c.id).toBe(false);
+        expect((c as RouteContract).requiresVerifiedOrg, c.id).toBe(GATED_ROUTES.includes(c.id));
     }
   });
 });
@@ -118,7 +142,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verified-organisation gate at
   };
   const setStatus = (s: string) =>
     tdb.pool.query('UPDATE employer_orgs SET verification_status = $2 WHERE id = $1', [org, s]);
-  const publish = () => call('POST', `/v1/employer/orgs/${org}/jobs/${randomUUID()}/publish`, {});
+  const gated = () => call('POST', `/v1/employer/orgs/${org}/fairs/${randomUUID()}`, {});
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
@@ -188,20 +212,42 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verified-organisation gate at
   it('T-966 AC 1: an unverified, pending, rejected or lapsed organisation gets 403 org_unverified on a gated route, a verified one passes', async () => {
     for (const s of ['unverified', 'pending', 'rejected', 'lapsed']) {
       await setStatus(s);
-      const r = await publish();
+      const r = await gated();
       expect([s, r.status, r.body.error?.code]).toEqual([s, 403, 'org_unverified']);
     }
     await setStatus('verified');
-    expect((await publish()).status).toBe(200);
+    expect((await gated()).status).toBe(200);
   });
 
   it('T-966 AC 4: a lapse the verifier committed refuses the very next request (read live, never cached)', async () => {
     await setStatus('verified');
-    expect((await publish()).status).toBe(200);
+    expect((await gated()).status).toBe(200);
     await setStatus('lapsed');
-    expect((await publish()).status).toBe(403);
+    expect((await gated()).status).toBe(403);
     await setStatus('verified');
-    expect((await publish()).status).toBe(200);
+    expect((await gated()).status).toBe(200);
+  });
+
+  it('T-836: a verified school or student organisation gets 403 on the real publish and reopen routes, and says nothing about why', async () => {
+    await setStatus('verified');
+    const job = randomUUID();
+    const calls = [
+      () => call('POST', `/v1/employer/orgs/${org}/jobs/${job}/publish`, { flagReasons: [] }),
+      () =>
+        call('POST', `/v1/employer/orgs/${org}/jobs/${job}/reopen`, {
+          closingAt: '2027-03-01T00:00:00.000Z',
+        }),
+    ];
+    for (const kind of ['school', 'student_org', 'employer']) {
+      await tdb.pool.query('UPDATE employer_orgs SET kind = $2 WHERE id = $1', [org, kind]);
+      for (const send of calls) {
+        const r = await send();
+        // An employer gets past the kind check and the verified check to the handler, which finds no such job (404);
+        // a school or student organisation is refused at the gate, before the handler reads anything (403).
+        expect([kind, r.status]).toEqual([kind, kind === 'employer' ? 404 : 403]);
+        expect(r.body.error?.code).toBe(kind === 'employer' ? 'not_found' : 'forbidden');
+      }
+    }
   });
 
   it('T-966 AC 1: an unverified organisation still lists and invites its own team members (D6)', async () => {

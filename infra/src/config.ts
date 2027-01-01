@@ -5,6 +5,8 @@ import { gmailMayBeOffered } from './gmail-offer.js';
  * CDK context (`-c devAccount=...`) or the environment (CDK_DEV_ACCOUNT), so a
  * synth without them still works for tests and policy scans.
  */
+import { jobMailDomainOf } from './job-mail-domain.js';
+
 export type EnvName = 'dev' | 'staging' | 'prod';
 
 /** Promotion order (T-702 4c): an image reaches each environment only after the one before it. */
@@ -37,6 +39,11 @@ export interface EnvConfig {
   readonly cache: { readonly maxDataGiB: number; readonly maxEcpuPerSecond: number };
   /** Monthly cost budget in USD; alarms at 80% actual and 100% forecast. */
   readonly monthlyBudgetUsd: number;
+  /**
+   * The most the product may spend on models in one UTC day (T-980 D4), cut into the people,
+   * background and visitor pots. Money: only cole changes it (docs/runbooks/capacity.md).
+   */
+  readonly llmDailyCeilingUsd: number;
   /**
    * T-981 (Security): the budget that sets the daily limit of the model spend alarm
    * (`llm-budget-burn`). It is its own number so that raising `monthlyBudgetUsd` for fixed
@@ -71,6 +78,12 @@ export interface EnvConfig {
    * Alerts and notices are sent from `notify@<mailDomain>`; bounces return to `bounce.<mailDomain>`.
    */
   readonly mailDomain: string | undefined;
+  /**
+   * The domain employers reply to (T-1013 section 9), such as `replies.example`. Unset means nothing
+   * of it is built. It is permanent once an address on it was given out, and never the product's
+   * domain or the one our notifications come from.
+   */
+  readonly jobMailDomain: string | undefined;
   /**
    * What the services stack needs beyond the platform (T-702 part 3b). The stack is built only when
    * `domain`, `certificateArn`, `adminCertificateArn` and the WorkOS values are all set, so a synth
@@ -188,6 +201,10 @@ export function loadConfig(
     autoRunnerApiUrl: lookup(`${name}AutoRunnerApiUrl`),
     autoRunnerApiCertificateArn: lookup(`${name}AutoRunnerApiCertificateArn`),
     mailDomain: mailDomainOf(lookup(`${name}MailDomain`)),
+    jobMailDomain: jobMailDomainOf(lookup(`${name}JobMailDomain`), region, {
+      Domain: lookup(`${name}Domain`),
+      MailDomain: lookup(`${name}MailDomain`),
+    }),
     services: {
       domain: lookup(`${name}Domain`),
       adminCertificateArn: lookup(`${name}AdminCertificateArn`),
@@ -235,6 +252,7 @@ export function loadConfig(
       cache: { maxDataGiB: 5, maxEcpuPerSecond: 50_000 },
       monthlyBudgetUsd: 1150,
       llmMonthlyBudgetUsd: 1000,
+      llmDailyCeilingUsd: 400,
       logLock: { mode: 'compliance', days: 365 },
       retainData: true,
     };
@@ -260,6 +278,7 @@ export function loadConfig(
       cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
       monthlyBudgetUsd: 850,
       llmMonthlyBudgetUsd: 300,
+      llmDailyCeilingUsd: 25,
       logLock: { mode: 'governance', days: 30 },
       retainData: true,
     };
@@ -282,6 +301,7 @@ export function loadConfig(
     cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
     monthlyBudgetUsd: 550,
     llmMonthlyBudgetUsd: 150,
+    llmDailyCeilingUsd: 10,
     logLock: { mode: 'governance', days: 30 },
     retainData: false,
   };

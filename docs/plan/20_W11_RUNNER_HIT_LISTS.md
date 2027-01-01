@@ -40,7 +40,7 @@ cole asked for this on 2026-12-30, so lanes may start sub-agents for it. Items a
 
 ## Why this many runners
 
-What is left adds up to 298 size units (S=1, M=2, L=3, XL=5) in 140 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 64 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 302 size units (S=1, M=2, L=3, XL=5) in 142 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 66 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -157,7 +157,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 21 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
 | 22 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
 
-### S10 — Job search and job board, then the phone app (Sonnet 5.5; 34 tasks, load 64)
+### S10 — Job search and job board, then the phone app (Sonnet 5.5; 35 tasks, load 66)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
@@ -178,7 +178,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 15 | T-1017 | Choose the application address, and set up a rule for your own | after T-1014 | L | HIGH | T-1014 (O7) |
 | 16 | T-1016 | Forward employers' replies to the person's inbox | after T-1015 | M | HIGH | T-1014 (O7), T-1015 |
 | 17 | T-984 | Tell people when a company that rejected them opens a better fit | all of it | M | MEDIUM | T-963 |
-| 18 | T-753 | Sales jobs: base pay and total pay shown apart | all of it | M | MEDIUM | T-830 (S9), T-852, T-962 |
+| 18 | T-753 | Sales jobs: base pay and total pay shown apart | all of it | M | MEDIUM | T-830 (S9), T-852, T-962, T-968 (S12) |
 | 19 | T-758 | Sales in any field: titles, track record, questions and a page | all of it | L | HIGH | T-753, T-857 (L1) |
 | 20 | T-855 | Honest signals for people who need sponsorship | all of it | M | MEDIUM | T-852 |
 | 21 | T-992 | Find civilian job titles from a military job | all of it | S | MEDIUM | — |
@@ -195,6 +195,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 32 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
 | 33 | T-742 | A work-search record for people on unemployment benefits | after the launch, not before 2027-03-24 | M | LOW | T-847 (S11) |
 | 34 | T-752 | Start without knowing which job to look for | after the launch, not before 2027-03-24 | L | LOW | T-854 (S9), T-856 (L1), T-961 |
+| 35 | T-1020 | Add applications made outside Autopilot | after the launch, not before 2027-03-24 | M | LOW | T-1010 (O4) |
 
 ### S11 — Interview preparation, and events for candidates (Sonnet 5.5; 15 tasks, load 34)
 
@@ -234,7 +235,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 12 | T-977 | Employers search for people who are looking | all parts of the design | L | MEDIUM | T-970, T-975 |
 | 13 | T-993 | Employers buy seats for people they lay off | build, after its design and after the beta | L | LOW | T-991 (L1), T-993-design (O7) |
 
-### L1 — Landing page and first run (Sonnet 5.5; 13 tasks, load 33)
+### L1 — Landing page and first run (Sonnet 5.5; 14 tasks, load 35)
 
 Doc 22 lists the W12 items for this lane. Where it changes T-857 or T-853, doc 22 wins.
 
@@ -245,14 +246,15 @@ Doc 22 lists the W12 items for this lane. Where it changes T-857 or T-853, doc 2
 | 3 | T-853 | Onboarding that shows jobs in five minutes | all of it | L | HIGH | T-852 (S10) |
 | 4 | T-856 | Help for career changers and people who need work soon | all of it | M | MEDIUM | T-844 (O7) |
 | 5 | T-745 | One approval for the resume, the letter and the answers | before T-870, the first application | S | HIGH | — |
-| 6 | T-741 | Start without a resume, from one thing you have done | all of it | M | HIGH | T-844 (O7) |
-| 7 | T-740 | Ask someone you know before we apply | before automatic sending opens to users | L | HIGH | T-998 (S10) |
-| 8 | T-994 | Publish and take down portfolio pages safely | build, after its design | L | HIGH | T-994-design (O7) |
-| 9 | T-995 | Build my page: from a person's facts to a page online | all of it | L | HIGH | T-994 |
-| 10 | T-996 | Portfolio pages that look good, with pictures of the work | all of it | L | MEDIUM | T-994 |
-| 11 | T-749 | Send a person's own message from their Gmail under one approval | build, after its design and before T-750 | L | HIGH | T-998 (S10), T-740, T-749-design (O7) |
-| 12 | T-750 | Tell people you know before or after you apply | all of it | L | HIGH | T-749 |
-| 13 | T-746 | A blog on the portfolio page that keeps going | build, after its design | L | MEDIUM | T-995, T-746-design (O7) |
+| 6 | T-1019 | Send my own resume file, unchanged | before the launch, after T-868; design in docs/design/T-1019.md | M | HIGH | T-745 |
+| 7 | T-741 | Start without a resume, from one thing you have done | all of it | M | HIGH | T-844 (O7) |
+| 8 | T-740 | Ask someone you know before we apply | before automatic sending opens to users | L | HIGH | T-998 (S10) |
+| 9 | T-994 | Publish and take down portfolio pages safely | build, after its design | L | HIGH | T-994-design (O7) |
+| 10 | T-995 | Build my page: from a person's facts to a page online | all of it | L | HIGH | T-994 |
+| 11 | T-996 | Portfolio pages that look good, with pictures of the work | all of it | L | MEDIUM | T-994 |
+| 12 | T-749 | Send a person's own message from their Gmail under one approval | build, after its design and before T-750 | L | HIGH | T-998 (S10), T-740, T-749-design (O7) |
+| 13 | T-750 | Tell people you know before or after you apply | all of it | L | HIGH | T-749 |
+| 14 | T-746 | A blog on the portfolio page that keeps going | build, after its design | L | MEDIUM | T-995, T-746-design (O7) |
 
 ## Paste-ready start prompts
 

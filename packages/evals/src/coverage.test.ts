@@ -13,6 +13,7 @@ import {
   extractKnockouts,
   extractRequirements,
   parseResume,
+  readExperienceNote,
   rerankMatches,
   tailorResume,
   type LlmRoute,
@@ -59,6 +60,7 @@ const DRAFTS: Record<string, LlmRoute<unknown>> = {
   extractKnockouts,
   extractRequirements,
   parseResume,
+  readExperienceNote,
   rerankMatches,
   tailorResume,
 };

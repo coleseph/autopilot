@@ -15,7 +15,15 @@ export {
   type UserLimits,
   type UserLimitsPort,
 } from './budget.js';
-export { BACKGROUND_SHARE_MICROS, createPlanLimits, userLimitsForDailyCap } from './plan-limits.js';
+export { createDbActiveUsers, createActiveUsers, type ActiveUsersPort } from './active-users.js';
+export { createRouteLimits, type RouteLimitValues } from './route-limits.js';
+export { MAX_CEILING_USD, potLimits, type PotLimits } from './pots.js';
+export {
+  BACKGROUND_SHARE_MICROS,
+  DRAFT_COST_MICROS,
+  createPlanLimits,
+  userLimitsForDailyCap,
+} from './plan-limits.js';
 export { createMemoryCache, type ResponseCache } from './cache.js';
 export { requireConsent, type ConsentPort } from './consent.js';
 export { createDbConsent, type DbConsentOptions } from './db-consent.js';
@@ -113,6 +121,13 @@ export {
   STAR_MAX_TOKENS,
 } from './routes/draft-star-stories.js';
 export {
+  INTRO_KINDS,
+  INTRO_MAX_TOKENS,
+  INTRO_ROUTE_LIMITS,
+  IntroAnswerOutput,
+  introAnswer,
+} from './routes/intro-answer.js';
+export {
   BRIEF_MAX_TOKENS,
   BRIEF_ROUTE_LIMITS,
   BRIEF_SOURCE_IDS,
@@ -142,6 +157,11 @@ export {
   ResumeYearMonth,
   parseResume,
 } from './routes/parse-resume.js';
+export {
+  NoteFact,
+  ReadExperienceNoteOutput,
+  readExperienceNote,
+} from './routes/read-experience-note.js';
 export {
   ClassifyEmailOutput,
   EMAIL_CATEGORIES,

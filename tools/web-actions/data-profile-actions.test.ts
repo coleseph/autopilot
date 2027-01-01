@@ -28,6 +28,7 @@ import {
 } from '@autopilot/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeAnswers } from '../../apps/api/test/helpers.js';
+import { NOTE_IDLE } from '../../apps/web/src/lib/experience-notes-view.js';
 import { API_FAILURES, form, R1, R2, redirectOf, useWebHarness } from './harness.js';
 
 // The Next modules resolve from apps/web, so the mocks name them by that path.
@@ -183,28 +184,36 @@ describe('copy sheet actions (T-811)', () => {
   });
 });
 
+/** The four screened saves take the form's previous state first (T-741 D11, useActionState). */
+const screened = {
+  addItem: (f: FormData) => experience.addItemAction(NOTE_IDLE, f),
+  saveItem: (f: FormData) => experience.saveItemAction(NOTE_IDLE, f),
+  addFact: (f: FormData) => experience.addFactAction(NOTE_IDLE, f),
+  saveFact: (f: FormData) => experience.saveFactAction(NOTE_IDLE, f),
+};
+
 describe('experience actions (T-811)', () => {
   const to = (run: () => Promise<unknown>) => redirectOf(run);
 
   it('adds, saves and deletes an item', async () => {
-    expect(await to(() => experience.addItemAction(form({ title: 'Engineer' })))).toBe(
+    expect(await to(() => screened.addItem(form({ title: 'Engineer' })))).toBe(
       '/experience?notice=item_added',
     );
-    expect(
-      await to(() => experience.saveItemAction(form({ itemId: R1, title: 'Staff Engineer' }))),
-    ).toBe('/experience?notice=item_saved');
+    expect(await to(() => screened.saveItem(form({ itemId: R1, title: 'Staff Engineer' })))).toBe(
+      '/experience?notice=item_saved',
+    );
     expect(await to(() => experience.deleteItemAction(form({ itemId: R1 })))).toBe(
       '/experience?notice=item_deleted',
     );
   });
 
   it('adds, saves, flags and deletes a fact', async () => {
-    expect(await to(() => experience.addFactAction(form({ itemId: R1, text: 'Shipped' })))).toBe(
+    expect(await to(() => screened.addFact(form({ itemId: R1, text: 'Shipped' })))).toBe(
       '/experience?notice=fact_added',
     );
-    expect(
-      await to(() => experience.saveFactAction(form({ factId: R1, text: 'Shipped it' }))),
-    ).toBe('/experience?notice=fact_saved');
+    expect(await to(() => screened.saveFact(form({ factId: R1, text: 'Shipped it' })))).toBe(
+      '/experience?notice=fact_saved',
+    );
     expect(
       await to(() => experience.setFactFlagAction(form({ factId: R1, flag: 'verified', on: '1' }))),
     ).toBe('/experience?notice=fact_verified');
@@ -218,15 +227,15 @@ describe('experience actions (T-811)', () => {
 
   it('refuses malformed ids, a bad date and an unknown flag before the API', async () => {
     for (const run of [
-      () => experience.saveItemAction(form({ itemId: 'x' })),
+      () => screened.saveItem(form({ itemId: 'x' })),
       () => experience.deleteItemAction(form({ itemId: 'x' })),
-      () => experience.addFactAction(form({ itemId: 'x', text: 't' })),
-      () => experience.saveFactAction(form({ factId: 'x' })),
+      () => screened.addFact(form({ itemId: 'x', text: 't' })),
+      () => screened.saveFact(form({ factId: 'x' })),
       () => experience.deleteFactAction(form({ factId: 'x' })),
       () => experience.setFactFlagAction(form({ factId: R1, flag: 'publish' })),
     ])
       expect(await to(run)).toBe('/experience?error=invalid');
-    expect(await to(() => experience.addItemAction(form({ title: 'x', start: 'soon' })))).toMatch(
+    expect(await to(() => screened.addItem(form({ title: 'x', start: 'soon' })))).toMatch(
       /^\/experience\?error=invalid&fe=start\.invalid_format/,
     );
     expect(api.current().called(experienceItemCreate)).toBe(false);
@@ -234,11 +243,11 @@ describe('experience actions (T-811)', () => {
 
   it.each(API_FAILURES)('an API %s shows %s, never its text', async (code, reason) => {
     for (const [route, run] of [
-      [experienceItemCreate, () => experience.addItemAction(form({ title: 'Engineer' }))],
-      [experienceItemUpdate, () => experience.saveItemAction(form({ itemId: R1, title: 'T' }))],
+      [experienceItemCreate, () => screened.addItem(form({ title: 'Engineer' }))],
+      [experienceItemUpdate, () => screened.saveItem(form({ itemId: R1, title: 'T' }))],
       [experienceItemDelete, () => experience.deleteItemAction(form({ itemId: R1 }))],
-      [experienceFactCreate, () => experience.addFactAction(form({ itemId: R1, text: 'x' }))],
-      [experienceFactUpdate, () => experience.saveFactAction(form({ factId: R1, text: 'x' }))],
+      [experienceFactCreate, () => screened.addFact(form({ itemId: R1, text: 'x' }))],
+      [experienceFactUpdate, () => screened.saveFact(form({ factId: R1, text: 'x' }))],
       [experienceFactDelete, () => experience.deleteFactAction(form({ factId: R1 }))],
     ] as const) {
       api.current().failNext({ route, code });

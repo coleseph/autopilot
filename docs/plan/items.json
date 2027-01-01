@@ -6070,13 +6070,15 @@
   ],
   "hot": "docs/design",
   "title": "Design: employers' replies without a Gmail connection",
-  "delivers": "cole, 2026-12-31: 'We're gonna have to build both. We cant delay launch waiting for google approval.' docs/design/T-1013.md covers two ways into one pipeline (ADR-0043). **Way 1, our address:** each person gets a private application address on a mail domain of ours; we receive the mail, sort it with T-502, record the outcome and forward it. **Way 2, their own address:** they apply with +jobs as today and set up a rule that forwards a copy of that mail to a private address with us; we sort it and send nothing back. Both ways use one address per person, not one central address (cole, 2026-12-31: 'Okay approved', cmsg_012TUKQvKZnsendvkXPtrai99yRBTddUyoN3C87ywDzxri): a private address says whose mail it is without trusting what the message claims, so a forged message to a shared address cannot move someone's application, and Gmail's confirmation reaches the right person. The design says how long and random the address is, how often wrong addresses may be tried, and how a leaked one is replaced. It also decides whether the forwarding address may be the same as the application address: employers see the second one, so it is no longer private. The design holds Security's conditions: a separate mail domain; random addresses that are never given to anyone else; raw mail encrypted under its own key; only category, sender domain and time kept for good; one isolated worker that reads mail, and no staff; links and attachments never opened; a model may see a shortened excerpt under the AI consent (T-924), never code mail; a code is never extracted, used, shown or logged by us. Our address and the +jobs address go only on forms without an account; Workday, Taleo and iCIMS keep the person's plain address, so no password reset reaches us. It never meets a password store (T-1012). **The design settles, with reasons:** how long a readable message is kept, because Security wants it gone once forwarded and the mail view (T-1015) and a summary of rejections need it a little longer; which address the resume shows, because a resume outlives an account; what a person sees when they leave (12 more months of forwarding or a stop); how one listed domain is kept from stopping everyone's mail; and what a form that refuses '+' or an unknown mail domain gets. Architect's estimates, not measured: about 17 points for way 1, and about $0.15 a person a month at 500 messages. The mail domain is permanent and cole picks it; it can be neutral, for mail only.",
+  "delivers": "cole, 2026-12-31: 'We're gonna have to build both. We cant delay launch waiting for google approval.' docs/design/T-1013.md covers two ways into one pipeline (ADR-0043). **Way 1, our address:** each person gets a private application address on a mail domain of ours; we receive the mail, sort it with T-502, record the outcome and forward it. **Way 2, their own address:** they apply with +jobs and set up a rule that forwards a copy of that mail to a private address with us; we sort it and send nothing back. Both ways use one address per person, not one central address (cole, 2026-12-31: 'Okay approved', cmsg_012TUKQvKZnsendvkXPtrai99yRBTddUyoN3C87ywDzxri): a private address says whose mail it is without trusting what the message claims, so a forged message to a shared address cannot move someone's application, and Gmail's confirmation reaches the right person. The design says how long and random the address is, how often wrong addresses may be tried, and how a leaked one is replaced. It also decides whether the forwarding address may be the same as the application address: employers see the second one, so it is no longer private. Today no form gets the +jobs address: every form is filled with the account address, and the stored contact email is not used, so T-1014 adds the choice of address. The design holds Security's conditions: a separate mail domain; random addresses that are never given to anyone else; raw mail encrypted under its own key; only category, sender domain and time kept for good; one isolated worker that reads mail, and no staff; links and attachments never opened; a model may see a shortened excerpt under the AI consent (T-924), never code mail; a code is never extracted, used, shown or logged by us. Our address and the +jobs address go only on forms without an account; Workday, Taleo and iCIMS keep the person's plain address, so no password reset reaches us. It never meets a password store (T-1012). **The design settles, with reasons:** how long a readable message is kept, because Security wants it gone once forwarded and the mail view (T-1015) and a summary of rejections need it a little longer; which address the resume shows, because a resume outlives an account; what a person sees when they leave (12 more months of forwarding or a stop); how one listed domain is kept from stopping everyone's mail; and what a form that refuses '+' or an unknown mail domain gets. Architect's estimates, not measured: about 17 points for way 1, and about $0.15 a person a month at 500 messages. The mail domain is permanent and cole picks it; it can be neutral, for mail only.",
   "acc": [
    "Security and the Architect agree in writing before the first build pull request",
    "New threat rows cover a stolen mailbox domain, a guessed address, hostile mail, a wrong forwarding rule and a mail loop",
    "The kept data, its place and its time are in one table, with the privacy policy text that matches",
    "The question of the mail domain is put to cole with a recommendation",
-   "The exception for Gmail's forwarding confirmation is put to cole on a card with a recommendation (posted 2026-12-31), and the answer is in the design; on a no, the design finds a way that shows no code or the own-address way waits",
+   "cole's yes of 2026-12-31 to showing Gmail's forwarding code once ('Yes, show it once', ADR-0043) is in the design",
+   "The design gives the exact sentence CLAUDE.md gains, and how the message is checked: signed by google.com, naming the address of that person's own set-up, and nothing shown for a stale set-up",
+   "The design says for how long a replaced address keeps bouncing",
    "The design says what is kept, and why, for an address after its account is deleted, and that question is on the lawyer list"
   ],
   "tests": [
@@ -6107,12 +6109,13 @@
   ],
   "hot": "apps/workers/inbound",
   "title": "Receive and sort employers' replies ourselves",
-  "delivers": "The build of T-1013's shared part. First the mail domain and its records in infra, any test domain in dev and staging, the real one once cole has picked it. Then receiving (SES to an encrypted bucket and a queue), one private address per person and purpose, unguessable and replaceable, and an isolated worker with limits on size and depth that drops duplicates, sorts with T-502 and hands the outcome to the existing linker. The person is known by the private address, never by the sender. **For a forwarded copy (way 2):** SPF fails by nature, so the sender check uses the employer's own DKIM signature, and mail without one counts as less trusted, not as spam. Mail not addressed to that person's +jobs address is dropped before its content is stored or logged; when many are dropped, we stop accepting and tell the person. Nothing is ever sent from this path: no forward, no bounce, no reply. An outcome from either way can be undone, never triggers a send and never overrides one the person confirmed.",
+  "delivers": "The build of T-1013's shared part. First the mail domain and its records in infra, any test domain in dev and staging, the real one once cole has picked it. Then receiving (SES to an encrypted bucket and a queue), one private address per person and purpose, unguessable and replaceable, and an isolated worker with limits on size and depth that drops duplicates, passes any excerpt for a model through the S3 screen, sorts with T-502 and hands the outcome to the existing linker. The person is known by the private address, never by the sender. **For a forwarded copy (way 2):** SPF fails by nature, so the sender check uses the employer's own DKIM signature, or the seal (ARC) of the person's mail provider, never the From line, and mail without either counts as less trusted, not as spam. Mail not addressed to that person's +jobs address is dropped before its content is stored or logged; when many are dropped, we stop accepting and tell the person. Nothing is ever sent from this path: no forward, no bounce, no reply. An outcome from either way can be undone, never triggers a send and never overrides one the person confirmed.",
   "acc": [
    "A reply sent to a person's address moves the right application, and undo restores it (integration)",
-   "Verification and password reset mail never reaches a model, a log or an outcome (planted-value test)",
+   "Verification and password reset mail never reaches a model, a log or an outcome, and a planted S3 answer never reaches a model; no raw body is in a log, a trace or a DBOS checkpoint (planted-value tests)",
    "No subject, body or link stays after the time the design names (test with the clock moved)",
-   "A forged sender, a look-alike domain and mail to an unknown address change nothing (test set)",
+   "A forged sender, a look-alike domain, mail to an unknown address and a forged From inside a valid forward change nothing (test set)",
+   "A form gets the address the person chose, and a form with an account gets the plain address (test per system)",
    "A forwarded message whose To is not that person's +jobs address leaves no content behind (test)",
    "A copy received twice counts once",
    "The worker's role can read only the mail bucket and has no Gmail, sending or crawler rights (infra policy test)",
@@ -6231,7 +6234,7 @@
   ],
   "hot": "apps/web/settings",
   "title": "Choose the application address, and set up a rule for your own",
-  "delivers": "At sign-up and in Settings the person picks: an address from us (nothing to set up) or their own. Each choice says what employers see and what we read. Forms with an account always use the plain address, and the page says so. **Own address:** a guided page for Gmail and one for Outlook.com, on a computer: add the private address as a forwarding address, confirm it, add the rule for +jobs mail only, and send a test message that proves only +jobs mail arrives. Gmail sends its confirmation to us, so during a set-up the person started, and only for an authenticated message from Google that names their address, the page shows it once and it is deleted; the person confirms it, we never open the link. **This confirmation step is not built before cole's yes to the exception (ADR-0043).** The page warns against 'forward all mail', and says that work Microsoft accounts often block forwarding. **Rejections leave the inbox by the person's own filter:** offer the filter file of T-501, which no page offers today. Its rejection filter must first leave out mail that also asks to talk or meet: on our test set it matches 54 of 72 rejections, and also 9 of 144 interview messages, all of one kind ('we decided not to move forward, but another team would like to talk'). Without a rule the person can still mark replies by hand. The extension takes no part: reading Gmail's page would need access to the whole mailbox (Security's ruling).",
+  "delivers": "At sign-up and in Settings the person picks: an address from us (nothing to set up) or their own. Each choice says what employers see and what we read. Forms with an account always use the plain address, and the page says so. **Own address:** a guided page for Gmail and one for Outlook.com, on a computer: add the private address as a forwarding address, confirm it, add the rule for +jobs mail only, and send a test message that proves only +jobs mail arrives. Gmail sends its confirmation to us, so during a set-up the person started, and only for an authenticated message from Google that names their address, the page shows it once and it is deleted; the person confirms it, we never open the link. cole said yes to this one exception on 2026-12-31 ('Yes, show it once', ADR-0043). **The step does not ship before the matching line in CLAUDE.md is merged;** this item's first pull request adds it, in the words of docs/design/T-1013.md. The page warns against 'forward all mail', and says that work Microsoft accounts often block forwarding. **Rejections leave the inbox by the person's own filter:** offer the filter file of T-501, which no page offers today. Its rejection filter must first leave out mail that also asks to talk or meet: on our test set it matches 54 of 72 rejections, and also 9 of 144 interview messages, all of one kind ('we decided not to move forward, but another team would like to talk'). Without a rule the person can still mark replies by hand. The extension takes no part: reading Gmail's page would need access to the whole mailbox (Security's ruling). The first pull request also corrects the row on emailed codes in docs/plan/05_SECURITY_MODEL.md, and needs both reviewers.",
   "acc": [
    "The address on a form is the one chosen, and a form with an account gets the plain address (test per system)",
    "A Gmail confirmation is shown only to the person who started the set-up, once, and never for another address (test)",
@@ -6247,6 +6250,7 @@
    "Contract tests for the choice"
   ],
   "files": [
+   "CLAUDE.md",
    "apps/web/src/app/**",
    "packages/inbox/src/filters/*",
    "packages/core/src/profiles/*",
@@ -6293,6 +6297,96 @@
   ],
   "why": "Small changes to existing gates.",
   "round": 9
+ },
+ {
+  "id": "T-1019",
+  "wave": 11,
+  "lane": "C",
+  "model": "OS",
+  "review": true,
+  "size": "M",
+  "pri": "HIGH",
+  "deps": [
+   "T-745",
+   "T-955"
+  ],
+  "dec": [],
+  "hot": "apps/web/profiles",
+  "title": "Send my own resume file, unchanged",
+  "delivers": "cole approved this on 2026-12-31 ('Yes, a choice per profile', before the launch). Tailoring stays the default. In a job profile the person can choose 'Send my own file' and pick one they uploaded. Every application from that profile then sends exactly that file, byte for byte, also when it goes out by itself. Answers and the cover letter work as now, from confirmed facts only, and no model call is made for the resume. The page that shows what will be sent shows the file itself. The approval for automatic sending (T-955) covers the file the person chose; replacing it asks for the approval again. The file must have passed the virus scan and be of a type the form takes; if the form takes another type, or the file is too large, the application waits for the person with that reason, and we never convert it. The setting says that we have not checked what the file claims, and that the address and the phone number in it are what employers will see (T-1013). Opus writes the short design: where the choice sits in the profile, the approval and the send record. The design also says what happens to S3 values inside an own file (birth date, ID numbers), how the approval works when the file is chosen for the first time, and that automatic sending goes on only while the profile's choice is the one last approved, tailored resumes included.",
+  "acc": [
+   "The hash of the file the employer's form received equals the hash of the uploaded file, on each way of sending (fixture test)",
+   "A profile that uses its own file makes no resume model call (ledger test)",
+   "Replacing or removing the file stops automatic sending from that profile until it is approved again (test)",
+   "A file that is not scanned clean is never sent",
+   "A form that does not take the file's type or size leaves the application waiting with the reason, and nothing is converted",
+   "Letter and answers still pass the provenance validator",
+   "Switching back to tailoring changes new applications only",
+   "Web and phone have the choice, with parity rows",
+   "A choice that is not the one last approved, own file or tailored, stops automatic sending from that profile until it is approved (test in both directions)"
+  ],
+  "tests": [
+   "Fixture submit test comparing hashes",
+   "Approval and send gate integration tests",
+   "Browser and phone journeys"
+  ],
+  "files": [
+   "docs/design/T-1019.md",
+   "packages/db/src/schema/profiles.ts",
+   "packages/db/migrations/*",
+   "packages/core/src/policy/*",
+   "apps/workers/src/**",
+   "apps/api/src/profiles/*",
+   "apps/web/src/app/(app)/profiles/**",
+   "apps/mobile/src/profiles/*",
+   "docs/plan/mobile/tools/parity.py"
+  ],
+  "why": "It touches the approval and what is sent, so Opus designs it; Sonnet builds.",
+  "round": 5
+ },
+ {
+  "id": "T-1020",
+  "wave": 11,
+  "lane": "U",
+  "model": "S",
+  "review": true,
+  "size": "M",
+  "pri": "LOW",
+  "deps": [
+   "T-505",
+   "T-1010"
+  ],
+  "dec": [],
+  "hot": "apps/web/applications",
+  "title": "Add applications made outside Autopilot",
+  "delivers": "cole approved this on 2026-12-31 ('Yes, after launch'). On Applications the person can add a job they applied to themselves: paste its link, or type the company, the job and the date. We look the link up only among the postings we already hold and never open the page, whatever site it is from. The application joins their list as 'added by you', can be moved by hand, and replies we receive can move it like any other. We do not apply to that job again. When we cannot tell whether a job is the same one, we ask instead of skipping it. An application dated today counts toward the automatic daily limit, because that limit counts everything (T-1010). It never counts as plan use, or in the numbers on how well a way of sending works (T-959). A date in the future is refused. An added application never enters a state that a sender acts on.",
+  "acc": [
+   "A pasted link of a posting we hold finds that posting; any other link is stored as text and nothing is fetched (network test)",
+   "The placer skips a job the person added, with that as its reason (test)",
+   "A likely match that is not certain asks the person once",
+   "An added application changes no plan usage and no send route record (test)",
+   "Adding the same job twice keeps one entry, and removing it frees the job again",
+   "The state changes only through the state machine, with an audit event",
+   "Web and phone have it, with parity rows",
+   "A future date is refused, and no sending job ever picks up an added application (test)"
+  ],
+  "tests": [
+   "Placement integration test",
+   "State machine tests",
+   "Browser journey with axe"
+  ],
+  "files": [
+   "packages/core/src/state-machine/*",
+   "packages/contracts/src/applications.ts",
+   "packages/db/migrations/*",
+   "apps/api/src/applications/*",
+   "apps/web/src/app/(app)/applications/**",
+   "packages/app-client/**",
+   "apps/mobile/src/**",
+   "docs/plan/mobile/tools/parity.py"
+  ],
+  "why": "A new entry point into tested states; Opus reviews the state machine change.",
+  "round": 12
  },
  {
   "id": "T-832",
@@ -6949,12 +7043,13 @@
   "deps": [
    "T-830",
    "T-852",
-   "T-962"
+   "T-962",
+   "T-968"
   ],
   "dec": [],
   "hot": "packages/core/jobs/comp",
   "title": "Sales jobs: base pay and total pay shown apart",
-  "delivers": "cole approved this on 2026-12-30. `packages/core/src/jobs/comp.ts` treats commission and on-target earnings (OTE) as traps and drops the figure, so a sales person sees one number at best and cannot tell base from total. Read them as separate facts by rules, without a model: base range, total at target, commission only, and when stated travel share, territory, outside or inside sales. Each keeps the sentence it came from. The base range stays the pay everything else uses; a total is never shown or sorted as base. The job card shows 'Base' and 'Total at target' side by side, 'not stated' where the posting is silent, and never an estimate. For people with a sales title, search and the profile get three settings: minimum base (the pay floor that exists), minimum total, and hide commission-only jobs. The queue and automatic applying obey the settings saved in the profile. A filter on the Jobs page changes only that page; it shows both side by side and offers one press, with undo, to save the filter for automatic applying too. The profile's pay basis (`compBasis`, base or total) would say the same twice, so for sales titles an existing 'total' floor moves to the minimum total, with its value unchanged. A commission-only job has no base, so any minimum base leaves it out. A job that states only a total below the minimum base is left out too, because its base cannot be higher. Any other missing figure follows the rule the pay floor has today, and the setting says so. Screens: page 3 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), the states that start with 'Sales jobs'.",
+  "delivers": "cole approved this on 2026-12-30. `packages/core/src/jobs/comp.ts` treats commission and on-target earnings (OTE) as traps and drops the figure, so a sales person sees one number at best and cannot tell base from total. Read them as separate facts by rules, without a model: base range, total at target, commission only, and when stated travel share, territory, outside or inside sales. Each keeps the sentence it came from. The base range stays the pay everything else uses; a total is never shown or sorted as base. The job card shows 'Base' and 'Total at target' side by side, 'not stated' where the posting is silent, and never an estimate. For people with a sales title, search and the profile get three settings: minimum base (the pay floor that exists), minimum total, and hide commission-only jobs. The queue and automatic applying obey the settings saved in the profile. A filter on the Jobs page changes only that page; it shows both side by side and offers one press, with undo, to save the filter for automatic applying too. The profile's pay basis (`compBasis`, base or total) would say the same twice, so for sales titles an existing 'total' floor moves to the minimum total, with its value unchanged. A commission-only job has no base, so any minimum base leaves it out. A job that states only a total below the minimum base is left out too, because its base cannot be higher. Any other missing figure follows the rule the pay floor has today, and the setting says so. Screens: page 3 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), the states that start with 'Sales jobs'. **Jobs that employers write with us (T-968)** have one pay range today, so a total could pass for base pay. cole chose 'Yes, base and total apart' on 2027-01-01. 'Commission comes on top' names the range 'Base pay' and opens the total at target, from and to. The employer can add how many of the team reached it last year. Left empty, the job says 'Total at target: not stated'. This is a part of its own; screens on page 4 of the mock-ups.",
   "acc": [
    "On 200 labelled sales postings, base and total are never swapped, and at least 95% of the stated figures are read",
    "Commission-only is set only from words that say so, with at least 98% precision on the labelled set; an unclear one is 'not stated'",
@@ -6962,7 +7057,8 @@
    "A job below a set minimum, commission-only when hidden or under a minimum base, or with a stated total under the minimum base is not queued or sent automatically (policy tests)",
    "A page filter changes automatic applying only after the press that says so, and an existing total floor keeps its value after the move (migration test)",
    "Postings that are not for sales give exactly the pay they give today (golden set)",
-   "Works on web and phone, with parity rows"
+   "Works on web and phone, with parity rows",
+   "An employer's job with commission shows base and total at target apart, in the same words as a crawled job; a total below the base is refused, and a job without commission keeps its one range (tests)"
   ],
   "tests": [
    "Labelled set and golden set",
@@ -6970,6 +7066,8 @@
    "Browser journey: hide commission-only"
   ],
   "files": [
+   "packages/contracts/src/employer-jobs.ts",
+   "apps/employer/src/**",
    "packages/core/src/jobs/*",
    "packages/core/src/policy/*",
    "packages/db/src/job-search.ts",
@@ -7002,11 +7100,11 @@
   ],
   "hot": "apps/extension",
   "title": "Fill forms the person sends, first SmartRecruiters and Workable",
-  "delivers": "cole approved this on 2026-12-30 ('All six, in order'). The extension fills Greenhouse, Lever and Ashby forms and nothing else, so a job on any other system is typed by hand. This item adds a second kind of filling, 'we fill, you send', and its first two systems. ADR-0040 holds the binding limits; the design `docs/design/T-754.md` (Opus) covers all six systems and comes first. It re-rates TM-EXT-01, 02, 05 and 06. **Filling:** the person opens the form, presses 'Fill this step', reads it and presses the site's own Next and Submit. One press fills one visible step. Today the shared filler may press a form's own next-step button (`apps/extension/src/content/run.ts`); on these systems it must be unable to. The first time on each site it says that the site may save answers with the employer before Submit. A send counts as confirmed only from the site's final confirmation, never from Next or Save; when we miss it and the person says they sent it, the mark is 'sent, you told me', which blocks a second application and is not counted as confirmed. **Accounts:** the person makes any account and signs in alone; on a sign-up, sign-in, password or code page nothing is read or filled. **Permission:** each system is an optional permission, asked when the person first opens a form there, and removing it stops filling at once. **Switches:** one per system, off until its terms entry allows filling; a switch that cannot be read counts as off. The register (T-953) gets a separate verdict for 'fill, person sends', because its verdicts today are about sending. These systems never resolve to automatic or one-tap sending. **Order:** core and permission first, then SmartRecruiters, then Workable, one pull request each. Before each adapter, an operator looks at public forms signed out with nothing typed, using the T-990 reader. SmartRecruiters was seen to use a bot check on application pages and Workable to tag applications it thinks were made with AI. Filling is never disguised: if our own vendor test account shows that filled forms are blocked or tagged, that system stays off and the result goes to cole. Evidence per system: https://claude.ai/artifact/Fn48hGBnWA9MLgWF7xFFEC. Screens: page 14 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), 'We fill, you send'.",
+  "delivers": "cole approved this on 2026-12-30 ('All six, in order'). The extension fills Greenhouse, Lever and Ashby forms and nothing else, so a job on any other system is typed by hand. This item adds a second kind of filling, 'we fill, you send', and its first two systems. ADR-0040 holds the binding limits; the design `docs/design/T-754.md` (Opus) covers all six systems and comes first. It re-rates TM-EXT-01, 02, 05 and 06. **Filling:** the person opens the form, presses 'Fill this step', reads it and presses the site's own Next and Submit. One press fills one visible step. Today the shared filler may press a form's own next-step button (`apps/extension/src/content/run.ts`); on these systems it must be unable to. The first time on each site it says that the site may save answers with the employer before Submit. A send counts as confirmed only from the site's final confirmation, never from Next or Save; when we miss it and the person says they sent it, the mark is 'sent, you told me', which blocks a second application and is not counted as confirmed. **Accounts:** the person makes any account and signs in alone; on a sign-up, sign-in, password or code page nothing is read or filled. **Permission:** each system is an optional permission, asked when the person first opens a form there, and removing it stops filling at once. **Switches:** one per system, off until its terms entry allows filling; a switch that cannot be read counts as off. The register (T-953) gets a separate verdict for 'fill, person sends', because its verdicts today are about sending. These systems never resolve to automatic or one-tap sending. **Order:** core and permission first, then SmartRecruiters, then Workable, one pull request each. Before each adapter, an operator looks at public forms signed out with nothing typed, using the T-990 reader. SmartRecruiters was seen to use a bot check on application pages and Workable to tag applications it thinks were made with AI. Filling is never disguised: if our own vendor test account shows that filled forms are blocked or tagged, that system stays off and the result goes to cole. Evidence per system: https://claude.ai/artifact/Fn48hGBnWA9MLgWF7xFFEC. Screens: page 14 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), 'We fill, you send'. The design adds the hiring systems `paylocity` and `oracle_recruiting`, keeps its fill switches apart from `send_routes`, and counts per system how many questions were left for the person, as a number only. An application marked 'sent, you told me' counts toward the daily limit as the person's own (T-1010).",
   "acc": [
    "No code in the bundle can press, focus or dispatch Next, Save or Submit on these systems, and the bundle test fails on a planted one",
    "One press fills only the visible step; the next step stays empty until a new press",
-   "A sensitive question (self-ID, criminal history, birth date) is filled only through an exact reviewed field on a visible step; an ID number, signature or certification never is (planted fields)",
+   "A sensitive question (race, gender, disability, veteran status, criminal record, birth date) is never filled and is listed as the person's to answer, as cole chose on 2027-01-01; an ID number, signature or certification is never filled either (planted fields)",
    "The code checks only whether a field is empty: a value already in the page is never read, overwritten or uploaded; a form layout taken from a page holds labels and types only",
    "A look-alike tenant, a custom domain, a tenant other than the job the person opened, a visible check or a sign-in page gets nothing filled",
    "Without the permission, with the switch off or unreadable, or without a terms entry that allows filling, nothing is filled and the copy sheet is offered",

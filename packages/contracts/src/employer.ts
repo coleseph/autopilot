@@ -10,8 +10,10 @@
  */
 import { z } from 'zod';
 import { Id, strict } from './common';
+import { employerJobRoutes } from './employer-jobs';
 import {
   defineContract,
+  ORG_KINDS,
   ORG_ROLES,
   type AuthPolicy,
   type OrgRole,
@@ -27,6 +29,8 @@ export {
   clientAssertionInput,
   type ClientAssertionPayload,
 } from './client-assertion';
+/** T-968 part 3: jobs and their application forms. */
+export * from './employer-jobs';
 export { normalizeClientAddress } from './client-address';
 export type { OrgRole, RouteContract };
 /** What a contract's response parses to. */
@@ -121,7 +125,7 @@ export const employerOrgsCreate = defineContract({
   id: 'employer.orgs.create',
   method: 'POST',
   path: '/v1/employer/orgs',
-  body: strict({ name: OrgName }),
+  body: strict({ name: OrgName, kind: z.enum(ORG_KINDS).default('employer') }),
   response: z.object({ id: Id }),
   auth: SIGNED_IN,
   rateLimit: 'employer_org',
@@ -343,4 +347,5 @@ export const employerRoutes = {
   employerClaimsCreate,
   employerClaimsCheck,
   employerClaimsWithdraw,
+  ...employerJobRoutes,
 } as const;
