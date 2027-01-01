@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-172 tables, 1876 columns: 5 S3, 109 S2, 1000 S1, 762 S0.
+174 tables, 1899 columns: 5 S3, 110 S2, 1020 S1, 764 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -90,6 +90,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`recommendations`](#recommendations) | Insights | user | yes | S1 | T-507 | 1 year |
 | [`interview_items`](#interview_items) | Coach/agents | user | yes | S2 | T-506 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`interview_invitations`](#interview_invitations) | Coach/agents | user | yes | S2 | T-847 | 18 months |
+| [`intro_versions`](#intro_versions) | Coach/agents | user | yes | S1 | T-846 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`intro_requests`](#intro_requests) | Coach/agents | user | yes | S2 | T-846 | 30 days |
 | [`prep_packs`](#prep_packs) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`story_bank`](#story_bank) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`practice_sessions`](#practice_sessions) | Coach/agents | user | yes | S2 | T-602 | audio 24 h; rest until deleted |
@@ -1616,6 +1618,47 @@ Invitation content follows the email data's retention (T-847 AC 5).
 | `format` | S1 |  |  |
 | `interviewers` | S2 |  | names only, at most five, never addresses |
 | `organizer_hash` | S1 |  | salt and HMAC-SHA256 of the ORGANIZER address; the address is never stored; a later invitation may move or cancel only if it matches |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### intro_versions
+
+Owner **user** · RLS **yes** · item T-846 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Free text may contain special-category details the user chose to write; excluded from analytics.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  |  |
+| `profile_key` | S1 | F | the person's own label for a set of answers |
+| `pieces` | S1 | F | answer pieces: text, cited fact ids, or the person's own words |
+| `spoken_text` | S1 | F |  |
+| `seconds` | S1 |  | spoken length at 150 words a minute |
+| `fact_ids` | S1 |  |  |
+| `edited` | S1 |  | the person's own text: never sent to a model |
+| `prompt_version` | S0 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### intro_requests
+
+Owner **user** · RLS **yes** · item T-846 · retention: 30 days
+
+Free text the person chose to write; excluded from analytics.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  |  |
+| `profile_key` | S1 | F | the person's own label for a set of answers |
+| `job_id` | S0 |  | the posting the answer is for, or null |
+| `own_words` | S2 | F | what the person typed for this answer; emptied when the worker finishes |
+| `status` | S1 |  |  |
+| `refusal` | S1 |  | a fixed reason code, never text |
+| `version_id` | S1 |  | the saved version the request produced |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -3266,7 +3309,7 @@ T-1014: a forwarded copy is stored only when it is addressed to one of these. Ol
 
 Owner **system** · RLS **yes** · item T-1014 · retention: for good: an address is never given twice
 
-Written only by app_mail_address_claim. No application role reads it.
+Written only by app_mail_address_claim, which also makes the mail_addresses row. No application role reads it.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
