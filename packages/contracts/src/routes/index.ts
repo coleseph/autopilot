@@ -109,6 +109,12 @@ import { queueAccept, queueList, queueSave, queueShelf, queueSkip, queueUnskip }
 import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
 import {
+  introAnswersDelete,
+  introAnswersEdit,
+  introAnswersList,
+  introAnswersRequest,
+} from './intro-answers';
+import {
   practiceAnswer,
   practiceCreate,
   practiceDelete,
@@ -262,6 +268,10 @@ export const routes = {
   'outreach.optOut': optOut,
   'notify.unsubscribe': notifyUnsubscribe,
   'outreach.startRun': outreachRunsStart,
+  'introAnswers.list': introAnswersList,
+  'introAnswers.request': introAnswersRequest,
+  'introAnswers.edit': introAnswersEdit,
+  'introAnswers.delete': introAnswersDelete,
   'practice.create': practiceCreate,
   'practice.answer': practiceAnswer,
   'practice.get': practiceGet,

@@ -274,6 +274,16 @@ export function createClient(opts: ClientOptions) {
       thankYou: (...a: ArgsTuple<R['interviews.thankYou']>) =>
         callRoute(routes['interviews.thankYou'], a[0], opts),
     },
+    introAnswers: {
+      delete: (...a: ArgsTuple<R['introAnswers.delete']>) =>
+        callRoute(routes['introAnswers.delete'], a[0], opts),
+      edit: (...a: ArgsTuple<R['introAnswers.edit']>) =>
+        callRoute(routes['introAnswers.edit'], a[0], opts),
+      list: (...a: ArgsTuple<R['introAnswers.list']>) =>
+        callRoute(routes['introAnswers.list'], a[0], opts),
+      request: (...a: ArgsTuple<R['introAnswers.request']>) =>
+        callRoute(routes['introAnswers.request'], a[0], opts),
+    },
     jobs: {
       save: (...a: ArgsTuple<R['jobs.save']>) => callRoute(routes['jobs.save'], a[0], opts),
       search: (...a: ArgsTuple<R['jobs.search']>) => callRoute(routes['jobs.search'], a[0], opts),

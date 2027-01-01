@@ -38,6 +38,7 @@ import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
 import type { OutreachService } from '../src/outreach/types';
+import type { IntroAnswersService } from '../src/intro-answers/types';
 import type { PracticeService } from '../src/practice/types';
 import type { AgentsApiService } from '../src/agents/types';
 import type { PrivacyService } from '../src/privacy/types';
@@ -346,6 +347,34 @@ export const fakeOutreach: OutreachService = {
 /** Static notify service for route-level tests; the real one is exercised in notify.int.test.ts. */
 export const fakeNotify: NotifyService = {
   unsubscribe: () => Promise.resolve(),
+};
+
+/** Static introduction service for route-level tests; the real one is exercised in intro-answers.int.test.ts. */
+export const fakeIntroAnswers: IntroAnswersService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve({ versions: [], requests: [] }),
+  request: (_tx, _u, b) =>
+    Promise.resolve({
+      id: R1,
+      kind: b.kind,
+      profileKey: b.profileKey,
+      status: 'queued' as const,
+      refusal: null,
+      versionId: null,
+      createdAt: '2027-01-01T00:00:00.000Z',
+    }),
+  edit: () =>
+    Promise.resolve({
+      id: R1,
+      kind: 'intro_30' as const,
+      profileKey: 'default',
+      pieces: [{ text: 'Mine.', own: true }],
+      text: 'Mine.',
+      seconds: 1,
+      edited: true,
+      createdAt: '2027-01-01T00:00:00.000Z',
+    }),
+  delete: () => Promise.resolve(),
 };
 
 /** Static practice service for route-level tests; the real one is exercised in practice.int.test.ts. */
@@ -798,6 +827,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     outreach: fakeOutreach,
     notify: fakeNotify,
     practice: fakePractice,
+    introAnswers: fakeIntroAnswers,
     agents: fakeAgents,
     logger: {
       error: (o) => void errors.push(o),

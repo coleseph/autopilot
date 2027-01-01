@@ -3,6 +3,8 @@
  * import, and only in a build made with AUTOPILOT_E2E_BUILD=1, so no fixture ships in the
  * production bundle (T-727, F-23; checked by e2e/bundle.test.ts).
  */
+import { createFixtureIntroduceSource } from './introduce/fixture.js';
+import { registerIntroduceSource } from './introduce/source.js';
 import { createFixtureInterviewSource } from './interviews/fixture.js';
 import { registerInterviewSource } from './interviews/source.js';
 import { createFixturePipelineSource } from './pipeline/fixture.js';
@@ -23,5 +25,6 @@ export function registerE2eSources(): void {
   registerPipelineSource(createFixturePipelineSource());
   registerInterviewSource(createFixtureInterviewSource());
   registerPracticeSource(createFixturePracticeSource());
+  registerIntroduceSource(createFixtureIntroduceSource());
   registerInsightSource(createFixtureInsightSource());
 }
