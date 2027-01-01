@@ -78,7 +78,10 @@ export function changesBetween(base: string, head: string, cwd?: string): FileCh
       const entries = reasonsChange(before ?? '', after ?? '');
       if (entries !== undefined) return { ...f, ...entries };
     }
-    const patch = git(['diff', '-U0', '--no-color', '-M', from, head, '--', ...paths], cwd);
+    // One line of context, which parsePatch skips. With none, git cuts off the common end of both files
+    // in blocks before it compares, and a row added to a list then shows shifted by a line or two,
+    // depending on how far it stands from the end of the file.
+    const patch = git(['diff', '-U1', '--no-color', '-M', from, head, '--', ...paths], cwd);
     return { ...f, ...parsePatch(patch) };
   });
 }
