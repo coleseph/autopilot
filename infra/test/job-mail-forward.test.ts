@@ -87,4 +87,61 @@ describe('T-1016 section 9: what forwarding needs of the cloud', () => {
     });
     expect(allStacks(built).length).toBeGreaterThan(0);
   });
+
+  describe('the forwarder role', () => {
+    type Stmt = {
+      Sid?: string;
+      Effect: string;
+      Action: string | string[];
+      Resource: unknown;
+      Condition?: unknown;
+    };
+    const policies = Object.entries(t.findResources('AWS::IAM::Policy')).filter(([id]) =>
+      id.startsWith('ForwarderTaskRole'),
+    );
+    const statements = policies.flatMap(
+      ([, p]) =>
+        (p.Properties as { PolicyDocument: { Statement: Stmt[] } }).PolicyDocument.Statement,
+    );
+    const actions = statements.flatMap((s) => (Array.isArray(s.Action) ? s.Action : [s.Action]));
+
+    it('reads and deletes mail, never writes it, and sends only as replies@fwd.', () => {
+      expect(statements.map((s) => s.Sid).sort()).toEqual([
+        'EventsTake',
+        'MailGoneIsGone',
+        'MailOpen',
+        'MailTake',
+        'RdsIamAuth',
+        'SendBounces',
+        'SendForwards',
+      ]);
+      expect(actions).not.toContain('s3:PutObject');
+      expect(actions.filter((a) => a.startsWith('ses:')).sort()).toEqual([
+        'ses:SendBounce',
+        'ses:SendEmail',
+      ]);
+      const send = statements.find((s) => s.Sid === 'SendForwards');
+      expect(JSON.stringify(send?.Condition)).toContain(`replies@fwd.${DOMAIN}`);
+      expect(JSON.stringify(send?.Resource)).toContain('ForwardSet');
+    });
+
+    it('holds no model key, no user key and nothing of the notification identity', () => {
+      const all = JSON.stringify(statements);
+      expect(all).not.toMatch(/anthropic|kms:GenerateDataKey|identity\/[^"]*notif/iu);
+      expect(all).not.toContain('*:*');
+    });
+
+    it('the sorter may write the text prefix, and the trip key is read by two roles only', () => {
+      t.hasResourceProperties('AWS::IAM::Policy', {
+        PolicyDocument: Match.objectLike({
+          Statement: Match.arrayWith([
+            Match.objectLike({ Sid: 'MailKeep', Action: 's3:PutObject' }),
+          ]),
+        }),
+      });
+      t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        AlarmName: Match.stringLikeRegexp('JobMailTripKeyReadByOther'),
+      });
+    });
+  });
 });

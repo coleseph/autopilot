@@ -12,6 +12,7 @@ import { JobMailCopies } from '../constructs/job-mail-copies.js';
 import { JobMailChangeAlarm } from '../constructs/job-mail-change-alarm.js';
 import { JobMailDns } from '../constructs/job-mail-dns.js';
 import { JobMailForward } from '../constructs/job-mail-forward.js';
+import { JobMailForwarderAccess } from '../constructs/job-mail-forwarder-access.js';
 import { JobMailGate } from '../constructs/job-mail-gate.js';
 import {
   APPLICATION_PREFIX,
@@ -58,6 +59,8 @@ export class JobMailStack extends Stack {
   public readonly messageKey: secretsmanager.Secret;
   /** Sending of forwards (T-1016 section 9): identity, configuration set and the events. */
   public readonly forward: JobMailForward;
+  /** The forwarder's roles; the services stack runs it with the image of the deploy. */
+  public readonly forwarder: JobMailForwarderAccess;
 
   constructor(scope: Construct, id: string, props: JobMailStackProps) {
     super(scope, id, props);
@@ -107,6 +110,14 @@ export class JobMailStack extends Stack {
       generateSecretString: { passwordLength: 64, excludePunctuation: true },
       removalPolicy: config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
+    this.forward = new JobMailForward(this, 'Forward', {
+      envName,
+      domain,
+      zone: this.dns.zone,
+      store: this.store,
+      secretsKey: platform.keys.secrets,
+      retainData: config.retainData,
+    });
     this.sorter = new JobMailSorterAccess(this, 'Sorter', {
       envName,
       vpc: platform.network.vpc,
@@ -118,20 +129,35 @@ export class JobMailStack extends Stack {
       secrets: [
         this.gate.addressKey,
         this.messageKey,
+        this.forward.tripKey,
         platform.appSecrets.secrets['anthropic-api-key'],
       ],
       retainData: config.retainData,
     });
     this.sorter.taskRole.addManagedPolicy(this.copies.sorterPolicy);
-    this.forward = new JobMailForward(this, 'Forward', {
+    this.forwarder = new JobMailForwarderAccess(this, 'Forwarder', {
       envName,
       domain,
-      zone: this.dns.zone,
+      vpc: platform.network.vpc,
       store: this.store,
+      forward: this.forward,
+      databaseSecurityGroupId: platform.database.securityGroup.securityGroupId,
+      databaseResourceId: database.instanceResourceId ?? '',
+      logKey: platform.keys.telemetry,
       secretsKey: platform.keys.secrets,
       retainData: config.retainData,
     });
     this.addressKeyReaders(envName, platform);
+    new SecretReadAlarm(this, 'TripKeyReadByOther', {
+      envName,
+      trailLogGroup: platform.trailLogGroup,
+      topic: platform.alarmTopic,
+      name: 'JobMailTripKeyReadByOther',
+      secretName: 'job-mail-trip-key',
+      allowedRole: this.sorter.executionRole,
+      alsoAllowed: [this.forwarder.executionRole],
+      description: `Page: something other than the mail sorter or the forwarder read the job mail trip key. ${runbook}`,
+    });
     this.receive(domain, ruleSetName, receiptRuleArn);
     this.gateAlarms(envName);
     this.verdictAlarms(envName);

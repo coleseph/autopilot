@@ -317,6 +317,7 @@ describe('T-1014 AC 9: what pages', () => {
       'autopilot-prod-JobMailCopyKeyManyOpens',
       'autopilot-prod-JobMailCopyKeyOpenedByOther',
       'autopilot-prod-JobMailKeyUsedByOther',
+      'autopilot-prod-JobMailTripKeyReadByOther',
       'autopilot-prod-job-mail-dlq',
       'autopilot-prod-job-mail-gate-blind',
       'autopilot-prod-job-mail-gate-errors',
@@ -366,7 +367,11 @@ describe('T-1014 AC 9: what pages', () => {
 
 describe('T-1014: the stack stands alone', () => {
   it('nothing in it may send mail, and only the services stack may depend on it', () => {
-    expect(JSON.stringify(prod.toJSON())).not.toMatch(/ses:Send/u);
+    // Only the forwarder's role may send (T-1016 section 9; job-mail-forward.test.ts says how).
+    const others = Object.entries(prod.toJSON().Resources as Record<string, unknown>).filter(
+      ([id]) => !id.startsWith('ForwarderTaskRole'),
+    );
+    expect(JSON.stringify(others)).not.toMatch(/ses:Send/u);
     // Or whoever may send from the account could write as a person's address and pass DMARC.
     prod.hasResourceProperties('AWS::SES::EmailIdentity', {
       DkimAttributes: { SigningEnabled: false },

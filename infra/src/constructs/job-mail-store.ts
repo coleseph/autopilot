@@ -13,6 +13,8 @@ import { Construct } from 'constructs';
 export const APPLICATION_PREFIX = 'application/';
 /** Way 2: the person's own rule sent a copy; the original is in their mailbox. */
 export const FORWARDING_PREFIX = 'forwarding/';
+/** The text version of a message the forwarder cannot send whole (T-1016 section 5): written by the sorter. */
+export const TEXT_PREFIX = 'text/';
 /**
  * The backstop, in days (T-1013 sections 3.2 and 3.5). Normally a message is gone within minutes.
  * Way 1 has room for a weekly summary, the seven days after it, and seven to spare: a rule of the
@@ -126,6 +128,11 @@ export class JobMailStore extends Construct {
           id: 'backstop-forwarding',
           prefix: FORWARDING_PREFIX,
           expiration: Duration.days(BACKSTOP_DAYS.forwarding),
+        },
+        {
+          id: 'backstop-text',
+          prefix: TEXT_PREFIX,
+          expiration: Duration.days(BACKSTOP_DAYS.application),
         },
         { id: 'abort-uploads', abortIncompleteMultipartUploadAfter: Duration.days(1) },
       ],

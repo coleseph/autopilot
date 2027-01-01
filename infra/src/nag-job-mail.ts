@@ -15,6 +15,7 @@ export const JOB_MAIL_ACKNOWLEDGEMENTS: readonly Ack[] = [
     ids: (c) => [
       res(`${c.arnOf('Store/Bucket')}/*`), // every message, and only in this bucket
       res(`${c.arnOf('Store/Bucket')}/application/*`), // way 1, written anew by the clean-up
+      res(`${c.arnOf('Store/Bucket')}/text/*`), // the text version for the forwarder (T-1016)
     ],
     reason: RESOURCE_SCOPED,
   },
@@ -23,6 +24,22 @@ export const JOB_MAIL_ACKNOWLEDGEMENTS: readonly Ack[] = [
     ids: (c) => [
       res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
       res(`${c.arnOf('Sorter/Logs')}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Forwarder/TaskRole',
+    ids: (c) => [
+      res(`${c.arnOf('Store/Bucket')}/application/*`), // way 1 mail to read and delete
+      res(`${c.arnOf('Store/Bucket')}/text/*`), // the text versions
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Forwarder/ExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`${c.arnOf('Forwarder/Logs')}:*`),
     ],
     reason: RESOURCE_SCOPED,
   },

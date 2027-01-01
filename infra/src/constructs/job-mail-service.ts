@@ -124,6 +124,8 @@ export class JobMailService extends Construct {
         AWS_REGION: region,
         JOB_MAIL_DOMAIN: jobMail.domain,
         JOB_MAIL_BUCKET: store.bucket.bucketName,
+        // With the trip key, the sorter writes the text version of what the forwarder cannot send whole (T-1016).
+        FWD_FROM: `replies@fwd.${jobMail.domain}`,
         JOB_MAIL_QUEUE_URL: store.queue.queueUrl,
         // The readable copy is made only once an operator adds JOB_MAIL_COPIES=1 (T-1015).
         JOB_MAIL_COPY_BUCKET: jobMail.copies.bucket.bucketName,
@@ -139,6 +141,9 @@ export class JobMailService extends Construct {
         ),
         // The whole text, as the gate reads it: both must make the same hashes.
         JOB_MAIL_ADDRESS_KEY: ecs.Secret.fromSecretsManager(secret('AddressKey', gate.addressKey)),
+        JOB_MAIL_TRIP_KEY: ecs.Secret.fromSecretsManager(
+          secret('TripKey', jobMail.forward.tripKey),
+        ),
         // Hashes of messages and senders: a secret of its own, replaceable (T-1017).
         JOB_MAIL_MESSAGE_KEY: ecs.Secret.fromSecretsManager(
           secret('MessageKey', jobMail.messageKey),

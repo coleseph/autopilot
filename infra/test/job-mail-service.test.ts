@@ -73,6 +73,7 @@ describe('T-1014: the mail service', () => {
       'ANTHROPIC_API_KEY',
       'JOB_MAIL_ADDRESS_KEY',
       'JOB_MAIL_MESSAGE_KEY',
+      'JOB_MAIL_TRIP_KEY',
     ]);
   });
 

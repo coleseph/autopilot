@@ -6,7 +6,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import { taskRoleName } from '../org-guardrails.js';
-import { APPLICATION_PREFIX, type JobMailStore } from './job-mail-store.js';
+import { APPLICATION_PREFIX, TEXT_PREFIX, type JobMailStore } from './job-mail-store.js';
 
 /** The sorter's own login (migration t1014_job_mail): its grants are listed in db-iam.md. */
 export const JOB_MAIL_SORTER_LOGIN = 'autopilot_mail_login';
@@ -77,7 +77,11 @@ export class JobMailSorterAccess extends Construct {
       {
         sid: 'MailKeep',
         actions: ['s3:PutObject'],
-        resources: [store.bucket.arnForObjects(`${APPLICATION_PREFIX}*`)],
+        resources: [
+          store.bucket.arnForObjects(`${APPLICATION_PREFIX}*`),
+          // The text version of a message the forwarder cannot send whole (T-1016 section 5).
+          store.bucket.arnForObjects(`${TEXT_PREFIX}*`),
+        ],
       },
       {
         sid: 'MailSeal',
