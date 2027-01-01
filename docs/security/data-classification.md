@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-176 tables, 1942 columns: 5 S3, 105 S2, 1048 S1, 784 S0.
+177 tables, 1955 columns: 5 S3, 105 S2, 1061 S1, 784 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -168,6 +168,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`auto_runner_slots`](#auto_runner_slots) | Platform | system | yes | S1 | T-759 | kept |
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
+| [`org_affiliations`](#org_affiliations) | Employer | system | yes | S1 | T-836 | until the organisation is removed |
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
@@ -3036,6 +3037,28 @@ Staff-only. The employer role holds no privilege on it; opened when a second org
 | `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
 | `reason` | S1 |  | a code from a closed list |
 | `resolved_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### org_affiliations
+
+Owner **system** · RLS **yes** · item T-836 · retention: until the organisation is removed
+
+Links a student organisation to the school that vouches for it (T-835 3.2). Written only by the three affiliation definers; either organisation of the pair reads the row.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `student_org_id` | S1 |  |  |
+| `school_org_id` | S1 |  | a verified school organisation on Autopilot; null when school_name is used |
+| `school_name` | S1 |  | a school that is not on Autopilot, confirmed by staff from its public list; a public name, not personal data |
+| `state` | S1 |  | requested \| confirmed \| ended |
+| `requested_by` | S1 |  |  |
+| `confirmed_by` | S1 |  |  |
+| `confirmed_at` | S1 |  |  |
+| `ends_at` | S1 |  | 12 months after confirmation, because student officers change |
+| `ended_at` | S1 |  |  |
+| `end_reason` | S1 |  | a code from a closed list |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

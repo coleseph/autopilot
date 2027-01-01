@@ -12,6 +12,7 @@
  * commits as data, and `fits` compares each change with the pull request it stands for.
  */
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -32,6 +33,33 @@ export const carList = (cars: readonly train.Car[]): string =>
     .slice(0, train.MAX_CARS)
     .map((c) => `${c.number}:${c.sha}`)
     .join(',');
+
+/** A short name for the list. The run carries it in its title, the only input GitHub tells back. */
+export const listId = (cars: readonly train.Car[]): string =>
+  createHash('sha256').update(carList(cars)).digest('hex').slice(0, 12);
+
+/** What the workflow is started with. */
+export const stackInputs = (main: string, cars: readonly train.Car[]): Record<string, string> => ({
+  main,
+  cars: carList(cars),
+  list: listId(cars),
+});
+
+/** How often the same list is stacked on one main, and how often any. */
+const SAME_LIST = 2;
+const ANY_LIST = 8;
+
+/**
+ * Whether to stack `cars` again on a main that has these runs. The same list gets two tries, in case the
+ * job itself breaks. A list with a new commit in it is a new one: a push drops the train it was on, and the
+ * others should not pay for that. The limit for all of them ends it when the pushes do not.
+ */
+export const mayStack = (
+  runs: readonly { readonly display_title: string }[],
+  cars: readonly train.Car[],
+): boolean =>
+  runs.length < ANY_LIST &&
+  runs.filter((r) => r.display_title.endsWith(` ${listId(cars)}`)).length < SAME_LIST;
 
 const Sha = z.string().regex(/^[0-9a-f]{40}$/u);
 export const readCarList = (text: string): train.Car[] =>
