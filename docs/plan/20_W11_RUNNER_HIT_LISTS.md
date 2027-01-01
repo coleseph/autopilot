@@ -178,7 +178,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 15 | T-1017 | Choose the application address, and set up a rule for your own | after T-1014 | L | HIGH | T-1014 (O7) |
 | 16 | T-1016 | Forward employers' replies to the person's inbox | after T-1015 | M | HIGH | T-1014 (O7), T-1015 |
 | 17 | T-984 | Tell people when a company that rejected them opens a better fit | all of it | M | MEDIUM | T-963 |
-| 18 | T-753 | Sales jobs: base pay and total pay shown apart | all of it | M | MEDIUM | T-830 (S9), T-852, T-962 |
+| 18 | T-753 | Sales jobs: base pay and total pay shown apart | all of it | M | MEDIUM | T-830 (S9), T-852, T-962, T-968 (S12) |
 | 19 | T-758 | Sales in any field: titles, track record, questions and a page | all of it | L | HIGH | T-753, T-857 (L1) |
 | 20 | T-855 | Honest signals for people who need sponsorship | all of it | M | MEDIUM | T-852 |
 | 21 | T-992 | Find civilian job titles from a military job | all of it | S | MEDIUM | — |
