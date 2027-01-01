@@ -95,7 +95,7 @@ describe('SmartRecruiters', () => {
 });
 
 describe('Recruitee', () => {
-  it('normalizes offers, keeping annual pay only (AC 1)', async () => {
+  it('normalizes offers, keeping pay with its period (AC 1)', async () => {
     const { outcomes, jobs } = await tick('recruitee', board('recruitee', 'acme'));
     expect(outcomes).toMatchObject([{ status: 'ok', etag: '"rc-1"', jobs: 2 }]);
     const [fe, barista] = jobs;
@@ -110,7 +110,7 @@ describe('Recruitee', () => {
       compCurrency: 'EUR',
       descriptionText: 'Build UI.\n\nReact.',
     });
-    expect(barista?.compMin).toBeUndefined();
+    expect(barista).toMatchObject({ compMin: 14, compMax: 16, payPeriod: 'hour' }); // T-830 AC 2
   });
 
   it('an unknown company (DNS has no answer) is reported as unknown_company', async () => {

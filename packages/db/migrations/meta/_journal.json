@@ -1177,6 +1177,13 @@
       "when": 1798784654601,
       "tag": "0171_t830_employment_type",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1798784655601,
+      "tag": "0172_t830_pay_period",
+      "breakpoints": true
     }
   ]
 }

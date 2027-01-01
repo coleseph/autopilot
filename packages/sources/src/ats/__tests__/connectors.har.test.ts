@@ -195,7 +195,13 @@ describe('Lever', () => {
       descriptionText: 'Help customers & teams.',
     });
     expect(support?.remoteType).toBeUndefined();
-    expect(support?.compMin).toBeUndefined(); // hourly pay is not comparable
+    // T-830 AC 2: hourly pay is kept as stated, with its period; the store converts it.
+    expect(support).toMatchObject({
+      compMin: 25,
+      compMax: 32,
+      compCurrency: 'USD',
+      payPeriod: 'hour',
+    });
   });
 
   it('fails the board when Lever answers HTML instead of JSON', async () => {
@@ -210,7 +216,7 @@ describe('Lever', () => {
 });
 
 describe('Ashby', () => {
-  it('normalizes listed postings with annual compensation (AC 1)', async () => {
+  it('normalizes listed postings with compensation and its period (AC 1)', async () => {
     const { outcomes, jobs } = await tick('ashby', board('ashby', 'acme'));
     expect(outcomes).toMatchObject([{ status: 'ok', etag: '"ab-1"', jobs: 2 }]);
     const [designer, editor] = jobs;
@@ -230,7 +236,7 @@ describe('Ashby', () => {
       remoteType: 'remote',
       descriptionText: 'Edit docs.',
     });
-    expect(editor?.compMin).toBeUndefined(); // hourly
+    expect(editor).toMatchObject({ compMin: 60, compMax: 80, payPeriod: 'hour' }); // T-830 AC 2
     expect(jobs.map((j) => j.externalId)).not.toContain('a2'); // unlisted
   });
 

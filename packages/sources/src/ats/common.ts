@@ -303,3 +303,19 @@ export function joinLocations(places: readonly (string | null | undefined)[]): s
   }
   return out.slice(0, LOCATION_MAX);
 }
+
+/** How a hiring system names the period of a pay figure ("per-hour-wage", "1 YEAR", "monthly"), or undefined. */
+export function payPeriodOf(
+  interval: string | null | undefined,
+): 'year' | 'month' | 'hour' | undefined {
+  const t = (interval ?? '').toLowerCase();
+  if (/year|annual/.test(t)) return 'year';
+  if (/month/.test(t)) return 'month';
+  if (/hour/.test(t)) return 'hour';
+  return undefined; // week, day, one-time: no conversion is documented, so the pay is left out
+}
+
+/** A pay figure as stated: whole units for a year, cents for an hour or a month. */
+export function statedFigure(value: number, period: 'year' | 'month' | 'hour'): number {
+  return period === 'year' ? Math.round(value) : Math.round(value * 100) / 100;
+}
