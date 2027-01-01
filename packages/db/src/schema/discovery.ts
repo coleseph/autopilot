@@ -117,6 +117,12 @@ export const companyBoards = pgTable(
     goneCount: integer('gone_count').default(0).notNull(), // S0
     goneFirstAt: timestamp('gone_first_at', TZ), // S0
     retiredReason: text('retired_reason'), // S0
+    readOkAt: timestamp('read_ok_at', TZ), // S0: a listing was last read well (T-828)
+    failReason: text('fail_reason'), // S0: why the last check failed, a CRAWL_FAIL_REASONS code
+    failingSince: timestamp('failing_since', TZ), // S0
+    listedCount: integer('listed_count'), // S0: postings the last full listing named (T-828)
+    elsewhereCount: integer('elsewhere_count'), // S0
+    listingComplete: boolean('listing_complete'), // S0
     moveCheckedAt: timestamp('move_checked_at', TZ), // S0
     // T-971 D1: the one key of the source, set by a trigger from `ats`, `slug` and `url`.
     sourceKey: text('source_key'), // S0
