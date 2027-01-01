@@ -44,27 +44,30 @@ export function channelsText(s: Pick<SavedSearchView, 'byEmail' | 'byPush'>): st
   return ways.join(', ');
 }
 
-const text = (form: FormData, key: string): string => {
-  const v = form.get(key);
-  return typeof v === 'string' ? v.trim() : '';
-};
+/** What a create form holds, read from the form by the screen (app-client has no DOM types). */
+export interface CreateInput {
+  readonly name: string;
+  readonly q: string;
+  readonly remote: readonly string[];
+  readonly cadence: string;
+  readonly byEmail: boolean;
+  readonly byPush: boolean;
+}
 
 /** The request body a create form asks for, or undefined when it cannot be one. */
-export function createBodyOf(form: FormData): SavedSearchCreate | undefined {
-  const name = text(form, 'name');
-  const cadence = text(form, 'cadence');
-  if (name === '' || !(cadence in CADENCE_LABEL)) return undefined;
+export function createBodyOf(input: CreateInput): SavedSearchCreate | undefined {
+  const name = input.name.trim();
+  if (name === '' || !(input.cadence in CADENCE_LABEL)) return undefined;
   const filters: SavedSearchFilters = {};
-  const q = text(form, 'q');
+  const q = input.q.trim();
   if (q !== '') filters.q = q;
-  const remote = form.getAll('remote').filter((r): r is string => typeof r === 'string');
-  const kinds = remote.filter((r) => r in REMOTE_LABEL);
+  const kinds = input.remote.filter((r) => r in REMOTE_LABEL);
   if (kinds.length > 0) filters.remote = kinds as NonNullable<SavedSearchFilters['remote']>;
   return {
     name,
     filters,
-    cadence: cadence as SavedSearchCreate['cadence'],
-    byEmail: form.get('byEmail') === 'on',
-    byPush: form.get('byPush') === 'on',
+    cadence: input.cadence as SavedSearchCreate['cadence'],
+    byEmail: input.byEmail,
+    byPush: input.byPush,
   };
 }

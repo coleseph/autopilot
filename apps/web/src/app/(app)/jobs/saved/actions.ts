@@ -22,7 +22,18 @@ const idOf = (form: FormData): string | undefined => {
 /** Saves a new search. The name and the words stay in the form post and the API body, never in the address. */
 export async function createSavedSearchAction(form: FormData): Promise<void> {
   await requireSession();
-  const body = createBodyOf(form);
+  const text = (key: string): string => {
+    const v = form.get(key);
+    return typeof v === 'string' ? v : '';
+  };
+  const body = createBodyOf({
+    name: text('name'),
+    q: text('q'),
+    remote: form.getAll('remote').filter((r): r is string => typeof r === 'string'),
+    cadence: text('cadence'),
+    byEmail: form.get('byEmail') === 'on',
+    byPush: form.get('byPush') === 'on',
+  });
   if (body === undefined) redirect(`${PAGE}?error=invalid`);
   const res = await createSavedSearch(await serverDeps(), body);
   if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
