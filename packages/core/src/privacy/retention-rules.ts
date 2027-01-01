@@ -807,6 +807,15 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'employer_permissions',
+    register: 'kept as proof after withdrawal, removed with the organisation, by hand',
+    rule: {
+      kind: 'keep',
+      reason: 'kept as proof of what was agreed, removed by hand',
+      manual: true,
+    },
+  },
+  {
     table: 'events',
     register: 'life of the host organisation; removed with it, by hand',
     rule: {
@@ -814,6 +823,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
       reason: 'kept with the host organisation, removed by hand',
       manual: true,
     },
+  },
+  {
+    table: 'employer_claimed_jobs',
+    register: 'kept with the organisation, removed with it, by hand',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_link_requests',
+    register: '90 days after it ends, then removed',
+    rule: { kind: 'age', column: 'terminal_at', duration: { amount: 90, unit: 'days' } },
   },
   {
     table: 'event_orgs',
