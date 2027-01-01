@@ -30,6 +30,8 @@ CREATE FUNCTION app_mail_copies_due(p_before timestamptz, p_limit integer)
   SET app.mail_gate = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
+  SET app.employer_listing = ''
 AS $$
 #variable_conflict use_column
 BEGIN

@@ -20,6 +20,8 @@ const LOGINS = [
   ['autopilot_mail_gate_login', 'autopilot_mail_gate'],
   // T-1014: the sorter of employers' replies.
   ['autopilot_mail_login', 'autopilot_mail'],
+  // T-1016: the forwarder of employers' replies.
+  ['autopilot_forward_login', 'autopilot_forward'],
 ] as const satisfies readonly (readonly [string, string | readonly string[]])[];
 const groupsOf = (g: string | readonly string[]): readonly string[] => [g].flat();
 const GROUPS = [
@@ -32,6 +34,7 @@ const GROUPS = [
   'autopilot_breakglass',
   'autopilot_mail_gate',
   'autopilot_mail',
+  'autopilot_forward',
 ];
 
 describe.skipIf(DATABASE_URL === undefined)('service login roles (T-702)', () => {
@@ -126,6 +129,10 @@ describe.skipIf(DATABASE_URL === undefined)('service login roles (T-702)', () =>
       'idle_in_transaction_session_timeout=10s',
     ]);
     expect(cfg['autopilot_mail_login']).toEqual([
+      'statement_timeout=30s',
+      'idle_in_transaction_session_timeout=60s',
+    ]);
+    expect(cfg['autopilot_forward_login']).toEqual([
       'statement_timeout=30s',
       'idle_in_transaction_session_timeout=60s',
     ]);
