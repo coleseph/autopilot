@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-171 tables, 1886 columns: 5 S3, 105 S2, 1007 S1, 769 S0.
+171 tables, 1890 columns: 5 S3, 105 S2, 1009 S1, 771 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -961,6 +961,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `comp_source` | S0 |  |  |
 | `employment_type` | S0 |  | full_time, part_time, contract, internship or temporary, as stated or read from the title (T-830) |
 | `employment_type_source` | S0 |  | ats when the hiring system states the type, title when its words were read (T-830) |
+| `pay_orig_min` | S0 |  | the pay figure as the posting wrote it, per its period (T-830) |
+| `pay_orig_max` | S0 |  | the pay figure as the posting wrote it, per its period (T-830) |
 | `description_hash` | S0 |  |  |
 | `enrich_status` | S0 |  |  |
 | `enrich_attempts` | S0 |  |  |
@@ -2989,7 +2991,8 @@ One organisation's claim on one domain. A partial unique index allows one verifi
 | `id` | S1 |  |  |
 | `org_id` | S1 |  |  |
 | `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
-| `method` | S1 |  | dns \| file |
+| `method` | S1 |  | dns \| file \| school_contact |
+| `side` | S1 |  | hiring \| campus, set from the organisation kind by a trigger, never by the caller (T-836) |
 | `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
 | `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
 | `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
@@ -3013,6 +3016,7 @@ Staff-only. The employer role holds no privilege on it; opened when a second org
 | `domain` | S1 |  |  |
 | `holder_org_id` | S1 |  |  |
 | `claimant_org_id` | S1 |  |  |
+| `side` | S1 |  | hiring \| campus (T-836) |
 | `status` | S1 |  | open \| resolved |
 | `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
 | `reason` | S1 |  | a code from a closed list |

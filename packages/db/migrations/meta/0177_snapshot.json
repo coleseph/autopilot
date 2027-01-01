@@ -1,5 +1,5 @@
 {
-  "id": "ccc28196-c7e1-413e-a701-cfa3f32c58ea",
+  "id": "e1b452c9-ffb2-4f14-bb34-c6f3291d8b76",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6353,6 +6353,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pay_orig_min": {
+          "name": "pay_orig_min",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_orig_max": {
+          "name": "pay_orig_max",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "description_hash": {
           "name": "description_hash",
           "type": "text",
@@ -6905,6 +6917,10 @@
         "jobs_pay_range_ck": {
           "name": "jobs_pay_range_ck",
           "value": "(\"jobs\".\"pay_min\" is null or \"jobs\".\"pay_min\" between 0 and 9007199254740991) and (\"jobs\".\"pay_max\" is null or \"jobs\".\"pay_max\" between 0 and 9007199254740991)"
+        },
+        "jobs_pay_orig_ck": {
+          "name": "jobs_pay_orig_ck",
+          "value": "(\"jobs\".\"pay_orig_min\" is null) = (\"jobs\".\"pay_orig_max\" is null) and (\"jobs\".\"pay_orig_min\" is null or (\"jobs\".\"pay_orig_min\" >= 0 and \"jobs\".\"pay_orig_min\" <= \"jobs\".\"pay_orig_max\"))"
         },
         "jobs_comp_period_ck": {
           "name": "jobs_comp_period_ck",
@@ -20144,6 +20160,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "side": {
+          "name": "side",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'hiring'"
+        },
         "token_hash": {
           "name": "token_hash",
           "type": "bytea",
@@ -20242,11 +20265,17 @@
           "method": "btree",
           "with": {}
         },
-        "employer_domain_claims_verified_key": {
-          "name": "employer_domain_claims_verified_key",
+        "employer_domain_claims_verified_side_key": {
+          "name": "employer_domain_claims_verified_side_key",
           "columns": [
             {
               "expression": "domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "side",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -20798,6 +20827,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "side": {
+          "name": "side",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'hiring'"
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -20869,11 +20905,17 @@
           "method": "btree",
           "with": {}
         },
-        "employer_verification_disputes_open_key": {
-          "name": "employer_verification_disputes_open_key",
+        "employer_verification_disputes_open_side_key": {
+          "name": "employer_verification_disputes_open_side_key",
           "columns": [
             {
               "expression": "domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "side",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

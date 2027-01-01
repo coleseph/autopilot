@@ -93,14 +93,25 @@ export function feedSearch(s: FeedState): string {
 
 const amount = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
+/** Hourly and monthly figures keep their cents. */
+const amount2 = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+function perText(pay: NonNullable<QueueItem['pay']>): string {
+  if (pay.period === null) return '';
+  if (pay.original == null) return ' a year';
+  return pay.period === 'hour' ? ' an hour' : pay.period === 'month' ? ' a month' : ' a year';
+}
+
 export function payText(pay: QueueItem['pay']): string {
   if (pay === null) return 'Pay not given';
-  const { min, max } = pay;
-  const money = (n: number) => `${pay.currency === null ? '' : `${pay.currency} `}${amount(n)}`;
-  // The figures are stored yearly; `period` only records how the posting wrote them.
-  const per = pay.period === null ? '' : ' a year';
+  // T-830: an hourly or monthly posting shows the figures as it wrote them; the yearly ones were
+  // computed from those and only sort and filter.
+  const { min, max } = pay.original ?? pay;
+  const fmt = pay.original == null ? amount : amount2;
+  const money = (n: number) => `${pay.currency === null ? '' : `${pay.currency} `}${fmt(n)}`;
+  const per = perText(pay);
   if (min !== null && max !== null)
-    return min === max ? `${money(min)}${per}` : `${money(min)} to ${amount(max)}${per}`;
+    return min === max ? `${money(min)}${per}` : `${money(min)} to ${fmt(max)}${per}`;
   if (min !== null) return `From ${money(min)}${per}`;
   return max === null ? 'Pay not given' : `Up to ${money(max)}${per}`;
 }

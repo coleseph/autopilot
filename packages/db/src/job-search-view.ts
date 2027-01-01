@@ -37,6 +37,10 @@ export interface RoleView {
     readonly max: number | null;
     readonly currency: string | null;
     readonly source: 'ats' | 'text';
+    /** T-830: how the posting wrote it; min and max above are yearly, computed when this is not a year. */
+    readonly period: 'year' | 'month' | 'hour';
+    /** The figures as written, for an hour or a month; null for a yearly figure. */
+    readonly original: { readonly min: number; readonly max: number } | null;
   } | null;
   readonly firstListedAt: string;
   readonly sponsorship: 'stated_yes' | 'stated_no' | 'unknown';
@@ -75,6 +79,9 @@ interface HeadRow extends Record<string, unknown> {
   pay_max: number | null;
   pay_currency: string | null;
   comp_source: string | null;
+  comp_period: string | null;
+  pay_orig_min: number | null;
+  pay_orig_max: number | null;
   first_listed_at: string;
   sponsorship: string;
 }
@@ -98,6 +105,16 @@ function linkOf(c: CopyRow): string | null {
   return linkOnSourceHost(c.url, { ats: c.board_ats, url: c.board_url });
 }
 
+/** T-830: the period of the pay and, for an hour or a month, the figures as written. */
+function payPeriodOf(h: HeadRow): Pick<NonNullable<RoleView['pay']>, 'period' | 'original'> {
+  const period = h.comp_period === 'hour' || h.comp_period === 'month' ? h.comp_period : 'year';
+  const original =
+    period !== 'year' && h.pay_orig_min !== null && h.pay_orig_max !== null
+      ? { min: h.pay_orig_min, max: h.pay_orig_max }
+      : null;
+  return { period, original };
+}
+
 function viewOf(h: HeadRow, copies: readonly CopyRow[]): RoleView {
   const own = copies
     .slice()
@@ -112,7 +129,8 @@ function viewOf(h: HeadRow, copies: readonly CopyRow[]): RoleView {
     title: h.title,
     company: h.company_id === null ? null : { id: h.company_id, name: h.company ?? '' },
     locations: [
-      ...new Set(own.map((c) => c.location).filter((l): l is string => l !== null && l !== '')),
+      // T-830: one copy's location holds every place it names, joined by `; `.
+      ...new Set(own.flatMap((c) => (c.location ?? '').split('; ')).filter((l) => l !== '')),
     ].slice(0, MAX_LOCATIONS),
     remoteType:
       h.remote_type === 'onsite' || h.remote_type === 'hybrid' || h.remote_type === 'remote'
@@ -120,13 +138,22 @@ function viewOf(h: HeadRow, copies: readonly CopyRow[]): RoleView {
         : null,
     seniority: h.seniority,
     pay:
+<<<<<<< HEAD
       stated && isStatedPay(h.comp_source)
+=======
+      stated && (h.comp_source === 'ats' || h.comp_source === 'text')
+>>>>>>> origin/main
         ? {
             min: h.pay_min,
             max: h.pay_max,
             currency: h.pay_currency,
+<<<<<<< HEAD
             // 'ats' on the wire means the pay had its own field, which an employer's own job has too.
             source: h.comp_source === 'text' ? ('text' as const) : ('ats' as const),
+=======
+            source: h.comp_source,
+            ...payPeriodOf(h),
+>>>>>>> origin/main
           }
         : null,
     firstListedAt: h.first_listed_at,
@@ -153,7 +180,8 @@ export async function hydrateRoles(
   const heads = await tx.execute<HeadRow>(sql`
     SELECT s.role_id, j.title, c.id AS company_id, c.name AS company, s.remote_type, s.seniority,
            s.pay_min_annual::float8 AS pay_min, s.pay_max_annual::float8 AS pay_max, s.pay_currency,
-           j.comp_source,
+           j.comp_source, j.comp_period, j.pay_orig_min::float8 AS pay_orig_min,
+           j.pay_orig_max::float8 AS pay_orig_max,
            to_char(s.first_listed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS first_listed_at,
            s.sponsorship
     FROM job_search s
