@@ -18,6 +18,12 @@
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Workday | 2026-12-31 | Workday documents no public listings API. Its Online Terms of Service (last updated 08/13/2026) forbid robots, data gathering and unapproved applications on its sites, and do not say whether employers' careers sites on myworkdayjobs.com are among those sites. | A lawyer's answer on whether the terms reach those sites, or Workday's consent. |
 
+### Hiring systems a note allows
+
+| System     | Read on    | What is read                                                                                                                                                                                 | State                                                                                  |
+| ---------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Teamtailor | 2026-12-31 | The public job feed of a company's careers site (`<co>.teamtailor.com/jobs.rss`), which Teamtailor's help centre offers for sharing jobs elsewhere. Crawl mode: robots.txt is checked first. | Reader built and tested on recorded responses; not yet among the crawler's connectors. |
+
 A person can still add a Workday job by its link, and applying there stays with the person (ADR-0003).
 
 ## Per-host limits

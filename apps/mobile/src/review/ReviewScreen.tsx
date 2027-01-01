@@ -13,6 +13,7 @@ import {
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
   FIRST_COVER_NOTE,
+  NO_COVER_PLACE_NOTE,
   REVIEW_DONE_TEXT,
   approveReview,
   buildReviewView,
@@ -104,7 +105,12 @@ function PlacementReasons({ view }: { view: ReviewView }) {
 
 function CoverLetter({ view }: { readonly view: ReviewView }) {
   const letter = view.coverLetter;
-  if (letter === null) return null;
+  if (letter === null)
+    return view.noCoverPlace ? (
+      <Section title="Cover letter">
+        <Text>{NO_COVER_PLACE_NOTE}</Text>
+      </Section>
+    ) : null;
   return (
     <Section title="Cover letter">
       <Text>{letter.text}</Text>
