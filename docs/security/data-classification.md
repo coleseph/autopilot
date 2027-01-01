@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-177 tables, 1955 columns: 5 S3, 105 S2, 1061 S1, 784 S0.
+178 tables, 1962 columns: 5 S3, 105 S2, 1061 S1, 791 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -189,6 +189,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
+| [`start_role_cards`](#start_role_cards) | Discovery | global | no | S0 | T-865 | a view over start_roles and the posting tables: no copy is kept |
 | [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
 | [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
@@ -3475,6 +3476,22 @@ One row per finder run. Holds no user data.
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 | `leased_by` | S0 |  | worker id holding the run |
 | `lease_until` | S0 |  |  |
+
+#### start_role_cards
+
+Owner **global** · RLS **no** · item T-865 · retention: a view over start_roles and the posting tables: no copy is kept
+
+Facts about a posting that a visitor may be shown: no text, no link, no hidden role (T-865 D6, D-32).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_id` | S0 |  |  |
+| `title` | S0 |  |  |
+| `company` | S0 |  |  |
+| `place` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `posted_at` | S0 |  |  |
 
 ### Apply engine
 

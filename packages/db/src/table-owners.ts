@@ -238,6 +238,10 @@ export const TABLE_OWNERS: Readonly<
     why: 'Discovery: finder run log, platform-internal (T-971)',
   },
   start_roles: { side: 'system', why: 'Discovery: narrow count table for the start page (T-865)' },
+  start_role_cards: {
+    side: 'system',
+    why: 'Discovery: view of sample job cards for the start page (T-865)',
+  },
   job_runs: { side: 'system', why: 'Platform: platform-internal (T-703)' },
   job_sources: {
     side: 'candidate',

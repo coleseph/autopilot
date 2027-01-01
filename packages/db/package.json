@@ -8,7 +8,8 @@
     "./support": "./src/support.ts",
     "./mail-gate": "./src/mail-gate.ts",
     "./testing": "./src/__tests__/db.ts",
-    "./seed-hot-paths": "./src/__tests__/seed-hot-paths.ts"
+    "./seed-hot-paths": "./src/__tests__/seed-hot-paths.ts",
+    "./seed-job-search": "./src/__tests__/seed-job-search.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
