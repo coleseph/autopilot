@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-168 tables, 1843 columns: 5 S3, 103 S2, 973 S1, 762 S0.
+169 tables, 1853 columns: 5 S3, 103 S2, 983 S1, 762 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -189,6 +189,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`event_registrations`](#event_registrations) | Events | user | yes | S1 | T-837 | 12 months after it was made, for the met list |
 | [`event_slots`](#event_slots) | Events | system | yes | S1 | T-837 | 90 days after the event ends |
 | [`event_bookings`](#event_bookings) | Events | user | yes | S2 | T-837 | 90 days after the event ends |
+| [`event_waitlist`](#event_waitlist) | Events | user | yes | S1 | T-837 | 90 days after the event ends |
 
 ## 3. Columns by table
 
@@ -3450,6 +3451,25 @@ Writes only through the booking definer (T-837 part 3); the employer role holds 
 | `joined_to` | S1 |  | the first row of a longer talk |
 | `first_name` | S2 | U | typed by the student for a mentor chat only |
 | `intro` | S2 | U | typed by the student for a mentor chat only |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_waitlist
+
+Owner **user** · RLS **yes** · item T-837 · retention: 90 days after the event ends
+
+Writes only through the waitlist definers (T-837 part 3b); the employer role holds no grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `target_kind` | S1 |  | event \| slot \| mentor_slot \| seat |
+| `target_id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `seq` | S1 |  | the order places are offered in |
+| `state` | S1 |  | waiting \| offered \| taken \| passed \| left \| expired |
+| `offer_ends_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
