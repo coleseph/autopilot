@@ -67,6 +67,16 @@ export type InboundPlace =
       readonly objectKey: string;
     };
 
+/** What the forwarder needs to decide how a message goes on (T-1016 section 3). */
+export interface InboundFlags {
+  /** The sender passed the archive bar's sender part: authenticated, and a hiring system's domain. */
+  readonly senderVerified: boolean;
+  /** SES's own spam verdict FAILed. */
+  readonly markedSpam: boolean;
+  /** `text` when SES did not say the virus check PASSed: SES refuses such attachments, so it goes as text. */
+  readonly form: 'whole' | 'text';
+}
+
 /** The copy we have had already: null for none, else the object it still stands in, if any. */
 export async function earlierCopy(
   tx: Tx,
@@ -131,6 +141,8 @@ export async function insertInboundMessage(
     readonly method: 'rule' | 'model' | null;
     readonly receivedAt: Date;
     readonly place: InboundPlace;
+    /** T-1016: what the forwarder needs to know of the message; the defaults are the cautious ones. */
+    readonly flags?: InboundFlags;
   },
 ): Promise<string | null> {
   const res = await tx.execute<{ id: string }>(sql`
@@ -146,14 +158,16 @@ export async function insertInboundMessage(
   // The clean-up may have held the message unsorted before. What the person did with it since stays.
   await tx.execute(sql`
     INSERT INTO inbound_messages AS i (user_id, email_event_id, mail_address_id, state, held_reason,
-                                       object_key, sender_key, forward_after)
+                                       object_key, sender_key, forward_after, sender_verified, marked_spam, form)
     VALUES (${m.userId}, ${id}, ${m.addressId}, ${m.place.state},
             ${m.place.state === 'held' ? m.place.reason : null},
             ${m.place.state === 'sorted' ? null : m.place.objectKey},
             ${m.senderKey === null ? null : sql`decode(${m.senderKey}, 'hex')`},
-            ${later ? sql`now() + interval '1 hour'` : null})
+            ${later ? sql`now() + interval '1 hour'` : null},
+            ${m.flags?.senderVerified ?? false}, ${m.flags?.markedSpam ?? false}, ${m.flags?.form ?? 'whole'})
     ON CONFLICT (object_key, mail_address_id) WHERE object_key IS NOT NULL DO UPDATE
        SET email_event_id = excluded.email_event_id, sender_key = excluded.sender_key,
+           sender_verified = excluded.sender_verified, marked_spam = excluded.marked_spam, form = excluded.form,
            state = CASE WHEN i.state = 'held' THEN excluded.state ELSE i.state END,
            held_reason = CASE WHEN i.state = 'held' THEN excluded.held_reason ELSE i.held_reason END,
            forward_after = CASE WHEN i.state = 'held' THEN excluded.forward_after ELSE i.forward_after END

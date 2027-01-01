@@ -19,7 +19,7 @@ ALTER TABLE "inbound_messages" DROP CONSTRAINT "inbound_messages_object_ck";--> 
 ALTER TABLE "inbound_messages" ADD CONSTRAINT "inbound_messages_state_ck" CHECK ("state" in ('sorted', 'waiting', 'held', 'deleted', 'forwarded'));--> statement-breakpoint
 ALTER TABLE "inbound_messages" ADD CONSTRAINT "inbound_messages_held_ck" CHECK (("state" in ('held', 'deleted')) = ("held_reason" is not null) and "held_reason" in ('spam', 'virus', 'old_address', 'too_many', 'one_sender', 'unhandled', 'rejection', 'refused'));--> statement-breakpoint
 ALTER TABLE "inbound_messages" ADD CONSTRAINT "inbound_messages_object_ck" CHECK (("state" = 'sorted') = ("object_key" is null) or "state" = 'forwarded');--> statement-breakpoint
-GRANT INSERT ("sender_verified", "marked_spam", "form") ON "inbound_messages" TO autopilot_mail;--> statement-breakpoint
+GRANT UPDATE ("sender_verified", "marked_spam", "form") ON "inbound_messages" TO autopilot_mail;--> statement-breakpoint
 ALTER TABLE "user_settings" ADD COLUMN "rejection_mail" text DEFAULT 'forward' NOT NULL;--> statement-breakpoint
 ALTER TABLE "user_settings" ADD CONSTRAINT "user_settings_rejection_mail_ck" CHECK ("rejection_mail" in ('forward', 'summary'));--> statement-breakpoint
 GRANT SELECT ("rejection_mail") ON "user_settings" TO autopilot_analytics;--> statement-breakpoint

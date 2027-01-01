@@ -566,6 +566,29 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     });
   });
 
+  it('T-1016: a message records whether its sender was verified, SES marked it spam, and what form it goes in', async () => {
+    const flagsOf = async (userId: string) =>
+      (
+        await tdb.pool.query<{ sender_verified: boolean; marked_spam: boolean; form: string }>(
+          'SELECT sender_verified, marked_spam, form FROM inbound_messages WHERE user_id = $1',
+          [userId],
+        )
+      ).rows[0];
+    const a = await person('application');
+    await send(a.address, reply());
+    expect(await flagsOf(a.id)).toEqual({
+      sender_verified: true,
+      marked_spam: false,
+      form: 'whole',
+    });
+    const b = await person('application');
+    await send(b.address, reply({ spam: 'FAIL', virus: 'GRAY' }));
+    expect(await flagsOf(b.id)).toMatchObject({ marked_spam: true, form: 'text' });
+    const c = await person('application');
+    await send(c.address, { from: 'Someone <someone@nowhere.example>', text: 'Hello' });
+    expect(await flagsOf(c.id)).toMatchObject({ sender_verified: false, marked_spam: false });
+  });
+
   it('refuses an announcement it does not know', async () => {
     await expect(sorter.handle({ notificationType: 'Bounce' })).rejects.toThrow();
   });

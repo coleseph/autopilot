@@ -349,6 +349,11 @@ async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
       method: cls.method === 'none' ? null : cls.method,
       receivedAt,
       place,
+      flags: {
+        senderVerified: cls.authenticated && cls.trustedAts,
+        markedSpam: spamVerdict.status === 'FAIL',
+        form: virusVerdict.status === 'PASS' ? 'whole' : 'text',
+      },
     });
     if (eventId === null) {
       // Another worker recorded it a moment ago, perhaps from this very object.
