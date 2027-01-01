@@ -200,6 +200,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-971',
   },
   /**
+   * T-971 D4: checks up to 50 proposed sources (allowed, live, has jobs, not known already); one
+   * that passes becomes a board, due in its normal lane. Registered only when SOURCE_FINDERS is on.
+   */
+  'source_finder.check': {
+    role: 'general',
+    everyMs: 30 * MINUTE_MS,
+    timeoutMs: 20 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /**
    * T-824: reads title, level, place, work type and pay of every stored job by fixed rules, until
    * none waits. The first step after the crawl, so it runs every few seconds. No model, no budget.
    */

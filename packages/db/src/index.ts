@@ -242,6 +242,9 @@ export {
   type ProbeOutcome,
 } from './registry.js';
 export * from './source-finder.js';
+export * from './source-checker.js';
+export * from './source-confirm.js';
+export * from './board-move-candidates.js';
 export {
   deleteGmailData,
   getGmailConnection,
