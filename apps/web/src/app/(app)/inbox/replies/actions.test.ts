@@ -12,13 +12,17 @@ vi.mock('next/navigation', () => ({
 vi.mock('../../../../lib/session.js', () => ({ requireSession: () => Promise.resolve() }));
 vi.mock('../../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve({}) }));
 vi.mock('../../../../lib/job-mail-api.js', () => ({
+  releaseJobMail: (...args: unknown[]) => {
+    calls.push(args.slice(1));
+    return Promise.resolve({ ok: true, value: { released: 1 } });
+  },
   correctJobMail: (...args: unknown[]) => {
     calls.push(args.slice(1));
     return Promise.resolve(result);
   },
 }));
 
-const { correctAction } = await import('./actions.js');
+const { correctAction, releaseAction } = await import('./actions.js');
 const ID = '11111111-1111-4111-8111-111111111111';
 const form = (id: string, category: string) => {
   const f = new FormData();
@@ -65,5 +69,24 @@ describe('correctAction (T-1015)', () => {
       'jobMail.correct',
     ])
       expect(parity).toContain(needle);
+  });
+});
+
+describe('releaseAction (T-1016)', () => {
+  beforeEach(() => {
+    calls.length = 0;
+  });
+  it('sends only real ids, at most 50, and says it was sent', async () => {
+    const f = new FormData();
+    f.append('id', ID);
+    f.append('id', 'not-an-id');
+    await expect(releaseAction(f)).rejects.toThrow('redirect:/inbox/replies?notice=released');
+    expect(calls).toEqual([[[ID]]]);
+  });
+  it('refuses a form with no real id', async () => {
+    const f = new FormData();
+    f.append('id', 'x');
+    await expect(releaseAction(f)).rejects.toThrow('error=invalid');
+    expect(calls).toEqual([]);
   });
 });

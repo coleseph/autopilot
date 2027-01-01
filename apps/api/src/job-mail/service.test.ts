@@ -149,6 +149,7 @@ describe('choosing the reply address (T-1017)', () => {
     const audits: unknown[] = [];
     vi.doMock('@autopilot/db', () => ({
       readReplyAddressChoice: () => Promise.resolve(null),
+      readForwardingState: () => Promise.resolve({ rejectionMail: 'forward', pausedFor: null }),
       jobsAddressesOf: () =>
         Promise.resolve({ accountEmail: 'a@b.c', legalName: '', jobsAddresses: ['a+jobs@b.c'] }),
       listJobMail: () => Promise.resolve([]),
@@ -229,5 +230,59 @@ describe('choosing the reply address (T-1017)', () => {
       fileName: 'mailFilters.xml',
       xml: '<feed>a+jobs@b.c</feed>',
     });
+  });
+});
+
+describe('sending held mail on (T-1016 section 6)', () => {
+  async function build(release: () => Promise<number>) {
+    vi.resetModules();
+    const audits: { action: string; reason: string }[] = [];
+    vi.doMock('@autopilot/db', () => ({
+      releaseMail: release,
+      setRejectionMail: () => Promise.resolve(),
+      resumeForwarding: () => Promise.resolve(),
+    }));
+    vi.doMock('@autopilot/inbox', () => ({}));
+    vi.doMock('@autopilot/observability', () => ({
+      currentOrigin: () => ({}),
+      writeAudit: (_tx: unknown, e: { action: string; reason: string }) => {
+        audits.push(e);
+        return Promise.resolve();
+      },
+    }));
+    const { createJobMailService } = await import('./service');
+    const db = { withUserTx: (_u: string, fn: (t: unknown) => unknown) => Promise.resolve(fn({})) };
+    return { svc: createJobMailService({ db } as never), audits };
+  }
+
+  it('counts what was released and audits it without a sender or a count', async () => {
+    const { svc, audits } = await build(() => Promise.resolve(2));
+    expect(await svc.release('u1', ['a', 'b'])).toEqual({ released: 2 });
+    expect(audits).toEqual([
+      {
+        userId: 'u1',
+        actor: 'user:u1',
+        action: 'job_mail.release',
+        target: { type: 'user', id: 'u1' },
+        reason: 'user_request',
+      },
+    ]);
+  });
+  it('audits nothing when nothing was released', async () => {
+    const { svc, audits } = await build(() => Promise.resolve(0));
+    expect(await svc.release('u1', ['a'])).toEqual({ released: 0 });
+    expect(audits).toEqual([]);
+  });
+  it('the 200 a day stop becomes a rate_limited answer', async () => {
+    const { svc } = await build(() =>
+      Promise.reject(Object.assign(new Error('failed'), { cause: { message: 'release_limit' } })),
+    );
+    await expect(svc.release('u1', ['a'])).rejects.toMatchObject({ code: 'rate_limited' });
+  });
+  it('the rejection choice and a restart are audited', async () => {
+    const { svc, audits } = await build(() => Promise.resolve(0));
+    expect(await svc.rejections('u1', 'summary')).toEqual({ mode: 'summary' });
+    expect(await svc.resume('u1')).toEqual({ resumed: true });
+    expect(audits.map((a) => a.action)).toEqual(['job_mail.rejection_choice', 'job_mail.resume']);
   });
 });

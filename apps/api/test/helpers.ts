@@ -612,6 +612,8 @@ const fakeReplyAddress = {
   forwardingAddress: null,
   jobsAddress: null,
   waitUntil: null,
+  rejectionMail: 'forward' as const,
+  forwardingPausedFor: null,
 };
 
 export const fakeJobMail: JobMailService = {

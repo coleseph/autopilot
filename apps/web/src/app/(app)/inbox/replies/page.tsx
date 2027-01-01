@@ -1,10 +1,15 @@
-import { groupItems, itemSentence, JOB_MAIL_CORRECTIONS } from '@autopilot/app-client/job-mail';
+import {
+  canRelease,
+  groupItems,
+  itemSentence,
+  JOB_MAIL_CORRECTIONS,
+} from '@autopilot/app-client/job-mail';
 import { EmptyState, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { loadJobMail } from '../../../../lib/job-mail-api.js';
 import { serverDeps } from '../../../../lib/server-api.js';
-import { correctAction } from './actions.js';
+import { correctAction, releaseAction } from './actions.js';
 
 export const metadata: Metadata = { title: 'Replies from employers' };
 export const dynamic = 'force-dynamic';
@@ -14,11 +19,21 @@ const NOTICES: Readonly<Record<string, string>> = {
   moved: 'Saved. Your application moved to match. Choose the old category to undo.',
   kept: 'Saved. Your application had moved on since, so we left it as it is.',
   none: 'Saved.',
+  released: 'Sent on. It reaches your own mailbox in a few minutes.',
 };
 
 const FAILURE = {
   unavailable: 'We could not load your replies. Try again in a moment.',
 } as const;
+
+function ReleaseForm({ id }: { id: string }) {
+  return (
+    <form action={releaseAction}>
+      <input type="hidden" name="id" value={id} />
+      <button type="submit">Send it to me</button>
+    </form>
+  );
+}
 
 function CorrectForm({ id, category }: { id: string; category: string | null }) {
   return (
@@ -84,6 +99,7 @@ export default async function RepliesPage({ searchParams }: Props) {
                       <Link href={`/inbox/replies/${m.id}`}>Read it here</Link>
                     </>
                   ) : null}
+                  {canRelease(m) ? <ReleaseForm id={m.id} /> : null}
                   {m.state === 'sorted' && m.category !== 'verification_code' ? (
                     <CorrectForm id={m.id} category={m.category} />
                   ) : null}

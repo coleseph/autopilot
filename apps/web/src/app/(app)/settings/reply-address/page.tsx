@@ -2,7 +2,7 @@ import { EmptyState, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { loadReplyAddress } from '../../../../lib/job-mail-api.js';
 import { serverDeps } from '../../../../lib/server-api.js';
-import { chooseAction } from './actions.js';
+import { chooseAction, rejectionAction, resumeAction } from './actions.js';
 
 export const metadata: Metadata = { title: 'Address for employers' };
 export const dynamic = 'force-dynamic';
@@ -12,6 +12,8 @@ interface Props {
 }
 
 const NOTICES: Readonly<Record<string, string>> = {
+  rejections: 'Saved. Rejections will reach you the way you chose.',
+  resumed: 'Forwarding is on again.',
   saved:
     'Saved. New applications use it. Applications already prepared keep the address they have.',
   wait: 'Saved, but a new address of ours cannot be made yet. Try again later.',
@@ -61,6 +63,41 @@ function ChoiceForm({ current }: { current: string }) {
   );
 }
 
+function ForwardingForms({
+  rejectionMail,
+  pausedFor,
+}: {
+  rejectionMail: 'forward' | 'summary';
+  pausedFor: 'refused' | 'complaint' | null;
+}) {
+  return (
+    <>
+      <form action={rejectionAction}>
+        <label>
+          Rejections:{' '}
+          <select name="mode" defaultValue={rejectionMail}>
+            <option value="forward">send each one</option>
+            <option value="summary">one summary a week</option>
+          </select>
+        </label>{' '}
+        <button type="submit">Save</button>
+      </form>
+      {pausedFor === null ? null : (
+        <form action={resumeAction}>
+          <p>
+            We stopped sending mail on to you because{' '}
+            {pausedFor === 'complaint'
+              ? 'you marked one of our forwards as spam'
+              : 'your mailbox refused it'}
+            . What is held waits in your replies. To start again, press the button.
+          </p>
+          <button type="submit">Start forwarding again</button>
+        </form>
+      )}
+    </>
+  );
+}
+
 /** Where employers' replies go. Forms that need an account always use your plain address. */
 export default async function ReplyAddressPage({ searchParams }: Props) {
   const q = await searchParams;
@@ -100,6 +137,7 @@ export default async function ReplyAddressPage({ searchParams }: Props) {
           Your address from us: <code>{a.applicationAddress}</code>
         </p>
       )}
+      <ForwardingForms rejectionMail={a.rejectionMail} pausedFor={a.forwardingPausedFor} />
       {a.forwardingAddress === null ? null : (
         <p>
           The address your rule sends to: <code>{a.forwardingAddress}</code>

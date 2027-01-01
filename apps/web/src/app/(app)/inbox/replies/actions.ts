@@ -2,7 +2,7 @@
 
 import { JOB_MAIL_CORRECTIONS, type JobMailCorrection } from '@autopilot/app-client/job-mail';
 import { redirect } from 'next/navigation';
-import { correctJobMail } from '../../../../lib/job-mail-api.js';
+import { correctJobMail, releaseJobMail } from '../../../../lib/job-mail-api.js';
 import { serverDeps } from '../../../../lib/server-api.js';
 import { requireSession } from '../../../../lib/session.js';
 
@@ -26,4 +26,18 @@ export async function correctAction(form: FormData): Promise<void> {
   const res = await correctJobMail(await serverDeps(), id, category);
   if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
   redirect(`${PAGE}?notice=${res.value.application}`);
+}
+
+/** "Send it to me": one held message, or every held message from one sender's domain shown on the page. */
+export async function releaseAction(form: FormData): Promise<void> {
+  await requireSession();
+  const ids = form
+    .getAll('id')
+    .filter((v): v is string => typeof v === 'string' && UUID.test(v.trim()))
+    .map((v) => v.trim())
+    .slice(0, 50);
+  if (ids.length === 0) redirect(`${PAGE}?error=invalid`);
+  const res = await releaseJobMail(await serverDeps(), ids);
+  if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
+  redirect(`${PAGE}?notice=${res.value.released > 0 ? 'released' : 'none'}`);
 }

@@ -277,3 +277,17 @@ export async function readRejectionMail(tx: Tx, userId: string): Promise<'forwar
   );
   return res.rows[0]?.m ?? 'forward';
 }
+
+/** What the settings page shows: how rejections reach the person, and whether forwarding is paused. */
+export async function readForwardingState(
+  tx: Tx,
+  userId: string,
+): Promise<{ rejectionMail: 'forward' | 'summary'; pausedFor: 'refused' | 'complaint' | null }> {
+  const res = await tx.execute<{
+    m: 'forward' | 'summary' | null;
+    p: 'refused' | 'complaint' | null;
+  }>(sql`
+    SELECT (SELECT rejection_mail FROM user_settings WHERE user_id = ${userId}) AS m,
+           (SELECT pause_reason FROM mail_destinations WHERE user_id = ${userId}) AS p`);
+  return { rejectionMail: res.rows[0]?.m ?? 'forward', pausedFor: res.rows[0]?.p ?? null };
+}

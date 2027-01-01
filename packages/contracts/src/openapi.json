@@ -8282,6 +8282,13 @@
                         },
                         { "type": "null" }
                       ]
+                    },
+                    "rejectionMail": { "type": "string", "enum": ["forward", "summary"] },
+                    "forwardingPausedFor": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["refused", "complaint"] },
+                        { "type": "null" }
+                      ]
                     }
                   },
                   "required": [
@@ -8290,7 +8297,9 @@
                     "applicationAddress",
                     "forwardingAddress",
                     "jobsAddress",
-                    "waitUntil"
+                    "waitUntil",
+                    "rejectionMail",
+                    "forwardingPausedFor"
                   ],
                   "additionalProperties": false
                 }
@@ -8362,6 +8371,13 @@
                         },
                         { "type": "null" }
                       ]
+                    },
+                    "rejectionMail": { "type": "string", "enum": ["forward", "summary"] },
+                    "forwardingPausedFor": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["refused", "complaint"] },
+                        { "type": "null" }
+                      ]
                     }
                   },
                   "required": [
@@ -8370,7 +8386,9 @@
                     "applicationAddress",
                     "forwardingAddress",
                     "jobsAddress",
-                    "waitUntil"
+                    "waitUntil",
+                    "rejectionMail",
+                    "forwardingPausedFor"
                   ],
                   "additionalProperties": false
                 }

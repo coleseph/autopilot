@@ -61,7 +61,7 @@ export const domainText = (domain: string | null): string =>
 export function itemSentence(m: JobMailItem): string {
   const what = `${categoryText(m.category)} from ${domainText(m.senderDomain)}`;
   if (m.state === 'held')
-    return `${what}. ${m.heldReason === null ? 'Held' : (HELD_TEXT[m.heldReason] ?? 'Held')}.`;
+    return `${what}. ${m.heldReason === null ? 'Held' : HELD_TEXT[m.heldReason]}.`;
   if (m.state === 'deleted')
     return `${what}. The text is gone after 7 days; the row keeps what it was.`;
   if (m.state === 'waiting') return `${what}. On its way to your inbox.`;
@@ -79,3 +79,7 @@ export function groupItems(
     items: items.filter((i) => i.group === key),
   })).filter((g) => g.items.length > 0);
 }
+
+/** Held mail the person may ask for: all but the one sent to an address they replaced. */
+export const canRelease = (m: { state: string; heldReason: string | null }): boolean =>
+  m.state === 'held' && m.heldReason !== null && m.heldReason !== 'old_address';

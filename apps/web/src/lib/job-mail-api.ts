@@ -34,3 +34,21 @@ export function chooseReplyAddress(
 export function loadFilterFile(deps: SupportApiDeps) {
   return api.loadFilterFile((fn) => call(deps, fn));
 }
+
+export function releaseJobMail(
+  deps: SupportApiDeps,
+  ids: readonly string[],
+): Promise<Outcome<{ released: number }>> {
+  return api.releaseJobMail((fn) => call(deps, fn), ids);
+}
+
+export function chooseRejectionMail(
+  deps: SupportApiDeps,
+  mode: 'forward' | 'summary',
+): Promise<Outcome<{ mode: 'forward' | 'summary' }>> {
+  return api.chooseRejectionMail((fn) => call(deps, fn), mode);
+}
+
+export function resumeJobMail(deps: SupportApiDeps): Promise<Outcome<{ resumed: true }>> {
+  return api.resumeJobMail((fn) => call(deps, fn));
+}

@@ -126,6 +126,10 @@ export const ReplyAddress = z.object({
   jobsAddress: z.string().max(320).nullable(),
   /** Set when a new address of that kind cannot be made yet. */
   waitUntil: z.iso.datetime().nullable(),
+  /** T-1016: rejections go on one by one, or wait for a weekly summary. */
+  rejectionMail: z.enum(['forward', 'summary']),
+  /** T-1016: why forwarding is paused (the mailbox refused, or the person marked a forward as spam), or null. */
+  forwardingPausedFor: z.enum(['refused', 'complaint']).nullable(),
 });
 export type ReplyAddress = z.infer<typeof ReplyAddress>;
 

@@ -10,6 +10,9 @@ import {
   jobMailFilters,
   jobMailList,
   jobMailOpen,
+  jobMailRejections,
+  jobMailRelease,
+  jobMailResume,
   JOB_MAIL_CORRECTIONS,
   type JobMailCorrection,
   type JobMailItem,
@@ -62,4 +65,25 @@ export function loadFilterFile(
   call: Call,
 ): Promise<Outcome<{ fileName: 'mailFilters.xml'; xml: string }>> {
   return call((opts) => callRoute(jobMailFilters, {}, opts));
+}
+
+/** "Send it to me": held messages go on to the person's own mailbox (T-1016). */
+export function releaseJobMail(
+  call: Call,
+  ids: readonly string[],
+): Promise<Outcome<{ released: number }>> {
+  return call((opts) => callRoute(jobMailRelease, { body: { ids: [...ids] } }, opts));
+}
+
+/** Rejections one by one, or one summary a week (T-1016). */
+export function chooseRejectionMail(
+  call: Call,
+  mode: 'forward' | 'summary',
+): Promise<Outcome<{ mode: 'forward' | 'summary' }>> {
+  return call((opts) => callRoute(jobMailRejections, { body: { mode } }, opts));
+}
+
+/** Starts forwarding again after a pause (T-1016). */
+export function resumeJobMail(call: Call): Promise<Outcome<{ resumed: true }>> {
+  return call((opts) => callRoute(jobMailResume, { body: {} }, opts));
 }

@@ -18,6 +18,7 @@ import {
   findMailCopy,
   jobsAddressesOf,
   listJobMail,
+  readForwardingState,
   readReplyAddressChoice,
   releaseMail,
   resumeForwarding,
@@ -115,6 +116,8 @@ const closedAddress: ReplyAddress = {
   forwardingAddress: null,
   jobsAddress: null,
   waitUntil: null,
+  rejectionMail: 'forward',
+  forwardingPausedFor: null,
 };
 
 const shown = (
@@ -125,9 +128,12 @@ const shown = (
   },
   jobsAddress: string | null,
   waitUntil: Date | null,
+  forwarding: { rejectionMail: 'forward' | 'summary'; pausedFor: 'refused' | 'complaint' | null },
 ): ReplyAddress => ({
   available: true,
   ...s,
+  rejectionMail: forwarding.rejectionMail,
+  forwardingPausedFor: forwarding.pausedFor,
   jobsAddress,
   waitUntil: waitUntil === null ? null : waitUntil.toISOString(),
 });
@@ -216,6 +222,7 @@ export function createJobMailService(opts: JobMailOptions): JobMailService {
           await readReplyAddresses(tx, key, userId, choice),
           who?.jobsAddresses[0] ?? null,
           null,
+          await readForwardingState(tx, userId),
         );
       });
     },
@@ -235,6 +242,7 @@ export function createJobMailService(opts: JobMailOptions): JobMailService {
             await readReplyAddresses(tx, user, userId, await readReplyAddressChoice(tx, userId)),
             (await jobsAddressesOf(tx, userId))?.jobsAddresses[0] ?? null,
             out.nextAt,
+            await readForwardingState(tx, userId),
           );
         await writeAudit(tx, {
           userId,
@@ -246,6 +254,7 @@ export function createJobMailService(opts: JobMailOptions): JobMailService {
           out.state,
           (await jobsAddressesOf(tx, userId))?.jobsAddresses[0] ?? null,
           null,
+          await readForwardingState(tx, userId),
         );
       });
     },
