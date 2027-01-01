@@ -324,4 +324,27 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 booking and the waitlist', ()
       ).toHaveLength(1);
     }
   });
+
+  it('cancelling a registration frees the slots the person held and offers them on (W2)', async () => {
+    const s = await slot(booths[0], 60);
+    await book(users[0], s);
+    await call(users[1], 'event_waitlist_join($1)', [s]);
+    expect(await call(users[0], 'event_cancel_registration($1)', [EV])).toBe('true');
+    const state = async () => ({
+      slot: (
+        await admin.query<{ state: string }>(`SELECT state FROM event_slots WHERE id = $1`, [s])
+      ).rows[0]?.state,
+      queue: (
+        await admin.query<{ state: string }>(`SELECT state FROM event_waitlist ORDER BY seq`)
+      ).rows.map((r) => r.state),
+    });
+    expect(await state()).toEqual({ slot: 'offered', queue: ['offered'] });
+    // The person offered the place cancels their own registration: it passes to the next, or frees up.
+    await call(users[2], 'event_waitlist_join($1)', [s]);
+    expect(await call(users[1], 'event_cancel_registration($1)', [EV])).toBe('true');
+    expect(await state()).toEqual({ slot: 'offered', queue: ['passed', 'offered'] });
+    expect(await call(users[2], 'event_cancel_registration($1)', [EV])).toBe('true');
+    expect(await state()).toEqual({ slot: 'open', queue: ['passed', 'passed'] });
+    expect(await book(users[3], s)).toMatch(UUID);
+  });
 });

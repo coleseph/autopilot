@@ -421,4 +421,63 @@ BEGIN
 END $$;--> statement-breakpoint
 ALTER FUNCTION event_slots_view(uuid) OWNER TO autopilot_migrator;--> statement-breakpoint
 REVOKE ALL ON FUNCTION event_slots_view(uuid) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION event_slots_view(uuid) TO autopilot_app;
+GRANT EXECUTE ON FUNCTION event_slots_view(uuid) TO autopilot_app;--> statement-breakpoint
+-- Cancelling a registration must also free what the person held (W2): each booked slot goes back to
+-- open, their own queue entries end, a place they were offered is passed on, and every freed slot is
+-- offered to the next person. Slots are locked in id order, so two cancels never wait on each other in
+-- a circle. Replaces the part 2 function of the same name (its pins are repeated, as CREATE OR
+-- REPLACE resets them).
+CREATE OR REPLACE FUNCTION event_cancel_registration(p_event uuid)
+  RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = '' SET app.drafted_recovery = '' SET app.employer_claims = ''
+  SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.system_scope = '' SET app.staff_id = ''
+AS $$
+DECLARE
+  v_user uuid := app_current_user_id();
+  v_n integer;
+  v_slot uuid;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'sign in to cancel' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE event_registrations SET state = 'cancelled'
+    WHERE event_id = p_event AND user_id = v_user AND state <> 'cancelled';
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  -- Every slot this person holds or was offered, locked in id order.
+  PERFORM 1 FROM event_slots s
+    WHERE s.id IN (SELECT b.slot_id FROM event_bookings b
+                    WHERE b.event_id = p_event AND b.user_id = v_user AND b.state = 'booked')
+       OR s.id IN (SELECT w.target_id FROM event_waitlist w
+                    WHERE w.event_id = p_event AND w.user_id = v_user AND w.state = 'offered')
+    ORDER BY s.id FOR UPDATE;
+  UPDATE event_bookings SET state = 'cancelled'
+    WHERE event_id = p_event AND user_id = v_user AND state = 'booked';
+  UPDATE event_slots SET state = 'open'
+    WHERE state = 'booked' AND event_id = p_event
+      AND id IN (SELECT b.slot_id FROM event_bookings b WHERE b.event_id = p_event AND b.user_id = v_user AND b.state = 'cancelled')
+      AND NOT EXISTS (SELECT 1 FROM event_bookings o WHERE o.slot_id = event_slots.id AND o.state = 'booked');
+  UPDATE event_slots SET state = 'open'
+    WHERE state = 'offered' AND event_id = p_event
+      AND id IN (SELECT w.target_id FROM event_waitlist w WHERE w.event_id = p_event AND w.user_id = v_user AND w.state = 'offered');
+  UPDATE event_waitlist SET state = CASE state WHEN 'offered' THEN 'passed' ELSE 'left' END, offer_ends_at = NULL
+    WHERE event_id = p_event AND user_id = v_user AND state IN ('waiting', 'offered');
+  FOR v_slot IN
+    SELECT s.id FROM event_slots s
+      WHERE s.event_id = p_event AND s.state = 'open'
+        AND EXISTS (SELECT 1 FROM event_waitlist w WHERE w.target_id = s.id AND w.state = 'waiting')
+      ORDER BY s.id
+  LOOP
+    PERFORM event_offer_next(v_slot);
+  END LOOP;
+  RETURN v_n > 0;
+END $$;
