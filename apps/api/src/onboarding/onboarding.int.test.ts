@@ -272,7 +272,6 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
     await expect(record(u, 'fact_review', 'done')).rejects.toThrow(
       /precondition_unmet:fact_review/,
     );
-    await q(`UPDATE resume_imports SET status = 'done' WHERE user_id = $1`, [u]);
     await confirmedFact(u);
     await q(
       `INSERT INTO experience_facts (user_id, text, origin, source_import_id, span_start, span_end)

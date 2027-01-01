@@ -48,14 +48,14 @@ export function stepChecks(
         SELECT 1 FROM resume_imports WHERE user_id = ${u} AND status IN ('review', 'done')
         UNION ALL ${usableFact(u)}`,
     ),
-    // T-870 D1 row 3: one fact may be used, none waits to be confirmed, no import waits for review.
+    // T-870 D1 row 3: one fact may be used, and no resume fact waits to be confirmed or set aside.
+    // An import ends in `review` and stays there, so the import itself is not what waits.
     fact_review: async (tx, userId) =>
       (await exists(usableFact)(tx, userId)) &&
       !(await exists(
         (u) => sql`
           SELECT 1 FROM experience_facts
-          WHERE user_id = ${u} AND origin = 'resume' AND user_verified_at IS NULL AND NOT never_use
-          UNION ALL SELECT 1 FROM resume_imports WHERE user_id = ${u} AND status = 'review'`,
+          WHERE user_id = ${u} AND origin = 'resume' AND user_verified_at IS NULL AND NOT never_use`,
       )(tx, userId)),
     // Every self-ID question must be answered, "I don't wish to answer" included (T-206 AC 1).
     standard_questions: (tx, userId) => answers.selfIdComplete(tx, userId),
