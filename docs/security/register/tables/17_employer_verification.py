@@ -2,7 +2,8 @@
 table("employer_domain_claims", "Employer", "system", "T-966", "until the organisation is removed", [
     ("id", "S1"), ("org_id", "S1"),
     ("domain", "S1", "", "registrable domain, lower case, A-labels; a company's own domain, not personal data"),
-    ("method", "S1", "", "dns | file"),
+    ("method", "S1", "", "dns | file | school_contact"),
+    ("side", "S1", "", "hiring | campus, set from the organisation kind by a trigger, never by the caller (T-836)"),
     ("token_hash", "S2", "", "SHA-256 of a 32-byte random claim token shown once; never readable by the employer role"),
     ("status", "S1", "", "pending | review | verified | rejected | disputed | lapsed | expired"),
     ("flags", "S1", "", "free_mail, look_alike, new_domain, no_business_record, already_claimed"),
@@ -12,6 +13,7 @@ table("employer_domain_claims", "Employer", "system", "T-966", "until the organi
     rls=True, note="One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).")
 table("employer_verification_disputes", "Employer", "system", "T-966", "until the organisation is removed", [
     ("id", "S1"), ("domain", "S1"), ("holder_org_id", "S1"), ("claimant_org_id", "S1"),
+    ("side", "S1", "", "hiring | campus (T-836)"),
     ("status", "S1", "", "open | resolved"),
     ("resolved_by", "S1", "", "a staff user id; no foreign key, staff is the system side"),
     ("reason", "S1", "", "a code from a closed list"),

@@ -50,7 +50,8 @@ export const PENDING_RECHECK_MINUTES = 15;
 /**
  * The claims to look at now: unverified ones every {@link PENDING_RECHECK_MINUTES} until they
  * expire (an expired one is returned once, so the worker can close it), and verified or lapsed
- * ones once a day (D5). Oldest check first, so a backlog drains fairly.
+ * ones once a day (D5). Oldest check first, so a backlog drains fairly. A `school_contact` claim
+ * (campus side, T-836) is settled by a person, not by a domain probe, so it is never listed here.
  */
 export async function verifierDueClaims(tx: Tx, now: Date, limit: number): Promise<DueClaim[]> {
   const rows = (
@@ -58,12 +59,13 @@ export async function verifierDueClaims(tx: Tx, now: Date, limit: number): Promi
       SELECT id, org_id, domain, method, status, encode(token_hash, 'hex') AS hash,
              fail_count, last_checked_at, expires_at, evidence
         FROM employer_domain_claims
-       WHERE (status IN ('pending', 'review')
+       WHERE method IN ('dns', 'file')
+         AND ((status IN ('pending', 'review')
               AND (expires_at <= ${ts(now)}
                    OR last_checked_at IS NULL
                    OR last_checked_at <= ${ts(now)} - make_interval(mins => ${PENDING_RECHECK_MINUTES})))
           OR (status IN ('verified', 'lapsed')
-              AND (last_checked_at IS NULL OR last_checked_at <= ${ts(now)} - interval '24 hours'))
+              AND (last_checked_at IS NULL OR last_checked_at <= ${ts(now)} - interval '24 hours')))
        ORDER BY last_checked_at NULLS FIRST, id
        LIMIT ${limit}`)
   ).rows;
@@ -99,6 +101,7 @@ export async function verifierDomainContext(
     await tx.execute<{ status: ClaimStatus }>(sql`
       SELECT status FROM employer_domain_claims
        WHERE domain = ${claim.domain} AND org_id <> ${claim.orgId}::uuid
+         AND side = (SELECT side FROM employer_domain_claims WHERE id = ${claim.id}::uuid)
          AND status IN ('pending', 'review', 'verified', 'disputed')`)
   ).rows;
   const biz = (

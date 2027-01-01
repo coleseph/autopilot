@@ -269,6 +269,7 @@ export const employerClaimsCreate = defineContract({
   }),
   auth: OWNER,
   rateLimit: 'employer_invite',
+  requiresOrgKind: ['employer'],
   requiresVerifiedOrg: false, // an unverified organisation is the one that files claims (T-966 D6)
 });
 
