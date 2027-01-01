@@ -13,7 +13,6 @@ import { decryptField, encryptField } from './codecs/encrypted.js';
 import { loadRefRows } from './fill-session.js';
 import {
   claimMailAddress,
-  insertMailAddress,
   mailAddressRef,
   setReplyAddressChoice,
   type MailAddressRow,
@@ -39,8 +38,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the address on a form', () 
     const id = randomUUID();
     const hash = (n += 1).toString(16).padStart(64, '0');
     await app.withUserTx(a, async (tx) => {
-      await claimMailAddress(tx, hash);
-      await insertMailAddress(tx, {
+      const claimed = await claimMailAddress(tx, {
         id,
         userId: a,
         way,
@@ -49,6 +47,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the address on a form', () 
         addressHash: hash,
         mailboxHash: way === 'forwarding' ? hash : null,
       });
+      expect(claimed).toBe(true);
     });
     return id;
   };

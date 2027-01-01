@@ -262,6 +262,7 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_claim_withdraw(uuid,text)',
       'employer_close_job(uuid,text)',
       'employer_create_org(text,text)',
+      'employer_create_org(text,text,text)',
       'employer_event_transition(uuid,text,text,text)',
       'employer_find_places(text)',
       'employer_membership_role(uuid)',

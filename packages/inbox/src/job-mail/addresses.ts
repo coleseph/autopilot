@@ -8,7 +8,6 @@ import {
   addMailRuleTargets,
   claimMailAddress,
   encryptField,
-  insertMailAddress,
   mailAddressRef,
   nextMailAddressAt,
   type Tx,
@@ -55,10 +54,9 @@ export async function makeMailAddress(
   for (let i = 0; i < TRIES; i += 1) {
     const address = `${newLocalPart(way, input.name, keys.random ?? randomBytes)}@${host}`;
     const addressHash = jobMailHash(keys.address, 'address', address);
-    if (!(await claimMailAddress(tx, addressHash))) continue;
     const id = uuidv7();
     const forwarding = way === 'forwarding';
-    await insertMailAddress(tx, {
+    const claimed = await claimMailAddress(tx, {
       id,
       userId,
       way,
@@ -69,6 +67,7 @@ export async function makeMailAddress(
         ? jobMailHash(keys.address, 'mailbox', canonicalMailbox(input.accountEmail))
         : null,
     });
+    if (!claimed) continue;
     if (forwarding)
       await addMailRuleTargets(
         tx,

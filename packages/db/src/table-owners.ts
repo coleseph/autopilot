@@ -176,6 +176,8 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Coach/agents: what the candidate’s interview invitations said (T-847)',
   },
+  intro_requests: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-846)' },
+  intro_versions: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-846)' },
   guest_starts: {
     side: 'system',
     why: 'Start chat: a visitor without an account, sealed; only autopilot_guest reads it (T-863)',
