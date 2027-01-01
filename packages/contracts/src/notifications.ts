@@ -142,6 +142,11 @@ export const NOTIFICATION_KINDS = [
    * went back to one click. A count only. An account notice: it reports something we did.
    */
   'send_route_paused',
+  /**
+   * T-975 D5: a candidate's visibility to employers ends in 7 days or 1 day. The step only. An
+   * account notice: it reports a setting that is about to change by itself.
+   */
+  'visibility_ending',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 /** Account messages the user cannot turn off. */
@@ -150,6 +155,7 @@ export const ACCOUNT_NOTIFICATION_KINDS: readonly NotificationKind[] = [
   'billing_blocked',
   'new_sign_in',
   'send_route_paused',
+  'visibility_ending',
 ];
 export const isAccountKind = (k: NotificationKind): boolean =>
   ACCOUNT_NOTIFICATION_KINDS.includes(k);
@@ -167,6 +173,7 @@ export const DEFAULT_NOTIFICATION_CHANNELS: Readonly<
   new_matches: { email: true, push: true },
   new_sign_in: { email: true, push: false },
   send_route_paused: { email: true, push: false },
+  visibility_ending: { email: true, push: false },
 };
 export const DEFAULT_QUIET_HOURS = { enabled: true, start: '22:00', end: '07:00' } as const;
 export const DEFAULT_DIGEST_HOUR = 8;

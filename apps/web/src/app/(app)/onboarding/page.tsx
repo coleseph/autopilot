@@ -2,6 +2,7 @@ import type { OnboardingView } from '@autopilot/contracts';
 import { ActionForm, Badge, Button, Card, ErrorState, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { ConsentNotice } from '../../../components/consent-notice.js';
+import { KeepLine } from '../../../components/keep-line.js';
 import { SendApprovalPanel } from '../../../components/send-approval-panel.js';
 import { ConsentChoice, Disclosure } from '../../../components/ai-consent.js';
 import { loadAiConsent } from '../../../lib/ai-consent-api.js';
@@ -146,6 +147,7 @@ export default async function OnboardingPage({ searchParams }: Props) {
       {/* The step that was just recorded stops being current and its form goes away, so the
           result is announced here, where the page re-renders in place. */}
       <ConsentNotice code={q.consent} />
+      <KeepLine searchParams={searchParams} />
       {sendNotice(q.sending) === undefined ? null : <p role="status">{sendNotice(q.sending)}</p>}
       {typeof q.error === 'string' && Object.hasOwn(SEND_FAILURE_TEXT, q.error) ? (
         <p role="alert">{SEND_FAILURE_TEXT[q.error as keyof typeof SEND_FAILURE_TEXT]}</p>

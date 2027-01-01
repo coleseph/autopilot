@@ -10763,7 +10763,8 @@
                               "ready_on_computer",
                               "new_matches",
                               "new_sign_in",
-                              "send_route_paused"
+                              "send_route_paused",
+                              "visibility_ending"
                             ]
                           },
                           "email": { "type": "boolean" },
@@ -10831,7 +10832,8 @@
                             "ready_on_computer",
                             "new_matches",
                             "new_sign_in",
-                            "send_route_paused"
+                            "send_route_paused",
+                            "visibility_ending"
                           ]
                         },
                         "email": { "type": "boolean" },
@@ -10885,7 +10887,8 @@
                               "ready_on_computer",
                               "new_matches",
                               "new_sign_in",
-                              "send_route_paused"
+                              "send_route_paused",
+                              "visibility_ending"
                             ]
                           },
                           "email": { "type": "boolean" },
