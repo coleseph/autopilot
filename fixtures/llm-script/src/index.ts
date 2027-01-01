@@ -10,6 +10,7 @@ import { extractJobFacts } from './responders/extract-job-facts.js';
 import { extractKnockouts } from './responders/extract-knockouts.js';
 import { extractRequirements } from './responders/extract-requirements.js';
 import { parseResume } from './responders/parse-resume.js';
+import { readExperienceNote } from './responders/read-experience-note.js';
 import { rerankMatches } from './responders/rerank-matches.js';
 import { tailorResume } from './responders/tailor-resume.js';
 import { createScriptedTransport, type Responders } from './transport.js';
@@ -19,6 +20,7 @@ export { FIXTURE_FAIL_MODEL } from './responders/tailor-resume.js';
 
 export const RESPONDERS: Responders = {
   parseResume,
+  readExperienceNote,
   extractJobFacts,
   extractRequirements,
   extractKnockouts,

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '244f7a9a13ce3f5452cd8e060f042dbc17aa2de7c3358aa82d15aabd2f086af2';
+export const REGISTER_HASH = '45d25fa797ade9542aa3b49733c20d7fbf622154995c943c0674e5165b2f30e7';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -643,6 +643,19 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'experience_items.title': { cls: 'S1', flags: 'F' },
   'experience_items.updated_at': { cls: 'S1', flags: '' },
   'experience_items.user_id': { cls: 'S1', flags: '' },
+  'experience_notes.asked': { cls: 'S1', flags: '' },
+  'experience_notes.created_at': { cls: 'S1', flags: '' },
+  'experience_notes.enc_reading': { cls: 'S2', flags: 'EFU' },
+  'experience_notes.enc_text': { cls: 'S2', flags: 'EFU' },
+  'experience_notes.error_code': { cls: 'S1', flags: '' },
+  'experience_notes.id': { cls: 'S1', flags: '' },
+  'experience_notes.label': { cls: 'S1', flags: '' },
+  'experience_notes.prompt_version': { cls: 'S1', flags: '' },
+  'experience_notes.round': { cls: 'S1', flags: '' },
+  'experience_notes.status': { cls: 'S1', flags: '' },
+  'experience_notes.updated_at': { cls: 'S1', flags: '' },
+  'experience_notes.user_id': { cls: 'S1', flags: '' },
+  'experience_notes.wrapped_key': { cls: 'S2', flags: 'K' },
   'export_jobs.created_at': { cls: 'S1', flags: '' },
   'export_jobs.expires_at': { cls: 'S1', flags: '' },
   'export_jobs.file_id': { cls: 'S3', flags: 'P' },
