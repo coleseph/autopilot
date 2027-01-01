@@ -123,8 +123,8 @@ export default async function CopySheetPage({ params }: Props) {
         ))}
       </ol>
       <p>
-        When you have sent it, mark it as submitted from the browser extension or the application
-        page.
+        When you have sent it, tap “I sent it myself” on the application page, or mark it from the
+        browser extension.
       </p>
       {back}
     </>

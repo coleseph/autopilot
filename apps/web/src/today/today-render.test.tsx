@@ -74,6 +74,8 @@ describe('Today streams and loads in parallel (T-725)', () => {
       },
       ready: () => Promise.resolve([]),
       get: () => Promise.resolve(null),
+      markSent: () => Promise.resolve({ ok: true }),
+      undoMarkSent: () => Promise.resolve({ ok: true }),
     });
     registerInsightSource({
       top: async () => {
