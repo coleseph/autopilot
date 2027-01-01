@@ -51,7 +51,7 @@ beforeEach(() => {
   api.loadProfiles.mockResolvedValue({ ok: true, value: [] });
 });
 
-describe('T-962 the All jobs tab', () => {
+describe('T-962 AC 1 the All jobs tab', () => {
   it('searches with no profile, and escapes text that came from a page', async () => {
     const out = await page({ view: 'all', q: 'data' });
     expect(api.loadProfiles).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe('T-962 the All jobs tab', () => {
     expect(out).toContain(`/jobs/role/${ID}`);
   });
 
-  it('restores the filters from the address and links to the next page', async () => {
+  it('T-962 AC 2: restores the filters from the address and links to the next page', async () => {
     api.searchJobs.mockResolvedValue({ ok: true, value: { results: [role()], next: 'cur1' } });
     const out = await page({ view: 'all', q: 'data', minPay: '100000', remote: 'remote' });
     expect(api.searchJobs).toHaveBeenCalledWith(
