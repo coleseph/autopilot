@@ -17,6 +17,7 @@ import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { AiConsentService } from './ai-consent/types';
 import type { CompanyPagesService } from './company-pages/types';
+import type { StartService } from './start/types';
 import type { CurrentEmployerService } from './current-employer/types';
 import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
@@ -129,6 +130,8 @@ export interface AppDeps {
   /** Consent to AI data use (T-924): the disclosure, the answer, withdrawal; read by `/v1/auth/me`. */
   aiConsent: AiConsentService;
   companyPages: CompanyPagesService;
+  /** The start page for visitors without an account (T-863). */
+  start: StartService;
   /** The one approval that covers later sends (T-955): the text, the scope, withdrawal; read by `/v1/auth/me`. */
   sendApproval: SendApprovalService;
   /** The current-employer answers (T-998). */

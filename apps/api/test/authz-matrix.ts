@@ -21,7 +21,8 @@ export interface RouteFixture {
 
 /** Expected outcome computed from the policy, never written by hand (T-108 section 7). */
 export function expected(policy: AuthPolicy, caller: Caller): Expected {
-  if (policy.kind === 'public') return 'ok';
+  // A guest route (T-863 D9) answers everybody as a visitor, whoever is signed in.
+  if (policy.kind === 'public' || policy.kind === 'guest') return 'ok';
   if (policy.kind === 'system') return caller === 'anonymous' ? 401 : 403;
   if (caller === 'anonymous') return 401;
   // T-965: an employer policy never registers in the candidate API (defineRoute refuses its kind).

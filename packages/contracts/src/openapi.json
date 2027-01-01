@@ -9769,6 +9769,1562 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
       }
     },
+    "/v1/start": {
+      "get": {
+        "operationId": "start.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "object",
+                      "properties": {
+                        "v": { "type": "number", "const": 1 },
+                        "facts": {
+                          "type": "object",
+                          "properties": {
+                            "titles": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "minItems": 1,
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "where": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "modes": {
+                                      "minItems": 1,
+                                      "maxItems": 3,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": ["remote", "hybrid", "onsite"]
+                                      }
+                                    },
+                                    "places": {
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "placeId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "radiusKm": {
+                                            "anyOf": [
+                                              { "type": "number", "const": 25 },
+                                              { "type": "number", "const": 50 },
+                                              { "type": "number", "const": 100 },
+                                              { "type": "number", "const": 160 }
+                                            ]
+                                          }
+                                        },
+                                        "required": ["placeId", "radiusKm"],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "states": {
+                                      "default": [],
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "US-AL",
+                                          "US-AK",
+                                          "US-AZ",
+                                          "US-AR",
+                                          "US-CA",
+                                          "US-CO",
+                                          "US-CT",
+                                          "US-DE",
+                                          "US-DC",
+                                          "US-FL",
+                                          "US-GA",
+                                          "US-HI",
+                                          "US-ID",
+                                          "US-IL",
+                                          "US-IN",
+                                          "US-IA",
+                                          "US-KS",
+                                          "US-KY",
+                                          "US-LA",
+                                          "US-ME",
+                                          "US-MD",
+                                          "US-MA",
+                                          "US-MI",
+                                          "US-MN",
+                                          "US-MS",
+                                          "US-MO",
+                                          "US-MT",
+                                          "US-NE",
+                                          "US-NV",
+                                          "US-NH",
+                                          "US-NJ",
+                                          "US-NM",
+                                          "US-NY",
+                                          "US-NC",
+                                          "US-ND",
+                                          "US-OH",
+                                          "US-OK",
+                                          "US-OR",
+                                          "US-PA",
+                                          "US-RI",
+                                          "US-SC",
+                                          "US-SD",
+                                          "US-TN",
+                                          "US-TX",
+                                          "US-UT",
+                                          "US-VT",
+                                          "US-VA",
+                                          "US-WA",
+                                          "US-WV",
+                                          "US-WI",
+                                          "US-WY"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": ["modes", "places", "states"],
+                                  "additionalProperties": false
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "level": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string",
+                                  "enum": [
+                                    "junior",
+                                    "mid",
+                                    "senior",
+                                    "staff",
+                                    "principal",
+                                    "distinguished",
+                                    "manager",
+                                    "senior_manager",
+                                    "director",
+                                    "senior_director",
+                                    "vp",
+                                    "c_level"
+                                  ]
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "lowestPay": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "period": { "type": "string", "enum": ["year", "hour"] },
+                                    "currency": { "type": "string", "const": "USD" }
+                                  },
+                                  "required": ["amount", "period", "currency"],
+                                  "additionalProperties": false
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "workType": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "minItems": 1,
+                                  "maxItems": 3,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": ["permanent", "contract", "internship"]
+                                  }
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "needsSponsorship": {
+                              "type": "object",
+                              "properties": {
+                                "value": { "type": "boolean" },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "usPerson": {
+                              "type": "object",
+                              "properties": {
+                                "value": { "type": "boolean" },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "clearance": {
+                              "type": "object",
+                              "properties": {
+                                "value": { "type": "string", "enum": ["none", "held"] },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "asked": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          }
+                        },
+                        "skipped": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          }
+                        },
+                        "declined": {
+                          "maxItems": 6,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "add_remote",
+                              "add_hybrid",
+                              "add_onsite",
+                              "wider_radius",
+                              "lower_pay",
+                              "similar_titles"
+                            ]
+                          }
+                        }
+                      },
+                      "required": ["v", "facts", "asked", "skipped", "declined"],
+                      "additionalProperties": false
+                    },
+                    "count": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "ok" },
+                            "fits": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                            "depends": { "type": "integer", "minimum": 0, "maximum": 10000 }
+                          },
+                          "required": ["is", "fits", "depends"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "refused" },
+                            "by": { "type": "string", "enum": ["limit", "unavailable"] }
+                          },
+                          "required": ["is", "by"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": { "is": { "type": "string", "const": "not_counted" } },
+                          "required": ["is"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "jobs": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "ok" },
+                            "jobs": {
+                              "maxItems": 5,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "title": { "type": "string" },
+                                  "company": { "type": "string" },
+                                  "place": { "type": ["string", "null"] },
+                                  "pay": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": { "type": ["number", "null"] },
+                                          "max": { "type": ["number", "null"] },
+                                          "period": { "type": "string", "enum": ["year", "hour"] }
+                                        },
+                                        "required": ["min", "max", "period"],
+                                        "additionalProperties": false
+                                      },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "postedAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      { "type": "null" }
+                                    ]
+                                  }
+                                },
+                                "required": ["id", "title", "company", "place", "pay", "postedAt"],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["is", "jobs"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "refused" },
+                            "by": { "type": "string", "enum": ["limit", "unavailable"] }
+                          },
+                          "required": ["is", "by"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": { "is": { "type": "string", "const": "not_counted" } },
+                          "required": ["is"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "rulesOnly": { "type": "boolean" }
+                  },
+                  "required": ["state", "count", "jobs", "rulesOnly"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "guest" }
+      },
+      "delete": {
+        "operationId": "start.clear",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "object",
+                      "properties": {
+                        "v": { "type": "number", "const": 1 },
+                        "facts": {
+                          "type": "object",
+                          "properties": {
+                            "titles": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "minItems": 1,
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "where": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "modes": {
+                                      "minItems": 1,
+                                      "maxItems": 3,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": ["remote", "hybrid", "onsite"]
+                                      }
+                                    },
+                                    "places": {
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "placeId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "radiusKm": {
+                                            "anyOf": [
+                                              { "type": "number", "const": 25 },
+                                              { "type": "number", "const": 50 },
+                                              { "type": "number", "const": 100 },
+                                              { "type": "number", "const": 160 }
+                                            ]
+                                          }
+                                        },
+                                        "required": ["placeId", "radiusKm"],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "states": {
+                                      "default": [],
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "US-AL",
+                                          "US-AK",
+                                          "US-AZ",
+                                          "US-AR",
+                                          "US-CA",
+                                          "US-CO",
+                                          "US-CT",
+                                          "US-DE",
+                                          "US-DC",
+                                          "US-FL",
+                                          "US-GA",
+                                          "US-HI",
+                                          "US-ID",
+                                          "US-IL",
+                                          "US-IN",
+                                          "US-IA",
+                                          "US-KS",
+                                          "US-KY",
+                                          "US-LA",
+                                          "US-ME",
+                                          "US-MD",
+                                          "US-MA",
+                                          "US-MI",
+                                          "US-MN",
+                                          "US-MS",
+                                          "US-MO",
+                                          "US-MT",
+                                          "US-NE",
+                                          "US-NV",
+                                          "US-NH",
+                                          "US-NJ",
+                                          "US-NM",
+                                          "US-NY",
+                                          "US-NC",
+                                          "US-ND",
+                                          "US-OH",
+                                          "US-OK",
+                                          "US-OR",
+                                          "US-PA",
+                                          "US-RI",
+                                          "US-SC",
+                                          "US-SD",
+                                          "US-TN",
+                                          "US-TX",
+                                          "US-UT",
+                                          "US-VT",
+                                          "US-VA",
+                                          "US-WA",
+                                          "US-WV",
+                                          "US-WI",
+                                          "US-WY"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": ["modes", "places", "states"],
+                                  "additionalProperties": false
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "level": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string",
+                                  "enum": [
+                                    "junior",
+                                    "mid",
+                                    "senior",
+                                    "staff",
+                                    "principal",
+                                    "distinguished",
+                                    "manager",
+                                    "senior_manager",
+                                    "director",
+                                    "senior_director",
+                                    "vp",
+                                    "c_level"
+                                  ]
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "lowestPay": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "period": { "type": "string", "enum": ["year", "hour"] },
+                                    "currency": { "type": "string", "const": "USD" }
+                                  },
+                                  "required": ["amount", "period", "currency"],
+                                  "additionalProperties": false
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "workType": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "minItems": 1,
+                                  "maxItems": 3,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": ["permanent", "contract", "internship"]
+                                  }
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "needsSponsorship": {
+                              "type": "object",
+                              "properties": {
+                                "value": { "type": "boolean" },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "usPerson": {
+                              "type": "object",
+                              "properties": {
+                                "value": { "type": "boolean" },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "clearance": {
+                              "type": "object",
+                              "properties": {
+                                "value": { "type": "string", "enum": ["none", "held"] },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "asked": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          }
+                        },
+                        "skipped": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          }
+                        },
+                        "declined": {
+                          "maxItems": 6,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "add_remote",
+                              "add_hybrid",
+                              "add_onsite",
+                              "wider_radius",
+                              "lower_pay",
+                              "similar_titles"
+                            ]
+                          }
+                        }
+                      },
+                      "required": ["v", "facts", "asked", "skipped", "declined"],
+                      "additionalProperties": false
+                    },
+                    "count": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "ok" },
+                            "fits": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                            "depends": { "type": "integer", "minimum": 0, "maximum": 10000 }
+                          },
+                          "required": ["is", "fits", "depends"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "refused" },
+                            "by": { "type": "string", "enum": ["limit", "unavailable"] }
+                          },
+                          "required": ["is", "by"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": { "is": { "type": "string", "const": "not_counted" } },
+                          "required": ["is"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "jobs": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "ok" },
+                            "jobs": {
+                              "maxItems": 5,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "title": { "type": "string" },
+                                  "company": { "type": "string" },
+                                  "place": { "type": ["string", "null"] },
+                                  "pay": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": { "type": ["number", "null"] },
+                                          "max": { "type": ["number", "null"] },
+                                          "period": { "type": "string", "enum": ["year", "hour"] }
+                                        },
+                                        "required": ["min", "max", "period"],
+                                        "additionalProperties": false
+                                      },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "postedAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      { "type": "null" }
+                                    ]
+                                  }
+                                },
+                                "required": ["id", "title", "company", "place", "pay", "postedAt"],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["is", "jobs"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "refused" },
+                            "by": { "type": "string", "enum": ["limit", "unavailable"] }
+                          },
+                          "required": ["is", "by"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": { "is": { "type": "string", "const": "not_counted" } },
+                          "required": ["is"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "rulesOnly": { "type": "boolean" }
+                  },
+                  "required": ["state", "count", "jobs", "rulesOnly"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "guest" }
+      }
+    },
+    "/v1/start/facts": {
+      "put": {
+        "operationId": "start.facts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "noticeVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "remove": {
+                    "default": [],
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "titles",
+                        "where",
+                        "level",
+                        "lowestPay",
+                        "workType",
+                        "needsSponsorship",
+                        "usPerson",
+                        "clearance"
+                      ]
+                    }
+                  },
+                  "skip": {
+                    "default": [],
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "titles",
+                        "where",
+                        "level",
+                        "lowestPay",
+                        "workType",
+                        "needsSponsorship",
+                        "usPerson",
+                        "clearance"
+                      ]
+                    }
+                  },
+                  "decline": {
+                    "default": [],
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "add_remote",
+                        "add_hybrid",
+                        "add_onsite",
+                        "wider_radius",
+                        "lower_pay",
+                        "similar_titles"
+                      ]
+                    }
+                  },
+                  "set": {
+                    "default": {},
+                    "type": "object",
+                    "properties": {
+                      "titles": {
+                        "minItems": 1,
+                        "maxItems": 5,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "where": {
+                        "type": "object",
+                        "properties": {
+                          "modes": {
+                            "minItems": 1,
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": { "type": "string", "enum": ["remote", "hybrid", "onsite"] }
+                          },
+                          "places": {
+                            "maxItems": 5,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "placeId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "radiusKm": {
+                                  "anyOf": [
+                                    { "type": "number", "const": 25 },
+                                    { "type": "number", "const": 50 },
+                                    { "type": "number", "const": 100 },
+                                    { "type": "number", "const": 160 }
+                                  ]
+                                }
+                              },
+                              "required": ["placeId", "radiusKm"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "states": {
+                            "default": [],
+                            "maxItems": 5,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "US-AL",
+                                "US-AK",
+                                "US-AZ",
+                                "US-AR",
+                                "US-CA",
+                                "US-CO",
+                                "US-CT",
+                                "US-DE",
+                                "US-DC",
+                                "US-FL",
+                                "US-GA",
+                                "US-HI",
+                                "US-ID",
+                                "US-IL",
+                                "US-IN",
+                                "US-IA",
+                                "US-KS",
+                                "US-KY",
+                                "US-LA",
+                                "US-ME",
+                                "US-MD",
+                                "US-MA",
+                                "US-MI",
+                                "US-MN",
+                                "US-MS",
+                                "US-MO",
+                                "US-MT",
+                                "US-NE",
+                                "US-NV",
+                                "US-NH",
+                                "US-NJ",
+                                "US-NM",
+                                "US-NY",
+                                "US-NC",
+                                "US-ND",
+                                "US-OH",
+                                "US-OK",
+                                "US-OR",
+                                "US-PA",
+                                "US-RI",
+                                "US-SC",
+                                "US-SD",
+                                "US-TN",
+                                "US-TX",
+                                "US-UT",
+                                "US-VT",
+                                "US-VA",
+                                "US-WA",
+                                "US-WV",
+                                "US-WI",
+                                "US-WY"
+                              ]
+                            }
+                          }
+                        },
+                        "required": ["modes", "places"],
+                        "additionalProperties": false
+                      },
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "junior",
+                          "mid",
+                          "senior",
+                          "staff",
+                          "principal",
+                          "distinguished",
+                          "manager",
+                          "senior_manager",
+                          "director",
+                          "senior_director",
+                          "vp",
+                          "c_level"
+                        ]
+                      },
+                      "lowestPay": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "period": { "type": "string", "enum": ["year", "hour"] },
+                          "currency": { "type": "string", "const": "USD" }
+                        },
+                        "required": ["amount", "period", "currency"],
+                        "additionalProperties": false
+                      },
+                      "workType": {
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": ["permanent", "contract", "internship"]
+                        }
+                      },
+                      "needsSponsorship": { "type": "boolean" },
+                      "usPerson": { "type": "boolean" },
+                      "clearance": { "type": "string", "enum": ["none", "held"] }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["noticeVersion"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "object",
+                      "properties": {
+                        "v": { "type": "number", "const": 1 },
+                        "facts": {
+                          "type": "object",
+                          "properties": {
+                            "titles": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "minItems": 1,
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "where": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "modes": {
+                                      "minItems": 1,
+                                      "maxItems": 3,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": ["remote", "hybrid", "onsite"]
+                                      }
+                                    },
+                                    "places": {
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "placeId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "radiusKm": {
+                                            "anyOf": [
+                                              { "type": "number", "const": 25 },
+                                              { "type": "number", "const": 50 },
+                                              { "type": "number", "const": 100 },
+                                              { "type": "number", "const": 160 }
+                                            ]
+                                          }
+                                        },
+                                        "required": ["placeId", "radiusKm"],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "states": {
+                                      "default": [],
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "US-AL",
+                                          "US-AK",
+                                          "US-AZ",
+                                          "US-AR",
+                                          "US-CA",
+                                          "US-CO",
+                                          "US-CT",
+                                          "US-DE",
+                                          "US-DC",
+                                          "US-FL",
+                                          "US-GA",
+                                          "US-HI",
+                                          "US-ID",
+                                          "US-IL",
+                                          "US-IN",
+                                          "US-IA",
+                                          "US-KS",
+                                          "US-KY",
+                                          "US-LA",
+                                          "US-ME",
+                                          "US-MD",
+                                          "US-MA",
+                                          "US-MI",
+                                          "US-MN",
+                                          "US-MS",
+                                          "US-MO",
+                                          "US-MT",
+                                          "US-NE",
+                                          "US-NV",
+                                          "US-NH",
+                                          "US-NJ",
+                                          "US-NM",
+                                          "US-NY",
+                                          "US-NC",
+                                          "US-ND",
+                                          "US-OH",
+                                          "US-OK",
+                                          "US-OR",
+                                          "US-PA",
+                                          "US-RI",
+                                          "US-SC",
+                                          "US-SD",
+                                          "US-TN",
+                                          "US-TX",
+                                          "US-UT",
+                                          "US-VT",
+                                          "US-VA",
+                                          "US-WA",
+                                          "US-WV",
+                                          "US-WI",
+                                          "US-WY"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": ["modes", "places", "states"],
+                                  "additionalProperties": false
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "level": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string",
+                                  "enum": [
+                                    "junior",
+                                    "mid",
+                                    "senior",
+                                    "staff",
+                                    "principal",
+                                    "distinguished",
+                                    "manager",
+                                    "senior_manager",
+                                    "director",
+                                    "senior_director",
+                                    "vp",
+                                    "c_level"
+                                  ]
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "lowestPay": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "period": { "type": "string", "enum": ["year", "hour"] },
+                                    "currency": { "type": "string", "const": "USD" }
+                                  },
+                                  "required": ["amount", "period", "currency"],
+                                  "additionalProperties": false
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "workType": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "minItems": 1,
+                                  "maxItems": 3,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": ["permanent", "contract", "internship"]
+                                  }
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "needsSponsorship": {
+                              "type": "object",
+                              "properties": {
+                                "value": { "type": "boolean" },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "usPerson": {
+                              "type": "object",
+                              "properties": {
+                                "value": { "type": "boolean" },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            },
+                            "clearance": {
+                              "type": "object",
+                              "properties": {
+                                "value": { "type": "string", "enum": ["none", "held"] },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": ["said", "tapped", "resume"]
+                                },
+                                "confirmed": { "type": "boolean" }
+                              },
+                              "required": ["value", "origin", "confirmed"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "asked": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          }
+                        },
+                        "skipped": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "titles",
+                              "where",
+                              "level",
+                              "lowestPay",
+                              "workType",
+                              "needsSponsorship",
+                              "usPerson",
+                              "clearance"
+                            ]
+                          }
+                        },
+                        "declined": {
+                          "maxItems": 6,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "add_remote",
+                              "add_hybrid",
+                              "add_onsite",
+                              "wider_radius",
+                              "lower_pay",
+                              "similar_titles"
+                            ]
+                          }
+                        }
+                      },
+                      "required": ["v", "facts", "asked", "skipped", "declined"],
+                      "additionalProperties": false
+                    },
+                    "count": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "ok" },
+                            "fits": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                            "depends": { "type": "integer", "minimum": 0, "maximum": 10000 }
+                          },
+                          "required": ["is", "fits", "depends"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "refused" },
+                            "by": { "type": "string", "enum": ["limit", "unavailable"] }
+                          },
+                          "required": ["is", "by"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": { "is": { "type": "string", "const": "not_counted" } },
+                          "required": ["is"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "jobs": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "ok" },
+                            "jobs": {
+                              "maxItems": 5,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "title": { "type": "string" },
+                                  "company": { "type": "string" },
+                                  "place": { "type": ["string", "null"] },
+                                  "pay": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": { "type": ["number", "null"] },
+                                          "max": { "type": ["number", "null"] },
+                                          "period": { "type": "string", "enum": ["year", "hour"] }
+                                        },
+                                        "required": ["min", "max", "period"],
+                                        "additionalProperties": false
+                                      },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "postedAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      { "type": "null" }
+                                    ]
+                                  }
+                                },
+                                "required": ["id", "title", "company", "place", "pay", "postedAt"],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["is", "jobs"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": { "type": "string", "const": "refused" },
+                            "by": { "type": "string", "enum": ["limit", "unavailable"] }
+                          },
+                          "required": ["is", "by"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": { "is": { "type": "string", "const": "not_counted" } },
+                          "required": ["is"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "rulesOnly": { "type": "boolean" }
+                  },
+                  "required": ["state", "count", "jobs", "rulesOnly"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "guest" }
+      }
+    },
     "/v1/ai-consent": {
       "get": {
         "operationId": "aiConsent.get",

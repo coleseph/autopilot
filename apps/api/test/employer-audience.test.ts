@@ -24,7 +24,8 @@ import {
 } from './employer/stack';
 
 const url = (c: RouteContract) => c.path.replace(/:[a-zA-Z]+/g, randomUUID());
-const needsSession = (c: RouteContract) => c.auth.kind !== 'public' && c.auth.kind !== 'system';
+/** A guest route (T-863) answers everybody as a visitor, so an employer session means nothing there. */
+const needsSession = (c: RouteContract) => !['public', 'system', 'guest'].includes(c.auth.kind);
 const recruiter = { idp: 'user_employer_1', email: 'person1@example.test' };
 
 describe('T-965 audience matrix with real resolvers', () => {
