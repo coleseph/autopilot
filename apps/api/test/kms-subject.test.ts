@@ -82,6 +82,15 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
   ),
   'apps/api/src/experience/service.ts::createExperienceService>factSource>stagingKey::ImportKeyOpener.open':
     R('principal', 'route passes uid(c); the import row is read under that user’s RLS'),
+  // T-863: a visitor without an account. No KMS: the key and the id come from one key store record.
+  'apps/api/src/start/session.ts::seal::UserKey.encrypt': R(
+    'bound',
+    'the key and the guest id are one record, made by issue()',
+  ),
+  'apps/api/src/start/session.ts::open>text::UserKey.decrypt': R(
+    'bound',
+    'the key and the guest id come from the record that the cookie names',
+  ),
   'apps/api/src/extension/service.ts::createExtensionService>fillSession>key::KeyProvider.get': R(
     'principal',
     'route passes uid(c)',

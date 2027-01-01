@@ -23,7 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import type { Principal } from '../deps';
 import { createTestAuth } from '../../test/auth-helpers';
-import { fakeNotifications } from '../../test/helpers';
+import { fakeNotifications, fakeStart } from '../../test/helpers';
 import {
   fakeAnswers,
   fakeCopySheet,
@@ -143,6 +143,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         auth: createTestAuth().services,
         support: createSupportService(),
         notifications: fakeNotifications,
+        start: fakeStart,
         filesRepo,
         files: createFilesService({
           repo: filesRepo,
