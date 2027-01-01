@@ -158,6 +158,16 @@ export function createClient(opts: ClientOptions) {
       put: (...a: ArgsTuple<R['currentEmployer.put']>) =>
         callRoute(routes['currentEmployer.put'], a[0], opts),
     },
+    events: {
+      calendar: (...a: ArgsTuple<R['events.calendar']>) =>
+        callRoute(routes['events.calendar'], a[0], opts),
+      cancel: (...a: ArgsTuple<R['events.cancel']>) =>
+        callRoute(routes['events.cancel'], a[0], opts),
+      get: (...a: ArgsTuple<R['events.get']>) => callRoute(routes['events.get'], a[0], opts),
+      list: (...a: ArgsTuple<R['events.list']>) => callRoute(routes['events.list'], a[0], opts),
+      register: (...a: ArgsTuple<R['events.register']>) =>
+        callRoute(routes['events.register'], a[0], opts),
+    },
     experience: {
       factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
         callRoute(routes['experience.factCreate'], a[0], opts),

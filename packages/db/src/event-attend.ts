@@ -126,3 +126,16 @@ export async function cancelEventRegistration(tx: Tx, eventId: string): Promise<
   );
   return res.rows[0]?.done === true;
 }
+
+/** Audit row for a registration or a cancel: ids and a fixed reason only (T-837 part 2). */
+export async function auditEventAction(
+  tx: Tx,
+  userId: string,
+  action: 'event.registered' | 'event.cancelled',
+  targetId: string,
+  traceId: string,
+): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
+    VALUES (${userId}, ${`user:${userId}`}, ${action}, 'event', ${targetId}, 'user_request', ${traceId})`);
+}

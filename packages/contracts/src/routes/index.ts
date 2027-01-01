@@ -71,6 +71,7 @@ import {
   experienceNotesCurrent,
   experienceNotesDelete,
 } from './experience-notes';
+import { eventsCalendar, eventsCancel, eventsGet, eventsList, eventsRegister } from './events';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -196,6 +197,11 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
+  'events.list': eventsList,
+  'events.get': eventsGet,
+  'events.register': eventsRegister,
+  'events.cancel': eventsCancel,
+  'events.calendar': eventsCalendar,
   'applications.snapshot': applicationsSnapshot,
   'applications.list': applicationsList,
   'applications.detail': applicationsDetail,

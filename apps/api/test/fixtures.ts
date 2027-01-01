@@ -37,6 +37,11 @@ export const fixtures: Record<string, RouteFixture> = {
   'support.grants_list': {},
   'support.grants_revoke': { params: { grantId: R1 } },
   'support.activity': {},
+  'events.list': {},
+  'events.get': { params: { eventId: R1 } },
+  'events.register': { params: { eventId: R1 } },
+  'events.cancel': { params: { eventId: R1 } },
+  'events.calendar': { params: { eventId: R1 } },
   'interviews.list': {},
   'interviews.schedule': {
     params: { itemId: R1 },
