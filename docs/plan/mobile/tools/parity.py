@@ -120,7 +120,8 @@ row("Let employers find me", ["settings/visibility"],
     "Web first (T-975 part 4a). The phone needs the visibility routes opened to the phone audience, then the same screen")
 row("AI consent", ["settings/privacy"], [], "aiConsent.get aiConsent.put aiConsent.withdraw", "T-924",
     "The phone's Privacy and AI screen: the answer, the disclosure, Allow AI or Not now, and Turn AI off. Its first-run step is T-925")
-row("Saved searches", [], [], "savedSearches.list savedSearches.create savedSearches.patch savedSearches.delete", "T-917",
+row("Saved searches", ["jobs/saved"],
+    a("jobs/saved", "createSavedSearchAction pauseSavedSearchAction deleteSavedSearchAction"), "savedSearches.list savedSearches.create savedSearches.patch savedSearches.delete", "T-917",
     "Save a search with its filters, name it, hear about new matches in the app, by email or by push, at once, daily or weekly. Web first; the phone follows with the routes")
 row("Current employer", ["settings/employer"],
     a("settings/employer", "requestEmployerCodeAction saveEmployerAction"), "currentEmployer.get currentEmployer.patch currentEmployer.put", "T-931",
