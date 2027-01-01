@@ -384,6 +384,3 @@ export async function recordRunnerTrace(
     endedAt: new Date(),
   });
 }
-
-/** T-759: the cap's places are part of the attempt's lifetime, so they share its entry point. */
-export * from './runner-slots.js';
