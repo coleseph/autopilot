@@ -21,6 +21,9 @@ export const AUTO_EGRESS_DOMAINS: readonly string[] = [
  * subnets, and the Network Firewall lets those subnets reach only that vendor's exact hosts (plus
  * the shared asset domains). SNI names a host, not a tenant, so this is the finest pin TLS allows;
  * another tenant's board on the same host stays covered by the browser host pin and SubmitGate.
+ *
+ * Add a vendor at the END only: the runner network hands out address blocks in this order, and a
+ * vendor put in the middle moves the subnets of those after it (T-759; infra layout test).
  */
 export const AUTO_VENDORS = ['greenhouse', 'lever', 'ashby'] as const;
 export type AutoVendor = (typeof AUTO_VENDORS)[number];
@@ -64,6 +67,10 @@ export const AUTO_VENDOR_EGRESS: Readonly<Record<AutoVendor, VendorEgress>> = {
  * The most attempts of one vendor running at once. Every task takes one address in its vendor's
  * subnet of one AZ, so each such subnet must hold this many (infra test); past it RunTask fails
  * and the attempt fails closed (no task, the hand-off file deleted).
+ *
+ * NOT ENFORCED YET: only infra tests read this number. Nothing in the launcher or the API counts
+ * running attempts, so until T-759 AC 3 is built the real stop is the subnet size (about 251 per
+ * zone). AC 3 must be built before the first run against a real hiring system, pilot included.
  */
 export const AUTO_MAX_CONCURRENT_ATTEMPTS_PER_VENDOR = 25;
 

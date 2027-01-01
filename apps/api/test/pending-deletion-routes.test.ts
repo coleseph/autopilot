@@ -50,8 +50,7 @@ describe('the deletion grace period allowlist (T-810)', () => {
     const failures: string[] = [];
     let refused = 0;
     for (const c of signedInRoutes(routeTable)) {
-      const audiences =
-        c.auth.kind === 'public' || c.auth.kind === 'system' ? [] : c.auth.audiences;
+      const audiences = 'audiences' in c.auth ? c.auth.audiences : [];
       for (const audience of audiences) {
         const fx = fixtures[c.id] ?? {};
         const url = c.path.replace(/:([A-Za-z0-9_]+)/g, (_m, k: string) => fx.params?.[k] ?? R1);
