@@ -8,6 +8,7 @@ export * from './match-placement.js';
 export * from './hiring-systems.js';
 export * from './submission-terms.js';
 export * from './submission-terms-resolve.js';
+export * from './fill-terms.js';
 export * from './route-health.js';
 export * from './send-route.js';
 export { sha256Hex } from './sha256.js';
