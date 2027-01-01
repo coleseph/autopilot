@@ -71,8 +71,8 @@ async function main(): Promise<void> {
       const out = await withSystemTx(worker, request, async (tx) => {
         const due = await dueSavedSearches(tx, ceiling, BATCH);
         let added = 0;
-        for (const s of due) added += await matchSavedSearch(tx, s, ceiling, new Date());
-        return { n: due.length, added };
+        for (const s of due.searches) added += await matchSavedSearch(tx, s, ceiling, new Date());
+        return { n: due.searches.length, added };
       });
       if (out.n === 0) break;
       done += out.n;

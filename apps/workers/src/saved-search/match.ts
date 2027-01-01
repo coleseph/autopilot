@@ -24,6 +24,7 @@ export interface SavedSearchMatchDeps {
 export interface SavedSearchMatchSummary {
   readonly batches: number;
   readonly searches: number;
+  readonly skipped: number;
   readonly alerts: number;
 }
 
@@ -43,19 +44,21 @@ export async function runSavedSearchMatch(
   let batches = 0;
   let searches = 0;
   let alerts = 0;
+  let skipped = 0;
   while (batches < maxBatches && opts.signal?.aborted !== true) {
     const out = await deps.data.withSystemTx(request, async (tx) => {
       const due = await dueSavedSearches(tx, ceiling, batch);
       let added = 0;
-      for (const s of due)
+      for (const s of due.searches)
         added += await matchSavedSearch(tx, s, ceiling, (deps.now ?? (() => new Date()))());
-      return { due: due.length, added };
+      return { due: due.searches.length + due.skipped, skipped: due.skipped, added };
     });
     if (out.due === 0) break;
     batches += 1;
     searches += out.due;
+    skipped += out.skipped;
     alerts += out.added;
     if (out.due < batch) break;
   }
-  return { batches, searches, alerts };
+  return { batches, searches, skipped, alerts };
 }

@@ -50,8 +50,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-963 part 2: matching saved search
         const ceiling = await indexCeiling(tx);
         const due = await dueSavedSearches(tx, ceiling, 1000);
         let added = 0;
-        for (const s of due) added += await matchSavedSearch(tx, s, ceiling, new Date());
-        return { due: due.length, added };
+        for (const s of due.searches) added += await matchSavedSearch(tx, s, ceiling, new Date());
+        return { due: due.searches.length, skipped: due.skipped, added };
       },
     );
   const alerts = async (user: string) =>
@@ -110,9 +110,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-963 part 2: matching saved search
   it('T-963 AC 1: finds the roles that match, once, and a second run adds nothing', async () => {
     await search(A, { remote: ['remote'] });
     const first = await run();
-    expect(first).toEqual({ due: 1, added: 10 });
+    expect(first).toEqual({ due: 1, skipped: 0, added: 10 });
     expect(await alerts(A)).toBe(10);
-    expect(await run()).toEqual({ due: 0, added: 0 });
+    expect(await run()).toEqual({ due: 0, skipped: 0, added: 0 });
     expect(await alerts(A)).toBe(10);
   });
 
@@ -157,8 +157,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-963 part 2: matching saved search
       withSystemTx(worker, { scope, reason: 'check scope', trace: testTraceOrigin() }, async (tx) =>
         dueSavedSearches(tx, 10 ** 9, 10),
       );
-    expect((await asWorker('saved_search_match')).length).toBeGreaterThan(0);
-    expect(await asWorker('visibility_stats')).toEqual([]);
+    expect((await asWorker('saved_search_match')).searches.length).toBeGreaterThan(0);
+    expect(await asWorker('visibility_stats')).toEqual({ searches: [], skipped: 0 });
     // The worker's only write to a search is how far it has looked.
     await expect(
       withSystemTx(
@@ -167,6 +167,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-963 part 2: matching saved search
         (tx) => tx.execute(sql.raw("UPDATE saved_searches SET name = 'x'")),
       ),
     ).rejects.toThrow();
+  });
+
+  it('T-963 AC 1: a stored search that does not parse is skipped once and never stops the others', async () => {
+    const good = await search(A, { q: 'late engineer' });
+    const bad = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO saved_searches (user_id, name, filters, seen_seq)
+         VALUES ($1, 'n', $2::jsonb, 0) RETURNING id`,
+        [B, JSON.stringify({ title: 'not-a-list', minPay: 'x' })],
+      )
+    ).rows[0]?.id as string;
+    await newRole('remote');
+    const before = await alerts(A);
+    const out = await run();
+    expect(out.skipped).toBe(1);
+    expect(await alerts(A)).toBeGreaterThan(before);
+    // The bad one is moved up to the ceiling, so it is not read again until its filters are saved anew.
+    expect((await run()).skipped).toBe(0);
+    const seen = await pool.query<{ seen_seq: string }>(
+      'SELECT seen_seq::text FROM saved_searches WHERE id = $1',
+      [bad],
+    );
+    expect(Number(seen.rows[0]?.seen_seq)).toBeGreaterThan(0);
+    await pool.query('DELETE FROM saved_searches WHERE id IN ($1, $2)', [good, bad]);
   });
 });
 

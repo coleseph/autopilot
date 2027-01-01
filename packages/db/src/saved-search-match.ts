@@ -6,6 +6,7 @@
  * merged duplicate of one already alerted is skipped too. Runs inside the `saved_search_match`
  * system scope; nothing here reads a search's name, and the text query goes in as a bound parameter.
  */
+import { SavedSearchFilters } from '@autopilot/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { placesWithin, searchFilters, type RoleSearchInput } from './job-search-query.js';
 import type { Tx } from './tx.js';
@@ -45,22 +46,44 @@ export async function indexCeiling(tx: Tx): Promise<number> {
   return Number(res.rows[0]?.m ?? 0);
 }
 
-/** Live searches that have not looked at everything up to `ceiling`, the furthest behind first. */
-export async function dueSavedSearches(
-  tx: Tx,
-  ceiling: number,
-  limit: number,
-): Promise<DueSearch[]> {
+export interface DueResult {
+  readonly searches: DueSearch[];
+  /** Live searches whose stored filters no longer parse: skipped, and left for the person to fix. */
+  readonly skipped: number;
+}
+
+/**
+ * Live searches that have not looked at everything up to `ceiling`, the furthest behind first. A
+ * search whose stored filters do not parse is skipped and moved up to the ceiling, so it never
+ * stops the others and is not read again; saving new filters resets it (the repository does that).
+ */
+export async function dueSavedSearches(tx: Tx, ceiling: number, limit: number): Promise<DueResult> {
   const res = await tx.execute<{ id: string; user_id: string; filters: unknown; seen_seq: string }>(
     sql`SELECT id, user_id, filters, seen_seq::text AS seen_seq FROM saved_searches
         WHERE NOT paused AND seen_seq < ${ceiling} ORDER BY seen_seq, id LIMIT ${limit}`,
   );
-  return res.rows.map((r) => ({
-    id: r.id,
-    userId: r.user_id,
-    filters: r.filters as SavedFilters,
-    seenSeq: Number(r.seen_seq),
-  }));
+  const searches: DueSearch[] = [];
+  const bad: string[] = [];
+  for (const r of res.rows) {
+    const parsed = SavedSearchFilters.safeParse(r.filters);
+    if (!parsed.success) bad.push(r.id);
+    else
+      searches.push({
+        id: r.id,
+        userId: r.user_id,
+        filters: parsed.data as SavedFilters,
+        seenSeq: Number(r.seen_seq),
+      });
+  }
+  if (bad.length > 0) {
+    await tx.execute(
+      sql`UPDATE saved_searches SET seen_seq = ${ceiling} WHERE id IN (${sql.join(
+        bad.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})`,
+    );
+  }
+  return { searches, skipped: bad.length };
 }
 
 /** The search-page input for saved filters; the sort is only a placeholder, matching does not rank. */
