@@ -78,3 +78,9 @@ export const applicationsWithdraw = defineContract({
   response: z.object({ state: z.literal('withdrawn'), withdrawnAt: z.iso.datetime() }),
   auth: applicationOwner,
 });
+
+export const inAppSendRoutes = {
+  'applications.send': applicationsSend,
+  'applications.receipt': applicationsReceipt,
+  'applications.withdraw': applicationsWithdraw,
+} as const;
