@@ -241,7 +241,7 @@ CREATE INDEX "employer_audit_events_copy_idx" ON "employer_audit_events" USING b
 --> statement-breakpoint
 ALTER TABLE "employer_audit_events" DROP CONSTRAINT "employer_audit_events_actor_ck";
 --> statement-breakpoint
-ALTER TABLE "employer_audit_events" ADD CONSTRAINT "employer_audit_events_actor_ck" CHECK ("employer_user_id" IS NOT NULL OR "action" LIKE 'verification.%' OR "action" IN ('job.listed', 'job.rechecked', 'job.held', 'job.closed_due', 'job.staff_cleared', 'job.staff_sent_back', 'application.withdrawn'));
+ALTER TABLE "employer_audit_events" ADD CONSTRAINT "employer_audit_events_actor_ck" CHECK ("employer_user_id" IS NOT NULL OR "action" LIKE 'verification.%' OR "action" LIKE 'system.%' OR "action" IN ('job.listed', 'job.rechecked', 'job.held', 'job.closed_due', 'job.staff_cleared', 'job.staff_sent_back', 'application.withdrawn'));
 --> statement-breakpoint
 CREATE POLICY "audit_events_org_test_insert" ON "audit_events" AS PERMISSIVE FOR INSERT TO autopilot_migrator
   WITH CHECK ("user_id" IS NULL AND "actor" LIKE 'support:%' AND "action" = 'employer_org.test_changed');
