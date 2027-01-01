@@ -143,7 +143,9 @@ describe('T-754 D12: the script checks where it landed', () => {
       ok: false,
       reason: 'wrong_place',
     });
-    expect(r.ids()).toEqual(['extension.step_fill_open']);
+    // The old session ends there, so a new job in this tab can open its own (Security, point 4).
+    expect(r.ids()).toEqual(['extension.step_fill_open', 'extension.step_fill_ended']);
+    expect(await r.step.sessions.get(7)).toBeNull();
   });
 
   it('an address that changes while the server answers: the fill refuses and nothing is kept', async () => {

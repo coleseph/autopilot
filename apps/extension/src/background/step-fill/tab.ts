@@ -16,10 +16,18 @@ export interface TabDeps {
   readonly scripts: readonly string[];
 }
 
-/** The tab's address as the browser reports it, never as a page or message says. Null if hidden. */
+/**
+ * The tab's address as the browser reports it, never as a page or message says, without its
+ * fragment. Null if hidden.
+ */
 export async function pageUrl(deps: TabDeps, tabId: number): Promise<string | null> {
   try {
-    return (await deps.chrome.tabs.get(tabId)).url ?? null;
+    const raw = (await deps.chrome.tabs.get(tabId)).url;
+    if (raw === undefined) return null;
+    // What follows `#` can hold a token of the site: it never leaves (Security, part 4 point 5).
+    const u = new URL(raw);
+    u.hash = '';
+    return u.href;
   } catch {
     return null;
   }

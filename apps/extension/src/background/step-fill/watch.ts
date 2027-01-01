@@ -37,14 +37,45 @@ export interface WatchDeps extends TabDeps {
   changed(tabId: number): void;
 }
 
-/** Ends the session on the server and forgets it here. A failed call still forgets it. */
+type EndDeps = Pick<WatchDeps, 'api' | 'sessions'>;
+
+/** Tells the server of one check; true once it took it. */
+async function sendEnded(deps: EndDeps, sessionId: string, reason: Ending): Promise<boolean> {
+  try {
+    await deps.api.call(extensionStepFillEnded, { body: { sessionId, reason } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sends again every check the server has not taken yet (D16; Security, part 4 point 2). A check
+ * stays until `ended` answered, so no later `open` can forget it.
+ */
+export async function flushChecks(deps: EndDeps): Promise<void> {
+  for (const c of await deps.sessions.checks()) {
+    if (await sendEnded(deps, c.sessionId, c.reason)) await deps.sessions.removeCheck(c.sessionId);
+  }
+}
+
+/**
+ * Ends the session on the server and forgets it here. A failed call still forgets the session, but
+ * a check is kept as pending until the server has it.
+ */
 export async function endSession(deps: WatchDeps, tabId: number, reason: Ending): Promise<void> {
   const s = await deps.sessions.get(tabId);
   if (s === null) return;
+  const isCheck = reason === 'check' || reason === 'blocked';
+  if (isCheck)
+    await deps.sessions.addCheck({
+      sessionId: s.sessionId,
+      applicationId: s.applicationId,
+      reason,
+    });
   await deps.sessions.drop(tabId);
-  await deps.api
-    .call(extensionStepFillEnded, { body: { sessionId: s.sessionId, reason } })
-    .catch(() => undefined);
+  if ((await sendEnded(deps, s.sessionId, reason)) && isCheck)
+    await deps.sessions.removeCheck(s.sessionId);
   deps.changed(tabId);
 }
 
