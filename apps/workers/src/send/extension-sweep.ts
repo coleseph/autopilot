@@ -44,9 +44,9 @@ export async function runExtensionSweep(deps: ExtensionSweepDeps): Promise<Exten
   for (const { userId, attemptId } of silent) {
     const ended = await data.withUserTx(userId, async (tx) => {
       const attempt = await getAttempt(tx, attemptId);
-      const to = await closeAttempt(tx, attemptId, {
-        outcome: attempt?.state === 'submit_intent' ? 'unclear' : 'lost',
-      });
+      const to = await closeAttempt(tx, attemptId, (end) => ({
+        outcome: end === 'settled' ? 'unclear' : 'lost',
+      }));
       if (attempt === null || to !== 'settled') return to;
       await finishUnconfirmedSend(tx, {
         userId,

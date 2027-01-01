@@ -5,12 +5,11 @@
  */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { SEND_APPROVAL_VERSION, type ExtensionPageFacts } from '@autopilot/contracts';
+import type { ExtensionPageFacts } from '@autopilot/contracts';
 import { UserKey } from '@autopilot/crypto';
 import {
   applyTransition,
   recordFormSchema,
-  writeGrant,
   type DataAccess,
   type DataAccessHandle,
 } from '@autopilot/db';
@@ -19,7 +18,6 @@ import {
   DATABASE_URL,
   loginDataAccess,
   pairBrowser,
-  seedQueuedAuto,
   seedSendablePosting,
   setRouteAudience,
   TEST_TERMS_FLAGS,
@@ -28,7 +26,14 @@ import {
 import { installTestTracer, originIt } from '@autopilot/observability/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
-import { browserApp, PROD, saveEmailAnswer, STAGING } from '../../test/extension-send-app';
+import {
+  browserApp,
+  grantSends,
+  inOrder,
+  PROD,
+  queueSend,
+  STAGING,
+} from '../../test/extension-send-app';
 import { confirmTermsForTest, EMAIL_ONLY_FORM } from '../../test/terms';
 import type { Database } from '../deps';
 import { createSendApprovalService } from '../send-approval/service';
@@ -67,32 +72,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
     return row;
   };
 
-  const waiting = async (): Promise<string> => {
-    const id = await seedQueuedAuto(tdb.pool, { userId: A, jobId: baseJob, profileId });
-    await data.withUserTx(A, async (tx) => {
-      const trace = testTraceOrigin();
-      for (const event of ['start_draft', 'draft_ready', 'route_to_lane'] as const)
-        await applyTransition(tx, { applicationId: id, event, actor: 'system', trace });
-      await saveEmailAnswer(tx, A, id);
-    });
-    return id;
-  };
-  const grant = () =>
-    data.withUserTx(A, (tx) =>
-      writeGrant(tx, A, {
-        approvalId: randomUUID(),
-        textVersion: SEND_APPROVAL_VERSION,
-        scope: {
-          profileIds: [profileId],
-          dailyLimit: 20,
-          minFit: 50,
-          excludedCompanyIds: [],
-          answerGroups: ['contact'],
-        },
-        client: 'web',
-        at: new Date(),
-      }),
-    );
+  const waiting = () => queueSend(tdb.pool, data, { userId: A, jobId: baseJob, profileId });
+  const grant = () => grantSends(data, A, profileId);
 
   const call = (step: string, body?: object, who: { user?: string; pid?: string } = {}) =>
     app.inject({
@@ -384,6 +365,24 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
         [[closed.id, stopped.id, raced.id, taken.id]],
       ),
     ).toEqual([]);
+  });
+
+  it('T-957 AC 5: asking for work never ends an attempt that is being told to send', async () => {
+    const { id, a, p } = await permitted();
+    const send = async () => redeem(a, p);
+    const [go, asked] = await inOrder(tdb.pool, id, send, next);
+    expect([go.json(), asked]).toEqual([{ go: true }, { idle: 'nothing_waiting' }]);
+    expect(await report(a, 'submitted')).toBe(200);
+    expect((await head(id)).state).toBe('submitted');
+  });
+
+  it('T-957 AC 3: an attempt that asking for work has ended gets no go', async () => {
+    const { id, a, p } = await permitted();
+    const send = async () => redeem(a, p);
+    const [asked, refused] = await inOrder(tdb.pool, id, next, send);
+    expect([asked.attempt?.applicationId, refused.statusCode]).toEqual([id, 403]);
+    expect(await reasons(a)).toEqual(['attempt_not_live']);
+    expect((await head(id)).state).toBe('auto_ready');
   });
 
   it('T-957 AC 7: a page the browser may not send goes to one click with its reason', async () => {
