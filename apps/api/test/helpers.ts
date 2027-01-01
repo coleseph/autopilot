@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
 import type { InsightsService } from '../src/insights/types';
 import type { DocumentsService } from '../src/applications/documents-types';
+import type { NotesService } from '../src/experience/notes-types';
 import { ConfigSchema, type Config } from '../src/config';
 import type { AppDeps, Database, Principal } from '../src/deps';
 import { createFilesService } from '../src/files/service';
@@ -30,6 +31,7 @@ import type { AiConsentService } from '../src/ai-consent/types';
 import type { CompanyPagesService } from '../src/company-pages/types';
 import type { StartService } from '../src/start/types';
 import type { CurrentEmployerService } from '../src/current-employer/types';
+import type { SavedSearchService } from '../src/saved-searches/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
@@ -258,10 +260,28 @@ export const fakeCurrentEmployer: CurrentEmployerService = {
   save: () => Promise.resolve(FAKE_EMPLOYER_VIEW),
 };
 
+const FAKE_SAVED_SEARCH = {
+  id: '0190f000-0000-7000-8000-0000000000b1',
+  name: 'Staff engineer',
+  filters: {},
+  cadence: 'daily' as const,
+  byEmail: false,
+  byPush: false,
+  paused: false,
+  createdAt: '2026-12-31T00:00:00.000Z',
+};
+export const fakeSavedSearches: SavedSearchService = {
+  list: () => Promise.resolve({ items: [] }),
+  create: () => Promise.resolve(FAKE_SAVED_SEARCH),
+  patch: () => Promise.resolve(FAKE_SAVED_SEARCH),
+  remove: () => Promise.resolve({ deleted: true }),
+};
+
 /** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
 export const fakeGmail: GmailConnectService = {
   status: () =>
     Promise.resolve({
+      offered: true,
       connected: false,
       status: 'not_connected',
       mode: null,
@@ -490,6 +510,26 @@ const FAKE_ITEM = {
   isCurrent: false,
   facts: [],
 };
+const fakeNote = {
+  id: R1,
+  label: 'volunteering' as const,
+  status: 'question' as const,
+  round: 1 as const,
+  question: 'When was this?',
+  errorCode: null,
+  text: 'I ran the chess club.',
+  reading: null,
+  expiresAt: '2027-01-01T00:00:00.000Z',
+};
+/** Static notes service for route-level tests; the real one is exercised in notes.int.test.ts. */
+export const fakeExperienceNotes: NotesService = {
+  ownsNote: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  create: () => Promise.resolve(fakeNote),
+  current: () => Promise.resolve(fakeNote),
+  answer: () => Promise.resolve(fakeNote),
+  confirm: () => Promise.resolve({ itemId: R1, factIds: [R1] }),
+  delete: () => Promise.resolve(),
+};
 /** Static experience service for route-level tests; the real one is exercised in experience.int.test.ts. */
 /** Static needs-you service for route-level tests; the real one is exercised in needs-you.int.test.ts. */
 export const fakeDocuments: DocumentsService = {
@@ -535,6 +575,7 @@ export const fakeInterviews: InterviewsService = {
   list: () => Promise.resolve([]),
   schedule: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'scheduled' }),
   link: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'to_schedule' }),
+  setKind: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'to_schedule' }),
   thankYou: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'done' }),
   dismiss: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'dismissed' }),
   prepPack: (_tx, _u, itemId) =>
@@ -695,6 +736,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     start: fakeStart,
     sendApproval: fakeSendApproval,
     currentEmployer: fakeCurrentEmployer,
+    savedSearches: fakeSavedSearches,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {
       search: () => Promise.resolve({ results: [], next: null }),
@@ -706,6 +748,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     gmail: fakeGmail,
     answers: fakeAnswers,
     experience: fakeExperience,
+    experienceNotes: fakeExperienceNotes,
     applications: fakeApplications,
     copySheet: fakeCopySheet,
     needsYou: fakeNeedsYou,

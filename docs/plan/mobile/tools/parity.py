@@ -55,6 +55,9 @@ row("Resume import", [], a("experience", "importResumeAction"),
     "files.createUpload files.complete files.get experience.importsCreate experience.importsGet", "T-922", "System document picker")
 row("First resume from confirmed facts", [], [], "experience.resumeGet experience.resumeFile", "T-922",
     "Planned (T-741): the phone shows the lines and hands the file to the share sheet; the web page comes in T-741 part 3")
+row("Start without a resume: the note and its lines", [], [],
+    "experience.notesCreate experience.notesCurrent experience.notesAnswer experience.notesConfirm experience.notesDelete", "T-922",
+    "Planned (T-741): the phone note screen comes after the web pages of part 3")
 row("Answers bank", ["answers"], a("answers", "saveAnswerAction"), "answers.list answers.put", "T-923")
 row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
     a("answers", "saveSelfIdAction requestRevealCodeAction verifyRevealCodeAction revealSelfIdAction"),
@@ -67,7 +70,7 @@ row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "mod
 row("Connect Gmail", [], a("inbox", "connectAction") + a("inbox/callback", "GET"),
     "inbox.gmail_connect_start inbox.gmail_connect_complete", "T-926", "Google consent in the system browser")
 row("Interview queue", ["interviews"], a("interviews", "interviewAction"),
-    "interviews.list interviews.schedule interviews.link interviews.thankYou interviews.dismiss", "T-927")
+    "interviews.list interviews.schedule interviews.link interviews.kind interviews.thankYou interviews.dismiss", "T-927")
 row("Prep pack and stories", ["interviews/[itemId]", "interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
     "interviews.prepPack interviews.prepPackRegenerate stories.edit stories.hide", "T-927")
 row("Practice sessions", ["interviews/practice", "interviews/practice/[sessionId]"],
@@ -106,6 +109,8 @@ row("Send approval: status and stop", ["settings/sending"],
     "The phone shows whether automatic sending is on and one Stop button. Turning it on, widening and narrowing stay on the web until the full page lands, which needs step-up in the app")
 row("AI consent", ["settings/privacy"], [], "aiConsent.get aiConsent.put aiConsent.withdraw", "T-924",
     "The phone's Privacy and AI screen: the answer, the disclosure, Allow AI or Not now, and Turn AI off. Its first-run step is T-925")
+row("Saved searches", [], [], "savedSearches.list savedSearches.create savedSearches.patch savedSearches.delete", "T-917",
+    "Save a search with its filters, name it, hear about new matches in the app, by email or by push, at once, daily or weekly. Web first; the phone follows with the routes")
 row("Current employer", ["settings/employer"],
     a("settings/employer", "requestEmployerCodeAction saveEmployerAction"), "currentEmployer.get currentEmployer.patch currentEmployer.put", "T-931",
     "Asked once before the first automatic send: never apply there, as usual, I have left, or no employer now. Loosening an exclusion needs step-up (the put)")

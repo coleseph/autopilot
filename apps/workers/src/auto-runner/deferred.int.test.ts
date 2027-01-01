@@ -35,6 +35,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 a deferred send at the orches
   let launches = 0;
   /** What the click gate does to the application while the runner holds its bundle. */
   let atClick: ((applicationId: string) => Promise<void>) | null = null;
+  /** The runner dies without a report, and the click gate acts only from this launch on. */
+  let dies: { readonly clickFrom: number } | null = null;
 
   const q = async <T extends object>(sql: string, args: unknown[] = []): Promise<T[]> =>
     (await tdb.pool.query<T>(sql, args)).rows;
@@ -61,7 +63,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 a deferred send at the orches
       const p = parseAttemptToken(req.token);
       if (p === null) throw new Error('bad token');
       await data.withSystemTx(sys, (tx) => claimBundle(tx, p));
-      await atClick?.(req.applicationId);
+      if (dies === null || launches >= dies.clickFrom) await atClick?.(req.applicationId);
+      if (dies !== null) return { taskArn: `arn:task/${req.attemptId}` };
       await data.withSystemTx(sys, (tx) =>
         settleWithToken(tx, p, {
           outcome: 'refused',
@@ -193,6 +196,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 a deferred send at the orches
     expect(launches).toBe(1);
     expect(await head(id)).toEqual({ state: 'auto_ready', lane: 'auto', waiting: true });
     expect(await events(id, 'demote_lane')).toBe(0);
+  });
+
+  it('T-956 part 6 (W2 on #899): a last attempt that dies after the gate deferred the send leaves it waiting, not in review', async () => {
+    launches = 0;
+    dies = { clickFrom: 2 };
+    atClick = (id) => move(id, 'defer_send').then(() => undefined);
+    try {
+      const id = await newApp();
+      expect(await run(id)).toBe('skipped');
+      expect(launches).toBe(2);
+      expect(await head(id)).toEqual({ state: 'auto_ready', lane: 'auto', waiting: true });
+      expect(await events(id, 'demote_lane')).toBe(0);
+    } finally {
+      dies = null;
+    }
   });
 
   it('a click the gate sent to review is not moved a second time', async () => {

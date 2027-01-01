@@ -33,6 +33,7 @@ import { currentOrigin, withSpan, type Logger } from '@autopilot/observability';
 import { classifyMessage, type EmailModel } from '../classifier/classify.js';
 import { displayNameOf, matchOutcome } from '../outcomes/match.js';
 import { interviewFacts } from '../scheduling/facts.js';
+import { suggestKind } from '../scheduling/kind.js';
 import { parseInvitation } from '../scheduling/ics.js';
 import { refreshTokenRef } from './connect.js';
 import { GoogleHttpError } from './google-http.js';
@@ -212,6 +213,7 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
             emailEventId: eventId,
             applicationId: match?.kind === 'transition' ? match.applicationId : null,
             ...interview,
+            kind: suggestKind(email.subject, email.text),
             trace: currentOrigin(),
           });
         if (invitation !== null && itemId !== null)

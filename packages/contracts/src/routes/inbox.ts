@@ -11,6 +11,8 @@ const WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
 export const GmailMode = z.enum(['dry_run', 'active']);
 
 export const GmailStatus = z.object({
+  /** False while Gmail is switched off (T-1018): no page offers the connection. */
+  offered: z.boolean(),
   connected: z.boolean(),
   status: z.enum(['not_connected', 'active', 'revoked', 'disconnecting', 'error']),
   mode: GmailMode.nullable(),

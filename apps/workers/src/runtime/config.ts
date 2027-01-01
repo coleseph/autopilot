@@ -105,6 +105,11 @@ export const WorkerBootSchema = z.object({
   // scripted: the T-728 system test only (refused outside dev/test by systemTestIssues).
   LLM_MODE: optional(z.enum(['replay', 'record', 'live', 'scripted'])),
   LLM_ALLOW_LIVE: optional(z.literal('1')),
+  /**
+   * The most the product may spend on models in one UTC day, in USD (T-980 D4). Cut into pots; a
+   * missing ceiling must not mean no ceiling, so it is required whenever the live transport is on.
+   */
+  LLM_DAILY_CEILING_USD: optional(z.coerce.number().positive().max(1_000)),
   CI: optional(z.string()),
   ANTHROPIC_API_KEY: optional(z.string().min(20)),
   VOYAGE_API_KEY: optional(z.string().min(20)),
@@ -313,6 +318,8 @@ function llmIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
   if (cfg.LLM_MODE === 'live') {
     if (cfg.LLM_ALLOW_LIVE === undefined)
       issues.push({ path: 'LLM_ALLOW_LIVE', message: 'is required when LLM_MODE=live' });
+    if (cfg.LLM_DAILY_CEILING_USD === undefined)
+      issues.push({ path: 'LLM_DAILY_CEILING_USD', message: 'is required when LLM_MODE=live' });
     // The gmail role classifies mail and embeds nothing, so it is never given the Voyage key.
     const keys =
       cfg.WORKER_ROLE === 'gmail'

@@ -179,6 +179,16 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['experience.itemDelete'], a[0], opts),
       itemUpdate: (...a: ArgsTuple<R['experience.itemUpdate']>) =>
         callRoute(routes['experience.itemUpdate'], a[0], opts),
+      notesAnswer: (...a: ArgsTuple<R['experience.notesAnswer']>) =>
+        callRoute(routes['experience.notesAnswer'], a[0], opts),
+      notesConfirm: (...a: ArgsTuple<R['experience.notesConfirm']>) =>
+        callRoute(routes['experience.notesConfirm'], a[0], opts),
+      notesCreate: (...a: ArgsTuple<R['experience.notesCreate']>) =>
+        callRoute(routes['experience.notesCreate'], a[0], opts),
+      notesCurrent: (...a: ArgsTuple<R['experience.notesCurrent']>) =>
+        callRoute(routes['experience.notesCurrent'], a[0], opts),
+      notesDelete: (...a: ArgsTuple<R['experience.notesDelete']>) =>
+        callRoute(routes['experience.notesDelete'], a[0], opts),
       resumeFile: (...a: ArgsTuple<R['experience.resumeFile']>) =>
         callRoute(routes['experience.resumeFile'], a[0], opts),
       resumeGet: (...a: ArgsTuple<R['experience.resumeGet']>) =>
@@ -241,6 +251,8 @@ export function createClient(opts: ClientOptions) {
     interviews: {
       dismiss: (...a: ArgsTuple<R['interviews.dismiss']>) =>
         callRoute(routes['interviews.dismiss'], a[0], opts),
+      kind: (...a: ArgsTuple<R['interviews.kind']>) =>
+        callRoute(routes['interviews.kind'], a[0], opts),
       link: (...a: ArgsTuple<R['interviews.link']>) =>
         callRoute(routes['interviews.link'], a[0], opts),
       list: (...a: ArgsTuple<R['interviews.list']>) =>
@@ -374,6 +386,16 @@ export function createClient(opts: ClientOptions) {
     },
     roles: {
       get: (...a: ArgsTuple<R['roles.get']>) => callRoute(routes['roles.get'], a[0], opts),
+    },
+    savedSearches: {
+      create: (...a: ArgsTuple<R['savedSearches.create']>) =>
+        callRoute(routes['savedSearches.create'], a[0], opts),
+      delete: (...a: ArgsTuple<R['savedSearches.delete']>) =>
+        callRoute(routes['savedSearches.delete'], a[0], opts),
+      list: (...a: ArgsTuple<R['savedSearches.list']>) =>
+        callRoute(routes['savedSearches.list'], a[0], opts),
+      patch: (...a: ArgsTuple<R['savedSearches.patch']>) =>
+        callRoute(routes['savedSearches.patch'], a[0], opts),
     },
     selfId: {
       get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),

@@ -22,6 +22,7 @@ import { extractRequirements } from '../routes/extract-requirements.js';
 import { gradeRubric } from '../routes/grade-rubric.js';
 import { parseResume } from '../routes/parse-resume.js';
 import { readStartMessage } from '../routes/read-start-message.js';
+import { readExperienceNote } from '../routes/read-experience-note.js';
 import { rerankMatches } from '../routes/rerank-matches.js';
 import { scorePracticeAnswer } from '../routes/score-practice-answer.js';
 import { tailorResume } from '../routes/tailor-resume.js';
@@ -43,6 +44,7 @@ const routes: readonly LlmRoute<unknown>[] = [
   gradeRubric,
   parseResume,
   readStartMessage,
+  readExperienceNote,
   rerankMatches,
   scorePracticeAnswer,
   tailorResume,

@@ -55,6 +55,8 @@ export const ROUTING_TABLE = {
   /** Reads a visitor's words from an allow-list, no account (T-866): never batched, short (300 tokens out). */
   readStartMessage: sonnetLow(500, 'people', false),
   parseResume: sonnet('medium', 12_000, 'people'),
+  /** Reads the person's own words (S2): never batched, a batch has no zero data retention (T-741 D5). */
+  readExperienceNote: sonnetLow(2_000, 'people', false),
   tailorResume: sonnet('high', 12_000, 'people'),
   answerFreeText: sonnet('medium', 4_000, 'people'),
   coverLetter: sonnet('high', 6_000, 'people'),
