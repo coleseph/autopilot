@@ -38,7 +38,7 @@ function Card({ view }: { readonly view: VisibilityView }) {
     <section aria-label="What employers see">
       <h2>What employers see</h2>
       <p>
-        {c.levelBand.replace('_', ' ')} {c.roleFamily}
+        {c.levelBand.replaceAll('_', ' ')} {c.roleFamily}
         {c.regionCode === null ? '' : `, ${c.regionCode}`}
         {c.workModes.length === 0 ? '' : `, ${c.workModes.join(' or ')}`}
       </p>
