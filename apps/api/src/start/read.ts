@@ -23,7 +23,7 @@ import type { MeteredGuest, StartMeter } from './meter';
 import { startRead, startTitle } from './metrics';
 
 /** A model call that takes longer than this is given up on, and the rules' reading stands. */
-export const MODEL_TIMEOUT_MS = 4_000;
+const MODEL_TIMEOUT_MS = 4_000;
 
 /** What the reader asks of a model: the titles that these words describe. Rejects on any failure. */
 export interface StartModel {

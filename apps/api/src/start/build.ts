@@ -7,10 +7,11 @@ import {
 } from '@autopilot/db';
 import { createGuestNotice, type KvStore } from '@autopilot/kv';
 import { currentOrigin, errorClassOf } from '@autopilot/observability';
+import type { Gateway } from '@autopilot/llm-gateway';
 import type { Logger } from '../deps';
 import { createWordsHolder } from './lexicon-load';
 import { createStartMeter, type StartLimits } from './meter';
-import { createMessageReader, type StartModel } from './read';
+import { createMessageReader, gatewayModel, type StartModel } from './read';
 import type { StartSearch } from './search';
 import { createStartService } from './service';
 import { createGuestSessions } from './session';
@@ -45,8 +46,11 @@ export function buildStart(deps: {
   readonly search?: StartSearch;
   /** The model that reads a visitor's words (T-866). Without it every message is read by rules. */
   readonly model?: StartModel;
+  /** Or the gateway, which makes the model of `gatewayModel`. Compose passes neither until the switch plan opens it (T-874). */
+  readonly gateway?: Pick<Gateway, 'run'>;
 }): StartService {
-  const { data, kv, limits, logger, search = null, model = null } = deps;
+  const { data, kv, limits, logger, search = null } = deps;
+  const model = deps.model ?? (deps.gateway ? gatewayModel(deps.gateway) : null);
   const meter = createStartMeter(kv, limits);
   const failed = (event: string, err: unknown) => {
     logger.warn({ event, error: errorClassOf(err) }, 'start reader step failed');
