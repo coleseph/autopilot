@@ -1,5 +1,6 @@
 /** T-1021: the web application page offers "I sent it myself" and its Undo; the action words refusals. */
 import { SELF_SENT_TEXT } from '@autopilot/app-client/applications';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFixturePipelineSource, FIXTURE_PIPELINE } from '../../../pipeline/fixture.js';
@@ -68,5 +69,24 @@ describe('I sent it myself on the web page (T-1021)', () => {
       summary: [SELF_SENT_TEXT.state],
     });
     registerPipelineSource(source);
+  });
+
+  it('T-1021 AC 8: both new actions and both routes have a parity row', () => {
+    const parity = readFileSync(
+      new URL('../../../../../../docs/plan/mobile/tools/parity.py', import.meta.url),
+      'utf8',
+    );
+    for (const name of [
+      'markSentAction',
+      'undoMarkSentAction',
+      'applications.markSent',
+      'applications.undo_submit',
+    ])
+      expect(parity).toContain(name);
+  });
+
+  it('T-1021 AC 5: the page words the mark as yours, never as confirmed by the site', async () => {
+    expect(SELF_SENT_TEXT.marked).toContain('by you');
+    expect(SELF_SENT_TEXT.marked).not.toMatch(/confirm/iu);
   });
 });

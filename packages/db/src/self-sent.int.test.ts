@@ -130,7 +130,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-1021 I sent it myself', () => {
     expect(open.rows.map((r) => r.reason)).toEqual(['submit_interrupted']);
   });
 
-  it('T-1021 AC 2: mark, undo, mark again takes one place today, and none while undone', async () => {
+  it('T-1021 AC 5: mark, undo, mark again takes one place today, and none while undone', async () => {
     const one = await app('awaiting_review');
     const places = () =>
       withUserTx(db, user, (tx) =>
