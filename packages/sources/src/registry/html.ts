@@ -72,3 +72,60 @@ export function jobPostings(blocks: readonly unknown[]): Record<string, unknown>
   });
   return out;
 }
+
+const MAX_ANCHORS = 2000;
+const MAX_ANCHOR_TEXT = 200;
+
+export interface Anchor {
+  readonly href: string;
+  /** The link's visible text with tags removed and spaces folded, lower case. */
+  readonly text: string;
+}
+
+function hrefOf(tag: string): string | undefined {
+  const at = tag.toLowerCase().indexOf('href=');
+  if (at === -1) return undefined;
+  const quote = tag.charAt(at + 5);
+  if (quote !== '"' && quote !== "'") return undefined;
+  const end = tag.indexOf(quote, at + 6);
+  if (end === -1 || end - at > 2100) return undefined;
+  return tag.slice(at + 6, end).replaceAll('&amp;', '&');
+}
+
+function textOf(inner: string): string {
+  let out = '';
+  let from = 0;
+  while (from < inner.length && out.length < MAX_ANCHOR_TEXT) {
+    const open = inner.indexOf('<', from);
+    out += inner.slice(from, open === -1 ? inner.length : open);
+    if (open === -1) break;
+    const close = inner.indexOf('>', open);
+    if (close === -1) break;
+    out += ' ';
+    from = close + 1;
+  }
+  return out.split(/\s+/).join(' ').trim().slice(0, MAX_ANCHOR_TEXT).toLowerCase();
+}
+
+/** `<a href>` links in document order with their text (T-971). Bounded like the scans above. */
+export function anchors(html: string): Anchor[] {
+  const out: Anchor[] = [];
+  const lower = html.toLowerCase();
+  let from = 0;
+  while (out.length < MAX_ANCHORS) {
+    const open = lower.indexOf('<a', from);
+    if (open === -1) break;
+    from = open + 2;
+    const after = lower.charAt(open + 2);
+    if (after !== ' ' && after !== '\n' && after !== '\t' && after !== '\r') continue;
+    const tagEnd = lower.indexOf('>', open);
+    if (tagEnd === -1) break;
+    const close = lower.indexOf('</a', tagEnd);
+    const innerEnd = close === -1 ? Math.min(html.length, tagEnd + 1 + 2000) : close;
+    from = tagEnd + 1;
+    const href = hrefOf(html.slice(open, tagEnd));
+    if (href === undefined) continue;
+    out.push({ href, text: textOf(html.slice(tagEnd + 1, Math.min(innerEnd, tagEnd + 1 + 2000))) });
+  }
+  return out;
+}

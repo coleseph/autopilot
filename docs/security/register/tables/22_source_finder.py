@@ -19,5 +19,6 @@ table("source_finder_runs", "Discovery", "global", "T-971", "90 days", [
     ("finder", "S0", "", "common_crawl, homepage or posting_link"),
     ("cursor", "S0", "", "where the run stopped, so the next one resumes there"),
     ("requests", "S0"), ("bytes", "S0"), ("started_at", "S0"), ("stopped_at", "S0"),
-    ("stop_reason", "S0", "", "done, requests, bytes, time, lease_lost or error")],
+    ("stop_reason", "S0", "", "done, requests, bytes, time, lease_lost or error"),
+    ("leased_by", "S0", "", "worker id holding the run"), ("lease_until", "S0")],
     note="One row per finder run. Holds no user data.")

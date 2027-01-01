@@ -117,6 +117,11 @@ export const WorkerBootSchema = z.object({
    */
   ENRICH_BATCH: optional(z.literal('1')),
   /**
+   * "1": the source finders run (T-971): the three source_finder.* jobs are registered. They need
+   * the crawl store, like the board health pass. Off by default.
+   */
+  SOURCE_FINDERS: optional(z.literal('1')),
+  /**
    * "1": enrichment uses the combined extractJobFacts route, one model call per posting instead of
    * two (T-713 AC 2). Off by default; turn it on only after the route's live eval passes both old
    * routes' gates.

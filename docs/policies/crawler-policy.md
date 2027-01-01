@@ -7,6 +7,7 @@
 
 - Public job-board APIs that the ATS documents for this purpose (Greenhouse, Lever, Ashby, SmartRecruiters, Workable), and company career pages that publish jobs (Recruitee hosts, JSON-LD career pages).
 - One page of an employer's own careers site, only to repair a link (T-822): when a posting's careers link is `http`, we ask the `https` form of that link once per host and refresh, as a crawled page (robots.txt and the `company` limits apply). If it answers, the link is stored as `https`; if not, or if it is refused, the hiring system's own page for the posting is stored instead. Nothing is retried and no page content is kept. One refresh checks at most 5 different hosts this way; past that, the hiring system's own page is stored without asking. LinkedIn, Indeed and Glassdoor are never asked, and a link to one of them on a hiring system's board is replaced by the system's own page.
+- To find new sources (T-971): Common Crawl's public URL index at `index.commoncrawl.org`, of which we read only the `url` field of each record and never a stored page, and the homepage of a company we know plus at most one careers link on the same host. See "Finding new sources" below.
 - Never LinkedIn, Indeed or Glassdoor (ADR-0011).
 - Never anything behind a login, CAPTCHA, bot challenge or email code.
 
@@ -19,13 +20,44 @@ All workers share these limits through one budget (Valkey, `SharedHostLimiter`).
 | `ats_api`  | `boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com`, `api.smartrecruiters.com`, `apply.workable.com` | 1 s    | 2                   | 6,000      | 2                    |
 | `company`  | every other host (per-company hosts such as `<co>.recruitee.com`, career pages)                                | 2 s    | 1                   | 600        | 1                    |
 
-Overrides (each may only lower its class's limits): none.
+Overrides (each may only lower its class's limits): one, for `index.commoncrawl.org`, in the table under "Finding new sources" below.
 
 ## Rules that always win
 
 1. **Retry-After.** A 429 or 503 pauses the host for every worker until Retry-After (clamped to 24 hours), or an exponential backoff from 30 seconds to 1 hour when the server sends none.
 2. **robots.txt.** Crawled pages are fetched only where robots.txt allows (RFC 9309). A `Crawl-delay` that is stricter than the table lowers the host to one request per delay (at most one an hour). ATS API hosts are called through their public APIs and never robots-checked, so they always keep the class budget. The shared per-window slot is keyed by the window length, so while two workers disagree on a host's Crawl-delay (one has robots.txt cached, one not yet) each can admit one start per its own window: per-window politeness for that host can briefly double. The hourly cap is shared regardless, and the disagreement ends once both have the robots entry.
 3. **Fail closed.** When the shared budget cannot be reached, nothing is fetched. Workers never fall back to per-process limits.
+
+## Finding new sources (T-971)
+
+Three finders propose candidate sources; none of them writes a job or a board. Each run stops at the first of its limits and the next run resumes where it stopped. The limits are `FINDER_BUDGETS` in `packages/sources/src/finders/budgets.ts`, pinned to this table by `budgets.test.ts`. They come on top of the per-host limits above, which every request of a finder also draws from. The finders run only where `SOURCE_FINDERS=1` is set.
+
+<!-- finders:begin -->
+
+| Finder         | Requests per run | Megabytes per run | Minutes per run | Items per run | Hours between runs |
+| -------------- | ---------------- | ----------------- | --------------- | ------------- | ------------------ |
+| `common_crawl` | 200              | 50                | 20              | -             | 24                 |
+| `homepage`     | 1,500            | 150               | 30              | 500           | 6                  |
+| `posting_link` | 0                | 0                 | 5               | 10,000        | 1                  |
+
+<!-- finders:end -->
+
+The one per-host override, pinned to `CRAWL_POLICY.overrides` by `crawl-policy.test.ts`:
+
+<!-- overrides:begin -->
+
+| Host                    | Window | Requests per window | Hourly cap | Why                                                          |
+| ----------------------- | ------ | ------------------- | ---------- | ------------------------------------------------------------ |
+| `index.commoncrawl.org` | 2 s    | 1                   | 300        | A shared public service that asks clients to pace themselves |
+
+<!-- overrides:end -->
+
+- **`common_crawl`** asks only `index.commoncrawl.org`: the list of crawls, then one query per hiring-system address pattern against the newest crawl, one page a request. It reads each crawl once and never an older one. After a crawl is read to the end it makes no request for 7 days, then looks for a new crawl. A 503 or any answer it does not understand ends the run with the cursor unchanged, so the next try is a day later.
+- **`homepage`** makes at most three requests for a company: `robots.txt`, the homepage, and one careers link on the same host. It obeys `robots.txt` for the homepage too, runs no scripts and follows nothing else. A homepage that redirects to another site is not read further.
+- **`posting_link`** makes no request. It reads addresses already in our data.
+- An address on LinkedIn, Indeed, Glassdoor or another job board is never proposed and never fetched by any finder.
+
+**Common Crawl's terms.** Terms of Use at `https://commoncrawl.org/terms-of-use`, last updated 2024-03-07, read 2026-12-31. They grant a limited licence to use the service, forbid interfering with or disrupting it and forging headers, set no attribution rule, and neither permit nor forbid commercial use: they recommend legal advice before any use, commercial use included. That question is on the list for the lawyer, and `SOURCE_FINDERS` stays off for the index finder until it is answered. Their FAQ (read the same day) asks clients of the index server to pause between calls, not to run several at once, to send a proper User-Agent, to slow down on a 503, and to wait 24 hours when blocked. One run at a time (a lease), one request every 2 seconds, our usual User-Agent and the daily cadence meet each of these.
 
 ## Identification
 

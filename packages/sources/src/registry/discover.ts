@@ -9,11 +9,16 @@ import { FetchPolicyError } from '../core/net-policy.js';
 import type { RobotsCache } from '../core/robots.js';
 import { boardFromUrl, type AtsBoard } from './boards.js';
 import { jobPostings, jsonLdBlocks, linkTargets } from './html.js';
+import { sourceOf, type SourceIdentity } from './identity.js';
 
 export type PageDiscovery =
   | {
       readonly kind: 'ok';
       readonly boards: readonly AtsBoard[];
+      /** T-971: every hiring-system board the page links to, on any of the six systems. */
+      readonly sources: readonly SourceIdentity[];
+      /** The page that was read, after redirects. */
+      readonly pageUrl: string;
       readonly jobPostingCount: number;
       readonly organization?: string | undefined;
     }
@@ -55,6 +60,7 @@ export function extractFromHtml(
     }
   }
   const found = new Map<string, AtsBoard>();
+  const sources = new Map<string, SourceIdentity>();
   for (const c of candidates) {
     let abs: string;
     try {
@@ -62,6 +68,9 @@ export function extractFromHtml(
     } catch {
       continue;
     }
+    const source = sourceOf(abs);
+    if (source?.kind !== 'ats') continue;
+    if (!sources.has(source.key) && sources.size < MAX_BOARDS) sources.set(source.key, source);
     const b = boardFromUrl(abs);
     if (b && !found.has(`${b.ats}/${b.slug}`) && found.size < MAX_BOARDS)
       found.set(`${b.ats}/${b.slug}`, b);
@@ -70,6 +79,8 @@ export function extractFromHtml(
   return {
     kind: 'ok',
     boards: [...found.values()],
+    sources: [...sources.values()],
+    pageUrl,
     jobPostingCount: postings.length,
     organization,
   };

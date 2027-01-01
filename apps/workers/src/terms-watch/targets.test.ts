@@ -43,6 +43,8 @@ describe('terms watcher targets (T-953)', () => {
       '*.amazonaws.com',
       // T-966: the RDAP servers of the employer verifier, by name, from its checked-in bootstrap.
       ...rdapHosts(),
+      // T-971: the URL index of the index finder (see source-finder/jobs.test.ts).
+      'index.commoncrawl.org',
     ]);
   });
 

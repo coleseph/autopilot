@@ -74,6 +74,7 @@ const full: WorkerWiring = {
     },
     organizations: { send: () => Promise.resolve({}) } as never,
   },
+  sourceFinders: { fetcher: () => Promise.reject(new Error('unused')), log: { info: vi.fn() } },
   guestFiles: { erase: () => Promise.resolve(0), eraseAll: () => Promise.resolve(0) },
   filesSweep: { store: { deleteAllVersions: () => Promise.resolve() } },
   breakglassReview: {
@@ -121,6 +122,9 @@ const GENERAL_JOBS = [
   'terms.watch',
   'visibility.card_stats',
   'discovery.registry_health',
+  'source_finder.common_crawl',
+  'source_finder.homepage',
+  'source_finder.posting_link',
   'discovery.rules',
   'discovery.enrich',
   'discovery.enrich_batch',

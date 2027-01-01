@@ -165,6 +165,30 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-304',
   },
   /**
+   * T-971 D3: reads the newest Common Crawl URL index for hiring-system board addresses, 200
+   * requests a run. Registered only when SOURCE_FINDERS is on (off by default), like the two below.
+   */
+  'source_finder.common_crawl': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 25 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /** T-971 D3: looks for a careers link on the homepage of 500 companies that have no live board. */
+  'source_finder.homepage': {
+    role: 'general',
+    everyMs: 6 * HOUR_MS,
+    timeoutMs: 35 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /** T-971 D3: proposes sources from addresses already in our data. It fetches nothing. */
+  'source_finder.posting_link': {
+    role: 'general',
+    everyMs: HOUR_MS,
+    timeoutMs: 6 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /**
    * T-824: reads title, level, place, work type and pay of every stored job by fixed rules, until
    * none waits. The first step after the crawl, so it runs every few seconds. No model, no budget.
    */

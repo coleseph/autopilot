@@ -71,6 +71,8 @@ const NOT_SOURCES: readonly (readonly [string, string])[] = [
   ['a name in another script', 'https://jobs.l\u0435ver.co/acme'],
   ['a punycode name', 'https://xn--jobs-lver-9fg.co/acme'],
   ['not an address', 'acme'],
+  ['the robots file of a hiring-system host', 'https://boards.greenhouse.io/robots.txt'],
+  ['the sitemap of a hiring-system host', 'https://jobs.lever.co/sitemap.xml'],
   ['a hiring-system host with no board', 'https://job-boards.greenhouse.io/'],
   ['a hiring-system home page', 'https://www.greenhouse.io/careers'],
   ['an API address that names no board', 'https://boards-api.greenhouse.io/v1/'],

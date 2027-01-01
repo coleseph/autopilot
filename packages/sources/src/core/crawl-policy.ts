@@ -38,7 +38,10 @@ export const CRAWL_POLICY: CrawlPolicy = Object.freeze({
     'api.smartrecruiters.com',
     'apply.workable.com',
   ]),
-  overrides: Object.freeze({}),
+  overrides: Object.freeze({
+    // T-971 D3: Common Crawl's URL index, asked only by the index finder. Half the company cap.
+    'index.commoncrawl.org': Object.freeze({ windowMs: 2_000, perWindow: 1, perHour: 300 }),
+  }),
 });
 
 /** Longest robots.txt Crawl-delay we honour; a longer one is treated as this (one request an hour). */
@@ -93,6 +96,9 @@ export function budgetFor(
   };
 }
 
+/** The name robots.txt rules are matched against, and the first part of the User-Agent. */
+export const CRAWLER_PRODUCT_TOKEN = 'AutopilotBot';
+
 /**
  * The crawler's User-Agent: the product token and a contact page on the product's own domain.
  * Never an email address (T-714 review condition 3).
@@ -102,5 +108,5 @@ export function crawlerUserAgent(webOrigin: string, version = '1.0'): string {
   if (origin.protocol !== 'https:' && origin.hostname !== 'localhost') {
     throw new Error('the crawler contact page must be https');
   }
-  return `AutopilotBot/${version} (+${new URL('/bot', origin).href})`;
+  return `${CRAWLER_PRODUCT_TOKEN}/${version} (+${new URL('/bot', origin).href})`;
 }

@@ -9,6 +9,7 @@
 import { ConfigError, EXIT_CONFIG, formatConfigError } from '@autopilot/config';
 import { installEgressGuard } from '@autopilot/ats-core/egress';
 import { initMetrics, initTracing, installCrashHandlers } from '@autopilot/observability';
+import { FINDER_INDEX_HOSTS } from '@autopilot/sources';
 import { pathToFileURL } from 'node:url';
 import { TERMS_WATCH_HOSTS } from './terms-watch/targets.js';
 import { composeWorker } from './runtime/compose-process.js';
@@ -32,6 +33,8 @@ export const WORKER_EGRESS_HOSTS = [
   // Employer verification (T-966 build condition 4): RDAP servers, by name, from the checked-in
   // bootstrap file. The claimed domain is only ever a path parameter on these hosts.
   ...rdapHosts(),
+  // T-971 (build condition 4): the URL index the index finder asks, and no other finder host.
+  ...FINDER_INDEX_HOSTS,
 ] as readonly string[];
 
 /** The longest a shutdown waits for the current pass before the process exits anyway. */

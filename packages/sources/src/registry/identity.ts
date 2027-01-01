@@ -92,6 +92,9 @@ const RECRUITEE_RESERVED: ReadonlySet<string> = new Set([
   'status',
 ]);
 
+/** A first path segment that is a file of the host itself, never a board's name. */
+const SITE_FILE = /\.(txt|xml|ico|json|js|css|png|svg|html?|php|aspx?)$/i;
+
 /** A Recruitee slug is one host label. */
 const HOST_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -163,7 +166,9 @@ function onSystemHost(host: string, url: URL): SourceIdentity | null {
     return labels.length === 3 ? atsIdentity('recruitee', labels[0] ?? '') : null;
   }
   const found = slugFromPath(host, url);
-  return found === null ? null : atsIdentity(found.ats, found.slug);
+  // A file every host serves (robots.txt, sitemap.xml, favicon.ico) is not a board.
+  if (found === null || SITE_FILE.test(found.slug)) return null;
+  return atsIdentity(found.ats, found.slug);
 }
 
 function isJobBoard(host: string, domain: string): boolean {

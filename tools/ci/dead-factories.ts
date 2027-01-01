@@ -162,6 +162,7 @@ export const KNOWN_UNWIRED_HOOKS: Readonly<Record<string, string>> = Object.free
   'WorkerWiring.onRun': 'supplied inside breakglass/aws.ts, not by a root file',
   'StartWorkerOptions.exit': 'test seam: production exits the process',
   'SchedulerOptions.random': 'test seam: production uses Math.random for jitter',
+  'SourceFinderDeps.clockMs': 'test seam: production measures a run with Date.now (T-971)',
 });
 
 /** Problems: unwired hooks not in the waiver list, and waivers whose hook is wired or gone. */
