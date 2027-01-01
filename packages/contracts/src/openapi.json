@@ -10815,7 +10815,7 @@
                 "type": "object",
                 "properties": {
                   "kinds": {
-                    "maxItems": 10,
+                    "maxItems": 11,
                     "type": "array",
                     "items": {
                       "type": "object",
