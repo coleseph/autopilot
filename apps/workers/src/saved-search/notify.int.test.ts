@@ -5,7 +5,7 @@
  */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { redeemUnsubscribe, type DataAccess, type Hmac } from '@autopilot/db';
+import { redeemUnsubscribe, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
