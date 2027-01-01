@@ -67,9 +67,13 @@ export async function drain<U>(o: DrainOptions<U>): Promise<DrainSummary> {
   let failures = 0;
   let lastError: unknown;
   const end = (drained: boolean): DrainSummary => ({ done, setAside: aside, drained, lastError });
+  /** What was listed for the last window, when that window moved nothing. */
+  let held: string | undefined;
   for (;;) {
-    const queue = [...(await o.list())];
-    if (queue.length === 0) return end(true);
+    const listed = await o.list();
+    if (listed.length === 0) return end(true);
+    if (held !== undefined && held === JSON.stringify(listed)) return end(true);
+    const queue = [...listed];
     const before = done + aside;
     const worker = async (): Promise<void> => {
       for (let unit = queue.shift(); unit !== undefined && !stopped(); unit = queue.shift()) {
@@ -92,8 +96,11 @@ export async function drain<U>(o: DrainOptions<U>): Promise<DrainSummary> {
     };
     await Promise.all(Array.from({ length: Math.max(1, o.width) }, worker));
     if (stopped()) return end(false);
-    // A window that moved nothing is held by another worker: the next run looks again.
-    if (done + aside === before) return end(true);
+    // A window that moved nothing is either held by another worker or was listed before that worker
+    // finished it. In the second case we held its locks for nothing meanwhile, the other worker may
+    // have been refused the rest and stopped, and only we are left to take it. So list once more,
+    // and end only when the same work still waits: then somebody else has it.
+    held = done + aside === before ? JSON.stringify(listed) : undefined;
   }
 }
 

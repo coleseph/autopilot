@@ -8,3 +8,13 @@ export {
   TERMS_HOSTS as REGISTERED_TERMS_HOSTS,
   type HiringSystem as RegisteredHiringSystem,
 } from '@autopilot/contracts';
+
+/** The systems where we fill and the person sends (T-754), passed on the same way. */
+export {
+  NEVER_FILL_CLASSES,
+  PERSON_SENDS_S3_KEYS,
+  PERSON_SENDS_SYSTEMS,
+  isPersonSendsSystem,
+  type NeverFillClass,
+  type PersonSendsSystem,
+} from '@autopilot/contracts';

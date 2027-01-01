@@ -356,6 +356,21 @@
     "reason": "the move of a published event and the rebooking are part 2 of T-836 (clock test), which names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
+  "T-754 AC 6": {
+    "kind": "later-part",
+    "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); part 2 (the fill terms and the per-system switch) and part 4 (the optional permission in the extension) name this criterion in a test title and remove this entry",
+    "until": "2027-01-08"
+  },
+  "T-754 AC 7": {
+    "kind": "later-part",
+    "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); part 3 (the confirmed and reported-sent routes and records) names this criterion in a test title and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-754 AC 8": {
+    "kind": "later-part",
+    "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); parts 5 and 6 (the SmartRecruiters and Workable adapters on saved fixtures) name this criterion in a test title and remove this entry",
+    "until": "2027-01-08"
+  },
   "T-957 AC 1": {
     "kind": "later-part",
     "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b and part 2 add the routes and the send module; the extension e2e names this criterion, and removes this entry",
