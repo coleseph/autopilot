@@ -113,6 +113,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 introduction routes (real Pos
       'userId',
     ]);
     expect(JSON.stringify(out.rows)).not.toContain('travel');
+    // Exactly one row per request (W2): two rows would run the model and save a version twice.
+    const forRequest = await tdb.pool.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM outbox WHERE topic = 'workflow.intro_answer' AND payload->>'requestId' = $1",
+      [body.id],
+    );
+    expect(forRequest.rows[0]?.n).toBe(1);
     const audit = await tdb.pool.query<{ action: string }>(
       "SELECT action FROM audit_events WHERE action = 'intro.requested'",
     );

@@ -254,6 +254,22 @@ export async function loadQueuedIntroRequest(
   return row === undefined ? null : { ...toRequest(row), ownWords: row.own_words };
 }
 
+/**
+ * Locks the request row while it is still queued; false when it is gone or already closed. The
+ * worker takes this first in its save transaction, so two runs for one request never both save a
+ * version: the second one waits here, then finds the request closed and stops.
+ */
+export async function lockQueuedIntroRequest(
+  tx: Tx,
+  userId: string,
+  requestId: string,
+): Promise<boolean> {
+  const r = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM intro_requests
+     WHERE id = ${requestId} AND user_id = ${userId} AND status = 'queued' FOR UPDATE`);
+  return r.rows.length > 0;
+}
+
 /** Closes a request and clears the person's words from it. */
 export async function completeIntroRequest(
   tx: Tx,
