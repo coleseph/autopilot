@@ -73,9 +73,24 @@ describe('CRAWL_POLICY is pinned to docs/policies/crawler-policy.md (condition 1
     expect(hosts).toEqual([...CRAWL_POLICY.atsApiHosts]);
   });
 
-  it('T-714: the document lists no override, and none in code may raise a limit', () => {
-    expect(Object.keys(CRAWL_POLICY.overrides)).toEqual([]);
-    expect(DOC).toContain("Overrides (each may only lower its class's limits): none.");
+  it('T-714: the document lists every override, and none in code may raise a limit', () => {
+    // T-971: the first override, Common Crawl's URL index. The table in the document names each
+    // host with its window, requests per window and hourly cap.
+    const listed = [
+      ...DOC.slice(
+        DOC.indexOf('<!-- overrides:begin -->'),
+        DOC.indexOf('<!-- overrides:end -->'),
+      ).matchAll(/^\| `([a-z0-9.-]+)`\s*\| (\d+) s\s*\| (\d+)\s*\| ([\d,]+)\s*\|/gm),
+    ].map((m) => [
+      m[1],
+      {
+        windowMs: Number(m[2]) * 1_000,
+        perWindow: Number(m[3]),
+        perHour: Number((m[4] ?? '').replaceAll(',', '')),
+      },
+    ]);
+    expect(Object.fromEntries(listed)).toEqual(CRAWL_POLICY.overrides);
+    expect(Object.keys(CRAWL_POLICY.overrides)).toEqual(['index.commoncrawl.org']);
     expect(() => {
       assertOverridesOnlyLower();
     }).not.toThrow();
