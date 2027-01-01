@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '9a95744650a710165c0a0b69dc71f31d6b5b8fcc8cd94c079057c8c0c3e914f0';
+export const REGISTER_HASH = '958f9f1e7d934ef00b1074216349e4ac5674970e7b0b6485150caf106ad00240';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -725,6 +725,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'geo_places.population': { cls: 'S0', flags: '' },
   'geo_places.region': { cls: 'S0', flags: '' },
   'geo_places.updated_at': { cls: 'S0', flags: '' },
+  'gmail_connect_ledger.connected_at': { cls: 'S0', flags: '' },
+  'gmail_connect_ledger.connection_id': { cls: 'S0', flags: '' },
   'gmail_connections.created_at': { cls: 'S1', flags: '' },
   'gmail_connections.email': { cls: 'S2', flags: 'N' },
   'gmail_connections.enc_access_token': { cls: 'S2', flags: 'KN' },

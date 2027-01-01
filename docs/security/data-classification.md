@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-162 tables, 1764 columns: 5 S3, 98 S2, 943 S1, 718 S0.
+163 tables, 1766 columns: 5 S3, 98 S2, 943 S1, 720 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -79,6 +79,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`attempt_traces`](#attempt_traces) | Applying | user | yes | S3 | T-405 | 30 days (D-16), S3 lifecycle rule |
 | [`auto_attempts`](#auto_attempts) | Applying | user | yes | S2 | T-409 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`gmail_connections`](#gmail_connections) | Inbox | user | yes | S2 | T-504 | purged on disconnect |
+| [`gmail_connect_ledger`](#gmail_connect_ledger) | Inbox | global | no | S0 | T-1018 | kept for the life of the Google project |
 | [`email_rules`](#email_rules) | Inbox | user | yes | S2 | T-501 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`email_events`](#email_events) | Inbox | user | yes | S2 | T-504 | 18 months |
 | [`undo_log`](#undo_log) | Inbox | user | yes | S1 | T-504 | 30 days |
@@ -1365,6 +1366,17 @@ Owner **user** · RLS **yes** · item T-504 · retention: purged on disconnect
 | `revoked_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### gmail_connect_ledger
+
+Owner **global** · RLS **no** · item T-1018 · retention: kept for the life of the Google project
+
+Counts everyone who ever connected, because Google's limit is for the whole life of the project. Kept after a disconnect or an account deletion on purpose; no user can be named from it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `connection_id` | S0 |  | id of a connection ever made; no user id, no address |
+| `connected_at` | S0 |  |  |
 
 #### email_rules
 
