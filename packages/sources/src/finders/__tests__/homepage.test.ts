@@ -93,6 +93,32 @@ describe('the homepage finder (T-971 D3)', () => {
     expect(log).toHaveLength(2);
   });
 
+  it('asks the robots.txt of the host the homepage redirects to, and obeys it', async () => {
+    const moved = {
+      ...ACME,
+      'https://acme-robotics.com/': { body: HOME, finalUrl: 'https://www.acme-robotics.com/' },
+    };
+    const closed = site({
+      ...moved,
+      'https://www.acme-robotics.com/robots.txt': {
+        body: 'User-agent: *\nDisallow: /\n',
+        type: 'text/plain',
+      },
+    });
+    expect(await scanHomepage(closed.deps, 'acme-robotics.com')).toEqual([]);
+    expect(closed.log).toEqual([
+      'https://acme-robotics.com/robots.txt',
+      'https://acme-robotics.com/',
+      'https://www.acme-robotics.com/robots.txt',
+    ]);
+    const open = site({
+      ...moved,
+      'https://www.acme-robotics.com/robots.txt': { body: '', type: 'text/plain' },
+    });
+    const found = await scanHomepage(open.deps, 'acme-robotics.com');
+    expect(found.map((p) => p.source.key)).toContain('ats:lever:acmerobotics');
+  });
+
   it('makes no request at all for a domain that is not a source (D7)', async () => {
     const hostile = [
       '93.184.216.34',
