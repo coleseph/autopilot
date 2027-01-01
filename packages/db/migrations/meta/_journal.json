@@ -1156,6 +1156,13 @@
       "when": 1798781922090,
       "tag": "0168_t829_board_moves",
       "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1798784646772,
+      "tag": "0169_t869_work_types",
+      "breakpoints": true
     }
   ]
 }

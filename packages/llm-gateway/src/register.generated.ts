@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '7d13d25ec18ff8a461dda5a1bd14b3a83e1edf4256101649114bdfc273b1de1c';
+export const REGISTER_HASH = 'da096f7645fa934d0fa54b6ec96805366b0e2ea31b49260cc0a068c2fffa469e';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1304,6 +1304,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'profile_preferences.user_id': { cls: 'S1', flags: '' },
   'profile_preferences.visa_sponsorship_needed': { cls: 'S2', flags: '' },
   'profile_preferences.work_modes': { cls: 'S1', flags: '' },
+  'profile_preferences.work_types': { cls: 'S1', flags: '' },
   'profile_resume_variants.created_at': { cls: 'S1', flags: '' },
   'profile_resume_variants.file_id': { cls: 'S2', flags: 'P' },
   'profile_resume_variants.id': { cls: 'S1', flags: '' },
