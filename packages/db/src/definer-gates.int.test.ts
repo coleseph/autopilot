@@ -54,8 +54,10 @@ export const DEFINER_GATES = [
   'app.employer_listing',
   // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
   'app.job_archive',
-  // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.
   'app.drafted_recovery',
+  'app.employer_claims',
+  // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.
+  // T-967: opens the employer claim tables and the verified domain claims to the claim definers only.
 ] as const;
 
 /**
@@ -260,12 +262,15 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_accept_invitation(bytea,text)',
       'employer_claim_check(uuid,text)',
       'employer_claim_create(text,text,bytea,text)',
+      'employer_claim_jobs(uuid,uuid[],text)',
       'employer_claim_withdraw(uuid,text)',
+      'employer_claimable_jobs(uuid,integer,text)',
       'employer_close_job(uuid,text)',
       'employer_create_org(text,text)',
       'employer_create_org(text,text,text)',
       'employer_event_transition(uuid,text,text,text)',
       'employer_find_places(text)',
+      'employer_grant_permission(uuid,text,text,boolean,text)',
       'employer_membership_role(uuid)',
       'employer_orgs_of()',
       'employer_places(uuid[])',
@@ -275,7 +280,9 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_reopen_job(uuid,timestamp with time zone,text)',
       'employer_search_cards(bytea,jsonb,integer,text)',
       'employer_self_id_counts(uuid,text)',
+      'employer_set_delivery_choice(text,text)',
       'employer_sign_in(text,text,text,text)',
+      'employer_withdraw_permission(uuid,text)',
     ]);
     const missing = employer.flatMap((r) =>
       CANDIDATE_GUCS.filter((g) => !(r.config ?? []).includes(`${g}=`)).map((g) => `${r.fn}: ${g}`),
