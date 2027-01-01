@@ -23,6 +23,7 @@ import type { Lane, TraceOrigin } from '@autopilot/contracts';
 import { LANE_POLICY_V2_VERSION } from '@autopilot/core';
 import { and, eq, sql } from 'drizzle-orm';
 import { loadEntitlements } from './billing.js';
+import { takesPlaceToday } from './daily-places.js';
 import { PLACER_ACTOR } from './placement-facts.js';
 import { loadProfileSettings } from './lanes.js';
 import {
@@ -227,8 +228,10 @@ export async function loadPlacerCandidates(
 }
 
 /**
- * Applications the placer reserved since the start of the UTC day: for the person as a whole (the
- * approval's daily limit is one limit for all their profiles) and for this profile (its own cap).
+ * Today's places under the approval's daily limit that are already taken, for the person as a
+ * whole (one limit for all their profiles): every application the placer reserved today and every
+ * application sent today by any way, the person's own included (T-1010), each counted once. And
+ * the placer's own reservations of this profile, for the profile's cap.
  */
 export async function placerReservedToday(
   tx: Tx,
@@ -236,12 +239,14 @@ export async function placerReservedToday(
   profileId: string,
   utcDayStart: Date,
 ): Promise<{ readonly person: number; readonly profile: number }> {
+  const placed = sql`EXISTS (SELECT 1 FROM application_events e
+                              WHERE e.application_id = a.id AND e.user_id = a.user_id
+                                AND e.event = 'queue' AND e.actor = ${PLACER_ACTOR}
+                                AND e.created_at >= ${utcDayStart.toISOString()})`;
   const res = await tx.execute<{ person: number; profile: number }>(sql`
-    SELECT count(*)::int AS person,
-           (count(*) FILTER (WHERE a.profile_id = ${profileId}))::int AS profile
-      FROM application_events e
-      JOIN applications a ON a.id = e.application_id
-     WHERE e.user_id = ${userId} AND e.event = 'queue' AND e.actor = ${PLACER_ACTOR}
-       AND e.created_at >= ${utcDayStart.toISOString()}`);
+    SELECT (count(*) FILTER (WHERE x.placed OR x.taken))::int AS person,
+           (count(*) FILTER (WHERE x.placed AND x.profile_id = ${profileId}))::int AS profile
+      FROM (SELECT a.profile_id, ${placed} AS placed, ${takesPlaceToday(utcDayStart)} AS taken
+              FROM applications a WHERE a.user_id = ${userId}) x`);
   return { person: res.rows[0]?.person ?? 0, profile: res.rows[0]?.profile ?? 0 };
 }

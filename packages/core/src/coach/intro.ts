@@ -154,6 +154,21 @@ export function checkIntro(draft: IntroDraft, ctx: IntroContext): CheckedIntro {
   };
 }
 
+/**
+ * Whether text the person typed into an edit box is clean after the same S3 screen (security ruling
+ * 2026-12-31: one gate wherever free text is saved). The screen reads at most 2,000 characters, so a
+ * longer edit is screened sentence by sentence; a sentence over the limit, or any one the screen
+ * would cut, refuses the whole edit. The answer never says which part or why.
+ */
+export function editTextIsClean(text: string): boolean {
+  const sentences = text.split(/(?<=[.!?;])\s+|\n+/u).filter((x) => x.trim() !== '');
+  if (sentences.length === 0) return false;
+  for (const x of sentences) if (screenOwnWords([x]) === null) return false;
+  // One call over the whole text catches a phrase that spans two sentences, while it fits.
+  const whole = text.replace(/\s+/gu, ' ').trim();
+  return whole.length > 2_000 || screenOwnWords([whole]) !== null;
+}
+
 /** How many of the person's own boxes a request may carry. */
 export const INTRO_OWN_WORDS_MAX = 4;
 

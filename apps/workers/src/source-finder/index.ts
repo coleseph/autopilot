@@ -14,6 +14,7 @@ import {
   FinderLeaseLost,
   lastFinderDone,
   proposeCandidates,
+  reopenCandidates,
   saveFinderProgress,
   startFinderRun,
   stopFinderRun,
@@ -26,6 +27,7 @@ import {
 } from '@autopilot/db';
 import { currentOrigin } from '@autopilot/observability';
 import {
+  CHECK_REPROPOSE_DAYS,
   COMMON_CRAWL_IDLE_DAYS,
   commonCrawlStep,
   CRAWL_LANES,
@@ -187,11 +189,16 @@ async function saveStep<C>(run: Run, out: FinderStep<C>): Promise<void> {
   const progress = { cursor: out.cursor, requests: meter.requests, bytes: meter.bytes };
   const r = await sys(deps.data, 'save a source finder step', async (tx) => {
     await saveFinderProgress(tx, run.row, progress, run.leaseSeconds, clockOf(deps));
-    return proposeCandidates(
+    const proposals = out.proposals.map((p) => toCandidate(run.finder, p));
+    const result = await proposeCandidates(tx, proposals, clockOf(deps));
+    // D5: a source turned down 90 days ago, or a duplicate of a board since retired, is tried anew.
+    await reopenCandidates(
       tx,
-      out.proposals.map((p) => toCandidate(run.finder, p)),
+      proposals.map((p) => p.key),
+      CHECK_REPROPOSE_DAYS,
       clockOf(deps),
     );
+    return result;
   });
   run.counts.proposed += r.proposed;
   run.counts.seenAgain += r.seenAgain;
@@ -359,7 +366,9 @@ export function runPostingLinkFinder(deps: SourceFinderDeps): Promise<FinderRunS
       : { maxSteps: Math.max(1, Math.floor(budget.items / ADDRESS_BATCH)) }),
     stepRequests: 0,
     start: (stored) =>
-      Promise.resolve(isPostingLinkCursor(stored) ? stored : { job: null, page: null }),
+      Promise.resolve(
+        isPostingLinkCursor(stored) ? stored : { job: null, page: null, pageAt: null },
+      ),
     step: async (cursor) => {
       const postings = await sys(deps.data, 'read feed posting addresses', (tx) =>
         feedPostingAddresses(tx, cursor.job, ADDRESS_BATCH),
@@ -373,13 +382,19 @@ export function runPostingLinkFinder(deps: SourceFinderDeps): Promise<FinderRunS
         };
       }
       const pages = await sys(deps.data, 'read declined page addresses', (tx) =>
-        declinedPageAddresses(tx, cursor.page, ADDRESS_BATCH),
+        declinedPageAddresses(
+          tx,
+          cursor.page === null || cursor.pageAt === null
+            ? null
+            : { at: cursor.pageAt, id: cursor.page },
+          ADDRESS_BATCH,
+        ),
       );
       const lastPage = pages.at(-1);
       if (lastPage === undefined) return { proposals: [], cursor, done: true };
       return {
         proposals: pages.flatMap((p) => proposalOfSubmission(p.url) ?? []),
-        cursor: { ...cursor, page: lastPage.id },
+        cursor: { ...cursor, page: lastPage.id, pageAt: lastPage.decidedAt },
         done: false,
       };
     },

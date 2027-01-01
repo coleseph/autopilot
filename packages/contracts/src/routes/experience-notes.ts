@@ -143,3 +143,6 @@ export const experienceNotesDelete = defineContract({
   response: z.object({ deleted: z.literal(true) }),
   auth: noteOwner,
 });
+
+/** The body of the confirm call: the entry, its heading and the lines the person kept. */
+export type NoteConfirmBody = z.infer<typeof experienceNotesConfirm.body>;
