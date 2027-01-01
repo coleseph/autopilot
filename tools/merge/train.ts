@@ -12,7 +12,8 @@ import { git } from './diff.ts';
 import * as github from './github.ts';
 
 export const TRAIN = 'merge-train';
-const REF = `refs/remotes/origin/${TRAIN}`;
+/** Where a clone holds the train. */
+export const TRAIN_REF = `refs/remotes/origin/${TRAIN}`;
 /** A longer train is more likely to fail, and a failure costs a run. */
 export const MAX_CARS = 10;
 /** The workflows that test the train. Each pull request has already passed its own checks. */
@@ -51,8 +52,8 @@ export function readCars(lines: readonly string[]): { cars: Car[]; stray?: strin
 /** The train on the remote. A branch that does not read as one has no cars. */
 export function currentTrain(): Train | undefined {
   if (git(['ls-remote', 'origin', `refs/heads/${TRAIN}`]).trim() === '') return undefined;
-  git(['fetch', '-q', 'origin', `+refs/heads/${TRAIN}:${REF}`]);
-  return trainAt(REF);
+  git(['fetch', '-q', 'origin', `+refs/heads/${TRAIN}:${TRAIN_REF}`]);
+  return trainAt(TRAIN_REF);
 }
 
 /** The train that ends at `ref`. */
