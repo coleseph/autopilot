@@ -144,11 +144,6 @@
     "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the copy key of D4, so that a posting is not deduped with the real company's, and the exclusion widening) proves the dedupe half of this criterion by naming it in a test title and replaces this entry",
     "until": "2027-01-06"
   },
-  "T-975 AC 2": {
-    "kind": "later-part",
-    "reason": "T-975 lands in parts (part 1 is the data and the card); part 3 (candidate routes, the expiry sweeper and the withdrawal cascade) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
   "T-969 AC 6": {
     "kind": "later-part",
     "reason": "the route that receives an application is built in T-969 part 2, which names this criterion in an API test title and removes this entry (moved here from T-966 AC 1)",
@@ -236,6 +231,21 @@
     "kind": "manual",
     "reason": "The Security and infrastructure review signed off the endpoint change on the pull request (comment on #975); a review is not a test"
   },
+  "T-828 AC 2": {
+    "kind": "later-part",
+    "reason": "T-828 lands in three parts; the page's totals and the seeded comparison are part 3 (the crawler page), and part 3 replaces this entry by naming it in a test title",
+    "until": "2027-01-06"
+  },
+  "T-828 AC 3": {
+    "kind": "later-part",
+    "reason": "T-828 lands in three parts; the measures, the planted-fault alarms and the stale host are part 2 (measures and alarms); part 1b only writes the ledger and the second-look cadence they read, and part 2 replaces this entry by naming it in a test title",
+    "until": "2027-01-06"
+  },
+  "T-828 AC 4": {
+    "kind": "later-part",
+    "reason": "T-828 lands in three parts; recheck, pause, retire and their audit rows are part 3 (page and actions), and part 3 replaces this entry by naming it in a test title",
+    "until": "2027-01-06"
+  },
   "T-837 AC 1": {
     "kind": "later-part",
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 2 (the list, the page, registering, the calendar file and the reminders) names this criterion in a test title and removes this entry",
@@ -265,5 +275,80 @@
     "kind": "later-part",
     "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 5 is matching by work type; it waits for T-869's profile setting (part 4); that part names it in a test title and replaces this entry",
     "until": "2027-01-07"
+  },
+  "T-1014 AC 1": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 2": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 3": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for the backstops of the bucket and the queue; part 3 adds the deletion after sorting and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 4": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 5": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in parts (part 1 is the domain, the gate and the store); part 2b (the address on a form) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 6": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for the gate; part 3 adds the sorter's second check and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 7": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 8": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for the gate's role; part 3 makes the sorter's role with its service, names it and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 10": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for what the gate counts; part 4 adds the pause and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1014 AC 11": {
+    "kind": "later-part",
+    "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 2 (the tables) names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-836 AC 1": {
+    "kind": "later-part",
+    "reason": "the browser journey from sign-up to a published event is built in parts 2 and 3 of T-836 and names this criterion in its test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-836 AC 2": {
+    "kind": "later-part",
+    "reason": "the publish and invite routes that refuse an unverified host are part 2 of T-836, which names this criterion in an API test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-836 AC 3": {
+    "kind": "later-part",
+    "reason": "the leak test with planted values runs over the host routes of part 2 of T-836; part 1 only adds the organisation kind gate (requireOrgKind) and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-836 AC 4": {
+    "kind": "later-part",
+    "reason": "the host actions and their audit rows are part 2 of T-836, which names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-836 AC 5": {
+    "kind": "later-part",
+    "reason": "the move of a published event and the rebooking are part 2 of T-836 (clock test), which names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
   }
 }

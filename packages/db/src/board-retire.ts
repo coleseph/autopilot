@@ -8,8 +8,12 @@
  * apply address.
  * A transient error never counts as gone: it is not a 404.
  */
+import type { CrawlFailReason } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import { dropUnreadDetails } from './crawl-detail.js';
+import type { clockAt } from './crawl-hold.js';
+import type { ListingNamed } from './crawl-runs.js';
+import { CLOSE_AFTER_HOURS } from './job-closure.js';
 import type { Tx } from './tx.js';
 
 export const GONE_READS = 3;
@@ -24,6 +28,48 @@ export const GONE_READ_SET = sql`health = 'gone', failure_count = failure_count 
 /** SET fragment for a clean read: the board is back, so every count and the retirement go. */
 export const CLEAN_READ_SET = sql`gone_count = 0, gone_first_at = NULL, retired_at = NULL,
   retired_reason = NULL`;
+
+/** T-828 D2: a listing was read, so the board was last read well now and nothing is failing. */
+export const READ_OK_SET = (at: ReturnType<typeof clockAt>, l?: ListingNamed) =>
+  sql`read_ok_at = ${at}, fail_reason = NULL, failing_since = NULL${listingSet(l)}`;
+
+/** T-828 D2: an `ok` check keeps what its listing named; an unchanged answer leaves it. */
+const listingSet = (l: ListingNamed | undefined) =>
+  l === undefined
+    ? sql``
+    : sql`, listed_count = ${l.listed}, elsewhere_count = ${l.elsewhere}, listing_complete = ${l.complete}`;
+
+/**
+ * T-828 D3 (4): a run that marked a posting missing asks for a second look after 6 to 6.6 hours, so
+ * a removal is closed within the 36 hours the measure promises. Not under 6: an earlier look closes
+ * nothing. It is one more argument to the `least()` of the next due time, so it only ever brings
+ * the board forward.
+ */
+export const secondLook = (l: ListingNamed | undefined, at: ReturnType<typeof clockAt>) =>
+  l === undefined || l.markedMissing === 0
+    ? sql``
+    : sql`, ${at} + make_interval(secs => ${CLOSE_AFTER_HOURS * 3600}::float8 * (1 + random() * 0.1))`;
+
+/**
+ * The SET of a check that failed, T-828 D2: it names its reason, and the first failure of a run
+ * stamps `failing_since`. A 404 or 410 (`gone`) also counts towards retiring the board (T-829), and
+ * the board then waits for the health pass; any other failure goes back to the backoff rule.
+ */
+export const failedSet = (
+  check: { readonly status: 'unsupported' | 'failed' | 'gone'; readonly reason?: CrawlFailReason },
+  at: ReturnType<typeof clockAt>,
+) => {
+  const reason =
+    check.status === 'gone'
+      ? 'board_not_found'
+      : check.status === 'unsupported'
+        ? 'no_connector'
+        : (check.reason ?? 'unexpected');
+  const fail = sql`fail_reason = ${reason}, failing_since = coalesce(failing_since, ${at})`;
+  if (check.status === 'gone') return sql`${GONE_READ_SET}, due_at = NULL, ${fail}`;
+  const health = check.status === 'failed' ? sql`'failing'` : sql`'unsupported'`;
+  return sql`health = ${health}, failure_count = failure_count + 1, due_at = NULL, ${fail}`;
+};
 
 export interface RetireResult {
   readonly retired: boolean;
