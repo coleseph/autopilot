@@ -150,7 +150,7 @@ describe.skipIf(DATABASE_URL === undefined)('role marks (T-962)', () => {
     await set(A, keep, 'saved', false);
     expect((await listed(A, 'saved')).roleIds).not.toContain(keep);
     const n = await app.withUserTx(A, async (tx) => {
-      const res = await (tx as unknown as Tx).execute<{ n: string }>(
+      const res = await tx.execute<{ n: string }>(
         sql`SELECT count(*)::text AS n FROM user_role_marks WHERE role_id = ${before}`,
       );
       return Number(res.rows[0]?.n);
@@ -162,7 +162,7 @@ describe.skipIf(DATABASE_URL === undefined)('role marks (T-962)', () => {
     const role = await newRole('Rls Cutler');
     await set(A, role, 'saved', true);
     const seen = await app.withUserTx(B, async (tx) => {
-      const res = await (tx as unknown as Tx).execute<{ n: string }>(
+      const res = await tx.execute<{ n: string }>(
         sql`SELECT count(*)::text AS n FROM user_role_marks WHERE role_id = ${role}`,
       );
       return Number(res.rows[0]?.n);
@@ -172,11 +172,11 @@ describe.skipIf(DATABASE_URL === undefined)('role marks (T-962)', () => {
 
   it('a repeated press changes nothing and Undo with no mark says so', async () => {
     const role = await newRole('Rpt Weaver');
-    const one = await app.withUserTx(A, (tx) => setRoleMark(tx as Tx, A, role, 'saved', true));
-    const two = await app.withUserTx(A, (tx) => setRoleMark(tx as Tx, A, role, 'saved', true));
+    const one = await app.withUserTx(A, (tx) => setRoleMark(tx, A, role, 'saved', true));
+    const two = await app.withUserTx(A, (tx) => setRoleMark(tx, A, role, 'saved', true));
     expect([one.changed, two.changed]).toEqual([true, false]);
     await set(A, role, 'saved', false);
-    const off = await app.withUserTx(A, (tx) => setRoleMark(tx as Tx, A, role, 'saved', false));
+    const off = await app.withUserTx(A, (tx) => setRoleMark(tx, A, role, 'saved', false));
     expect(off.changed).toBe(false);
   });
 
