@@ -21,6 +21,8 @@ import {
   markDelivered,
   releaseMail,
   resumeForwarding,
+  setTextKey,
+  textsDue,
 } from './mail-forward.js';
 
 describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
@@ -240,6 +242,35 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
       expect(refused).toContain('release_limit');
     } finally {
       await appData.close();
+    }
+  });
+
+  it('the sorter asks which messages want a text version, and sets where it lies', async () => {
+    const mailData = await loginDataAccess(tdb, 'mail');
+    try {
+      const p = await person();
+      const m = await waiting(p, 'interview', 5);
+      await tdb.pool.query(
+        'INSERT INTO mail_forwards (message_id, user_id, text_wanted_at) VALUES ($1, $2, now())',
+        [m, p.user],
+      );
+      const due = await mailData.withSystemTx(
+        { scope: 'job_mail_lookup', reason: 'test', trace: testTraceOrigin() },
+        (tx) => textsDue(tx, 10),
+      );
+      expect(due.map((d) => d.messageId)).toContain(m);
+      expect(due.find((d) => d.messageId === m)).toMatchObject({
+        senderDomain: 'acme.com',
+        form: 'whole',
+      });
+      await mailData.withUserTx(p.user, (tx) => setTextKey(tx, p.user, m, 'text/abc'));
+      const again = await mailData.withSystemTx(
+        { scope: 'job_mail_lookup', reason: 'test', trace: testTraceOrigin() },
+        (tx) => textsDue(tx, 10),
+      );
+      expect(again.map((d) => d.messageId)).not.toContain(m);
+    } finally {
+      await mailData.close();
     }
   });
 });

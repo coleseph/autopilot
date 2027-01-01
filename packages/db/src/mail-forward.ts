@@ -291,3 +291,57 @@ export async function readForwardingState(
            (SELECT pause_reason FROM mail_destinations WHERE user_id = ${userId}) AS p`);
   return { rejectionMail: res.rows[0]?.m ?? 'forward', pausedFor: res.rows[0]?.p ?? null };
 }
+
+/** A message the forwarder asked a text version of (section 5). No address of the person. */
+export interface TextDue {
+  readonly messageId: string;
+  readonly userId: string;
+  readonly objectKey: string;
+  readonly senderDomain: string;
+  readonly senderVerified: boolean;
+  readonly markedSpam: boolean;
+  readonly form: 'whole' | 'text';
+  readonly releasedFrom: string | null;
+  readonly lastResult: string | null;
+  readonly receivedAt: Date;
+}
+
+/** Of any person, under the scope `job_mail_lookup`: the sorter makes these. */
+export async function textsDue(tx: Tx, limit: number): Promise<TextDue[]> {
+  const res = await tx.execute<{
+    message_id: string;
+    user_id: string;
+    object_key: string;
+    sender_domain: string | null;
+    sender_verified: boolean;
+    marked_spam: boolean;
+    form: 'whole' | 'text';
+    released_from: string | null;
+    last_result: string | null;
+    received_at: string | Date;
+  }>(sql`SELECT * FROM app_mail_text_due(${limit}::integer)`);
+  return res.rows.map((r) => ({
+    messageId: r.message_id,
+    userId: r.user_id,
+    objectKey: r.object_key,
+    senderDomain: r.sender_domain ?? '',
+    senderVerified: r.sender_verified,
+    markedSpam: r.marked_spam,
+    form: r.form,
+    releasedFrom: r.released_from,
+    lastResult: r.last_result,
+    receivedAt: new Date(r.received_at),
+  }));
+}
+
+/** Where the text version lies. Set once; the forwarder deletes the object when the message is delivered. */
+export async function setTextKey(
+  tx: Tx,
+  userId: string,
+  messageId: string,
+  key: string,
+): Promise<void> {
+  await tx.execute(sql`
+    UPDATE mail_forwards SET text_key = ${key}
+     WHERE message_id = ${messageId} AND user_id = ${userId} AND text_key IS NULL`);
+}
