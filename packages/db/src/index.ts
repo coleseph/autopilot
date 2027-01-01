@@ -372,7 +372,6 @@ export * from './outreach-crawls.js';
 export * from './agent-run-request.js';
 export * from './application-list.js';
 export * from './switches.js';
-export * from './runner-slots.js';
 export * from './send-permits.js';
 export * from './send-routes.js';
 export * from './route-health.js';

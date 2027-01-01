@@ -33,11 +33,10 @@ import {
   raiseApplicationNeedsYou,
   readApplicationHead,
   recordTask,
-  takeRunnerSlot,
   type DataAccess,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit, type Logger } from '@autopilot/observability';
-import { launchInTurn } from './cap.js';
+import { issueInSlot, launchInTurn, pollUntilDone, releaseAndFree } from './cap.js';
 
 /** Starts and watches one runner container. The production port is an ECS task (T-409 part 3). */
 export interface RunnerLauncher {
@@ -283,16 +282,16 @@ async function launchAttempt(
       const token = newAttemptToken(input.userId);
       // T-759 AC 3: the place and the attempt are one transaction. No free place: no attempt, no
       // token, no task. An attempt that cannot be issued gives the place back with the rollback.
-      const placed = await deps.data.withSystemTx(sys(deps, input, 'attempt'), async (tx) => {
-        if (!(await takeRunnerSlot(tx, vendor, token.attemptId))) return false;
-        await issueAttempt(tx, {
-          userId: input.userId,
-          applicationId: input.applicationId,
-          targetHost: state.host,
-          token,
-        });
-        return true;
-      });
+      const placed = await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+        issueInSlot(tx, vendor, token.attemptId, () =>
+          issueAttempt(tx, {
+            userId: input.userId,
+            applicationId: input.applicationId,
+            targetHost: state.host,
+            token,
+          }),
+        ),
+      );
       if (!placed) return { kind: 'at_cap' };
       try {
         const { taskArn } = await deps.launcher.launch({
@@ -457,32 +456,20 @@ export async function runAutoAttempt(
     if (launched.kind !== 'launched') {
       f = { settled: false, outcome: null, challenge: false, hadIntent: false, reasons: [] };
     } else {
-      const delays = runnerPollDelaysMs();
-      let polled: Polled = { kind: 'running' };
-      for (let i = 0; i <= delays.length; i += 1) {
-        const last = i === delays.length;
-        polled = await ctl.step(`poll_${String(n)}_${String(i)}`, () =>
-          pollOnce(deps, input, launched.attemptId, launched.taskArn, last),
-        );
-        if (polled.kind === 'done') break;
-        const delay = delays[i];
-        if (delay !== undefined) await ctl.sleep(delay);
-      }
-      // True only when the release call returned: then the task is stopped. A failed StopTask
-      // leaves the place to lapse at held_until, never given back while the task may still run.
-      const stopped = await ctl.step(`release_${String(n)}`, () =>
-        deps.launcher.release({ attemptId: launched.attemptId, taskArn: launched.taskArn }).then(
-          () => true,
-          () => false,
-        ),
+      const polled: Polled = await pollUntilDone<Polled>(
+        ctl,
+        n,
+        runnerPollDelaysMs(),
+        { kind: 'running' },
+        (last) => pollOnce(deps, input, launched.attemptId, launched.taskArn, last),
       );
-      // taskArn 'none' is a replay that never saw the task: nothing was stopped, so nothing is freed.
-      if (stopped && launched.taskArn !== 'none')
-        await ctl.step(`free_${String(n)}`, () =>
-          deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
-            freeRunnerSlot(tx, launched.attemptId),
-          ),
-        );
+      await releaseAndFree(
+        ctl,
+        n,
+        launched,
+        (ref) => deps.launcher.release(ref),
+        (id) => deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) => freeRunnerSlot(tx, id)),
+      );
       if (polled.kind !== 'done') throw new Error('runner poll ended without a result');
       f = polled;
     }
