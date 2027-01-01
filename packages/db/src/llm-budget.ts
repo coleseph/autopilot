@@ -248,12 +248,33 @@ export async function putSharedCacheEntry(
  */
 export async function routeBudgetRemaining(
   tx: Tx,
-  req: { readonly route: string; readonly routeLimitMicros: number },
+  req: {
+    readonly route: string;
+    readonly routeLimitMicros: number;
+    /** T-980: also bound by what the background pot has left (null: the route alone). */
+    readonly potLimitMicros?: number | null;
+  },
 ): Promise<number> {
+  if (req.potLimitMicros !== undefined) {
+    const r2 = await tx.execute<{ remaining: string | number | null }>(sql`
+      SELECT llm_budget_remaining_v2(${req.route}, ${micros(req.routeLimitMicros, 'route limit')}::bigint,
+        ${req.potLimitMicros === null ? null : micros(req.potLimitMicros, 'pot limit')}::bigint) AS remaining`);
+    const m = Number(r2.rows[0]?.remaining);
+    if (!Number.isFinite(m) || m < 0) throw new Error('llm_budget_remaining_v2 returned no amount');
+    return m;
+  }
   const res = await tx.execute<{ remaining: string | number | null }>(sql`
     SELECT llm_budget_remaining(${req.route}, ${micros(req.routeLimitMicros, 'route limit')}::bigint)
       AS remaining`);
   const n = Number(res.rows[0]?.remaining);
   if (!Number.isFinite(n) || n < 0) throw new Error('llm_budget_remaining returned no amount');
+  return n;
+}
+
+/** How many different people had model spend in the last seven UTC days (T-980 D5): one number. */
+export async function llmActiveUsers(tx: Tx): Promise<number> {
+  const res = await tx.execute<{ n: number | string | null }>(sql`SELECT llm_active_users() AS n`);
+  const n = Number(res.rows[0]?.n);
+  if (!Number.isSafeInteger(n) || n < 0) throw new Error('llm_active_users returned no number');
   return n;
 }

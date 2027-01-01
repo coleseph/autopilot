@@ -13,10 +13,10 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 ## 2. Counts
 
 - Pure Opus 5.5: **65** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **66** items
-- Pure Sonnet 5.5: **133** items
-- Sonnet work that gets an Opus 5.5 review before merge: **132** items
-- Sonnet writes the code for **199 of 264** items; Opus designs or owns **131**.
+- Opus 5.5 design → Sonnet 5.5 implementation: **67** items
+- Pure Sonnet 5.5: **134** items
+- Sonnet work that gets an Opus 5.5 review before merge: **134** items
+- Sonnet writes the code for **201 of 266** items; Opus designs or owns **132**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 164 Opus 5.5 sessions, 253 Sonnet 5.5 sessions, and 132 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 165 Opus 5.5 sessions, 255 Sonnet 5.5 sessions, and 134 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -275,6 +275,8 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-1016 | Forward employers' replies to the person's inbox | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Opus fixes the retry, loop and reputation rules; Sonnet builds. |
 | T-1017 | Choose the application address, and set up a rule for your own | Sonnet 5.5 (Opus review) | L | HIGH | Screens and a filter change against fixed rules. |
 | T-1018 | Launch without Google's approval, with Gmail switched off | Sonnet 5.5 (Opus review) | S | HIGH | Small changes to existing gates. |
+| T-1019 | Send my own resume file, unchanged | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | It touches the approval and what is sent, so Opus designs it; Sonnet builds. |
+| T-1020 | Add applications made outside Autopilot | Sonnet 5.5 (Opus review) | M | LOW | A new entry point into tested states; Opus reviews the state machine change. |
 | T-832 | A crawl rehearsal at full size, every night | Opus 5.5 | L | CRITICAL | The exit gate of the crawler lane; needs judgement about realistic load. |
 | T-833 | Repair the nightly load and flake runs | Sonnet 5.5 | S | CRITICAL | Small, but it restores the only measurement of the API at size. |
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | HIGH | Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume. |
