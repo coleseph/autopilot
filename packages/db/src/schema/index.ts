@@ -32,6 +32,7 @@ export * from './send-presses.js';
 export * from './guest.js';
 export * from './visibility.js';
 export * from './source-finder.js';
+export * from './public-pages.js';
 export * from './start-roles.js';
 export * from './role-marks.js';
 export * from './mail-addresses.js';

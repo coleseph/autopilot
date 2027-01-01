@@ -252,6 +252,21 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Discovery: finder run log, platform-internal (T-971)',
   },
+  public_roles: {
+    side: 'system',
+    why: 'Discovery: what a signed-out visitor may see of a role (T-964)',
+  },
+  public_companies: {
+    side: 'system',
+    why: 'Discovery: companies with a public role, no user-added data (T-964)',
+  },
+  public_role_pages: { side: 'system', why: 'Discovery: view the public role reads (T-964 D3)' },
+  public_company_pages: { side: 'system', why: 'Discovery: view the public role reads (T-964 D3)' },
+  public_company_roles: { side: 'system', why: 'Discovery: view the public role reads (T-964 D3)' },
+  public_takedowns: {
+    side: 'system',
+    why: 'Discovery: requests to hide a role or company (T-964)',
+  },
   start_roles: { side: 'system', why: 'Discovery: narrow count table for the start page (T-865)' },
   start_role_cards: {
     side: 'system',
