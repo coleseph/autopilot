@@ -280,5 +280,30 @@
     "kind": "later-part",
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 3 (the last-day opening in the simulated fair) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
+  },
+  "T-836 AC 1": {
+    "kind": "later-part",
+    "reason": "the browser journey from sign-up to a published event is built in parts 2 and 3 of T-836 and names this criterion in its test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-836 AC 2": {
+    "kind": "later-part",
+    "reason": "the publish and invite routes that refuse an unverified host are part 2 of T-836, which names this criterion in an API test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-836 AC 3": {
+    "kind": "later-part",
+    "reason": "the leak test with planted values runs over the host routes of part 2 of T-836; part 1 only adds the organisation kind gate (requireOrgKind) and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-836 AC 4": {
+    "kind": "later-part",
+    "reason": "the host actions and their audit rows are part 2 of T-836, which names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-836 AC 5": {
+    "kind": "later-part",
+    "reason": "the move of a published event and the rebooking are part 2 of T-836 (clock test), which names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
   }
 }

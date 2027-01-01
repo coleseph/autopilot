@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { Id, strict } from './common';
 import {
   defineContract,
+  ORG_KINDS,
   ORG_ROLES,
   type AuthPolicy,
   type OrgRole,
@@ -121,7 +122,7 @@ export const employerOrgsCreate = defineContract({
   id: 'employer.orgs.create',
   method: 'POST',
   path: '/v1/employer/orgs',
-  body: strict({ name: OrgName }),
+  body: strict({ name: OrgName, kind: z.enum(ORG_KINDS).default('employer') }),
   response: z.object({ id: Id }),
   auth: SIGNED_IN,
   rateLimit: 'employer_org',

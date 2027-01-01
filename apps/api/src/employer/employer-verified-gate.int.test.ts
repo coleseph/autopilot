@@ -35,6 +35,7 @@ const GATED = defineContract({
   response: z.object({ ok: z.literal(true) }),
   auth: { kind: 'org_member', audiences: ['employer'], roles: ['owner'] },
   requiresVerifiedOrg: true,
+  requiresOrgKind: ['employer'],
 });
 
 describe('T-966 registration rule', () => {
@@ -62,7 +63,9 @@ describe('T-966 registration rule', () => {
         assertEmployerContract(org(path));
       }, path).toThrow(/states requiresVerifiedOrg/);
       expect(() => {
-        assertEmployerContract(org(path, { requiresVerifiedOrg: true }));
+        assertEmployerContract(
+          org(path, { requiresVerifiedOrg: true, requiresOrgKind: ['employer'] }),
+        );
       }, path).not.toThrow();
     }
   });
@@ -80,6 +83,24 @@ describe('T-966 registration rule', () => {
       expect(() => {
         assertEmployerContract(org(path, { requiresVerifiedOrg: false }));
       }, path).toThrow(/requiresVerifiedOrg: true/);
+  });
+
+  it('T-836: a route that reaches candidates must state requiresOrgKind, and an empty list is refused', () => {
+    const path = '/v1/employer/orgs/:orgId/jobs/:jobId/publish';
+    expect(() => {
+      assertEmployerContract(org(path, { requiresVerifiedOrg: true }));
+    }).toThrow(/states requiresOrgKind/);
+    expect(() => {
+      assertEmployerContract(org(path, { requiresVerifiedOrg: true, requiresOrgKind: [] }));
+    }).toThrow(/at least one kind/);
+    expect(() => {
+      assertEmployerContract(
+        org('/v1/employer/orgs/:orgId/members', {
+          requiresVerifiedOrg: false,
+          requiresOrgKind: ['school'],
+        }),
+      );
+    }).not.toThrow();
   });
 
   it('T-966 AC 1: the flag is for organisation routes, and every real employer contract states its choice', () => {
@@ -202,6 +223,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verified-organisation gate at
     expect((await publish()).status).toBe(403);
     await setStatus('verified');
     expect((await publish()).status).toBe(200);
+  });
+
+  it('T-836: a verified school or student organisation gets 403 on a route for employers, and says nothing about why', async () => {
+    await setStatus('verified');
+    for (const kind of ['school', 'student_org', 'employer']) {
+      await tdb.pool.query('UPDATE employer_orgs SET kind = $2 WHERE id = $1', [org, kind]);
+      const r = await publish();
+      expect([kind, r.status]).toEqual([kind, kind === 'employer' ? 200 : 403]);
+      if (kind !== 'employer') expect(r.body.error?.code).toBe('forbidden');
+    }
   });
 
   it('T-966 AC 1: an unverified organisation still lists and invites its own team members (D6)', async () => {

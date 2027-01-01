@@ -12,6 +12,9 @@ export const EMPLOYER_AUDIENCE = 'employer' satisfies EmployerAudience;
 /** Employer organisation roles (T-965 D7), most to least privileged. */
 export const ORG_ROLES = ['owner', 'recruiter', 'viewer'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
+/** Employer organisation kinds (T-835 3.1): who an organisation is, chosen when it is made. */
+export const ORG_KINDS = ['employer', 'school', 'student_org'] as const;
+export type OrgKind = (typeof ORG_KINDS)[number];
 export type ResourceKind = string;
 export type RateClass =
   | 'default'
@@ -147,6 +150,14 @@ export interface RouteContract {
    * of REACHES_CANDIDATES_PATH.
    */
   requiresVerifiedOrg?: boolean;
+  /**
+   * Employer routes only (T-835 3.1): the kinds of organisation that may call the route. The router
+   * reads the organisation's kind in the request's own transaction, beside the verified check, and
+   * answers 403 for another kind without saying why. A route of REACHES_CANDIDATES_PATH must state
+   * it, so a school or student organisation can never post a job, receive an application or search
+   * for people by leaving the field out.
+   */
+  requiresOrgKind?: readonly OrgKind[];
 }
 
 /** Keeps the literal types of a contract, and refuses one whose policy mixes audiences (T-965). */

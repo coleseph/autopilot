@@ -161,7 +161,7 @@ const HANDLERS: Readonly<Record<string, Register>> = {
   [employerOrgsCreate.id]: (app, deps) => {
     defineEmployerRoute(app, deps, employerOrgsCreate, {
       handler: async ({ tx, body, traceId }) => ({
-        id: await employerCreateOrg(tx, body.name, traceId),
+        id: await employerCreateOrg(tx, body.name, traceId, body.kind),
       }),
     });
   },
