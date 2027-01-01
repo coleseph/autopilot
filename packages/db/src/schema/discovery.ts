@@ -114,6 +114,8 @@ export const companyBoards = pgTable(
     goneFirstAt: timestamp('gone_first_at', TZ), // S0
     retiredReason: text('retired_reason'), // S0
     moveCheckedAt: timestamp('move_checked_at', TZ), // S0
+    // T-971 D1: the one key of the source, set by a trigger from `ats`, `slug` and `url`.
+    sourceKey: text('source_key'), // S0
     ...timestamps(),
   },
   (t) => [
@@ -149,6 +151,7 @@ export const companyBoards = pgTable(
       .on(t.pausedUntil)
       .where(sql`${t.pausedUntil} IS NOT NULL`),
     uniqueIndex('company_boards_ats_slug_key').on(t.ats, t.slug),
+    uniqueIndex('company_boards_source_key_key').on(t.sourceKey),
     index('company_boards_company_idx').on(t.companyId),
   ],
 );

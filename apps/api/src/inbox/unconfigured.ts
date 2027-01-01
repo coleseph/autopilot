@@ -10,6 +10,7 @@ const unavailable = () => Promise.reject(new AppError('unavailable', 'Gmail is n
 export const unconfiguredGmail: GmailConnectService = {
   status: () =>
     Promise.resolve({
+      offered: false,
       connected: false,
       status: 'not_connected',
       mode: null,

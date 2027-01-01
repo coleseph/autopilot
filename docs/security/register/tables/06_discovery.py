@@ -25,7 +25,8 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("gone_count", "S0", "", "reads in a row that found the board gone (404 or 410); a clean read clears it (T-829)"),
     ("gone_first_at", "S0", "", "when the first of those reads happened"),
     ("retired_reason", "S0", "", "gone or errors; null for a board retired before T-829"),
-    ("move_checked_at", "S0", "", "when the search for an employer that moved ran for this retired board (T-829)")))
+    ("move_checked_at", "S0", "", "when the search for an employer that moved ran for this retired board (T-829)"),
+    ("source_key", "S0", "", "the one key of the source, derived from ats, slug and url by a trigger (T-971)")))
 table("board_proposals", "Discovery", "global", "T-829", "kept", [
     ("id", "S0", "", "uuid v7"), ("retired_board_id", "S0"), ("company_id", "S0"),
     ("ats", "S0"), ("slug", "S0"), ("evidence", "S0", "", "same_slug or careers_link"),

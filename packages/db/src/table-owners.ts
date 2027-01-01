@@ -72,6 +72,38 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped by organisation: append-only published forms (T-968 D8)',
   },
+  event_booth_jobs: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation through the booth: featured jobs (T-837)',
+  },
+  event_booths: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: one booth per participating employer (T-837)',
+  },
+  event_bookings: {
+    side: 'candidate',
+    why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
+  },
+  event_orgs: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: who takes part in an event (T-837)',
+  },
+  event_registrations: {
+    side: 'candidate',
+    why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
+  },
+  event_sessions: {
+    side: 'employer',
+    why: 'employer side, scoped through the event the organisation hosts or joins (T-837)',
+  },
+  event_slots: {
+    side: 'shared',
+    why: 'booth and mentor slots; no grant to any role, audited definers only (T-837 part 3)',
+  },
+  events: {
+    side: 'employer',
+    why: 'employer side, scoped to the host and the organisations taking part; status only through event_transition (T-837)',
+  },
   employer_domain_claims: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-966 D1)',
@@ -129,6 +161,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-306)',
   },
+  gmail_connect_ledger: {
+    side: 'candidate',
+    why: 'Inbox: the lifetime count of Gmail connections, read by definer functions only (T-1018)',
+  },
   gmail_connections: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
   intent_lexicon: {
     side: 'candidate',
@@ -174,6 +210,14 @@ export const TABLE_OWNERS: Readonly<
   job_role_events: { side: 'system', why: 'Discovery: role history, platform-internal (T-961)' },
   job_roles: { side: 'system', why: 'Discovery: role identity, platform-internal (T-961)' },
   job_search: { side: 'system', why: 'Discovery: search read model, platform-internal (T-961)' },
+  source_candidates: {
+    side: 'system',
+    why: 'Discovery: sources the finders proposed, platform-internal (T-971)',
+  },
+  source_finder_runs: {
+    side: 'system',
+    why: 'Discovery: finder run log, platform-internal (T-971)',
+  },
   start_roles: { side: 'system', why: 'Discovery: narrow count table for the start page (T-865)' },
   job_runs: { side: 'system', why: 'Platform: platform-internal (T-703)' },
   job_sources: {

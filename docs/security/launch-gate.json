@@ -32,8 +32,6 @@
     "G9: board:smartrecruiters: no terms review",
     "G9: board:workable: no terms review",
     "G9: crawler:career_pages: no terms review",
-    "G10: casa/status.json: letterOfValidationOn not set",
-    "G10: casa/status.json: restrictedScopeApprovedOn not set",
     "G12: CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).",
     "G12: CO-4: Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required). Applied by cole on 2026-12-25; read back from the GitHub API on 2026-12-30: ci-ok and the CodeQL job are required for everyone. Left for cole: also require the code-scanning result named CodeQL (app 57789), the check that fails on a new alert. Until then only the merge queue checks it.",
     "G12: CO-5: T-308: 500k-job recall benchmark run on a larger box.",
@@ -52,10 +50,10 @@
       "title": "ASVS L1 + L2 verified"
     },
     "G10": {
-      "blocking": 2,
+      "blocking": 0,
       "excepted": false,
-      "ok": false,
-      "title": "Google CASA and restricted-scope approval"
+      "ok": true,
+      "title": "Google CASA approval (blocks offering Gmail, not the launch)"
     },
     "G11": {
       "blocking": 0,
