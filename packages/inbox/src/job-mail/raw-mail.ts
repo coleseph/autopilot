@@ -34,7 +34,7 @@ export interface RawMail {
   readonly cut: boolean;
 }
 
-interface Header {
+export interface Header {
   readonly name: string;
   readonly value: string;
 }
@@ -47,7 +47,7 @@ const LF = 0x0a;
 const latin1 = (b: Buffer): string => b.toString('latin1');
 
 /** Reads headers from `start` to the empty line. In a part, a boundary line ends them too. */
-function readHeaders(
+export function readHeaders(
   bytes: Buffer,
   start: number,
   inPart: boolean,
