@@ -1,0 +1,157 @@
+/**
+ * T-962: the All jobs tab. Search state lives in the address so Back and a shared link restore it.
+ * Pure, and shared with the phone. Everything that came from a page (title, company, place, source
+ * name) is plain text: a consumer renders it as text and never as markup (T-961 D10).
+ */
+import {
+  JobSearchFilters,
+  JOB_SEARCH_SORTS,
+  POSTED_WITHIN_DAYS,
+  jobsSearch,
+  jobsSearchCounts,
+  rolesGet,
+  callRoute,
+  type JobSearchCounts,
+  type JobSearchQuery,
+  type JobSearchResult,
+  type RoleDetail,
+  type RoleSummary,
+} from '@autopilot/contracts';
+import type { Call } from '../call.js';
+
+export const SEARCH_SORT_LABEL: Record<(typeof JOB_SEARCH_SORTS)[number], string> = {
+  relevant: 'Most relevant',
+  newest: 'Newest',
+  pay: 'Highest pay',
+  for_me: 'Best for me',
+};
+export const SEARCH_PAY_CHOICES = [50_000, 75_000, 100_000, 125_000, 150_000, 200_000] as const;
+export const SEARCH_POSTED_CHOICES = POSTED_WITHIN_DAYS;
+export const SEARCH_REMOTE_LABEL = {
+  onsite: 'On site',
+  hybrid: 'Hybrid',
+  remote: 'Remote',
+} as const;
+
+type Raw = Readonly<Record<string, string | string[] | undefined>>;
+const FILTER_KEYS = [
+  'q',
+  'remote',
+  'minPay',
+  'postedWithin',
+  'sponsorship',
+  'hideGhost',
+  'seniority',
+  'place',
+  'radiusKm',
+] as const;
+
+/**
+ * The search the address asks for. A value that fails its own rule is dropped on its own, so one bad
+ * parameter never empties the page; `place` and `radiusKm` stand or fall together (the API refuses
+ * one without the other).
+ */
+export function parseSearch(raw: Raw): JobSearchQuery {
+  const out: Record<string, unknown> = {};
+  const fields = JobSearchFilters as unknown as Record<
+    string,
+    { safeParse(v: unknown): { success: boolean; data?: unknown } }
+  >;
+  for (const key of FILTER_KEYS) {
+    const value = raw[key];
+    const schema = fields[key];
+    if (value === undefined || schema === undefined) continue;
+    const parsed = schema.safeParse(value);
+    if (parsed.success && parsed.data !== undefined) out[key] = parsed.data;
+  }
+  if (out['place'] === undefined || out['radiusKm'] === undefined) {
+    delete out['place'];
+    delete out['radiusKm'];
+  }
+  const sort = JOB_SEARCH_SORTS.find((s) => s === raw['sort']);
+  if (sort !== undefined) out['sort'] = sort;
+  const cursor = raw['cursor'];
+  if (typeof cursor === 'string' && /^[\w.~-]{1,512}$/.test(cursor)) out['cursor'] = cursor;
+  return out;
+}
+
+/** The query string for a search, defaults left out; `cursor` is left out unless `keepCursor`. */
+export function searchHref(
+  base: string,
+  q: JobSearchQuery,
+  change: Partial<JobSearchQuery> = {},
+): string {
+  const merged: Record<string, unknown> = { ...q, cursor: undefined, ...change };
+  const pairs: string[] = [];
+  for (const [k, v] of Object.entries(merged)) {
+    if (v === undefined || v === null || v === '' || v === false) continue;
+    for (const one of Array.isArray(v) ? (v as unknown[]) : [v]) {
+      pairs.push(`${k}=${encodeURIComponent(String(one))}`);
+    }
+  }
+  return pairs.length === 0 ? base : `${base}${base.includes('?') ? '&' : '?'}${pairs.join('&')}`;
+}
+
+export const searchFiltersActive = (q: JobSearchQuery): boolean =>
+  FILTER_KEYS.some((k) => k !== 'q' && q[k as keyof JobSearchQuery] !== undefined);
+
+export function searchJobs(call: Call, q: JobSearchQuery) {
+  return call((opts) => callRoute(jobsSearch, { query: { ...q, limit: q.limit ?? 25 } }, opts));
+}
+export function searchCounts(call: Call, q: JobSearchQuery) {
+  const filters: Record<string, unknown> = { ...q };
+  delete filters['sort'];
+  delete filters['cursor'];
+  delete filters['limit'];
+  return call((opts) => callRoute(jobsSearchCounts, { query: filters }, opts));
+}
+export function loadRole(call: Call, roleId: string) {
+  return call((opts) => callRoute(rolesGet, { params: { roleId } }, opts));
+}
+export type { JobSearchResult, JobSearchCounts, RoleDetail, RoleSummary };
+
+const amount = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+const amount2 = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+/** Pay as the posting wrote it. A job without a figure says so; it is never a guess. */
+export function rolePayText(pay: RoleSummary['pay']): string {
+  if (pay === null || (pay.min === null && pay.max === null)) return 'Pay not given';
+  const per = pay.period === 'hour' ? ' an hour' : pay.period === 'month' ? ' a month' : ' a year';
+  const src = pay.original ?? pay;
+  const fmt = pay.original === null ? amount : amount2;
+  const cur = pay.currency === null ? '' : `${pay.currency} `;
+  const { min, max } = src as { min: number | null; max: number | null };
+  if (min !== null && max !== null)
+    return min === max ? `${cur}${fmt(min)}${per}` : `${cur}${fmt(min)} to ${fmt(max)}${per}`;
+  return min !== null ? `From ${cur}${fmt(min)}${per}` : `Up to ${cur}${fmt(max ?? 0)}${per}`;
+}
+
+/** "Listed 3 days ago", from the earliest listing over every copy. */
+export function roleAgeText(firstListedAt: string, now: Date): string {
+  const days = Math.max(0, Math.floor((now.getTime() - Date.parse(firstListedAt)) / 86_400_000));
+  if (days === 0) return 'Listed today';
+  return days === 1 ? 'Listed 1 day ago' : `Listed ${String(days)} days ago`;
+}
+
+export const SPONSORSHIP_TEXT: Record<RoleSummary['sponsorship'], string> = {
+  stated_yes: 'The posting says it sponsors visas.',
+  stated_no: 'The posting says it does not sponsor visas.',
+  unknown: 'The posting does not say whether it sponsors visas.',
+};
+
+/** Where it is, at most five places, then remote. */
+export function roleWhere(role: RoleSummary): string {
+  const bits = [...role.locations];
+  if (role.remoteType !== null) bits.push(SEARCH_REMOTE_LABEL[role.remoteType]);
+  return bits.length === 0 ? 'Place not given' : bits.join(' · ');
+}
+
+/** The sentence for an empty result: which filter to loosen; the count is a real query or absent. */
+export function loosenHint(q: JobSearchQuery): string {
+  if (q.minPay !== undefined)
+    return 'Try a lower pay: jobs without a stated pay are left out while a pay is set.';
+  if (q.postedWithin !== undefined) return 'Try a longer time window.';
+  if (q.sponsorship !== undefined) return 'Try turning the visa filter off.';
+  if (q.remote !== undefined) return 'Try more work styles.';
+  return 'Try fewer or different words.';
+}
