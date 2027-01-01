@@ -36,7 +36,7 @@ import {
   type DataAccess,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit, type Logger } from '@autopilot/observability';
-import { issueInSlot, launchInTurn, pollUntilDone, releaseAndFree } from './cap.js';
+import { issueInSlot, launchInTurn, waitForReport, releaseAndFree } from './cap.js';
 
 /** Starts and watches one runner container. The production port is an ECS task (T-409 part 3). */
 export interface RunnerLauncher {
@@ -456,7 +456,7 @@ export async function runAutoAttempt(
     if (launched.kind !== 'launched') {
       f = { settled: false, outcome: null, challenge: false, hadIntent: false, reasons: [] };
     } else {
-      const polled: Polled = await pollUntilDone<Polled>(
+      const polled: Polled = await waitForReport<Polled>(
         ctl,
         n,
         runnerPollDelaysMs(),

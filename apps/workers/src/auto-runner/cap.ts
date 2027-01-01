@@ -57,7 +57,7 @@ export async function releaseAndFree(
 }
 
 /** Polls once a step at each delay, sleeping between, until a poll says `done` or the last one ran. */
-export async function pollUntilDone<T extends { readonly kind: string }>(
+export async function waitForReport<T extends { readonly kind: string }>(
   ctl: {
     step<R>(name: string, fn: () => Promise<R>): Promise<R>;
     sleep(ms: number): Promise<void>;
