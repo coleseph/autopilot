@@ -18,7 +18,7 @@ export type FinderStopReason = 'done' | 'requests' | 'bytes' | 'time' | 'lease_l
 export interface CandidateProposal {
   readonly key: string;
   readonly url: string;
-  readonly finder: FinderName | 'user' | 'employer' | 'directory';
+  readonly finder: FinderName | 'user' | 'employer' | 'directory' | 'board_move';
   /** Where it was seen. For a person's submission: the address built from the key, nothing typed. */
   readonly evidenceUrl?: string | undefined;
   readonly companyHint?: string | undefined;
@@ -232,19 +232,25 @@ export async function feedPostingAddresses(
   return r.rows;
 }
 
+export type DecidedAddress = SeenAddress & { readonly decidedAt: string };
+
 /**
  * Addresses people submitted that were turned down as not a board (T-951). Only the address
- * leaves this function: the person, the company they typed and the request stay behind.
+ * leaves this function: the person, the company they typed and the request stay behind. Read in
+ * order of decision, not of request, so a request decided late is not passed by; a decision less
+ * than a minute old waits for the next run, so one still being committed is not passed by either.
  */
 export async function declinedPageAddresses(
   tx: Tx,
-  afterId: string | null,
+  after: { readonly at: string; readonly id: string } | null,
   limit: number,
-): Promise<SeenAddress[]> {
-  const r = await tx.execute<SeenAddress>(sql`
-    SELECT id, url FROM company_page_requests
+): Promise<DecidedAddress[]> {
+  const r = await tx.execute<{ id: string; url: string; decided_at: string }>(sql`
+    SELECT id, url, decided_at::text AS decided_at FROM company_page_requests
      WHERE state = 'rejected' AND reason = 'not_a_board'
-       AND (${afterId}::uuid IS NULL OR id > ${afterId}::uuid)
-     ORDER BY id LIMIT ${limit}`);
-  return r.rows;
+       AND decided_at < now() - interval '1 minute'
+       AND (${after?.at ?? null}::timestamptz IS NULL
+            OR (decided_at, id) > (${after?.at ?? null}::timestamptz, ${after?.id ?? null}::uuid))
+     ORDER BY decided_at, id LIMIT ${limit}`);
+  return r.rows.map((x) => ({ id: x.id, url: x.url, decidedAt: x.decided_at }));
 }

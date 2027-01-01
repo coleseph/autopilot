@@ -126,6 +126,8 @@ export const WorkerBootSchema = z.object({
    * the crawl store, like the board health pass. Off by default.
    */
   SOURCE_FINDERS: optional(z.literal('1')),
+  /** "1": the Common Crawl index finder runs too. Its own switch, off until its terms are cleared. */
+  SOURCE_FINDER_INDEX: optional(z.literal('1')),
   /**
    * "1": enrichment uses the combined extractJobFacts route, one model call per posting instead of
    * two (T-713 AC 2). Off by default; turn it on only after the route's live eval passes both old
