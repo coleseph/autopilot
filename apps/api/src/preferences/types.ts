@@ -9,6 +9,8 @@ export interface PreferencesInputValue {
   compBasis?: 'base' | 'total' | undefined;
   locations?: { text: string; radiusMiles?: number | undefined }[] | undefined;
   workModes?: ('remote' | 'hybrid' | 'onsite')[] | undefined;
+  /** Absent leaves the stored ones (T-869). */
+  workTypes?: ('permanent' | 'contract' | 'internship')[] | undefined;
   relocationOk?: boolean | null | undefined;
   companySizes?: string[] | undefined;
   industries?: string[] | undefined;

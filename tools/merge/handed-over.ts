@@ -11,7 +11,7 @@
  *   - main holds the cars before it, with the train's files, and this is the next one;
  *   - its files are the train's files at that place;
  *   - the train's newest `ci` and `CodeQL` runs passed;
- *   - no car behind it changes a gate, so the run that passed was not more lenient than one here would be.
+ *   - no car behind it makes a gate more lenient (`relaxes` in test-lock.ts), so the run that passed was not more lenient than one here would be.
  *
  * What it leaves open: the train checked its last state, not the ones in between. Between two landings
  * main may lack something that a car further back brings. The tests already have that gap. It closes when
@@ -19,8 +19,8 @@
  * .github/workflows/ci.yml runs main's copy, with main's packages (tools/ci/light.sh).
  */
 import { fileURLToPath } from 'node:url';
-import { git } from './diff.ts';
-import { isGate } from './test-lock.ts';
+import { fileAt, git } from './diff.ts';
+import { relaxes } from './test-lock.ts';
 import { after, passed, TRAIN_REF, trainAt, treeOf } from './train.ts';
 
 function isHandedOver(base: string, head: string): boolean {
@@ -34,7 +34,10 @@ function isHandedOver(base: string, head: string): boolean {
   const here = after(train, train.landed + 1);
   if (treeOf(head) !== treeOf(here)) return false;
   const behind = git(['diff', '--name-only', '--no-renames', '-z', here, train.head]).split('\0');
-  return !behind.some(isGate) && passed(train);
+  const relaxed = behind.some(
+    (p) => p !== '' && relaxes(p, fileAt(here, p), fileAt(train.head, p)),
+  );
+  return !relaxed && passed(train);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

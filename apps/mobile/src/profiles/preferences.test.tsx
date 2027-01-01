@@ -40,6 +40,7 @@ const prefs = (over: Partial<Preferences> = {}): Preferences => ({
     },
   ],
   workModes: ['remote'],
+  workTypes: [],
   relocationOk: null,
   companySizes: [],
   industries: ['Fintech'],
@@ -119,6 +120,7 @@ describe('job preferences saves (T-921 D8)', () => {
     await open();
     mockApi.save.mockResolvedValue(ok(prefs()));
     await user.press(screen.getByLabelText('Hybrid'));
+    await user.press(screen.getByLabelText('Contract'));
     await user.press(screen.getByLabelText('51-200 people'));
     await user.press(screen.getByText('Save preferences'));
     await waitFor(() => {
@@ -126,6 +128,7 @@ describe('job preferences saves (T-921 D8)', () => {
     });
     expect(mockApi.save.mock.calls[0]?.[2]).toMatchObject({
       workModes: ['remote', 'hybrid'],
+      workTypes: ['contract'],
       companySizes: ['51-200'],
       compFloor: 150000,
     });
