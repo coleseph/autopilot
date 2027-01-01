@@ -153,7 +153,8 @@ export const employerDomainClaims = pgTable(
       .notNull()
       .references(() => employerOrgs.id, { onDelete: 'cascade' }), // S1
     domain: text('domain').notNull(), // S1, registrable domain, lower case, A-labels
-    method: text('method').notNull(), // S1: dns | file
+    method: text('method').notNull(), // S1: dns | file | school_contact
+    side: text('side').notNull().default('hiring'), // S1: hiring | campus (T-836)
     tokenHash: tokenHash('token_hash').notNull(), // S2
     status: text('status').notNull().default('pending'), // S1
     flags: text('flags')
@@ -172,8 +173,8 @@ export const employerDomainClaims = pgTable(
   (t) => [
     index('employer_domain_claims_org_idx').on(t.orgId),
     index('employer_domain_claims_domain_idx').on(t.domain),
-    uniqueIndex('employer_domain_claims_verified_key')
-      .on(t.domain)
+    uniqueIndex('employer_domain_claims_verified_side_key')
+      .on(t.domain, t.side)
       .where(sql`status = 'verified'`),
     uniqueIndex('employer_domain_claims_live_key')
       .on(t.orgId, t.domain)
@@ -197,6 +198,7 @@ export const employerVerificationDisputes = pgTable(
     claimantOrgId: uuid('claimant_org_id')
       .notNull()
       .references(() => employerOrgs.id, { onDelete: 'cascade' }), // S1
+    side: text('side').notNull().default('hiring'), // S1: hiring | campus (T-836)
     status: text('status').notNull().default('open'), // S1: open | resolved
     resolvedBy: uuid('resolved_by'), // S1, a staff user id; no foreign key (staff is the system side)
     reason: text('reason'), // S1, a code from a closed list
@@ -206,8 +208,8 @@ export const employerVerificationDisputes = pgTable(
   (t) => [
     index('employer_verification_disputes_holder_idx').on(t.holderOrgId),
     index('employer_verification_disputes_claimant_idx').on(t.claimantOrgId),
-    uniqueIndex('employer_verification_disputes_open_key')
-      .on(t.domain)
+    uniqueIndex('employer_verification_disputes_open_side_key')
+      .on(t.domain, t.side)
       .where(sql`status = 'open'`),
   ],
 );

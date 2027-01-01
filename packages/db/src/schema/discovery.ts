@@ -10,6 +10,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   real,
   text,
@@ -24,6 +25,7 @@ import { titleCatalog } from './catalog.js';
 import { geoPlaces } from './places.js';
 import {
   employmentTypeChecks,
+  payOrigCheck,
   payRangeCheck,
   processingQueueIndexes,
   sourceTierCheck,
@@ -212,6 +214,10 @@ export const jobs = pgTable(
     senioritySource: text('seniority_source'), // S0
     compPeriod: text('comp_period'), // S0
     compSource: text('comp_source'), // S0
+    // T-830: the pay as the posting wrote it (per hour or per month), beside the yearly `comp_*` /
+    // `pay_*` figures computed from it; null for a yearly figure. `comp_period` says which.
+    payOrigMin: numeric('pay_orig_min', { precision: 14, scale: 2 }), // S0
+    payOrigMax: numeric('pay_orig_max', { precision: 14, scale: 2 }), // S0
     descriptionHash: text('description_hash'), // S0
     enrichStatus: text('enrich_status').default('pending').notNull(), // S0
     /** T-713: 'none' | 'basic' (deterministic pass only) | 'full' (plus model requirements and knockouts). */
@@ -265,6 +271,7 @@ export const jobs = pgTable(
     check('jobs_enrich_level_ck', sql`${t.enrichLevel} in ('none', 'basic', 'full')`),
     check('jobs_seniority_source_ck', sql`${t.senioritySource} in ('title', 'model', 'none')`),
     payRangeCheck(t),
+    payOrigCheck(t),
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
     ...employmentTypeChecks(t),
