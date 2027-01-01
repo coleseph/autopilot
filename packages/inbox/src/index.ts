@@ -34,6 +34,14 @@ export {
   type SesEvent,
 } from './job-mail/forward/events.js';
 export {
+  buildHeldNotice,
+  senderWords,
+  MAX_LISTED as HELD_NOTICE_MAX,
+  type HeldItem,
+  type HeldNotice,
+  type HeldReason,
+} from './job-mail/held-notice.js';
+export {
   buildForward,
   buildTextForward,
   tripHeader,
