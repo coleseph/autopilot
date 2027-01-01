@@ -104,6 +104,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'saved_search.match',
       'saved_search.notify',
       'send.extension_sweep',
+      'send.fill_health',
       'send.route_health',
       'terms.watch',
       'titles.seed_catalog',

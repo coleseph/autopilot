@@ -67,6 +67,7 @@ import type { AppDeps, Database, Logger, UserTx } from './deps.js';
 import { notesDeps } from './experience/notes.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
+import { createStepFillService } from './step-fill/service.js';
 import { createDocumentsService } from './applications/documents.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
@@ -421,6 +422,8 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       files,
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
+    // T-754: no system has a tenant rule yet (parts 5 and 6 add them), so every address is refused.
+    stepFill: createStepFillService({ db, keys: keyring, tenants: [] }),
     ...buildAutoSends(ctx, {
       ...{ db, keyring, filesRepo, store, files, flags },
       autoKilled: switches.autoKilled,

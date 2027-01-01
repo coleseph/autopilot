@@ -30,6 +30,7 @@ import { registerNeedsYouRoutes } from '../needs-you/routes';
 import { registerAutoAttemptRoutes } from '../auto-attempt/routes';
 import { registerExtensionRoutes } from '../extension/routes';
 import { registerExtensionSendRoutes } from '../extension-send/routes';
+import { registerStepFillRoutes } from '../step-fill/routes';
 import { registerQueueRoutes } from '../queue/routes';
 import { registerBillingRoutes } from '../billing/routes';
 import { registerNotifyRoutes } from '../notify/routes';
@@ -73,6 +74,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerAutoAttemptRoutes(app);
   registerExtensionSendRoutes(app);
   registerExtensionRoutes(app);
+  registerStepFillRoutes(app);
   registerQueueRoutes(app);
   registerBillingRoutes(app);
   registerOutreachRoutes(app);

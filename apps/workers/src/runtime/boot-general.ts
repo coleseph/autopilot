@@ -587,6 +587,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     routeHealth: { data, log: ctx.log },
     // T-957: browser sends nobody reported on.
     extensionSweep: { data, log: ctx.log },
+    fillHealth: { data, log: ctx.log },
     ...(auditExport ? { auditExport } : {}),
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };

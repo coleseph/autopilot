@@ -52,6 +52,7 @@ import type { NeedsYouService } from '../src/needs-you/types';
 import type { AutoAttemptService } from '../src/auto-attempt/types';
 import type { ExtensionSendService } from '../src/extension-send/types';
 import type { ExtensionService } from '../src/extension/types';
+import type { StepFillService } from '../src/step-fill/types';
 import type { QueueService } from '../src/queue/types';
 import type { BillingService } from '../src/billing/types';
 import { defineRoute } from '../src/routing/defineRoute';
@@ -455,6 +456,7 @@ export const fakeApplications: ApplicationsService = {
             updatedAt: new Date(0).toISOString(),
             strength: null,
             ready: false,
+            sentReported: false,
             strengthParts: [],
             timeline: [],
             emails: [],
@@ -719,6 +721,19 @@ export const fakeExtensionSend: ExtensionSendService = {
   result: noSend,
 };
 
+/** Static step-fill service for route-level tests; the real one is exercised in step-fill.int.test.ts. */
+export const fakeStepFill: StepFillService = {
+  ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  open: () => Promise.resolve({ allowed: false, reason: 'switch_off' }),
+  noticeSeen: () => Promise.resolve({ seen: true }),
+  permission: () => Promise.resolve({ recorded: true }),
+  values: () => Promise.resolve({ allowed: false, reason: 'switch_off' }),
+  result: () => Promise.resolve({ stepNo: 1 }),
+  ended: () => Promise.resolve({ ended: true }),
+  confirmed: () => Promise.resolve({ state: 'manual_prep', changed: false }),
+  reportSent: () => Promise.resolve({ state: 'submitted', changed: true }),
+};
+
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
 export const fakeExtension: ExtensionService = {
   fillSession: () =>
@@ -846,6 +861,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     documents: fakeDocuments,
     interviews: fakeInterviews,
     extension: fakeExtension,
+    stepFill: fakeStepFill,
     autoAttempt: fakeAutoAttempt,
     extensionSend: fakeExtensionSend,
     queue: fakeQueue,

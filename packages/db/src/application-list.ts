@@ -25,6 +25,8 @@ export interface ApplicationListRow {
   readonly strength: number | null;
   /** Ready to submit on the user's computer (T-732 §2): see `READY`. */
   readonly ready: boolean;
+  /** Sent on the person's own word (T-754 D17): lists say "sent, you told me", never "confirmed". */
+  readonly sentReported: boolean;
 }
 
 export interface ApplicationPage {
@@ -82,6 +84,7 @@ type Raw = {
   updated_at: string | Date;
   score: number | null;
   ready: boolean | null;
+  sent_reported: boolean | null;
 };
 
 const strengthOf = (score: number | null): number | null =>
@@ -98,6 +101,7 @@ function toRow(r: Raw): ApplicationListRow {
     updatedAt: new Date(r.updated_at),
     strength: strengthOf(r.score),
     ready: r.ready === true,
+    sentReported: r.sent_reported === true,
   };
 }
 
@@ -110,10 +114,19 @@ function toRow(r: Raw): ApplicationListRow {
 const READY = sql`CASE WHEN a.state = 'approved' AND a.lane = 'one_tap' AND a.approval_inputs IS NOT NULL
   THEN a.approval_inputs = ${APPROVAL_INPUTS} ELSE false END`;
 
+/**
+ * T-754 D17: the latest "sent" mark on this application is the person's own word. The CASE keeps the
+ * subquery off every application that no person-sends route could have marked.
+ */
+const SENT_REPORTED = sql`CASE WHEN a.submitted_at IS NOT NULL AND a.lane = 'manual' THEN coalesce((
+    SELECT e.reason = 'user_reported' FROM application_events e
+     WHERE e.application_id = a.id AND e.event = 'mark_submitted_manually'
+     ORDER BY e.created_at DESC, e.id DESC LIMIT 1), false) ELSE false END`;
+
 const COLUMNS = sql`
   a.id, j.title, c.name AS company, p.name AS profile, a.state, a.lane,
   to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_text, a.updated_at, m.score,
-  ${READY} AS ready`;
+  ${READY} AS ready, ${SENT_REPORTED} AS sent_reported`;
 const JOINS = sql`
   FROM applications a
   LEFT JOIN jobs j ON j.id = a.job_id

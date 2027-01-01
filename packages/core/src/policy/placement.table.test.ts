@@ -10,6 +10,7 @@ import {
   type PlacementOutcome,
   type PlacementReasonCode,
 } from './placement.js';
+import { PERSON_SENDS_ROW } from './person-sends-row.js';
 import { EMPLOYER_REASON_CODES, not, SENDABLE, with_ } from './test-helpers.js';
 
 const RESERVERS_OR_NONE = [...RESERVERS, null] as const;
@@ -371,12 +372,13 @@ describe('placeApplication rule table (T-956)', () => {
     ],
     [
       'system with no automatic route',
-      { ats: { kind: 'workable', adapterReady: true } },
+      { ats: { kind: 'bamboohr', adapterReady: true } },
       'click',
       'system_not_open',
       'rollout',
-      'One click: automatic sending is not open on workable yet.',
+      'One click: automatic sending is not open on bamboohr yet.',
     ],
+    PERSON_SENDS_ROW,
   ];
 
   it.each(ROWS)('T-956 AC 1: %s', (_n, over, outcome, code, category, message) => {

@@ -330,6 +330,17 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: MINUTE_MS,
     timeoutMs: 50_000,
     item: 'T-957',
+  },
+  /**
+   * T-754 D16: reads the counts of visible checks, block pages and tagged applications for each
+   * system where we fill and the person sends, and closes a fill switch to `nobody` when the rule
+   * says so. It never opens or widens a switch.
+   */
+  'send.fill_health': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 2 * MINUTE_MS,
+    item: 'T-754',
   } /**
    * CO-20: copies audit_events and staff_audit_events (pseudonymised) to the Object Lock store.
    * Registered only where AUDIT_EXPORT_BUCKET is set. Single writer: the scheduler lease.

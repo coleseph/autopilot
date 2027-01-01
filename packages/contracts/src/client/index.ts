@@ -46,6 +46,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.pressOffer'], a[0], opts),
       ready: (...a: ArgsTuple<R['applications.ready']>) =>
         callRoute(routes['applications.ready'], a[0], opts),
+      report_sent: (...a: ArgsTuple<R['applications.report_sent']>) =>
+        callRoute(routes['applications.report_sent'], a[0], opts),
       resumeArtifact: (...a: ArgsTuple<R['applications.resumeArtifact']>) =>
         callRoute(routes['applications.resumeArtifact'], a[0], opts),
       resumeFile: (...a: ArgsTuple<R['applications.resumeFile']>) =>
@@ -203,6 +205,20 @@ export function createClient(opts: ClientOptions) {
     extension: {
       fill_session: (...a: ArgsTuple<R['extension.fill_session']>) =>
         callRoute(routes['extension.fill_session'], a[0], opts),
+      step_fill_confirmed: (...a: ArgsTuple<R['extension.step_fill_confirmed']>) =>
+        callRoute(routes['extension.step_fill_confirmed'], a[0], opts),
+      step_fill_ended: (...a: ArgsTuple<R['extension.step_fill_ended']>) =>
+        callRoute(routes['extension.step_fill_ended'], a[0], opts),
+      step_fill_notice: (...a: ArgsTuple<R['extension.step_fill_notice']>) =>
+        callRoute(routes['extension.step_fill_notice'], a[0], opts),
+      step_fill_open: (...a: ArgsTuple<R['extension.step_fill_open']>) =>
+        callRoute(routes['extension.step_fill_open'], a[0], opts),
+      step_fill_permission: (...a: ArgsTuple<R['extension.step_fill_permission']>) =>
+        callRoute(routes['extension.step_fill_permission'], a[0], opts),
+      step_fill_result: (...a: ArgsTuple<R['extension.step_fill_result']>) =>
+        callRoute(routes['extension.step_fill_result'], a[0], opts),
+      step_fill_values: (...a: ArgsTuple<R['extension.step_fill_values']>) =>
+        callRoute(routes['extension.step_fill_values'], a[0], opts),
     },
     extension_send: {
       next: (...a: ArgsTuple<R['extension_send.next']>) =>

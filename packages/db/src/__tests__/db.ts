@@ -278,6 +278,7 @@ export const TEST_TERMS_FLAGS = {
 } as const;
 
 export { confirmTermsForTest } from './terms.js';
+export { openFillSwitchForOwnerForTest } from './fill.js';
 /** T-832: a throwaway database on a simulated clock. Tests only; never part of the package's own entry. */
 export {
   installDatabaseClock,

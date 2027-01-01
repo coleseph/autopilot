@@ -321,6 +321,22 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
   },
+  step_fill_sessions: {
+    side: 'candidate',
+    why: 'Apply engine: the person’s own fill sessions where they send the form themselves (T-754)',
+  },
+  step_fills: {
+    side: 'candidate',
+    why: 'Apply engine: the person’s own per-press fill counts (T-754)',
+  },
+  step_fill_checks: {
+    side: 'candidate',
+    why: 'Apply engine: the person’s own record that a site showed a visible check (T-754)',
+  },
+  fill_notices_seen: {
+    side: 'candidate',
+    why: 'Apply engine: the person’s own record of having read the early-saving notice (T-754)',
+  },
   saved_searches: {
     side: 'candidate',
     why: 'Job search: the person’s own saved searches (T-963)',

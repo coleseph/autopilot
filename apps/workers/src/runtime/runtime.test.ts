@@ -108,6 +108,7 @@ const full: WorkerWiring = {
   opsSnapshot: { data },
   routeHealth: { data, log: {} as NonNullable<WorkerWiring['routeHealth']>['log'] },
   extensionSweep: { data, log: {} as NonNullable<WorkerWiring['extensionSweep']>['log'] },
+  fillHealth: { data, log: {} as NonNullable<WorkerWiring['fillHealth']>['log'] },
   auditExport: {
     data,
     sink: { put: () => Promise.resolve() },
@@ -153,6 +154,7 @@ const GENERAL_JOBS = [
   'ops.metrics_snapshot',
   'send.route_health',
   'send.extension_sweep',
+  'send.fill_health',
   'audit.export',
   'audit.export_reconcile',
   'billing.reconcile',
