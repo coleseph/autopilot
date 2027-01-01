@@ -35,7 +35,7 @@ import {
   type DataAccess,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit, type Logger } from '@autopilot/observability';
-import { issueInSlot, launchInTurn, waitForReport, releaseAndFree } from './cap.js';
+import { issueInSlot, launchInTurn, releaseAndFree, releaseOrWarn, waitForReport } from './cap.js';
 import { browserSeenAt, chooseLaunchRoute } from './route.js';
 
 /** Starts and watches one runner container. The production port is an ECS task (T-409 part 3). */
@@ -466,7 +466,10 @@ export async function runAutoAttempt(
         ctl,
         n,
         launched,
-        (ref) => deps.launcher.release(ref),
+        (ref) =>
+          releaseOrWarn(deps.launcher, ref, () =>
+            deps.logger?.warn('auto.release_failed', { applicationId: input.applicationId }),
+          ),
         (id) => deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) => freeRunnerSlot(tx, id)),
       );
       if (polled.kind !== 'done') throw new Error('runner poll ended without a result');
