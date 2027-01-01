@@ -349,6 +349,7 @@ export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';
 export * from './event-attend.js';
+export * from './event-book.js';
 export * from './terms-confirmations.js';
 export * from './terms-watch.js';
 export * from './ai-consent.js';

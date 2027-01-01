@@ -242,4 +242,36 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 booking and the waitlist', ()
     const direct = await asApp(users[2], (c) => c.query(`SELECT id FROM event_waitlist`));
     expect(direct.rows).toHaveLength(1);
   });
+
+  it('shows a registered person the slots as they mean for them, and nobody else anything', async () => {
+    const s1 = await slot(booths[0], 10);
+    const s2 = await slot(booths[0], 30);
+    const s3 = await slot(booths[1], 50);
+    await book(users[0], s1);
+    await book(users[1], s2);
+    await call(users[0], 'event_waitlist_join($1)', [s2]);
+    const view = async (u: string) =>
+      (
+        await asApp(u, (c) =>
+          c.query<{ slot_id: string; status: string; employer: string }>(
+            'SELECT slot_id, status, employer FROM event_slots_view($1)',
+            [EV],
+          ),
+        )
+      ).rows;
+    const mine = await view(users[0]);
+    expect(mine.map((r) => [r.slot_id, r.status])).toEqual([
+      [s1, 'mine'],
+      [s2, 'waiting'],
+      [s3, 'open'],
+    ]);
+    expect((await view(users[2])).find((r) => r.slot_id === s1)?.status).toBe('full');
+    const stranger = randomUUID();
+    await admin.query(`INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)`, [
+      stranger,
+      `w_${stranger}`,
+      'q@x.test',
+    ]);
+    expect(await view(stranger)).toEqual([]);
+  });
 });

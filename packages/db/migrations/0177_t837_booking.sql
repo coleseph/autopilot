@@ -372,3 +372,53 @@ GRANT EXECUTE ON FUNCTION event_cancel_booking(uuid) TO autopilot_app;--> statem
 GRANT EXECUTE ON FUNCTION event_waitlist_join(uuid) TO autopilot_app;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION event_waitlist_leave(uuid) TO autopilot_app;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION event_waitlist_take(uuid) TO autopilot_app;
+--> statement-breakpoint
+-- What a registered person sees of an event's slots: the employer's name, the time, and only what
+-- it means for them (free, theirs, offered to them, waiting, or full). No one else's name or state.
+GRANT SELECT ("id", "name") ON "employer_orgs" TO autopilot_migrator;--> statement-breakpoint
+CREATE POLICY "employer_orgs_definer_event_name" ON "employer_orgs" AS PERMISSIVE FOR SELECT TO autopilot_migrator
+  USING (app_current_user_id() IS NOT NULL AND id IN (SELECT b.org_id FROM event_booths b));--> statement-breakpoint
+CREATE FUNCTION event_slots_view(p_event uuid)
+  RETURNS TABLE (slot_id uuid, starts_at timestamptz, employer text, status text, booking_id uuid, entry_id uuid)
+  LANGUAGE plpgsql SECURITY DEFINER STABLE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = '' SET app.drafted_recovery = '' SET app.employer_claims = ''
+  SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.system_scope = '' SET app.staff_id = ''
+AS $$
+DECLARE
+  v_user uuid := app_current_user_id();
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'sign in to see slots' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM event_registrations r WHERE r.event_id = p_event
+                 AND r.user_id = v_user AND r.state = 'registered') THEN
+    RETURN;
+  END IF;
+  RETURN QUERY
+    SELECT s.id, s.starts_at, o.name,
+           CASE WHEN b.id IS NOT NULL THEN 'mine'
+                WHEN w.state = 'offered' THEN 'my_offer'
+                WHEN w.state = 'waiting' THEN 'waiting'
+                WHEN s.state = 'open' THEN 'open'
+                ELSE 'full' END,
+           b.id, w.id
+      FROM event_slots s
+      JOIN event_booths bo ON bo.id = s.booth_id
+      JOIN employer_orgs o ON o.id = bo.org_id
+      LEFT JOIN event_bookings b ON b.slot_id = s.id AND b.user_id = v_user AND b.state = 'booked'
+      LEFT JOIN event_waitlist w ON w.target_id = s.id AND w.user_id = v_user AND w.state IN ('waiting', 'offered')
+     WHERE s.event_id = p_event AND s.state <> 'closed' AND s.state <> 'failed'
+     ORDER BY s.starts_at, o.name;
+END $$;--> statement-breakpoint
+ALTER FUNCTION event_slots_view(uuid) OWNER TO autopilot_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION event_slots_view(uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION event_slots_view(uuid) TO autopilot_app;
