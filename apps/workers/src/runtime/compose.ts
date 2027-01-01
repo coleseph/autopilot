@@ -25,7 +25,8 @@ import {
   type MeterReportDeps,
   type ReconcileDeps,
 } from '../billing/index.js';
-import { prepPackHandler, type PrepPackInput } from '../coach/workflow.js';
+import { introAnswerHandler, prepPackHandler, type IntroAnswerInput } from '../coach/workflow.js';
+import { type PrepPackInput } from '../coach/workflow.js';
 import {
   reviewBreakglassSession,
   runBreakglassReviews,
@@ -150,6 +151,7 @@ export interface WorkerWiring {
     readonly prepareAnswers?: Def<PrepareAnswersInput>;
     readonly agentRun?: Def<AgentRunInput>;
     readonly prepPack?: Def<PrepPackInput>;
+    readonly introAnswer?: Def<IntroAnswerInput>;
     readonly practice?: Def<PracticeInput>;
     readonly filesScan?: Def<FilesScanInput>;
     readonly autoAttempt?: Def<AutoAttemptInput>;
@@ -280,6 +282,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
       : {}),
     ...(wf.agentRun ? { 'workflow.agent_run': agentRunHandler(wf.agentRun) } : {}),
     ...(wf.prepPack ? { 'workflow.prep_pack': prepPackHandler(wf.prepPack) } : {}),
+    ...(wf.introAnswer ? { 'workflow.intro_answer': introAnswerHandler(wf.introAnswer) } : {}),
     ...(wf.practice ? { 'workflow.practice': practiceHandler(wf.practice) } : {}),
     ...(wf.filesScan ? { 'files.scan': filesScanHandler(wf.filesScan) } : {}),
     ...(wf.autoAttempt ? { 'workflow.submit': autoAttemptHandler(wf.autoAttempt) } : {}),
@@ -331,6 +334,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'workflow.export_download_cleanup': 'alarm_only',
     'workflow.match_profile': 'alarm_only',
     'workflow.prep_pack': 'alarm_only',
+    'workflow.intro_answer': 'alarm_only',
     'application.approved': 'alarm_only',
     'notify.needs_you': 'alarm_only',
     'notify.export_ready': 'alarm_only',

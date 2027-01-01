@@ -26,7 +26,15 @@ import {
   type ProvenanceIssue,
   type SourceRole,
 } from '@autopilot/core';
-import { loadIntroInputs, type DataAccess, type IntroInputs } from '@autopilot/db';
+import {
+  IntroSaveError,
+  completeIntroRequest,
+  loadIntroInputs,
+  loadQueuedIntroRequest,
+  saveIntroDraft,
+  type DataAccess,
+  type IntroInputs,
+} from '@autopilot/db';
 import { INTRO_ROUTE_LIMITS, introAnswer, isLlmError, type Gateway } from '@autopilot/llm-gateway';
 import { withSpan } from '@autopilot/observability';
 
@@ -61,7 +69,7 @@ export type IntroOutcome =
     }
   | { readonly status: 'refused'; readonly reason: IntroRefusal };
 
-interface IntroDeps {
+export interface IntroDeps {
   readonly data: DataAccess;
   readonly gateway: Gateway;
 }
@@ -223,4 +231,63 @@ async function run(deps: IntroDeps, req: IntroRequest): Promise<IntroOutcome> {
   );
   if (inputs === null) return { status: 'refused', reason: 'not_found' };
   return draftIntro(deps.gateway, req.userId, req.kind, inputs, words);
+}
+
+export type IntroRequestOutcome = 'skipped' | 'ready' | 'off_length' | IntroRefusal;
+
+/**
+ * Runs one queued request: builds the answer from the words on the row, saves it as a version when
+ * it came out, and closes the request, which clears the words. The return value is an enum, so it
+ * is safe in a workflow checkpoint.
+ */
+export async function runIntroRequest(
+  deps: IntroDeps,
+  req: { readonly userId: string; readonly requestId: string },
+): Promise<IntroRequestOutcome> {
+  const queued = await deps.data.withUserTx(req.userId, (tx) =>
+    loadQueuedIntroRequest(tx, req.userId, req.requestId),
+  );
+  if (queued === null) return 'skipped';
+  const out = await buildIntro(deps, {
+    userId: req.userId,
+    kind: queued.kind,
+    jobId: queued.jobId,
+    ownWords: queued.ownWords,
+  });
+  let refusedAtSave: string | null = null;
+  await deps.data.withUserTx(req.userId, async (tx) => {
+    if (out.status === 'refused') {
+      await completeIntroRequest(tx, req.userId, req.requestId, {
+        status: 'refused',
+        refusal: out.reason,
+        versionId: null,
+      });
+      return;
+    }
+    let saved;
+    try {
+      saved = await saveIntroDraft(tx, req.userId, {
+        kind: queued.kind,
+        profileKey: queued.profileKey,
+        pieces: out.intro.pieces,
+        promptVersion: out.promptVersion,
+      });
+    } catch (err) {
+      if (!(err instanceof IntroSaveError)) throw err;
+      refusedAtSave = err.reason;
+      await completeIntroRequest(tx, req.userId, req.requestId, {
+        status: 'refused',
+        refusal: `save_${err.reason}`,
+        versionId: null,
+      });
+      return;
+    }
+    await completeIntroRequest(tx, req.userId, req.requestId, {
+      status: out.status,
+      refusal: null,
+      versionId: saved.id,
+    });
+  });
+  if (refusedAtSave !== null) return 'failed';
+  return out.status === 'refused' ? out.reason : out.status;
 }
