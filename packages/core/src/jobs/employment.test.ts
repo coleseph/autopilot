@@ -7,7 +7,11 @@ describe('employmentTypeFromTitle', () => {
     ['Data Science Internship', 'internship'],
     ['Designer (Contract)', 'contract'],
     ['Backend Engineer - Contract', 'contract'],
-    ['Freelance Copywriter', 'contract'],
+    ['Copywriter (Freelance)', 'contract'],
+    ['Temporary Warehouse Associate', 'temporary'],
+    ['Seasonal Cashier', 'temporary'],
+    ['Intern, Data', 'internship'],
+    ['Data Analyst - Intern', 'internship'],
     ['Support Agent, Temporary', 'temporary'],
     ['Barista (Part-Time)', 'part_time'],
     ['Accountant, Full Time', 'full_time'],
@@ -21,6 +25,22 @@ describe('employmentTypeFromTitle', () => {
     expect(employmentTypeFromTitle('Internal Tools Engineer')).toBeNull();
     expect(employmentTypeFromTitle('International Sales Director')).toBeNull();
     expect(employmentTypeFromTitle('Temp Sensor Firmware Engineer')).toBeNull();
+  });
+  it.each([
+    'Contractor Sales Representative',
+    'General Contractor Estimator',
+    'Manager, Contractor Safety',
+    'Freelance Platform Product Manager',
+    'Temporary Staffing Recruiter',
+    'Seasonal Demand Planner',
+    'Internship Program Manager',
+    'Intern Recruiter',
+    'University Recruiter, Interns',
+    'Contract Recruiter',
+    'Government Contracts Manager',
+    'Contract Specialist',
+  ])('%s names the work, not the terms: no type', (title) => {
+    expect(employmentTypeFromTitle(title)).toBeNull();
   });
 });
 

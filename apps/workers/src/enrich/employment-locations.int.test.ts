@@ -163,4 +163,28 @@ describe.skipIf(DATABASE_URL === undefined)('locations and employment type (T-83
       employment_type_source: 'title',
     });
   });
+
+  it('the first write of a type after the release moves no timestamp, version or enrichment state', async () => {
+    await upsert([job('before-release', { title: 'Cook (Part-Time)' })]);
+    // A job stored before this release has no type.
+    await tdb.pool.query(
+      `UPDATE jobs SET employment_type = NULL, employment_type_source = NULL WHERE external_id = 'before-release'`,
+    );
+    const state = async () =>
+      (
+        await tdb.pool.query<Record<string, unknown>>(
+          `SELECT content_changed_at, version, enrich_status, content_hash, employment_type, last_seen_at
+             FROM jobs WHERE external_id = 'before-release'`,
+        )
+      ).rows[0];
+    const was = await state();
+    await upsert([job('before-release', { title: 'Cook (Part-Time)' })]);
+    const now = await state();
+    expect(now?.employment_type).toBe('part_time');
+    expect({ ...now, employment_type: null, last_seen_at: null }).toEqual({
+      ...was,
+      employment_type: null,
+      last_seen_at: null,
+    });
+  });
 });

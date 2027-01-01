@@ -17,3 +17,7 @@ ALTER TABLE "jobs" ADD CONSTRAINT "jobs_employment_type_source_ck"
 --> statement-breakpoint
 ALTER TABLE "jobs" ADD CONSTRAINT "jobs_employment_type_pair_ck"
   CHECK (("jobs"."employment_type" is null) = ("jobs"."employment_type_source" is null));
+--> statement-breakpoint
+COMMENT ON COLUMN "jobs"."employment_type" IS 'class=S0 flags=';--> statement-breakpoint
+COMMENT ON COLUMN "jobs"."employment_type_source" IS 'class=S0 flags=';--> statement-breakpoint
+GRANT SELECT ("employment_type", "employment_type_source") ON "jobs" TO autopilot_analytics;
