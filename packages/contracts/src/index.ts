@@ -63,6 +63,7 @@ export * from './applications';
 export * from './sources';
 export * from './lanes';
 export * from './submission-terms';
+export * from './person-sends';
 export * from './gmail-disclosure';
 export * from './schedule';
 export * from './time-zone';
