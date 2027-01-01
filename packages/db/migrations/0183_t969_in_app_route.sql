@@ -65,6 +65,9 @@ CREATE FUNCTION app_in_app_job_terms(p_jobs uuid[]) RETURNS TABLE (job_id uuid, 
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 BEGIN

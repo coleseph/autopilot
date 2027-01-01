@@ -150,7 +150,9 @@ export async function useSendPermit(tx: Tx, attemptId: string): Promise<boolean>
   return rows.length === 1;
 }
 
-const HOSTS_OF: Readonly<Record<SendAts, string>> = {
+/** The systems a browser sends to; a job written in the app has no host of its own (T-969). */
+type HostedAts = Exclude<SendAts, 'autopilot'>;
+const HOSTS_OF: Readonly<Record<HostedAts, string>> = {
   greenhouse: 'greenhouse.io',
   lever: 'lever.co',
   ashby: 'ashbyhq.com',
@@ -160,7 +162,7 @@ const HOSTS_OF: Readonly<Record<SendAts, string>> = {
 export async function revokeSendPermits(
   tx: Tx,
   userId: string,
-  only: { readonly attemptId?: string; readonly ats?: SendAts } = {},
+  only: { readonly attemptId?: string; readonly ats?: HostedAts } = {},
 ): Promise<number> {
   const domain = only.ats === undefined ? undefined : HOSTS_OF[only.ats];
   const rows = await tx

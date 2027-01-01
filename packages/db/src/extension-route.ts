@@ -20,7 +20,11 @@ export type ExtensionRefusal =
   | 'other_route';
 
 export type ExtensionClaimAnswer =
-  | { readonly allowed: true; readonly ats: SendAts; readonly passiveChecks: boolean }
+  | {
+      readonly allowed: true;
+      readonly ats: Exclude<SendAts, 'autopilot'>;
+      readonly passiveChecks: boolean;
+    }
   | { readonly allowed: false; readonly reason: ExtensionRefusal };
 
 const isSendAts = (v: string | null): v is SendAts =>
