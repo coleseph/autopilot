@@ -14,7 +14,7 @@ import {
   TAXONOMY,
   taxonomyExemplars,
 } from '@autopilot/intents';
-import { DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
+import { BACKGROUND_SHARE_MICROS, DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { crawlerUserAgent } from '@autopilot/sources';
 import { createTermsFetcher } from '../terms-watch/fetcher.js';
@@ -439,7 +439,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     workflows: {
       resumeImport: buildResumeImport(ctx, gateway),
       resumeImportPurge: registerResumeImportPurge({ data }),
-      matchProfile: registerMatchProfile({ data, embedder, gateway }),
+      matchProfile: registerMatchProfile({ data, embedder, gateway, consent: buildConsent(ctx) }),
       draft: registerDraftWorkflow({
         data,
         gateway,
@@ -513,7 +513,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     // T-705: the fan-out writes workflow.match_profile rows, consumed by this role's match workflow.
     matchFanout: {
       data,
-      userLimitMicros: DEFAULT_LIMITS.userDailyMicros,
+      userLimitMicros: BACKGROUND_SHARE_MICROS,
       onSummary: (s) => {
         ctx.log.info('match fan-out', {
           event: 'match.fanout',

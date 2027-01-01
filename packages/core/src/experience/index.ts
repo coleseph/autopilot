@@ -1,3 +1,4 @@
+export * from './screen-gate.js';
 export * from './faithfulness.js';
 export * from './locate.js';
 export * from './merge-plan.js';

@@ -3,8 +3,8 @@
  * effort scores the top 20 pre-rerank matches of one profile and writes one reason per job.
  *
  * Inputs: the seeker's target titles and skill names (S1, no contact data, no S2/S3) and the jobs'
- * titles and parsed requirements (S0, untrusted public text, TM-LLM-01). Because of the S1 field the
- * cache is per user. Callers drop unknown or repeated refs; the schema bounds `fit` to 0..1.
+ * titles and parsed requirements (S0, untrusted public text, TM-LLM-01). The worker stores each
+ * answer (T-979), so there is no gateway cache. Callers drop unknown or repeated refs; the schema bounds `fit` to 0..1.
  */
 import * as z from 'zod/v4';
 import { loadPrompt } from '../prompts.js';
@@ -49,6 +49,7 @@ export const rerankMatches = defineLlmRoute({
     },
   },
   output: RerankMatchesOutput,
-  cache: 'per_user',
+  // T-979: the worker stores the answers per job, so a per-user prompt cache would only ever miss.
+  cache: 'none',
   injectionSet: 'rerank-matches.json',
 });

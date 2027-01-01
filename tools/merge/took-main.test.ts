@@ -127,7 +127,8 @@ echo '{"check_runs":[{"id":1,"name":"ci-ok","status":"completed","conclusion":"'
   it('lets the run off when ci-ok passed on the earlier head, and only then', () => {
     const first = commit('b.ts', 'mine\n');
     takeMain('c.ts');
-    expect(asked([first])).toBe('light=true');
+    // Whoever took main, it was not the queue with a train that passed (handed-over.ts).
+    expect(asked([first])).toBe('light=true\nhanded=false');
   });
   it('runs everything when the earlier head did not pass', () => {
     commit('b.ts', 'mine\n');

@@ -9,6 +9,7 @@ import { createDataAccess, poolAuthFromEnv, type DataAccessHandle } from '@autop
 import {
   createAnthropicTransport,
   createDbBudget,
+  createPlanLimits,
   createDbConsent,
   createDbLedger,
   createDbSharedCache,
@@ -215,6 +216,8 @@ export function buildGateway(
     // budget (T-712). The shared response cache is for the batch path (T-713 part 3b), whose
     // answers must survive between runs, so it stays behind that flag.
     budget: createDbBudget(ctx.data),
+    // The user's limits come from the plan, in two shares (T-980).
+    userLimits: createPlanLimits(ctx.data),
     ...(cfg.ENRICH_BATCH === '1' ? { cache: createDbSharedCache(ctx.data) } : {}),
   });
 }

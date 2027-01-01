@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1652 columns: 5 S3, 93 S2, 884 S1, 670 S0.
+165 tables, 1790 columns: 5 S3, 100 S2, 962 S1, 723 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`profile_resume_variants`](#profile_resume_variants) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`profile_answer_overrides`](#profile_answer_overrides) | Profiles | user | yes | S3 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`experience_items`](#experience_items) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`experience_facts`](#experience_facts) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`experience_facts`](#experience_facts) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`projects`](#projects) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`skills`](#skills) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`resume_imports`](#resume_imports) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -78,8 +78,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`needs_you_items`](#needs_you_items) | Applying | user | yes | S2 | T-410 | resolved items kept 1 year |
 | [`attempt_traces`](#attempt_traces) | Applying | user | yes | S3 | T-405 | 30 days (D-16), S3 lifecycle rule |
 | [`auto_attempts`](#auto_attempts) | Applying | user | yes | S2 | T-409 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`send_permits`](#send_permits) | Applying | user | yes | S2 | T-957 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`gmail_connections`](#gmail_connections) | Inbox | user | yes | S2 | T-504 | purged on disconnect |
+| [`gmail_connect_ledger`](#gmail_connect_ledger) | Inbox | global | no | S0 | T-1018 | kept for the life of the Google project |
 | [`email_rules`](#email_rules) | Inbox | user | yes | S2 | T-501 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`email_events`](#email_events) | Inbox | user | yes | S2 | T-504 | 18 months |
 | [`undo_log`](#undo_log) | Inbox | user | yes | S1 | T-504 | 30 days |
@@ -165,6 +165,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`employer_answers`](#employer_answers) | Apply engine | user | yes | S2 | T-998 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`guest_starts`](#guest_starts) | Start chat | system | yes | S2 | T-863 | 24 hours after the last action |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
 | [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
@@ -173,6 +174,18 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
+| [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
+| [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
+| [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
+| [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
+| [`event_booths`](#event_booths) | Events | system | yes | S1 | T-837 | with the event |
+| [`event_booth_jobs`](#event_booth_jobs) | Events | system | yes | S1 | T-837 | with the event |
+| [`event_sessions`](#event_sessions) | Events | system | yes | S1 | T-837 | with the event |
+| [`event_registrations`](#event_registrations) | Events | user | yes | S1 | T-837 | 12 months after it was made, for the met list |
+| [`event_slots`](#event_slots) | Events | system | yes | S1 | T-837 | 90 days after the event ends |
+| [`event_bookings`](#event_bookings) | Events | user | yes | S2 | T-837 | 90 days after the event ends |
 
 ## 3. Columns by table
 
@@ -418,6 +431,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `start_precision` | S1 |  | year \| month |
 | `end_precision` | S1 |  |  |
 | `is_current` | S1 |  |  |
+| `about_work_hash` | S2 |  | hash of the title and employer the person confirmed to be about their work after the screen was unsure (T-741 D11); never the text |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -444,6 +458,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `span_start` | S1 |  | offsets into the import's normalized text |
 | `span_end` | S1 |  |  |
 | `text_hash` | S1 |  | sha256 of the normalized fact text, for dedupe |
+| `about_work_hash` | S2 |  | hash of the text the person confirmed to be about their work after the screen was unsure (T-741 D11); an edit clears it |
 | `user_edited_at` | S1 |  | merges never overwrite an edited fact |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -765,6 +780,12 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `confirmed_via` | S0 |  | import, domain_link or staff; null means not confirmed (T-894) |
 | `confirm_checked_at` | S0 |  | the weekly domain check |
 | `confirm_blocked_at` | S0 |  | set by a staff withdrawal; import and domain_link may not confirm while set |
+| `confirm_pending_at` | S0 |  | a staff decision whose jobs the worker has not moved yet |
+| `confirm_company_id` | S0 |  | the company a staff confirm names, until the worker applies it |
+| `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
+| `gone_first_at` | S0 |  | when the first of those reads happened |
+| `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
+| `source_key` | S0 |  | the one key of the source, derived from ats, slug and url by a trigger (T-971) |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -842,6 +863,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `first_seen_at` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
+| `closed_reason` | S0 |  | board_gone when the board was retired; null when its listing closed it (T-829) |
 | `missing_count` | S0 |  | consecutive complete listings without the job |
 | `first_missing_at` | S0 |  |  |
 | `content_hash` | S0 |  |  |
@@ -992,6 +1014,7 @@ Owner **global** · RLS **no** · item T-308 · retention: with the job
 | `job_id` | S0 |  |  |
 | `model` | S0 |  |  |
 | `vector` | S0 |  |  |
+| `half` | S0 |  | the vector at half precision, filled by the database (T-886) |
 | `content_hash` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
@@ -1034,6 +1057,9 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `skip_reason` | S1 | F |  |
 | `saved_at` | S1 |  |  |
 | `skipped_at` | S1 |  |  |
+| `rerank_key` | S1 | F | hash of what the stored model answer was about (T-979 D1); never logged or exported |
+| `rerank_tries` | S1 |  | tries for this key that brought no answer (T-979 D5) |
+| `rerank_tried_at` | S1 |  | when the last try was, on the database clock |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1310,35 +1336,12 @@ Owner **user** · RLS **yes** · item T-409 · retention: until the user deletes
 | `application_id` | S1 |  |  |
 | `token_hash` | S2 |  | sha256 of a 256-bit one-time token; the token is never stored and expires in 15 minutes |
 | `target_host` | S0 |  | the one ATS host the runner may reach |
-| `state` | S1 |  | issued \| bundle_served \| permit_issued \| submit_intent \| settled \| expired |
+| `state` | S1 |  | issued \| bundle_served \| submit_intent \| settled \| expired |
 | `submit_intent_at` | S1 |  | set when the click gate passed; after it the attempt is never retried |
 | `task_arn` | S0 |  | the runner task, for the stop event |
 | `result` | S1 |  | closed shape: outcome, challenge kind, counts; no field values |
 | `expires_at` | S1 |  |  |
 | `settled_at` | S1 |  |  |
-| `channel` | S1 |  | runner \| extension (T-957); immutable |
-| `pairing_id` | S1 |  | the paired browser of an extension attempt; immutable |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
-#### send_permits
-
-Owner **user** · RLS **yes** · item T-957 · retention: until the user deletes it or the account (crypto-shred, D-16)
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  | uuid v7 |
-| `user_id` | S1 |  | RLS key |
-| `attempt_id` | S1 |  |  |
-| `pairing_id` | S1 |  | the paired browser the permit was given to |
-| `permit_hash` | S2 |  | sha256 of 32 random bytes; the permit is never stored, lasts 60 seconds and works once |
-| `target_host` | S0 |  | the one host the click may happen on |
-| `path_prefix` | S1 |  | the posting's apply path on that host |
-| `env` | S0 |  | the deployment that issued it |
-| `check_class` | S0 |  | none \| passive: the bot check the server saw at the permit |
-| `state` | S1 |  | issued \| used \| revoked \| expired |
-| `expires_at` | S1 |  |  |
-| `used_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1367,6 +1370,17 @@ Owner **user** · RLS **yes** · item T-504 · retention: purged on disconnect
 | `revoked_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### gmail_connect_ledger
+
+Owner **global** · RLS **no** · item T-1018 · retention: kept for the life of the Google project
+
+Counts everyone who ever connected, because Google's limit is for the whole life of the project. Kept after a disconnect or an account deletion on purpose; no user can be named from it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `connection_id` | S0 |  | id of a connection ever made; no user id, no address |
+| `connected_at` | S0 |  |  |
 
 #### email_rules
 
@@ -1489,6 +1503,8 @@ Owner **user** · RLS **yes** · item T-506 · retention: until the user deletes
 | `provider` | S0 |  |  |
 | `sender_verified` | S1 |  |  |
 | `cancelled_at` | S1 |  | the organizer cancelled the invitation (T-847) |
+| `kind` | S1 |  | kind of interview: suggested from the invitation, or chosen (T-845) |
+| `kind_source` | S1 |  | suggested or chosen |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1511,6 +1527,7 @@ Invitation content follows the email data's retention (T-847 AC 5).
 | `meeting_url` | S2 | U | https link on a known video host; opened by the person, never fetched by us |
 | `format` | S1 |  |  |
 | `interviewers` | S2 |  | names only, at most five, never addresses |
+| `organizer_hash` | S1 |  | salt and HMAC-SHA256 of the ORGANIZER address; the address is never stored; a later invitation may move or cancel only if it matches |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1895,7 +1912,8 @@ Settled model spend per user per UTC day and per route per UTC day (T-712). Writ
 | `user_id` | S1 |  | set for a user's daily total; NULL for a route's total |
 | `route` | S0 |  | set for a route's daily total; NULL for a user's total |
 | `day` | S0 |  |  |
-| `spent_micros` | S1 |  |  |
+| `spent_micros` | S1 |  | a user's people share (drafts someone waits for); a route's or pot's total |
+| `background_micros` | S1 |  | a user's background share (T-980): match scoring, email reading |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -1916,6 +1934,8 @@ Worst-case spend held for one in-flight model call (T-712). Written only through
 | `state` | S0 |  | open \| settled \| released |
 | `expires_at` | S0 |  | an open reservation stops counting after 15 minutes; a batch hold after up to 26 hours |
 | `batch` | S0 |  | true for a batch hold (T-713 part 3): shared, at most 2 open per route |
+| `share` | S0 |  | people \| background (T-980): whose share of the user's day the hold counts against |
+| `pot` | S0 |  | people \| background \| NULL (T-980): the pot it counts against; NULL for an older process's hold |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -2467,6 +2487,7 @@ RLS: the current organisation only, through app_current_employer_org().
 | `id` | S1 |  |  |
 | `name` | S1 |  | organisation name the employer typed |
 | `verification_status` | S1 |  | unverified \| pending \| verified \| rejected; shared reads need verified (D12, T-966) |
+| `kind` | S1 |  | employer \| school \| student_org; what the organisation may reach (T-837) |
 | `created_by` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -2568,6 +2589,7 @@ RLS: the current organisation; owners and recruiters write; status and the live 
 | `checked_register_version` | S0 |  |  |
 | `checked_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
+| `closed_hold_codes` | S1 |  | the hold a job had when it was closed; reopening puts it back |
 | `created_by` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -2940,6 +2962,26 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
 
+### Apply engine
+
+#### employer_answers
+
+Owner **user** · RLS **yes** · item T-998 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-998: no row means not asked yet, and an unanswered question is never read as no. A list: two jobs are two rows. Leaves with the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | employer \| none: a named employer, or the one stored state for no employer now |
+| `answer` | S1 |  | never \| usual \| left for an employer row; null for none |
+| `employer_name` | S2 | FN | as the person typed or confirmed it; never in a log, event or model call |
+| `name_key` | S2 | N | the name folded for matching (normalizeCompanyName); never in a log, event or model call |
+| `company_id` | S1 |  | the company once known; null for an employer with no company record yet |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
 ### Start chat
 
 #### guest_starts
@@ -3091,4 +3133,240 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `states` | S0 |  |  |
 | `first_listed_at` | S0 |  |  |
 | `hidden` | S0 |  |  |
+
+### Job search
+
+#### saved_searches
+
+Owner **user** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-963: matched as jobs arrive, never by re-running every search. At most 25 per person (service).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `name` | S2 | FN | what the person called the search; never in a log, event or URL |
+| `filters` | S2 | FN | the search filters, with the text query, which can hold personal details |
+| `cadence` | S1 |  | instant \| daily \| weekly: how often an email or push is sent |
+| `by_email` | S1 |  |  |
+| `by_push` | S1 |  |  |
+| `paused` | S1 |  |  |
+| `seen_seq` | S1 |  | how far through the job index this search has been matched |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### saved_search_alerts
+
+Owner **user** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-963: one row per person and role, so a job found by three searches, or posted again, alerts once.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `role_id` | S0 |  | the job role found |
+| `search_id` | S1 |  | the search that found it first; null once that search is deleted |
+| `found_at` | S1 |  |  |
+| `read_at` | S1 |  |  |
+| `emailed_at` | S1 |  |  |
+| `pushed_at` | S1 |  |  |
+
+### Discovery
+
+#### source_candidates
+
+Owner **global** · RLS **no** · item T-971 · retention: kept
+
+Holds no user id and nothing a person typed. The registry's history, so it is kept.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `source_key` | S0 |  | the one key of the source: ats:<system>:<slug> or site:<host> |
+| `url` | S0 |  | the address the key is stored with, built from the key |
+| `finder` | S0 |  | common_crawl, homepage, posting_link, user, employer or directory |
+| `found_at` | S0 |  |  |
+| `evidence_url` | S0 | U | where it was first seen; for a person's submission only the address built from the key, never what they typed |
+| `company_hint` | S0 | U | a name or domain from the place where it was found |
+| `found_by_user` | S0 |  | true when it came from a person's submission; the person is not stored |
+| `status` | S0 |  | proposed, accepted, rejected or duplicate |
+| `reason` | S0 |  | why it was rejected, or same_jobs_as:<board id> for a duplicate |
+| `attempts` | S0 |  |  |
+| `next_check_at` | S0 |  |  |
+| `decided_at` | S0 |  |  |
+| `board_id` | S0 |  | the board it became when accepted |
+| `seen_count` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+
+#### source_finder_runs
+
+Owner **global** · RLS **no** · item T-971 · retention: 90 days
+
+One row per finder run. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `finder` | S0 |  | common_crawl, homepage or posting_link |
+| `cursor` | S0 |  | where the run stopped, so the next one resumes there |
+| `requests` | S0 |  |  |
+| `bytes` | S0 |  |  |
+| `started_at` | S0 |  |  |
+| `stopped_at` | S0 |  |  |
+| `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
+
+### Events
+
+#### events
+
+Owner **system** · RLS **yes** · item T-837 · retention: life of the host organisation; removed with it, by hand
+
+RLS: the host and the organisations taking part; candidates read published events only; status only through event_transition.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `host_org_id` | S1 |  | null when Autopilot hosts |
+| `kind` | S0 |  | fair \| info_session \| panel \| coffee_chats \| meetup |
+| `place` | S0 |  | online \| in_person \| both |
+| `access` | S0 |  | open \| school_email \| invitation |
+| `status` | S1 |  | draft \| checking \| published \| live \| ended \| reported \| held \| cancelled; written only by event_transition |
+| `title` | S1 | U | written by the host; public once published |
+| `text` | S1 | U | plain text, at most 20,000 characters; public once published |
+| `address` | S1 | U | in-person events only; public once published |
+| `time_zone` | S0 |  |  |
+| `starts_at` | S0 |  |  |
+| `ends_at` | S0 |  |  |
+| `capacity` | S0 |  |  |
+| `slot_minutes` | S0 |  |  |
+| `buffer_minutes` | S0 |  |  |
+| `booking_opens_at` | S0 |  |  |
+| `round2_opens_at` | S0 |  |  |
+| `open_to_all_at` | S0 |  |  |
+| `listed` | S0 |  |  |
+| `is_test` | S0 |  |  |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_orgs
+
+Owner **system** · RLS **yes** · item T-837 · retention: with the event
+
+RLS: the organisation's own rows; candidates read the accepted rows of published events.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `event_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `role` | S1 |  | co_host \| employer |
+| `state` | S1 |  | invited \| accepted \| declined \| withdrawn \| paused |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_booths
+
+Owner **system** · RLS **yes** · item T-837 · retention: with the event
+
+RLS: the organisation's own rows; candidates read booths of published events.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `text` | S1 | U | written by the employer; public once the event is published |
+| `table_number` | S1 |  |  |
+| `queue_state` | S1 |  | closed \| open \| paused |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_booth_jobs
+
+Owner **system** · RLS **yes** · item T-837 · retention: with the event
+
+RLS: through the booth's organisation; candidates read those of published events.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `booth_id` | S1 |  |  |
+| `job_id` | S0 |  | a listed job; no foreign key across the T-965 wall |
+| `created_at` | S1 |  |  |
+
+#### event_sessions
+
+Owner **system** · RLS **yes** · item T-837 · retention: with the event
+
+RLS: the host and participating organisations; candidates read those of published events.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `type` | S0 |  | talk \| panel \| table |
+| `title` | S1 | U | written by the host |
+| `starts_at` | S0 |  |  |
+| `ends_at` | S0 |  |  |
+| `room` | S1 | U |  |
+| `capacity` | S0 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_registrations
+
+Owner **user** · RLS **yes** · item T-837 · retention: 12 months after it was made, for the met list
+
+Writes only through definers (T-837 part 2); the employer role holds no grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `state` | S1 |  | registered \| waitlisted \| cancelled |
+| `checked_in_at` | S1 |  |  |
+| `code_ref` | S1 |  | random reference behind the QR code; not a name |
+| `device_check` | S1 |  | result of the device test, at most 1 KB |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_slots
+
+Owner **system** · RLS **yes** · item T-837 · retention: 90 days after the event ends
+
+No role holds a grant: audited definers only (T-837 part 3).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `booth_id` | S1 |  |  |
+| `mentor_id` | S1 |  | event_mentors comes with T-839 |
+| `rep_id` | S1 |  |  |
+| `starts_at` | S1 |  |  |
+| `state` | S1 |  | open \| booked \| offered \| closed \| failed |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_bookings
+
+Owner **user** · RLS **yes** · item T-837 · retention: 90 days after the event ends
+
+Writes only through the booking definer (T-837 part 3); the employer role holds no grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `slot_id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `starts_at` | S1 |  |  |
+| `state` | S1 |  | booked \| cancelled \| done \| missed |
+| `joined_to` | S1 |  | the first row of a longer talk |
+| `first_name` | S2 | U | typed by the student for a mentor chat only |
+| `intro` | S2 | U | typed by the student for a mentor chat only |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 

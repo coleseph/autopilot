@@ -12,6 +12,8 @@ export const REVIEW_OUTCOME_TEXT = {
   no_cover_letter: 'This application has no cover letter to approve.',
   state: 'This application has already moved on. Reload the page to see where it is.',
   client_key_reused: 'That request was already used for something else. Reload and try again.',
+  employer_confirm_needed:
+    'This job may be at your current employer. Confirm that you want to approve it, then try again.',
   unavailable: 'Review is not available right now. Nothing was changed.',
 } as const;
 

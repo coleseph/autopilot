@@ -32,6 +32,8 @@ export function createDbBudget(data: DataAccess): BudgetStore {
                 route: req.route,
                 worstMicros: req.worstMicros,
                 routeLimitMicros: req.routeLimitMicros,
+                // T-980 part 1: no pot yet (null). Shared calls spend the background share.
+                potLimitMicros: null,
                 ...(req.batch === true ? { batchHoldSeconds: BATCH_HOLD_HOURS * 3600 } : {}),
               }),
             )
@@ -41,6 +43,7 @@ export function createDbBudget(data: DataAccess): BudgetStore {
                 worstMicros: req.worstMicros,
                 userLimitMicros: req.userLimitMicros,
                 routeLimitMicros: req.routeLimitMicros,
+                shareOptions: { share: req.share ?? 'people', potLimitMicros: null },
               }),
             );
       return r.ok
