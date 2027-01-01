@@ -14,6 +14,8 @@ import {
   beginSubmitIntent,
   claimBundle,
   freeRunnerSlot,
+  issueAttempt,
+  newAttemptToken,
   parseAttemptToken,
   runnerSlotsInUse,
   settleWithToken,
@@ -41,6 +43,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the cap on attempts at once',
   let ids = { job: '', profile: '', match: '' };
   let launches = 0;
   let launchThrows = false;
+  let releaseThrows = false;
+  let launchThrowsAfterStart = false;
   let killed = false;
   const sys = {
     scope: 'workflow_step' as const,
@@ -71,6 +75,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the cap on attempts at once',
     launch: async (req) => {
       launches += 1;
       if (launchThrows) throw new Error('no capacity');
+      if (launchThrowsAfterStart) {
+        // The task started, then the call timed out: the caller cannot know it is running.
+        throw new Error('RunTask timed out');
+      }
       const p = parseAttemptToken(req.token);
       if (p === null) throw new Error('bad token');
       await data.withSystemTx(sys, (tx) => claimBundle(tx, p));
@@ -96,7 +104,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the cap on attempts at once',
       return { taskArn: `arn:task/${req.attemptId}` };
     },
     status: () => Promise.resolve('stopped'),
-    release: () => Promise.resolve(),
+    release: () =>
+      releaseThrows ? Promise.reject(new Error('StopTask failed')) : Promise.resolve(),
   };
   const run = (id: string, ctl: AutoControl) =>
     runAutoAttempt(
@@ -172,6 +181,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the cap on attempts at once',
   beforeEach(async () => {
     launches = 0;
     launchThrows = false;
+    releaseThrows = false;
+    launchThrowsAfterStart = false;
     killed = false;
     await q('UPDATE auto_runner_slots SET attempt_id = NULL, held_until = NULL');
   });
@@ -239,7 +250,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the cap on attempts at once',
     expect(await inUse('greenhouse')).toBe(CAP - 1);
   });
 
-  it('a waiting attempt still obeys the kill switch, and a launch that fails gives its place back', async () => {
+  it('a waiting attempt still obeys the kill switch, and a launch that is refused before a task starts is not served', async () => {
     await fill('greenhouse');
     const waiting = await newApp();
     const ctl: AutoControl = {
@@ -259,6 +270,46 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the cap on attempts at once',
     const failing = await newApp();
     await run(failing, { step: (_n, fn) => fn(), sleep: () => Promise.resolve() });
     expect(launches).toBe(2);
-    expect(await inUse('greenhouse')).toBe(0);
+  });
+
+  // W2/Security on #1020: a place is given back only when the task is known to be stopped or was
+  // surely never started. Otherwise it lapses at held_until, after the runner has ended itself.
+  it('a launch that fails keeps its place: the task may have started (RunTask timed out)', async () => {
+    launchThrowsAfterStart = true;
+    await run(await newApp(), { step: (_n, fn) => fn(), sleep: () => Promise.resolve() });
+    expect(launches).toBeGreaterThan(0);
+    expect(await inUse('greenhouse')).toBe(launches);
+  });
+
+  it('a task that could not be stopped keeps its place', async () => {
+    releaseThrows = true;
+    expect(
+      await run(await newApp(), { step: (_n, fn) => fn(), sleep: () => Promise.resolve() }),
+    ).toBe('submitted');
+    expect(await inUse('greenhouse')).toBe(1);
+    // When it is stopped, the place goes back.
+    releaseThrows = false;
+    expect(
+      await run(await newApp(), { step: (_n, fn) => fn(), sleep: () => Promise.resolve() }),
+    ).toBe('submitted');
+    expect(await inUse('greenhouse')).toBe(1);
+  });
+
+  it('a replay that closes an open attempt as died does not give its place back', async () => {
+    const id = await newApp();
+    const token = newAttemptToken(U);
+    await data.withSystemTx(sys, async (tx) => {
+      expect(await takeRunnerSlot(tx, 'greenhouse', token.attemptId)).toBe(true);
+      await issueAttempt(tx, { userId: U, applicationId: id, targetHost: HOST, token });
+    });
+    expect(await run(id, { step: (_n, fn) => fn(), sleep: () => Promise.resolve() })).toBe(
+      'submitted',
+    );
+    // The closed attempt still holds its place until it lapses; the new attempt's was freed.
+    expect(await inUse('greenhouse')).toBe(1);
+    const held = await q<{ attempt_id: string }>(
+      "SELECT attempt_id FROM auto_runner_slots WHERE vendor = 'greenhouse' AND attempt_id IS NOT NULL",
+    );
+    expect(held.map((r) => r.attempt_id)).toEqual([token.attemptId]);
   });
 });

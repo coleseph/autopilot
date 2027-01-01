@@ -256,10 +256,11 @@ async function launchAttempt(
       if (open !== null) {
         if (open.state === 'submit_intent')
           return { kind: 'launched', attemptId: open.attemptId, taskArn: 'none' };
-        await deps.data.withSystemTx(sys(deps, input, 'attempt'), async (tx) => {
-          await closeAttempt(tx, open.attemptId, { outcome: 'died' });
-          await freeRunnerSlot(tx, open.attemptId);
-        });
+        // Closing it as died does NOT give its place back: a task may have started without being
+        // recorded. The place lapses at held_until, after the runner has ended itself.
+        await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+          closeAttempt(tx, open.attemptId, { outcome: 'died' }),
+        );
       }
       const token = newAttemptToken(input.userId);
       // T-759 AC 3: the place and the attempt are one transaction. No free place: no attempt, no
@@ -288,10 +289,12 @@ async function launchAttempt(
         );
         return { kind: 'launched', attemptId: token.attemptId, taskArn };
       } catch {
-        await deps.data.withSystemTx(sys(deps, input, 'attempt'), async (tx) => {
-          await closeAttempt(tx, token.attemptId, { outcome: 'died' });
-          await freeRunnerSlot(tx, token.attemptId);
-        });
+        // A failed or timed-out RunTask, or a failed recordTask, may follow a task that started, so
+        // the place is not given back here: it lapses at held_until (after the runner has ended
+        // itself at 10 minutes).
+        await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+          closeAttempt(tx, token.attemptId, { outcome: 'died' }),
+        );
         return { kind: 'launch_failed' };
       }
     },
@@ -447,17 +450,21 @@ export async function runAutoAttempt(
         const delay = delays[i];
         if (delay !== undefined) await ctl.sleep(delay);
       }
-      await ctl.step(`release_${String(n)}`, () =>
-        deps.launcher
-          .release({ attemptId: launched.attemptId, taskArn: launched.taskArn })
-          .catch(() => undefined),
-      );
-      // The place goes back once the task is stopped, never while it may still run.
-      await ctl.step(`free_${String(n)}`, () =>
-        deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
-          freeRunnerSlot(tx, launched.attemptId),
+      // True only when the release call returned: then the task is stopped. A failed StopTask
+      // leaves the place to lapse at held_until, never given back while the task may still run.
+      const stopped = await ctl.step(`release_${String(n)}`, () =>
+        deps.launcher.release({ attemptId: launched.attemptId, taskArn: launched.taskArn }).then(
+          () => true,
+          () => false,
         ),
       );
+      // taskArn 'none' is a replay that never saw the task: nothing was stopped, so nothing is freed.
+      if (stopped && launched.taskArn !== 'none')
+        await ctl.step(`free_${String(n)}`, () =>
+          deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+            freeRunnerSlot(tx, launched.attemptId),
+          ),
+        );
       if (polled.kind !== 'done') throw new Error('runner poll ended without a result');
       f = polled;
     }
