@@ -34,7 +34,7 @@ CREATE INDEX "employer_jobs_closing_idx" ON "employer_jobs" USING btree ("closin
 -- The worker and staff have no employer user; every other action still names one.
 ALTER TABLE "employer_audit_events" DROP CONSTRAINT "employer_audit_events_actor_ck";
 --> statement-breakpoint
-ALTER TABLE "employer_audit_events" ADD CONSTRAINT "employer_audit_events_actor_ck" CHECK ("employer_user_id" IS NOT NULL OR "action" LIKE 'verification.%' OR "action" IN ('job.listed', 'job.rechecked', 'job.held', 'job.closed_due', 'job.staff_cleared', 'job.staff_sent_back'));
+ALTER TABLE "employer_audit_events" ADD CONSTRAINT "employer_audit_events_actor_ck" CHECK ("employer_user_id" IS NOT NULL OR "action" LIKE 'verification.%' OR "action" LIKE 'system.%' OR "action" IN ('job.listed', 'job.rechecked', 'job.held', 'job.closed_due', 'job.staff_cleared', 'job.staff_sent_back'));
 --> statement-breakpoint
 GRANT SELECT ("cleared_codes", "cleared_revision") ON "employer_jobs" TO autopilot_listing;
 --> statement-breakpoint
