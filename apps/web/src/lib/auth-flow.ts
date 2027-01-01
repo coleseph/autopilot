@@ -171,16 +171,22 @@ export async function completeSignIn(request: Request, deps: AuthFlowDeps): Prom
     if (!res.ok) return failed(request, 'failed', cookies);
     const parsed = authCallback.response.safeParse(await res.json());
     if (!parsed.success) return failed(request, 'failed', cookies);
+    const { status, keep } = parsed.data;
     // T-991: no account yet, so the hand-off waits for the next try, with a code.
-    if (handoff !== null && parsed.data.status === 'invite_required')
+    if (handoff !== null && status === 'invite_required')
       return redirect(`${DESTINATIONS.invite_required}&flow=mobile`, request, [
         ...res.headers.getSetCookie(),
         pendingCookie(handoff),
       ]);
     // Back to the hand-off page, unless the account link must be confirmed first.
-    if (handoff !== null && parsed.data.status !== 'link_pending')
+    if (handoff !== null && status !== 'link_pending')
       return redirect(resumeLocation(handoff), request, cookies);
-    return redirect(DESTINATIONS[parsed.data.status], request, cookies);
+    // T-869: this browser said something before signing in, so the person decides about it first.
+    return redirect(
+      status === 'signed_in' && keep ? '/keep' : DESTINATIONS[status],
+      request,
+      cookies,
+    );
   } catch {
     return failed(request, 'unavailable');
   }
