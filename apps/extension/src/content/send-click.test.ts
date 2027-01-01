@@ -145,6 +145,7 @@ function rig(opts: { target?: string; disabled?: boolean; framed?: boolean } = {
     snapshot: () => shown.now,
     buildTarget: opts.target ?? 'test',
     wait: () => Promise.resolve(),
+    toLastStep: () => Promise.resolve(),
   });
   return {
     shown,
@@ -156,11 +157,18 @@ function rig(opts: { target?: string; disabled?: boolean; framed?: boolean } = {
       }),
   };
 }
+/** As the background does: the page says what it shows, and then the server's yes arrives. */
+async function asked(opts: Parameters<typeof rig>[0] = {}, before: Partial<DomSnapshot> = {}) {
+  const r = rig(opts);
+  r.shown.now = page(before);
+  await r.say({ type: 'send.page' });
+  return r;
+}
 const go = { type: 'send.click', url: URL_HERE, checkClass: 'none' };
 
 describe('the press (T-957 D5)', () => {
   it('presses once and reports what follows', async () => {
-    const r = rig();
+    const r = await asked();
     expect(await r.say(go)).toEqual({ clicked: true, state: 'confirmed' });
     expect(r.presses()).toBe(1);
     // A second go in the same page finds the button used up.
@@ -170,7 +178,7 @@ describe('the press (T-957 D5)', () => {
   });
 
   it('gives up watching after 30 seconds', async () => {
-    const r = rig();
+    const r = await asked();
     r.goesTo(page());
     expect(await r.say(go)).toEqual({ clicked: true, state: 'none' });
   });
@@ -182,24 +190,39 @@ describe('the press (T-957 D5)', () => {
     ['a field that emptied', { controls: [control({ empty: true })] }],
     ['no button', { buttons: [] }],
     ['a signed-in account', { account: ['sign_out'] }],
+    ['an alert the server was not told of', { alerts: ['Your session ran out.'] }],
   ])('does not press when the page changed: %s', async (_name, change) => {
-    const r = rig();
+    const r = await asked();
     r.shown.now = page(change);
     expect(await r.say(go)).toEqual({ clicked: false });
     expect(r.presses()).toBe(0);
   });
 
-  it('does not press a disabled button, and leaves a passive check the server knows of alone', async () => {
-    expect(await rig({ disabled: true }).say(go)).toEqual({ clicked: false });
+  it('presses past an alert that the server was told of, and not past a second one', async () => {
+    const old = { alerts: ['We use cookies.'] };
+    expect(await (await asked({}, old)).say(go)).toMatchObject({ clicked: true });
+    const r = await asked({}, old);
+    r.shown.now = page({ alerts: [...old.alerts, 'This job is closed.'] });
+    expect(await r.say(go)).toEqual({ clicked: false });
+    expect(r.presses()).toBe(0);
+  });
+
+  it('does not press a page that never said what it shows, such as one that loaded again', async () => {
     const r = rig();
+    expect(await r.say(go)).toEqual({ clicked: false });
+    expect(r.presses()).toBe(0);
+  });
+
+  it('does not press a disabled button, and leaves a passive check the server knows of alone', async () => {
+    expect(await (await asked({ disabled: true })).say(go)).toEqual({ clicked: false });
+    const r = await asked();
     r.shown.now = page(PASSIVE);
     expect(await r.say({ ...go, checkClass: 'passive' })).toMatchObject({ clicked: true });
   });
 
   it('T-957 AC 2: a forged go on a real host does nothing in a staging build', async () => {
     const real = 'https://boards.greenhouse.io/acme/jobs/1';
-    const r = rig({ target: 'staging' });
-    r.shown.now = page({ url: real });
+    const r = await asked({ target: 'staging' }, { url: real });
     expect(await r.say({ ...go, url: real })).toEqual({ clicked: false });
     expect(r.presses()).toBe(0);
   });

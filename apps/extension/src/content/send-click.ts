@@ -40,6 +40,7 @@ export interface SendEnv {
   readonly snapshot?: () => DomSnapshot;
   readonly buildTarget?: string;
   readonly wait?: (ms: number) => Promise<void>;
+  readonly toLastStep?: () => Promise<unknown>;
 }
 
 const Ask = z.discriminatedUnion('type', [
@@ -106,7 +107,11 @@ export function startSend(spec: SendSpec, env: SendEnv): void {
   const look = env.snapshot ?? (() => captureDomSnapshot(doc));
   const target = env.buildTarget ?? readBuildTarget();
   const wait = env.wait ?? pause;
+  const toLastStep =
+    env.toLastStep ?? (() => advanceToLastStep(createDomDriver(doc), spec, 10, true));
   let pressed = false;
+  /** The alerts on the page when it last told the server what it shows. Null: it never did. */
+  let alertsTold: readonly string[] | null = null;
 
   const watch = async (alertsBefore: readonly string[]): Promise<PageState> => {
     for (let waited = 0; ; waited += LOOK_EVERY_MS) {
@@ -119,12 +124,19 @@ export function startSend(spec: SendSpec, env: SendEnv): void {
   /** The button, if the page is still exactly what the server said yes to. */
   const button = (snap: DomSnapshot, ask: Click): HTMLElement | null => {
     if (pressed || snap.url !== ask.url || !mayPress(snap.url, target)) return null;
+    // A new alert (the session ran out, the job closed) or a page that loaded again: not pressed.
+    if (alertsTold === null || snap.alerts.some((a) => !alertsTold?.includes(a))) return null;
     const facts = pageFacts(spec, snap);
     if (facts.signedIn || facts.issueKinds.some((k) => k !== 'page_error')) return null;
     if (facts.checkClass !== 'none' && facts.checkClass !== ask.checkClass) return null;
     const selector = spec.submitButton(snap);
     const el = selector === null ? null : doc.querySelector<HTMLButtonElement>(selector);
     return el === null || el.disabled ? null : el;
+  };
+
+  const tell = (snap: DomSnapshot): ExtensionPageFacts => {
+    alertsTold = snap.alerts;
+    return pageFacts(spec, snap);
   };
 
   const click = async (ask: Click) => {
@@ -139,8 +151,8 @@ export function startSend(spec: SendSpec, env: SendEnv): void {
   const answer = async (ask: z.infer<typeof Ask>): Promise<unknown> => {
     switch (ask.type) {
       case 'send.page':
-        await advanceToLastStep(createDomDriver(doc), spec, 10, true);
-        return pageFacts(spec, look());
+        await toLastStep();
+        return tell(look());
       case 'send.state':
         return { state: await watch([]) };
       case 'send.click':
