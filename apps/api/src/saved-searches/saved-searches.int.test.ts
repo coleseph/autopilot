@@ -129,7 +129,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-963 saved searches (real Postgres
     const policies = await tdb.pool.query<{ tablename: string }>(
       "SELECT tablename FROM pg_policies WHERE tablename IN ('saved_searches', 'saved_search_alerts')",
     );
-    expect(policies.rows.map((r) => r.tablename).sort()).toEqual([
+    // Each table has its owner policy (part 2 adds scope-keyed policies for the matcher beside it).
+    expect([...new Set(policies.rows.map((r) => r.tablename))].sort()).toEqual([
       'saved_search_alerts',
       'saved_searches',
     ]);
