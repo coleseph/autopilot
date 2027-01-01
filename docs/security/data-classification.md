@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-167 tables, 1812 columns: 5 S3, 101 S2, 981 S1, 725 S0.
+166 tables, 1803 columns: 5 S3, 103 S2, 972 S1, 723 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -37,6 +37,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`projects`](#projects) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`skills`](#skills) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`resume_imports`](#resume_imports) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`experience_notes`](#experience_notes) | Experience | user | yes | S2 | T-741 | 24 hours after it was started |
 | [`voice_profile`](#voice_profile) | Experience | user | yes | S1 | T-209 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`question_intents`](#question_intents) | Answers | global | no | S0 | T-205 | versioned; never deleted |
 | [`intent_lexicon`](#intent_lexicon) | Answers | global | no | S0 | T-205 | versioned |
@@ -87,8 +88,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`recommendations`](#recommendations) | Insights | user | yes | S1 | T-507 | 1 year |
 | [`interview_items`](#interview_items) | Coach/agents | user | yes | S2 | T-506 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`interview_invitations`](#interview_invitations) | Coach/agents | user | yes | S2 | T-847 | 18 months |
-| [`intro_versions`](#intro_versions) | Coach/agents | user | yes | S1 | T-846 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`intro_requests`](#intro_requests) | Coach/agents | user | yes | S2 | T-846 | 30 days |
 | [`prep_packs`](#prep_packs) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`story_bank`](#story_bank) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`practice_sessions`](#practice_sessions) | Coach/agents | user | yes | S2 | T-602 | audio 24 h; rest until deleted |
@@ -520,6 +519,28 @@ The model sees only a redacted copy (contact details, name line and S3-shaped li
 | `prompt_version` | S1 |  |  |
 | `wrapped_key` | S2 | K | per-import staging key wrapped by the import CMK while the text is staged; cleared by the 24 h purge |
 | `staged_at` | S1 |  | when the text was staged under the import key; purged 24 h later |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### experience_notes
+
+Owner **user** · RLS **yes** · item T-741 · retention: 24 hours after it was started
+
+One open draft per person. Nothing enters the experience bank before the person confirms; then the lines are written and this row deleted in one transaction. No column says that the screen cut something (T-864 section 5).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `label` | S1 |  | class_project \| part_time_job \| club \| volunteering \| other |
+| `status` | S1 |  | reading \| question \| ready \| failed |
+| `round` | S1 |  | 1 or 2 by CHECK; a third model call cannot happen |
+| `asked` | S1 |  | null \| did \| result: the one question that was asked |
+| `error_code` | S1 |  | nothing_found \| read_failed \| over_budget; never free text |
+| `enc_text` | S2 | EFU | the words the person typed, after the screen cut what it cut; encrypted under the note's own key |
+| `enc_reading` | S2 | EFU | what was read from the words: entry, lines and the question; under the same key |
+| `wrapped_key` | S2 | K | the note key wrapped by the import CMK (context purpose experience_note); made by the API, opened by the worker |
+| `prompt_version` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1530,47 +1551,6 @@ Invitation content follows the email data's retention (T-847 AC 5).
 | `format` | S1 |  |  |
 | `interviewers` | S2 |  | names only, at most five, never addresses |
 | `organizer_hash` | S1 |  | salt and HMAC-SHA256 of the ORGANIZER address; the address is never stored; a later invitation may move or cancel only if it matches |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
-#### intro_versions
-
-Owner **user** · RLS **yes** · item T-846 · retention: until the user deletes it or the account (crypto-shred, D-16)
-
-Free text may contain special-category details the user chose to write; excluded from analytics.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  | uuid v7 |
-| `user_id` | S1 |  | RLS key |
-| `kind` | S1 |  |  |
-| `profile_key` | S1 | F | the person's own label for a set of answers |
-| `pieces` | S1 | F | answer pieces: text, cited fact ids, or the person's own words |
-| `spoken_text` | S1 | F |  |
-| `seconds` | S1 |  | spoken length at 150 words a minute |
-| `fact_ids` | S1 |  |  |
-| `edited` | S1 |  | the person's own text: never sent to a model |
-| `prompt_version` | S0 |  |  |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
-#### intro_requests
-
-Owner **user** · RLS **yes** · item T-846 · retention: 30 days
-
-Free text the person chose to write; excluded from analytics.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  | uuid v7 |
-| `user_id` | S1 |  | RLS key |
-| `kind` | S1 |  |  |
-| `profile_key` | S1 | F | the person's own label for a set of answers |
-| `job_id` | S0 |  | the posting the answer is for, or null |
-| `own_words` | S2 | F | what the person typed for this answer; emptied when the worker finishes |
-| `status` | S1 |  |  |
-| `refusal` | S1 |  | a fixed reason code, never text |
-| `version_id` | S1 |  | the saved version the request produced |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -2632,6 +2612,7 @@ RLS: the current organisation; owners and recruiters write; status and the live 
 | `checked_register_version` | S0 |  |  |
 | `checked_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
+| `closed_hold_codes` | S1 |  | the hold a job had when it was closed; reopening puts it back |
 | `created_by` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |

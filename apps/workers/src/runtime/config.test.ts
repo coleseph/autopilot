@@ -61,6 +61,19 @@ describe('worker boot config (T-701 AC 3)', () => {
     expect(paths({ ...devEnv('general'), LLM_MODE: 'record' })).toContain('LLM_MODE');
   });
 
+  it('the live transport needs a daily ceiling of at most $1,000 (T-980 AC 3)', () => {
+    expect(paths({ ...stagingEnv('general'), LLM_DAILY_CEILING_USD: undefined })).toContain(
+      'LLM_DAILY_CEILING_USD',
+    );
+    for (const bad of ['0', '-5', '1000.01', 'many'])
+      expect(paths({ ...stagingEnv('general'), LLM_DAILY_CEILING_USD: bad }), bad).toContain(
+        'LLM_DAILY_CEILING_USD',
+      );
+    expect(paths({ ...stagingEnv('general'), LLM_DAILY_CEILING_USD: '400' })).not.toContain(
+      'LLM_DAILY_CEILING_USD',
+    );
+  });
+
   it('groups are all-or-nothing', () => {
     const full = stagingEnv('general');
     const privacy = stagingEnv('privacy');

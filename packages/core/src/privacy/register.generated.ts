@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '710a72c8796f1438bc28cf6366e3923cf0a4e47452d0203edaca5d19f73131a3';
+export const REGISTER_HASH = '6ba21ff60f2d15da8f27a14e019835ea610eb35ce64e79b2246f2cf7b9cf2ea6';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1139,6 +1139,78 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'staged_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'experience_notes',
+    owner: 'user',
+    retention: '24 hours after it was started',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'label',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'round',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'asked',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'error_code',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'enc_text',
+        cls: 'S2',
+        flags: 'EFU',
+      },
+      {
+        name: 'enc_reading',
+        cls: 'S2',
+        flags: 'EFU',
+      },
+      {
+        name: 'wrapped_key',
+        cls: 'S2',
+        flags: 'K',
+      },
+      {
+        name: 'prompt_version',
         cls: 'S1',
         flags: '',
       },
@@ -4556,135 +4628,6 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
-    name: 'intro_versions',
-    owner: 'user',
-    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
-    columns: [
-      {
-        name: 'id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'user_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'kind',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'profile_key',
-        cls: 'S1',
-        flags: 'F',
-      },
-      {
-        name: 'pieces',
-        cls: 'S1',
-        flags: 'F',
-      },
-      {
-        name: 'spoken_text',
-        cls: 'S1',
-        flags: 'F',
-      },
-      {
-        name: 'seconds',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'fact_ids',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'edited',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'prompt_version',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'created_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S1',
-        flags: '',
-      },
-    ],
-  },
-  {
-    name: 'intro_requests',
-    owner: 'user',
-    retention: '30 days',
-    columns: [
-      {
-        name: 'id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'user_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'kind',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'profile_key',
-        cls: 'S1',
-        flags: 'F',
-      },
-      {
-        name: 'job_id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'own_words',
-        cls: 'S2',
-        flags: 'F',
-      },
-      {
-        name: 'status',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'refusal',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'version_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'created_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S1',
-        flags: '',
-      },
-    ],
-  },
-  {
     name: 'prep_packs',
     owner: 'user',
     retention: 'until the user deletes it or the account (crypto-shred, D-16)',
@@ -7993,6 +7936,11 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'closed_at',
         cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_hold_codes',
+        cls: 'S1',
         flags: '',
       },
       {

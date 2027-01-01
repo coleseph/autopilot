@@ -30,6 +30,8 @@ const REASONS: Record<string, string> = {
   model_failed: 'Our writer could not produce a draft this time. Mark it done to try again.',
   delivery_failed:
     'We could not start drafting this application. Nothing was sent. Mark it done to try again.',
+  preparation_failed:
+    'We could not prepare this application. Nothing was sent. Mark it done to try again.',
   form_being_read:
     'We are still reading this job’s application form, so no draft could be written yet. Nothing was sent. Mark this done to try again.',
   ai_consent_required:

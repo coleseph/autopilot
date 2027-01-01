@@ -83,14 +83,17 @@ describe('export plan', () => {
     expect(m.generatedAt).toBe('2026-12-19T00:00:00.000Z');
   });
 
-  it('withholds only staged resume text, and only lists withheld values when there are any (T-810)', () => {
+  it('withholds only staged resume and note text, and only lists withheld values when there are any (T-810)', () => {
     expect(withheldFor('resume_imports', 'enc_extracted_text')?.reason).toBe('staged_import_text');
     expect(withheldFor('resume_imports', 'enc_extracted_text')?.note).toMatch(
       /^Text from a resume uploaded in the last 24 hours is still pending\./u,
     );
     expect(withheldFor('answers', 'enc_value')).toBeUndefined();
     expect(withheldFor('resume_imports', 'stats')).toBeUndefined();
-    expect(WITHHELD).toHaveLength(1);
+    expect(withheldFor('experience_notes', 'enc_text')?.reason).toBe('staged_note_text');
+    expect(withheldFor('experience_notes', 'enc_reading')?.reason).toBe('staged_note_text');
+    expect(withheldFor('experience_notes', 'status')).toBeUndefined();
+    expect(WITHHELD).toHaveLength(3);
     // Every withheld column is one the plan decrypts, so a renamed column cannot slip through.
     for (const w of WITHHELD)
       expect(

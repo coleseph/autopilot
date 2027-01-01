@@ -53,6 +53,8 @@ export const ROUTING_TABLE = {
   /** Reads the user's profile (S1/S2): never batched (T-713). */
   rerankMatches: sonnetLow(3_000, 'background', false),
   parseResume: sonnet('medium', 12_000, 'people'),
+  /** Reads the person's own words (S2): never batched, a batch has no zero data retention (T-741 D5). */
+  readExperienceNote: sonnetLow(2_000, 'people', false),
   tailorResume: sonnet('high', 12_000, 'people'),
   answerFreeText: sonnet('medium', 4_000, 'people'),
   coverLetter: sonnet('high', 6_000, 'people'),
