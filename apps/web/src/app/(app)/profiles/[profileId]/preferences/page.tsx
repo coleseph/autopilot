@@ -171,6 +171,10 @@ export default async function PreferencesPage({ params, searchParams }: Props) {
             ))}
           </fieldset>
           <Tri id="relocationOk" label="Open to relocating" value={p.relocationOk} />
+          <p className="note">
+            We look anywhere in the countries of the places you list, and at remote jobs. To look in
+            another country, add a place there.
+          </p>
         </fieldset>
         <fieldset>
           <legend>Companies</legend>

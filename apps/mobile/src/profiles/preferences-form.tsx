@@ -166,6 +166,10 @@ function WorkFields({ values, errors, set }: Part) {
         }}
         error={errors.relocationOk}
       />
+      <Text>
+        We look anywhere in the countries of the places you list, and at remote jobs. To look in
+        another country, add a place there.
+      </Text>
       <RadioGroup
         legend="Need visa sponsorship"
         options={TRI}

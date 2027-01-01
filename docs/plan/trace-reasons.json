@@ -271,11 +271,6 @@
     "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 4 is Lever EU boards and their own budget (part 3); that part names it in a test title and replaces this entry",
     "until": "2027-01-07"
   },
-  "T-830 AC 5": {
-    "kind": "later-part",
-    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 5 is matching by work type; it waits for T-869's profile setting (part 4); that part names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-1014 AC 1": {
     "kind": "later-part",
     "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
