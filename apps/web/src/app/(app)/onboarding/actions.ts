@@ -3,7 +3,14 @@
 import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { recordOnboardingStep, type ApiDeps } from '../../../lib/onboarding-api.js';
+import { loadOnboarding, recordOnboardingStep, type ApiDeps } from '../../../lib/onboarding-api.js';
+import { parseStart, startPreferences, START_CARD_STEPS } from '../../../lib/onboarding-start.js';
+import {
+  createProfile,
+  loadProfiles,
+  saveTitles,
+  savePreferences,
+} from '../../../lib/profiles-api.js';
 import { FAILURE_TEXT, parseStep, stepFailureText } from '../../../lib/onboarding-view.js';
 import { requireSession } from '../../../lib/session.js';
 import { serverDeps } from '../../../lib/server-api.js';
@@ -39,4 +46,56 @@ export async function recordStepAction(
   if (res.value.complete) redirect('/');
   revalidatePath('/onboarding');
   return { ok: true, message: outcome === 'done' ? 'Step saved.' : 'Step skipped.' };
+}
+
+function back(code: string, search: string): never {
+  redirect(
+    `/onboarding?start=${code}${search === '' ? '' : `&tq=${encodeURIComponent(search)}`}#start`,
+  );
+}
+
+/**
+ * The one start card (T-853 D3): makes or finds the default profile, saves the titles and, when the
+ * place step is still open, the place; then records the open start steps in order. Each record runs
+ * its own server check, so a save that stopped half way is finished by pressing again, and no step
+ * is ticked whose data is missing. The place goes by POST and never into the address.
+ */
+export async function saveStartAction(form: FormData): Promise<void> {
+  await requireSession();
+  const tq = form.get('tq');
+  const search = (typeof tq === 'string' ? tq : '').slice(0, 100);
+  const deps = await serverDeps();
+  const view = await loadOnboarding(deps);
+  if (!view.ok) back('unavailable', search);
+  const status = new Map(view.value.steps.map((s) => [s.id, s.status]));
+  const placeOpen = status.get('targets') !== 'done';
+  const parsed = parseStart(form, placeOpen);
+  if (!parsed.ok) back(parsed.error, search);
+  const input = parsed.input;
+
+  const profiles = await loadProfiles(deps, false);
+  if (!profiles.ok) back('unavailable', search);
+  const active = profiles.value.filter((p) => p.archivedAt === null);
+  let profile = active.find((p) => p.isDefault) ?? active[0];
+  if (profile === undefined) {
+    const made = await createProfile(deps, { name: input.firstTitle || 'My search' });
+    if (!made.ok) back('unavailable', search);
+    profile = made.value;
+  }
+  const have = profile.titles.map((t) => t.titleId);
+  const titled = await saveTitles(deps, profile.id, [
+    ...have,
+    ...input.titleIds.filter((id) => !have.includes(id)),
+  ]);
+  if (!titled.ok) back('unavailable', search);
+  if (placeOpen) {
+    const placed = await savePreferences(deps, profile.id, startPreferences(input));
+    if (!placed.ok) back('unavailable', search);
+  }
+  for (const step of START_CARD_STEPS) {
+    if (status.get(step) === 'done') continue;
+    const rec = await recordOnboardingStep(deps, step, 'done');
+    if (!rec.ok) back('unavailable', search);
+  }
+  redirect('/onboarding?start=saved#first-jobs');
 }

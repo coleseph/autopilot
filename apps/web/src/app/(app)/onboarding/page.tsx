@@ -18,6 +18,14 @@ import {
 } from '../../../lib/onboarding-view.js';
 import { reviewFirstAction } from '../settings/sending/actions.js';
 import { recordStepAction } from './actions.js';
+import { FirstJobs, StartCard } from './start-card.js';
+import {
+  START_CARD_STEPS,
+  progressLine,
+  showFirstJobs,
+  startProgress,
+} from '../../../lib/onboarding-start.js';
+import { START_STEPS, stepSpec } from '@autopilot/core';
 import { serverDeps } from '../../../lib/server-api.js';
 
 export const metadata: Metadata = { title: 'Get started' };
@@ -87,7 +95,17 @@ async function SendingStep({ q }: { q: Record<string, string | string[] | undefi
   );
 }
 
-function StepCard({ s, q }: { s: Step; q: Record<string, string | string[] | undefined> }) {
+const onStartCard = (id: Step['id']) => (START_CARD_STEPS as readonly string[]).includes(id);
+
+function StepCard({
+  s,
+  q,
+  view,
+}: {
+  s: Step;
+  q: Record<string, string | string[] | undefined>;
+  view: OnboardingView;
+}) {
   const copy = STEP_COPY[s.id];
   const current = s.status === 'current';
   return (
@@ -96,7 +114,13 @@ function StepCard({ s, q }: { s: Step; q: Record<string, string | string[] | und
         <h2>
           {s.label} <Badge>{STATUS_LABEL[s.status]}</Badge>
         </h2>
-        {current && s.id === 'ai_consent' ? (
+        {current ? <p>{stepSpec(s.id).why}</p> : null}
+        {current && onStartCard(s.id) ? (
+          <StartCard
+            q={q}
+            placeOpen={view.steps.find((x) => x.id === 'targets')?.status !== 'done'}
+          />
+        ) : current && s.id === 'ai_consent' ? (
           <ConsentStep />
         ) : current && s.id === 'send_approval' ? (
           <SendingStep q={q} />
@@ -119,7 +143,26 @@ function StepCard({ s, q }: { s: Step; q: Record<string, string | string[] | und
           </>
         ) : null}
       </Card>
+      {current && showFirstJobs(view) ? <FirstJobs view={view} /> : null}
     </li>
+  );
+}
+
+/** "Step 2 of 6, about 4 minutes left" while the start lasts; the count of steps after it (D5). */
+function Progress({ view }: { view: OnboardingView }) {
+  const start = startProgress(view);
+  const inStart = view.currentStep !== null && START_STEPS.includes(view.currentStep);
+  if (inStart) return <p role="status">{progressLine(start)}.</p>;
+  return (
+    <>
+      <p role="status">{progressText(view)}.</p>
+      {start.done && !view.complete ? (
+        <p>
+          You are set up, and your <a href="/jobs">jobs</a> are ready. The questions below are asked
+          when they are needed, and you can answer them now.
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -152,10 +195,11 @@ export default async function OnboardingPage({ searchParams }: Props) {
       {typeof q.error === 'string' && Object.hasOwn(SEND_FAILURE_TEXT, q.error) ? (
         <p role="alert">{SEND_FAILURE_TEXT[q.error as keyof typeof SEND_FAILURE_TEXT]}</p>
       ) : null}
-      <p role="status">{progressText(res.value)}.</p>
+      {q.start === 'saved' ? <p role="status">Saved. Here are jobs that fit you.</p> : null}
+      <Progress view={res.value} />
       <ol aria-label="Steps">
         {res.value.steps.map((s) => (
-          <StepCard key={s.id} s={s} q={q} />
+          <StepCard key={s.id} s={s} q={q} view={res.value} />
         ))}
       </ol>
     </>
