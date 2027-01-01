@@ -29,6 +29,8 @@ export const GLOBAL_SWITCH_KEYS = [
    * something: while it is off, missing or unreadable, `/v1/start` is a 404.
    */
   'start_chat',
+  /** T-1016: the forwarder sends nothing. Everything waits; sign-in mail and released mail wait too. */
+  'mail.forward.kill',
 ] as const;
 export type GlobalSwitchKey = (typeof GLOBAL_SWITCH_KEYS)[number];
 

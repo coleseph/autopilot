@@ -395,5 +395,6 @@ export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
 export * from './mail-addresses.js';
 export * from './job-mail.js';
+export * from './mail-forward.js';
 export * from './match-rerank.js';
 export * from './visibility-settings.js';

@@ -29,6 +29,10 @@ const PLACES: Readonly<Record<string, string>> = {
   'apps/api/src/auth/workos.ts': 'sign-in',
   'apps/api/src/start/claim-store.ts': 'names the account to its own person on the keep page',
   'apps/workers/src/notify/deliver.ts': 'our own notifications to the person',
+  // T-1017 and T-1016: the person's own address of ours (shown to them) and the mailbox a reply goes on to.
+  'packages/db/src/mail-addresses.ts': 'shows the person their own address for employers',
+  'packages/db/src/mail-forward.ts':
+    'the forwarder sends a reply to the person’s own verified mailbox, and nowhere else',
 };
 
 const SKIP = new Set([

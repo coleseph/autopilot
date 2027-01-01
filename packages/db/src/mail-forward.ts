@@ -58,7 +58,7 @@ export async function loadForward(
   if (r === undefined) return null;
   return {
     state: r.state,
-    tries: Number(r.tries),
+    tries: r.tries,
     senderDomain: r.sender_domain ?? '',
     senderVerified: r.sender_verified,
     markedSpam: r.marked_spam,
@@ -107,7 +107,7 @@ export async function failForwardTry(
     UPDATE mail_forwards SET accepted_at = NULL, lease_until = NULL, next_try_at = ${next},
            last_result = ${result}
      WHERE message_id = ${messageId} AND delivered_at IS NULL RETURNING tries`);
-  const tries = Number(res.rows[0]?.tries ?? 0);
+  const tries = res.rows[0]?.tries ?? 0;
   const held = await tx.execute(sql`
     UPDATE inbound_messages SET state = 'held', held_reason = 'refused'
      WHERE id = ${messageId} AND state = 'waiting'

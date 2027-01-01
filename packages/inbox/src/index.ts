@@ -26,3 +26,20 @@ export {
   type CopyMaker,
   type ReadableCopy,
 } from './job-mail/copy.js';
+export {
+  applyEvent,
+  retryAfterMinutes,
+  type Effect as ForwardEffect,
+  type ForwardRow,
+  type SesEvent,
+} from './job-mail/forward/events.js';
+export { buildForward, tripHeader, type ForwardResult } from './job-mail/forward/message.js';
+export {
+  forwardOne,
+  SesError,
+  type Claimed,
+  type ForwardConfig,
+  type ForwardPorts,
+  type Loaded,
+  type Outcome,
+} from './job-mail/forward/run.js';
