@@ -1,5 +1,5 @@
 {
-  "id": "da744cbc-d870-4ee3-ba0b-0254afa716e8",
+  "id": "37aebbdf-c331-4f18-b61b-d281cf5561cd",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -20180,6 +20180,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "side": {
+          "name": "side",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'hiring'"
+        },
         "token_hash": {
           "name": "token_hash",
           "type": "bytea",
@@ -20278,11 +20285,17 @@
           "method": "btree",
           "with": {}
         },
-        "employer_domain_claims_verified_key": {
-          "name": "employer_domain_claims_verified_key",
+        "employer_domain_claims_verified_side_key": {
+          "name": "employer_domain_claims_verified_side_key",
           "columns": [
             {
               "expression": "domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "side",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -20834,6 +20847,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "side": {
+          "name": "side",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'hiring'"
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -20905,11 +20925,17 @@
           "method": "btree",
           "with": {}
         },
-        "employer_verification_disputes_open_key": {
-          "name": "employer_verification_disputes_open_key",
+        "employer_verification_disputes_open_side_key": {
+          "name": "employer_verification_disputes_open_side_key",
           "columns": [
             {
               "expression": "domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "side",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
