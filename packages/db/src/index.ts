@@ -229,6 +229,7 @@ export * from './board-confirmation.js';
 export * from './board-unconfirm.js';
 export * from './board-backfill.js';
 export * from './company-exclusions.js';
+export { addBoardProposals, claimMoveSearches, type MoveSearch } from './board-moves.js';
 export {
   boardHealthCounts,
   claimBoardsForHealthProbe,
@@ -240,6 +241,7 @@ export {
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';
+export * from './source-finder.js';
 export {
   deleteGmailData,
   getGmailConnection,
