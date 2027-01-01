@@ -15,6 +15,7 @@ import {
   extensionFillSession,
   jobsSave,
 } from './extension';
+import { extensionSendRoutes } from './extension-send';
 import { autoAttemptBundle, autoAttemptResult, autoAttemptSubmitIntent } from './auto-attempt';
 import {
   applicationsReview,
@@ -175,7 +176,7 @@ import { currentEmployerGet, currentEmployerPatch, currentEmployerPut } from './
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
 import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
-import { startClear, startFacts, startGet } from './start';
+import { startClear, startFacts, startGet, startMessages } from './start';
 import {
   sendApprovalGet,
   sendApprovalGrant,
@@ -205,6 +206,7 @@ export const routes = {
   'applications.file': applicationsFile,
   'applications.resumeArtifact': applicationsResumeArtifact,
   'extension.fill_session': extensionFillSession,
+  ...extensionSendRoutes,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
   'applications.reviewEdit': applicationsReviewEdit,
@@ -315,6 +317,7 @@ export const routes = {
   'companyPages.create': companyPagesCreate,
   'start.get': startGet,
   'start.facts': startFacts,
+  'start.messages': startMessages,
   'start.clear': startClear,
   'guestOffer.get': guestOfferGet,
   'guestOffer.claim': guestOfferClaim,

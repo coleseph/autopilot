@@ -66,6 +66,8 @@ export const REGISTER_OUTPUTS: readonly string[] = [
   'docs/security/abuse-cases.md',
   'docs/security/threat-model.md',
   'docs/legal/subprocessors.md',
+  'docs/security/launch-gate.md',
+  'docs/security/launch-gate.json',
   'packages/contracts/src/ai-consent.generated.ts',
   'packages/contracts/src/send-approval.generated.ts',
   'packages/core/src/privacy/register.generated.ts',
@@ -78,6 +80,8 @@ export const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
   ['python3', 'packages/llm-gateway/scripts/gen_register.py'],
   ['node', 'tools/observability/gen-classification.mjs'],
   ['python3', 'tools/privacy/gen-register.py'],
+  // After gen.py: it counts the threat rows of the merged register.
+  ['python3', 'docs/security/tools/launch_gate.py'],
 ];
 /** Outputs a generator writes unformatted; prettier runs on them after (as `pnpm gen:privacy` does). */
 export const FORMAT_AFTER: readonly string[] = ['packages/core/src/privacy/register.generated.ts'];

@@ -47,6 +47,8 @@ export const AUDIT_ACTIONS = [
   'posting.reported',
   /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
   'application.submit.anomaly',
+  /** T-957: the server refused a send permit or its redemption; the reason is a closed code. */
+  'application.send_permit.refused',
   'agent.action.approve',
   'insights.accept',
   'insights.dismiss',
@@ -187,6 +189,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'experience.note_confirmed': 'T-741',
   'posting.reported': 'T-301',
   'application.submit.anomaly': 'T-409',
+  'application.send_permit.refused': 'T-957',
   'agent.action.approve': 'T-607',
   'insights.accept': 'T-724',
   'insights.dismiss': 'T-724',
@@ -299,6 +302,8 @@ export const AUDIT_TARGET_TYPES = [
   'ai_consent',
   /** T-955: `v<text version>[:<field names or counts>]`; never the text, a company or an answer. */
   'send_approval',
+  /** T-957: our own auto_attempts uuid. */
+  'send_attempt',
   /** T-963: the saved search's own id; never its name or filters. */
   'saved_search',
   /** T-998: `<kind>:<count>` pairs, never an employer name. */
@@ -339,6 +344,27 @@ export const AUDIT_REASONS = [
   'mismatch_verifier',
   'mismatch_flow_cookie',
   'mismatch_return',
+  /** T-957: why a send permit or its redemption was refused (EXTENSION_SEND_REFUSALS, PERMIT_DEFECTS). */
+  'not_ready',
+  'kill_switch',
+  'route_closed',
+  'page_changed',
+  'interactive_check',
+  'passive_check_closed',
+  'account_signed_in',
+  'page_not_ready',
+  'approval_not_covered',
+  'lane_not_auto',
+  'target_refused',
+  'attempt_not_live',
+  'permit_unknown',
+  'permit_other_attempt',
+  'permit_other_browser',
+  'permit_used',
+  'permit_revoked',
+  'permit_expired',
+  'permit_other_page',
+  'permit_other_env',
 ] as const;
 export type AuditReason = (typeof AUDIT_REASONS)[number];
 

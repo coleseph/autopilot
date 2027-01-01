@@ -13,6 +13,7 @@ describe('worker EMF dimension sets for alarms (T-718)', () => {
   it.each([
     'workflow.runs',
     'outbox.oldest_pending_seconds',
+    'send_route.held_hours',
     'discovery.boards_fresh_ratio',
     'review.backlog_oldest_seconds',
     'processing.oldest_waiting_seconds',

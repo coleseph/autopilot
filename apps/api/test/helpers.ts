@@ -49,6 +49,7 @@ import type { ExperienceService } from '../src/experience/types';
 import type { InterviewsService } from '../src/interviews/types';
 import type { NeedsYouService } from '../src/needs-you/types';
 import type { AutoAttemptService } from '../src/auto-attempt/types';
+import type { ExtensionSendService } from '../src/extension-send/types';
 import type { ExtensionService } from '../src/extension/types';
 import type { QueueService } from '../src/queue/types';
 import type { BillingService } from '../src/billing/types';
@@ -219,11 +220,13 @@ const NO_START: StartAnswer = {
   count: { is: 'not_counted' },
   jobs: { is: 'not_counted' },
   rulesOnly: true,
+  choice: null,
 };
 /** Static start service (T-863); the real one is exercised in start.int.test.ts. */
 export const fakeStart: StartService = {
   get: () => Promise.resolve(NO_START),
   change: () => Promise.resolve(NO_START),
+  message: () => Promise.resolve(NO_START),
   clear: () => Promise.resolve(NO_START),
 };
 
@@ -665,6 +668,15 @@ export const fakeAutoAttempt: AutoAttemptService = {
   result: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
 };
 
+/** T-957: a credential that does not fit is one 401; the real service is in extension-send tests. */
+const noSend = () => Promise.reject(new AppError('unauthenticated', 'Authentication required'));
+export const fakeExtensionSend: ExtensionSendService = {
+  next: () => Promise.resolve({ idle: 'nothing_waiting' }),
+  permit: noSend,
+  redeem: noSend,
+  result: noSend,
+};
+
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
 export const fakeExtension: ExtensionService = {
   fillSession: () =>
@@ -793,6 +805,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     interviews: fakeInterviews,
     extension: fakeExtension,
     autoAttempt: fakeAutoAttempt,
+    extensionSend: fakeExtensionSend,
     queue: fakeQueue,
     billing: fakeBilling,
     outreach: fakeOutreach,
