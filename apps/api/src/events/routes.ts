@@ -1,10 +1,16 @@
 import {
   AppError,
+  eventsBook,
   eventsCalendar,
   eventsCancel,
   eventsGet,
   eventsList,
   eventsRegister,
+  eventsSlots,
+  eventsUnbook,
+  eventsWaitlistJoin,
+  eventsWaitlistLeave,
+  eventsWaitlistTake,
 } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
@@ -35,4 +41,30 @@ export function registerEventsRoutes(app: FastifyInstance): void {
     },
   });
   defineRoute(app, eventsCalendar, { handler: (c) => svc().calendar(tx(c), c.params.eventId) });
+  defineRoute(app, eventsSlots, {
+    handler: async (c) => ({ slots: [...(await svc().slots(tx(c), c.params.eventId))] }),
+  });
+  defineRoute(app, eventsBook, {
+    handler: async (c) => ({ bookingId: await svc().book(tx(c), uid(c), c.params.slotId) }),
+  });
+  defineRoute(app, eventsUnbook, {
+    handler: async (c) => {
+      await svc().unbook(tx(c), uid(c), c.params.bookingId);
+      return { ok: true as const };
+    },
+  });
+  defineRoute(app, eventsWaitlistJoin, {
+    handler: async (c) => ({ entryId: await svc().waitlistJoin(tx(c), uid(c), c.params.slotId) }),
+  });
+  defineRoute(app, eventsWaitlistLeave, {
+    handler: async (c) => {
+      await svc().waitlistLeave(tx(c), uid(c), c.params.entryId);
+      return { ok: true as const };
+    },
+  });
+  defineRoute(app, eventsWaitlistTake, {
+    handler: async (c) => ({
+      bookingId: await svc().waitlistTake(tx(c), uid(c), c.params.entryId),
+    }),
+  });
 }

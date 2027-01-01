@@ -42,6 +42,12 @@ export const fixtures: Record<string, RouteFixture> = {
   'events.register': { params: { eventId: R1 } },
   'events.cancel': { params: { eventId: R1 } },
   'events.calendar': { params: { eventId: R1 } },
+  'events.slots': { params: { eventId: R1 } },
+  'events.book': { params: { eventId: R1, slotId: R1 } },
+  'events.unbook': { params: { eventId: R1, bookingId: R1 } },
+  'events.waitlistJoin': { params: { eventId: R1, slotId: R1 } },
+  'events.waitlistLeave': { params: { eventId: R1, entryId: R1 } },
+  'events.waitlistTake': { params: { eventId: R1, entryId: R1 } },
   'interviews.list': {},
   'interviews.schedule': {
     params: { itemId: R1 },

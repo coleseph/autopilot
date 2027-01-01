@@ -3,11 +3,14 @@
  * visitor's own cookies. Browser tests register a fixture source (e2e-sources.ts). When the API
  * cannot be reached the page shows an error state, never invented data.
  */
-import type { EventView } from '@autopilot/contracts';
+import type { SlotIntent } from '@autopilot/app-client/events';
+import type { EventSlotView, EventView } from '@autopilot/contracts';
 import {
   cancelEventRegistration,
+  changeEventSlot,
   loadEvent,
   loadEventCalendar,
+  loadEventSlots,
   loadEvents,
   registerForEvent,
 } from '../lib/events-api.js';
@@ -20,6 +23,9 @@ export interface EventsSource {
   register(eventId: string): Promise<Outcome<EventView>>;
   cancel(eventId: string): Promise<Outcome<true>>;
   calendar(eventId: string): Promise<Outcome<{ filename: string; ics: string; googleUrl: string }>>;
+  slots(eventId: string): Promise<Outcome<readonly EventSlotView[]>>;
+  /** false only when a taken offer had run out. */
+  change(eventId: string, intent: SlotIntent, id: string): Promise<Outcome<boolean>>;
 }
 
 const KEY = Symbol.for('autopilot.web.eventsSource');
@@ -35,6 +41,8 @@ const apiSource: EventsSource = {
   register: async (id) => registerForEvent(await serverDeps(), id),
   cancel: async (id) => cancelEventRegistration(await serverDeps(), id),
   calendar: async (id) => loadEventCalendar(await serverDeps(), id),
+  slots: async (id) => loadEventSlots(await serverDeps(), id),
+  change: async (id, intent, slotId) => changeEventSlot(await serverDeps(), id, intent, slotId),
 };
 
 export function getEventsSource(): EventsSource {

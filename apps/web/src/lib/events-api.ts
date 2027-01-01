@@ -3,7 +3,7 @@
  * supplies its cookie transport through `call()`.
  */
 import * as api from '@autopilot/app-client/events';
-import type { EventView } from '@autopilot/contracts';
+import type { EventSlotView, EventView } from '@autopilot/contracts';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
 export function loadEvents(deps: SupportApiDeps): Promise<Outcome<readonly EventView[]>> {
@@ -33,4 +33,20 @@ export function loadEventCalendar(
   eventId: string,
 ): Promise<Outcome<{ filename: string; ics: string; googleUrl: string }>> {
   return api.loadEventCalendar((fn) => call(deps, fn), eventId);
+}
+
+export function loadEventSlots(
+  deps: SupportApiDeps,
+  eventId: string,
+): Promise<Outcome<readonly EventSlotView[]>> {
+  return api.loadEventSlots((fn) => call(deps, fn), eventId);
+}
+
+export function changeEventSlot(
+  deps: SupportApiDeps,
+  eventId: string,
+  intent: api.SlotIntent,
+  id: string,
+): Promise<Outcome<boolean>> {
+  return api.changeSlot((fn) => call(deps, fn), eventId, intent, id);
 }

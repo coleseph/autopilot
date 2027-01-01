@@ -6,7 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type ChildProcess } from 'node:child_process';
 import { type Browser, chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FULL_EVENT_ID } from '../src/events/fixture.js';
+import { FAIR_EVENT_ID, FULL_EVENT_ID } from '../src/events/fixture.js';
 import { settled, startDefaultServer } from './support/harness.js';
 
 let browser: Browser;
@@ -38,7 +38,7 @@ describe('events (T-837 part 2)', () => {
     const page = await ctx.newPage();
     await page.goto(`${base}/events`);
     await page.locator('h1').waitFor();
-    expect(await page.locator('[data-testid="event-row"]').count()).toBe(2);
+    expect(await page.locator('[data-testid="event-row"]').count()).toBe(3);
     // 17:00 UTC on 15 March 2099 is 5:00 PM in London (GMT), shown in the person's own zone.
     expect(await page.locator('main').innerText()).toContain('5:00 PM');
     expect(await axeAll(page)).toEqual([]);
@@ -73,6 +73,27 @@ describe('events (T-837 part 2)', () => {
     await page.getByRole('button', { name: 'Register' }).click();
     await page.getByText('This event is full or has just ended.').first().waitFor();
     await page.close();
+  });
+
+  it('books a slot, waits for a taken one, and cancels, by keyboard at phone width (T-837 part 3b)', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 700 } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/events/${FAIR_EVENT_ID}`);
+    await page.getByRole('button', { name: 'Register' }).click();
+    await page.getByRole('heading', { name: 'Book a time' }).waitFor();
+    expect(await axeAll(page)).toEqual([]);
+    const row = (employer: string) => page.locator('li', { hasText: employer });
+    await row('Acme').getByRole('button', { name: 'Book this time' }).focus();
+    await page.keyboard.press('Enter');
+    await row('Acme').getByText('Booked by you').waitFor();
+    await row('Initech').getByRole('button', { name: 'Join the waitlist' }).click();
+    await row('Initech').getByText('You are waiting for this one').waitFor();
+    await row('Initech').getByRole('button', { name: 'Leave the waitlist' }).click();
+    await row('Initech').getByText('Taken').waitFor();
+    await row('Acme').getByRole('button', { name: 'Cancel this booking' }).click();
+    await row('Acme').getByText('Free').waitFor();
+    expect(await axeAll(page)).toEqual([]);
+    await ctx.close();
   });
 
   it('an unknown event is a calm error, not a crash', async () => {

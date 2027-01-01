@@ -563,6 +563,22 @@ export const fakeEvents: EventsService = {
       ics: 'BEGIN:VCALENDAR',
       googleUrl: 'https://calendar.google.com/x',
     }),
+  slots: () =>
+    Promise.resolve([
+      {
+        slotId: R1,
+        startsAt: '2027-03-15T17:10:00.000Z',
+        employer: 'Acme',
+        status: 'open' as const,
+        bookingId: null,
+        entryId: null,
+      },
+    ]),
+  book: () => Promise.resolve(R1),
+  unbook: () => Promise.resolve(),
+  waitlistJoin: () => Promise.resolve(R1),
+  waitlistLeave: () => Promise.resolve(),
+  waitlistTake: () => Promise.resolve(R1),
 };
 
 export const fakeExperienceNotes: NotesService = {

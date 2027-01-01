@@ -21,7 +21,15 @@ import { createEventsService } from './service';
 
 const A = randomUUID();
 const B = randomUUID();
-const ev = { open: randomUUID(), full: randomUUID(), draft: randomUUID(), inv: randomUUID() };
+const ev = {
+  open: randomUUID(),
+  full: randomUUID(),
+  draft: randomUUID(),
+  inv: randomUUID(),
+  fair: randomUUID(),
+};
+const booth = randomUUID();
+const slot = randomUUID();
 
 describe.skipIf(DATABASE_URL === undefined)('T-837 event routes (real Postgres)', () => {
   let tdb: TestDatabase;
@@ -59,6 +67,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 event routes (real Postgres)'
     await insertEvent(ev.full, 'published', 'open', 1);
     await insertEvent(ev.draft, 'draft');
     await insertEvent(ev.inv, 'published', 'invitation');
+    await insertEvent(ev.fair, 'published');
+    await tdb.pool.query("UPDATE events SET kind = 'fair' WHERE id = $1", [ev.fair]);
+    const org = randomUUID();
+    const owner = randomUUID();
+    await tdb.pool.query(
+      "INSERT INTO employer_users (id, provider_sub, email) VALUES ($1, 'sub_acme', 'o@acme.test')",
+      [owner],
+    );
+    await tdb.pool.query(
+      "INSERT INTO employer_orgs (id, name, created_by) VALUES ($1, 'Acme Inc', $2)",
+      [org, owner],
+    );
+    await tdb.pool.query(
+      "INSERT INTO event_orgs (event_id, org_id, role, state) VALUES ($1, $2, 'employer', 'accepted')",
+      [ev.fair, org],
+    );
+    await tdb.pool.query('INSERT INTO event_booths (id, event_id, org_id) VALUES ($1, $2, $3)', [
+      booth,
+      ev.fair,
+      org,
+    ]);
+    await tdb.pool.query(
+      "INSERT INTO event_slots (id, event_id, booth_id, starts_at) VALUES ($1, $2, $3, now() + interval '2 days 10 minutes')",
+      [slot, ev.fair, booth],
+    );
     const db: Database = {
       withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
       ping: () => Promise.resolve(),
@@ -90,7 +123,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 event routes (real Postgres)'
 
   it('lists published open events only, and a draft or an invitation event is not found', async () => {
     const list = (await call(A, 'GET', '/v1/events')).json<{ events: { id: string }[] }>();
-    expect(list.events.map((e) => e.id).sort()).toEqual([ev.open, ev.full].sort());
+    expect(list.events.map((e) => e.id).sort()).toEqual([ev.open, ev.full, ev.fair].sort());
     expect((await call(A, 'GET', `/v1/events/${ev.draft}`)).statusCode).toBe(404);
     expect((await call(A, 'GET', `/v1/events/${ev.inv}`)).statusCode).toBe(404);
   });
@@ -135,5 +168,64 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 event routes (real Postgres)'
     );
     expect(rows.rows.map((r) => r.action)).toContain('event.cancelled');
     for (const r of rows.rows) expect(r.reason).toBe('user_request');
+  });
+
+  it('books a slot, queues a second person, offers the place on cancel, and audits by id only', async () => {
+    const slots = (u: string) => call(u, 'GET', `/v1/events/${ev.fair}/slots`);
+    expect((await slots(A)).json<{ slots: unknown[] }>().slots).toEqual([]);
+    await call(A, 'POST', `/v1/events/${ev.fair}/registration`);
+    await call(B, 'POST', `/v1/events/${ev.fair}/registration`);
+    const first = (await slots(A)).json<{
+      slots: { slotId: string; employer: string; status: string }[];
+    }>().slots;
+    expect(first).toMatchObject([{ slotId: slot, employer: 'Acme Inc', status: 'open' }]);
+    const book = await call(A, 'POST', `/v1/events/${ev.fair}/slots/${slot}/booking`);
+    expect(book.statusCode).toBe(200);
+    const bookingId = book.json<{ bookingId: string }>().bookingId;
+    expect((await call(B, 'POST', `/v1/events/${ev.fair}/slots/${slot}/booking`)).statusCode).toBe(
+      409,
+    );
+    const join = await call(B, 'POST', `/v1/events/${ev.fair}/slots/${slot}/waitlist`);
+    expect(join.statusCode).toBe(200);
+    expect(
+      (await call(A, 'DELETE', `/v1/events/${ev.fair}/bookings/${bookingId}`)).statusCode,
+    ).toBe(200);
+    const offered = (await slots(B)).json<{ slots: { status: string; entryId: string }[] }>()
+      .slots[0];
+    expect(offered?.status).toBe('my_offer');
+    const take = await call(
+      B,
+      'POST',
+      `/v1/events/${ev.fair}/waitlist/${offered?.entryId ?? ''}/take`,
+    );
+    expect(take.json<{ bookingId: string | null }>().bookingId).not.toBeNull();
+    expect((await slots(A)).json<{ slots: { status: string }[] }>().slots[0]?.status).toBe('full');
+    const rows = await tdb.pool.query<{ action: string; reason: string }>(
+      "SELECT action, reason FROM audit_events WHERE action LIKE 'event.%' AND user_id IN ($1, $2)",
+      [A, B],
+    );
+    expect(rows.rows.map((r) => r.action)).toEqual(
+      expect.arrayContaining([
+        'event.booked',
+        'event.booking_cancelled',
+        'event.waitlist_joined',
+        'event.offer_taken',
+      ]),
+    );
+    for (const r of rows.rows) expect(r.reason).toBe('user_request');
+  });
+
+  it('a person who is not registered cannot book, and an unknown slot is not found', async () => {
+    const C = randomUUID();
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      C,
+      'w_c',
+      'c@x.test',
+    ]);
+    const denied = await call(C, 'POST', `/v1/events/${ev.fair}/slots/${slot}/booking`);
+    expect(denied.statusCode).toBe(403);
+    expect(
+      (await call(A, 'POST', `/v1/events/${ev.fair}/slots/${randomUUID()}/booking`)).statusCode,
+    ).toBe(404);
   });
 });

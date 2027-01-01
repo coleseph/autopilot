@@ -159,6 +159,7 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['currentEmployer.put'], a[0], opts),
     },
     events: {
+      book: (...a: ArgsTuple<R['events.book']>) => callRoute(routes['events.book'], a[0], opts),
       calendar: (...a: ArgsTuple<R['events.calendar']>) =>
         callRoute(routes['events.calendar'], a[0], opts),
       cancel: (...a: ArgsTuple<R['events.cancel']>) =>
@@ -167,6 +168,15 @@ export function createClient(opts: ClientOptions) {
       list: (...a: ArgsTuple<R['events.list']>) => callRoute(routes['events.list'], a[0], opts),
       register: (...a: ArgsTuple<R['events.register']>) =>
         callRoute(routes['events.register'], a[0], opts),
+      slots: (...a: ArgsTuple<R['events.slots']>) => callRoute(routes['events.slots'], a[0], opts),
+      unbook: (...a: ArgsTuple<R['events.unbook']>) =>
+        callRoute(routes['events.unbook'], a[0], opts),
+      waitlistJoin: (...a: ArgsTuple<R['events.waitlistJoin']>) =>
+        callRoute(routes['events.waitlistJoin'], a[0], opts),
+      waitlistLeave: (...a: ArgsTuple<R['events.waitlistLeave']>) =>
+        callRoute(routes['events.waitlistLeave'], a[0], opts),
+      waitlistTake: (...a: ArgsTuple<R['events.waitlistTake']>) =>
+        callRoute(routes['events.waitlistTake'], a[0], opts),
     },
     experience: {
       factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>

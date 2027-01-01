@@ -179,7 +179,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 booking and the waitlist', ()
       { state: 'booked' },
     );
     expect(
-      (await admin.query(`SELECT state FROM event_waitlist ORDER BY seq`)).rows.map((r) => r.state),
+      (
+        await admin.query<{ state: string }>(`SELECT state FROM event_waitlist ORDER BY seq`)
+      ).rows.map((r) => r.state),
     ).toEqual(['taken', 'waiting']);
   });
 

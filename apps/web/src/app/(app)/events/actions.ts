@@ -1,6 +1,10 @@
 'use server';
 
-import { EVENT_REGISTER_TEXT } from '@autopilot/app-client/events';
+import {
+  EVENT_REGISTER_TEXT,
+  SLOT_RESULT_TEXT,
+  type SlotIntent,
+} from '@autopilot/app-client/events';
 import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
 import { getEventsSource } from '../../../events/source.js';
@@ -40,4 +44,29 @@ export async function cancelAction(_previous: ActionResult, form: FormData): Pro
   revalidatePath(`/events/${id}`);
   revalidatePath('/events');
   return { ok: true, message: 'Your registration is cancelled.' };
+}
+
+const INTENTS: readonly SlotIntent[] = ['book', 'unbook', 'join', 'leave', 'take'];
+
+/** Book, cancel, join or leave the waitlist, or take an offered place: one press, one fixed sentence. */
+export async function slotAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  await requireSession();
+  const id = idOf(form);
+  const ref = form.get('ref');
+  const intent = INTENTS.find((i) => i === form.get('intent'));
+  if (id === null || intent === undefined || typeof ref !== 'string' || !ID.test(ref))
+    return { ok: false, message: SAME };
+  const res = await getEventsSource().change(id, intent, ref);
+  if (!res.ok)
+    return {
+      ok: false,
+      message:
+        res.reason === 'signed_out'
+          ? (EVENT_REGISTER_TEXT.signed_out ?? SAME)
+          : SLOT_RESULT_TEXT.refused,
+    };
+  revalidatePath(`/events/${id}`);
+  return res.value
+    ? { ok: true, message: SLOT_RESULT_TEXT[intent] }
+    : { ok: false, message: SLOT_RESULT_TEXT.expired };
 }

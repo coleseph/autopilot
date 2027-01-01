@@ -2,13 +2,17 @@
 import type { EventView } from '@autopilot/contracts';
 import { prerender } from 'react-dom/static';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createFixtureEventsSource } from '../../../events/fixture.js';
+import { createFixtureEventsSource, FAIR_EVENT_ID, SLOT_TAKEN } from '../../../events/fixture.js';
 import { registerEventsSource, type EventsSource } from '../../../events/source.js';
 import EventsPage from './page.js';
 import EventPage from './[eventId]/page.js';
 import { cancelAction, registerAction } from './actions.js';
 
-vi.mock('./actions.js', () => ({ registerAction: vi.fn(), cancelAction: vi.fn() }));
+vi.mock('./actions.js', () => ({
+  registerAction: vi.fn(),
+  cancelAction: vi.fn(),
+  slotAction: vi.fn(),
+}));
 vi.mock('@autopilot/ui', async (orig) => {
   const real = await orig<Record<string, unknown>>();
   return {
@@ -108,5 +112,52 @@ describe('event page', () => {
     expect(await page('018f0000-0000-7000-8000-00000000ffff')).toContain(
       'That event is not available',
     );
+  });
+});
+
+describe('event page slots (T-837 part 3b)', () => {
+  const page = async (id: string) =>
+    text(await EventPage({ params: Promise.resolve({ eventId: id }) }));
+  const ID = '018f0000-0000-7000-8000-00000000e001';
+
+  it('shows a registered person the slots of a fair, with the button each one needs', async () => {
+    const s = createFixtureEventsSource();
+    await s.register(FAIR_EVENT_ID);
+    await s.change(FAIR_EVENT_ID, 'join', SLOT_TAKEN);
+    registerEventsSource(s);
+    const out = await page(FAIR_EVENT_ID);
+    expect(out).toContain('Book a time');
+    expect(out).toContain('Acme');
+    expect(out).toContain('Book this time</button>');
+    expect(out).toContain('You are waiting for this one');
+    expect(out).toContain('Leave the waitlist</button>');
+    expect(out).toContain('3 bookings at first');
+  });
+  it('offers a place that was offered, and shows no slots to someone not registered or at a talk', async () => {
+    const s = createFixtureEventsSource();
+    await s.register(FAIR_EVENT_ID);
+    registerEventsSource({
+      ...s,
+      slots: async (id) => {
+        const r = await s.slots(id);
+        return r.ok
+          ? { ok: true, value: r.value.map((x) => ({ ...x, status: 'my_offer' as const })) }
+          : r;
+      },
+    });
+    const offered = await page(FAIR_EVENT_ID);
+    expect(offered).toContain('Take this place</button>');
+    expect(offered).toContain('No thanks</button>');
+    registerEventsSource(createFixtureEventsSource());
+    expect(await page(FAIR_EVENT_ID)).not.toContain('Book a time');
+    const talk = createFixtureEventsSource();
+    await talk.register(ID);
+    registerEventsSource(talk);
+    expect(await page(ID)).not.toContain('Book a time');
+    registerEventsSource({
+      ...s,
+      slots: () => Promise.resolve({ ok: false, reason: 'unavailable' }),
+    });
+    expect(await page(FAIR_EVENT_ID)).not.toContain('Book a time');
   });
 });

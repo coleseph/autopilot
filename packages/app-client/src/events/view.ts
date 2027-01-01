@@ -1,6 +1,7 @@
 /** Words and times for the event screens (T-837 part 2): one place, so web and phone say the same things. */
-import type { EventView } from '@autopilot/contracts';
+import type { EventSlotView, EventView } from '@autopilot/contracts';
 import { remindersFor, whenText } from '@autopilot/core';
+import type { SlotIntent } from './api.js';
 
 export const EVENT_KIND_LABEL: Readonly<Record<EventView['kind'], string>> = {
   fair: 'Job fair',
@@ -40,3 +41,43 @@ export const EVENT_REGISTER_TEXT: Readonly<Record<string, string>> = {
   not_found: 'That event is not available to you.',
   signed_out: 'Please sign in again.',
 };
+
+/** What a slot means to this person, in words (T-837 part 3b). */
+export const SLOT_STATUS_TEXT: Readonly<Record<EventSlotView['status'], string>> = {
+  open: 'Free',
+  mine: 'Booked by you',
+  my_offer: 'A place was offered to you',
+  waiting: 'You are waiting for this one',
+  full: 'Taken',
+};
+
+/** The one button a slot shows for each status: what it does and the words on it. */
+export const SLOT_ACTION: Readonly<
+  Record<EventSlotView['status'], readonly { intent: SlotIntent; label: string }[]>
+> = {
+  open: [{ intent: 'book', label: 'Book this time' }],
+  mine: [{ intent: 'unbook', label: 'Cancel this booking' }],
+  my_offer: [
+    { intent: 'take', label: 'Take this place' },
+    { intent: 'leave', label: 'No thanks' },
+  ],
+  waiting: [{ intent: 'leave', label: 'Leave the waitlist' }],
+  full: [{ intent: 'join', label: 'Join the waitlist' }],
+};
+
+/** One fixed sentence per outcome of a slot change; a refusal never says more than this. */
+export const SLOT_RESULT_TEXT = {
+  book: 'Booked.',
+  unbook: 'Your booking is cancelled, and the place goes to the next person waiting.',
+  join: 'You are on the waitlist. We will offer you the place if it frees up.',
+  leave: 'Done.',
+  take: 'Booked.',
+  expired: 'That offer ran out, and the place went to the next person.',
+  refused:
+    'That did not work. The time may be taken, not open to you yet, or over your limit for now (3 bookings at first, then 6 with at most 2 per employer).',
+} as const;
+
+/** One slot time in the person's own zone. */
+export function slotWhen(s: EventSlotView, e: EventView): string {
+  return whenText(new Date(s.startsAt), e.viewerTimeZone ?? 'UTC', e.timeZone, false).local;
+}

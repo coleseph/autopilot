@@ -131,7 +131,14 @@ export async function cancelEventRegistration(tx: Tx, eventId: string): Promise<
 export async function auditEventAction(
   tx: Tx,
   userId: string,
-  action: 'event.registered' | 'event.cancelled',
+  action:
+    | 'event.registered'
+    | 'event.cancelled'
+    | 'event.booked'
+    | 'event.booking_cancelled'
+    | 'event.waitlist_joined'
+    | 'event.waitlist_left'
+    | 'event.offer_taken',
   targetId: string,
   traceId: string,
 ): Promise<void> {

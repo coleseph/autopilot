@@ -13,6 +13,7 @@ import {
 } from '@autopilot/db';
 import { currentOrigin } from '@autopilot/observability';
 import type { UserTx } from '../deps';
+import { createBookings } from './bookings';
 import type { EventsService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
@@ -66,6 +67,7 @@ function refused(r: EventRegisterError): AppError {
 
 export function createEventsService(now: () => Date = () => new Date()): EventsService {
   return {
+    ...createBookings(),
     async list(tx, userId) {
       const zone = await userTimeZone(db(tx), userId);
       return (await listEventsForCandidate(db(tx))).map((e) => view(e, now(), zone));

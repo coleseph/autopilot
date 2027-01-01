@@ -28,4 +28,24 @@ export const fakeAnswers: readonly [RegExp, unknown][] = [
     /^GET \/v1\/events\/[^/]+\/calendar$/u,
     { filename: 'event.ics', ics: 'BEGIN:VCALENDAR', googleUrl: 'https://calendar.google.com/x' },
   ],
+  [
+    /^GET \/v1\/events\/[^/]+\/slots$/u,
+    {
+      slots: [
+        {
+          slotId: EVENT.id,
+          startsAt: '2027-03-15T17:10:00.000Z',
+          employer: 'Acme',
+          status: 'open',
+          bookingId: null,
+          entryId: null,
+        },
+      ],
+    },
+  ],
+  [/^POST \/v1\/events\/[^/]+\/slots\/[^/]+\/booking$/u, { bookingId: EVENT.id }],
+  [/^DELETE \/v1\/events\/[^/]+\/bookings\/[^/]+$/u, { ok: true }],
+  [/^POST \/v1\/events\/[^/]+\/slots\/[^/]+\/waitlist$/u, { entryId: EVENT.id }],
+  [/^DELETE \/v1\/events\/[^/]+\/waitlist\/[^/]+$/u, { ok: true }],
+  [/^POST \/v1\/events\/[^/]+\/waitlist\/[^/]+\/take$/u, { bookingId: EVENT.id }],
 ];
