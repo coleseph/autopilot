@@ -86,7 +86,7 @@ function withoutNamesAndComments(value: string): string {
  * The addresses in a To or Cc header. Names and comments go first, or a stranger could put the
  * +jobs address in a display name and the message would count as addressed to it.
  */
-function addressesIn(value: string): string[] {
+export function addressesIn(value: string): string[] {
   const bare = withoutNamesAndComments(value);
   const angled = [...bare.matchAll(/<([^<>\s]*)>/gu)].map((m) => m[1] ?? '');
   const plain = bare
@@ -96,7 +96,7 @@ function addressesIn(value: string): string[] {
   return [...angled, ...plain].filter((a) => a.includes('@')).slice(0, MAX_ADDRESSES);
 }
 
-const valuesOf = (mail: GateMail, name: string): string[] =>
+export const valuesOf = (mail: GateMail, name: string): string[] =>
   mail.headers.filter((h) => h.name.toLowerCase() === name).map((h) => h.value);
 
 /** Cut off, or more than one From, To or Cc: a mail program and we could read different ones. */

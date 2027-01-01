@@ -17,3 +17,4 @@ export {
   type GateMail,
   type Verdict,
 } from './gate.js';
+export { bounceWanted, type BounceRequest } from './bounce.js';

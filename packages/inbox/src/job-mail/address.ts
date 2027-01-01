@@ -27,7 +27,7 @@ export function wayOfAddress(address: string, domain: string): Way | null {
  */
 export function jobMailHash(
   key: Uint8Array,
-  purpose: 'address' | 'mailbox',
+  purpose: 'address' | 'mailbox' | 'bounce_sender',
   address: string,
 ): string {
   if (key.byteLength < 32) throw new Error('the job mail address key needs at least 32 bytes');

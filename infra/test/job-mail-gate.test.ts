@@ -236,3 +236,61 @@ describe('T-1014: the gate writes no mail to its log', () => {
     }
   });
 });
+
+describe('T-1016 section 8: one bounce for a closed address', () => {
+  const CLOSED = `gone.planted.k7m2q9xa@${DOMAIN}`;
+  const closed: AddressRecord = {
+    way: 'application',
+    state: 'closed',
+    jobsHashes: [],
+    mailboxHash: null,
+  };
+  const mail = (over: { dmarc?: string; source?: string; id?: string | null } = {}) => {
+    const e = event([CLOSED], CLOSED, { source: over.source ?? 'bounces@mail.acme.example' });
+    const ses = e.Records[0]?.ses as Record<string, any>;
+    ses['receipt'].dmarcVerdict = { status: over.dmarc ?? 'PASS' };
+    if (over.id !== null) ses['mail'].messageId = over.id ?? 'ses-1';
+    return e;
+  };
+  const withStore = (bounce: GateDeps['bounce']) =>
+    gate({
+      store: {
+        find: (hash) =>
+          Promise.resolve(hash === jobMailHash(KEY, 'address', CLOSED) ? closed : null),
+        countDrop: () => Promise.resolve(),
+      },
+      ...(bounce === undefined ? {} : { bounce }),
+    });
+
+  it('asks once, with SES’s id, our address and a hash of the sender, and stops the mail all the same', async () => {
+    const bounce = vi.fn(() => Promise.resolve());
+    const { run } = withStore(bounce);
+    expect(await run(mail())).toEqual(STOP);
+    expect(bounce).toHaveBeenCalledTimes(1);
+    const [req] = bounce.mock.calls[0] as unknown as [Record<string, string>];
+    expect(req).toEqual({
+      sesId: 'ses-1',
+      to: CLOSED,
+      senderHash: jobMailHash(KEY, 'bounce_sender', 'bounces@mail.acme.example'),
+    });
+    expect(JSON.stringify(req)).not.toContain('acme');
+  });
+
+  it('asks for nothing without DMARC, without an id, or when the sender is not aligned', async () => {
+    const bounce = vi.fn(() => Promise.resolve());
+    const { run } = withStore(bounce);
+    await run(mail({ dmarc: 'FAIL' }));
+    await run(mail({ id: null }));
+    await run(mail({ source: 'x@evil.example' }));
+    expect(bounce).not.toHaveBeenCalled();
+  });
+
+  it('a queue that fails or hangs changes nothing, and is logged as a count only', async () => {
+    const { run, lines } = withStore(() => Promise.reject(new Error('planted queue error')));
+    expect(await run(mail())).toEqual(STOP);
+    expect(JSON.stringify(lines)).not.toContain('planted');
+    expect(lines.some((l) => l['reason'] === 'bounce_failed')).toBe(true);
+    const hang = withStore(() => new Promise<void>(() => undefined));
+    expect(await hang.run(mail())).toEqual(STOP);
+  });
+});

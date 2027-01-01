@@ -7,11 +7,13 @@
  * is not documented, and it writes counts and enums to its log, never a header or an address.
  */
 import {
+  bounceWanted,
   jobMailHash,
   judge,
   judgeWithoutRecord,
   wayOfAddress,
   type AddressRecord,
+  type BounceRequest,
   type GateMail,
   type Verdict,
   type Way,
@@ -25,6 +27,7 @@ const SesEvent = z.object({
       z.object({
         ses: z.object({
           mail: z.object({
+            messageId: z.string().max(200).optional(),
             source: z.string().max(1000).default(''),
             headersTruncated: z.boolean(),
             headers: z.array(z.object({ name: z.string(), value: z.string() })).max(2000),
@@ -32,6 +35,7 @@ const SesEvent = z.object({
           receipt: z.object({
             recipients: z.array(z.string().max(1000)).min(1).max(500),
             spfVerdict: z.object({ status: z.string() }),
+            dmarcVerdict: z.object({ status: z.string() }).optional(),
           }),
         }),
       }),
@@ -63,6 +67,12 @@ export interface GateDeps {
    * database that is away would hold every instance for this long.
    */
   readonly firstBudgetMs: number;
+  /**
+   * T-1016 section 8: asks for one bounce to a closed address (a small message on a queue). Without it, none is
+   * asked. A slow or failed call never changes the verdict; it gets `bounceMs` at most.
+   */
+  readonly bounce?: (request: BounceRequest) => Promise<void>;
+  readonly bounceMs?: number;
 }
 
 /** Addresses judged for one message; mail with more of ours than this is not a reply to anyone. */
@@ -125,6 +135,34 @@ export function createGate(deps: GateDeps): (event: unknown) => Promise<Disposit
     deps.log({ gate: 'job_mail', way, reason });
   };
 
+  /** One bounce at most for a message, and only for plain mail; whatever goes wrong changes nothing. */
+  const askForBounce = async (
+    mail: GateMail,
+    ses: {
+      mail: { messageId?: string | undefined };
+      receipt: { dmarcVerdict?: { status: string } | undefined };
+    },
+    address: string,
+  ): Promise<void> => {
+    const sesId = ses.mail.messageId;
+    if (deps.bounce === undefined || sesId === undefined) return;
+    if (!bounceWanted(mail, ses.receipt.dmarcVerdict?.status === 'PASS')) return;
+    try {
+      const key = await deps.key();
+      await within(
+        deps.bounceMs ?? 300,
+        deps.bounce({
+          sesId,
+          to: address.trim().toLowerCase(),
+          senderHash: jobMailHash(key, 'bounce_sender', mail.envelopeFrom),
+        }),
+      );
+      deps.log({ gate: 'job_mail', reason: 'bounce_asked' });
+    } catch {
+      deps.log({ gate: 'job_mail', reason: 'bounce_failed' });
+    }
+  };
+
   return async (event) => {
     const parsed = SesEvent.safeParse(event);
     if (!parsed.success) {
@@ -145,6 +183,7 @@ export function createGate(deps: GateDeps): (event: unknown) => Promise<Disposit
     const until = Date.now() + (first ? deps.firstBudgetMs : deps.budgetMs);
     first = false;
     let pass = false;
+    let asked = false;
     for (const address of receipt.recipients.slice(0, MAX_RECIPIENTS)) {
       const way = wayOfAddress(address, domain);
       if (way === null) continue;
@@ -156,6 +195,10 @@ export function createGate(deps: GateDeps): (event: unknown) => Promise<Disposit
       }
       report(way, verdict);
       pass ||= verdict.pass;
+      if (verdict.reason === 'closed' && !asked) {
+        asked = true;
+        await askForBounce(mail, record.ses, address);
+      }
     }
     return { disposition: pass ? 'CONTINUE' : 'STOP_RULE' };
   };
