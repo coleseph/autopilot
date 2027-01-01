@@ -10565,6 +10565,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilitycrawlshapechangedteamtailor40EF0C88",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityspendforecasthighextractRequirementsA248E21B",
                   "Arn",
                 ],
@@ -11779,6 +11786,42 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Name": "Vendor",
             "Value": "smartrecruiters",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawlshapechangedteamtailor40EF0C88": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more teamtailor boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-shape-changed-teamtailor",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "teamtailor",
           },
         ],
         "EvaluationPeriods": 1,
@@ -27474,6 +27517,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilitycrawlshapechangedteamtailor40EF0C88",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityspendforecasthighextractRequirementsA248E21B",
                   "Arn",
                 ],
@@ -28688,6 +28738,42 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           {
             "Name": "Vendor",
             "Value": "smartrecruiters",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawlshapechangedteamtailor40EF0C88": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more teamtailor boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-shape-changed-teamtailor",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "teamtailor",
           },
         ],
         "EvaluationPeriods": 1,
