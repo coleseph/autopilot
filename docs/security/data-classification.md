@@ -3263,7 +3263,7 @@ T-1014: a forwarded copy is stored only when it is addressed to one of these. Ol
 
 Owner **system** · RLS **yes** · item T-1014 · retention: for good: an address is never given twice
 
-Written only by app_mail_address_claim. No application role reads it.
+Written only by app_mail_address_claim, which also makes the mail_addresses row. No application role reads it.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|

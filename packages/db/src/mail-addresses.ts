@@ -60,14 +60,6 @@ export async function listMailAddresses(tx: Tx, userId: string): Promise<MailAdd
   }));
 }
 
-/** Takes an address for the caller, for good; false when anybody ever had it. */
-export async function claimMailAddress(tx: Tx, addressHash: string): Promise<boolean> {
-  const res = await tx.execute<{ taken: boolean }>(
-    sql`SELECT app_mail_address_claim(${addressHash}) AS taken`,
-  );
-  return res.rows[0]?.taken === true;
-}
-
 /**
  * When the person may make another address of this kind, or null for now. An application address
  * once a week, because employers keep each one for years. Locks the person's settings row first, so
@@ -90,8 +82,11 @@ export async function nextMailAddressAt(
   return at === undefined ? null : new Date(at);
 }
 
-/** Stores a claimed address as the current one of its kind and puts the one before it aside. */
-export async function insertMailAddress(
+/**
+ * Gives the person this address as the current one of its kind and puts the one before it aside.
+ * False when anybody ever had the address; then nothing changed.
+ */
+export async function claimMailAddress(
   tx: Tx,
   row: {
     readonly id: string;
@@ -103,27 +98,19 @@ export async function insertMailAddress(
     /** Forwarding only: the hash of the person's own mailbox. */
     readonly mailboxHash: string | null;
   },
-): Promise<void> {
+): Promise<boolean> {
   const { userId, way } = row;
-  // Employers have the old application address, so it stays open. A forwarding address is known to
-  // one mail rule, which the person changes, so the old one closes at once.
-  await tx.execute(
-    way === 'application'
-      ? sql`UPDATE mail_addresses SET replaced_at = now()
-             WHERE user_id = ${userId} AND way = ${way} AND replaced_at IS NULL`
-      : sql`UPDATE mail_addresses SET replaced_at = now(), state = 'closed', closed_at = now()
-             WHERE user_id = ${userId} AND way = ${way} AND state <> 'closed'`,
-  );
-  await tx.execute(sql`
-    INSERT INTO mail_addresses (id, user_id, way, domain, enc_address, address_hash, mailbox_hash)
-    VALUES (${row.id}, ${userId}, ${way}, ${row.domain}, ${Buffer.from(row.encAddress)},
-            ${hex(row.addressHash)}, ${row.mailboxHash === null ? null : hex(row.mailboxHash)})`);
+  const res = await tx.execute<{ taken: boolean }>(sql`
+    SELECT app_mail_address_claim(${row.id}, ${way}, ${row.domain}, ${Buffer.from(row.encAddress)},
+                                  ${row.addressHash}, ${row.mailboxHash}) AS taken`);
+  if (res.rows[0]?.taken !== true) return false;
   if (way === 'application')
     await tx.execute(sql`
       UPDATE mail_addresses SET state = 'closed', closed_at = now()
        WHERE id IN (SELECT id FROM mail_addresses
                      WHERE user_id = ${userId} AND way = 'application' AND state <> 'closed'
                      ORDER BY created_at DESC, id DESC OFFSET ${LIVE_APPLICATION_ADDRESSES})`);
+  return true;
 }
 
 /** The +jobs addresses a forwarded copy may be addressed to. Old ones stay: employers have them. */
