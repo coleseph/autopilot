@@ -94,6 +94,9 @@ CREATE FUNCTION employer_set_stage(p_copy uuid, p_stage text, p_trace text) RETU
   SET app.state_transition = ''
   SET app.trace_id = ''
   SET app.employer_stage = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 DECLARE
   v_org uuid := app_current_employer_org();
