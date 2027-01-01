@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-172 tables, 1890 columns: 5 S3, 105 S2, 1008 S1, 772 S0.
+173 tables, 1907 columns: 5 S3, 105 S2, 1022 S1, 775 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -185,6 +185,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
+| [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
 | [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
 | [`event_booths`](#event_booths) | Events | system | yes | S1 | T-837 | with the event |
@@ -3384,6 +3385,34 @@ One row per finder run. Holds no user data.
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 | `leased_by` | S0 |  | worker id holding the run |
 | `lease_until` | S0 |  |  |
+
+### Apply engine
+
+#### send_presses
+
+Owner **user** · RLS **yes** · item T-1011 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1011: one press covers one application at one version. At most one pending and one consumed press per application. Leaves with the application and the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `route` | S0 |  | runner: the only route a press may use |
+| `client` | S0 |  | web \| mobile: where the person pressed |
+| `draft_version` | S1 |  | the draft the person saw |
+| `form_schema_id` | S0 |  | the stored form the screen was built from |
+| `inputs_hash` | S1 | H | SHA-256 of every input the fill reads, as applications.approval_inputs |
+| `view_hash` | S1 | H | SHA-256 of what the Send screen showed; the press names it |
+| `statements` | S1 | UF | the statements the person agreed to, word for word: employer-authored text, never an answer value |
+| `status` | S1 |  | pending \| consumed \| void |
+| `void_reason` | S1 |  | revised \| form_changed \| switch_closed \| withdrawn |
+| `attempt_id` | S1 |  | the runner attempt that took the press |
+| `pressed_at` | S1 |  |  |
+| `settled_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 ### Events
 

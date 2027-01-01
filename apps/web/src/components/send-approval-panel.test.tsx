@@ -61,6 +61,13 @@ describe('Send approval panel (T-955)', () => {
     expect(page).not.toContain('Stop automatic sending');
   });
 
+  it('T-1010 AC 6: where the daily limit is set, says that applications the person sends count too', () => {
+    for (const v of [view(null), view(ACTIVE)]) {
+      const label = /<label[^>]*>([^<]*applications a day[^<]*)</u.exec(html(v))?.[1];
+      expect(label).toContain('Applications you send yourself count too');
+    }
+  });
+
   it('on the onboarding page the grant button says what it does', () => {
     expect(html(view(null), {}, '/onboarding')).toContain('Send for me, within my limits');
   });

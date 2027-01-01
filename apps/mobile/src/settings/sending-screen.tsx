@@ -47,6 +47,7 @@ function Status({
           {SENDING_COPY.stopLabel}
         </Button>
       ) : null}
+      {on ? <Text color="textMuted">{SENDING_COPY.limitCounts}</Text> : null}
       <Text color="textMuted">{SENDING_COPY.onWeb}</Text>
     </Card>
   );
