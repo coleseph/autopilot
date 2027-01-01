@@ -93,6 +93,7 @@ export * from './processing-stages.js';
 export * from './geo.js';
 export * from './insights.js';
 export * from './auto-attempts.js';
+export * from './extension-attempts.js';
 export * from './extension-route.js';
 export * from './snapshots.js';
 export * from './submit-facts.js';
