@@ -19,3 +19,14 @@ export function correctJobMail(
 > {
   return api.correctJobMail((fn) => call(deps, fn), id, category);
 }
+
+export function loadReplyAddress(deps: SupportApiDeps): Promise<Outcome<api.ReplyAddress>> {
+  return api.loadReplyAddress((fn) => call(deps, fn));
+}
+
+export function chooseReplyAddress(
+  deps: SupportApiDeps,
+  choice: api.ReplyAddress['choice'],
+): Promise<Outcome<api.ReplyAddress>> {
+  return api.chooseReplyAddress((fn) => call(deps, fn), choice);
+}

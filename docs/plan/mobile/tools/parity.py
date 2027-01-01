@@ -64,6 +64,9 @@ row("Voice profile: samples and banned phrases", ["answers/voice"], a("answers",
 row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction"), "onboarding.get onboarding.recordStep", "T-925")
 row("Replies from employers (our address)", ["inbox/replies", "inbox/replies/[id]"], a("inbox/replies", "correctAction"), "jobMail.list jobMail.open jobMail.correct", "web-only",
     "T-1015: the list of mail that came to an address of ours; the phone shows it after the forwarder (T-1016)")
+row("Address for employers (our address or your own rule)", ["settings/reply-address"], a("settings/reply-address", "chooseAction"),
+    "jobMail.addressGet jobMail.addressChoose", "web-only",
+    "T-1017: the choice; the set-up pages need a computer")
 row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "modeAction undoAction disconnectAction"),
     "inbox.gmail_status inbox.gmail_mode_put inbox.gmail_activity inbox.gmail_undo inbox.gmail_disconnect", "T-926")
 row("Connect Gmail", [], a("inbox", "connectAction") + a("inbox/callback", "GET"),

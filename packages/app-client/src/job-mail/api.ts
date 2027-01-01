@@ -4,6 +4,8 @@
  */
 import {
   callRoute,
+  jobMailAddressChoose,
+  jobMailAddressGet,
   jobMailCorrect,
   jobMailList,
   jobMailOpen,
@@ -11,12 +13,13 @@ import {
   type JobMailCorrection,
   type JobMailItem,
   type JobMailText,
+  type ReplyAddress,
 } from '@autopilot/contracts';
 import type { Call } from '../call.js';
 import type { Outcome } from '../outcome.js';
 import { LIST_PAGE_SIZE } from '../page-size.js';
 
-export type { JobMailCorrection, JobMailItem, JobMailText };
+export type { JobMailCorrection, JobMailItem, JobMailText, ReplyAddress };
 export { JOB_MAIL_CORRECTIONS };
 
 export function loadJobMail(call: Call): Promise<Outcome<readonly JobMailItem[]>> {
@@ -38,4 +41,17 @@ export function correctJobMail(
   category: JobMailCorrection,
 ): Promise<Outcome<{ application: 'reverted' | 'moved' | 'kept' | 'none'; changed: boolean }>> {
   return call((opts) => callRoute(jobMailCorrect, { params: { id }, body: { category } }, opts));
+}
+
+/** Where employers' replies go now, and our addresses for the person. */
+export function loadReplyAddress(call: Call): Promise<Outcome<ReplyAddress>> {
+  return call((opts) => callRoute(jobMailAddressGet, {}, opts));
+}
+
+/** Changes new applications only: an application that is prepared keeps its address. */
+export function chooseReplyAddress(
+  call: Call,
+  choice: ReplyAddress['choice'],
+): Promise<Outcome<ReplyAddress>> {
+  return call((opts) => callRoute(jobMailAddressChoose, { body: { choice } }, opts));
 }
