@@ -39,6 +39,8 @@ interface Seed {
   level?: 'none' | 'basic' | 'full';
   seniority?: string | null;
   remoteType?: string | null;
+  /** The stored employment type and where it came from (`ats` states it, `title` guesses it). */
+  employment?: { type: string; source: 'ats' | 'title' } | null;
   companyId?: string | null;
   places?: Place[];
   closed?: boolean;
@@ -47,6 +49,13 @@ interface Seed {
   /** Key of the job whose role this one shares without being marked a copy. */
   sameRoleAs?: string;
 }
+
+const EMPLOYMENTS: ({ type: string; source: 'ats' | 'title' } | null)[] = [
+  null,
+  { type: 'contract', source: 'ats' },
+  { type: 'full_time', source: 'ats' },
+  { type: 'internship', source: 'title' },
+];
 
 describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filters inside', () => {
   let tdb: TestDatabase;
@@ -61,8 +70,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filter
       ids.set(j.key, jobId);
       await tdb.pool.query(
         `INSERT INTO jobs (id, title, terms_flags, external_id, content_hash, enrich_level,
-           enrich_status, enriched_hash, seniority, remote_type, company_id, closed_at, duplicate_of)
-         VALUES ($1, $2, $3::jsonb, $2, 'h', $4, 'done', 'h', $5, $6, $7, $8, $9)`,
+           enrich_status, enriched_hash, seniority, remote_type, company_id, closed_at, duplicate_of,
+           employment_type, employment_type_source)
+         VALUES ($1, $2, $3::jsonb, $2, 'h', $4, 'done', 'h', $5, $6, $7, $8, $9, $10, $11)`,
         [
           jobId,
           j.key,
@@ -73,6 +83,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filter
           j.companyId ?? null,
           j.closed === true ? new Date() : null,
           j.copyOf === undefined ? null : id(j.copyOf),
+          j.employment?.type ?? null,
+          j.employment?.source ?? null,
         ],
       );
       const shared = j.copyOf ?? j.sameRoleAs;
@@ -238,25 +250,36 @@ describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filter
     let n = 0;
     for (const [where, locations] of Object.entries(places))
       for (const remoteType of ['remote', 'hybrid', 'onsite', null])
-        for (const seniority of [null, 'junior', 'senior', 'vp']) {
-          const companyId = n % 5 === 0 ? company : null;
-          jobs.push({
-            key: `grid-${where}-${String(remoteType)}-${String(seniority)}`,
-            angle: 0.2 + n * 0.001,
-            seniority,
-            remoteType,
-            companyId,
-            places: locations,
-            facts: { seniority, remoteType, companyId, locations },
-          });
-          n += 1;
-        }
+        for (const seniority of [null, 'junior', 'senior', 'vp'])
+          for (const employment of EMPLOYMENTS) {
+            const companyId = n % 5 === 0 ? company : null;
+            jobs.push({
+              key: `grid-${where}-${String(remoteType)}-${String(seniority)}-${employment?.type ?? 'none'}${employment?.source ?? ''}`,
+              angle: 0.2 + n * 0.001,
+              seniority,
+              remoteType,
+              employment,
+              companyId,
+              places: locations,
+              // A type only guessed from the title is not passed to the reference: it never filters.
+              facts: {
+                seniority,
+                remoteType,
+                employmentType: employment?.source === 'ats' ? employment.type : null,
+                companyId,
+                locations,
+              },
+            });
+            n += 1;
+          }
     await seed(jobs);
     const box = { minLat: 47.1, maxLat: 48.1, minLon: -123.1, maxLon: -121.6 };
     const filters: Record<string, RecallFilterSpec> = {
       nothing: {},
       levels: { levels: ['mid', 'senior', 'staff'] },
       modes: { workModes: ['remote', 'hybrid'] },
+      contractOnly: { employmentTypes: ['contract', 'temporary'] },
+      permanentOrIntern: { employmentTypes: ['full_time', 'part_time', 'internship'] },
       excluded: { excludedCompanyIds: [company] },
       country: { countries: ['US'] },
       state: { countries: ['US'], areas: [{ region: 'WA' }] },
@@ -271,6 +294,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filter
       everything: {
         levels: ['junior'],
         workModes: ['onsite'],
+        employmentTypes: ['contract'],
         countries: ['US'],
         areas: [{ region: 'WA', city: 'Seattle', box }],
         excludedCompanyIds: [company],
@@ -285,7 +309,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-831 vector recall with the filter
       expect(got, name).toEqual(want);
       expect(want.length, name).toBeGreaterThan(0);
     }
-    expect(jobs).toHaveLength(144);
+    expect(jobs).toHaveLength(576);
   });
 
   it('T-831 AC 3: a profile limited to one small city gets every matching job there, however far they are from the query', async () => {
