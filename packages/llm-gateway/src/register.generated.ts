@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '43621b63afc2295ab21e682f425059fdc6a1feb4bef4e428b8a1bd6bac577a72';
+export const REGISTER_HASH = '234bb187d3f82aa31187bd0c744d2945c2c734eae6d9137e59f458d2e8cb8f8b';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -475,6 +475,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_domain_claims.last_checked_at': { cls: 'S1', flags: '' },
   'employer_domain_claims.method': { cls: 'S1', flags: '' },
   'employer_domain_claims.org_id': { cls: 'S1', flags: '' },
+  'employer_domain_claims.side': { cls: 'S1', flags: '' },
   'employer_domain_claims.status': { cls: 'S1', flags: '' },
   'employer_domain_claims.token_hash': { cls: 'S2', flags: '' },
   'employer_domain_claims.updated_at': { cls: 'S1', flags: '' },
@@ -571,6 +572,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_verification_disputes.reason': { cls: 'S1', flags: '' },
   'employer_verification_disputes.resolved_at': { cls: 'S1', flags: '' },
   'employer_verification_disputes.resolved_by': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.side': { cls: 'S1', flags: '' },
   'employer_verification_disputes.status': { cls: 'S1', flags: '' },
   'employer_verification_disputes.updated_at': { cls: 'S1', flags: '' },
   'entitlements.agent_drafts_week': { cls: 'S1', flags: '' },
@@ -1064,6 +1066,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.normalized_title': { cls: 'S0', flags: 'U' },
   'jobs.pay_max': { cls: 'S0', flags: '' },
   'jobs.pay_min': { cls: 'S0', flags: '' },
+  'jobs.pay_orig_max': { cls: 'S0', flags: '' },
+  'jobs.pay_orig_min': { cls: 'S0', flags: '' },
   'jobs.posted_at': { cls: 'S0', flags: '' },
   'jobs.remote_type': { cls: 'S0', flags: '' },
   'jobs.repost_count': { cls: 'S0', flags: '' },

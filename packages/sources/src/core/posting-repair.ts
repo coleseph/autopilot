@@ -16,6 +16,7 @@
 import { z } from 'zod';
 import {
   NormalizedJobSchema,
+  payFiguresFit,
   stampJobRecord,
   type BoardRef,
   type DiscoveryClient,
@@ -169,10 +170,14 @@ export function cutAtWord(text: string, max: number): string {
   return (at >= max / 2 ? head.slice(0, at) : head).trimEnd();
 }
 
-function payReadable(min: unknown, max: unknown, currency: unknown): boolean {
+function payReadable(min: unknown, max: unknown, currency: unknown, period: unknown): boolean {
   const ceiling = payCeiling(currency);
   const ok = (v: unknown): boolean =>
-    v === undefined || (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= ceiling);
+    v === undefined ||
+    (typeof v === 'number' &&
+      payFiguresFit({ compMin: v, payPeriod: period as 'year' | undefined }) &&
+      v >= 0 &&
+      v <= ceiling);
   if (!ok(min) || !ok(max)) return false;
   if (typeof min === 'number' && typeof max === 'number' && min > max) return false;
   return currency === undefined || (typeof currency === 'string' && /^[A-Z]{3}$/u.test(currency));
@@ -249,15 +254,19 @@ function repairFields(draft: Draft, repairs: RepairCode[]): void {
     draft['descriptionText'] = text.slice(0, DESCRIPTION_MAX);
     repairs.push('text_cut');
   }
+  const period = draft['payPeriod'];
   for (const key of ['compMin', 'compMax'] as const) {
     const v = draft[key];
-    // A fraction of a currency unit is not a reason to lose the range.
-    if (typeof v === 'number' && Number.isFinite(v)) draft[key] = Math.round(v);
+    // A fraction of a currency unit is not a reason to lose the range (an hour keeps its cents).
+    if (typeof v === 'number' && Number.isFinite(v))
+      draft[key] =
+        period === 'hour' || period === 'month' ? Math.round(v * 100) / 100 : Math.round(v);
   }
-  if (!payReadable(draft['compMin'], draft['compMax'], draft['compCurrency'])) {
+  if (!payReadable(draft['compMin'], draft['compMax'], draft['compCurrency'], period)) {
     delete draft['compMin'];
     delete draft['compMax'];
     delete draft['compCurrency'];
+    delete draft['payPeriod'];
     repairs.push('pay_dropped');
   }
 }
