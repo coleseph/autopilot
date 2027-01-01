@@ -6,6 +6,9 @@ import type { Logger } from '../deps';
 import { createStartMeter, type StartLimits } from './meter';
 import type { StartSearch } from './search';
 import { createStartService } from './service';
+import type { ClaimServices } from './claim-store';
+import { createGuestOfferService } from './offer';
+import type { GuestOfferService } from './offer-types';
 import { createGuestSessions } from './session';
 import type { StartService } from './types';
 
@@ -28,6 +31,29 @@ export function createOpenSwitch(
   };
 }
 
+/** The switch and the visitors, as the start page and the offer after sign-in both see them. */
+function visitors({ data, kv }: { readonly data: DataAccessHandle; readonly kv: KvStore }) {
+  return {
+    isOpen: createOpenSwitch(() => data.withGlobalReadTx((tx) => anySwitchOn(tx, ['start_chat']))),
+    sessions: createGuestSessions({
+      kv,
+      data,
+      notice: createGuestNotice({ kv, version: START_NOTICE.version }),
+    }),
+  };
+}
+
+/** What a visitor said, offered to the person who signs in (T-869). */
+export function buildGuestOffer(deps: {
+  readonly data: DataAccessHandle;
+  readonly kv: KvStore;
+  readonly markKey: string;
+  readonly services: ClaimServices;
+  readonly logger: Logger;
+}): GuestOfferService {
+  return createGuestOfferService({ ...deps, ...visitors(deps) });
+}
+
 /** The start page's service over the shared store and Postgres (T-863). */
 export function buildStart(deps: {
   readonly data: DataAccessHandle;
@@ -39,12 +65,7 @@ export function buildStart(deps: {
 }): StartService {
   const { data, kv, limits, logger, search = null } = deps;
   return createStartService({
-    isOpen: createOpenSwitch(() => data.withGlobalReadTx((tx) => anySwitchOn(tx, ['start_chat']))),
-    sessions: createGuestSessions({
-      kv,
-      data,
-      notice: createGuestNotice({ kv, version: START_NOTICE.version }),
-    }),
+    ...visitors(deps),
     meter: createStartMeter(kv, limits),
     search,
     // Says that it happened. Who, from where and what they had said is in no row.
