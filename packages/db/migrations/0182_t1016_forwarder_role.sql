@@ -4,7 +4,7 @@
 -- - autopilot_forward and its login: the one service that sends. The person's own rows only, in the
 --   system scope `mail_forward`; it reads no application, job, answer or model table.
 -- - app_mail_forward_claim(limit): takes what is due for anyone, in this order: sign-in mail, released
---   mail, then by age. FOR UPDATE SKIP LOCKED, sets a 3-minute lease, raises `tries`, and returns ids
+--   mail, then by age. sets a 3-minute lease, raises `tries`, and returns ids
 --   and the form only: no address, no sender, no text.
 -- - app_mail_forward_owner(message_id): whose a row is, for an event of SES.
 DO $$
@@ -109,17 +109,23 @@ BEGIN
      WHERE i."state" = 'waiting' AND i."object_key" IS NOT NULL
        AND (i."forward_after" IS NULL OR i."forward_after" <= now())
        AND (f."message_id" IS NULL OR
-            (f."delivered_at" IS NULL
+            (f."delivered_at" IS NULL AND f."accepted_at" IS NULL
              AND (f."lease_until" IS NULL OR f."lease_until" <= now())
-             AND (f."next_try_at" IS NULL OR f."next_try_at" <= now())))
+             AND (f."next_try_at" IS NULL OR f."next_try_at" <= now())
+             -- A worker that died after handing it to SES leaves a lease that ends without an answer:
+             -- wait for SES's `Send` event (10 minutes, 3 for sign-in mail) before sending it again.
+             AND (f."tries" = 0 OR f."last_result" IS NOT NULL OR f."next_try_at" IS NOT NULL
+                  OR f."lease_until" + (CASE WHEN e."category" = 'verification_code'
+                       THEN interval '3 minutes' ELSE interval '10 minutes' END) <= now())))
      ORDER BY sign_in DESC NULLS LAST, released DESC, i."created_at"
      LIMIT least(greatest(p_limit, 1), 100)
-       FOR UPDATE OF i SKIP LOCKED
   ), taken AS (
     INSERT INTO "mail_forwards" AS f ("message_id", "user_id", "tries", "lease_until")
     SELECT d."id", d."user_id", 1, now() + interval '3 minutes' FROM due d
     ON CONFLICT ("message_id") DO UPDATE
        SET "tries" = f."tries" + 1, "lease_until" = now() + interval '3 minutes'
+     -- Two workers that pick the same row meet here: the second finds the lease of the first.
+     WHERE f."lease_until" IS NULL OR f."lease_until" <= now()
     RETURNING f."message_id"
   )
   SELECT d."user_id", d."id", d."object_key", d."form"
