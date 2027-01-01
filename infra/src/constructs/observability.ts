@@ -19,6 +19,7 @@ import {
   METRIC_EVENTS,
   OUTBOX_DEAD_ALARM_THRESHOLD,
   QUEUE_STUCK_SECONDS,
+  SEND_ROUTE_HELD_HOURS,
   SECURITY_ALERTS,
   metricFilterPattern,
   SCHEDULER_CHECK_MISSING_MINUTES,
@@ -289,6 +290,23 @@ export class Observability extends Construct {
       metricFilterPattern(METRIC_EVENTS.notifySenderUnavailable),
       NS.workers,
       'NotifySenderUnavailable',
+      { workersOnly: true },
+    );
+    // T-956 part 6: applications left in `drafted`, and preparations that failed for good.
+    filter(
+      'DraftedStuck',
+      metricFilterPattern(METRIC_EVENTS.draftedStuck),
+      NS.workers,
+      'DraftedStuck',
+      {
+        workersOnly: true,
+      },
+    );
+    filter(
+      'DraftPrepareFailed',
+      metricFilterPattern(METRIC_EVENTS.draftPrepareFailed),
+      NS.workers,
+      'DraftPrepareFailed',
       { workersOnly: true },
     );
 
@@ -809,6 +827,20 @@ export class Observability extends Construct {
         'The oldest due outbox row has waited too long, or the snapshot stopped reporting (queue stuck)',
     });
 
+    // T-959 part 3: an open send route with no health check for 48 hours is held (nobody can send
+    // on it) and nothing else says so. Hours the longest hold has lasted, from the same snapshot;
+    // past a day somebody must look. A stopped snapshot is the queue-stuck alarm's business.
+    alarm(
+      'send-route-held',
+      emfMetric('send_route.held_hours', { statistic: 'Maximum', minutes: 5 }),
+      {
+        threshold: SEND_ROUTE_HELD_HOURS,
+        periods: 2,
+        description:
+          'An open send route has been held for more than a day because its daily health check stopped (T-959; docs/runbooks/zero-click-pilot.md)',
+      },
+    );
+
     const outboxDead = new cw.Metric({
       namespace: NS.workers,
       metricName: 'OutboxDead',
@@ -928,8 +960,31 @@ export class Observability extends Construct {
         'SES refused to send for an account or setup reason (T-717): mail is held and retried. Check the SES account status and the verified sender.',
     });
 
+    for (const [id, metricName, description] of [
+      [
+        'drafted-stuck',
+        'DraftedStuck',
+        'An application was left drafted with nothing running (T-956): the recovery job queued it again or told the person. See docs/runbooks/drafted-recovery.md.',
+      ],
+      [
+        'draft-prepare-failed',
+        'DraftPrepareFailed',
+        'A preparation failed after its retries (T-956): the application went to review unprepared. See docs/runbooks/drafted-recovery.md.',
+      ],
+    ] as const)
+      alarm(
+        id,
+        new cw.Metric({
+          namespace: NS.workers,
+          metricName,
+          statistic: 'Sum',
+          period: Duration.minutes(5),
+        }),
+        { threshold: 1, description },
+      );
+
     // LLM budget burn: more than the share of the monthly budget in one day means a runaway.
-    const dailyLlmBudget = (config.monthlyBudgetUsd * LLM_BUDGET_SHARE) / 30;
+    const dailyLlmBudget = (config.llmMonthlyBudgetUsd * LLM_BUDGET_SHARE) / 30;
     const llmDaily = new cw.Metric({
       namespace: NS.llm,
       metricName: 'CostUsdTotal',

@@ -54,6 +54,8 @@ export const SEND_REFUSAL_TEXT = {
   needs_you_open: 'Answer the questions marked "Needs you" first.',
   answers_missing: 'The form has a required question without an answer. Answer it first.',
   cover_template_pending: 'Approve your first cover letter for this profile first.',
+  employer_confirm_needed:
+    'This job may be at your current employer. Confirm that you want to send it, then try again.',
   closed: 'This job is not taking applications any more.',
   already_applied: 'You already applied to this role.',
   resume_not_rendered:
@@ -76,6 +78,7 @@ const KIND: Readonly<Record<string, SendRefusal>> = {
   needs_you_open: 'needs_you_open',
   answers_missing: 'answers_missing',
   cover_template_pending: 'cover_template_pending',
+  employer_confirm_needed: 'employer_confirm_needed',
   job_not_listed: 'closed',
   org_not_verified: 'closed',
   already_applied: 'already_applied',
@@ -105,6 +108,8 @@ export interface InAppSendPress {
   readonly clientKey: string;
   /** The same press approves the profile's first cover letter as its template (T-745). */
   readonly withCoverTemplate: boolean;
+  /** The person ticked that they know this may be their current employer (T-998 AC 9). */
+  readonly confirmEmployer: boolean;
 }
 
 /** Approves and sends. A failure with no answer from the route stays the call's own failure. */
@@ -120,6 +125,7 @@ export function sendReview(call: Call, press: InAppSendPress): Promise<Outcome<I
             draftVersion: press.draftVersion,
             formVersionId: press.formVersionId,
             ...(press.withCoverTemplate ? { approveCoverTemplate: true } : {}),
+            ...(press.confirmEmployer ? { confirmEmployer: true } : {}),
           },
         },
         opts,

@@ -4,6 +4,7 @@ export interface InAppSendRequest {
   readonly draftVersion: number;
   readonly formVersionId: string;
   readonly approveCoverTemplate?: boolean | undefined;
+  readonly confirmEmployer?: boolean | undefined;
 }
 
 export interface InAppSendService {

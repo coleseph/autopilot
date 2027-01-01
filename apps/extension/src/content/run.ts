@@ -7,6 +7,9 @@
  * - It fills through `executeFillPlan` and `createDomDriver`, which type, choose and check, and may
  *   press a form's own "next step" button. Nothing here presses, focuses, dispatches or prevents a
  *   submit (AC 1). The bundle test checks the built file.
+ * - A form whose only bot checks are passive (T-954) is filled, because a person presses Submit
+ *   (T-889, ADR-0034). The check itself is never touched, read or waited on. Any other check, an
+ *   emailed code or a login wall stops the fill, also when it appears while filling.
  * - It watches for the user's own submit with passive capture listeners and reports it only for
  *   trusted events.
  * - The plan lives in memory for one fill, then goes out of scope.
@@ -16,6 +19,7 @@ import {
   createDomDriver,
   detectChallenges,
   executeFillPlan,
+  stoppingChallenges,
   toFillPlan,
   FillPlanSchema,
   type AtsKind,
@@ -132,13 +136,20 @@ export function summaryOf(result: FillResult, needsYou: number, skipped: number)
   };
 }
 
-/** What the page shows now: a confirmation, a challenge, a form with errors, or nothing known. */
+/** The extension fills past a passive check (T-889). Sending without a press has its own switch. */
+const PASSIVE_CHECKS_OPEN = true;
+
+/**
+ * What the page shows now: a confirmation, a challenge, a form with errors, or nothing known. Only
+ * a check that would stop a fill counts as a challenge: a passive one asks nothing of the person.
+ */
 export function detectOutcome(
   spec: ContentSpec,
   snap: DomSnapshot,
 ): 'confirmation' | 'challenge' | 'validation_errors' | 'none' {
   if (spec.isConfirmation(snap)) return 'confirmation';
-  if (detectChallenges(snap).length > 0) return 'challenge';
+  if (stoppingChallenges(detectChallenges(snap), PASSIVE_CHECKS_OPEN).length > 0)
+    return 'challenge';
   if (spec.submitButton(snap) !== null && snap.controls.some((c) => c.invalid && c.visible))
     return 'validation_errors';
   return 'none';
@@ -213,6 +224,7 @@ export function startContent(spec: ContentSpec, env: ContentEnv) {
       const result = await executeFillPlan(driver, plan, spec, {
         traceId: env.traceId(),
         loadFile,
+        passiveChecksOpen: PASSIVE_CHECKS_OPEN,
       });
       const marks: Mark[] = [
         ...result.filled.map((signature) => ({ signature, kind: 'filled' as const })),

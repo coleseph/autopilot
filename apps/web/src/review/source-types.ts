@@ -29,6 +29,8 @@ export interface ReviewSource {
     draftVersion: number,
     clientKey: string,
     withCoverTemplate?: boolean,
+    /** T-998 AC 9: the person confirmed approving a job at their excluded employer. */
+    confirmEmployer?: boolean,
   ): Promise<ReviewOutcome>;
   /** Approves and sends to an employer in the app (T-969). Null: no answer, so it may have gone out. */
   sendInApp(press: InAppSendPress): Promise<InAppSendOutcome | null>;

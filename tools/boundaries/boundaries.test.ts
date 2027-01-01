@@ -98,8 +98,21 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('good').status).toBe(0);
   });
 
+  it('fails when a route outside the start page looks a visitor up (T-869 D3)', () => {
+    expect(cruise('bad').out).toContain('visitor-sessions-stay-in-start');
+    expect(cruise('good').status).toBe(0);
+  });
+
   it('fails when the extension reaches the submit step or server packages (T-408)', () => {
     expect(cruise('bad').out).toContain('extension-never-submits');
+  });
+
+  it('fails when the step filler reaches code that can press Next or Submit (T-754 AC 1)', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('step-fill-never-navigates');
+    expect(r.out).toContain('packages/ats-core/src/step/reaches-submit.ts');
+    expect(r.out).toContain('packages/ats-core/src/step/reaches-through.ts');
+    expect(cruise('good').status).toBe(0);
   });
 
   it('fails when the employer app imports candidate contracts or client code (T-965 D11)', () => {

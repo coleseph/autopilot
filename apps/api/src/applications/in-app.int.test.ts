@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@autopilot/contracts';
+import { normalizeCompanyName } from '@autopilot/core';
 import { LocalKms, SharedCopyKeyService, UserKeyring } from '@autopilot/crypto';
 import {
   createWrappedKeyStore,
@@ -227,6 +228,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 a person sends in the app', (
     const both = await Promise.all([send(who, { clientKey }), send(who, { clientKey })]);
     expect(both[0]).toEqual(both[1]);
     expect(await factsOf(who)).toMatchObject({ receipts: 1, approvals: 1 });
+  });
+
+  it('T-998 AC 9: a job at the excluded employer is sent only after the person confirms it', async () => {
+    const who = await inReview();
+    await q(
+      `WITH c AS (INSERT INTO companies (name, normalized_name) VALUES ('Acme', $2) RETURNING id)
+       UPDATE jobs SET company_id = c.id FROM c
+        WHERE jobs.id = (SELECT job_id FROM applications WHERE id = $1)`,
+      [who.application, normalizeCompanyName('Acme')],
+    );
+    await q(
+      `INSERT INTO employer_answers (user_id, kind, answer, employer_name, name_key)
+       VALUES ($1, 'employer', 'never', 'Acme', $2)`,
+      [who.user, normalizeCompanyName('Acme')],
+    );
+    expect(await codeOf(send(who))).toBe('employer_confirm_needed');
+    expect(await factsOf(who)).toEqual(UNSENT);
+    await send(who, { confirmEmployer: true });
+    expect(await factsOf(who)).toMatchObject({ state: 'submitted', receipts: 1 });
   });
 
   it('T-969: a press for another draft or another form sends nothing and stays in review', async () => {

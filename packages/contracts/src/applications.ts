@@ -5,7 +5,12 @@
  * outbox and the DBOS system tables never hold S2/S3 values.
  */
 import { z } from 'zod';
+import { DeviceBrowserSchema, DeviceOsSchema } from './devices.js';
 import { SendSystemSchema } from './sources.js';
+import { EmployerStageSchema, PrepStageSchema } from './stages.js';
+
+export * from './devices.js';
+export * from './stages.js';
 
 export const APPLICATION_STATES = [
   'discovered',
@@ -101,28 +106,6 @@ export const INITIAL_STATES = [
 
 const UUID = z.uuid();
 /** Coarse browser and OS of a sign-in, from the user agent (T-510 CO-21). Never the raw string. */
-export const DEVICE_BROWSERS = ['edge', 'firefox', 'chrome', 'safari', 'other'] as const;
-export const DEVICE_OSES = ['windows', 'android', 'ios', 'macos', 'linux', 'other'] as const;
-export const DeviceBrowserSchema = z.enum(DEVICE_BROWSERS);
-export const DeviceOsSchema = z.enum(DEVICE_OSES);
-export type DeviceBrowser = z.infer<typeof DeviceBrowserSchema>;
-export type DeviceOs = z.infer<typeof DeviceOsSchema>;
-/** Display names for the sign-in notice and audit labels ("Chrome on macOS"). */
-export const DEVICE_BROWSER_NAMES: Readonly<Record<DeviceBrowser, string>> = {
-  edge: 'Edge',
-  firefox: 'Firefox',
-  chrome: 'Chrome',
-  safari: 'Safari',
-  other: 'Browser',
-};
-export const DEVICE_OS_NAMES: Readonly<Record<DeviceOs, string>> = {
-  windows: 'Windows',
-  android: 'Android',
-  ios: 'iOS',
-  macos: 'macOS',
-  linux: 'Linux',
-  other: 'unknown OS',
-};
 const NAME = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
 
 /**
@@ -224,7 +207,8 @@ export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
  * (`draft_failed`) carries. A closed set, so the web has words for each and no free text is stored.
  * `delivery_failed`: the draft never started because its outbox delivery went dead; the user's
  * "done" starts a new draft. `form_being_read` (T-821): the job's application form was still being
- * read a day after the application was queued.
+ * read a day after the application was queued. `preparation_failed` (T-956 part 6): the draft was
+ * written but the application could not be prepared and placed, after every automatic try.
  */
 export const DRAFT_ITEM_REASONS = [
   'application_not_found',
@@ -237,6 +221,7 @@ export const DRAFT_ITEM_REASONS = [
   'delivery_failed',
   'ai_consent_required',
   'form_being_read',
+  'preparation_failed',
 ] as const;
 export type DraftItemReason = (typeof DRAFT_ITEM_REASONS)[number];
 
@@ -257,22 +242,6 @@ export const TraceCarrierPayloadSchema = z
 export const DecimalIdSchema = z.string().regex(/^[0-9]{1,20}$/);
 /** A Stripe event id (`evt_` plus alphanumerics): an opaque provider id, never text. */
 export const StripeEventIdSchema = z.string().regex(/^evt_[A-Za-z0-9]{1,250}$/);
-
-/** T-601 interview stages (mirrors packages/core coach STAGES; a core test keeps them equal). */
-export const PREP_STAGES = [
-  'recruiter_screen',
-  'hiring_manager',
-  'technical',
-  'onsite',
-  'unknown',
-] as const;
-export const PrepStageSchema = z.enum(PREP_STAGES);
-export type PrepStage = z.infer<typeof PrepStageSchema>;
-
-/** The hiring stages an employer can give an application it received in the app (T-969 section 6). */
-export const EMPLOYER_STAGES = ['reviewing', 'interview', 'offer', 'rejected'] as const;
-export const EmployerStageSchema = z.enum(EMPLOYER_STAGES);
-export type EmployerStage = z.infer<typeof EmployerStageSchema>;
 
 export const OUTBOX_PAYLOADS = {
   'workflow.draft': z
@@ -298,7 +267,13 @@ export const OUTBOX_PAYLOADS = {
    * (`awaiting_review`) or manual prep (`manual_prep`). Ids only; the worker loads the rest.
    */
   'workflow.prepare_answers': z
-    .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .object({
+      applicationId: UUID,
+      userId: UUID,
+      /** T-956 part 6: `unprepared` is the last recovery try. Nothing is prepared; a drafted application goes to review. */
+      mode: z.enum(['unprepared']).optional(),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
     .strict(),
   /**
    * T-604 part 9b: run an agent the user started (TM-INB-04: only from the user's own request,
@@ -343,6 +318,24 @@ export const OUTBOX_PAYLOADS = {
   'workflow.resume_import_purge': z
     .object({
       importId: UUID,
+      userId: UUID,
+      purgeAfterMs: z.int().positive(),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  /** T-741: read one experience note (round 1 or 2); the workflow loads the words under the owner's RLS scope. */
+  'workflow.experience_note_read': z
+    .object({
+      noteId: UUID,
+      userId: UUID,
+      round: z.int().min(1).max(2),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  /** T-741 D10: delete an unconfirmed note once `purgeAfterMs` (epoch ms) has passed. Written in the transaction that inserts it. */
+  'workflow.experience_note_purge': z
+    .object({
+      noteId: UUID,
       userId: UUID,
       purgeAfterMs: z.int().positive(),
       trace: TraceCarrierPayloadSchema.optional(),
@@ -397,6 +390,13 @@ export const OUTBOX_PAYLOADS = {
       stage: PrepStageSchema,
       trace: TraceCarrierPayloadSchema.optional(),
     })
+    .strict(),
+  /**
+   * T-846: draft an introduction answer for a request the person made. The request row holds what
+   * they typed until the worker finishes; this row carries ids only.
+   */
+  'workflow.intro_answer': z
+    .object({ userId: UUID, requestId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
   /**
    * T-708: the user approved a One-tap application. Consumed by T-732 (phone handoff reminder);

@@ -19,10 +19,13 @@ import {
   recordPostingFormSchema,
   renewBoardLease,
   withBoardLease,
-  type BoardCheck,
   type BoardLease,
   type DataAccess,
+  countElsewhere,
+  NO_STATS,
+  recordBoardRun,
   type DiscoveredJob,
+  type RunStats,
   type Tx,
 } from '@autopilot/db';
 import {
@@ -47,6 +50,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { retryDeadlock } from './deadlock.js';
 import { detailsPart, queueListedDetails, storeListedJobs } from './detail-queue.js';
 import { listedPostings } from './listed-postings.js';
+import { toBoardCheck } from './board-check.js';
+import { ledgerKind } from './run-ledger.js';
 import { listingPart, writeQuarantine } from './quarantine.js';
 import { releaseWithDeferral } from './release.js';
 
@@ -198,14 +203,22 @@ async function commitBoard(
         { reason: 'refresh board', trace: currentOrigin() },
         async (tx) => {
           // Everything a listing causes stays inside this transaction (T-950 §D3).
-          if (write !== null) await writeListing(tx, board.id, ctx.sourceIds, write);
-          await recordLeasedBoardCheck(
-            tx,
-            lease,
-            toBoardCheck(outcome),
-            ctx.now,
-            currentOrigin().traceId,
-          );
+          const stats =
+            write === null ? NO_STATS : await writeListing(tx, board.id, ctx.sourceIds, write);
+          const trace = currentOrigin().traceId;
+          await recordLeasedBoardCheck(tx, lease, toBoardCheck(outcome, stats), ctx.now, trace);
+          // T-828 D2: after the lease check, so a run that lost its lease leaves no row.
+          const kind = ledgerKind(outcome);
+          if (kind !== null) {
+            await recordBoardRun(tx, {
+              boardId: board.id,
+              leaseSeq: lease.seq,
+              ats: board.ats,
+              traceId: trace,
+              ...kind,
+              stats,
+            });
+          }
         },
       ),
     );
@@ -279,33 +292,6 @@ function leaseGuard(
   };
 }
 
-function toBoardCheck(outcome: RecordedOutcome): BoardCheck {
-  switch (outcome.status) {
-    case 'ok':
-      return {
-        status: 'ok',
-        etag: outcome.etag,
-        lastModified: outcome.lastModified,
-        listingHash: outcome.listingHash,
-        changed: outcome.changed,
-        swept: outcome.swept,
-        next: outcome.next,
-      };
-    case 'not_modified':
-      return {
-        status: 'not_modified',
-        next: outcome.next,
-        ...(outcome.etag === undefined ? {} : { etag: outcome.etag }),
-        ...(outcome.lastModified === undefined ? {} : { lastModified: outcome.lastModified }),
-      };
-    case 'paused':
-      return { status: 'paused', reason: outcome.reason, hostWide: outcome.hostWide };
-    case 'unsupported':
-    case 'failed':
-      return { status: outcome.status };
-  }
-}
-
 /** The stored subset of a job record (applyUrl is checked by T-307 before it is kept). */
 function toDiscovered(j: JobRecord): DiscoveredJob {
   return {
@@ -317,6 +303,7 @@ function toDiscovered(j: JobRecord): DiscoveredJob {
     compMin: j.compMin,
     compMax: j.compMax,
     compCurrency: j.compCurrency,
+    employmentType: j.employmentType,
     descriptionText: j.descriptionText,
     postedAt: j.postedAt,
     termsFlags: j.termsFlags,
@@ -362,7 +349,7 @@ export async function writeListing(
   boardId: string,
   sourceIds: ReadonlyMap<string, string>,
   write: RefreshWrite,
-): Promise<void> {
+): Promise<RunStats> {
   const { jobs, unchanged } = write;
   const sourceId = (key: string): string => {
     const id = sourceIds.get(key);
@@ -396,35 +383,47 @@ export async function writeListing(
     await markPostingsSeen(tx, { sourceId: sourceId(key), boardId, seen, touch });
   }
   // T-821: the details this listing wants are queued here, inside the fenced commit.
-  await queueListedDetails(tx, { boardId, sourceId, write });
+  const detailsQueued = await queueListedDetails(tx, { boardId, sourceId, write });
   await writeQuarantine(tx, { boardId, sourceId, write });
   // Closed detection (T-706): a job is closed only after two complete listings without it, six
   // hours apart, and a mass close (over max(5, half the board)) is held until a later listing confirms it. An empty list is
   // treated as an outage, not as "every job closed". Failed, blocked and not-modified listings
   // never reach this sink at all, and a listing cut short at a page cap closes nothing.
-  const closed = whole
-    ? (await reconcileBoardListing(tx, boardId, listedPostings(write, sourceId))).closedJobIds
-    : [];
+  const named = listedPostings(write, sourceId);
+  const done = whole ? await reconcileBoardListing(tx, boardId, named) : null;
+  const closed = done?.closedJobIds ?? [];
   // T-961 D4: in the same transaction, so a closed job leaves search within this crawl cycle.
   await refreshRolesAfterListing(tx, {
     boardId,
     closedJobIds: closed,
     traceId: currentOrigin().traceId,
   });
+  return {
+    listed: write.listed ?? jobs.length + unchanged.length + (write.quarantined?.length ?? 0),
+    written: jobs.length,
+    unchanged: unchanged.length,
+    quarantined: write.quarantined?.length ?? 0,
+    detailsQueued,
+    markedMissing: done?.markedMissing ?? 0,
+    closed: closed.length,
+    held: done?.held ?? false,
+    complete: write.complete,
+    elsewhere: await countElsewhere(tx, boardId, named),
+  };
 }
 
 /** The unfenced sink, for a store without leases. The crawl commits through `dbBoardStore`. */
 export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, string>): JobSink {
   return {
     upsert: (board, jobs, unchanged = [], listing) =>
-      sys(data, 'store discovered jobs', (tx) =>
-        writeListing(tx, board.id, sourceIds, {
+      sys(data, 'store discovered jobs', async (tx) => {
+        await writeListing(tx, board.id, sourceIds, {
           jobs,
           unchanged,
           ...listingPart(listing),
           ...detailsPart(listing),
-        }),
-      ),
+        });
+      }),
   };
 }
 

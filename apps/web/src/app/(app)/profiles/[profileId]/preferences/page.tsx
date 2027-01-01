@@ -6,6 +6,7 @@ import { loadPreferences } from '../../../../../lib/profiles-api.js';
 import {
   COMPANY_SIZES,
   WORK_MODES,
+  WORK_TYPES,
   excludedText,
   formatLocations,
   triValue,
@@ -150,6 +151,20 @@ export default async function PreferencesPage({ params, searchParams }: Props) {
                   name="workModes"
                   value={key}
                   defaultChecked={p.workModes.includes(key)}
+                />{' '}
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset>
+            <legend>Kind of work</legend>
+            {WORK_TYPES.map(([key, label]) => (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  name="workTypes"
+                  value={key}
+                  defaultChecked={p.workTypes.includes(key)}
                 />{' '}
                 {label}
               </label>

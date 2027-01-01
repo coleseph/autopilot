@@ -2,7 +2,17 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { AnswerView, ReviewView } from '@autopilot/app-client/review';
-import { Badge, Card, Cluster, InlineStatus, Section, Stack, Text, minTarget } from '../ui';
+import {
+  Badge,
+  Card,
+  Checkbox,
+  Cluster,
+  InlineStatus,
+  Section,
+  Stack,
+  Text,
+  minTarget,
+} from '../ui';
 import type { DecisionNote } from './decision';
 import { WriteNote } from '../shell/notes';
 import type { WriteState } from '../data';
@@ -95,5 +105,26 @@ export function DecisionStatus({
       {note === null ? null : <InlineStatus tone={note.tone}>{note.text}</InlineStatus>}
       <WriteNote state={state} />
     </>
+  );
+}
+
+/** T-998 AC 9: the warning at the employer the person excluded, and the tick that the press needs then. */
+export function EmployerConfirm({
+  warning,
+  label,
+  checked,
+  onChange,
+}: {
+  readonly warning: string | null;
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}) {
+  if (warning === null) return null;
+  return (
+    <Stack gap="2">
+      <Text accessibilityRole="alert">{warning}</Text>
+      <Checkbox label={label} checked={checked} onChange={onChange} />
+    </Stack>
   );
 }

@@ -4,7 +4,9 @@ table("interview_items", "Coach/agents", "user", "T-506", KEEP, U(
     ("scheduling_url", "S2", "U", "extracted link; opened by the user, never fetched by us"),
     ("deadline_at", "S1", "", "reply-by time from the email"), ("status", "S1"),
     ("scheduled_at", "S1"), ("thank_you_sent_at", "S1"), ("provider", "S0"), ("sender_verified", "S1"),
-    ("cancelled_at", "S1", "", "the organizer cancelled the invitation (T-847)")))
+    ("cancelled_at", "S1", "", "the organizer cancelled the invitation (T-847)"),
+    ("kind", "S1", "", "kind of interview: suggested from the invitation, or chosen (T-845)"),
+    ("kind_source", "S1", "", "suggested or chosen")))
 table("interview_invitations", "Coach/agents", "user", "T-847", "18 months", [
     ("id", "S1"), ("user_id", "S1", "", "RLS key"), ("interview_item_id", "S1"),
     ("ical_uid", "S2", "", "the calendar's id for the event; a later invitation for it replaces this row"),
@@ -12,8 +14,23 @@ table("interview_invitations", "Coach/agents", "user", "T-847", "18 months", [
     ("location", "S2", "", "place from the invitation; dropped when the sender was not authenticated and it held a link"),
     ("meeting_url", "S2", "U", "https link on a known video host; opened by the person, never fetched by us"),
     ("format", "S1"), ("interviewers", "S2", "", "names only, at most five, never addresses"),
+    ("organizer_hash", "S1", "", "salt and HMAC-SHA256 of the ORGANIZER address; the address is never stored; a later invitation may move or cancel only if it matches"),
     ("created_at", "S1"), ("updated_at", "S1")],
     analytics=False, note="Invitation content follows the email data's retention (T-847 AC 5).")
+table("intro_versions", "Coach/agents", "user", "T-846", KEEP, U(
+    ("kind", "S1"), ("profile_key", "S1", "F", "the person's own label for a set of answers"),
+    ("pieces", "S1", "F", "answer pieces: text, cited fact ids, or the person's own words"),
+    ("spoken_text", "S1", "F"), ("seconds", "S1", "", "spoken length at 150 words a minute"),
+    ("fact_ids", "S1"), ("edited", "S1", "", "the person's own text: never sent to a model"),
+    ("prompt_version", "S0")),
+    note="Free text may contain special-category details the user chose to write; excluded from analytics.", analytics=False)
+table("intro_requests", "Coach/agents", "user", "T-846", "30 days", U(
+    ("kind", "S1"), ("profile_key", "S1", "F", "the person's own label for a set of answers"),
+    ("job_id", "S0", "", "the posting the answer is for, or null"),
+    ("own_words", "S2", "F", "what the person typed for this answer; emptied when the worker finishes"),
+    ("status", "S1"), ("refusal", "S1", "", "a fixed reason code, never text"),
+    ("version_id", "S1", "", "the saved version the request produced")),
+    note="Free text the person chose to write; excluded from analytics.", analytics=False)
 table("prep_packs", "Coach/agents", "user", "T-601", KEEP, U(
     ("application_id", "S1"), ("questions", "S1", "F", "selected questions, story map, gaps and asks"),
     ("company_brief", "S1", "F", "unused since T-601 part 3; dropped by a later contract step"),

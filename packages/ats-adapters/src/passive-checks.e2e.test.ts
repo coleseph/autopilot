@@ -158,7 +158,7 @@ describe.each(CASES)('$vendor bot checks (T-954)', (c) => {
     await page.context().close();
   });
 
-  it('T-954 AC 2: switch off, the passive page is refused with no action, as today', async () => {
+  it('T-954 AC 2, T-889 AC 5: switch off, the passive page is refused with no action, as today', async () => {
     server.store.clear();
     const plan = await planFor(c);
     for (const open of [undefined, false]) {

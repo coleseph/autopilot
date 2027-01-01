@@ -33,6 +33,11 @@ export interface Invitation {
   readonly meetingUrl: string | null;
   readonly format: InterviewFormat | null;
   readonly interviewers: readonly string[];
+  /**
+   * The ORGANIZER address, lower case, read in memory only: the database turns it into a keyed hash
+   * and never stores it (T-847 AC 3). Null when the invitation names none.
+   */
+  readonly organizer: string | null;
 }
 
 export interface InvitationOptions {
@@ -278,5 +283,16 @@ export function parseInvitation(text: string, opts: InvitationOptions): Invitati
     meetingUrl,
     format: formatOf(location, meetingUrl),
     interviewers: names,
+    organizer: organizerOf(people),
   };
+}
+
+function organizerOf(people: readonly Prop[]): string | null {
+  const o = people.find((p) => p.name === 'ORGANIZER');
+  if (o === undefined) return null;
+  const addr = o.value
+    .replace(/^mailto:/i, '')
+    .trim()
+    .toLowerCase();
+  return /^[^\s@]{1,64}@[^\s@]{1,255}$/.test(addr) ? addr : null;
 }

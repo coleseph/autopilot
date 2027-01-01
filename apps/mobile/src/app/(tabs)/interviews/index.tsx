@@ -6,6 +6,9 @@ export default function Screen() {
   const router = useRouter();
   return (
     <InterviewsScreen
+      onOpenPractice={() => {
+        router.push('/interviews/practice');
+      }}
       onOpenPrep={(itemId) => {
         router.push({ pathname: '/interviews/[itemId]/prep', params: { itemId } });
       }}

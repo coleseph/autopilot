@@ -24,7 +24,7 @@ import {
   applicationsReviewSkip,
   applicationsResumeFile,
 } from './review';
-import { applicationsReceipt, applicationsSend, applicationsWithdraw } from './in-app';
+import { inAppSendRoutes } from './in-app';
 import {
   authCallback,
   authInvite,
@@ -61,7 +61,17 @@ import {
   experienceItemCreate,
   experienceItemDelete,
   experienceItemUpdate,
+  experienceResumeFile,
+  experienceResumeGet,
+  experienceScreen,
 } from './experience';
+import {
+  experienceNotesAnswer,
+  experienceNotesConfirm,
+  experienceNotesCreate,
+  experienceNotesCurrent,
+  experienceNotesDelete,
+} from './experience-notes';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -83,6 +93,7 @@ import {
 import {
   interviewsDismiss,
   interviewsLink,
+  interviewsKind,
   interviewsList,
   interviewsPrepPack,
   interviewsPrepPackRegenerate,
@@ -153,9 +164,19 @@ import { catalogTitlesSearch } from './catalog';
 import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
+import { visibilityRoutes } from './visibility';
 import { preferencesGet, preferencesPut } from './preferences';
+import {
+  savedSearchesCreate,
+  savedSearchesDelete,
+  savedSearchesList,
+  savedSearchesPatch,
+} from './saved-searches';
+import { currentEmployerGet, currentEmployerPatch, currentEmployerPut } from './current-employer';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
+import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
+import { startClear, startFacts, startGet, startMessages } from './start';
 import {
   sendApprovalGet,
   sendApprovalGrant,
@@ -192,9 +213,7 @@ export const routes = {
   'applications.reviewApprove': applicationsReviewApprove,
   'applications.reviewSkip': applicationsReviewSkip,
   'applications.resumeFile': applicationsResumeFile,
-  'applications.send': applicationsSend,
-  'applications.receipt': applicationsReceipt,
-  'applications.withdraw': applicationsWithdraw,
+  ...inAppSendRoutes,
   'applications.copySheet': applicationsCopySheet,
   'applications.copySheetField': applicationsCopySheetField,
   'applications.ready': applicationsReady,
@@ -208,6 +227,14 @@ export const routes = {
   'experience.itemCreate': experienceItemCreate,
   'experience.itemUpdate': experienceItemUpdate,
   'experience.itemDelete': experienceItemDelete,
+  'experience.resumeGet': experienceResumeGet,
+  'experience.resumeFile': experienceResumeFile,
+  'experience.screen': experienceScreen,
+  'experience.notesCreate': experienceNotesCreate,
+  'experience.notesCurrent': experienceNotesCurrent,
+  'experience.notesAnswer': experienceNotesAnswer,
+  'experience.notesConfirm': experienceNotesConfirm,
+  'experience.notesDelete': experienceNotesDelete,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
   'files.get': filesGet,
@@ -249,12 +276,14 @@ export const routes = {
   'insights.list': insightsList,
   'insights.accept': insightsAccept,
   'insights.dismiss': insightsDismiss,
+  ...visibilityRoutes,
   'practice.voiceStatus': practiceVoiceStatus,
   'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
   'interviews.link': interviewsLink,
+  'interviews.kind': interviewsKind,
   'interviews.list': interviewsList,
   'interviews.schedule': interviewsSchedule,
   'interviews.thankYou': interviewsThankYou,
@@ -286,9 +315,23 @@ export const routes = {
   'notifications.nativePushStatus': notificationsNativePushStatus,
   'companyPages.list': companyPagesList,
   'companyPages.create': companyPagesCreate,
+  'start.get': startGet,
+  'start.facts': startFacts,
+  'start.messages': startMessages,
+  'start.clear': startClear,
+  'guestOffer.get': guestOfferGet,
+  'guestOffer.claim': guestOfferClaim,
+  'guestOffer.discard': guestOfferDiscard,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
+  'savedSearches.list': savedSearchesList,
+  'savedSearches.create': savedSearchesCreate,
+  'savedSearches.patch': savedSearchesPatch,
+  'savedSearches.delete': savedSearchesDelete,
+  'currentEmployer.get': currentEmployerGet,
+  'currentEmployer.patch': currentEmployerPatch,
+  'currentEmployer.put': currentEmployerPut,
   'sendApproval.get': sendApprovalGet,
   'sendApproval.grant': sendApprovalGrant,
   'sendApproval.narrow': sendApprovalNarrow,

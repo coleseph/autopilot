@@ -62,6 +62,8 @@ export interface ReviewData {
   readonly placementReasons?: readonly string[];
   /** Set for a job an employer wrote in the app (T-969): Send in place of Approve. */
   readonly inApp?: InAppJob | null | undefined;
+  /** T-998 AC 9: the job is at the employer the person excluded; approving by hand needs a confirmation. */
+  readonly atExcludedEmployer?: boolean;
 }
 
 export const MAX_BULLET_CHARS = 400;
@@ -160,6 +162,8 @@ export interface ReviewView {
   readonly placementReasons: readonly string[];
   /** Set for a job in the app: the screen offers Send in place of Approve (T-969). */
   readonly send: InAppSendView | null;
+  /** T-998 AC 9: the warning that names the employer, or null; approving needs the confirmation then. */
+  readonly employerWarning: string | null;
 }
 
 export const SOURCE_LABEL: Readonly<Record<AnswerSource, string>> = {
@@ -238,6 +242,21 @@ function approveBlockerFor(blocking: number, needsYou: number): string | null {
   return null;
 }
 
+/**
+ * T-998 AC 9: the warning for a job at the employer the person excluded. It names the company from
+ * the job (public), not the name the person typed. Approving by hand is allowed after the confirmation.
+ */
+export function employerWarningText(
+  company: string,
+  press: 'approve' | 'send' = 'approve',
+): string {
+  const name = company.trim() === '' ? 'this company' : company.trim();
+  return `This job is at ${name}, which may be your current employer. You chose not to apply there automatically. You can still ${press} it yourself, but only after you confirm below.`;
+}
+
+export const EMPLOYER_CONFIRM_LABEL = 'I know. Approve it anyway.';
+export const EMPLOYER_CONFIRM_SEND_LABEL = 'I know. Send it anyway.';
+
 /** The heading both review screens put over the placement reasons. */
 export const PLACEMENT_REASONS_HEADING = 'Why this is with you';
 
@@ -303,6 +322,10 @@ export function buildReviewView(data: ReviewData): ReviewView {
     approveBlocker,
     placementReasons: placementReasonLines(data.placementReasons ?? []),
     send: inAppSendView(data, approveBlocker),
+    employerWarning:
+      data.atExcludedEmployer === true
+        ? employerWarningText(data.posting.company, data.inApp == null ? 'approve' : 'send')
+        : null,
   };
 }
 

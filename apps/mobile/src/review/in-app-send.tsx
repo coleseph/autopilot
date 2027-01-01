@@ -7,6 +7,7 @@ import { useState } from 'react';
 import type { Call } from '@autopilot/app-client';
 import {
   CERTIFY_HEADING,
+  EMPLOYER_CONFIRM_SEND_LABEL,
   SEND_MOVED_ON,
   SEND_UNKNOWN,
   SENT,
@@ -22,11 +23,16 @@ import { useWrite } from '../data';
 import { Button, Stack, Text } from '../ui';
 import { SEND_CHANGED_PHONE, clientKeyOf } from './copy';
 import type { DecisionNote } from './decision';
-import { DecisionStatus } from './parts';
+import { DecisionStatus, EmployerConfirm } from './parts';
 
 type Press = Omit<InAppSendPress, 'clientKey'>;
 const send = (call: Call, press: Press, ctx: { readonly idempotencyKey: string }) =>
   sendReview(call, { ...press, clientKey: clientKeyOf(ctx.idempotencyKey) });
+
+const RELOADS: ReadonlySet<string> = new Set([
+  ...Object.keys(SEND_CHANGED_PHONE),
+  'employer_confirm_needed',
+]);
 
 /** What the phone says after a press. Where web asks for a reload, the phone has already loaded. */
 function noteOf(out: InAppSendOutcome): DecisionNote {
@@ -62,6 +68,7 @@ export function SendInApp({
 }) {
   const write = useWrite<Press, InAppSendOutcome>(send);
   const [note, setNote] = useState<DecisionNote | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const press = async (formVersionId: string) => {
     setNote(null);
     const res = await write.run({
@@ -69,13 +76,15 @@ export function SendInApp({
       draftVersion: view.draftVersion,
       formVersionId,
       withCoverTemplate: view.coverLetter?.firstApprovalPending === true,
+      confirmEmployer: view.employerWarning !== null && confirmed,
     });
     if (res === undefined) return;
     if (!res.ok) {
       if (res.reason !== 'signed_out') setNote({ tone: 'danger', text: SEND_UNKNOWN });
       return;
     }
-    if (res.value.ok || Object.hasOwn(SEND_CHANGED_PHONE, res.value.kind)) reload();
+    // What changed since the screen was loaded, or a warning it does not show yet, is loaded again.
+    if (res.value.ok || RELOADS.has(res.value.kind)) reload();
     setNote(noteOf(res.value));
   };
   // With no response the data layer's own note says that it may have gone through.
@@ -94,8 +103,18 @@ export function SendInApp({
       <Text>{sendNote(view.company)}</Text>
       <Certifications statements={s.certifications} />
       {s.blocker === null ? null : <Text>{s.blocker}</Text>}
+      <EmployerConfirm
+        warning={view.employerWarning}
+        label={EMPLOYER_CONFIRM_SEND_LABEL}
+        checked={confirmed}
+        onChange={setConfirmed}
+      />
       <Button
-        disabled={s.blocker !== null || formVersionId === null}
+        disabled={
+          s.blocker !== null ||
+          formVersionId === null ||
+          (view.employerWarning !== null && !confirmed)
+        }
         pending={write.state.status === 'pending'}
         onPress={() => {
           if (formVersionId !== null) void press(formVersionId);

@@ -12,6 +12,7 @@ import {
   FIXTURE_CERTIFICATION,
   FIXTURE_FIRST_COVER_ID,
   FIXTURE_IN_APP_CLOSED_ID,
+  FIXTURE_IN_APP_EXCLUDED_ID,
   FIXTURE_IN_APP_ID,
   FIXTURE_NEEDS_YOU_ID,
 } from '../src/review/fixture.js';
@@ -163,6 +164,20 @@ describe('review and approve screen (T-412)', () => {
     expect(await decide.getByRole('link', { name: 'See where it is' }).getAttribute('href')).toBe(
       `/applications/${FIXTURE_IN_APP_ID}`,
     );
+    await page.close();
+  });
+
+  it('T-998 AC 9: Send to the excluded employer warns, and needs the tick', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/review/${FIXTURE_IN_APP_EXCLUDED_ID}`);
+    const decide = page.locator('section[aria-labelledby="decide-h"]');
+    await decide.getByText('You can still send it yourself', { exact: false }).waitFor();
+    const send = decide.getByRole('button', { name: 'Send', exact: true });
+    await send.click();
+    await decide.getByText('Nothing was sent.', { exact: false }).waitFor();
+    await decide.getByLabel('I know. Send it anyway.').check();
+    await send.click();
+    await decide.getByRole('status').getByText('not waiting for your review').waitFor();
     await page.close();
   });
 

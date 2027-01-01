@@ -1,6 +1,12 @@
 // T-969 part 4c: sending to an employer in the app from the phone, one press on what was on screen.
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
-import { SEND_CLOSED, SEND_MOVED_ON, SEND_UNKNOWN, SENT } from '@autopilot/app-client/review';
+import {
+  EMPLOYER_CONFIRM_SEND_LABEL,
+  SEND_CLOSED,
+  SEND_MOVED_ON,
+  SEND_UNKNOWN,
+  SENT,
+} from '@autopilot/app-client/review';
 import { UNKNOWN_OUTCOME } from '../data';
 import { SEND_CHANGED_PHONE } from './copy';
 import { BASE, conflict, ok, review, rig } from './testing/rig';
@@ -52,6 +58,23 @@ describe('Send in the app (T-969)', () => {
     await pressSend();
     await waitFor(() => {
       expect(forms()).toEqual([FORM, NEWER]);
+    });
+  });
+
+  it('T-998 AC 9: to the excluded employer it sends only after the confirmation', async () => {
+    const { calls } = await rig({
+      // The answer about the employer came after the screen was loaded: the refusal loads the warning.
+      [`GET ${BASE}`]: [ok(inApp()), ok(inApp({}, { atExcludedEmployer: true }))],
+      [SEND]: [conflict('employer_confirm_needed', 'employer'), SENT_ANSWER],
+    });
+    await pressSend();
+    expect(await screen.findByText(/You can still send it yourself/u)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await userEvent.press(screen.getByRole('checkbox', { name: EMPLOYER_CONFIRM_SEND_LABEL }));
+    await pressSend();
+    await waitFor(() => {
+      const sent = calls.filter((c) => c.key === SEND).map((c) => c.body?.confirmEmployer);
+      expect(sent).toEqual([undefined, true]);
     });
   });
 

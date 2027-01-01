@@ -30,6 +30,8 @@ export interface JobLaneContext {
   readonly adapterReady: boolean;
   /** Days since this user last met a challenge on the job's board; null if never. */
   readonly daysSinceChallenge: number | null;
+  /** The job's board is confirmed as the company's (T-894 D5); false when it is not or unknown. */
+  readonly companyConfirmed: boolean;
 }
 
 export function autoCapRemaining(p: ProfileLaneContext): number {
@@ -60,6 +62,7 @@ export function matchStageLaneInput(
     riskyIntents: [],
     knockoutUnknowns: fit.knockoutUnknowns,
     daysSinceChallenge: job.daysSinceChallenge,
+    companyConfirmed: job.companyConfirmed,
     autonomy: p.settings.autonomy,
     autoAvailable: p.autoAvailable,
     autoConfirmed: p.autoConfirmedOnProfile && p.settings.autonomy === 'auto',
@@ -100,6 +103,7 @@ export function submitStageLaneInput(
     riskyIntents: [...facts.riskyIntents],
     knockoutUnknowns: facts.knockoutUnknowns,
     daysSinceChallenge: job.daysSinceChallenge,
+    companyConfirmed: job.companyConfirmed,
     autonomy: p.settings.autonomy,
     autoAvailable: p.autoAvailable,
     autoConfirmed: p.autoConfirmedOnProfile && p.settings.autonomy === 'auto',

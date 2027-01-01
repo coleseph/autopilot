@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isRenumberOnly } from './carry.ts';
+import { isRenumberOnly, reviewedWork } from './carry.ts';
 
 const M = 'packages/db/migrations';
 let dir: string;
@@ -41,6 +41,9 @@ const reg = (mine?: string, theirs?: string): string =>
     '',
   ].join('\n');
 const OUTPUT = 'docs/security/data-classification.md';
+const THREATS = 'docs/security/threat-model.md';
+const threats = (rows: string, prose = 'by hand'): string =>
+  `# Threats\n\n${prose}\n\n<!-- BEGIN GENERATED: threats -->\n${rows}\n<!-- END GENERATED: threats -->\n`;
 const HASHED = 'packages/llm-gateway/src/register.generated.ts';
 
 /** main and a branch that adds a migration, a column in the register and a code line. */
@@ -114,6 +117,76 @@ describe('isRenumberOnly: a review carries across a renumber and nothing else', 
       put('src.ts', 'one\ntwo\nthree\n');
     });
     expect(isRenumberOnly('main', old, head, dir)).toBe(false);
+  });
+
+  it('a row added to a list carries when main moves it away from the end of the file (T-887)', () => {
+    // Each row begins and ends like its neighbours, so there are several ways to show the added one.
+    // Without lines around it, git picks one by the distance to the end of the file.
+    const row = (name: string): string => `  {\n    table: '${name}',\n    rule: 'same',\n  },\n`;
+    const list = (mine: string, end: number): string =>
+      `${row('a')}${mine}${row('b')}// ${'x'.repeat(end)}\n`;
+    sh('checkout', '-q', 'main');
+    put('list.ts', list('', 965));
+    save('list');
+    sh('checkout', '-qb', 'rows');
+    put('list.ts', list(row('mine'), 965));
+    const read = save('mine');
+    sh('checkout', '-q', 'main');
+    put('list.ts', list('', 1_050));
+    save('theirs');
+    sh('checkout', '-q', 'rows');
+    sh('merge', '-q', '--no-edit', 'main');
+    const head = sh('rev-parse', 'HEAD').trim();
+    expect(isRenumberOnly('main', read, head, dir)).toBe(true);
+    put('list.ts', list(row('other'), 1_050));
+    expect(isRenumberOnly('main', read, save('edited'), dir)).toBe(false);
+  });
+
+  it('of a file generated in part, the rebuilt part carries and an edit to its prose does not (T-887)', () => {
+    sh('checkout', '-q', 'main');
+    put(THREATS, threats('2 rows'));
+    save('threats');
+    sh('checkout', '-q', 'pr');
+    sh('merge', '-q', '--no-edit', '-X', 'theirs', 'main');
+    put(THREATS, threats('3 rows'));
+    const read = save('mine');
+    put(THREATS, threats('4 rows'));
+    const rebuilt = save('rebuilt');
+    expect(isRenumberOnly('main', read, rebuilt, dir)).toBe(true);
+    put(THREATS, threats('4 rows', 'by hand, but weaker'));
+    expect(isRenumberOnly('main', read, save('edited'), dir)).toBe(false);
+  });
+
+  describe('the budget of unused exports (T-887)', { timeout: 30_000 }, () => {
+    const budget = 'tools/ci/unused-exports-budget.json';
+    const file = (exports: number, types: number): string => JSON.stringify({ exports, types });
+    const write = (text: string): string => {
+      put(budget, text);
+      return save();
+    };
+
+    it('carries while it is not above main, and not when a number is', () => {
+      sh('checkout', '-q', 'main');
+      write(file(9, 9));
+      sh('checkout', '-qb', 'other');
+      put('src.ts', 'one\nthree\n');
+      const read = write(file(7, 9));
+      expect(isRenumberOnly('main', read, write(file(9, 9)), dir)).toBe(true);
+      expect(isRenumberOnly('main', read, write(file(6, 10)), dir)).toBe(false);
+    });
+
+    it('does not carry when main does not have the file, or it cannot be read', () => {
+      sh('checkout', '-q', 'pr');
+      const read = write(file(9, 9));
+      expect(isRenumberOnly('main', read, write(file(8, 9)), dir)).toBe(false);
+
+      sh('checkout', '-q', 'main');
+      write(file(9, 9));
+      sh('checkout', '-qb', 'other');
+      write('{ "exports": ');
+      expect(() => reviewedWork('main', 'other', dir)).not.toThrow();
+      expect(reviewedWork('main', 'other', dir)).not.toBe(reviewedWork('main', 'main', dir));
+    });
   });
 
   it('an edit to the migration SQL does not carry', () => {
