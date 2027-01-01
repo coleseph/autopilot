@@ -48,6 +48,11 @@ const MailBootSchema = z.object({
   /** Hashes of messages and senders; replaceable, unlike the address key (T-1017). */
   JOB_MAIL_MESSAGE_KEY: z.string().min(43).max(512),
 
+  /** T-1016: the text versions. The sorter makes them only when both are set. */
+  FWD_FROM: z.email().optional(),
+  JOB_MAIL_TRIP_KEY: z.string().min(43).max(512).optional(),
+  PRODUCT_NAME: z.string().min(1).max(40).default('Autopilot'),
+
   LLM_MODE: z.enum(['replay', 'live']).optional(),
   LLM_ALLOW_LIVE: z.literal('1').optional(),
   /** The most the product may spend on models in one UTC day (T-980 D4), as the workers have it. */
@@ -76,6 +81,11 @@ function crossChecks(raw: RawEnv, cfg: MailBootConfig): Issue[] {
     if (cfg.LLM_MODE !== undefined && cfg.LLM_MODE !== 'live')
       issues.push({ path: 'LLM_MODE', message: 'must be live outside dev and test' });
   }
+  if ((cfg.FWD_FROM === undefined) !== (cfg.JOB_MAIL_TRIP_KEY === undefined))
+    issues.push({
+      path: 'FWD_FROM',
+      message: 'FWD_FROM and JOB_MAIL_TRIP_KEY are set together or not at all',
+    });
   if (cfg.JOB_MAIL_COPIES === '1')
     for (const k of ['JOB_MAIL_COPY_BUCKET', 'JOB_MAIL_COPY_KEY_ID'])
       if (!hasValue(raw, k))

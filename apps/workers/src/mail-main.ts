@@ -11,7 +11,12 @@ import { ConfigError, EXIT_CONFIG, formatConfigError } from '@autopilot/config';
 import { screenStartText } from '@autopilot/core';
 import { AwsKms, type KeyManagementService } from '@autopilot/crypto';
 import { createDataAccess, poolAuthFromEnv } from '@autopilot/db';
-import { createGatewayEmailModel, createJobMailSorter, tidyJobMail } from '@autopilot/inbox';
+import {
+  createGatewayEmailModel,
+  createJobMailSorter,
+  makeTexts,
+  tidyJobMail,
+} from '@autopilot/inbox';
 import {
   createLogger,
   initMetrics,
@@ -25,6 +30,7 @@ import { loadMailConfig, type MailBootConfig } from './inbound/config.js';
 import { consumeJobMail } from './inbound/consume.js';
 import { s3CopyMaker } from './inbound/copy-store.js';
 import { createMailParser } from './inbound/parse-mail.js';
+import type { RawMail } from '@autopilot/inbox/raw-mail';
 import { s3JobMailStore } from './inbound/store.js';
 import { tidyHourly } from './inbound/tidy-loop.js';
 import { buildGateway } from './runtime/boot-context.js';
@@ -33,6 +39,8 @@ import { startHealthServer } from './runtime/health.js';
 const EGRESS_HOSTS = ['api.anthropic.com', '*.amazonaws.com'] as const;
 /** Longer than one message may take, shorter than ECS waits before it kills the task (30 s). */
 const STOP_CEILING_MS = 28_000;
+/** T-1016 section 5: the sorter looks for text versions to make every 5 seconds. */
+const TEXT_EVERY_MS = 5_000;
 
 export interface MailClients {
   readonly s3?: Pick<S3Client, 'send'>;
@@ -45,14 +53,33 @@ export interface MailClients {
   readonly parserScript?: string;
 }
 
-function compose(cfg: MailBootConfig, clients: MailClients) {
-  const log = createLogger({
-    service: 'workers',
-    env: cfg.ENV,
-    version: cfg.SERVICE_VERSION,
-    level: cfg.LOG_LEVEL,
-  }).child({ component: 'role:mail' });
-  const data = createDataAccess({
+/** T-1016: the text versions the forwarder asks for, when this deployment forwards at all. */
+function textMaker(
+  cfg: MailBootConfig,
+  data: ReturnType<typeof createDataAccess>,
+  shared: {
+    store: ReturnType<typeof s3JobMailStore>;
+    parse: (b: Uint8Array) => Promise<RawMail | null>;
+  },
+): (() => Promise<number>) | undefined {
+  const { FWD_FROM: from, JOB_MAIL_TRIP_KEY: key } = cfg;
+  if (from === undefined || key === undefined) return undefined;
+  return () =>
+    makeTexts({
+      data,
+      store: shared.store,
+      parse: (b) => shared.parse(b),
+      from,
+      productName: cfg.PRODUCT_NAME,
+      ourDomains: [cfg.JOB_MAIL_DOMAIN],
+      tripKey: Buffer.from(key, 'utf8'),
+      now: () => new Date(),
+    });
+}
+
+/** The service's own login: the sorter's role for both kinds of transaction. */
+function mailData(cfg: MailBootConfig) {
+  return createDataAccess({
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
     applicationName: 'autopilot-workers-mail',
@@ -64,6 +91,16 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
       AWS_REGION: cfg.AWS_REGION,
     }),
   });
+}
+
+function compose(cfg: MailBootConfig, clients: MailClients) {
+  const log = createLogger({
+    service: 'workers',
+    env: cfg.ENV,
+    version: cfg.SERVICE_VERSION,
+    level: cfg.LOG_LEVEL,
+  }).child({ component: 'role:mail' });
+  const data = mailData(cfg);
   const region = cfg.AWS_REGION === undefined ? {} : { region: cfg.AWS_REGION };
   const fallbacks: string[] = [];
   const gateway = buildGateway({ cfg, data, fallbacks });
@@ -99,10 +136,14 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
   });
   const tidy = (signal: AbortSignal) =>
     tidyJobMail(
-      { ...shared, ...(copier === undefined ? {} : { copies: { delete: copier.discard } }) },
+      {
+        ...shared,
+        ...(copier === undefined ? {} : { copies: { delete: (k: string) => copier.discard(k) } }),
+      },
       signal,
     );
-  return { log, data, sorter, tidy, sqs: clients.sqs ?? new SQSClient(region) };
+  const texts = textMaker(cfg, data, shared);
+  return { log, data, sorter, tidy, texts, sqs: clients.sqs ?? new SQSClient(region) };
 }
 
 export interface RunningMailService {
@@ -130,7 +171,7 @@ export async function mainMail(
     mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),
     service: 'workers',
   });
-  const { log, data, sorter, tidy, sqs } = compose(cfg, clients);
+  const { log, data, sorter, tidy, texts, sqs } = compose(cfg, clients);
   const health = await startHealthServer({
     host: cfg.HEALTH_HOST,
     port: cfg.HEALTH_PORT,
@@ -142,6 +183,8 @@ export async function mainMail(
     abort.signal,
   );
   const cleaning = tidyHourly(tidy, log, abort.signal);
+  const texting =
+    texts === undefined ? Promise.resolve() : tidyHourly(texts, log, abort.signal, TEXT_EVERY_MS);
   health.state.ready = true;
   log.info('mail service started', {
     status: egress.active ? 'egress-guarded' : 'egress-by-infra',
@@ -153,7 +196,7 @@ export async function mainMail(
       (stopping ??= (async () => {
         health.state.stopping = true;
         abort.abort();
-        await Promise.all([loop, cleaning]);
+        await Promise.all([loop, cleaning, texting]);
         await meters.forceFlush().catch(() => undefined);
         await meters.shutdown();
         await tracing.shutdown().catch(() => undefined);

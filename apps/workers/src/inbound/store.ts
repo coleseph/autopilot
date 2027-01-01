@@ -4,14 +4,31 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   ListObjectsV2Command,
+  PutObjectCommand,
   type S3Client,
 } from '@aws-sdk/client-s3';
 import type { JobMailShelf } from '@autopilot/inbox';
 
 const isGone = (e: unknown): boolean => e instanceof Error && e.name === 'NoSuchKey';
 
-export function s3JobMailStore(client: Pick<S3Client, 'send'>, bucket: string): JobMailShelf {
+export function s3JobMailStore(
+  client: Pick<S3Client, 'send'>,
+  bucket: string,
+): JobMailShelf & { put(key: string, bytes: Uint8Array): Promise<void> } {
   return {
+    /** Only the text versions of T-1016 (`text/`): the sorter never rewrites received mail. */
+    async put(key, bytes) {
+      if (!key.startsWith('text/')) throw new Error('only text versions are written');
+      await client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: bytes,
+          ContentType: 'message/rfc822',
+          ServerSideEncryption: 'aws:kms',
+        }),
+      );
+    },
     async read(key) {
       try {
         const out = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));

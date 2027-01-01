@@ -15,6 +15,7 @@ export interface ForwardInput {
   readonly senderDomain: string;
   readonly senderVerified: boolean;
   readonly markedSpam: boolean;
+  /** The person's mailbox; empty in a text version, which the forwarder addresses when it sends. */
   readonly to: string;
   /** `replies@fwd.<domain>`. */
   readonly from: string;
@@ -132,7 +133,7 @@ function commonLines(
   const reply = replyTo(single(headers, 'reply-to') ?? single(headers, 'from'), input.ourDomains);
   return [
     `From: ${encodeValue(shown)} <${input.from}>`,
-    `To: ${input.to}`,
+    ...(input.to === '' ? [] : [`To: ${input.to}`]),
     `Subject: ${encodeValue(subject)}`,
     `Date: ${input.now.toUTCString()}`,
     ...(id === null ? [] : [`Message-ID: ${id}`]),

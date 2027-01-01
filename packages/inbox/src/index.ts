@@ -50,3 +50,4 @@ export {
   type Loaded,
   type Outcome,
 } from './job-mail/forward/run.js';
+export { makeTexts, textReasonOf, type TextDeps } from './job-mail/forward/texts.js';

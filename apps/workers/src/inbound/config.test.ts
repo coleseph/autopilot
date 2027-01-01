@@ -33,6 +33,13 @@ describe('the mail service’s settings', () => {
     expect(issues({})).toBe('');
   });
 
+  it('T-1016: the text versions need the sender and the trip key together, or neither', () => {
+    const key = 'trip'.repeat(12);
+    expect(issues({ FWD_FROM: 'replies@fwd.replies.example', JOB_MAIL_TRIP_KEY: key })).toBe('');
+    expect(issues({ FWD_FROM: 'replies@fwd.replies.example' })).toContain('FWD_FROM');
+    expect(issues({ JOB_MAIL_TRIP_KEY: key })).toContain('FWD_FROM');
+  });
+
   it.each([
     ['DATABASE_URL', { DATABASE_URL: 'postgres://autopilot_worker_login@db.example/autopilot' }],
     ['DB_IAM_AUTH', { DB_IAM_AUTH: undefined }],
