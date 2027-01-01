@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-177 tables, 1948 columns: 5 S3, 105 S2, 1054 S1, 784 S0.
+182 tables, 2008 columns: 5 S3, 105 S2, 1072 S1, 826 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -56,6 +56,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`crawl_board_runs`](#crawl_board_runs) | Discovery | global | no | S0 | T-828 | 30 days |
+| [`crawl_latency_hourly`](#crawl_latency_hourly) | Discovery | global | no | S0 | T-828 | 90 days |
+| [`crawl_measures`](#crawl_measures) | Discovery | global | no | S0 | T-828 | 400 days |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
 | [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827) |
 | [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
@@ -168,6 +170,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`auto_runner_slots`](#auto_runner_slots) | Platform | system | yes | S1 | T-759 | kept |
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
+| [`org_affiliations`](#org_affiliations) | Employer | system | yes | S1 | T-836 | until the organisation is removed |
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
@@ -189,6 +192,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
+| [`fill_switches`](#fill_switches) | Platform | system | yes | S1 | T-754 | kept |
+| [`fill_pilot_results`](#fill_pilot_results) | Platform | system | yes | S1 | T-754 | kept |
 | [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
 | [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
@@ -909,6 +914,55 @@ Append-only (no UPDATE or TRUNCATE; DELETE only by retention). Holds no user dat
 | `closed` | S0 |  |  |
 | `held` | S0 |  |  |
 | `complete` | S0 |  | false when the listing was cut off |
+
+#### crawl_latency_hourly
+
+Owner **global** · RLS **no** · item T-828 · retention: 90 days
+
+Counts only. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `hour` | S0 |  |  |
+| `ats` | S0 |  |  |
+| `kind` | S0 |  | searchable or closed |
+| `within_n` | S0 |  | finished within the threshold |
+| `over_n` | S0 |  | finished over it |
+
+#### crawl_measures
+
+Owner **global** · RLS **no** · item T-828 · retention: 400 days
+
+Counts only, never ratios: whoever reads it divides. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `hour` | S0 |  |  |
+| `ats` | S0 |  |  |
+| `boards_active` | S0 |  |  |
+| `boards_never_read` | S0 |  |  |
+| `boards_fresh` | S0 |  |  |
+| `boards_paused` | S0 |  |  |
+| `boards_failing` | S0 |  |  |
+| `boards_cut_off` | S0 |  |  |
+| `listed` | S0 |  |  |
+| `elsewhere` | S0 |  |  |
+| `stored` | S0 |  |  |
+| `covered` | S0 |  |  |
+| `leftover` | S0 |  |  |
+| `jobs_open` | S0 |  |  |
+| `jobs_unconfirmed` | S0 |  |  |
+| `quarantined` | S0 |  |  |
+| `details_waiting` | S0 |  |  |
+| `searchable_within` | S0 |  |  |
+| `searchable_over` | S0 |  |  |
+| `searchable_waiting` | S0 |  |  |
+| `closed_within` | S0 |  |  |
+| `closed_over` | S0 |  |  |
+| `closed_waiting` | S0 |  |  |
+| `listed_now_cohort` | S0 |  | postings listed now by boards that also had a complete listing a day ago |
+| `listed_then_cohort` | S0 |  | what those same boards listed a day ago (from the ledger) |
+| `measured_at` | S0 |  |  |
 
 #### job_sources
 
@@ -2506,6 +2560,7 @@ T-953 D4. Written only by staff_terms_confirm for a staff member who holds terms
 | `entry_hash` | S0 |  | sha256 of the register entry that was confirmed |
 | `register_version` | S0 |  |  |
 | `capacity` | S0 |  | owner \| counsel |
+| `subject` | S0 |  | send \| fill: a fill row never counts for sending (T-754) |
 | `confirmed_by` | S0 |  | staff id taken from the staff session, never from a request body |
 | `evidence` | S1 |  | a sentence or a counsel memo reference, at most 500 characters; no personal data |
 | `withdrawn_at` | S0 |  |  |
@@ -3040,6 +3095,28 @@ Staff-only. The employer role holds no privilege on it; opened when a second org
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
+#### org_affiliations
+
+Owner **system** · RLS **yes** · item T-836 · retention: until the organisation is removed
+
+Links a student organisation to the school that vouches for it (T-835 3.2). Written only by the three affiliation definers; either organisation of the pair reads the row.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `student_org_id` | S1 |  |  |
+| `school_org_id` | S1 |  | a verified school organisation on Autopilot; null when school_name is used |
+| `school_name` | S1 |  | a school that is not on Autopilot, confirmed by staff from its public list; a public name, not personal data |
+| `state` | S1 |  | requested \| confirmed \| ended |
+| `requested_by` | S1 |  |  |
+| `confirmed_by` | S1 |  |  |
+| `confirmed_at` | S1 |  |  |
+| `ends_at` | S1 |  | 12 months after confirmation, because student officers change |
+| `ended_at` | S1 |  |  |
+| `end_reason` | S1 |  | a code from a closed list |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
 ### Discovery
 
 #### company_page_requests
@@ -3468,6 +3545,41 @@ One row per finder run. Holds no user data.
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 | `leased_by` | S0 |  | worker id holding the run |
 | `lease_until` | S0 |  |  |
+
+### Platform
+
+#### fill_switches
+
+Owner **system** · RLS **yes** · item T-754 · retention: kept
+
+Who may be filled for per hiring system where the person sends (T-754). Only definer functions read or write it. Never permission to send.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `system` | S0 |  |  |
+| `audience` | S0 |  | nobody \| owner \| everyone |
+| `entry_hash` | S0 |  | the fill register entry the switch was opened on |
+| `pilot_user_id` | S1 |  | the pilot owner the switch was opened under |
+| `closed_reason` | S0 |  |  |
+| `closed_at` | S0 |  | own-account results before it do not count toward re-opening |
+| `changed_at` | S0 |  |  |
+| `changed_by` | S1 |  | support:<staff uuid> or system:fill_monitor |
+| `trace_id` | S1 |  |  |
+
+#### fill_pilot_results
+
+Owner **system** · RLS **yes** · item T-754 · retention: kept
+
+Own-account fill results (T-754). Append-only; written only by app_record_fill_pilot.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `system` | S0 |  |  |
+| `result` | S0 |  | passed \| blocked \| tagged \| unclear, on our own vendor account |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
 
 ### Apply engine
 

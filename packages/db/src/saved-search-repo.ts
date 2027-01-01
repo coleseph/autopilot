@@ -8,6 +8,10 @@ import { sql } from 'drizzle-orm';
 import { currentSearchSeq } from './job-search-query.js';
 import type { Tx } from './tx.js';
 
+// T-963: the matcher and the notice queries ride on this barrel (index.ts is at its line budget).
+export * from './saved-search-match.js';
+export * from './saved-search-notice.js';
+
 export const SAVED_SEARCH_LIMIT = 25;
 
 export interface SavedSearchRow {
