@@ -59,9 +59,9 @@ export type DbScope =
   | { readonly kind: 'system'; readonly scope: SystemScope; readonly userId: string | null }
   | { readonly kind: 'global_read' }
   | { readonly kind: 'ops' }
+  | { readonly kind: 'listing' }
   | { readonly kind: 'employer'; readonly employerUserId: string; readonly orgId: string | null }
   | { readonly kind: 'verifier' }
-  | { readonly kind: 'listing' }
   | { readonly kind: 'guest' };
 
 export type SystemTxRequest =
