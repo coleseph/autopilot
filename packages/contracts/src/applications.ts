@@ -413,6 +413,13 @@ export const OUTBOX_PAYLOADS = {
     })
     .strict(),
   /**
+   * T-846: draft an introduction answer for a request the person made. The request row holds what
+   * they typed until the worker finishes; this row carries ids only.
+   */
+  'workflow.intro_answer': z
+    .object({ userId: UUID, requestId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
    * T-708: the user approved a One-tap application. Consumed by T-732 (phone handoff reminder);
    * ids and the trace carrier only.
    */

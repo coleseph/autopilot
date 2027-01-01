@@ -45,7 +45,7 @@ import { durableSleep, registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { billingSignalHooks } from '../billing/signals.js';
 import { registerBillingSync } from '../billing/sync.js';
-import { registerPrepPack } from '../coach/workflow.js';
+import { registerIntroAnswer, registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
 import {
   MemoryEmailSender,
@@ -503,6 +503,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
         },
       }),
       prepPack: registerPrepPack({ data, gateway }),
+      introAnswer: registerIntroAnswer({ data, gateway }),
       practice: registerPractice({ data, gateway, ...(voice ? { voice } : {}) }),
       ghostTimer: registerGhostTimer(data),
       readyReminder: registerReadyReminder(data),
@@ -518,6 +519,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     draftedRecovery: true,
     cardStats: true,
     savedSearchMatch: true,
+    visibilityExpire: true,
     jobArchive: true,
     intentSeed: true,
     titleSeed: { load: () => ctx.data.loadTitleCatalog() },
