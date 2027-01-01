@@ -47,6 +47,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
       jobs: { is: 'not_counted' },
       rulesOnly: true,
       choice: null,
+      lines: [{ id: 'ask_titles', text: expect.stringContaining('What kind of work') as string }],
+      next: null,
     });
     expect((await b.put({})).cookie).toBeNull();
     expect(await rows()).toEqual([]);
