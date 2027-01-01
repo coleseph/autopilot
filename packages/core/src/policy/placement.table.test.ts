@@ -10,7 +10,7 @@ import {
   type PlacementOutcome,
   type PlacementReasonCode,
 } from './placement.js';
-import { PERSON_SENDS_ROW } from './person-sends-row.js';
+import { PERSON_SENDS_ROW } from './__tests__/person-sends-row.js';
 import { EMPLOYER_REASON_CODES, not, SENDABLE, with_ } from './test-helpers.js';
 
 const RESERVERS_OR_NONE = [...RESERVERS, null] as const;

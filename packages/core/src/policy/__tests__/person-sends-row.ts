@@ -3,8 +3,8 @@
  * stays under the file-length limit. A ready adapter changes nothing on such a system.
  */
 import type { LanePolicyInputV2 } from '@autopilot/contracts';
-import { PERSON_SENDS_MESSAGE } from './lane.js';
-import type { ClickCategory, PlacementOutcome, PlacementReasonCode } from './placement.js';
+import { PERSON_SENDS_MESSAGE } from '../lane.js';
+import type { ClickCategory, PlacementOutcome, PlacementReasonCode } from '../placement.js';
 
 export const PERSON_SENDS_ROW: [
   string,

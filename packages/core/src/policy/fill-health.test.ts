@@ -67,6 +67,10 @@ describe('T-754 AC 5: a fill switch closes itself when a site pushes back', () =
     expect(d({ weekSessions: Number.NaN, blocked: true })).toEqual(close('block_page'));
   });
 
+  it('a day with no session never closes on its share, whatever the people count says', () => {
+    expect(d({ daySessions: 0, dayCheckSessions: 0, dayCheckPeople: 3 })).toEqual(KEEP);
+  });
+
   it('a quiet system stays open', () => {
     expect(d({ daySessions: 100, weekSessions: 500, weekCheckSessions: 3 })).toEqual(KEEP);
   });
