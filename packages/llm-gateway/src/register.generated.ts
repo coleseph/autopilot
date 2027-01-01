@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '7a7df1cc1449e0437b26a41ba0f33b47f1a7e4cc3843ca2a22fc78d13bb24fff';
+export const REGISTER_HASH = '7d13d25ec18ff8a461dda5a1bd14b3a83e1edf4256101649114bdfc273b1de1c';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -195,6 +195,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'billing_customers.stripe_customer_id': { cls: 'S2', flags: '' },
   'billing_customers.updated_at': { cls: 'S0', flags: '' },
   'billing_customers.user_id': { cls: 'S1', flags: '' },
+  'board_proposals.ats': { cls: 'S0', flags: '' },
+  'board_proposals.company_id': { cls: 'S0', flags: '' },
+  'board_proposals.created_at': { cls: 'S0', flags: '' },
+  'board_proposals.detail': { cls: 'S0', flags: '' },
+  'board_proposals.evidence': { cls: 'S0', flags: '' },
+  'board_proposals.id': { cls: 'S0', flags: '' },
+  'board_proposals.retired_board_id': { cls: 'S0', flags: '' },
+  'board_proposals.slug': { cls: 'S0', flags: '' },
+  'board_proposals.status': { cls: 'S0', flags: '' },
+  'board_proposals.updated_at': { cls: 'S0', flags: '' },
   'candidate_visibility.card_id': { cls: 'S1', flags: '' },
   'candidate_visibility.chosen_facts': { cls: 'S1', flags: '' },
   'candidate_visibility.created_at': { cls: 'S1', flags: '' },
@@ -249,6 +259,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.listed_at': { cls: 'S0', flags: '' },
   'company_boards.listing_hash': { cls: 'S0', flags: '' },
   'company_boards.listing_held_at': { cls: 'S0', flags: '' },
+  'company_boards.move_checked_at': { cls: 'S0', flags: '' },
   'company_boards.pause_count': { cls: 'S0', flags: '' },
   'company_boards.paused_reason': { cls: 'S0', flags: '' },
   'company_boards.paused_until': { cls: 'S0', flags: '' },
