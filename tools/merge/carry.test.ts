@@ -134,6 +134,28 @@ describe('isRenumberOnly: a review carries across a renumber and nothing else', 
     expect(isRenumberOnly('main', read, save('edited'), dir)).toBe(false);
   });
 
+  it('a lower budget of unused exports carries, and a higher one does not (T-887)', () => {
+    const budget = 'tools/ci/unused-exports-budget.json';
+    sh('checkout', '-q', 'pr');
+    put(budget, '{ "exports": 9, "types": 9 }\n');
+    const was = save();
+    put(budget, '{ "exports": 8, "types": 9 }\n');
+    // The branch is where the file is new, so there is no main to be lower than.
+    expect(isRenumberOnly('main', was, save(), dir)).toBe(false);
+
+    sh('checkout', '-q', 'main');
+    put(budget, '{ "exports": 9, "types": 9 }\n');
+    save();
+    sh('checkout', '-qb', 'other');
+    put('src.ts', 'one\nthree\n');
+    put(budget, '{ "exports": 7, "types": 9 }\n');
+    const read = save();
+    put(budget, '{ "exports": 9, "types": 9 }\n');
+    expect(isRenumberOnly('main', read, save(), dir)).toBe(true);
+    put(budget, '{ "exports": 6, "types": 10 }\n');
+    expect(isRenumberOnly('main', read, save(), dir)).toBe(false);
+  });
+
   it('an edit to the migration SQL does not carry', () => {
     const head = prepLike(() => {
       put(`${M}/0002_mine.sql`, 'ALTER TABLE t ADD COLUMN c bigint;\n');

@@ -22,6 +22,8 @@ The queue starts the `merge-prep` workflow for an approved pull request that con
 
 The first job of the workflow runs the branch's code and has a read-only token. The second has the merge App's token, runs main's code, and pushes only commits that add to the branch. Without the App (below) the queue asks for step 1 in a comment instead.
 
+When both sides lowered the budget of unused exports (`tools/ci/unused-exports-budget.json`), prep takes main's copy, and an approval stays valid as long as no number in it is above main's. CI counts again. Lower it later with `UNUSED_EXPORTS_WRITE=1 pnpm ci:unused-exports`.
+
 `merge:prep` stops, with the branch as it was and the files named, when any other file conflicts (two edits of the same row included), when a generator refuses the merged files, or when the branch changes a migration that is already merged.
 
 Do not merge with the GitHub button or `pulls/N/merge`.
