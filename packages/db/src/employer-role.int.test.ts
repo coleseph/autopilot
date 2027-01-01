@@ -107,6 +107,7 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
       'last_checked_at',
       'method',
       'org_id',
+      'side',
       'status',
       'updated_at',
       'verified_at',

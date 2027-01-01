@@ -8,15 +8,16 @@ import { TermsFlagsSchema, type CrawlFailReason, type TermsFlags } from '@autopi
 import { sql } from 'drizzle-orm';
 import * as retire from './board-retire.js';
 import type { ListingNamed } from './crawl-runs.js';
+import { moveDetailRows, takeOverColumns } from './board-owner.js';
 import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { keptRemoteType, listColumns, needsWrite, WHOLE_POSTING } from './job-upsert-columns.js';
 import { discoveredRows, type DiscoveredJob } from './discovery-rows.js';
-import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 import { clockAt, holdHost, type PauseReason } from './crawl-hold.js';
 
 export { clockAt, holdHost } from './crawl-hold.js';
+export { markPostingsSeen, type SeenPosting } from './postings-seen.js';
 
 export interface JobSourceDef {
   readonly key: string;
@@ -86,12 +87,6 @@ export type BoardCheck =
       readonly reason: PauseReason;
       readonly hostWide: boolean;
     };
-
-/** A posting listed again with the same list entry: only its last-seen time moves (T-714 §4). */
-export interface SeenPosting {
-  readonly externalId: string;
-  readonly listingHash: string;
-}
 
 export type { DiscoveredJob } from './discovery-rows.js';
 
@@ -378,38 +373,6 @@ export async function loadListingHashes(tx: Tx, boardId: string): Promise<Map<st
 }
 
 /**
- * T-714 §4, T-826: postings that were listed again with an unchanged list entry. On a complete
- * listing the board's own mark says they were seen (last-seen.ts), so only a job that had been
- * closed or was counting absences, or that another board owns, is written: it is open again, as the
- * full upsert would make it.
- * With `touch` (a listing cut short) every one is marked on its own. Only rows whose stored listing
- * hash still matches are touched, so a concurrent change is never hidden. Returns the rows written.
- */
-export async function markPostingsSeen(
-  tx: Tx,
-  input: {
-    readonly sourceId: string;
-    /** The board that was listed. */
-    readonly boardId: string;
-    readonly seen: readonly SeenPosting[];
-    readonly touch?: boolean | undefined;
-  },
-): Promise<number> {
-  if (input.seen.length === 0) return 0;
-  const r = await tx.execute(sql`
-    UPDATE jobs j SET last_seen_at = now(), closed_at = NULL, closed_reason = NULL, missing_count = 0,
-                      first_missing_at = NULL,
-                      content_changed_at = CASE WHEN j.closed_at IS NULL THEN j.content_changed_at ELSE now() END
-    FROM unnest(${textArray(input.seen.map((p) => p.externalId))},
-                ${textArray(input.seen.map((p) => p.listingHash))}) AS s(external_id, listing_hash)
-    WHERE j.source_id = ${input.sourceId} AND j.external_id = s.external_id
-      AND j.listing_hash = s.listing_hash
-      AND (${input.touch === true} OR j.closed_at IS NOT NULL OR j.missing_count > 0
-           OR j.board_id IS DISTINCT FROM ${input.boardId}::uuid)`);
-  return r.rowCount ?? 0;
-}
-
-/**
  * Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags (T-301) and a
  * content hash (T-306): when the hash changes the job's version goes up and it is queued for
  * enrichment again, so a re-run never costs a model call. A reopened (previously skipped) job is
@@ -442,26 +405,29 @@ export async function upsertDiscoveredJobs(
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,
                         location, remote_type, comp_min, comp_max, pay_min, pay_max,
-                        comp_currency, employment_type, employment_type_source, description_text,
+                        comp_period, pay_orig_min, pay_orig_max, comp_currency, employment_type, employment_type_source, description_text,
                         posted_at, first_seen_at, last_seen_at, terms_flags,
                         normalized_title, description_hash, content_hash, version, enrich_status,
                         listing_hash, content_changed_at)
       SELECT ${input.sourceId}::uuid, ${input.boardId}::uuid,
              (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
              r.external_id, r.canonical_url, r.title, r.location, r.remote_type, r.comp_min,
-             r.comp_max, r.pay_min, r.pay_max, r.comp_currency, r.employment_type,
+             r.comp_max, r.pay_min, r.pay_max, r.comp_period, r.pay_orig_min, r.pay_orig_max,
+             r.comp_currency, r.employment_type,
              r.employment_type_source, r.description_text, r.posted_at, now(), now(),
              r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
              r.listing_hash, now()
         FROM jsonb_to_recordset(${jsonRows(chunk)}::jsonb) AS r(
                external_id text, canonical_url text, title text, location text, remote_type text,
                comp_min integer, comp_max integer, pay_min bigint, pay_max bigint,
+               comp_period text, pay_orig_min numeric, pay_orig_max numeric,
                comp_currency text, employment_type text, employment_type_source text,
                description_text text, posted_at timestamptz, terms_flags jsonb, normalized_title text,
                description_hash text, content_hash text, listing_hash text)
         LEFT JOIN jobs j ON j.source_id = ${input.sourceId}::uuid AND j.external_id = r.external_id
        WHERE j.id IS NULL OR ${input.touch === true} OR ${needsWrite(input.boardId, input.detailAdds === undefined)}
       ON CONFLICT (source_id, external_id) DO UPDATE SET
+        ${takeOverColumns('jobs', input.boardId)},
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = ${keptRemoteType(input.detailAdds)},
         employment_type = EXCLUDED.employment_type,
@@ -471,7 +437,13 @@ export async function upsertDiscoveredJobs(
         terms_flags = EXCLUDED.terms_flags,
         normalized_title = EXCLUDED.normalized_title,
         listing_hash = EXCLUDED.listing_hash,
-        ${input.detailAdds === undefined ? WHOLE_POSTING : listColumns(input.detailAdds)}`);
+        ${input.detailAdds === undefined ? WHOLE_POSTING(input.boardId) : listColumns(input.detailAdds, input.boardId)}`);
   }
+  // One statement for every chunk: the queue rows of the jobs this board now owns move with them.
+  await moveDetailRows(tx, {
+    sourceId: input.sourceId,
+    boardId: input.boardId,
+    externalIds: rows.map((r) => r.external_id),
+  });
   return rows.length;
 }

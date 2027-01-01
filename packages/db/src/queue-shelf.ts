@@ -22,7 +22,11 @@ export interface PostingFacts {
     readonly max: number | null;
     readonly currency: string | null;
     readonly period: 'year' | 'month' | 'hour' | null;
+    /** T-830: the figures as the posting wrote them, for an hourly or monthly job. */
+    readonly original: { readonly min: number; readonly max: number } | null;
   } | null;
+  /** T-830: full_time, part_time, contract, internship or temporary, when the posting or its title says. */
+  readonly employmentType: string | null;
   readonly url: string | null;
   /** The posting's board belongs to the company it names (T-894 D5), read now, not at scoring. */
   readonly companyConfirmed: boolean;
@@ -35,6 +39,9 @@ export type FactColumns = {
   comp_max: number | null;
   comp_currency: string | null;
   comp_period: string | null;
+  pay_orig_min: number | null;
+  pay_orig_max: number | null;
+  employment_type: string | null;
   canonical_url: string | null;
   company_confirmed: boolean;
   components: unknown;
@@ -43,6 +50,8 @@ export type FactColumns = {
 
 export const factColumns = sql.raw(`j.location, j.remote_type, ${paySql('min', 'j')} AS comp_min,
            ${paySql('max', 'j')} AS comp_max, j.comp_currency, j.comp_period, j.canonical_url,
+           j.pay_orig_min::float8 AS pay_orig_min, j.pay_orig_max::float8 AS pay_orig_max,
+           j.employment_type,
            NOT EXISTS (SELECT 1 FROM company_boards cf WHERE cf.id = j.board_id
                           AND cf.confirmed_via IS NULL) AS company_confirmed`);
 
@@ -56,9 +65,18 @@ function webUrl(v: string | null): string | null {
   return protocol === 'https:' || protocol === 'http:' ? v : null;
 }
 
+/** A card shows at most this many of a posting's places, then how many more there are (T-830). */
+const CARD_PLACES = 3;
+export function placesLine(raw: string | null): string | null {
+  if (raw === null) return null;
+  const places = raw.split('; ').filter((p) => p !== '');
+  if (places.length <= CARD_PLACES) return raw;
+  return `${places.slice(0, CARD_PLACES).join('; ')} and ${String(places.length - CARD_PLACES)} more`;
+}
+
 export function factsFrom(r: FactColumns): PostingFacts {
   return {
-    location: r.location,
+    location: placesLine(r.location),
     workStyle: oneOf(['onsite', 'hybrid', 'remote'], r.remote_type),
     pay:
       r.comp_min === null && r.comp_max === null
@@ -68,7 +86,12 @@ export function factsFrom(r: FactColumns): PostingFacts {
             max: r.comp_max,
             currency: r.comp_currency,
             period: oneOf(['year', 'month', 'hour'], r.comp_period),
+            original:
+              r.pay_orig_min === null || r.pay_orig_max === null
+                ? null
+                : { min: r.pay_orig_min, max: r.pay_orig_max },
           },
+    employmentType: r.employment_type,
     url: webUrl(r.canonical_url),
     companyConfirmed: r.company_confirmed,
   };
