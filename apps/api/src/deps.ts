@@ -27,6 +27,7 @@ import type { ApplicationsService } from './applications/types';
 import type { CopySheetService } from './copy-sheet/service';
 import type { InterviewsService } from './interviews/types';
 import type { InsightsService } from './insights/types';
+import type { JobMailService } from './job-mail/types';
 import type { NeedsYouService } from './needs-you/types';
 import type { AutoAttemptService } from './auto-attempt/types';
 import type { ExtensionService } from './extension/types';
@@ -147,6 +148,7 @@ export interface AppDeps {
   copySheet: CopySheetService;
   /** Needs-you queue (T-410). */
   needsYou: NeedsYouService;
+  jobMail: JobMailService;
   /** Interview action queue (T-506). */
   interviews: InterviewsService;
   /** Browser-extension fill sessions, outcomes and saved jobs (T-408). */

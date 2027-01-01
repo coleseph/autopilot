@@ -93,6 +93,7 @@ import {
   storiesEdit,
   storiesHide,
 } from './interviews';
+import { jobMailList } from './job-mail';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { postingsReport } from './postings';
 import { cspReport } from './csp';
@@ -255,6 +256,7 @@ export const routes = {
   'practice.voiceStatus': practiceVoiceStatus,
   'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,
+  'jobMail.list': jobMailList,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
   'interviews.link': interviewsLink,

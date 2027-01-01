@@ -94,6 +94,7 @@ import { createSessionRevoker } from './privacy/session-revoker.js';
 import { createEmailReuse, type FingerprintKey } from './abuse/email-reuse.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
+import { createJobMailService } from './job-mail/service.js';
 import { createNotificationsService } from './notifications/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
@@ -407,6 +408,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
+    jobMail: createJobMailService(),
     insights: createInsightsService(),
     onboarding: createOnboardingService({ answers, aiConsent }),
     privacy: createPrivacyService({

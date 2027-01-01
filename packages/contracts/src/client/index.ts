@@ -254,6 +254,9 @@ export function createClient(opts: ClientOptions) {
       thankYou: (...a: ArgsTuple<R['interviews.thankYou']>) =>
         callRoute(routes['interviews.thankYou'], a[0], opts),
     },
+    jobMail: {
+      list: (...a: ArgsTuple<R['jobMail.list']>) => callRoute(routes['jobMail.list'], a[0], opts),
+    },
     jobs: {
       save: (...a: ArgsTuple<R['jobs.save']>) => callRoute(routes['jobs.save'], a[0], opts),
       search: (...a: ArgsTuple<R['jobs.search']>) => callRoute(routes['jobs.search'], a[0], opts),

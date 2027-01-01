@@ -68,6 +68,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'contacts.add': { body: { name: 'Pat Lee', email: 'pat@example.com' } },
   'contacts.markSuppressed': { body: { contactId: R1 } },
   'outreach.startRun': {},
+  'jobMail.list': {},
   'needsYou.list': {},
   'needsYou.resolve': { params: { itemId: R1 }, body: { action: 'done' } },
   'companyPages.list': {},

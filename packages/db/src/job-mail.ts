@@ -240,3 +240,61 @@ export async function isEmployerDomain(tx: Tx, userId: string, domain: string): 
      LIMIT 1`);
   return res.rows.length > 0;
 }
+
+/** One row of the person's list of employers' replies (T-1015). No subject, sender address or text. */
+export interface JobMailRow {
+  readonly id: string;
+  readonly category: string | null;
+  readonly senderDomain: string | null;
+  readonly receivedAt: Date;
+  readonly state: 'sorted' | 'waiting' | 'held' | 'deleted';
+  readonly heldReason: HeldReason | null;
+  readonly way: 'application' | 'forwarding';
+  readonly applicationId: string | null;
+  readonly toldAt: Date | null;
+}
+
+/**
+ * The newest messages that came to the person's addresses, `limit` rows from `offset`. Runs in the
+ * person's own transaction: RLS limits `inbound_messages` to them, and the other two tables are
+ * reached through its own foreign keys.
+ */
+export async function listJobMail(
+  tx: Tx,
+  userId: string,
+  limit: number,
+  offset: number,
+): Promise<JobMailRow[]> {
+  const res = await tx.execute<{
+    id: string;
+    category: string | null;
+    sender_domain: string | null;
+    received_at: string;
+    state: JobMailRow['state'];
+    held_reason: HeldReason | null;
+    way: JobMailRow['way'];
+    application_id: string | null;
+    told_at: string | null;
+  }>(sql`
+    SELECT m.id, e.category, e.sender_domain, m.state, m.held_reason, a.way,
+           e.linked_application_id AS application_id, m.told_at,
+           coalesce(e.received_at, m.created_at) AS received_at
+      FROM inbound_messages m
+      JOIN mail_addresses a ON a.id = m.mail_address_id
+      LEFT JOIN email_events e ON e.id = m.email_event_id
+     WHERE m.user_id = ${userId}
+     ORDER BY coalesce(e.received_at, m.created_at) DESC, m.id DESC
+     LIMIT ${limit} OFFSET ${offset}`);
+  // Raw rows give timestamps as text.
+  return res.rows.map((r) => ({
+    id: r.id,
+    category: r.category,
+    senderDomain: r.sender_domain,
+    receivedAt: new Date(r.received_at),
+    state: r.state,
+    heldReason: r.held_reason,
+    way: r.way,
+    applicationId: r.application_id,
+    toldAt: r.told_at === null ? null : new Date(r.told_at),
+  }));
+}

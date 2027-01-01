@@ -41,6 +41,7 @@ import type { ApplicationsService } from '../src/applications/types';
 import type { CopySheetService } from '../src/copy-sheet/service';
 import type { ExperienceService } from '../src/experience/types';
 import type { InterviewsService } from '../src/interviews/types';
+import type { JobMailService } from '../src/job-mail/types';
 import type { NeedsYouService } from '../src/needs-you/types';
 import type { AutoAttemptService } from '../src/auto-attempt/types';
 import type { ExtensionService } from '../src/extension/types';
@@ -513,6 +514,8 @@ export const fakeNeedsYou: NeedsYouService = {
     Promise.resolve({ itemId, applicationId: R2, resolution: 'done', outcome: 'resumed' }),
 };
 
+export const fakeJobMail: JobMailService = { list: () => Promise.resolve([]) };
+
 export const fakeInterviews: InterviewsService = {
   owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   list: () => Promise.resolve([]),
@@ -691,6 +694,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     applications: fakeApplications,
     copySheet: fakeCopySheet,
     needsYou: fakeNeedsYou,
+    jobMail: fakeJobMail,
     insights: fakeInsights,
     documents: fakeDocuments,
     interviews: fakeInterviews,
