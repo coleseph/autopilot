@@ -255,6 +255,10 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['interviews.thankYou'], a[0], opts),
     },
     jobMail: {
+      addressChoose: (...a: ArgsTuple<R['jobMail.addressChoose']>) =>
+        callRoute(routes['jobMail.addressChoose'], a[0], opts),
+      addressGet: (...a: ArgsTuple<R['jobMail.addressGet']>) =>
+        callRoute(routes['jobMail.addressGet'], a[0], opts),
       correct: (...a: ArgsTuple<R['jobMail.correct']>) =>
         callRoute(routes['jobMail.correct'], a[0], opts),
       list: (...a: ArgsTuple<R['jobMail.list']>) => callRoute(routes['jobMail.list'], a[0], opts),

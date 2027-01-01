@@ -514,7 +514,17 @@ export const fakeNeedsYou: NeedsYouService = {
     Promise.resolve({ itemId, applicationId: R2, resolution: 'done', outcome: 'resumed' }),
 };
 
+const fakeReplyAddress = {
+  available: true,
+  choice: null,
+  applicationAddress: null,
+  forwardingAddress: null,
+  waitUntil: null,
+};
+
 export const fakeJobMail: JobMailService = {
+  addressGet: () => Promise.resolve(fakeReplyAddress),
+  addressChoose: (_u, choice) => Promise.resolve({ ...fakeReplyAddress, choice }),
   list: () => Promise.resolve([]),
   correct: () => Promise.resolve({ application: 'none' as const, changed: true }),
   open: (_userId, id) =>

@@ -9,12 +9,19 @@ import {
   AppError,
   type JobMailCorrection,
   type JobMailGroup,
+  type ReplyAddress,
   type JobMailItem,
   type JobMailText,
 } from '@autopilot/contracts';
-import { findMailCopy, listJobMail, type JobMailRow, type Tx } from '@autopilot/db';
-import { mailCopyRef, type MailCopyReader } from '@autopilot/crypto';
-import { correctJobMail } from '@autopilot/inbox';
+import {
+  findMailCopy,
+  listJobMail,
+  readReplyAddressChoice,
+  type JobMailRow,
+  type Tx,
+} from '@autopilot/db';
+import { mailCopyRef, type MailCopyReader, type UserKey } from '@autopilot/crypto';
+import { chooseReplyAddress, correctJobMail, readReplyAddresses } from '@autopilot/inbox';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import type { UserTx } from '../deps';
 import type { JobMailService } from './types';
@@ -71,7 +78,15 @@ export interface CopyStore {
 }
 /** Opens a message's key; KMS refuses any other person or message. */
 export type CopyKeys = Pick<MailCopyReader, 'open'>;
+/** The mail domain and the key behind the address hashes. Without them the choice is not open. */
+export interface ReplyAddressSetup {
+  readonly domain: string;
+  readonly key: Uint8Array;
+  readonly keyring: { get(userId: string): Promise<UserKey> };
+}
+
 export interface JobMailOptions {
+  readonly addresses?: ReplyAddressSetup;
   readonly copies?: { readonly store: CopyStore; readonly keys: CopyKeys };
   /** Counts one opening for the person; throws `rate_limited` past the hourly cap. */
   readonly budget: { take(userId: string): Promise<void> };
@@ -79,6 +94,27 @@ export interface JobMailOptions {
 }
 
 const notFound = () => new AppError('not_found', 'Not found');
+
+const closedAddress: ReplyAddress = {
+  available: false,
+  choice: null,
+  applicationAddress: null,
+  forwardingAddress: null,
+  waitUntil: null,
+};
+
+const shown = (
+  s: {
+    choice: ReplyAddress['choice'];
+    applicationAddress: string | null;
+    forwardingAddress: string | null;
+  },
+  waitUntil: Date | null,
+): ReplyAddress => ({
+  available: true,
+  ...s,
+  waitUntil: waitUntil === null ? null : waitUntil.toISOString(),
+});
 
 /** The person's correction of one message's category, audited in the transaction that makes it (T-1015 AC 5). */
 async function correctMessage(
@@ -113,6 +149,41 @@ export function createJobMailService(opts: JobMailOptions): JobMailService {
     async list(tx: unknown, userId, page) {
       const rows = await listJobMail(tx as Tx, userId, page.limit + 1, page.offset);
       return rows.map(toItem);
+    },
+    async addressGet(userId) {
+      const setup = opts.addresses;
+      if (setup === undefined) return closedAddress;
+      const key = await setup.keyring.get(userId);
+      return opts.db.withUserTx(userId, async (t) => {
+        const tx = t as Tx;
+        const choice = await readReplyAddressChoice(tx, userId);
+        return shown(await readReplyAddresses(tx, key, userId, choice), null);
+      });
+    },
+    async addressChoose(userId, choice) {
+      const setup = opts.addresses;
+      if (setup === undefined) throw new AppError('not_found', 'Not found');
+      const user = await setup.keyring.get(userId);
+      return opts.db.withUserTx(userId, async (t) => {
+        const tx = t as Tx;
+        const out = await chooseReplyAddress(
+          tx,
+          { user, address: setup.key },
+          { userId, choice, domain: setup.domain, name: '' },
+        );
+        if (out.kind === 'wait')
+          return shown(
+            await readReplyAddresses(tx, user, userId, await readReplyAddressChoice(tx, userId)),
+            out.nextAt,
+          );
+        await writeAudit(tx, {
+          userId,
+          actor: `user:${userId}`,
+          action: 'job_mail.address_choose',
+          reason: 'user_request',
+        });
+        return shown(out.state, null);
+      });
     },
     correct: (userId, id, category) => correctMessage(opts.db, userId, id, category),
     async open(userId, id): Promise<JobMailText> {

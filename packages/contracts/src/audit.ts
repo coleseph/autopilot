@@ -139,6 +139,8 @@ export const AUDIT_ACTIONS = [
   'job_mail.open',
   /** T-1015: the person said a reply's category was wrong. Target is the email event; the chosen category is not stored in the event. */
   'job_mail.correct',
+  /** T-1017: the person chose where employers' replies go. The choice is the reason code; never an address. */
+  'job_mail.address_choose',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -247,6 +249,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'company_page.decided': 'T-951',
   'job_mail.open': 'T-1015',
   'job_mail.correct': 'T-1015',
+  'job_mail.address_choose': 'T-1017',
   'send_approval.grant': 'T-955',
   'send_approval.widen': 'T-955',
   'send_approval.narrow': 'T-955',

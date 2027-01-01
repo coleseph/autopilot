@@ -141,6 +141,14 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'principal',
     'the route passes the principal’s user id, and KMS checks it against the key’s context (T-1015)',
   ),
+  'apps/api/src/job-mail/service.ts::createJobMailService>addressGet>key::?.get': R(
+    'principal',
+    'the route passes the principal’s user id to the keyring (T-1017)',
+  ),
+  'apps/api/src/job-mail/service.ts::createJobMailService>addressChoose>user::?.get': R(
+    'principal',
+    'the route passes the principal’s user id to the keyring (T-1017)',
+  ),
   'apps/workers/src/privacy/export.ts::runExport>sealed::UserKey.encrypt': R(
     'bound',
     'the key was just fetched for the same userId',

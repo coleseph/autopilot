@@ -6866,6 +6866,140 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
       }
     },
+    "/v1/job-mail/address": {
+      "get": {
+        "operationId": "jobMail.addressGet",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": { "type": "boolean" },
+                    "choice": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["application", "forwarding"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "applicationAddress": {
+                      "anyOf": [{ "type": "string", "maxLength": 320 }, { "type": "null" }]
+                    },
+                    "forwardingAddress": {
+                      "anyOf": [{ "type": "string", "maxLength": 320 }, { "type": "null" }]
+                    },
+                    "waitUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "choice",
+                    "applicationAddress",
+                    "forwardingAddress",
+                    "waitUntil"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "put": {
+        "operationId": "jobMail.addressChoose",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "choice": {
+                    "anyOf": [
+                      { "type": "string", "enum": ["application", "forwarding"] },
+                      { "type": "null" }
+                    ]
+                  }
+                },
+                "required": ["choice"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": { "type": "boolean" },
+                    "choice": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["application", "forwarding"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "applicationAddress": {
+                      "anyOf": [{ "type": "string", "maxLength": 320 }, { "type": "null" }]
+                    },
+                    "forwardingAddress": {
+                      "anyOf": [{ "type": "string", "maxLength": 320 }, { "type": "null" }]
+                    },
+                    "waitUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "choice",
+                    "applicationAddress",
+                    "forwardingAddress",
+                    "waitUntil"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/needs-you": {
       "get": {
         "operationId": "needsYou.list",

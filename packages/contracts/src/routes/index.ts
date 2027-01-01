@@ -93,7 +93,13 @@ import {
   storiesEdit,
   storiesHide,
 } from './interviews';
-import { jobMailCorrect, jobMailList, jobMailOpen } from './job-mail';
+import {
+  jobMailAddressChoose,
+  jobMailAddressGet,
+  jobMailCorrect,
+  jobMailList,
+  jobMailOpen,
+} from './job-mail';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { postingsReport } from './postings';
 import { cspReport } from './csp';
@@ -259,6 +265,8 @@ export const routes = {
   'jobMail.list': jobMailList,
   'jobMail.open': jobMailOpen,
   'jobMail.correct': jobMailCorrect,
+  'jobMail.addressGet': jobMailAddressGet,
+  'jobMail.addressChoose': jobMailAddressChoose,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
   'interviews.link': interviewsLink,

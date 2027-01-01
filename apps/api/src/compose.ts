@@ -432,6 +432,15 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     jobMail: createJobMailService({
       db,
       budget: createJobMailOpenBudget(kv),
+      ...(ctx.cfg.JOB_MAIL_DOMAIN === undefined || ctx.cfg.JOB_MAIL_ADDRESS_KEY === undefined
+        ? {}
+        : {
+            addresses: {
+              domain: ctx.cfg.JOB_MAIL_DOMAIN,
+              key: Buffer.from(ctx.cfg.JOB_MAIL_ADDRESS_KEY, 'utf8'),
+              keyring,
+            },
+          }),
       ...(copies === undefined ? {} : { copies }),
     }),
     insights: createInsightsService(),

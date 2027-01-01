@@ -107,3 +107,36 @@ export const jobMailCorrect = defineContract({
   }),
   auth: AUTH,
 });
+
+/** Where employers' replies go (T-1017). `null` is the person's plain address; we then see no reply. */
+export const REPLY_ADDRESS_CHOICES = ['application', 'forwarding'] as const;
+export const ReplyAddress = z.object({
+  /** False when this deployment has no mail domain yet: the page then says the choice is not open. */
+  available: z.boolean(),
+  choice: z.enum(REPLY_ADDRESS_CHOICES).nullable(),
+  /** Our address for the person's applications. Their own data: shown to them, never logged. */
+  applicationAddress: z.string().max(320).nullable(),
+  /** The address their own rule sends to. */
+  forwardingAddress: z.string().max(320).nullable(),
+  /** Set when a new address of that kind cannot be made yet. */
+  waitUntil: z.iso.datetime().nullable(),
+});
+export type ReplyAddress = z.infer<typeof ReplyAddress>;
+
+export const jobMailAddressGet = defineContract({
+  id: 'jobMail.addressGet',
+  method: 'GET',
+  path: '/v1/job-mail/address',
+  response: ReplyAddress,
+  auth: AUTH,
+});
+
+/** Changing it changes new applications only; an application that is prepared keeps its address. */
+export const jobMailAddressChoose = defineContract({
+  id: 'jobMail.addressChoose',
+  method: 'PUT',
+  path: '/v1/job-mail/address',
+  body: strict({ choice: z.enum(REPLY_ADDRESS_CHOICES).nullable() }),
+  response: ReplyAddress,
+  auth: AUTH,
+});

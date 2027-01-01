@@ -1,4 +1,9 @@
-import type { JobMailCorrection, JobMailItem, JobMailText } from '@autopilot/contracts';
+import type {
+  ReplyAddress,
+  JobMailCorrection,
+  JobMailItem,
+  JobMailText,
+} from '@autopilot/contracts';
 
 /** Employers' replies to an address of ours (T-1015). */
 export interface JobMailService {
@@ -16,4 +21,8 @@ export interface JobMailService {
     id: string,
     category: JobMailCorrection,
   ): Promise<{ application: 'reverted' | 'moved' | 'kept' | 'none'; changed: boolean }>;
+  /** The person's current choice and our addresses for them. */
+  addressGet(userId: string): Promise<ReplyAddress>;
+  /** Makes what the choice needs once, keeps the rule's targets in step, and saves the choice. */
+  addressChoose(userId: string, choice: ReplyAddress['choice']): Promise<ReplyAddress>;
 }

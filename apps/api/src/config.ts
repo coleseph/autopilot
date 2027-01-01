@@ -197,6 +197,9 @@ export const BootSchema = ConfigSchema.extend({
   /** T-1015: the bucket and key of the 7-day readable copies of employers' replies; both or neither. */
   JOB_MAIL_COPY_BUCKET: optional(z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)),
   KMS_MAIL_COPY_KEY_ID: optional(z.string().min(1)),
+  /** T-1017: the mail domain and the key behind address hashes (the gate's own); both or neither. Unset: the choice of address is not open. */
+  JOB_MAIL_DOMAIN: optional(z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/)),
+  JOB_MAIL_ADDRESS_KEY: optional(z.string().min(43).max(512)),
   /** The VAPID public key (base64url, 65-byte P-256 point), served to the browser to subscribe. Unset: push is off in the UI. */
   VAPID_PUBLIC_KEY: optional(z.string().regex(/^[A-Za-z0-9_-]{87}$/)),
 
@@ -387,6 +390,11 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     has('KMS_MAIL_COPY_KEY_ID');
   if (usesAws && !has('AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
+  if (has('JOB_MAIL_DOMAIN') !== has('JOB_MAIL_ADDRESS_KEY'))
+    issues.push({
+      path: 'JOB_MAIL_ADDRESS_KEY',
+      message: 'and JOB_MAIL_DOMAIN are set together or not at all',
+    });
   if (has('JOB_MAIL_COPY_BUCKET') !== has('KMS_MAIL_COPY_KEY_ID'))
     issues.push({
       path: 'KMS_MAIL_COPY_KEY_ID',
