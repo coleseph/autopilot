@@ -52,7 +52,7 @@ describe('export plan', () => {
     expect(users.find((c) => c.name === 'wrapped_dek')?.treatment).toBe('omit');
   });
 
-  it('T-1014 AC 10: the addresses for replies are in the export, opened, without their hashes', () => {
+  it('T-1014 AC 11: the addresses for replies are in the export, opened, without their hashes', () => {
     const columns = plan.find((p) => p.table === 'mail_addresses')?.columns ?? [];
     expect(columns.find((c) => c.name === 'enc_address')?.treatment).toBe('decrypt');
     for (const hash of ['address_hash', 'mailbox_hash'])
@@ -60,7 +60,7 @@ describe('export plan', () => {
     expect(plan.map((p) => p.table)).not.toContain('mail_address_hashes');
   });
 
-  it('T-1014 AC 10: what came to them is in the export, without the hash of the sender', () => {
+  it('T-1014 AC 11: what came to them is in the export, without the hash of the sender', () => {
     const columns = plan.find((p) => p.table === 'inbound_messages')?.columns ?? [];
     for (const plain of ['email_event_id', 'state', 'held_reason', 'told_at'])
       expect(columns.find((c) => c.name === plain)?.treatment).toBe('plain');

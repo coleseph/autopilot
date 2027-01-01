@@ -168,6 +168,8 @@ CREATE FUNCTION app_mail_recipient(p_hash text)
   SET app.send_health = '' SET app.crawl_demand = '' SET app.detail_request = '' SET app.invite_redeem = ''
   SET app.job_archive = ''
   SET app.mail_gate = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN

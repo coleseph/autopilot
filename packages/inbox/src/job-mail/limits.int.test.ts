@@ -159,7 +159,7 @@ describe.skipIf(DATABASE_URL === undefined)('limits and clean-up of employers’
     expect(await last(p.id)).toBe('waiting');
   });
 
-  it('T-1014 AC 9: over 200 a day strangers are held; employers, hiring systems and spam verdicts are not in the way', async () => {
+  it('T-1014 AC 10: over 200 a day strangers are held; employers, hiring systems and spam verdicts are not in the way', async () => {
     const p = await person();
     await earlier(p.id, 199, '2 hours');
     await sorter.handle(announce(p.address, { spam: 'FAIL' }));
@@ -310,7 +310,7 @@ describe.skipIf(DATABASE_URL === undefined)('limits and clean-up of employers’
     expect(await rows(p.id)).toMatchObject([{ reason: 'unhandled' }]);
   });
 
-  it('T-1014 AC 10: after the account is gone, its messages go with the next clean-up', async () => {
+  it('T-1014 AC 11: after the account is gone, its messages go with the next clean-up', async () => {
     const p = await person();
     await sorter.handle(announce(p.address, { spam: 'FAIL' }));
     announce(p.address, {});
