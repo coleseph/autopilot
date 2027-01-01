@@ -159,6 +159,26 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier store', () => {
     ]);
   });
 
+  it('T-836: a claim never changes a student organisation: a school verifies it, not a claim', async () => {
+    await admin.query(
+      "UPDATE employer_orgs SET kind = 'student_org', verification_status = 'lapsed' WHERE id = $1",
+      [orgA],
+    );
+    const id = await claim(orgA, 'club.example', 'pending');
+    const out = await verifierTx((tx) =>
+      verifierSettleClaim(tx, {
+        claimId: id,
+        outcome: 'verified',
+        flags: [],
+        evidence: { control: true },
+        now: T0,
+        traceId: TRACE,
+      }),
+    );
+    expect(out).toBe('verified');
+    expect(await orgStatus(orgA)).toBe('lapsed');
+  });
+
   it('T-966 AC 3: when another organisation verified the domain first, the second settles as disputed', async () => {
     await claim(orgA, 'acme.com', 'verified', { checked: T0 });
     const id = await claim(orgB, 'acme.com', 'pending');
