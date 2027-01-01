@@ -58,6 +58,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 silent browser sends', () => 
         [s.id, s.attempt],
       )
     )[0];
+  const resultOf = async (s: { attempt: string }) =>
+    (await q<{ result: unknown }>('SELECT result FROM auto_attempts WHERE id = $1', [s.attempt]))[0]
+      ?.result;
   const sweep = () => runExtensionSweep({ data: worker, log: { info: () => undefined } });
 
   beforeAll(async () => {
@@ -82,6 +85,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 silent browser sends', () => 
     const s = await held(true, 16);
     expect(await sweep()).toEqual({ unclear: 1, expired: 0 });
     expect(await stateOf(s)).toEqual({ app: 'needs_you', attempt: 'settled' });
+    expect(await resultOf(s)).toEqual({ outcome: 'unclear' });
     expect(await q('SELECT reason FROM needs_you_items WHERE application_id = $1', [s.id])).toEqual(
       [{ reason: 'outcome_unknown' }],
     );
@@ -92,6 +96,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 silent browser sends', () => 
     const s = await held(false, 16);
     expect(await sweep()).toEqual({ unclear: 0, expired: 1 });
     expect(await stateOf(s)).toEqual({ app: 'auto_ready', attempt: 'expired' });
+    expect(await resultOf(s)).toEqual({ outcome: 'lost' });
   });
 
   it('a send that is still young is left alone', async () => {
