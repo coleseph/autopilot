@@ -135,6 +135,7 @@ export {
   withEmployerTx,
   withVerifierTx,
   withGuestTx,
+  withStartCountTx,
   NotOrgMemberError,
   type EmployerScope,
   employerSignIn,
@@ -338,7 +339,4 @@ export { APPROVAL_INPUTS } from './approval-inputs.js';
 export * from './email-outcomes.js';
 export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
-export * from './match-rerank.js';
-export * from './visibility-settings.js';
-export * from './employer-search.js';
-export * from './start-lexicon.js';
+export * from './later-exports.js';
