@@ -514,7 +514,19 @@ export const fakeNeedsYou: NeedsYouService = {
     Promise.resolve({ itemId, applicationId: R2, resolution: 'done', outcome: 'resumed' }),
 };
 
-export const fakeJobMail: JobMailService = { list: () => Promise.resolve([]) };
+export const fakeJobMail: JobMailService = {
+  list: () => Promise.resolve([]),
+  open: (_userId, id) =>
+    Promise.resolve({
+      id,
+      fromName: 'Acme',
+      fromAddress: 'jobs@acme.example',
+      subject: 'Hello',
+      text: 'Hello',
+      receivedAt: '2027-01-04T10:00:00.000Z',
+      readableUntil: '2027-01-11T10:00:00.000Z',
+    }),
+};
 
 export const fakeInterviews: InterviewsService = {
   owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),

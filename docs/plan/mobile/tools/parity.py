@@ -62,7 +62,7 @@ row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
 row("Voice profile: samples and banned phrases", ["answers/voice"], a("answers", "saveBannedAction saveSamplesAction deleteSamplesAction"),
     "voice.get voice.putBannedPhrases voice.putSamples voice.deleteSamples", "T-923")
 row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction"), "onboarding.get onboarding.recordStep", "T-925")
-row("Replies from employers (our address)", ["inbox/replies"], [], "jobMail.list", "web-only",
+row("Replies from employers (our address)", ["inbox/replies", "inbox/replies/[id]"], [], "jobMail.list jobMail.open", "web-only",
     "T-1015: the list of mail that came to an address of ours; the phone shows it after the forwarder (T-1016)")
 row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "modeAction undoAction disconnectAction"),
     "inbox.gmail_status inbox.gmail_mode_put inbox.gmail_activity inbox.gmail_undo inbox.gmail_disconnect", "T-926")

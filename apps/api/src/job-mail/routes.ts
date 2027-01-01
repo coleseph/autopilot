@@ -1,4 +1,4 @@
-import { AppError, jobMailList } from '@autopilot/contracts';
+import { AppError, jobMailList, jobMailOpen } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
@@ -9,12 +9,15 @@ function need<T>(v: T | null, what: string): T {
   return v;
 }
 
-/** Employers' replies (T-1015). Rows are scoped to the caller by RLS. */
+/** Employers' replies (T-1015). Rows are scoped to the caller by RLS and by the user id in the query. */
 export function registerJobMailRoutes(app: FastifyInstance): void {
   const svc = () => app.autopilot.jobMail;
   const tx = (c: { tx: UserTx | null }): UserTx => need(c.tx, 'transaction');
   const uid = (c: { principal: Principal | null }): string => need(c.principal, 'principal').userId;
 
+  defineRoute(app, jobMailOpen, {
+    handler: (c) => svc().open(uid(c), c.params.id),
+  });
   defineRoute(app, jobMailList, {
     handler: async (c) => {
       const page = pageRequest(c.query);

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Id, Page, PageQuery } from '../common';
+import { Id, Page, PageQuery, strict } from '../common';
 import { defineContract, type AuthPolicy } from '../route';
 
 /**
@@ -41,6 +41,8 @@ export const JobMailItem = z.object({
   applicationId: Id.nullable(),
   /** When the person was told that the message is held; null until then. */
   toldAt: z.iso.datetime().nullable(),
+  /** The text can be opened now: a copy was made and the 7 days have not passed. */
+  readable: z.boolean(),
 });
 export type JobMailItem = z.infer<typeof JobMailItem>;
 
@@ -50,5 +52,31 @@ export const jobMailList = defineContract({
   path: '/v1/job-mail',
   query: PageQuery,
   response: Page(JobMailItem),
+  auth: AUTH,
+});
+
+/**
+ * One message opened as plain text (T-1015 part 2). Only for 7 days after it arrived, for way 1 mail that had a
+ * copy made, and only to the person it came for. Nothing here is a link, an image or HTML: the sender's address
+ * and every address in the text are text, and the page must show them as text.
+ */
+export const JobMailText = z.object({
+  id: Id,
+  fromName: z.string().max(500),
+  fromAddress: z.string().max(320),
+  subject: z.string().max(1000),
+  text: z.string().max(110_000),
+  receivedAt: z.iso.datetime(),
+  /** The last moment the text can be opened; after it the row says only what the message was. */
+  readableUntil: z.iso.datetime(),
+});
+export type JobMailText = z.infer<typeof JobMailText>;
+
+export const jobMailOpen = defineContract({
+  id: 'jobMail.open',
+  method: 'GET',
+  path: '/v1/job-mail/:id',
+  params: strict({ id: Id }),
+  response: JobMailText,
   auth: AUTH,
 });

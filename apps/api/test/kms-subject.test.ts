@@ -128,6 +128,19 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'row',
     'the export job’s user, written by the API from the principal when the export was requested',
   ),
+  'apps/workers/src/inbound/copy-store.ts::s3CopyMaker>make>{ key, wrapped }::MailCopyWriter.create':
+    R(
+      'row',
+      'the mail service makes the key for the user and message of the row it has just recorded (T-1015)',
+    ),
+  'apps/workers/src/inbound/copy-store.ts::s3CopyMaker>make>sealed::UserKey.encrypt': R(
+    'bound',
+    'the key is the message key made one line above, for that row’s user',
+  ),
+  'apps/api/src/job-mail/service.ts::createJobMailService>open>key::MailCopyReader.open': R(
+    'principal',
+    'the route passes the principal’s user id, and KMS checks it against the key’s context (T-1015)',
+  ),
   'apps/workers/src/privacy/export.ts::runExport>sealed::UserKey.encrypt': R(
     'bound',
     'the key was just fetched for the same userId',

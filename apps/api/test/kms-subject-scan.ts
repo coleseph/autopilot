@@ -28,6 +28,8 @@ const ENTRY = new Set([
   'UserKeyring.rewrap',
   'ImportKeyService.create',
   'ImportKeyService.open',
+  'MailCopyWriter.create',
+  'MailCopyReader.open',
   'CredentialCipher.encrypt',
   'CredentialCipher.decrypt',
   'KeyManagementService.encrypt',

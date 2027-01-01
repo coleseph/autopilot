@@ -281,11 +281,6 @@
     "reason": "T-1015 is built in parts; the readable copy and the forwarder's failure notice come in part 2 (T-1016 sets the failed state); the part that proves it removes this entry",
     "until": "2027-01-06"
   },
-  "T-1015 AC 2": {
-    "kind": "later-part",
-    "reason": "T-1015 is built in parts; the message reader (text copy) is part 2, with the hostile-message browser test; the part that proves it removes this entry",
-    "until": "2027-01-06"
-  },
   "T-1015 AC 3": {
     "kind": "later-part",
     "reason": "T-1015 is built in parts; the planted-value test comes with the reader in part 2; the list carries no text or link by construction; the part that proves it removes this entry",
@@ -298,7 +293,7 @@
   },
   "T-1015 AC 6": {
     "kind": "later-part",
-    "reason": "T-1015 is built in parts; part 1 has the list page and its parity row; the actions of parts 2 and 3 add theirs; the part that proves it removes this entry",
+    "reason": "T-1015 is built in parts; parts 1 and 2 have the list and reader pages and their parity rows; the action of part 3 (mark as wrong) adds its own; the part that proves it removes this entry",
     "until": "2027-01-06"
   }
 }

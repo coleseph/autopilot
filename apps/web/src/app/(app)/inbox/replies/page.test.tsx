@@ -21,6 +21,7 @@ const item = (over: Record<string, unknown> = {}) => ({
   way: 'application',
   applicationId: null,
   toldAt: null,
+  readable: false,
   ...over,
 });
 
@@ -50,6 +51,12 @@ describe('replies page (T-1015)', () => {
     expect(out.indexOf('Needs you')).toBeLessThan(out.indexOf('Rejections'));
     expect(out).toContain('Interview request from acme[.]com');
     expect(out).not.toContain('<a ');
+  });
+
+  it('links only a message that can be read here', async () => {
+    loads.res = { ok: true, value: [item({ readable: true })] };
+    const out = await html();
+    expect(out).toContain('href="/inbox/replies/11111111-1111-4111-8111-111111111111"');
   });
 
   it('says why it could not load', async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { groupOf, toItem } from './service';
 
 describe('the groups of employers’ replies (T-1015)', () => {
@@ -38,8 +38,102 @@ describe('the groups of employers’ replies (T-1015)', () => {
       way: 'forwarding',
       applicationId: null,
       toldAt: null,
+      readable: false,
     });
     expect(item.receivedAt).toBe('2027-01-04T10:00:00.000Z');
     expect(item.toldAt).toBeNull();
+  });
+});
+
+describe('opening a readable copy (T-1015)', () => {
+  const USER = '0190a0b0-0000-7000-8000-000000000001';
+  const MSG = '0190a0b0-0000-7000-8000-000000000003';
+  const found = {
+    wrapped: new Uint8Array([1]),
+    object: 'obj',
+    receivedAt: new Date('2027-01-04T10:00:00Z'),
+    readableUntil: new Date('2027-01-11T10:00:00Z'),
+  };
+  const body = {
+    v: 1,
+    fromName: 'Acme\u202E',
+    fromAddress: 'jobs@acme.example',
+    subject: 'Hi\u0000',
+    text: 'Line one\nLine\u200b two \u2066hidden\u2069',
+  };
+
+  async function setup(
+    o: { row?: typeof found | null; budget?: () => Promise<void>; object?: Uint8Array | null } = {},
+  ) {
+    vi.resetModules();
+    const audits: unknown[] = [];
+    vi.doMock('@autopilot/db', () => ({
+      findMailCopy: () => Promise.resolve(o.row === undefined ? found : o.row),
+      listJobMail: () => Promise.resolve([]),
+    }));
+    vi.doMock('@autopilot/observability', () => ({
+      writeAudit: (_tx: unknown, e: unknown) => {
+        audits.push(e);
+        return Promise.resolve();
+      },
+    }));
+    const { createJobMailService } = await import('./service');
+    const opened: unknown[] = [];
+    const svc = createJobMailService({
+      db: { withUserTx: (_u, fn) => fn({} as never) },
+      budget: { take: o.budget ?? (() => Promise.resolve()) },
+      copies: {
+        store: {
+          get: () => Promise.resolve(o.object === undefined ? new Uint8Array([9]) : o.object),
+        },
+        keys: {
+          open: (u, m, w) => {
+            opened.push([u, m, w]);
+            return Promise.resolve({ decryptString: () => JSON.stringify(body) } as never);
+          },
+        },
+      },
+    });
+    return { svc, audits, opened };
+  }
+
+  it('shows plain text without control or direction characters, and audits the opening without its text', async () => {
+    const { svc, audits, opened } = await setup();
+    const out = await svc.open(USER, MSG);
+    expect(out).toMatchObject({
+      fromName: 'Acme',
+      subject: 'Hi',
+      text: 'Line one\nLine two hidden',
+    });
+    expect(out.readableUntil).toBe('2027-01-11T10:00:00.000Z');
+    expect(opened).toEqual([[USER, MSG, found.wrapped]]);
+    expect(audits).toEqual([
+      {
+        userId: USER,
+        actor: `user:${USER}`,
+        action: 'job_mail.open',
+        target: { type: 'email_event', id: MSG },
+      },
+    ]);
+    expect(JSON.stringify(audits)).not.toContain('Line one');
+  });
+
+  it('a message with no copy, or past its 7 days, is not found, and no key is opened', async () => {
+    const { svc, opened } = await setup({ row: null });
+    await expect(svc.open(USER, MSG)).rejects.toMatchObject({ code: 'not_found' });
+    expect(opened).toEqual([]);
+  });
+
+  it('an object that is gone is not found', async () => {
+    const { svc } = await setup({ object: null });
+    await expect(svc.open(USER, MSG)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('a spent budget refuses before anything is read', async () => {
+    const { svc, audits, opened } = await setup({
+      budget: () => Promise.reject(new Error('rate_limited')),
+    });
+    await expect(svc.open(USER, MSG)).rejects.toThrow('rate_limited');
+    expect([audits, opened]).toEqual([[], []]);
   });
 });

@@ -8,6 +8,9 @@ import { sql } from 'drizzle-orm';
 import type { HeldReason } from './schema/mail-addresses.js';
 import type { Tx } from './tx.js';
 
+/** A readable copy may be opened for this long from the message's arrival (T-1013 section 5). */
+export const COPY_READABLE_DAYS = 7;
+
 export interface MailRecipient {
   readonly userId: string;
   readonly addressId: string;
@@ -252,6 +255,8 @@ export interface JobMailRow {
   readonly way: 'application' | 'forwarding';
   readonly applicationId: string | null;
   readonly toldAt: Date | null;
+  /** A copy was made and the 7 days from the message's arrival have not passed. */
+  readonly readable: boolean;
 }
 
 /**
@@ -275,9 +280,12 @@ export async function listJobMail(
     way: JobMailRow['way'];
     application_id: string | null;
     told_at: string | null;
+    readable: boolean;
   }>(sql`
     SELECT m.id, e.category, e.sender_domain, m.state, m.held_reason, a.way,
            e.linked_application_id AS application_id, m.told_at,
+           (m.copy_object IS NOT NULL
+            AND coalesce(e.received_at, m.created_at) > now() - make_interval(days => ${COPY_READABLE_DAYS})) AS readable,
            coalesce(e.received_at, m.created_at) AS received_at
       FROM inbound_messages m
       JOIN mail_addresses a ON a.id = m.mail_address_id
@@ -296,6 +304,7 @@ export async function listJobMail(
     way: r.way,
     applicationId: r.application_id,
     toldAt: r.told_at === null ? null : new Date(r.told_at),
+    readable: r.readable,
   }));
 }
 
@@ -327,4 +336,44 @@ export async function setMailCopy(
      WHERE id = ${messageId} AND user_id = ${userId} AND copy_object IS NULL
        AND state IN ('waiting', 'held')`);
   return (res.rowCount ?? 0) > 0;
+}
+
+/** What the API needs to open one copy. */
+export interface MailCopyRow {
+  readonly wrapped: Uint8Array;
+  readonly object: string;
+  readonly receivedAt: Date;
+  readonly readableUntil: Date;
+}
+
+/**
+ * The copy of one of the person's messages, or null: none was made, it is gone, or its 7 days have passed.
+ * The 7 days are checked here and not left to the bucket's rule, which works in whole days.
+ */
+export async function findMailCopy(
+  tx: Tx,
+  userId: string,
+  messageId: string,
+): Promise<MailCopyRow | null> {
+  const res = await tx.execute<{
+    wrapped_key: Uint8Array;
+    copy_object: string;
+    received_at: string;
+    readable_until: string;
+  }>(sql`
+    SELECT m.wrapped_key, m.copy_object, coalesce(e.received_at, m.created_at) AS received_at,
+           coalesce(e.received_at, m.created_at) + make_interval(days => ${COPY_READABLE_DAYS}) AS readable_until
+      FROM inbound_messages m LEFT JOIN email_events e ON e.id = m.email_event_id
+     WHERE m.id = ${messageId} AND m.user_id = ${userId}
+       AND m.copy_object IS NOT NULL AND m.wrapped_key IS NOT NULL
+       AND m.state IN ('waiting', 'held', 'sorted')
+       AND coalesce(e.received_at, m.created_at) > now() - make_interval(days => ${COPY_READABLE_DAYS})`);
+  const r = res.rows[0];
+  if (r === undefined) return null;
+  return {
+    wrapped: new Uint8Array(r.wrapped_key),
+    object: r.copy_object,
+    receivedAt: new Date(r.received_at),
+    readableUntil: new Date(r.readable_until),
+  };
 }

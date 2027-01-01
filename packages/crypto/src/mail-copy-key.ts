@@ -19,6 +19,10 @@ export function mailCopyKeyContext(userId: string, messageId: string): Encryptio
   return { purpose: MAIL_COPY_KEY_PURPOSE, user_id: userId, message_id: messageId };
 }
 
+/** Where a sealed copy is bound: the person and the message row, so that it opens for no other. */
+export const mailCopyRef = (userId: string, messageId: string) =>
+  ({ userId, table: 'inbound_messages', column: 'copy', rowId: messageId }) as const;
+
 export class MailCopyKey extends UserKey {
   constructor(
     userId: string,

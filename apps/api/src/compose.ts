@@ -22,7 +22,13 @@ import {
   type FlagDefinition,
 } from '@autopilot/config';
 import type { UserKeyring } from '@autopilot/crypto';
-import { AwsKms, ImportKeyService, LocalKms, type KeyManagementService } from '@autopilot/crypto';
+import {
+  AwsKms,
+  ImportKeyService,
+  MailCopyReader,
+  LocalKms,
+  type KeyManagementService,
+} from '@autopilot/crypto';
 import {
   createDataAccess,
   createWrappedKeyStore,
@@ -94,7 +100,9 @@ import { createSessionRevoker } from './privacy/session-revoker.js';
 import { createEmailReuse, type FingerprintKey } from './abuse/email-reuse.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
+import { createJobMailOpenBudget } from './job-mail/budget.js';
 import { createJobMailService } from './job-mail/service.js';
+import { s3CopyStore } from './job-mail/store.js';
 import { createNotificationsService } from './notifications/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
@@ -156,6 +164,18 @@ function provisioningIdentities(inner: IdentityStore, keyring: UserKeyring): Ide
       await keyring.provision(id);
       return id;
     },
+  };
+}
+
+/** T-1015: the readable copies of employers' replies, when their bucket and key are configured. */
+function buildCopies(ctx: Ctx, keys: Keys) {
+  const { cfg } = ctx;
+  if (cfg.JOB_MAIL_COPY_BUCKET === undefined || cfg.KMS_MAIL_COPY_KEY_ID === undefined)
+    return undefined;
+  const s3 = ctx.clients.s3?.client ?? new S3Client({ ...ctx.region, forcePathStyle: false });
+  return {
+    store: s3CopyStore(s3, cfg.JOB_MAIL_COPY_BUCKET),
+    keys: new MailCopyReader(keys.kms, cfg.KMS_MAIL_COPY_KEY_ID),
   };
 }
 
@@ -365,6 +385,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   const gmail = buildGmail(ctx, keys, kv);
   // One S3 reveal budget for selfId.get and the copy sheet (T-732), in the shared store.
   const reveals = createRevealBudget(kv);
+  const copies = buildCopies(ctx, keys);
   const answers = createAnswersService({ db, keys: keyring, reveals, logger: obs });
   const aiConsent = createAiConsentService();
   // One render service, so the web download and the extension fill share the in-flight cap.
@@ -408,7 +429,11 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
-    jobMail: createJobMailService(),
+    jobMail: createJobMailService({
+      db,
+      budget: createJobMailOpenBudget(kv),
+      ...(copies === undefined ? {} : { copies }),
+    }),
     insights: createInsightsService(),
     onboarding: createOnboardingService({ answers, aiConsent }),
     privacy: createPrivacyService({

@@ -135,6 +135,8 @@ export const AUDIT_ACTIONS = [
   'company_page.request',
   /** T-951: a worker decided it. Target is the request id; the outcome is the state, never page content. */
   'company_page.decided',
+  /** T-1015: the person opened the text of a reply to an address of ours. Target is the message row; never its text. */
+  'job_mail.open',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -241,6 +243,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'employer_answers.loosen': 'T-998',
   'company_page.request': 'T-951',
   'company_page.decided': 'T-951',
+  'job_mail.open': 'T-1015',
   'send_approval.grant': 'T-955',
   'send_approval.widen': 'T-955',
   'send_approval.narrow': 'T-955',

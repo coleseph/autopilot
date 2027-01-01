@@ -13,6 +13,7 @@ const item = (o: Partial<JobMailItem>): JobMailItem => ({
   way: 'application',
   applicationId: null,
   toldAt: null,
+  readable: false,
   ...o,
 });
 

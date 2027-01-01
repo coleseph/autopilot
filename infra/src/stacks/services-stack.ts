@@ -143,6 +143,14 @@ export class ServicesStack extends Stack {
       },
       ...(mail === undefined ? {} : { notify: mail.mail.workerEnvironment() }),
       ...(config.services.gmail === undefined ? {} : { gmail: config.services.gmail }),
+      ...(jobMail === undefined
+        ? {}
+        : {
+            jobMailCopies: {
+              bucket: jobMail.copies.bucket.bucketName,
+              keyArn: jobMail.copies.key.keyArn,
+            },
+          }),
       ...(config.services.vapidPublicKey === undefined
         ? {}
         : { vapidPublicKey: config.services.vapidPublicKey }),

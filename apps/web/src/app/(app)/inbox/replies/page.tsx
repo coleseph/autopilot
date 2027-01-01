@@ -1,6 +1,7 @@
 import { groupItems, itemSentence } from '@autopilot/app-client/job-mail';
 import { EmptyState, ErrorState } from '@autopilot/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { loadJobMail } from '../../../../lib/job-mail-api.js';
 import { serverDeps } from '../../../../lib/server-api.js';
 
@@ -43,6 +44,12 @@ export default async function RepliesPage() {
                 <li key={m.id}>
                   {itemSentence(m)}{' '}
                   <time dateTime={m.receivedAt}>{new Date(m.receivedAt).toUTCString()}</time>
+                  {m.readable ? (
+                    <>
+                      {' '}
+                      <Link href={`/inbox/replies/${m.id}`}>Read it here</Link>
+                    </>
+                  ) : null}
                 </li>
               ))}
             </ul>

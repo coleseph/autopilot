@@ -5,12 +5,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { DeleteObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3';
-import { MailCopyWriter, type KeyManagementService } from '@autopilot/crypto';
+import { MailCopyWriter, mailCopyRef, type KeyManagementService } from '@autopilot/crypto';
 import type { CopyMaker } from '@autopilot/inbox';
-
-/** Where a sealed copy is bound: the person and the row, so that it opens for no other. */
-export const copyRef = (userId: string, messageId: string) =>
-  ({ userId, table: 'inbound_messages', column: 'copy', rowId: messageId }) as const;
 
 export function s3CopyMaker(
   client: Pick<S3Client, 'send'>,
@@ -22,7 +18,7 @@ export function s3CopyMaker(
   return {
     async make({ userId, messageId, copy }) {
       const { key, wrapped } = await writer.create(userId, messageId);
-      const sealed = key.encrypt(copyRef(userId, messageId), JSON.stringify(copy));
+      const sealed = key.encrypt(mailCopyRef(userId, messageId), JSON.stringify(copy));
       // A random name: it says nothing of the person or the message.
       const object = randomUUID();
       await client.send(

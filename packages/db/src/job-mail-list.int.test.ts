@@ -10,7 +10,7 @@ import {
   loginDataAccess,
   type TestDatabase,
 } from './__tests__/db.js';
-import { listJobMail } from './job-mail.js';
+import { findMailCopy, listJobMail, setMailCopy } from './job-mail.js';
 
 describe.skipIf(DATABASE_URL === undefined)('the list of employers’ replies (T-1015)', () => {
   let tdb: TestDatabase;
@@ -77,6 +77,7 @@ describe.skipIf(DATABASE_URL === undefined)('the list of employers’ replies (T
         'category',
         'heldReason',
         'id',
+        'readable',
         'receivedAt',
         'senderDomain',
         'state',
@@ -112,5 +113,69 @@ describe.skipIf(DATABASE_URL === undefined)('the list of employers’ replies (T
     const rows = await data.withUserTx(a.user, (tx) => listJobMail(tx, a.user, 10, 0));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ category: null, senderDomain: null, heldReason: 'unhandled' });
+  });
+
+  describe('the readable copy (T-1015)', () => {
+    const idOf = async (userId: string) =>
+      (
+        await tdb.pool.query<{ id: string }>(
+          'SELECT id FROM inbound_messages WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
+          [userId],
+        )
+      ).rows[0]?.id ?? '';
+    const sorter = () => loginDataAccess(tdb, 'mail');
+
+    it('is found for its owner for 7 days from arrival, and then it is not', async () => {
+      const a = await person();
+      await message(a, { category: 'other', domain: 'fresh.example', hoursAgo: 2 });
+      const id = await idOf(a.user);
+      const mail = await sorter();
+      try {
+        expect(
+          await mail.withUserTx(a.user, (tx) =>
+            setMailCopy(tx, a.user, id, { object: 'o-1', wrapped: new Uint8Array([7]) }),
+          ),
+        ).toBe(true);
+        // A second copy is not written over the first.
+        expect(
+          await mail.withUserTx(a.user, (tx) =>
+            setMailCopy(tx, a.user, id, { object: 'o-2', wrapped: new Uint8Array([8]) }),
+          ),
+        ).toBe(false);
+      } finally {
+        await mail.close();
+      }
+      const found = await data.withUserTx(a.user, (tx) => findMailCopy(tx, a.user, id));
+      expect(found).toMatchObject({ object: 'o-1' });
+      expect([...(found?.wrapped ?? [])]).toEqual([7]);
+      expect((found?.readableUntil.getTime() ?? 0) - (found?.receivedAt.getTime() ?? 0)).toBe(
+        7 * 24 * 3600 * 1000,
+      );
+      const listed = await data.withUserTx(a.user, (tx) => listJobMail(tx, a.user, 10, 0));
+      expect(listed[0]?.readable).toBe(true);
+      // Day 7 plus one minute, with the object still there: the row is no longer readable.
+      await tdb.pool.query(
+        "UPDATE email_events SET received_at = now() - interval '7 days 1 minute' WHERE user_id = $1",
+        [a.user],
+      );
+      expect(await data.withUserTx(a.user, (tx) => findMailCopy(tx, a.user, id))).toBeNull();
+      expect(
+        (await data.withUserTx(a.user, (tx) => listJobMail(tx, a.user, 10, 0)))[0]?.readable,
+      ).toBe(false);
+    });
+
+    it('is found for nobody else, even with the right id', async () => {
+      const a = await person();
+      const b = await person();
+      await message(a, { category: 'other', domain: 'x.example', hoursAgo: 1 });
+      const id = await idOf(a.user);
+      await tdb.pool.query(
+        "UPDATE inbound_messages SET copy_object = 'o', wrapped_key = '\\x01', copy_at = now() WHERE id = $1",
+        [id],
+      );
+      expect(await data.withUserTx(b.user, (tx) => findMailCopy(tx, b.user, id))).toBeNull();
+      expect(await data.withUserTx(b.user, (tx) => findMailCopy(tx, a.user, id))).toBeNull();
+      expect(await data.withUserTx(a.user, (tx) => findMailCopy(tx, a.user, id))).not.toBeNull();
+    });
   });
 });

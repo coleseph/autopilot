@@ -69,6 +69,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'contacts.markSuppressed': { body: { contactId: R1 } },
   'outreach.startRun': {},
   'jobMail.list': {},
+  'jobMail.open': { params: { id: R1 } },
   'needsYou.list': {},
   'needsYou.resolve': { params: { itemId: R1 }, body: { action: 'done' } },
   'companyPages.list': {},

@@ -1,6 +1,6 @@
-import { LocalKms, MailCopyReader } from '@autopilot/crypto';
+import { LocalKms, MailCopyReader, mailCopyRef } from '@autopilot/crypto';
 import { describe, expect, it } from 'vitest';
-import { copyRef, s3CopyMaker } from './copy-store.js';
+import { s3CopyMaker } from './copy-store.js';
 
 const USER = '0190a0b0-0000-7000-8000-000000000001';
 const MSG = '0190a0b0-0000-7000-8000-000000000003';
@@ -30,7 +30,7 @@ describe('the copy maker of the mail service (T-1015)', () => {
     expect(object).not.toContain(USER);
     expect(Buffer.from(sent[0]?.Body ?? []).toString('latin1')).not.toContain('Hello there');
     const key = await new MailCopyReader(kms, keyId).open(USER, MSG, wrapped);
-    const text = key.decryptString(copyRef(USER, MSG), sent[0]?.Body as never);
+    const text = key.decryptString(mailCopyRef(USER, MSG), sent[0]?.Body as never);
     expect(JSON.parse(text)).toEqual(copy);
     // The maker opens nothing: it was given a key service that can only make keys.
     expect(kms.calls.map((c) => c.op)).toEqual(['generateDataKey', 'decrypt']);
