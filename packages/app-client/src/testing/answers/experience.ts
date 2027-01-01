@@ -37,7 +37,57 @@ const IMPORT = {
   stats: { new: 1 },
   createdAt: '2026-12-19T00:00:00.000Z',
 };
+const NOTE = {
+  id: ID,
+  label: 'club',
+  status: 'ready',
+  round: 1,
+  question: null,
+  errorCode: null,
+  text: 'I ran the food drive for my club.',
+  reading: {
+    title: 'Food drive',
+    organisation: null,
+    start: null,
+    end: null,
+    facts: [{ ref: 0, text: 'I ran the food drive for my club.', about: 'did' }],
+  },
+  expiresAt: '2026-12-20T00:00:00.000Z',
+};
 export const fakeAnswers: readonly [RegExp, unknown][] = [
+  [/^POST \/v1\/experience\/notes$/u, { ...NOTE, status: 'reading', reading: null }],
+  [/^GET \/v1\/experience\/notes\/current$/u, { note: NOTE }],
+  [/^POST \/v1\/experience\/notes\/[^/]+\/(answer|confirm)$/u, NOTE],
+  [/^DELETE \/v1\/experience\/notes\/[^/]+$/u, { deleted: true }],
+  [
+    /^GET \/v1\/experience\/resume$/u,
+    {
+      sections: [
+        {
+          itemId: ID,
+          kind: 'volunteer',
+          title: 'Food drive',
+          employer: null,
+          startDate: null,
+          endDate: null,
+          isCurrent: false,
+          lines: [{ factId: ID, text: 'I ran the food drive for my club.' }],
+        },
+      ],
+      skills: [],
+      leftOut: [],
+    },
+  ],
+  [
+    /^GET \/v1\/experience\/resume\/file$/u,
+    {
+      filename: 'resume.pdf',
+      mimeType: 'application/pdf',
+      sha256: 'a'.repeat(64),
+      size: 4,
+      contentBase64: 'AAAAAA==',
+    },
+  ],
   [
     /^GET \/v1\/experience$/u,
     { items: [ITEM], otherFacts: [], projects: [], skills: [], latestImportId: ID },

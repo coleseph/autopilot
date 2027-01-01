@@ -30,11 +30,18 @@ export interface PostingLinkCursor {
   readonly job: string | null;
   /** The last declined submission read; null before the first. */
   readonly page: string | null;
+  /** When that submission was decided, as the database wrote it; read in order of decision. */
+  readonly pageAt: string | null;
 }
 
 export function isPostingLinkCursor(value: unknown): value is PostingLinkCursor {
   if (typeof value !== 'object' || value === null) return false;
   const c = value as Record<string, unknown>;
   const id = (v: unknown): boolean => v === null || typeof v === 'string';
-  return id(c['job']) && id(c['page']);
+  return (
+    id(c['job']) &&
+    id(c['page']) &&
+    id(c['pageAt']) &&
+    (c['page'] === null) === (c['pageAt'] === null)
+  );
 }
