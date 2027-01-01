@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { TZ, pk, timestamps } from './columns.js';
 import { companies, companyBoards, jobs, jobSources } from './discovery.js';
+import { users } from './identity.js';
 
 /** crawl_host_holds (global, T-950 §D4). Claims skip every board on a held host. Overwritten, never purged. */
 export const crawlHostHolds = pgTable(
@@ -133,6 +134,29 @@ export const postingQuarantine = pgTable(
       sql`char_length(${t.externalId}) BETWEEN 1 AND 200`,
     ),
     check('posting_quarantine_field_path_safe', sql`${t.fieldPath} ~ '^[A-Za-z0-9_.-]{0,200}$'`),
+  ],
+);
+
+/**
+ * detail_request_windows (user, T-821 D5). How many postings one person moved to the front of the
+ * detail queue since `window_start`; `requestPostingDetails` (queue.ts) is its only writer and
+ * starts the count again when the window has passed. One row per person, a count and two times.
+ * Retention: 24 hours after its last change, and with the account.
+ */
+export const detailRequestWindows = pgTable(
+  'detail_request_windows',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    windowStart: timestamp('window_start', TZ).notNull(), // S1
+    moved: integer('moved').notNull().default(0), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('detail_request_windows_user_key').on(t.userId),
+    check('detail_request_windows_moved_ck', sql`${t.moved} >= 0`),
   ],
 );
 

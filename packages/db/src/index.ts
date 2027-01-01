@@ -284,6 +284,7 @@ export * from './interview-invitations.js';
 export * from './prep-packs.js';
 export * from './story-bank.js';
 export * from './queue.js';
+export * from './detail-requests.js';
 export {
   loadShelf,
   setMatchSaved,

@@ -938,6 +938,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'one row per host, overwritten; holds no user data' },
   },
   {
+    table: 'detail_request_windows',
+    register: '24 hours after its last change',
+    rule: { kind: 'age', column: 'updated_at', duration: { amount: 24, unit: 'hours' } },
+  },
+  {
     table: 'posting_detail_queue',
     register: 'until the detail is read, or its job or board is removed',
     rule: {

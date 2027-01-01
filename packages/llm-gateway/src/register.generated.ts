@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '843d20484aec2beb5fc741d5fa6e212df10f5651202933526b3d9890a6a4616a';
+export const REGISTER_HASH = 'e03f405a975467ccf7dd4cb39e57d40f52a2eaa20b0055ce64a3deb6953b48a0';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -371,6 +371,12 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'deploy_state.commit_sha': { cls: 'S0', flags: '' },
   'deploy_state.set_at': { cls: 'S0', flags: '' },
   'deploy_state.singleton': { cls: 'S0', flags: '' },
+  'detail_request_windows.created_at': { cls: 'S1', flags: '' },
+  'detail_request_windows.id': { cls: 'S1', flags: '' },
+  'detail_request_windows.moved': { cls: 'S1', flags: '' },
+  'detail_request_windows.updated_at': { cls: 'S1', flags: '' },
+  'detail_request_windows.user_id': { cls: 'S1', flags: '' },
+  'detail_request_windows.window_start': { cls: 'S1', flags: '' },
   'email_events.action_taken': { cls: 'S1', flags: '' },
   'email_events.category': { cls: 'S1', flags: '' },
   'email_events.confidence': { cls: 'S1', flags: '' },

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-171 tables, 1886 columns: 5 S3, 105 S2, 1007 S1, 769 S0.
+172 tables, 1892 columns: 5 S3, 105 S2, 1013 S1, 769 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -171,6 +171,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`detail_request_windows`](#detail_request_windows) | Discovery | user | yes | S1 | T-821 | 24 hours after its last change |
 | [`employer_answers`](#employer_answers) | Apply engine | user | yes | S2 | T-998 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`guest_starts`](#guest_starts) | Start chat | system | yes | S2 | T-863 | 24 hours after the last action |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
@@ -3113,6 +3114,21 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
+
+#### detail_request_windows
+
+Owner **user** · RLS **yes** · item T-821 · retention: 24 hours after its last change
+
+One row per person, written only by requestPostingDetails in the person's own transaction. It holds a count and times, no job ids.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `window_start` | S1 |  | when the person's current window began |
+| `moved` | S1 |  | postings this person moved to the front of the detail queue in the window; never which ones |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 ### Apply engine
 
