@@ -283,6 +283,7 @@ CREATE FUNCTION app_set_deploy_env(p_env text) RETURNS void
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -330,6 +331,7 @@ CREATE FUNCTION app_deploy_env() RETURNS text
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -372,6 +374,7 @@ CREATE FUNCTION app_set_org_test(p_org uuid, p_is_test boolean, p_staff uuid, p_
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -425,6 +428,7 @@ CREATE FUNCTION app_deliver_in_app(p_application uuid, p_copy uuid, p_form_versi
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -535,6 +539,7 @@ CREATE FUNCTION app_withdraw_shared(p_application uuid, p_trace text) RETURNS bo
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -597,6 +602,7 @@ CREATE FUNCTION app_receipt_deleted() RETURNS trigger
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -648,6 +654,7 @@ CREATE FUNCTION candidate_copy_reads(p_application uuid) RETURNS SETOF date
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -697,6 +704,7 @@ CREATE FUNCTION app_in_app_recipient(p_application uuid) RETURNS TABLE (org_id u
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -753,6 +761,7 @@ CREATE FUNCTION app_employer_org_unverified() RETURNS trigger
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -810,6 +819,7 @@ CREATE FUNCTION employer_accept_terms(p_version integer, p_trace text) RETURNS b
   SET app.state_transition = ''
   SET app.trace_id = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -869,6 +879,7 @@ CREATE FUNCTION employer_list_applications(p_job uuid, p_before_day date, p_befo
   SET app.state_transition = ''
   SET app.trace_id = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -934,6 +945,7 @@ CREATE FUNCTION employer_read_application(p_copy uuid, p_trace text) RETURNS TAB
   SET app.state_transition = ''
   SET app.trace_id = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 DECLARE

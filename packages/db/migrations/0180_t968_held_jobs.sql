@@ -85,6 +85,7 @@ CREATE FUNCTION staff_held_jobs(p_actor uuid, p_limit integer)
   SET app.employer_listing = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -148,6 +149,7 @@ CREATE FUNCTION staff_decide_held_job(p_actor uuid, p_job uuid, p_revision integ
   SET app.employer_listing = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 DECLARE

@@ -47,6 +47,7 @@ CREATE FUNCTION listing_record_embedding(p_model text, p_tokens bigint, p_cost_m
   SET app.employer_listing = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 BEGIN
   IF p_tokens < 0 OR p_cost_micros < 0 THEN
