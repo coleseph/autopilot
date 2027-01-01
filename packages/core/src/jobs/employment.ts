@@ -47,14 +47,17 @@ function parts(title: string): { head: string; tail: string; terms: string } {
   };
 }
 
+function isIntern(head: string, tail: string): boolean {
+  return !RUNS_INTERNS.test(head) && (INTERN_WORD.test(head) || INTERN_TAIL.test(tail));
+}
+
 /**
  * The type the title itself states, or null. The first match in this order wins: an internship
  * that is also "part-time" is an internship, a contract that is "full-time" is a contract.
  */
 export function employmentTypeFromTitle(title: string): EmploymentType | null {
   const { head, tail, terms } = parts(title);
-  if (!RUNS_INTERNS.test(head) && (INTERN_WORD.test(head) || INTERN_TAIL.test(tail)))
-    return 'internship';
+  if (isIntern(head, tail)) return 'internship';
   if (CONTRACT.test(title) || CONTRACT_TAIL.test(terms)) return 'contract';
   if (
     TEMPORARY_HEAD.test(title) ||
