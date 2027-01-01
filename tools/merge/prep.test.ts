@@ -142,6 +142,7 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     put('docs/security/tools/gen.py', '# generator\n');
     put('packages/llm-gateway/scripts/gen_register.py', '# generator\n');
     put('tools/privacy/gen-register.py', '# generator\n');
+    put('docs/security/tools/launch_gate.py', '# generator\n');
     put('packages/core/src/privacy/register.generated.ts', 'export const R = 1;\n');
     put(out, "export const REGISTER_HASH = 'base';\n");
     save();
@@ -160,6 +161,8 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     expect(ran).toContain('python3 -B docs/security/tools/gen.py');
     expect(ran).toContain('python3 -B packages/llm-gateway/scripts/gen_register.py');
     expect(ran).toContain('python3 -B tools/privacy/gen-register.py');
+    // The launch gate counts the threat rows, which two branches can each add without a conflict.
+    expect(ran).toContain('python3 -B docs/security/tools/launch_gate.py');
     expect(ran).toContain(
       'pnpm exec prettier --write packages/core/src/privacy/register.generated.ts',
     );
@@ -248,6 +251,23 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     save();
     expect(prep()).toMatchObject({ status: 1 });
     expect(sh('status', '--porcelain')).toBe('');
+  });
+
+  it("takes main's budget of unused exports when both sides lowered it (T-887)", () => {
+    const budget = 'tools/ci/unused-exports-budget.json';
+    const file = (exports: number, types: number): string =>
+      `${JSON.stringify({ exports, types }, null, 2)}\n`;
+    put(budget, file(245, 76));
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    put(budget, file(241, 75));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(budget, file(242, 75));
+    save();
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(readFileSync(join(dir, budget), 'utf8')).toBe(file(241, 75));
   });
 
   it('rebuilds the infra snapshot when both sides changed it, and only then', () => {

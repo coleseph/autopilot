@@ -23,7 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import type { Principal } from '../deps';
 import { createTestAuth } from '../../test/auth-helpers';
-import { fakeNotifications, fakeStart } from '../../test/helpers';
+import { fakeGuestOffer, fakeNotifications, fakeStart } from '../../test/helpers';
 import {
   fakeAnswers,
   fakeCopySheet,
@@ -31,6 +31,7 @@ import {
   fakeInterviews,
   fakeExtension,
   fakeInsights,
+  fakeVisibility,
   fakeNeedsYou,
   fakeQueue,
   fakeBilling,
@@ -145,6 +146,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         support: createSupportService(),
         notifications: fakeNotifications,
         start: fakeStart,
+        guestOffer: fakeGuestOffer,
         filesRepo,
         files: createFilesService({
           repo: filesRepo,
@@ -169,6 +171,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         copySheet: fakeCopySheet,
         needsYou: fakeNeedsYou,
         insights: fakeInsights,
+        visibility: fakeVisibility,
         interviews: fakeInterviews,
         extension: fakeExtension,
         queue: fakeQueue,
