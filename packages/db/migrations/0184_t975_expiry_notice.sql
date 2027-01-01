@@ -43,6 +43,8 @@ CREATE OR REPLACE FUNCTION app_visibility_expire() RETURNS jsonb
   SET app.invite_redeem = ''
   SET app.drafted_recovery = ''
   SET app.employer_claims = ''
+  SET app.employer_listing = ''
+  SET app.mail_gate = ''
   SET app.user_id = ''
   SET app.staff_id = ''
   SET app.state_transition = ''
