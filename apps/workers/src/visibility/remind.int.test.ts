@@ -48,9 +48,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 reminders over a real databas
   it('T-975 AC 2: a visibility ending within 7 days queues one notice, and a second run queues none', async () => {
     const now = () => new Date('2027-01-02T10:00:00Z');
     expect(await runVisibilityReminders({ data, now })).toBe(1);
-    expect(await notices()).toEqual([
-      { payload: expect.objectContaining({ userId: user, step: 1 }), status: 'pending' },
-    ]);
+    const first = await notices();
+    expect(first).toHaveLength(1);
+    expect(first[0]?.status).toBe('pending');
+    expect(first[0]?.payload.userId).toBe(user);
+    expect(first[0]?.payload.step).toBe(1);
     expect(await runVisibilityReminders({ data, now })).toBe(0);
     expect(await notices()).toHaveLength(1);
   });
