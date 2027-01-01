@@ -50,6 +50,7 @@ export * from './routes/inbox';
 export * from './routes/notify';
 export * from './routes/insights';
 export * from './routes/outreach';
+export * from './routes/intro-answers';
 export * from './routes/practice';
 export * from './routes/agents';
 export { SENSITIVE_FIELD_NAMES } from './generated/sensitive-fields';
