@@ -26,18 +26,16 @@ Only when `gate.ts check` passes: record `openedForOthersOn`, then widen the `au
 
 The runner has a network of its own in each environment. Its range was chosen on 2026-12-31, before the first production deploy, because changing the range later replaces the whole network (ADR-0042). The numbers are in `infra/src/constructs/runner-network.ts` (`RUNNER_NETWORK`, `RUNNER_NETWORK_CIDR`) and a test pins every block (`infra/test/runner-network-range.test.ts`).
 
-| What                   | Value                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| Range                  | a /19 (8,192 addresses): dev `10.30.0.0/19`, prod `10.31.0.0/19`, staging `10.32.0.0/19`    |
-| Zones                  | blocks laid out for 3, **1 built** in dev, staging and the production pilot                 |
-| Each hiring system     | a /24 in each zone: 251 task addresses, of which 240 may hold attempts                      |
-| Cap in use             | 25 attempts at once per hiring system: about **1,000 people** (not enforced yet, see below) |
-| Most the network holds | 240 at once per hiring system in one zone: about **9,600 people**                           |
-| Room                   | 3 systems in 3 zones use 10 of the 32 /24 blocks; 7 more systems fit                        |
+| What                   | Value                                                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Range                  | a /19 (8,192 addresses): dev `10.30.0.0/19`, prod `10.31.0.0/19`, staging `10.32.0.0/19`                   |
+| Zones                  | blocks laid out for 3, **1 built** in dev, staging and the production pilot                                |
+| Each hiring system     | a /24 in each zone: 251 task addresses, of which 240 may hold attempts                                     |
+| Cap in use             | 25 attempts at once per hiring system: about **1,000 people** (held in the database, see the last section) |
+| Most the network holds | 240 at once per hiring system in one zone: about **9,600 people**                                          |
+| Room                   | 3 systems in 3 zones use 10 of the 32 /24 blocks; 7 more systems fit                                       |
 
 **The count of people is an estimate, not a measurement.** It takes one attempt running at once for every 40 people: a person sends at most 5 a day, an attempt may take up to 12 minutes, and a day's sends bunch into a few hours. The pilot records minutes per attempt; put the measured figure in `RUNNER_ATTEMPTS_PER_USER_AT_ONCE` and in this table when it is known.
-
-**Nothing enforces the cap of 25 yet.** `AUTO_MAX_CONCURRENT_ATTEMPTS_PER_VENDOR` is read only by infra tests; the launcher and the API do not count running attempts. Until T-759 AC 3 is built, the real stop is the subnet (about 251 task addresses per zone). AC 3 must be built before the first run against a real hiring system, the pilot included.
 
 **Raising the cap** (up to 240) needs no network change: raise `AUTO_MAX_CONCURRENT_ATTEMPTS_PER_VENDOR` in review. First check the account's Fargate limit holds three times the new cap with the other services, and ask AWS for more if not. Past 240 the range itself is too small; that is a new network and a planned move, not a setting.
 
@@ -56,3 +54,12 @@ With one zone, an outage of that zone pauses automatic sending; nothing is sent 
 
 - `fixtureSoak.commit` must be the commit that is then deployed. Re-soak after any runner or adapter change.
 - The JSON file is evidence, not enforcement. TODO(T-409): when `autoAvailable` for users other than the owner is built, it must read an ops DB flag (for example `auto.open_to_all`, written through `app_set_global_flag` and added to its allowlist then), set only after `gate.ts check` passes.
+
+## The cap on attempts at once (T-759)
+
+At most 25 runner attempts run at once on one hiring system. The cap is held in the database, not by the network: the table `auto_runner_slots` has 25 places a system, an attempt takes one in the same transaction that issues its token, and gives it back when its task is released. No free place means no token and no task.
+
+- **At the cap an attempt waits.** It asks again every 30 seconds for up to 6 hours, holding nothing meanwhile, and each time checks the application, the person's setting and the kill switch again. It is not demoted and no press is asked for. The worker logs `auto.launch_waits_at_cap` once per waiting attempt. After 6 hours at the cap it ends as a launch that failed, which is the old behaviour; a system that stays at its cap that long needs a person to look.
+- **A place frees itself** 15 minutes after it was taken (the attempt token's lifetime), so a worker that died holding one cannot lower the cap for good.
+- **To see the places in use:** `SELECT vendor, count(*) FROM auto_runner_slots WHERE attempt_id IS NOT NULL AND held_until > now() GROUP BY vendor;`
+- **To change the cap:** change `AUTO_MAX_CONCURRENT_ATTEMPTS_PER_VENDOR` and add or remove places in a migration in the same pull request. A test fails while the two differ. The runner's subnets must hold the new number (infra test).

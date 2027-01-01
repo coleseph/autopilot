@@ -284,6 +284,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Platform: pilot evidence, platform-internal (T-959)',
   },
+  auto_runner_slots: {
+    side: 'system',
+    why: 'Platform: places for runner attempts per hiring system, platform-internal (T-759)',
+  },
   send_pilot_runs: { side: 'system', why: 'Platform: pilot evidence, platform-internal (T-959)' },
   send_route_health: {
     side: 'system',
@@ -312,6 +316,10 @@ export const TABLE_OWNERS: Readonly<
   employer_answers: {
     side: 'candidate',
     why: 'Apply engine: the person’s own current employer and whether to apply there (T-998)',
+  },
+  send_presses: {
+    side: 'candidate',
+    why: 'Apply engine: the person’s own press of Send for one application (T-1011)',
   },
   candidate_visibility: {
     side: 'candidate',

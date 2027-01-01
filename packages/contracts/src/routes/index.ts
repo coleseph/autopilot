@@ -71,6 +71,7 @@ import {
   experienceNotesCurrent,
   experienceNotesDelete,
 } from './experience-notes';
+import { introAnswerRoutes } from './intro-answers';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -176,12 +177,7 @@ import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
 import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
 import { startClear, startFacts, startGet, startMessages } from './start';
-import {
-  sendApprovalGet,
-  sendApprovalGrant,
-  sendApprovalNarrow,
-  sendApprovalWithdraw,
-} from './send-approval';
+import { sendRoutes } from './send-routes';
 import {
   notificationsGetPrefs,
   notificationsSetPrefs,
@@ -262,6 +258,7 @@ export const routes = {
   'outreach.optOut': optOut,
   'notify.unsubscribe': notifyUnsubscribe,
   'outreach.startRun': outreachRunsStart,
+  ...introAnswerRoutes,
   'practice.create': practiceCreate,
   'practice.answer': practiceAnswer,
   'practice.get': practiceGet,
@@ -330,10 +327,7 @@ export const routes = {
   'currentEmployer.get': currentEmployerGet,
   'currentEmployer.patch': currentEmployerPatch,
   'currentEmployer.put': currentEmployerPut,
-  'sendApproval.get': sendApprovalGet,
-  'sendApproval.grant': sendApprovalGrant,
-  'sendApproval.narrow': sendApprovalNarrow,
-  'sendApproval.withdraw': sendApprovalWithdraw,
+  ...sendRoutes,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

@@ -115,3 +115,18 @@ describe('T-955 Sending on the phone', () => {
     expect(hubPages().map((p) => p.href)).toContain('/settings/sending');
   });
 });
+
+describe('T-1010 the daily limit on the phone', () => {
+  it('T-1010 AC 6: while sending is on, says that the person’s own applications count toward the daily limit', async () => {
+    const on = rig('on');
+    await show(on.wrap(<SendingScreen />));
+    expect(
+      await screen.findByText(/daily limit counts every application.*ones you send yourself/u),
+    ).toBeTruthy();
+    expect(screen.getByText(/own sends are never held back/u)).toBeTruthy();
+    const off = rig('withdrawn');
+    await show(off.wrap(<SendingScreen />));
+    await screen.findByText(/You review every application/u);
+    expect(screen.queryByText(/daily limit counts/u)).toBeNull();
+  });
+});

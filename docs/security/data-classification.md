@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-173 tables, 1902 columns: 5 S3, 105 S2, 1012 S1, 780 S0.
+175 tables, 1923 columns: 5 S3, 105 S2, 1027 S1, 786 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -165,6 +165,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
+| [`auto_runner_slots`](#auto_runner_slots) | Platform | system | yes | S1 | T-759 | kept |
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
@@ -186,6 +187,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
 | [`fill_switches`](#fill_switches) | Platform | system | yes | S1 | T-754 | kept |
 | [`fill_pilot_results`](#fill_pilot_results) | Platform | system | yes | S1 | T-754 | kept |
+| [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
 | [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
 | [`event_booths`](#event_booths) | Events | system | yes | S1 | T-837 | with the event |
@@ -2977,6 +2979,19 @@ Daily send health per system and route (T-959 part 2): aggregate counts only. Ap
 | `trace_id` | S1 |  |  |
 | `recorded_at` | S0 |  |  |
 
+#### auto_runner_slots
+
+Owner **system** · RLS **yes** · item T-759 · retention: kept
+
+Places for runner attempts at once per hiring system (T-759): 25 seeded rows a system, never inserted or deleted. Worker only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `vendor` | S0 |  |  |
+| `slot` | S0 |  |  |
+| `attempt_id` | S1 |  | the attempt holding the place, or null |
+| `held_until` | S0 |  | the place frees itself at this time |
+
 ### Employer
 
 #### employer_domain_claims
@@ -3408,6 +3423,34 @@ Own-account fill results (T-754). Append-only; written only by app_record_fill_p
 | `recorded_by` | S1 |  |  |
 | `trace_id` | S1 |  |  |
 | `recorded_at` | S0 |  |  |
+
+### Apply engine
+
+#### send_presses
+
+Owner **user** · RLS **yes** · item T-1011 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1011: one press covers one application at one version. At most one pending and one consumed press per application. Leaves with the application and the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `route` | S0 |  | runner: the only route a press may use |
+| `client` | S0 |  | web \| mobile: where the person pressed |
+| `draft_version` | S1 |  | the draft the person saw |
+| `form_schema_id` | S0 |  | the stored form the screen was built from |
+| `inputs_hash` | S1 | H | SHA-256 of every input the fill reads, as applications.approval_inputs |
+| `view_hash` | S1 | H | SHA-256 of what the Send screen showed; the press names it |
+| `statements` | S1 | UF | the statements the person agreed to, word for word: employer-authored text, never an answer value |
+| `status` | S1 |  | pending \| consumed \| void |
+| `void_reason` | S1 |  | revised \| form_changed \| switch_closed \| withdrawn |
+| `attempt_id` | S1 |  | the runner attempt that took the press |
+| `pressed_at` | S1 |  |  |
+| `settled_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 ### Events
 

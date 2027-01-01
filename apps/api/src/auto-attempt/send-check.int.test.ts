@@ -4,6 +4,7 @@
  * application) and moves a send that may not go out: it waits until tomorrow, is skipped, or goes
  * to the person's review. Own file and database, so the counts of the day are its own.
  */
+/* eslint-disable max-lines -- one Postgres fixture and one setup shared by every case of the last check; a split would copy it */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { greenhouse } from '@autopilot/ats-adapters';
@@ -22,6 +23,8 @@ import {
 import {
   createTestDatabase,
   DATABASE_URL,
+  insertTestSnapshot,
+  seedApplication,
   TEST_TERMS_FLAGS,
   type TestDatabase,
   loginDataAccess,
@@ -430,5 +433,97 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
       holder.release();
       probe.release();
     }
+  });
+
+  describe('T-1010: the daily limit counts what the person sends themselves', () => {
+    /** Today's places taken, by the item's rule: sent today by any way, or an automatic send past its click. */
+    const taken = async () =>
+      (
+        await one<{ n: number }>(
+          `SELECT count(*)::int AS n FROM applications a
+            WHERE a.user_id = $1
+              AND (a.submitted_at >= date_trunc('day', now() AT TIME ZONE 'UTC')
+                   OR EXISTS (SELECT 1 FROM application_events e
+                               WHERE e.application_id = a.id AND e.event = 'start_submit'
+                                 AND e.approval_id IS NOT NULL
+                                 AND e.created_at >= date_trunc('day', now() AT TIME ZONE 'UTC')))`,
+          [A],
+        )
+      ).n;
+    /** The person sends one themselves: by one press in the app, or on the employer's page. */
+    const ownSend = async (way: 'one_press' | 'by_hand' | 'seen_by_extension') => {
+      const id = await seedApplication(tdb.pool, {
+        userId: A,
+        state: way === 'one_press' ? 'approved' : 'awaiting_review',
+        profileId,
+      });
+      await insertTestSnapshot(tdb.pool, A, id);
+      const steps =
+        way === 'one_press'
+          ? ([{ event: 'start_submit' }, { event: 'submit_succeeded' }] as const)
+          : ([
+              {
+                event: 'mark_submitted_manually',
+                ...(way === 'seen_by_extension' ? { reason: 'extension_observed' as const } : {}),
+              },
+            ] as const);
+      for (const step of steps)
+        await data.withUserTx(A, (tx) =>
+          applyTransition(tx, {
+            applicationId: id,
+            actor: `user:${A}`,
+            trace: testTraceOrigin(),
+            ...step,
+          }),
+        );
+      return (await head(id)).state;
+    };
+    const WAITS = { allowed: false, reason: 'approval_not_covered' };
+    const waitsForTheLimit = async (m: Made) => {
+      expect(await head(m.appId)).toMatchObject({ state: 'auto_ready', waiting: true });
+      expect(await lastEvent(m.appId)).toEqual({
+        event: 'defer_send',
+        reason: 'daily_limit',
+        actor: SYSTEM,
+      });
+    };
+
+    it('T-1010 AC 1: with a limit of 5 and 3 sent by the person, two go out automatically and the third waits', async () => {
+      // "5" above what this file's earlier tests used today: the limit leaves exactly five places.
+      await grant({ dailyLimit: (await taken()) + 5 });
+      await ownSend('by_hand');
+      await ownSend('seen_by_extension');
+      await ownSend('one_press');
+      const [first, second, third] = [await make(), await make(), await make()];
+      expect((await click(first)).allowed).toBe(true);
+      expect((await click(second)).allowed).toBe(true);
+      expect(await click(third)).toEqual(WAITS);
+      await waitsForTheLimit(third);
+    });
+
+    it('T-1010 AC 4: two automatic sends at once cannot both take the last place the person left', async () => {
+      await grant({ dailyLimit: (await taken()) + 2 });
+      await ownSend('by_hand');
+      const a = await make({ profile: profileId });
+      const b = await make({ profile: secondProfile });
+      // Two connections: each click is its own transaction, and both wait on the approval row.
+      const answers = await Promise.all([click(a), click(b)]);
+      expect(answers.filter((r) => r.allowed)).toHaveLength(1);
+      const [, waiting] = answers[0].allowed ? [a, b] : [b, a];
+      await waitsForTheLimit(waiting);
+    });
+
+    it('T-1010 AC 3: with the limit used up, the person’s own sends still go through, and automatic ones wait', async () => {
+      const limit = await taken();
+      await grant({ dailyLimit: limit });
+      expect(await ownSend('one_press')).toBe('submitted');
+      expect(await ownSend('by_hand')).toBe('submitted');
+      expect(await ownSend('seen_by_extension')).toBe('submitted');
+      expect(await taken()).toBe(limit + 3);
+      const automatic = await make();
+      expect(await click(automatic)).toEqual(WAITS);
+      await waitsForTheLimit(automatic);
+      await grant({ dailyLimit: 20 });
+    });
   });
 });
