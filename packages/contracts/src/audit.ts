@@ -126,6 +126,10 @@ export const AUDIT_ACTIONS = [
   /** T-998: the current-employer answers. Target is the answer count by kind (`never:1,usual:0`), never a name. */
   'employer_answers.set',
   'employer_answers.loosen',
+  /** T-963: saved searches. Target is the search's own id, never its name or filters. */
+  'saved_search.create',
+  'saved_search.update',
+  'saved_search.delete',
   /** T-955: the send approval. Target is `v<text version>` plus field names or counts, never text, companies or answers. */
   'send_approval.grant',
   'send_approval.widen',
@@ -135,6 +139,8 @@ export const AUDIT_ACTIONS = [
   'company_page.request',
   /** T-951: a worker decided it. Target is the request id; the outcome is the state, never page content. */
   'company_page.decided',
+  /** T-863: a visitor without an account pressed "Clear everything". No visitor id, address or fact. */
+  'guest.cleared',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -239,8 +245,12 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'ai_consent.withdraw': 'T-924',
   'employer_answers.set': 'T-998',
   'employer_answers.loosen': 'T-998',
+  'saved_search.create': 'T-963',
+  'saved_search.update': 'T-963',
+  'saved_search.delete': 'T-963',
   'company_page.request': 'T-951',
   'company_page.decided': 'T-951',
+  'guest.cleared': 'T-863',
   'send_approval.grant': 'T-955',
   'send_approval.widen': 'T-955',
   'send_approval.narrow': 'T-955',
@@ -278,6 +288,8 @@ export const AUDIT_TARGET_TYPES = [
   'ai_consent',
   /** T-955: `v<text version>[:<field names or counts>]`; never the text, a company or an answer. */
   'send_approval',
+  /** T-963: the saved search's own id; never its name or filters. */
+  'saved_search',
   /** T-998: `<kind>:<count>` pairs, never an employer name. */
   'employer_answers',
   /** T-951: the company page request's own id; never the address. */

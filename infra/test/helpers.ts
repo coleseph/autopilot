@@ -34,7 +34,13 @@ export const GMAIL_CONTEXT: Record<string, string> = Object.fromEntries(
 );
 
 export function build(context: Record<string, string> = TEST_CONTEXT): BuiltApp {
-  return buildApp(newApp(), (key) => context[key]);
+  // These suites test the Gmail resources themselves, so they stand in for the approval (gmail-off.test.ts
+  // runs the real guard).
+  return buildApp(
+    newApp(),
+    (key) => context[key],
+    () => true,
+  );
 }
 
 export function allStacks(built: BuiltApp): Stack[] {

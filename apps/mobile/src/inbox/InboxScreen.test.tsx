@@ -14,6 +14,7 @@ const EVENT = '018f0000-0000-7000-8000-0000000000a1';
 const OTHER = '018f0000-0000-7000-8000-0000000000b2';
 
 const CONNECTED = {
+  offered: true,
   connected: true,
   status: 'active',
   mode: 'dry_run',
@@ -21,6 +22,7 @@ const CONNECTED = {
   lastSyncAt: '2027-01-15T11:00:00.000Z',
 };
 const NOT_CONNECTED = {
+  offered: true,
   connected: false,
   status: 'not_connected',
   mode: null,
@@ -119,6 +121,13 @@ describe('InboxScreen, status and connect (T-926)', () => {
     expect(opened).toEqual([USER_DATA_POLICY_URL]);
     expect(screen.queryByTestId('inbox-disconnect')).toBeNull();
     expect(screen.getByTestId('inbox-connect')).toBeTruthy();
+  });
+
+  it('T-1018 AC 2: with Gmail switched off the screen offers no Connect and no disclosure', async () => {
+    await show(rig({ [STATUS]: { status: 200, body: { ...NOT_CONNECTED, offered: false } } }));
+    expect(await screen.findByTestId('inbox-status')).toHaveTextContent('Not connected');
+    expect(screen.queryByTestId('inbox-connect')).toBeNull();
+    expect(screen.queryByText(GMAIL_CONSENT_DISCLOSURE.title)).toBeNull();
   });
 
   it('connects through the system browser flow and reloads the status', async () => {

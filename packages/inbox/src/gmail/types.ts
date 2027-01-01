@@ -11,6 +11,7 @@ export const UNVERIFIED_USER_CAP = 100;
 export const UNDO_DAYS = 30;
 
 export interface GmailStatusView {
+  readonly offered: boolean;
   readonly connected: boolean;
   readonly status: 'not_connected' | 'active' | 'revoked' | 'disconnecting' | 'error';
   readonly mode: GmailMode | null;

@@ -2,7 +2,7 @@
  * Global incident kill switches (T-510 CO-8, docs/runbooks/incident-response.md). Each switch is
  * a `feature_flags` row whose `default_value` is JSON `true` while it is on. Per-user overrides
  * are never read, so no user can turn a switch off for themselves. Readers fail closed: a read
- * error counts as on. Only an operator turns a switch, through `setGlobalSwitch` under the
+ * error counts as on (for `start_chat`, which opens something, as off). Only an operator turns a switch, through `setGlobalSwitch` under the
  * `ops_switch` scope, and every change writes an audit row.
  */
 import { sql } from 'drizzle-orm';
@@ -24,6 +24,11 @@ export const GLOBAL_SWITCH_KEYS = [
   'billing.links.off.ios',
   /** T-933: the same for Android. */
   'billing.links.off.android',
+  /**
+   * T-863: opens the start page's API to visitors without an account. The one key here that opens
+   * something: while it is off, missing or unreadable, `/v1/start` is a 404.
+   */
+  'start_chat',
 ] as const;
 export type GlobalSwitchKey = (typeof GLOBAL_SWITCH_KEYS)[number];
 
