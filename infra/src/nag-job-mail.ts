@@ -51,6 +51,13 @@ export const JOB_MAIL_ACKNOWLEDGEMENTS: readonly Ack[] = [
       'by the execution role (test/job-mail-service.test.ts).',
   },
   {
+    path: 'JobMailForward/Task',
+    ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
+    reason:
+      'The variables in the clear are names, a domain, an address of ours and the address of the database. The ' +
+      'trip key is injected by the execution role (test/job-mail-forward-service.test.ts).',
+  },
+  {
     path: 'Gate/AddressKey',
     ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
     reason:

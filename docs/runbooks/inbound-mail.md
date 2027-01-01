@@ -147,3 +147,20 @@ is tried again the next hour and shows as `failed`. The bucket's rule (8 days) i
 - `job-mail-address-key` makes the hashes of addresses. It can never be replaced: closed addresses exist only as hashes under it. It is read by the gate, the mail sorter's execution role and the API's execution role, and by nobody else. The API holds it to make a person's address; only `apps/api/src/job-mail` gets it, as bytes. An alarm (`JobMailAddressKeyReadByOther`) pages when any other principal reads it. Treat that page as a leak: the key cannot be changed, so tell Security at once.
 - `job-mail-message-key` makes the hashes of messages and senders (duplicates, the limit of one sender). Only the sorter reads it. If it leaks or must change, replace the secret and restart the mail service: counts start again, nothing else is lost.
 - The API's address key is set together with `JOB_MAIL_DOMAIN`, or not at all. Without them the page "Address for employers" says "Not open yet".
+
+## 10. Forwarding (T-1016)
+
+The forwarder sends a copy of employers' replies to the person's own mailbox, from `replies@fwd.<mail domain>`. Design: docs/design/T-1016.md.
+
+- **Before the first deploy, once:** put `fwd.<mail domain>` (DKIM on, MAIL FROM `bounce.fwd.`) in production access on SES, and make the tenant. CloudFormation has no resource for a tenant, so by hand, with the names the stack prints:
+  - `aws sesv2 create-tenant --tenant-name autopilot-<env>-job-mail-forward`
+  - `aws sesv2 create-tenant-resource-association --tenant-name autopilot-<env>-job-mail-forward --resource-arn <the identity arn of fwd.<mail domain>>`
+  - the same with `--resource-arn <the configuration set arn autopilot-<env>-job-mail-forward>`
+  - Check with `aws sesv2 list-tenant-resources --tenant-name ...`. The service refuses to start outside local development without `FWD_TENANT`.
+- **Stop it at once:** `pnpm ops:switch on mail.forward.kill --staff <your staff id>`. The forwarder reads it before every send; while it is on, or unreadable, nothing is sent and every message waits in the bucket (21 days). `off` starts it again. The sorter and the notices go on.
+- **Pages** (all on the platform topic):
+  - `job-mail-forwarder-down`: no task for five minutes. Nothing is lost. Look at the service events and the `mail-forwarder` logs.
+  - `job-mail-forward-events-dlq`: SES's word on a forward could not be read five times. Look at the queue and the logs. Until the word is read, the message stays `waiting`; after 26 hours without it, it is held as `unhandled` and the person can ask for it in the app.
+  - `job-mail-forward-silent`: SES took a forward and said nothing for 26 hours. It is held as `unhandled` and shown in the app. Check the SES sending events for the tenant and the configuration set.
+  - `JobMailTripKeyReadByOther`: something other than the sorter or the forwarder read `job-mail-trip-key`. The key only tells our own forwards from new mail; replace it by hand and restart both services (the forwards of the last 30 days then count as new mail once).
+- **The suppression list:** the configuration set has none on purpose. A hard bounce of a person's mailbox is counted in our own table (two in a row pause it), so one refusal cannot stop our other mail.

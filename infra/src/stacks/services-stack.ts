@@ -11,6 +11,7 @@ import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { SERVICE_NAMESPACE, forService, type ServiceName } from '../constructs/compute.js';
 import type { ImageDigests, ImageName } from '../constructs/registry.js';
+import { JobMailForwardService } from '../constructs/job-mail-forward-service.js';
 import { JobMailService } from '../constructs/job-mail-service.js';
 import { CRAWL_SCALING, crawlMetric } from '../constructs/crawl-metrics.js';
 import { enableServiceConnectTls } from '../constructs/service-connect-tls.js';
@@ -220,14 +221,17 @@ export class ServicesStack extends Stack {
     this.crawlAlarms(crawlWorkers);
     this.scannerAlarm(scanner);
     if (gmailWorkers !== undefined) this.gmailWorkersAlarm(gmailWorkers);
-    if (jobMail !== undefined)
-      new JobMailService(this, 'JobMail', {
+    if (jobMail !== undefined) {
+      const mailProps = {
         config,
         platform,
         jobMail,
         image: images.workers,
         version: this.inputs.version,
-      });
+      };
+      new JobMailService(this, 'JobMail', mailProps);
+      new JobMailForwardService(this, 'JobMailForward', mailProps);
+    }
   }
 
   private get prod(): boolean {
