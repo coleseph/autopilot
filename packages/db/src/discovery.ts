@@ -17,7 +17,7 @@ import type { Tx } from './tx.js';
 import { clockAt, holdHost, type PauseReason } from './crawl-hold.js';
 
 export { clockAt, holdHost } from './crawl-hold.js';
-export { markPostingsSeen } from './postings-seen.js';
+export { markPostingsSeen, type SeenPosting } from './postings-seen.js';
 
 export interface JobSourceDef {
   readonly key: string;
@@ -87,12 +87,6 @@ export type BoardCheck =
       readonly reason: PauseReason;
       readonly hostWide: boolean;
     };
-
-/** A posting listed again with the same list entry: only its last-seen time moves (T-714 §4). */
-export interface SeenPosting {
-  readonly externalId: string;
-  readonly listingHash: string;
-}
 
 export type { DiscoveredJob } from './discovery-rows.js';
 

@@ -2,7 +2,12 @@ import { sql } from 'drizzle-orm';
 import { movesCompany, moveDetailRows, takeOverColumns } from './board-owner.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
-import type { SeenPosting } from './discovery.js';
+
+/** A posting listed again with the same list entry: only its last-seen time moves (T-714 §4). */
+export interface SeenPosting {
+  readonly externalId: string;
+  readonly listingHash: string;
+}
 
 /**
  * T-714 §4, T-826: postings that were listed again with an unchanged list entry. On a complete
