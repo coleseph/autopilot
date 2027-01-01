@@ -105,6 +105,7 @@ export const jobSearch = pgTable(
       .notNull(), // S0
   },
   (t) => [
+    index('job_search_indexed_seq_idx').on(t.indexedSeq),
     check(
       'job_search_remote_type_ck',
       sql`${t.remoteType} is null or ${t.remoteType} in ('onsite', 'hybrid', 'remote')`,

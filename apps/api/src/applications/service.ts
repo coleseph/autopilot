@@ -14,12 +14,14 @@ import {
   loadApplicationDraft,
   loadApplicationEmployerVerdict,
   loadApplicationTarget,
+  loadPrepApplication,
   loadTailoringInputs,
   readSnapshotMeta,
   requestAnswerPrep,
   type Tx,
 } from '@autopilot/db';
 import { assertPostingNotFlagged } from './posting-flagged';
+import { coverSlotOf } from '@autopilot/ats-core';
 import { postingTermsFrom, resumeVoiceRules } from '@autopilot/core';
 import { currentOrigin } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
@@ -119,6 +121,7 @@ export function createApplicationsService(
         await listReviewAnswers(db(tx), applicationId),
       );
       const cover = draft.coverLetter as { text: string; factIds: string[] } | null;
+      const form = await loadPrepApplication(db(tx), userId, applicationId);
       const approval =
         cover === null || target.profileId === null
           ? 'approved'
@@ -145,6 +148,7 @@ export function createApplicationsService(
                 factIds: cover.factIds,
                 firstApprovalPending: approval === 'needed',
               },
+        noCoverPlace: cover === null && coverSlotOf(form?.schema ?? null).kind === 'none',
         context: {
           facts: inputs.facts
             .filter((f) => citedIn(draft.resume, f.id))
