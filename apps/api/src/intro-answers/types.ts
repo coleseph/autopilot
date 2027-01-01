@@ -2,7 +2,7 @@ import type { IntroAnswersView, IntroRequestView, IntroVersionView } from '@auto
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
-export interface IntroRequestBody {
+interface IntroRequestBody {
   readonly kind: IntroRequestView['kind'];
   readonly profileKey: string;
   readonly jobId?: string | undefined;

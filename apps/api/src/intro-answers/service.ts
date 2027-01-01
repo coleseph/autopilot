@@ -65,10 +65,8 @@ export function createIntroAnswersService(): IntroAnswersService {
     owns: (tx, userId, versionId) => introVersionOwned(db(tx), userId, versionId),
 
     async list(tx, userId) {
-      const [versions, requests] = await Promise.all([
-        listIntroVersions(db(tx), userId),
-        listIntroRequests(db(tx), userId),
-      ]);
+      const versions = await listIntroVersions(db(tx), userId);
+      const requests = await listIntroRequests(db(tx), userId);
       return { versions: versions.map(versionView), requests: requests.map(requestView) };
     },
 

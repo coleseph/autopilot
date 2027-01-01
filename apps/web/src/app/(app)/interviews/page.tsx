@@ -102,9 +102,14 @@ function Item({ i, now, bucket }: { i: InterviewItem; now: Date; bucket: QueueBu
 }
 
 const PRACTICE = (
-  <Link className="ap-link-target" href="/interviews/practice">
-    Practice interview questions
-  </Link>
+  <>
+    <Link className="ap-link-target" href="/interviews/practice">
+      Practice interview questions
+    </Link>{' '}
+    <Link className="ap-link-target" href="/interviews/introduce">
+      Introduce yourself
+    </Link>
+  </>
 );
 
 export default async function InterviewsPage() {
