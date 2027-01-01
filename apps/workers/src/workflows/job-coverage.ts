@@ -52,6 +52,11 @@ export interface Unscheduled {
 
 /** Function name → why no schedule runs it. */
 export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Object.freeze({
+  runVisibilityReminders: {
+    reason:
+      'called by the visibility.expire job right after runVisibilityExpire, so the two share one schedule',
+    owner: 'T-975',
+  },
   runDiscovery: {
     reason:
       'one claim-refresh-write tick, kept for tests and one-off backfills; the crawl role runs lanes',
