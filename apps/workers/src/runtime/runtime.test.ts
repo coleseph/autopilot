@@ -48,6 +48,7 @@ const full: WorkerWiring = {
     prepareAnswers: def('application.prepare_answers'),
     agentRun: def('agent.run'),
     prepPack: def('coach.prep_pack'),
+    introAnswer: def('coach.intro_answer'),
     ghostTimer: def('application.ghost_timer'),
     readyReminder: def('application.ready_reminder'),
     billingSync: def('billing.sync'),
@@ -187,6 +188,7 @@ describe('worker composition (ADR-0026)', () => {
     for (const t of PRIVACY_TOPICS) expect(general).not.toContain(t);
     expect(general).toContain('workflow.prepare_answers');
     expect(general).toContain('workflow.prep_pack');
+    expect(general).toContain('workflow.intro_answer');
   });
 });
 

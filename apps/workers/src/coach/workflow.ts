@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
 import { startsWorkflow } from '../workflows/dispatcher.js';
 import { step } from '../workflows/steps.js';
+import { runIntroRequest, type IntroDeps, type IntroRequestOutcome } from './intro.js';
 import { buildPrepPack, type PrepPackDeps, type PrepPackOutcome } from './prep.js';
 
 export const PrepPackInput = z.object({
@@ -33,4 +34,23 @@ export const prepPackHandler = (workflow: WorkflowDefinition<PrepPackInput>) =>
     applicationId: p.applicationId,
     interviewItemId: p.interviewItemId,
     stage: p.stage,
+  }));
+
+export const IntroAnswerInput = z.object({ userId: z.uuid(), requestId: z.uuid() });
+export type IntroAnswerInput = z.infer<typeof IntroAnswerInput>;
+
+/** `coach.intro_answer` (T-846): the checkpoint holds the outcome enum only, never a word of the answer. */
+export function registerIntroAnswer(deps: IntroDeps) {
+  return defineWorkflow(
+    'coach.intro_answer',
+    IntroAnswerInput,
+    (input): Promise<IntroRequestOutcome> => step('build', () => runIntroRequest(deps, input)),
+  );
+}
+
+/** Outbox handler for `workflow.intro_answer`. */
+export const introAnswerHandler = (workflow: WorkflowDefinition<IntroAnswerInput>) =>
+  startsWorkflow('workflow.intro_answer', workflow, (p) => ({
+    userId: p.userId,
+    requestId: p.requestId,
   }));
