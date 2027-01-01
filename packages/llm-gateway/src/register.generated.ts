@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '958f9f1e7d934ef00b1074216349e4ac5674970e7b0b6485150caf106ad00240';
+export const REGISTER_HASH = 'e8846fd8c6d4f54aa24f65a9e98984373c22e035cf81a54413c6652a990b0178';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -224,6 +224,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.company_id': { cls: 'S0', flags: '' },
   'company_boards.confirm_blocked_at': { cls: 'S0', flags: '' },
   'company_boards.confirm_checked_at': { cls: 'S0', flags: '' },
+  'company_boards.confirm_company_id': { cls: 'S0', flags: '' },
+  'company_boards.confirm_pending_at': { cls: 'S0', flags: '' },
   'company_boards.confirmed_via': { cls: 'S0', flags: '' },
   'company_boards.crawl_lane': { cls: 'S0', flags: '' },
   'company_boards.created_at': { cls: 'S0', flags: '' },
@@ -440,6 +442,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_jobs.checked_at': { cls: 'S0', flags: '' },
   'employer_jobs.checked_register_version': { cls: 'S0', flags: '' },
   'employer_jobs.closed_at': { cls: 'S0', flags: '' },
+  'employer_jobs.closed_hold_codes': { cls: 'S1', flags: '' },
   'employer_jobs.closing_at': { cls: 'S0', flags: '' },
   'employer_jobs.created_at': { cls: 'S1', flags: '' },
   'employer_jobs.created_by': { cls: 'S1', flags: '' },
@@ -780,6 +783,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'interview_items.deadline_at': { cls: 'S1', flags: '' },
   'interview_items.email_event_id': { cls: 'S1', flags: '' },
   'interview_items.id': { cls: 'S1', flags: '' },
+  'interview_items.kind': { cls: 'S1', flags: '' },
+  'interview_items.kind_source': { cls: 'S1', flags: '' },
   'interview_items.provider': { cls: 'S0', flags: '' },
   'interview_items.scheduled_at': { cls: 'S1', flags: '' },
   'interview_items.scheduling_url': { cls: 'S2', flags: 'U' },
@@ -1394,6 +1399,25 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'saved_links.updated_at': { cls: 'S1', flags: '' },
   'saved_links.url': { cls: 'S1', flags: 'UF' },
   'saved_links.user_id': { cls: 'S1', flags: '' },
+  'saved_search_alerts.emailed_at': { cls: 'S1', flags: '' },
+  'saved_search_alerts.found_at': { cls: 'S1', flags: '' },
+  'saved_search_alerts.id': { cls: 'S1', flags: '' },
+  'saved_search_alerts.pushed_at': { cls: 'S1', flags: '' },
+  'saved_search_alerts.read_at': { cls: 'S1', flags: '' },
+  'saved_search_alerts.role_id': { cls: 'S0', flags: '' },
+  'saved_search_alerts.search_id': { cls: 'S1', flags: '' },
+  'saved_search_alerts.user_id': { cls: 'S1', flags: '' },
+  'saved_searches.by_email': { cls: 'S1', flags: '' },
+  'saved_searches.by_push': { cls: 'S1', flags: '' },
+  'saved_searches.cadence': { cls: 'S1', flags: '' },
+  'saved_searches.created_at': { cls: 'S1', flags: '' },
+  'saved_searches.filters': { cls: 'S2', flags: 'FN' },
+  'saved_searches.id': { cls: 'S1', flags: '' },
+  'saved_searches.name': { cls: 'S2', flags: 'FN' },
+  'saved_searches.paused': { cls: 'S1', flags: '' },
+  'saved_searches.seen_seq': { cls: 'S1', flags: '' },
+  'saved_searches.updated_at': { cls: 'S1', flags: '' },
+  'saved_searches.user_id': { cls: 'S1', flags: '' },
   'send_approval_profiles.created_at': { cls: 'S1', flags: '' },
   'send_approval_profiles.id': { cls: 'S0', flags: '' },
   'send_approval_profiles.profile_id': { cls: 'S1', flags: '' },

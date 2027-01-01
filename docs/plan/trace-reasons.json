@@ -47,14 +47,9 @@
     "kind": "manual",
     "reason": "Web e2e passes unchanged: proved by the existing web e2e suite in CI (the e2e job), which this change leaves as it was; no web e2e file is edited"
   },
-  "T-968 AC 2": {
-    "kind": "later-part",
-    "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); parts 3 and 4 (the publish route refuses a blocked question, and the listing worker's embedding pass catches rewordings; part 1 only adds the register and its save-path test) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-968 AC 5": {
     "kind": "later-part",
-    "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); part 4 (the listing worker runs the scam score, which part 1 moved to packages/core) names it in a test title and replaces this entry",
+    "reason": "T-968 lands in parts; part 4 (the listing worker runs the scam score of packages/core and the embedding pass before a job is listed) names it in a test title and removes this entry",
     "until": "2027-01-07"
   },
   "T-759 AC 1": {
@@ -95,6 +90,11 @@
   "T-759 AC 10": {
     "kind": "later-part",
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the browser journey from sign-up to the first send without the extension, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-973 AC 2": {
+    "kind": "later-part",
+    "reason": "T-973 lands one pull request a system (part 1 is the note lint and the Workday note, which allows no reader); the first part whose note allows a reader (Personio is read next) runs the shared connector contract tests on recorded responses, names it in a test title and replaces this entry",
     "until": "2027-01-07"
   },
   "T-969 AC 1": {
@@ -144,11 +144,6 @@
     "reason": "T-894 lands in parts. Part 2 filters the match, the queue, the vectors and the model upgrade (tests name this criterion already); the part after it filters the search rows, the public pages and the landing page counts, and removes this entry",
     "until": "2027-01-06"
   },
-  "T-894 AC 4": {
-    "kind": "later-part",
-    "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the domain check and the staff functions) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
   "T-894 AC 2": {
     "kind": "later-part",
     "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the copy key of D4, so that a posting is not deduped with the real company's, and the exclusion widening) proves the dedupe half of this criterion by naming it in a test title and replaces this entry",
@@ -157,11 +152,6 @@
   "T-975 AC 2": {
     "kind": "later-part",
     "reason": "T-975 lands in parts (part 1 is the data and the card); part 3 (candidate routes, the expiry sweeper and the withdrawal cascade) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
-  "T-968 AC 6": {
-    "kind": "later-part",
-    "reason": "the publish route and the draft route are built in a later T-968 part, which names this criterion in an API test title and removes this entry (moved here from T-966 AC 1; the gate itself is tested in T-966 part 3)",
     "until": "2027-01-06"
   },
   "T-969 AC 6": {
@@ -187,6 +177,21 @@
     "kind": "manual",
     "reason": "A record, not a behaviour: docs/runbooks/match-recall.md, section 'What T-886 cost', gives the table and index sizes, the build and migration times and the time and log volume of 2,000 vector writes before and after, measured on 2026-12-31 at 500,000 jobs; the alternatives measured beside it are in the same section"
   },
+  "T-963 AC 1": {
+    "kind": "later-part",
+    "reason": "T-963 lands in parts (part 1 is the saved-search tables with RLS, the API and its audit); part 2 (matching new jobs as they arrive, one alert per person and role) names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
+  "T-963 AC 2": {
+    "kind": "later-part",
+    "reason": "T-963 lands in parts (part 1 is the saved-search tables with RLS, the API and its audit); part 2 (the matcher and its benchmark) names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
+  "T-963 AC 3": {
+    "kind": "later-part",
+    "reason": "T-963 lands in parts (part 1 is the saved-search tables with RLS, the API and its audit); part 3 (alert email with one-click unsubscribe) names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
   "T-865 AC 1": {
     "kind": "later-part",
     "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
@@ -210,16 +215,6 @@
   "T-865 AC 5": {
     "kind": "later-part",
     "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
-    "until": "2027-01-06"
-  },
-  "T-980 AC 3": {
-    "kind": "later-part",
-    "reason": "T-980 is built in two parts (part 1: shares, plan limits and the v2 functions; part 2: the ceiling, the pots and the route limits that follow active users); part 2 names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-980 AC 4": {
-    "kind": "later-part",
-    "reason": "The 70% counter and the alarm are part 2 of T-980 (docs/design/T-980.md D6); part 2 names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
   "T-866 AC 2": {
