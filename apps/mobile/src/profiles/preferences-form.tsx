@@ -162,6 +162,23 @@ function WorkFields({ values, errors, set }: Part) {
           }}
         />
       ))}
+      <RelocationFields values={values} errors={errors} set={set} />
+      <RadioGroup
+        legend="Need visa sponsorship"
+        options={TRI}
+        value={values.visaSponsorshipNeeded}
+        onChange={(v) => {
+          set('visaSponsorshipNeeded', v);
+        }}
+        error={errors.visaSponsorshipNeeded}
+      />
+    </>
+  );
+}
+
+function RelocationFields({ values, errors, set }: Part) {
+  return (
+    <>
       <RadioGroup
         legend="Open to relocating"
         options={TRI}
@@ -175,15 +192,35 @@ function WorkFields({ values, errors, set }: Part) {
         We look anywhere in the countries of the places you list, and at remote jobs. To look in
         another country, add a place there.
       </Text>
+    </>
+  );
+}
+
+function StageFields({ values, errors, set }: Part) {
+  return (
+    <>
       <RadioGroup
-        legend="Need visa sponsorship"
-        options={TRI}
-        value={values.visaSponsorshipNeeded}
+        legend="Where are you now?"
+        options={STAGES}
+        value={values.careerStage}
         onChange={(v) => {
-          set('visaSponsorshipNeeded', v);
+          set('careerStage', v);
         }}
-        error={errors.visaSponsorshipNeeded}
+        error={errors.careerStage}
       />
+      <Field
+        label="Month you finish or finished studying"
+        hint="Year and month, such as 2027-05. Leave empty if it does not apply."
+        error={errors.graduation}
+      >
+        <Input
+          value={values.graduation}
+          onChangeText={(v) => {
+            set('graduation', v);
+          }}
+          autoCapitalize="none"
+        />
+      </Field>
     </>
   );
 }
@@ -219,28 +256,7 @@ function ListFields({ values, errors, set }: Part) {
           }}
         />
       </Field>
-      <RadioGroup
-        legend="Where are you now?"
-        options={STAGES}
-        value={values.careerStage}
-        onChange={(v) => {
-          set('careerStage', v);
-        }}
-        error={errors.careerStage}
-      />
-      <Field
-        label="Month you finish or finished studying"
-        hint="Year and month, such as 2027-05. Leave empty if it does not apply."
-        error={errors.graduation}
-      >
-        <Input
-          value={values.graduation}
-          onChangeText={(v) => {
-            set('graduation', v);
-          }}
-          autoCapitalize="none"
-        />
-      </Field>
+      <StageFields values={values} errors={errors} set={set} />
       <Field
         label="Earliest start date"
         hint="Year-month-day, such as 2027-02-01."
