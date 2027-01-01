@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   loadShelf: vi.fn(),
   loadMarkedRoles: vi.fn(),
   markRole: vi.fn(),
+  loadSavedRoleIds: vi.fn(),
 }));
 vi.mock('../../../lib/session.js', () => ({ requireSession: () => Promise.resolve() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -55,6 +56,7 @@ const page = async (query: Record<string, string>) =>
 beforeEach(() => {
   api.searchJobs.mockReset();
   api.searchJobs.mockResolvedValue({ ok: true, value: { results: [role()], next: null } });
+  api.loadSavedRoleIds.mockResolvedValue(new Set());
   api.loadProfiles.mockResolvedValue({ ok: true, value: [] });
 });
 
@@ -126,6 +128,18 @@ describe('T-962 AC 4 save, hide and the way back', () => {
     expect(one).toContain('Hide');
   });
 
+  it('shows a saved job as Saved with the way back, on a result and on the job page', async () => {
+    api.loadSavedRoleIds.mockResolvedValue(new Set([ID]));
+    const out = await page({ view: 'all' });
+    expect(out).toContain('Remove from saved');
+    expect(out).toContain('<span>Saved</span>');
+    api.loadRole.mockResolvedValue({ ok: true, value: { open: true, role: role() } });
+    const one = await html(await RolePage({ params: Promise.resolve({ roleId: ID }) }));
+    expect(one).toContain('Remove from saved');
+    api.loadSavedRoleIds.mockResolvedValue(new Set());
+    expect(await page({ view: 'all' })).not.toContain('Remove from saved');
+  });
+
   it('lists the hidden and saved roles with the way back, and says when there are none', async () => {
     api.loadProfiles.mockResolvedValue({
       ok: true,
@@ -150,7 +164,8 @@ describe('T-962 AC 4 save, hide and the way back', () => {
     api.markRole.mockResolvedValue({ ok: true });
     const hid = await markRoleAction(prev, form({ roleId: ID, kind: 'hidden', on: 'true' }));
     expect(hid.ok).toBe(true);
-    expect(hid.message).toContain('Hidden tab');
+    expect(hid.message).toContain('skipped jobs');
+    expect(hid.message).toContain('For you');
     expect(api.markRole).toHaveBeenCalledWith({}, ID, 'hidden', true);
     const back = await markRoleAction(prev, form({ roleId: ID, kind: 'hidden', on: 'false' }));
     expect(back.message).toContain('Back in your search results');

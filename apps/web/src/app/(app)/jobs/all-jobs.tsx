@@ -15,14 +15,14 @@ import {
 } from '@autopilot/app-client/jobs';
 import { JOB_SEARCH_SORTS, REMOTE_TYPES, type RoleSummary } from '@autopilot/contracts';
 import { EmptyState, ErrorState, Field, FilterBar, Input, Pagination, Select } from '@autopilot/ui';
-import { searchJobs } from '../../../lib/job-search-api.js';
+import { loadSavedRoleIds, searchJobs } from '../../../lib/job-search-api.js';
 import { MarkButtons } from './role-marks.js';
 import type { serverDeps } from '../../../lib/server-api.js';
 
 type Raw = Record<string, string | string[] | undefined>;
 const BASE = '/jobs?view=all';
 
-function RoleCard({ role }: { role: RoleSummary }) {
+function RoleCard({ role, saved }: { role: RoleSummary; saved: boolean }) {
   const company = role.company === null ? null : role.company.name;
   return (
     <li>
@@ -34,7 +34,7 @@ function RoleCard({ role }: { role: RoleSummary }) {
       <p>
         {rolePayText(role.pay)} · {roleAgeText(role.firstListedAt, new Date())}
       </p>
-      <MarkButtons roleId={role.roleId} />
+      <MarkButtons roleId={role.roleId} saved={saved} />
     </li>
   );
 }
@@ -108,7 +108,7 @@ export async function AllJobs({
   deps: Awaited<ReturnType<typeof serverDeps>>;
 }) {
   const q = parseSearch(raw);
-  const found = await searchJobs(deps, q);
+  const [found, saved] = await Promise.all([searchJobs(deps, q), loadSavedRoleIds(deps)]);
   return (
     <section aria-labelledby="all-heading">
       <h2 id="all-heading">All jobs</h2>
@@ -129,7 +129,7 @@ export async function AllJobs({
         <>
           <ul>
             {found.value.results.map((r) => (
-              <RoleCard key={r.roleId} role={r} />
+              <RoleCard key={r.roleId} role={r} saved={saved.has(r.roleId)} />
             ))}
           </ul>
           {found.value.next === null ? null : (

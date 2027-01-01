@@ -20,6 +20,10 @@ export function markRole(
   return api.markRole((fn) => call(deps, fn), roleId, kind, on);
 }
 
+export function loadSavedRoleIds(deps: SupportApiDeps) {
+  return api.loadSavedRoleIds((fn) => call(deps, fn));
+}
+
 export function loadMarkedRoles(deps: SupportApiDeps, kind: api.RoleMarkKind) {
   return api.loadMarkedRoles((fn) => call(deps, fn), kind);
 }

@@ -1,7 +1,7 @@
 /** T-962: one job. Facts, the visa line, and every place it was posted; links only to https sources. */
 import { EmptyState, ErrorState, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
-import { loadRole } from '../../../../../lib/job-search-api.js';
+import { loadRole, loadSavedRoleIds } from '../../../../../lib/job-search-api.js';
 import {
   FAILURE_TEXT,
   roleAgeText,
@@ -27,7 +27,8 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
       <EmptyState title="No such job" description="That address is not a job." action={back} />
     );
   }
-  const res = await loadRole(await serverDeps(), roleId);
+  const deps = await serverDeps();
+  const [res, saved] = await Promise.all([loadRole(deps, roleId), loadSavedRoleIds(deps)]);
   if (!res.ok) {
     return <ErrorState title="Could not load this job" description={FAILURE_TEXT[res.reason]} />;
   }
@@ -59,7 +60,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
           <dt>Listed</dt> <dd>{roleAgeText(role.firstListedAt, new Date())}</dd>
         </div>
       </dl>
-      <MarkButtons roleId={role.roleId} />
+      <MarkButtons roleId={role.roleId} saved={saved.has(role.roleId)} />
       <p>{SPONSORSHIP_TEXT[role.sponsorship]}</p>
       <h2>Where it was posted</h2>
       <ul>

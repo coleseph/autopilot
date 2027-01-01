@@ -121,6 +121,15 @@ export function loadMarkedRoles(call: Call, kind: RoleMarkKind) {
   });
 }
 
+/**
+ * The ids of the roles a person saved, so a result can show "Saved" with the way back. A failed
+ * read is an empty set: the buttons then offer Save, and pressing it again changes nothing.
+ */
+export async function loadSavedRoleIds(call: Call): Promise<ReadonlySet<string>> {
+  const res = await call((opts) => callRoute(rolesMarked, { params: { kind: 'saved' } }, opts));
+  return res.ok ? new Set(res.value.roleIds) : new Set<string>();
+}
+
 /** A list reads this many roles at once; the rest is a count. */
 export const MARKED_SHOWN = 25;
 
