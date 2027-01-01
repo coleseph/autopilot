@@ -42,6 +42,8 @@ const MailBootSchema = z.object({
     .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
     .optional(),
   JOB_MAIL_COPY_KEY_ID: z.string().min(1).max(2048).optional(),
+  /** T-1017: the key that seals Gmail's confirmation code (alias job-mail-setup). Without it the code is dropped. */
+  JOB_MAIL_SETUP_KEY_ID: z.string().min(1).max(2048).optional(),
   JOB_MAIL_COPIES: z.literal('1').optional(),
   /** The key behind the address hashes, the same text the gate reads. It can never change. */
   JOB_MAIL_ADDRESS_KEY: z.string().min(43).max(512),

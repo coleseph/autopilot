@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { installEgressGuard } from '@autopilot/ats-core/egress';
 import { ConfigError, EXIT_CONFIG, formatConfigError } from '@autopilot/config';
 import { screenStartText } from '@autopilot/core';
-import { AwsKms, type KeyManagementService } from '@autopilot/crypto';
+import { AwsKms, MailSetupWriter, type KeyManagementService } from '@autopilot/crypto';
 import { createDataAccess, poolAuthFromEnv } from '@autopilot/db';
 import {
   createGatewayEmailModel,
@@ -127,6 +127,14 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
     ...(cfg.JOB_MAIL_TRIP_KEY === undefined
       ? {}
       : { tripKey: Buffer.from(cfg.JOB_MAIL_TRIP_KEY, 'utf8') }),
+    ...(cfg.JOB_MAIL_SETUP_KEY_ID === undefined
+      ? {}
+      : {
+          setupSealer: new MailSetupWriter(
+            clients.kms ?? new AwsKms(new KMSClient(region)),
+            cfg.JOB_MAIL_SETUP_KEY_ID,
+          ),
+        }),
     domain: cfg.JOB_MAIL_DOMAIN,
     logger: log,
   };
