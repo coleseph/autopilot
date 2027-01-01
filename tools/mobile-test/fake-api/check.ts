@@ -142,6 +142,7 @@ export function check(incoming: Incoming): Checked {
   // A web-only or system route is a screen depending on something T-906 has not opened.
   if (
     auth.kind === 'system' ||
+    auth.kind === 'guest' ||
     (auth.kind !== 'public' && !(auth.audiences as readonly string[]).includes('mobile'))
   ) {
     return stop(contract.id, null, 403, 'forbidden', 'route is not open to the mobile audience', {

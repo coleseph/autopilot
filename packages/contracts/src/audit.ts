@@ -139,6 +139,8 @@ export const AUDIT_ACTIONS = [
   'company_page.request',
   /** T-951: a worker decided it. Target is the request id; the outcome is the state, never page content. */
   'company_page.decided',
+  /** T-863: a visitor without an account pressed "Clear everything". No visitor id, address or fact. */
+  'guest.cleared',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -248,6 +250,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'saved_search.delete': 'T-963',
   'company_page.request': 'T-951',
   'company_page.decided': 'T-951',
+  'guest.cleared': 'T-863',
   'send_approval.grant': 'T-955',
   'send_approval.widen': 'T-955',
   'send_approval.narrow': 'T-955',
