@@ -46,7 +46,7 @@ export function ScreenedForm({
   }, [state]);
 
   return (
-    <form ref={ref} action={formAction} aria-busy={pending}>
+    <form ref={ref} action={formAction} aria-busy={pending} noValidate>
       {children}
       <div aria-live="polite">
         {state.error === null ? null : <p role="alert">{state.error}</p>}
