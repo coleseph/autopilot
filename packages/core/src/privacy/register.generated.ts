@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'e223dcc6ee65daf81d96936a303209fc3ac948c40319050cc1837f48b1bf409d';
+export const REGISTER_HASH = '561dcb03b59ae3cfeab80091e7a14b9aa1e55dc88aafa883f2230ea31ac5c21b';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2016,7 +2016,69 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'move_checked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'source_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'board_proposals',
+    owner: 'global',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'retired_board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'slug',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'evidence',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'status',
         cls: 'S0',
         flags: '',
       },

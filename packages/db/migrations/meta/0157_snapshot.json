@@ -1,9 +1,5 @@
 {
-<<<<<<<< HEAD:packages/db/migrations/meta/0154_snapshot.json
-  "id": "36ae3ff6-b118-43c4-9591-c6d429498b5c",
-========
-  "id": "0d7c46e2-35d4-4596-9b75-3c47198afab6",
->>>>>>>> origin/main:packages/db/migrations/meta/0156_snapshot.json
+  "id": "7c3a63f6-1a80-4e38-89b0-572c41452db4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4875,15 +4871,15 @@
           "primaryKey": false,
           "notNull": false
         },
-<<<<<<<< HEAD:packages/db/migrations/meta/0154_snapshot.json
         "move_checked_at": {
           "name": "move_checked_at",
           "type": "timestamp with time zone",
-========
+          "primaryKey": false,
+          "notNull": false
+        },
         "source_key": {
           "name": "source_key",
           "type": "text",
->>>>>>>> origin/main:packages/db/migrations/meta/0156_snapshot.json
           "primaryKey": false,
           "notNull": false
         },
