@@ -59,6 +59,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the runner goes first (real P
     trace: testTraceOrigin(),
   };
 
+  /** Set by a test: the runner meets this check, before or after its click, and reports it. */
+  let stop: { readonly at: string; readonly clicked: boolean } | null = null;
+
   /** The runner: serves the bundle, clicks and reports a submit, as the attempt API would record. */
   const launcher: RunnerLauncher = {
     launch: async (req) => {
@@ -66,19 +69,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the runner goes first (real P
       const p = parseAttemptToken(req.token);
       if (p === null) throw new Error('bad token');
       await data.withSystemTx(sys, (tx) => claimBundle(tx, p));
-      await data.withSystemTx(sys, async (tx) => {
-        await beginSubmitIntent(tx, p);
-        await applyTransition(tx, {
-          applicationId: req.applicationId,
-          event: 'start_submit',
-          actor: 'worker:auto_runner',
-          trace: testTraceOrigin(),
+      if (stop?.clicked !== false)
+        await data.withSystemTx(sys, async (tx) => {
+          await beginSubmitIntent(tx, p);
+          await applyTransition(tx, {
+            applicationId: req.applicationId,
+            event: 'start_submit',
+            actor: 'worker:auto_runner',
+            trace: testTraceOrigin(),
+          });
         });
-      });
       await data.withSystemTx(sys, (tx) =>
         settleWithToken(tx, p, {
-          outcome: 'submitted',
-          challenge: null,
+          outcome: stop === null ? 'submitted' : 'challenge',
+          challenge: stop === null ? null : stop.at,
           endHost: req.targetHost,
           filled: 1,
           needsYou: 0,
@@ -244,5 +248,54 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the runner goes first (real P
     } finally {
       await setRouteAudience(tdb.pool, 'runner', 'nobody');
     }
+  });
+
+  it.each([
+    ['a visible check', 'captcha'],
+    ['a login page', 'login_wall'],
+    ['an emailed code', 'email_code'],
+  ])(
+    "T-759 AC 4: %s before the click ends the attempt: one task, no second try, and the application is the person's to send",
+    async (_what, at) => {
+      await setRouteAudience(tdb.pool, 'runner', 'everyone', false, 'greenhouse');
+      launched.length = 0;
+      stop = { at, clicked: false };
+      const id = await newApp('greenhouse', SYSTEMS[0][1]);
+      try {
+        expect(await run(id)).toBe('demoted');
+      } finally {
+        stop = null;
+      }
+      expect(launched).toHaveLength(1);
+      expect(await q('SELECT state, lane FROM applications WHERE id = $1', [id])).toEqual([
+        { state: 'awaiting_review', lane: 'one_tap' },
+      ]);
+      expect(await lastReason(id)).toMatchObject({
+        event: 'demote_lane',
+        reason: 'captcha_or_login_wall',
+      });
+    },
+  );
+
+  it('T-759 AC 4: an emailed code after the click ends the attempt: no second task, the person is asked to look, and the lane is one click from then on', async () => {
+    await setRouteAudience(tdb.pool, 'runner', 'everyone', false, 'greenhouse');
+    launched.length = 0;
+    stop = { at: 'email_code', clicked: true };
+    const id = await newApp('greenhouse', SYSTEMS[0][1]);
+    try {
+      expect(await run(id)).toBe('interrupted');
+    } finally {
+      stop = null;
+    }
+    expect(launched).toHaveLength(1);
+    expect(await q('SELECT state, lane FROM applications WHERE id = $1', [id])).toEqual([
+      { state: 'needs_you', lane: 'one_tap' },
+    ]);
+    expect(
+      await q(
+        'SELECT reason FROM needs_you_items WHERE application_id = $1 AND resolved_at IS NULL',
+        [id],
+      ),
+    ).toEqual([{ reason: 'submit_interrupted' }]);
   });
 });

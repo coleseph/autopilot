@@ -7,10 +7,12 @@ import { RefreshControl } from 'react-native';
 import {
   ACTOR_LABEL,
   LANE_LABEL,
+  OWN_SEND_LABEL,
   STATE_LABEL,
   clampScore,
   loadApplication,
   nextStepOf,
+  ownSendOffered,
   stateTone,
   type NextStep,
   type PipelineApplication,
@@ -122,6 +124,30 @@ function DetailBody({
   );
 }
 
+/** T-759 AC 4: after the runner stopped, the link and the prepared answers, with nothing installed. */
+function OwnSend({
+  app,
+  onOpen,
+}: {
+  readonly app: PipelineApplication;
+  readonly onOpen: () => void;
+}) {
+  if (!ownSendOffered(app) || !SCREENS.has(NEXT_STEP_SCREEN.copy)) return null;
+  return (
+    <Card>
+      <Stack gap="2">
+        <Text>
+          Automatic sending stopped for this application and nothing more is done on the site for
+          you. You can send it in your own browser.
+        </Text>
+        <Button variant="secondary" onPress={onOpen}>
+          {OWN_SEND_LABEL}
+        </Button>
+      </Stack>
+    </Card>
+  );
+}
+
 export function ApplicationScreen(props: ApplicationScreenProps) {
   if (props.applicationId === null) return <NotFound onBack={props.onBack} />;
   return <Detail {...props} applicationId={props.applicationId} />;
@@ -169,6 +195,12 @@ function Detail({
             </Button>
           )
         }
+      />
+      <OwnSend
+        app={app}
+        onOpen={() => {
+          onNextStep('copy', app.id);
+        }}
       />
       <DetailBody app={app} reload={q.refresh} />
     </Page>

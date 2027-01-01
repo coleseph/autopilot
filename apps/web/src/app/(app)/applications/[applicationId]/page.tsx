@@ -7,10 +7,12 @@ import { PipelineUnavailableError, getPipelineSource } from '../../../../pipelin
 import {
   ACTOR_LABEL,
   LANE_LABEL,
+  OWN_SEND_LABEL,
   STATE_LABEL,
   clampScore,
   isApplicationId,
   nextStepOf,
+  ownSendOffered,
   stateTone,
 } from '../../../../pipeline/view.js';
 
@@ -63,6 +65,17 @@ export default async function ApplicationPage({ params }: Props) {
             <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
           </p>
           <SelfSentSection app={app} />
+          {ownSendOffered(app) ? (
+            <Card>
+              <p>
+                Automatic sending stopped for this application and nothing more is done on the site
+                for you. You can send it in your own browser.
+              </p>
+              <p>
+                <Link href={`/applications/${app.id}/copy`}>{OWN_SEND_LABEL}</Link>
+              </p>
+            </Card>
+          ) : null}
           <Section id="strength" title="Strength">
             {app.strength === null ? (
               <p>Not scored yet.</p>

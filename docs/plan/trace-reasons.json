@@ -52,11 +52,6 @@
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the launcher's waiting line at the cap, names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
-  "T-759 AC 4": {
-    "kind": "later-part",
-    "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the stop at a visible check, an emailed code or a login, with the link and the prepared answers, names this criterion in a test title and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-759 AC 8": {
     "kind": "later-part",
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the pilot record's minutes, image size and checks met, names this criterion in a test title and removes this entry",

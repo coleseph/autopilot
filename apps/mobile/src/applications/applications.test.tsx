@@ -12,6 +12,7 @@ import {
   applyFilter,
   buildTable,
   fromListItem,
+  OWN_SEND_LABEL,
   nextStepOf,
   type SortKey,
 } from '@autopilot/app-client/applications';
@@ -317,6 +318,37 @@ describe('Application detail (T-918)', () => {
     expect(screen.getByText('2026-12-11 Started as queued (Autopilot)')).toBeTruthy();
     expect(screen.getByText('2026-12-12 Moved to interviewing (You)')).toBeTruthy();
     expect(screen.getByText('Interview request, received 2026-12-13')).toBeTruthy();
+  });
+});
+
+describe('Application detail: sending it yourself (T-759)', () => {
+  const STOPPED = [
+    { at: '2026-12-11T10:00:00.000Z', fromState: null, toState: 'queued', actor: 'system' },
+    {
+      at: '2026-12-12T10:00:00.000Z',
+      fromState: 'auto_ready',
+      toState: 'awaiting_review',
+      actor: 'system',
+    },
+  ];
+
+  it('T-759 AC 4: after the runner stopped, the phone offers the link and the prepared answers', async () => {
+    const r = rig({
+      [DETAIL]: { status: 200, body: detail('awaiting_review', { timeline: STOPPED }) },
+    });
+    const onNextStep = jest.fn();
+    await r.mount(
+      <ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={onNextStep} />,
+    );
+    await userEvent.press(await screen.findByRole('button', { name: OWN_SEND_LABEL }));
+    expect(onNextStep).toHaveBeenCalledWith('copy', id(1));
+  });
+
+  it('T-759 AC 4: an application that was never handed back has no such offer', async () => {
+    const r = rig({ [DETAIL]: { status: 200, body: detail('awaiting_review') } });
+    await r.mount(<ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={noop} />);
+    expect(await screen.findByText(STATE_LABEL.awaiting_review)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: OWN_SEND_LABEL })).toBeNull();
   });
 });
 

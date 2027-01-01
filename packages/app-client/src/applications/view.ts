@@ -104,6 +104,29 @@ export function nextStepOf(
   return null;
 }
 
+export const OWN_SEND_LABEL = 'Send it yourself: the link and your answers';
+
+/**
+ * T-759 AC 4: an automatic attempt was handed back to the person (the runner stopped at a visible
+ * check, an emailed code or a login, or automatic sending is closed on that site). They can send
+ * it in their own browser from the copy sheet, with nothing installed. The API holds the same
+ * rule (copy-sheet service) and refuses the sheet for any other application.
+ */
+export function ownSendOffered(
+  a: Pick<PipelineApplication, 'state' | 'postingUnderReview' | 'handedBack'>,
+): boolean {
+  if (a.postingUnderReview || a.handedBack !== true) return false;
+  return a.state === 'awaiting_review' || a.state === 'approved';
+}
+
+/** The two moves that hand an automatic attempt back: `demote_lane` and `submit_interrupted`. */
+export function isHandBack(from: ApplicationState | null, to: ApplicationState): boolean {
+  return (
+    (from === 'auto_ready' && to === 'awaiting_review') ||
+    (from === 'submitting' && to === 'needs_you')
+  );
+}
+
 export interface StrengthPart {
   readonly label: string;
   /** 0 to 100. */
@@ -139,6 +162,8 @@ export interface PipelineApplication {
   readonly emails: readonly LinkedEmail[];
   /** CO-16: the posting is under review; the page says so and offers no way to fill it. */
   readonly postingUnderReview: boolean;
+  /** T-759: an automatic attempt was handed back to the person (see `ownSendOffered`). */
+  readonly handedBack?: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
