@@ -2,7 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { registerAuthRoutes } from './auth';
 import { registerAiConsentRoutes } from '../ai-consent/routes';
 import { registerCompanyPagesRoutes } from '../company-pages/routes';
+import { registerStartRoutes } from '../start/routes';
 import { registerCurrentEmployerRoutes } from '../current-employer/routes';
+import { registerSavedSearchRoutes } from '../saved-searches/routes';
 import { registerSendApprovalRoutes } from '../send-approval/routes';
 import { registerCatalogRoutes } from '../catalog/routes';
 import { registerJobSearchRoutes } from '../job-search/routes';
@@ -23,6 +25,7 @@ import { registerApplicationRoutes } from '../applications/routes';
 import { registerCopySheetRoutes } from '../copy-sheet/routes';
 import { registerInterviewRoutes } from '../interviews/routes';
 import { registerInsightsRoutes } from '../insights/routes';
+import { registerVisibilityRoutes } from '../visibility/routes';
 import { registerNeedsYouRoutes } from '../needs-you/routes';
 import { registerAutoAttemptRoutes } from '../auto-attempt/routes';
 import { registerExtensionRoutes } from '../extension/routes';
@@ -48,8 +51,10 @@ export function registerRoutes(app: FastifyInstance): void {
   registerAuthRoutes(app);
   registerAiConsentRoutes(app);
   registerCompanyPagesRoutes(app);
+  registerStartRoutes(app);
   registerSendApprovalRoutes(app);
   registerCurrentEmployerRoutes(app);
+  registerSavedSearchRoutes(app);
   registerVoiceRoutes(app);
   registerPrivacyRoutes(app);
   registerOnboardingRoutes(app);
@@ -72,6 +77,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerPracticeRoutes(app);
   registerAgentRoutes(app);
   registerInsightsRoutes(app);
+  registerVisibilityRoutes(app);
   registerCspRoutes(app);
   registerClientEventRoutes(app);
 }

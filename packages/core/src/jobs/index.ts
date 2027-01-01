@@ -1,5 +1,6 @@
 export * from './comp.js';
 export * from './description.js';
+export * from './employment.js';
 export * from './enrichment-validate.js';
 export * from './hash.js';
 export * from './knockouts.data.js';

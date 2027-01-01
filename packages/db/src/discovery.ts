@@ -4,15 +4,14 @@
  * terms flags (AC 3). T-306 adds content hashing and versions to the upsert (dedupe is T-307). Call inside withSystemTx(scope 'discovery'); never do network I/O
  * inside that transaction (claim, fetch outside, then record).
  */
-import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
-import { storedDescription, upsertHashes } from '@autopilot/core';
-import { createHash } from 'node:crypto';
+import { TermsFlagsSchema, type CrawlFailReason, type TermsFlags } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
-import { CLEAN_READ_SET, GONE_READ_SET, settleRetirement } from './board-retire.js';
+import * as retire from './board-retire.js';
+import type { ListingNamed } from './crawl-runs.js';
 import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { keptRemoteType, listColumns, needsWrite, WHOLE_POSTING } from './job-upsert-columns.js';
-import { int4OrNull } from './pay.js';
+import { discoveredRows, type DiscoveredJob } from './discovery-rows.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 import { clockAt, holdHost, type PauseReason } from './crawl-hold.js';
@@ -63,6 +62,8 @@ export type BoardCheck =
       /** This refresh ran the day's detail sweep bucket. */
       readonly swept?: boolean;
       readonly next?: BoardCadence;
+      /** T-828 D2: what this listing named, kept on the board and read by the coverage measure. */
+      readonly listing?: ListingNamed;
     }
   | {
       readonly status: 'not_modified';
@@ -72,7 +73,8 @@ export type BoardCheck =
       readonly lastModified?: string;
     }
   | { readonly status: 'unsupported' }
-  | { readonly status: 'failed' }
+  /** T-828 D1: why the listing failed, from the closed list; none given counts as `unexpected`. */
+  | { readonly status: 'failed'; readonly reason?: CrawlFailReason }
   /** T-829: the hiring system answered 404 or 410 for the board; counts towards retiring it. */
   | { readonly status: 'gone' }
   /**
@@ -91,21 +93,7 @@ export interface SeenPosting {
   readonly listingHash: string;
 }
 
-export interface DiscoveredJob {
-  readonly externalId: string;
-  readonly canonicalUrl: string;
-  readonly title: string;
-  readonly location?: string | undefined;
-  readonly remoteType?: 'onsite' | 'hybrid' | 'remote' | undefined;
-  readonly compMin?: number | undefined;
-  readonly compMax?: number | undefined;
-  readonly compCurrency?: string | undefined;
-  readonly descriptionText?: string | undefined;
-  readonly postedAt?: Date | undefined;
-  readonly termsFlags: TermsFlags;
-  /** T-714 §4: hash of the list entry this detail was built from. */
-  readonly listingHash?: string | undefined;
-}
+export type { DiscoveredJob } from './discovery-rows.js';
 
 export const BOARD_REFRESH_SECONDS = 3600;
 export const BOARD_BACKOFF_MAX_SECONDS = 7 * 24 * 3600;
@@ -290,8 +278,9 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
                                   ELSE detail_sweep_seq END,
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = least(due_at, ${dueAt(next, at)}),
-          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${CLEAN_READ_SET}`;
+          due_at = least(due_at, ${dueAt(next, at)}${retire.secondLook(check.listing, at)}),
+          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${retire.CLEAN_READ_SET},
+          ${retire.READ_OK_SET(at, check.listing)}`;
     }
     case 'not_modified': {
       const next = check.next;
@@ -304,7 +293,8 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
           due_at = least(due_at, ${dueAt(next, at)}),
-          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${CLEAN_READ_SET}`;
+          paused_until = NULL, paused_reason = NULL, pause_count = 0, ${retire.CLEAN_READ_SET},
+          ${retire.READ_OK_SET(at)}`;
     }
     // A paused board is due again when its pause ends (the review); its failures are untouched.
     case 'paused': {
@@ -315,12 +305,9 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
     }
     // A failing board goes back to the backoff rule on last_checked_at (due_at NULL).
     case 'unsupported':
-      return sql`health = 'unsupported', failure_count = failure_count + 1, due_at = NULL`;
     case 'failed':
-      return sql`health = 'failing', failure_count = failure_count + 1, due_at = NULL`;
-    // T-829: a 404 or 410 read counts towards retiring; the board then waits for the health pass.
     case 'gone':
-      return sql`${GONE_READ_SET}, due_at = NULL`;
+      return retire.failedSet(check, at);
   }
 }
 
@@ -363,7 +350,7 @@ export async function applyBoardCheck(
         RETURNING host_key, paused_until, pause_count`,
   );
   if (lease !== null && (r.rowCount ?? 0) === 0) throw new LeaseLost(lease);
-  if (check.status === 'gone') await settleRetirement(tx, boardId, 'gone');
+  if (check.status === 'gone') await retire.settleRetirement(tx, boardId, 'gone');
   if (check.status !== 'paused' || lease === null) return;
   await tx.execute(sql`INSERT INTO crawl_board_events
       (board_id, kind, reason, pause_count, paused_until, lease_seq, trace_id, created_at)
@@ -422,50 +409,6 @@ export async function markPostingsSeen(
   return r.rowCount ?? 0;
 }
 
-const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
-
-/** One row per posting for the bulk upsert: a posting listed twice keeps its last entry. */
-function discoveredRows(jobs: readonly DiscoveredJob[]) {
-  const byId = new Map<string, DiscoveredJob>();
-  for (const job of jobs) {
-    byId.delete(job.externalId);
-    byId.set(job.externalId, job);
-  }
-  return [...byId.values()].map((job) => {
-    const terms = TermsFlagsSchema.parse(job.termsFlags);
-    const description = storedDescription(job.descriptionText);
-    const hashes = upsertHashes(
-      {
-        title: job.title,
-        locations: job.location === undefined || job.location === '' ? [] : [job.location],
-        description,
-        comp: { min: job.compMin, max: job.compMax, currency: job.compCurrency },
-      },
-      sha256Hex,
-    );
-    return {
-      external_id: job.externalId,
-      canonical_url: job.canonicalUrl,
-      title: job.title,
-      location: job.location ?? null,
-      remote_type: job.remoteType ?? null,
-      // T-822: the bigint columns always carry the pay; the 32-bit ones only a figure that fits.
-      pay_min: job.compMin ?? null,
-      pay_max: job.compMax ?? null,
-      comp_min: int4OrNull(job.compMin),
-      comp_max: int4OrNull(job.compMax),
-      comp_currency: job.compCurrency ?? null,
-      description_text: description,
-      posted_at: job.postedAt?.toISOString() ?? null,
-      terms_flags: terms,
-      normalized_title: hashes.normalizedTitle,
-      description_hash: hashes.descriptionHash,
-      content_hash: hashes.contentHash,
-      listing_hash: job.listingHash ?? null,
-    };
-  });
-}
-
 /**
  * Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags (T-301) and a
  * content hash (T-306): when the hash changes the job's version goes up and it is queued for
@@ -499,26 +442,30 @@ export async function upsertDiscoveredJobs(
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,
                         location, remote_type, comp_min, comp_max, pay_min, pay_max,
-                        comp_currency, description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
+                        comp_currency, employment_type, employment_type_source, description_text,
+                        posted_at, first_seen_at, last_seen_at, terms_flags,
                         normalized_title, description_hash, content_hash, version, enrich_status,
                         listing_hash, content_changed_at)
       SELECT ${input.sourceId}::uuid, ${input.boardId}::uuid,
              (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
              r.external_id, r.canonical_url, r.title, r.location, r.remote_type, r.comp_min,
-             r.comp_max, r.pay_min, r.pay_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
+             r.comp_max, r.pay_min, r.pay_max, r.comp_currency, r.employment_type,
+             r.employment_type_source, r.description_text, r.posted_at, now(), now(),
              r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
              r.listing_hash, now()
         FROM jsonb_to_recordset(${jsonRows(chunk)}::jsonb) AS r(
                external_id text, canonical_url text, title text, location text, remote_type text,
                comp_min integer, comp_max integer, pay_min bigint, pay_max bigint,
-               comp_currency text, description_text text,
-               posted_at timestamptz, terms_flags jsonb, normalized_title text,
+               comp_currency text, employment_type text, employment_type_source text,
+               description_text text, posted_at timestamptz, terms_flags jsonb, normalized_title text,
                description_hash text, content_hash text, listing_hash text)
         LEFT JOIN jobs j ON j.source_id = ${input.sourceId}::uuid AND j.external_id = r.external_id
        WHERE j.id IS NULL OR ${input.touch === true} OR ${needsWrite(input.boardId, input.detailAdds === undefined)}
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = ${keptRemoteType(input.detailAdds)},
+        employment_type = EXCLUDED.employment_type,
+        employment_type_source = EXCLUDED.employment_type_source,
         posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL, closed_reason = NULL,
         missing_count = 0, first_missing_at = NULL,
         terms_flags = EXCLUDED.terms_flags,

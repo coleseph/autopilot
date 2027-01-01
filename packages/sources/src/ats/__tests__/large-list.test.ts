@@ -20,6 +20,8 @@ import { leverConnector as lever } from '../lever.js';
 import { recruiteeConnector as recruitee } from '../recruitee.js';
 
 const MiB = 1024 * 1024;
+/** These tests are about size. The 15 s a request gets run on the real clock, and a busy test machine used them up. */
+const SLOW_MACHINE_MS = 60_000;
 const TEXT = `<p>${'We build tools for people who hire. '.repeat(110)}</p>`;
 const board = (ats: string): BoardRef => ({
   id: '00000000-0000-7000-8000-000000000001',
@@ -32,7 +34,13 @@ const board = (ats: string): BoardRef => ({
 function clientOver(body: Buffer, headers: Record<string, string>) {
   const transport = fakeTransport(() => ({ status: 200, headers, body }));
   const clock = { now: () => 0, sleep: () => Promise.resolve() };
-  const rt = createDiscoveryRuntime({ userAgent: UA, transport, resolve: tableResolver(), clock });
+  const rt = createDiscoveryRuntime({
+    userAgent: UA,
+    transport,
+    resolve: tableResolver(),
+    clock,
+    limits: { timeoutMs: SLOW_MACHINE_MS },
+  });
   return discoveryClient(rt.fetcher, 'api', rt.robots);
 }
 
@@ -197,7 +205,7 @@ describe('a list larger than 5 MiB from a hiring system', () => {
       transport,
       resolve: tableResolver(),
       clock,
-      limits: { maxWireBytes: LIST_MAX_BYTES },
+      limits: { maxWireBytes: LIST_MAX_BYTES, timeoutMs: SLOW_MACHINE_MS },
     });
     const read = (i: number, signal?: AbortSignal, deadlineAtMs?: number) => {
       const slug = `bigco${String(i)}`;

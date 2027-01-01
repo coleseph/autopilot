@@ -1,3 +1,4 @@
+import { gmailMayBeOffered } from './gmail-offer.js';
 import { type App, Tags, Validations } from 'aws-cdk-lib';
 import { AwsSolutionsChecks } from 'cdk-nag';
 import {
@@ -37,7 +38,11 @@ export interface BuiltApp {
  * Builds both environments. `lookup` reads CDK context, then the environment
  * (e.g. `devAccount` falls back to CDK_DEV_ACCOUNT).
  */
-export function buildApp(app: App, lookup?: Lookup): BuiltApp {
+export function buildApp(
+  app: App,
+  lookup?: Lookup,
+  gmailOffered: () => boolean = gmailMayBeOffered,
+): BuiltApp {
   const read: Lookup =
     lookup ??
     ((key) => {
@@ -53,7 +58,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
   const images = rawImages === undefined ? undefined : parseImageDigests(rawImages);
 
   const build = (name: EnvName): BuiltStacks => {
-    const config = loadConfig(name, read);
+    const config = loadConfig(name, read, gmailOffered);
     const env = { account: config.account, region: config.region };
     const next = neighbour(read, name, 1);
     const previous = neighbour(read, name, -1);

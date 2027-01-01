@@ -4,6 +4,9 @@
  */
 export {
   FORMAT_LABEL,
+  KIND_CHOICES,
+  kindViewOf,
+  type KindView,
   stageFactsOf,
   whenInZone,
   INTERVIEW_ERROR as ERROR,

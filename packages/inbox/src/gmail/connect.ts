@@ -14,7 +14,7 @@ import {
   enqueueOutbox,
   getGmailConnection,
   getUndoTarget,
-  gmailConnectionCount,
+  admitGmailConnection,
   gmailMailboxOwner,
   insertGmailConnection,
   listEmailActivity,
@@ -97,6 +97,7 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
     const c = await deps.data.withUserTx(userId, (tx) => getGmailConnection(tx, userId));
     if (c === null)
       return {
+        offered: true,
         connected: false,
         status: 'not_connected',
         mode: null,
@@ -104,6 +105,7 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
         lastSyncAt: null,
       };
     return {
+      offered: true,
       connected: c.status === 'active',
       status: c.status,
       mode: c.mode,
@@ -136,7 +138,7 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
       const owner = await gmailMailboxOwner(tx, profile.emailAddress);
       if (owner !== null && owner !== userId) return 'mailbox_taken' as const;
       if ((await getGmailConnection(tx, userId)) !== null) return 'already_connected' as const;
-      if ((await gmailConnectionCount(tx)) >= cap) return 'cap_reached' as const;
+      if (!(await admitGmailConnection(tx, connectionId, cap))) return 'cap_reached' as const;
       await insertGmailConnection(tx, {
         id: connectionId,
         userId,
