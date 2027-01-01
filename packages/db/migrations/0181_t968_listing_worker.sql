@@ -59,7 +59,7 @@ CREATE POLICY "employer_audit_events_listing_insert" ON "employer_audit_events" 
   WITH CHECK (coalesce(current_setting('app.employer_listing', true), '') = 'on' AND employer_user_id IS NULL);
 --> statement-breakpoint
 -- The candidate tables the functions touch, column by column.
-GRANT SELECT ("id", "source_id", "external_id", "company_id", "title", "location", "remote_type", "comp_min", "comp_max", "pay_min", "pay_max", "comp_currency", "comp_period", "comp_source", "description_text", "posted_at", "first_seen_at", "last_seen_at", "closed_at", "terms_flags", "normalized_title", "description_hash", "content_hash", "version", "enrich_status", "enriched_hash", "dedupe_fingerprint", "form_schema_id", "source_tier", "content_changed_at", "role_id"), INSERT ("source_id", "external_id", "company_id", "title", "location", "remote_type", "comp_min", "comp_max", "pay_min", "pay_max", "comp_currency", "comp_period", "comp_source", "description_text", "posted_at", "first_seen_at", "last_seen_at", "closed_at", "terms_flags", "normalized_title", "description_hash", "content_hash", "version", "enrich_status", "enriched_hash", "dedupe_fingerprint", "form_schema_id", "source_tier", "content_changed_at"), UPDATE ("company_id", "title", "location", "remote_type", "comp_min", "comp_max", "pay_min", "pay_max", "comp_currency", "comp_period", "comp_source", "description_text", "last_seen_at", "closed_at", "normalized_title", "description_hash", "content_hash", "version", "enrich_status", "enriched_hash", "dedupe_fingerprint", "form_schema_id", "source_tier", "content_changed_at") ON "jobs" TO autopilot_migrator;
+GRANT SELECT ("id", "source_id", "external_id", "company_id", "title", "location", "remote_type", "comp_min", "comp_max", "pay_min", "pay_max", "comp_currency", "comp_period", "comp_source", "pay_orig_min", "pay_orig_max", "description_text", "posted_at", "first_seen_at", "last_seen_at", "closed_at", "terms_flags", "normalized_title", "description_hash", "content_hash", "version", "enrich_status", "enriched_hash", "dedupe_fingerprint", "form_schema_id", "source_tier", "content_changed_at", "role_id"), INSERT ("source_id", "external_id", "company_id", "title", "location", "remote_type", "comp_min", "comp_max", "pay_min", "pay_max", "comp_currency", "comp_period", "comp_source", "pay_orig_min", "pay_orig_max", "description_text", "posted_at", "first_seen_at", "last_seen_at", "closed_at", "terms_flags", "normalized_title", "description_hash", "content_hash", "version", "enrich_status", "enriched_hash", "dedupe_fingerprint", "form_schema_id", "source_tier", "content_changed_at"), UPDATE ("company_id", "title", "location", "remote_type", "comp_min", "comp_max", "pay_min", "pay_max", "comp_currency", "comp_period", "comp_source", "pay_orig_min", "pay_orig_max", "description_text", "last_seen_at", "closed_at", "normalized_title", "description_hash", "content_hash", "version", "enrich_status", "enriched_hash", "dedupe_fingerprint", "form_schema_id", "source_tier", "content_changed_at") ON "jobs" TO autopilot_migrator;
 --> statement-breakpoint
 GRANT SELECT ("id", "domain", "normalized_name", "created_at"), INSERT ("name", "normalized_name", "domain") ON "companies" TO autopilot_migrator;
 --> statement-breakpoint
@@ -426,18 +426,21 @@ BEGIN
     FROM jobs j WHERE j.source_id = v_source AND j.external_id = p_job::text;
   v_changed := v_old_hash IS DISTINCT FROM v_hash OR v_was_closed;
   INSERT INTO jobs (source_id, external_id, company_id, title, location, remote_type, comp_min, comp_max, pay_min, pay_max,
-                    comp_currency, comp_period, comp_source, description_text, posted_at, first_seen_at, last_seen_at,
+                    comp_currency, comp_period, comp_source, pay_orig_min, pay_orig_max, description_text, posted_at, first_seen_at, last_seen_at,
                     terms_flags, normalized_title, description_hash, content_hash, version, enrich_status, form_schema_id,
                     source_tier, content_changed_at)
     VALUES (v_source, p_job::text, v_company, v_job.title, v_location, v_job.remote_policy,
             CASE WHEN v_max <= 2147483647 THEN v_min END, CASE WHEN v_max <= 2147483647 THEN v_max END, v_min, v_max,
-            v_job.pay_currency, v_job.pay_period, 'employer', v_job.description, now(), now(), now(),
+            v_job.pay_currency, v_job.pay_period, 'employer',
+            -- T-830: the figures as the employer wrote them, when they are not yearly.
+            CASE WHEN v_job.pay_period <> 'year' THEN v_job.pay_min END, CASE WHEN v_job.pay_period <> 'year' THEN v_job.pay_max END,
+            v_job.description, now(), now(), now(),
             v_terms, p_normalized_title, v_text_hash, v_hash, 1, 'pending', v_form_id, 'employer_posted', now())
     ON CONFLICT (source_id, external_id) DO UPDATE SET
       company_id = EXCLUDED.company_id, title = EXCLUDED.title, location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
       comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max, pay_min = EXCLUDED.pay_min, pay_max = EXCLUDED.pay_max,
       comp_currency = EXCLUDED.comp_currency, comp_period = EXCLUDED.comp_period, comp_source = EXCLUDED.comp_source,
-      description_text = EXCLUDED.description_text, last_seen_at = now(), closed_at = NULL,
+      pay_orig_min = EXCLUDED.pay_orig_min, pay_orig_max = EXCLUDED.pay_orig_max, description_text = EXCLUDED.description_text, last_seen_at = now(), closed_at = NULL,
       normalized_title = EXCLUDED.normalized_title, description_hash = EXCLUDED.description_hash,
       content_hash = EXCLUDED.content_hash, form_schema_id = EXCLUDED.form_schema_id, source_tier = EXCLUDED.source_tier,
       version = CASE WHEN v_changed THEN jobs.version + 1 ELSE jobs.version END,
