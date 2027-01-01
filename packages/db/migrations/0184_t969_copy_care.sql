@@ -15,7 +15,7 @@ CREATE POLICY "employer_audit_events_withdrawn" ON "employer_audit_events" AS PE
 --> statement-breakpoint
 ALTER TABLE "employer_audit_events" DROP CONSTRAINT "employer_audit_events_actor_ck";
 --> statement-breakpoint
-ALTER TABLE "employer_audit_events" ADD CONSTRAINT "employer_audit_events_actor_ck" CHECK ("employer_user_id" IS NOT NULL OR "action" LIKE 'verification.%' OR "action" IN ('job.listed', 'job.rechecked', 'job.held', 'job.closed_due', 'job.staff_cleared', 'job.staff_sent_back', 'application.withdrawn', 'application.shredded'));
+ALTER TABLE "employer_audit_events" ADD CONSTRAINT "employer_audit_events_actor_ck" CHECK ("employer_user_id" IS NOT NULL OR "action" LIKE 'verification.%' OR "action" LIKE 'system.%' OR "action" IN ('job.listed', 'job.rechecked', 'job.held', 'job.closed_due', 'job.staff_cleared', 'job.staff_sent_back', 'application.withdrawn', 'application.shredded'));
 --> statement-breakpoint
 CREATE FUNCTION app_shred_shared_copies(p_limit integer, p_trace text) RETURNS integer
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
@@ -52,6 +52,9 @@ CREATE FUNCTION app_shred_shared_copies(p_limit integer, p_trace text) RETURNS i
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -116,6 +119,9 @@ CREATE FUNCTION app_unreferenced_shared_files(p_keys text[]) RETURNS SETOF text
   SET app.employer_listing = ''
   SET app.in_app_delivery = ''
   SET app.org_unverified = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
+  SET app.route_views = ''
 AS $$
 #variable_conflict use_column
 BEGIN
