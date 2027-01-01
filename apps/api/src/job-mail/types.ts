@@ -34,6 +34,8 @@ export interface JobMailService {
   setupGet(userId: string): Promise<JobMailSetup>;
   setupStart(userId: string): Promise<JobMailSetup>;
   setupShow(userId: string): Promise<{ code: string }>;
+  /** "Send a test": one message to the +jobs address; 429 when sent less than a minute ago. */
+  setupTest(userId: string): Promise<JobMailSetup>;
   /** The Gmail filter file for the person's +jobs address (T-501, T-1017). */
   filters(userId: string): Promise<{ fileName: 'mailFilters.xml'; xml: string }>;
 }

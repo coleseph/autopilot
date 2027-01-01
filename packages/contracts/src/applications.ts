@@ -524,6 +524,15 @@ export const OUTBOX_PAYLOADS = {
   'notify.mail_held': z
     .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
+  /** T-1017: the test message of a set-up goes to the person's +jobs address. The mark is a one-time proof, no secret. */
+  'notify.mail_test': z
+    .object({
+      userId: UUID,
+      /** A random id; its 32 hex digits are the one-time mark in the message's subject. */
+      testId: UUID,
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
   /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
   'gmail.sync': z
     .object({

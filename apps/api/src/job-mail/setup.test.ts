@@ -5,12 +5,20 @@ const db = vi.hoisted(() => ({
   takeSetupCode: vi.fn(),
   startMailSetup: vi.fn(),
   listMailAddresses: vi.fn(),
+  markTestSent: vi.fn(),
+  enqueueOutbox: vi.fn(),
 }));
 const audit = vi.hoisted(() => vi.fn());
 vi.mock('@autopilot/db', () => db);
-vi.mock('@autopilot/observability', () => ({ writeAudit: audit }));
+vi.mock('@autopilot/observability', () => ({
+  writeAudit: audit,
+  currentOrigin: () => ({ carrier: {} }),
+}));
 vi.mock('@autopilot/inbox', () => ({
   readReplyAddresses: () => Promise.resolve({ forwardingAddress: 'f-abc@in.mail.example' }),
+  newTestId: () => '0190a0b0-0000-7000-8000-00000000000a',
+  testMarkOfId: (i: string) => i.replaceAll('-', ''),
+  testMarkHash: (m: string) => `h:${m}`,
 }));
 
 import { createSetupActions } from './setup';
@@ -30,6 +38,8 @@ const row = (over: Record<string, unknown> = {}) => ({
   expiresAt: new Date('2027-01-01T12:30:00Z'),
   hasCode: true,
   shown: false,
+  testSentAt: null,
+  testSeenAt: null,
   ...over,
 });
 
@@ -76,7 +86,30 @@ describe('showing Gmail’s confirmation code once (T-1017, ADR-0043)', () => {
       codeReady: true,
       shown: false,
       forwardingAddress: 'f-abc@in.mail.example',
+      test: 'none',
     });
+  });
+
+  it('sends a test once a minute, queued with the mark, and says when it works or is missing', async () => {
+    db.readOpenMailSetup.mockResolvedValue(row({ hasCode: false }));
+    const sent = await actions().setupTest(USER);
+    expect(sent.test).toBe('none');
+    expect(db.markTestSent).toHaveBeenCalled();
+    expect(db.enqueueOutbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ topic: 'notify.mail_test' }),
+    );
+    db.readOpenMailSetup.mockResolvedValue(row({ testSentAt: new Date(Date.now() - 5_000) }));
+    await expect(actions().setupTest(USER)).rejects.toThrow('Wait a minute');
+    const ago = (ms: number) => new Date(Date.now() - ms);
+    db.readOpenMailSetup.mockResolvedValue(row({ testSentAt: ago(120_000) }));
+    expect((await actions().setupGet(USER)).test).toBe('sent');
+    db.readOpenMailSetup.mockResolvedValue(
+      row({ testSentAt: ago(120_000), testSeenAt: ago(60_000) }),
+    );
+    expect((await actions().setupGet(USER)).test).toBe('works');
+    db.readOpenMailSetup.mockResolvedValue(row({ testSentAt: ago(11 * 60_000) }));
+    expect((await actions().setupGet(USER)).test).toBe('missing');
   });
 
   it('starting needs an address of the person', async () => {

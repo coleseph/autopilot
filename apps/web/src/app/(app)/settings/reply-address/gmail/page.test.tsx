@@ -7,7 +7,11 @@ vi.mock('../../../../../lib/job-mail-api.js', () => ({
   loadReplyAddress: () => Promise.resolve(loads.address),
   loadMailSetup: () => Promise.resolve(loads.setup),
 }));
-vi.mock('./actions.js', () => ({ startAction: () => undefined, showCodeAction: () => undefined }));
+vi.mock('./actions.js', () => ({
+  startAction: () => undefined,
+  showCodeAction: () => undefined,
+  testAction: () => undefined,
+}));
 vi.mock('../../../../../components/show-code-form.js', () => ({
   ShowCodeForm: () => 'SHOW-CODE-BUTTON',
 }));
@@ -67,5 +71,16 @@ describe('Gmail set-up page (T-1017)', () => {
     const out = renderToStaticMarkup(await Page());
     expect(out).toContain('was shown');
     expect(out).not.toContain('SHOW-CODE-BUTTON');
+  });
+
+  it.each([
+    ['sent', 'on its way'],
+    ['works', 'Works'],
+    ['missing', 'did not come back in 10 minutes'],
+  ])('tells the state of the test: %s', async (test, words) => {
+    loads.setup = setup({ test });
+    const out = renderToStaticMarkup(await Page());
+    expect(out).toContain(words);
+    expect(out).toContain('Send a test');
   });
 });

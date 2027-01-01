@@ -147,3 +147,11 @@ export async function markTestSeen(tx: Tx, userId: string, markHash: string): Pr
        AND expires_at > now() RETURNING id`);
   return res.rows.length > 0;
 }
+
+/** The test message may still go: this mark is the one of the person's open set-up and it has not come back. */
+export async function testIsPending(tx: Tx, userId: string, markHash: string): Promise<boolean> {
+  const res = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM mail_setups
+     WHERE user_id = ${userId} AND test_hash = ${markHash} AND test_seen_at IS NULL AND expires_at > now()`);
+  return res.rows.length > 0;
+}

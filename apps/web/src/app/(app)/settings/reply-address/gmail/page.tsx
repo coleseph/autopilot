@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { ShowCodeForm } from '../../../../../components/show-code-form.js';
 import { loadMailSetup, loadReplyAddress } from '../../../../../lib/job-mail-api.js';
 import { serverDeps } from '../../../../../lib/server-api.js';
-import { showCodeAction, startAction } from './actions.js';
+import { showCodeAction, startAction, testAction } from './actions.js';
 
 export const metadata: Metadata = { title: 'Set up Gmail' };
 export const dynamic = 'force-dynamic';
@@ -69,6 +69,14 @@ export default async function GmailSetupPage() {
               <strong>Filters and Blocked Addresses</strong> → <strong>Import filters</strong>. It
               forwards only mail to your +jobs address.
             </li>
+            <li>
+              Press “Send a test”. We send one message to your +jobs address; when it comes back
+              through your rule, this page says it works.
+              <form action={testAction}>
+                <Button type="submit">Send a test</Button>
+              </form>
+              <p role="status">{testWords(s.test)}</p>
+            </li>
           </ol>
           <p>
             <strong>Do not forward all your mail.</strong> The filter names your +jobs address.
@@ -77,4 +85,12 @@ export default async function GmailSetupPage() {
       ) : null}
     </>
   );
+}
+
+function testWords(test: 'none' | 'sent' | 'works' | 'missing'): string {
+  if (test === 'works') return 'Works: the test message came back through your rule.';
+  if (test === 'sent') return 'The test is on its way. Reload this page in a minute.';
+  if (test === 'missing')
+    return 'The test did not come back in 10 minutes. Check that Gmail confirmed the forwarding address (step 2) and that the imported filter is on, then send another test.';
+  return '';
 }

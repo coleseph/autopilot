@@ -64,3 +64,7 @@ export function startMailSetup(deps: SupportApiDeps): Promise<Outcome<api.JobMai
 export function showMailSetupCode(deps: SupportApiDeps): Promise<Outcome<{ code: string }>> {
   return api.showMailSetupCode((fn) => call(deps, fn));
 }
+
+export function sendMailSetupTest(deps: SupportApiDeps): Promise<Outcome<api.JobMailSetup>> {
+  return api.sendMailSetupTest((fn) => call(deps, fn));
+}

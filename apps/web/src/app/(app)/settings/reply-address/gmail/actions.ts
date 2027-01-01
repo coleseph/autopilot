@@ -1,7 +1,11 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { showMailSetupCode, startMailSetup } from '../../../../../lib/job-mail-api.js';
+import {
+  sendMailSetupTest,
+  showMailSetupCode,
+  startMailSetup,
+} from '../../../../../lib/job-mail-api.js';
 import { serverDeps } from '../../../../../lib/server-api.js';
 import { requireSession } from '../../../../../lib/session.js';
 
@@ -25,4 +29,11 @@ export async function showCodeAction(): Promise<CodeState> {
   await requireSession();
   const res = await showMailSetupCode(await serverDeps());
   return res.ok ? { kind: 'code', code: res.value.code } : { kind: 'none' };
+}
+
+/** "Send a test": one message to the +jobs address. Reload the page to see whether it came back. */
+export async function testAction(): Promise<void> {
+  await requireSession();
+  const res = await sendMailSetupTest(await serverDeps());
+  redirect(res.ok ? PAGE : `${PAGE}?error=${res.reason}`);
 }

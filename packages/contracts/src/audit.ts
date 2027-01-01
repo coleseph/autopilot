@@ -157,6 +157,8 @@ export const AUDIT_ACTIONS = [
   'job_mail.setup_start',
   /** T-1017: the person was shown Gmail's confirmation code once. Target is the user; never the code. */
   'job_mail.setup_show',
+  /** T-1017: the person sent the test message of a set-up. Target is the user. */
+  'job_mail.setup_test',
   /** T-863: a visitor without an account pressed "Clear everything". No visitor id, address or fact. */
   'guest.cleared',
   /** T-869: a person saved what their browser's visitor had said. Target is the new profile, the reason the names of what was saved, never a value. */
@@ -281,6 +283,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'job_mail.resume': 'T-1016',
   'job_mail.setup_start': 'T-1017',
   'job_mail.setup_show': 'T-1017',
+  'job_mail.setup_test': 'T-1017',
   'guest.cleared': 'T-863',
   'guest.claimed': 'T-869',
   'guest.discarded': 'T-869',

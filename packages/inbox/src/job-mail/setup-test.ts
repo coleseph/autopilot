@@ -3,13 +3,19 @@
  * notification path. Its subject holds a one-time mark; we keep only the mark's hash, so a copy that comes back
  * through the person's rule shows the rule works, and nothing in the store can make a mark.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 const PREFIX = 'Autopilot test message ';
 const MARK = /\bat-([0-9a-f]{32})\b/u;
 
-/** A new mark: 128 random bits. */
-export const newTestMark = (): string => randomBytes(16).toString('hex');
+/** A new test: a random id, whose 32 hex digits are the mark (122 random bits). */
+export const newTestId = (): string => randomUUID();
+
+/** The mark of a test id. */
+export const testMarkOfId = (testId: string): string => testId.replaceAll('-', '');
+
+/** A new mark. */
+export const newTestMark = (): string => testMarkOfId(newTestId());
 
 /** The subject of the test message. */
 export const testSubject = (mark: string): string => `${PREFIX}at-${mark}`;

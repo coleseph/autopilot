@@ -206,6 +206,8 @@ export const JobMailSetup = z.object({
   shown: z.boolean(),
   /** The forwarding address Gmail is asked to forward to. */
   forwardingAddress: z.string().max(320).nullable(),
+  /** The test message: not sent, sent and waiting, it came back ("works"), or 10 minutes passed without it. */
+  test: z.enum(['none', 'sent', 'works', 'missing']),
 });
 export type JobMailSetup = z.infer<typeof JobMailSetup>;
 
@@ -237,5 +239,19 @@ export const jobMailSetupShow = defineContract({
   path: '/v1/job-mail/setup/show',
   body: strict({}),
   response: z.object({ code: z.string().regex(/^[0-9]{6,12}$/u) }),
+  auth: AUTH,
+});
+
+/**
+ * "Send a test" (T-1017 AC 3): one message to the person's +jobs address through the notification path. When
+ * its copy comes back through their rule the set-up says "works"; after 10 minutes it names the step missing.
+ * One test a minute. 404 when no set-up is open.
+ */
+export const jobMailSetupTest = defineContract({
+  id: 'jobMail.setupTest',
+  method: 'POST',
+  path: '/v1/job-mail/setup/test',
+  body: strict({}),
+  response: JobMailSetup,
   auth: AUTH,
 });

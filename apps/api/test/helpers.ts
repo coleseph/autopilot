@@ -631,6 +631,7 @@ export const fakeJobMail: JobMailService = {
       codeReady: false,
       shown: false,
       forwardingAddress: null,
+      test: 'none' as const,
     }),
   setupStart: () =>
     Promise.resolve({
@@ -639,8 +640,18 @@ export const fakeJobMail: JobMailService = {
       codeReady: false,
       shown: false,
       forwardingAddress: null,
+      test: 'none' as const,
     }),
   setupShow: () => Promise.resolve({ code: '123456789' }),
+  setupTest: () =>
+    Promise.resolve({
+      open: true,
+      expiresAt: '2027-01-01T12:30:00.000Z',
+      codeReady: false,
+      shown: false,
+      forwardingAddress: null,
+      test: 'sent' as const,
+    }),
   correct: () => Promise.resolve({ application: 'none' as const, changed: true }),
   open: (_userId, id) =>
     Promise.resolve({

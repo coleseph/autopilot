@@ -12,6 +12,7 @@ import {
   jobMailSetupGet,
   jobMailSetupShow,
   jobMailSetupStart,
+  jobMailSetupTest,
 } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
@@ -48,6 +49,7 @@ export function registerJobMailRoutes(app: FastifyInstance): void {
   });
   defineRoute(app, jobMailSetupGet, { handler: (c) => svc().setupGet(uid(c)) });
   defineRoute(app, jobMailSetupStart, { handler: (c) => svc().setupStart(uid(c)) });
+  defineRoute(app, jobMailSetupTest, { handler: (c) => svc().setupTest(uid(c)) });
   defineRoute(app, jobMailSetupShow, { handler: (c) => svc().setupShow(uid(c)) });
   defineRoute(app, jobMailResume, { handler: (c) => svc().resume(uid(c)) });
   defineRoute(app, jobMailList, {

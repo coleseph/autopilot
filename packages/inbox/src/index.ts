@@ -14,7 +14,14 @@ export {
   type ReplyAddressKeys,
   type ReplyAddressState,
 } from './job-mail/reply-address.js';
-export { newTestMark, testMarkHash, testMarkOf, testSubject } from './job-mail/setup-test.js';
+export {
+  newTestId,
+  newTestMark,
+  testMarkHash,
+  testMarkOf,
+  testMarkOfId,
+  testSubject,
+} from './job-mail/setup-test.js';
 export {
   CORRECTABLE_CATEGORIES,
   correctJobMail,

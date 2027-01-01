@@ -162,6 +162,10 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'principal',
     'the route passes the principal’s user id to the keyring (T-1017)',
   ),
+  'apps/api/src/job-mail/setup.ts::createSetupActions>setupTest>key::?.get': R(
+    'principal',
+    'the route passes the principal’s user id to the keyring (T-1017)',
+  ),
   'apps/api/src/job-mail/setup.ts::createSetupActions>setupStart>key::?.get': R(
     'principal',
     'the route passes the principal’s user id to the keyring (T-1017)',

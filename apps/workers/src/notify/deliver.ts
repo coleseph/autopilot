@@ -27,9 +27,17 @@ import {
   type OutboxMessage,
   type Tx,
   heldUntold,
+  jobsAddressesOf,
   markTold,
+  testIsPending,
 } from '@autopilot/db';
-import { buildHeldNotice, type HeldReason } from '@autopilot/inbox';
+import {
+  buildHeldNotice,
+  testMarkHash,
+  testMarkOfId,
+  testSubject,
+  type HeldReason,
+} from '@autopilot/inbox';
 import { createLogger, type Logger } from '@autopilot/observability';
 import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { OutboxHandlers } from '../workflows/dispatcher.js';
@@ -424,6 +432,45 @@ export async function sendHeldNotice(
   return 'sent';
 }
 
+/**
+ * T-1017 AC 3: the test message of a Gmail or Outlook set-up. It goes to the person's +jobs address through the
+ * same email port, suppression list and limits as any notice, so it proves the person's rule and nothing else.
+ * It goes only while the mark is the one of the person's open set-up; the outbox may retry it harmlessly.
+ */
+export async function sendSetupTest(
+  deps: NotifyDeps,
+  userId: string,
+  mark: string,
+  baseKey: string,
+): Promise<'sent' | 'skipped'> {
+  const keys = deps.notifyKeys;
+  const plan = await deps.data.withSystemTx(request(userId, 'notify set-up test'), async (tx) => {
+    if (!(await testIsPending(tx, userId, testMarkHash(mark)))) return null;
+    const user = await loadUser(tx, userId);
+    const who = await jobsAddressesOf(tx, userId);
+    if (user === null || who === null) return null;
+    if (
+      keys !== undefined &&
+      (await isEmailSuppressed(
+        tx,
+        addressHashes(keys, user.email).map((h) => h.hash),
+      ))
+    )
+      return null;
+    return { to: who.jobsAddresses[0] ?? null };
+  });
+  if (plan?.to == null) return 'skipped';
+  await guardedEmail(deps.email).send({
+    to: plan.to,
+    subject: testSubject(mark),
+    text: 'This is the test message you asked for. It shows that your rule sends mail for your +jobs address to us. You need do nothing with it.',
+    link: '/settings/reply-address',
+    idempotencyKey: baseKey,
+    kind: 'mail_held',
+  });
+  return 'sent';
+}
+
 /** Send notifications that were deferred by quiet hours and are now due. */
 export async function flushDeferred(deps: NotifyDeps, userId: string): Promise<number> {
   const now = (deps.now ?? (() => new Date()))();
@@ -549,6 +596,9 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
     },
     'notify.send_route_paused': ({ payload: p, idempotencyKey }) =>
       deliverNotification(deps, p.userId, idempotencyKey, sendRoutePausedContent(p.ats, p.count)),
+    'notify.mail_test': async ({ payload: p, idempotencyKey }) => {
+      await sendSetupTest(deps, p.userId, testMarkOfId(p.testId), idempotencyKey);
+    },
     'notify.mail_held': async ({ payload: p, idempotencyKey }) => {
       await sendHeldNotice(deps, p.userId, idempotencyKey);
     },

@@ -16,6 +16,7 @@ import {
   jobMailSetupGet,
   jobMailSetupShow,
   jobMailSetupStart,
+  jobMailSetupTest,
   JOB_MAIL_CORRECTIONS,
   type JobMailCorrection,
   type JobMailItem,
@@ -105,4 +106,9 @@ export function startMailSetup(call: Call): Promise<Outcome<JobMailSetup>> {
 /** Gmail's confirmation code, once. Nothing keeps it: not the page, not a log, not a model. */
 export function showMailSetupCode(call: Call): Promise<Outcome<{ code: string }>> {
   return call((opts) => callRoute(jobMailSetupShow, { body: {} }, opts));
+}
+
+/** "Send a test" to the person's +jobs address; the set-up then reads "works" when it comes back (T-1017). */
+export function sendMailSetupTest(call: Call): Promise<Outcome<JobMailSetup>> {
+  return call((opts) => callRoute(jobMailSetupTest, { body: {} }, opts));
 }
