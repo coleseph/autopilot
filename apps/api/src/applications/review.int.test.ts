@@ -4,7 +4,6 @@ import { UserKey } from '@autopilot/crypto';
 import {
   claimMailAddress,
   encryptField,
-  insertMailAddress,
   mailAddressRef,
   saveApplicationDraft,
   type DataAccess,
@@ -220,8 +219,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
     const address = 'jane.doe.k7m2q9xa@replies.example.test';
     const hash = 'ab'.repeat(32);
     await data.withUserTx(a, async (tx) => {
-      expect(await claimMailAddress(tx, hash)).toBe(true);
-      await insertMailAddress(tx, {
+      const claimed = await claimMailAddress(tx, {
         id,
         userId: a,
         way: 'application',
@@ -230,6 +228,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
         addressHash: hash,
         mailboxHash: null,
       });
+      expect(claimed).toBe(true);
     });
     expect(keyCalls).toBe(0);
     await tdb.pool.query(
