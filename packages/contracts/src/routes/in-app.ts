@@ -20,7 +20,7 @@ const params = strict({ applicationId: Id });
  * Approves and sends in one transaction, as the signed-in person. `draftVersion` and `formVersionId`
  * name what was on the screen; anything newer refuses. A repeat with the same `clientKey` answers the
  * first send. Refusals are 409 with a stable detail code (`state`, `draft_changed`, `form_changed`,
- * `needs_you_open`, `cover_template_pending`, `job_not_listed`, `org_not_verified`, `not_in_app` and
+ * `needs_you_open`, `cover_template_pending`, `employer_confirm_needed`, `job_not_listed`, `org_not_verified`, `not_in_app` and
  * others); nothing is kept then and the application stays in review.
  */
 export const applicationsSend = defineContract({
@@ -34,6 +34,8 @@ export const applicationsSend = defineContract({
     formVersionId: Id,
     /** As in `applications.reviewApprove`: the same press approves the letter as the template. */
     approveCoverTemplate: z.boolean().optional(),
+    /** As in `applications.reviewApprove` (T-998 AC 9): needed when this may be the current employer. */
+    confirmEmployer: z.boolean().optional(),
   }),
   response: z.object({ state: z.literal('submitted'), sentAt: z.iso.datetime() }),
   auth: applicationOwner,
