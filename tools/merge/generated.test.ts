@@ -22,7 +22,8 @@ beforeAll(() => {
   copy = mkdtempSync(join(tmpdir(), 'generated-'));
   const files = execFileSync(
     'git',
-    ['ls-files', '-z', '--', '*.json', 'docs', 'tools', 'packages'],
+    // The launch gate reads the evidence it names, which may be a test or a workflow anywhere.
+    ['ls-files', '-z', '--', '*.json', '.github', 'apps', 'docs', 'infra', 'tools', 'packages'],
     {
       cwd: root,
       encoding: 'utf8',
