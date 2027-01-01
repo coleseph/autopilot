@@ -297,4 +297,5 @@ export {
   seedEmployerOrgForTest,
   seedPlacesForTest,
 } from './employer-seed.js';
+export { inOrder } from './in-order.js';
 export { addRouteHealthRowForTest, setSendRouteAgeForTest } from './send-route-hold.js';
