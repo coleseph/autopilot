@@ -173,3 +173,7 @@ ALTER FUNCTION app_mail_forward_owner(uuid) OWNER TO autopilot_migrator;
 REVOKE ALL ON FUNCTION app_mail_forward_owner(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app_mail_forward_owner(uuid) TO autopilot_forward;
+--> statement-breakpoint
+-- It may ask which rows still owe an object, so that a message that came to two addresses keeps its one
+-- object until both are done (design section 4, step 6).
+GRANT EXECUTE ON FUNCTION app_mail_objects(text[]) TO autopilot_forward;

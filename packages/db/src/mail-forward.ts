@@ -177,3 +177,63 @@ export async function resumeForwarding(tx: Tx, userId: string): Promise<void> {
     UPDATE mail_destinations SET refusals = 0, paused_at = NULL, pause_reason = NULL
      WHERE user_id = ${userId}`);
 }
+
+export interface ForwardRowState {
+  readonly tries: number;
+  readonly acceptedAt: Date | null;
+  readonly deliveredAt: Date | null;
+  readonly delayedAt: Date | null;
+  readonly nextTryAt: Date | null;
+  readonly wantsText: boolean;
+}
+
+const dateOf = (v: string | Date | null): Date | null => (v === null ? null : new Date(v));
+
+/** The row SES's event is about, as the person. Null when it is gone. */
+export async function readForwardRow(tx: Tx, messageId: string): Promise<ForwardRowState | null> {
+  const res = await tx.execute<{
+    tries: number;
+    accepted_at: string | null;
+    delivered_at: string | null;
+    delayed_at: string | null;
+    next_try_at: string | null;
+    wants_text: boolean;
+  }>(sql`
+    SELECT tries, accepted_at, delivered_at, delayed_at, next_try_at,
+           (text_wanted_at IS NOT NULL) AS wants_text
+      FROM mail_forwards WHERE message_id = ${messageId}`);
+  const r = res.rows[0];
+  if (r === undefined) return null;
+  return {
+    tries: r.tries,
+    acceptedAt: dateOf(r.accepted_at),
+    deliveredAt: dateOf(r.delivered_at),
+    delayedAt: dateOf(r.delayed_at),
+    nextTryAt: dateOf(r.next_try_at),
+    wantsText: r.wants_text,
+  };
+}
+
+/** Writes what an event changed in the row (never `tries`: only a claim raises it). */
+export async function saveForwardRow(
+  tx: Tx,
+  messageId: string,
+  row: ForwardRowState,
+  lastResult: string | null,
+): Promise<void> {
+  const iso = (d: Date | null): string | null => (d === null ? null : d.toISOString());
+  await tx.execute(sql`
+    UPDATE mail_forwards
+       SET accepted_at = ${iso(row.acceptedAt)}, delayed_at = ${iso(row.delayedAt)},
+           next_try_at = ${iso(row.nextTryAt)},
+           text_wanted_at = CASE WHEN ${row.wantsText} THEN coalesce(text_wanted_at, now()) ELSE text_wanted_at END,
+           last_result = coalesce(${lastResult}, last_result)
+     WHERE message_id = ${messageId}`);
+}
+
+/** SES found a virus on the way out: the message is held as `virus` and waits for the person. */
+export async function holdForVirus(tx: Tx, messageId: string): Promise<void> {
+  await tx.execute(sql`
+    UPDATE inbound_messages SET state = 'held', held_reason = 'virus'
+     WHERE id = ${messageId} AND state IN ('waiting', 'held')`);
+}
