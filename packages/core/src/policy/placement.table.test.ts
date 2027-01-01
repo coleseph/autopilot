@@ -10,7 +10,7 @@ import {
   type PlacementOutcome,
   type PlacementReasonCode,
 } from './placement.js';
-import { not, SENDABLE, with_ } from './test-helpers.js';
+import { EMPLOYER_REASON_CODES, not, SENDABLE, with_ } from './test-helpers.js';
 
 const RESERVERS_OR_NONE = [...RESERVERS, null] as const;
 
@@ -274,6 +274,14 @@ describe('placeApplication rule table (T-956)', () => {
       'One click: the form asks you to certify this application.',
     ],
     [
+      'a board nobody confirmed (T-894 D5)',
+      { companyConfirmed: false },
+      'click',
+      'company_unconfirmed',
+      'user_choice',
+      'One click: you added this page and we have not confirmed it belongs to this company.',
+    ],
+    [
       'company the person hides from (T-969 D11)',
       { cover: not('company_blocked') },
       'click',
@@ -378,7 +386,12 @@ describe('placeApplication rule table (T-956)', () => {
   });
 
   it('every reason code has a row, and every row is reachable', () => {
-    const covered = new Set([...ROWS.map((r) => r[3]), 'policy_input_invalid']);
+    // The employer reasons have their rows in placement.employer.test.ts.
+    const covered = new Set([
+      ...ROWS.map((r) => r[3]),
+      'policy_input_invalid',
+      ...EMPLOYER_REASON_CODES,
+    ]);
     expect([...PLACEMENT_REASON_CODES].filter((c) => !covered.has(c))).toEqual([]);
   });
 

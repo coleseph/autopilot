@@ -12,6 +12,8 @@ export const REVIEW_OUTCOME_TEXT = {
   no_cover_letter: 'This application has no cover letter to approve.',
   state: 'This application has already moved on. Reload the page to see where it is.',
   client_key_reused: 'That request was already used for something else. Reload and try again.',
+  employer_confirm_needed:
+    'This job may be at your current employer. Confirm that you want to approve it, then try again.',
   unavailable: 'Review is not available right now. Nothing was changed.',
 } as const;
 
@@ -35,6 +37,13 @@ export const REVIEW_DONE_TEXT = {
  */
 export const FIRST_COVER_NOTE =
   'This is the first cover letter for this profile. Approving below approves it too, and later letters for this profile will reuse it as their template. Editing any part afterwards asks you again.';
+
+/** Leaving the review with an edit that is not saved (T-745): asked first, on web and phone. */
+export const UNSAVED_EDIT_WARNING =
+  'You changed a line and have not saved it. Leave without saving?';
+export const UNSAVED_EDIT_BLOCK = 'Save or undo your change first.';
+export const UNSAVED_EDIT_SHEET_WARNING =
+  'You changed this line and have not saved it. Close again to throw the change away, or press Check and save.';
 
 /** After approving on a phone, or at phone width: where to submit (T-732 section 5). */
 export const HANDOFF_PHONE =

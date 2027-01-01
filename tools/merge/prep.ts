@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { git } from './diff.ts';
 import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
+import { mergeReasons, REASONS } from './reasons.ts';
+import { byHand, isPartGenerated } from './part-generated.ts';
 import { keepBothRows, MARKER_SIZE, rowName } from './rows.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
@@ -48,10 +50,9 @@ const isSnapshot = (p: string): boolean =>
   /^packages\/db\/migrations\/meta\/\d+_snapshot\.json$/u.test(p);
 /**
  * Files built from the data registers (docs/security/register and the classification). Every one is
- * checked against its generator in CI: docs/security/tools/check.py for the security docs and the two
- * contracts files, the llm-gateway and observability register tests for the other two. So the reviewers
- * read the register, never these, and prep rebuilds them on main's base, because each carries counts or
- * a hash of the whole register that every other register change moves.
+ * rebuilt and compared in full in CI by `pnpm ci:generated` (generated.ts). So the reviewers read the
+ * register, never these, and prep rebuilds them on main's base, because each carries counts or a hash of
+ * the whole register that every other register change moves.
  */
 export const REGISTER_OUTPUTS: readonly string[] = [
   'docs/security/data-classification.md',
@@ -67,14 +68,14 @@ export const REGISTER_OUTPUTS: readonly string[] = [
   'packages/observability/src/classification.generated.ts',
 ];
 /** The generators of REGISTER_OUTPUTS, each run only when its script is in the tree. */
-const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
+export const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
   ['python3', 'docs/security/tools/gen.py'],
   ['python3', 'packages/llm-gateway/scripts/gen_register.py'],
   ['node', 'tools/observability/gen-classification.mjs'],
   ['python3', 'tools/privacy/gen-register.py'],
 ];
 /** Outputs a generator writes unformatted; prettier runs on them after (as `pnpm gen:privacy` does). */
-const FORMAT_AFTER: readonly string[] = ['packages/core/src/privacy/register.generated.ts'];
+export const FORMAT_AFTER: readonly string[] = ['packages/core/src/privacy/register.generated.ts'];
 
 interface Build {
   readonly outputs: readonly string[];
@@ -84,13 +85,15 @@ interface Build {
   readonly env?: Readonly<Record<string, string>>;
   /** The script writes it unformatted. */
   readonly format?: true;
+  /** The test that compares it in full, for one too slow to rebuild in `pnpm ci:generated`. */
+  readonly comparedBy?: string;
 }
 /**
- * Other files built from reviewed source, each compared with its generator in CI: `gen:api:check`, the
- * `security-docs` job, and the two infra tests themselves. They are slower to build or rarely move, so
- * prep rebuilds them only when main and the branch both changed one (T-861).
+ * Other files built from reviewed source, each compared in full in CI: by `pnpm ci:generated`, or by the
+ * test in `comparedBy`. They are slower to build or rarely move, so prep rebuilds them only when main and
+ * the branch both changed one (T-861).
  */
-const BUILDS: readonly Build[] = [
+export const BUILDS: readonly Build[] = [
   {
     outputs: [
       'packages/contracts/src/openapi.json',
@@ -108,11 +111,13 @@ const BUILDS: readonly Build[] = [
   {
     outputs: ['infra/test/__snapshots__/snapshot.test.ts.snap'],
     script: 'infra/test/snapshot.test.ts',
+    comparedBy: 'infra/test/snapshot.test.ts',
     command: ['pnpm', 'exec', 'vitest', 'run', 'infra/test/snapshot.test.ts', '-u'],
   },
   {
     outputs: ['infra/test/fixtures/auto-lane-flat.json'],
     script: 'infra/test/auto-lane-split.test.ts',
+    comparedBy: 'infra/test/auto-lane-split.test.ts',
     command: ['pnpm', 'exec', 'vitest', 'run', 'infra/test/auto-lane-split.test.ts'],
     env: { UPDATE_AUTO_LANE_FIXTURE: '1' },
     format: true,
@@ -126,6 +131,9 @@ export const isGenerated = (p: string): boolean =>
   isSnapshot(p) ||
   REGISTER_OUTPUTS.includes(p) ||
   BUILDS.some((b) => b.outputs.includes(p));
+
+/** Files whose conflicts need more than main's copy and a generator. */
+const isSource = (p: string): boolean => !isGenerated(p) || isPartGenerated(p);
 
 const run = (cmd: string, args: readonly string[], env: Build['env'] = {}): void => {
   execFileSync(cmd, [...args], { stdio: 'inherit', env: { ...process.env, ...env } });
@@ -154,20 +162,31 @@ function bothRows(path: string): { text: string; rows: readonly string[] } | und
   const name = rowName(path);
   // Stages 1 to 3 of a conflicted file: the common ancestor, the branch's side and main's side.
   const stages = lines(git(['ls-files', '--unmerged', '--', path])).length;
-  if (name === undefined || stages !== 3) return undefined;
+  if (stages !== 3) return undefined;
+  if (path === REASONS) {
+    const [base, branch, main] = [1, 2, 3].map((n) => git(['show', `:${n}:${path}`]));
+    const text = mergeReasons(base ?? '', main ?? '', branch ?? '');
+    return text === undefined ? undefined : { text, rows: ['merged by criterion'] };
+  }
+  const prose = isPartGenerated(path);
+  if (name === undefined && !prose) return undefined;
   const dir = mkdtempSync(join(tmpdir(), 'merge-prep-'));
   try {
     const [base, branch, main] = [1, 2, 3].map((n) => {
       const file = join(dir, String(n));
-      writeFileSync(file, git(['show', `:${n}:${path}`]));
+      const text = git(['show', `:${n}:${path}`]);
+      writeFileSync(file, prose ? byHand(text) : text);
       return file;
     }) as [string, string, string];
     // `git merge-file` exits with the number of conflicts, so its output is written to main's copy.
     try {
       git(['merge-file', '--diff3', `--marker-size=${MARKER_SIZE}`, main, base, branch]);
     } catch {
-      // The conflicts are what keepBothRows reads.
+      // Two edits of the same prose are for a person. In a list, the conflicts are what keepBothRows reads.
+      if (name === undefined) return undefined;
     }
+    if (name === undefined)
+      return { text: readFileSync(main, 'utf8'), rows: ['the prose; the rest is rebuilt'] };
     return keepBothRows(readFileSync(main, 'utf8'), name);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -179,7 +198,7 @@ function mergeMain(): void {
     git(['merge', '--no-ff', '--no-commit', MAIN]);
   } catch {
     const conflicts = lines(git(['diff', '--name-only', '--diff-filter=U']));
-    const source = conflicts.filter((p) => !isGenerated(p));
+    const source = conflicts.filter(isSource);
     const kept = new Map(source.map((p) => [p, bothRows(p)] as const));
     const manual = source.filter((p) => kept.get(p) === undefined);
     if (conflicts.length === 0 || manual.length > 0) {
@@ -194,7 +213,7 @@ function mergeMain(): void {
       git(['add', '--', p]);
       console.log(`kept the rows of both sides in ${p}: ${both.rows.join(', ')}`);
     }
-    for (const p of conflicts.filter(isGenerated)) {
+    for (const p of conflicts.filter((c) => !isSource(c))) {
       if (git(['ls-tree', '--name-only', MAIN, '--', p]) === '') git(['rm', '-q', '-f', '--', p]);
       else git(['checkout', MAIN, '--', p]);
     }
@@ -219,7 +238,7 @@ function renumber(branch: string, now: number): void {
   git(['add', '--all', '--', MIGRATIONS]);
   if (renames.length > 0) {
     const mine = lines(git(['diff', '--cached', '--name-only', '--diff-filter=d', MAIN]));
-    for (const p of mine.filter((f) => !isGenerated(f) && existsSync(f))) {
+    for (const p of mine.filter((f) => isSource(f) && existsSync(f))) {
       const before = readFileSync(p, 'utf8');
       const after = renameTags(before, renames);
       if (after !== before) {

@@ -175,7 +175,8 @@ export const RETENTION_RULES: readonly TableRetention[] = [
   },
   {
     table: 'jobs',
-    register: 'closed jobs kept 2 years for analytics',
+    register:
+      'closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827)',
     rule: { kind: 'age', column: 'closed_at', duration: { amount: 2, unit: 'years' } },
   },
   {
@@ -187,6 +188,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'job_roles',
     register: 'kept; a merged role stays and points at its survivor',
     rule: { kind: 'keep', reason: 'global reference data; a merged role keeps old links working' },
+  },
+  {
+    table: 'start_roles',
+    register: 'with its search row; deleted when the role closes',
+    rule: { kind: 'keep', reason: 'global read model; deleted with its search row (cascade)' },
   },
   {
     table: 'job_search',
@@ -213,11 +219,10 @@ export const RETENTION_RULES: readonly TableRetention[] = [
   },
   {
     table: 'job_enrichments',
-    register: 'unreferenced rows deleted after 90 days (T-307 sweep)',
+    register: 'unreferenced rows deleted after 90 days (T-827)',
     rule: {
       kind: 'keep',
-      reason: 'shared public-posting cache; swept by the T-307 freshness sweep',
-      manual: true,
+      reason: 'shared public-posting cache; swept by discovery.archive_jobs (T-827)',
     },
   },
   {
@@ -809,6 +814,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
   },
   {
+    table: 'employer_answers',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'candidate_visibility',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -846,11 +856,9 @@ export const RETENTION_RULES: readonly TableRetention[] = [
   },
   {
     table: 'posting_quarantine',
-    register: 'until the posting reads again, leaves the listing, or its board is removed',
-    rule: {
-      kind: 'keep',
-      reason: 'crawl state, removed by the refresh that no longer needs it; holds no user data',
-    },
+    register:
+      'until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed',
+    rule: { kind: 'age', column: 'last_seen_at', duration: { amount: 90, unit: 'days' } },
   },
   {
     table: 'crawl_board_events',

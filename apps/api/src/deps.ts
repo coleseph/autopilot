@@ -19,6 +19,7 @@ import type { AiConsentService } from './ai-consent/types';
 import type { CompanyPagesService } from './company-pages/types';
 import type { GuestOfferService } from './start/offer-types';
 import type { StartService } from './start/types';
+import type { CurrentEmployerService } from './current-employer/types';
 import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
 import type { VoiceService } from './voice/types';
@@ -136,6 +137,8 @@ export interface AppDeps {
   guestOffer: GuestOfferService;
   /** The one approval that covers later sends (T-955): the text, the scope, withdrawal; read by `/v1/auth/me`. */
   sendApproval: SendApprovalService;
+  /** The current-employer answers (T-998). */
+  currentEmployer: CurrentEmployerService;
   catalog: CatalogService;
   /** Search across every job (T-961). */
   jobSearch: JobSearchPort;

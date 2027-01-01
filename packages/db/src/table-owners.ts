@@ -170,6 +170,7 @@ export const TABLE_OWNERS: Readonly<
   job_role_events: { side: 'system', why: 'Discovery: role history, platform-internal (T-961)' },
   job_roles: { side: 'system', why: 'Discovery: role identity, platform-internal (T-961)' },
   job_search: { side: 'system', why: 'Discovery: search read model, platform-internal (T-961)' },
+  start_roles: { side: 'system', why: 'Discovery: narrow count table for the start page (T-865)' },
   job_runs: { side: 'system', why: 'Platform: platform-internal (T-703)' },
   job_sources: {
     side: 'candidate',
@@ -238,6 +239,10 @@ export const TABLE_OWNERS: Readonly<
   send_routes: {
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
+  },
+  employer_answers: {
+    side: 'candidate',
+    why: 'Apply engine: the person’s own current employer and whether to apply there (T-998)',
   },
   candidate_visibility: {
     side: 'candidate',

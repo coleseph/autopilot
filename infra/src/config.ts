@@ -17,6 +17,12 @@ export interface EnvConfig {
   /** Fixed AZ names so synth never needs an account lookup (CI synths without credentials). */
   readonly availabilityZones: string[];
   readonly natGateways: number;
+  /**
+   * T-981: how many zones the six interface endpoints that services use are placed in, and how many
+   * the three that only the break-glass machine uses (Session Manager). An interface endpoint costs
+   * the same in every zone, and the other zones reach it across the VPC.
+   */
+  readonly endpointZones: { readonly services: number; readonly breakGlass: number };
   readonly db: {
     readonly instanceClass: string;
     readonly allocatedStorageGiB: number;
@@ -29,6 +35,12 @@ export interface EnvConfig {
   readonly cache: { readonly maxDataGiB: number; readonly maxEcpuPerSecond: number };
   /** Monthly cost budget in USD; alarms at 80% actual and 100% forecast. */
   readonly monthlyBudgetUsd: number;
+  /**
+   * T-981 (Security): the budget that sets the daily limit of the model spend alarm
+   * (`llm-budget-burn`). It is its own number so that raising `monthlyBudgetUsd` for fixed
+   * infrastructure cost never loosens the alarm for runaway model spend.
+   */
+  readonly llmMonthlyBudgetUsd: number;
   /** Optional ACM certificate for the public HTTPS listener. */
   readonly certificateArn: string | undefined;
   /** Optional email for budget alarms (confirmed by the recipient). */
@@ -45,6 +57,12 @@ export interface EnvConfig {
   readonly autoRunnerApiUrl: string | undefined;
   /** ACM certificate (for the host in `autoRunnerApiUrl`) terminated by the internal attempt ALB. */
   readonly autoRunnerApiCertificateArn: string | undefined;
+  /**
+   * How many zones the runner network is built in (T-759): 1 until a hiring system opens to
+   * everyone, then 3 in prod (docs/runbooks/auto-runner-gate.md). Never more than the
+   * environment's own zones. The blocks of three zones are reserved either way.
+   */
+  readonly autoRunnerZones: number;
   /**
    * The sending domain for email (T-717 part 5), such as `mail.example.com`. Unset means no SES
    * identity is created and the workers keep the memory sender (staging before DNS is ready).
@@ -189,12 +207,17 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       ),
     },
   };
+  const zones = (available: number) => ({
+    autoRunnerZones: runnerZonesOf(lookup(`${name}AutoRunnerZones`), name, available),
+  });
   if (name === 'prod') {
     return {
       ...base,
+      ...zones(3),
       vpcCidr: '10.20.0.0/16',
       availabilityZones: azs(region, 3),
       natGateways: 3,
+      endpointZones: { services: 3, breakGlass: 1 },
       db: {
         instanceClass: 'm7g.large',
         allocatedStorageGiB: 50,
@@ -204,7 +227,8 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
         deletionProtection: true,
       },
       cache: { maxDataGiB: 5, maxEcpuPerSecond: 50_000 },
-      monthlyBudgetUsd: 1000,
+      monthlyBudgetUsd: 1150,
+      llmMonthlyBudgetUsd: 1000,
       logLock: { mode: 'compliance', days: 365 },
       retainData: true,
     };
@@ -214,9 +238,11 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
     // deletion protection on. Log objects use governance mode so a mistake can still be cleaned up.
     return {
       ...base,
+      ...zones(2),
       vpcCidr: '10.15.0.0/16',
       availabilityZones: azs(region, 2),
       natGateways: 2,
+      endpointZones: { services: 1, breakGlass: 1 },
       db: {
         instanceClass: 't4g.large',
         allocatedStorageGiB: 20,
@@ -226,16 +252,19 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
         deletionProtection: true,
       },
       cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
-      monthlyBudgetUsd: 300,
+      monthlyBudgetUsd: 850,
+      llmMonthlyBudgetUsd: 300,
       logLock: { mode: 'governance', days: 30 },
       retainData: true,
     };
   }
   return {
     ...base,
+    ...zones(2),
     vpcCidr: '10.10.0.0/16',
     availabilityZones: azs(region, 2),
     natGateways: 1,
+    endpointZones: { services: 1, breakGlass: 1 },
     db: {
       instanceClass: 't4g.medium',
       allocatedStorageGiB: 20,
@@ -245,7 +274,8 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       deletionProtection: true,
     },
     cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
-    monthlyBudgetUsd: 150,
+    monthlyBudgetUsd: 550,
+    llmMonthlyBudgetUsd: 150,
     logLock: { mode: 'governance', days: 30 },
     retainData: false,
   };
@@ -337,6 +367,18 @@ function vapidPublicKeyOf(value: string | undefined): string | undefined {
     throw new Error('VapidPublicKey must be the 87-character base64url public key');
   }
   return value;
+}
+
+/** `<env>AutoRunnerZones`: a whole number from 1 to the environment's zones; unset means 1. */
+function runnerZonesOf(raw: string | undefined, name: EnvName, available: number): number {
+  if (raw === undefined) return 1;
+  const zones = /^[1-3]$/u.test(raw) ? Number(raw) : Number.NaN;
+  if (!(zones >= 1 && zones <= available)) {
+    throw new Error(
+      `${name}AutoRunnerZones must be a whole number from 1 to ${String(available)}, the zones ${name} has.`,
+    );
+  }
+  return zones;
 }
 
 function azs(region: string, count: number): string[] {

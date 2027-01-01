@@ -29,6 +29,7 @@ import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
 import { auditEvents } from './schema/platform.js';
+import { sentTimeOf } from './sent-time.js';
 import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
 import { reviewReadyObserver, type ReviewReadyLane } from './review-ready.js';
 import { afterCommit, type Tx } from './tx.js';
@@ -282,7 +283,7 @@ export async function applyTransition(
   const oneTap = event === 'demote_lane' || event === 'undo_system_skip';
   await tx
     .update(applications)
-    .set({ state: result.to, ...(oneTap ? { lane: 'one_tap' } : {}) })
+    .set({ state: result.to, ...(oneTap ? { lane: 'one_tap' } : {}), ...sentTimeOf(event) })
     .where(eq(applications.id, row.id));
   // T-956 deferral: wait until the next UTC midnight, never earlier than an existing wait (the
   // guard trigger refuses that too).

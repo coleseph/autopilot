@@ -60,6 +60,9 @@ import {
   experienceItemCreate,
   experienceItemDelete,
   experienceItemUpdate,
+  experienceResumeFile,
+  experienceResumeGet,
+  experienceScreen,
 } from './experience';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
@@ -153,6 +156,7 @@ import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
+import { currentEmployerGet, currentEmployerPatch, currentEmployerPut } from './current-employer';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
 import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
@@ -206,6 +210,9 @@ export const routes = {
   'experience.itemCreate': experienceItemCreate,
   'experience.itemUpdate': experienceItemUpdate,
   'experience.itemDelete': experienceItemDelete,
+  'experience.resumeGet': experienceResumeGet,
+  'experience.resumeFile': experienceResumeFile,
+  'experience.screen': experienceScreen,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
   'files.get': filesGet,
@@ -293,6 +300,9 @@ export const routes = {
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
+  'currentEmployer.get': currentEmployerGet,
+  'currentEmployer.patch': currentEmployerPatch,
+  'currentEmployer.put': currentEmployerPut,
   'sendApproval.get': sendApprovalGet,
   'sendApproval.grant': sendApprovalGrant,
   'sendApproval.narrow': sendApprovalNarrow,

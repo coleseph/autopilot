@@ -205,3 +205,88 @@ describe('InterviewsScreen failures and offline (T-927 part 1)', () => {
     expect(screen.getByTestId(`interview-dismiss-${id(3)}`)).toBeDisabled();
   });
 });
+
+describe('InterviewsScreen T-847 part 4', () => {
+  const unlinked = item(4, { applicationId: null });
+  const apps: Answer = {
+    status: 200,
+    body: {
+      items: [
+        {
+          id: id(9),
+          title: 'Platform Engineer',
+          company: 'Acme',
+          profile: 'Main',
+          state: 'applied',
+          lane: null,
+          updatedAt: '2026-12-20T09:00:00.000Z',
+          strength: null,
+          ready: false,
+        },
+      ],
+      nextCursor: null,
+      total: 1,
+    },
+  };
+
+  it('T-847 AC 1: an unlinked interview asks which application it is, and one tap links it', async () => {
+    const r = rig({
+      [LIST]: list(unlinked),
+      'GET /v1/applications': apps,
+      [`POST /v1/interviews/${id(4)}/link`]: done('to_schedule', 4),
+    });
+    await show(r);
+    expect(await screen.findByText('Which application is this?')).toBeTruthy();
+    expect(screen.getByText('Interview request: Say which application this is')).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId(`interview-link-app-${id(4)}-${id(9)}`));
+    expect(await screen.findByTestId('interviews-notice')).toHaveTextContent(/Linked/u);
+    expect(r.posts()).toEqual([
+      { key: `POST /v1/interviews/${id(4)}/link`, body: { applicationId: id(9) } },
+    ]);
+  });
+});
+
+describe('InterviewsScreen T-847 part 4, invitation details', () => {
+  it('T-847 AC 3, AC 4: a cancelled interview says so, names one next step and offers no join button', async () => {
+    const cancelled = item(5, {
+      status: 'scheduled',
+      scheduledAt: iso(48 * HOUR),
+      cancelledAt: iso(-HOUR),
+      invitation: {
+        endsAt: null,
+        timeZone: null,
+        location: 'https://meet.google.com/abc-defg-hij',
+        meetingUrl: 'https://meet.google.com/abc-defg-hij',
+        format: 'video',
+        interviewers: ['Dana Recruiter'],
+      },
+    });
+    await show(rig({ [LIST]: list(cancelled) }));
+    expect(await screen.findByText('Cancelled by the employer')).toBeTruthy();
+    expect(screen.getByText('Interview: Check your email for a new time')).toBeTruthy();
+    expect(screen.getByText('Video call')).toBeTruthy();
+    expect(screen.getByText('Interviewers: Dana Recruiter')).toBeTruthy();
+    expect(screen.queryByTestId(`interview-join-${id(5)}`)).toBeNull();
+  });
+
+  it('T-847 AC 4: a live invitation shows its kind and a join button', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    const live = item(6, {
+      status: 'scheduled',
+      scheduledAt: iso(48 * HOUR),
+      invitation: {
+        endsAt: null,
+        timeZone: null,
+        location: null,
+        meetingUrl: 'https://meet.google.com/abc-defg-hij',
+        format: 'video',
+        interviewers: [],
+      },
+    });
+    await show(rig({ [LIST]: list(live) }));
+    await fireEvent.press(await screen.findByTestId(`interview-join-${id(6)}`));
+    expect(open).toHaveBeenCalledWith('https://meet.google.com/abc-defg-hij');
+    expect(screen.getByText('Interview: Prepare for the interview')).toBeTruthy();
+    open.mockRestore();
+  });
+});

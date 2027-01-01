@@ -168,6 +168,37 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     expect(sh('status', '--porcelain')).toBe('');
   });
 
+  it('keeps the prose of both sides in a file generated in part, and stops on two edits of it (T-887)', () => {
+    const file = 'docs/security/threat-model.md';
+    const doc = (first: string, rows: string, last: string): string =>
+      `${first}\n\n<!-- BEGIN GENERATED: threats -->\n${rows}\n<!-- END GENERATED: threats -->\n\n${last}\n`;
+    put('docs/security/tools/gen.py', '# generator\n');
+    put(file, doc('first', 'base rows', 'last'));
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    put(file, doc('first', 'main rows', "main's last"));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(file, doc('my first', 'my rows', 'last'));
+    save();
+    expect(prep()).toMatchObject({ status: 0 });
+    // The stubbed generator leaves the part between the markers empty; the real one fills it.
+    expect(readFileSync(join(dir, file), 'utf8')).toBe(
+      doc('my first', '', "main's last").replace('-->\n\n<!-- END', '-->\n<!-- END'),
+    );
+
+    sh('checkout', '-q', 'main');
+    put(file, doc("main's first", 'more main rows', "main's last"));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(file, doc('my other first', 'my rows', "main's last"));
+    save();
+    const r = prep();
+    expect(r.status).toBe(1);
+    expect(r.err).toContain(file);
+  });
+
   it('stops on two edits of one register row and says so by file (T-861 AC 3)', () => {
     const rows = 'docs/security/register/tables/01_identity.py';
     put(rows, 'table("users", "S1")\n');
@@ -184,6 +215,38 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     expect(r.status).toBe(1);
     expect(r.err).toContain(rows);
     expect(sh('rev-parse', 'HEAD')).toBe(head);
+    expect(sh('status', '--porcelain')).toBe('');
+  });
+
+  it('merges trace reasons by criterion, and stops on two reasons for one (T-887)', () => {
+    const reasons = 'docs/plan/trace-reasons.json';
+    const file = (e: Record<string, string>): string =>
+      `${JSON.stringify(
+        Object.fromEntries(Object.entries(e).map(([k, reason]) => [k, { reason }])),
+        null,
+        2,
+      )}\n`;
+    put(reasons, file({ 'T-1 AC 1': 'a', 'T-2 AC 1': 'b' }));
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    put(reasons, file({ 'T-1 AC 1': 'a', 'T-3 AC 1': 'main' }));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(reasons, file({ 'T-1 AC 1': 'a', 'T-2 AC 1': 'b', 'T-4 AC 1': 'mine' }));
+    save();
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(readFileSync(join(dir, reasons), 'utf8')).toBe(
+      file({ 'T-1 AC 1': 'a', 'T-3 AC 1': 'main', 'T-4 AC 1': 'mine' }),
+    );
+
+    sh('checkout', '-q', 'main');
+    put(reasons, file({ 'T-1 AC 1': 'one way' }));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(reasons, file({ 'T-1 AC 1': 'another' }));
+    save();
+    expect(prep()).toMatchObject({ status: 1 });
     expect(sh('status', '--porcelain')).toBe('');
   });
 

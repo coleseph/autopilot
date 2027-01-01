@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 175
     # T-833: the report names the step that failed.
     outputs:
-      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.search.outcome == 'failure' && 'Job search' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || steps.unchanged.outcome == 'failure' && 'Refreshing 300,000 unchanged jobs' || steps.crawl.outcome == 'failure' && 'Crawler list-first simulation, three days' || steps.recall.outcome == 'failure' && 'Vector recall with filters' || '' }}
+      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.search.outcome == 'failure' && 'Job search' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || steps.unchanged.outcome == 'failure' && 'Refreshing 300,000 unchanged jobs' || steps.archive.outcome == 'failure' && 'A year of turnover on 300,000 open jobs' || steps.crawl.outcome == 'failure' && 'Crawler list-first simulation, three days' || steps.recall.outcome == 'failure' && 'Vector recall with filters' || '' }}
     permissions:
       contents: read
     services:
@@ -35,6 +35,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+          --shm-size=3g
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -81,6 +82,15 @@ jobs:
         env:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           T826_JOBS: '300000'
+      # T-827 AC 1 and 3 at full size: a year in which 8% of the open jobs change every week.
+      - name: A year of turnover on 300,000 open jobs (text stays under 1.5 times the open jobs)
+        id: archive
+        if: ${{ !cancelled() }}
+        timeout-minutes: 45
+        run: pnpm exec vitest run --project integration apps/workers/src/discovery/job-archive.int.test.ts --silent=false
+        env:
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          T827_OPEN: '300000'
       # T-821: from day 3 the simulation also checks that the detail queue stays drained while the
       # lists keep their turn. It runs when an earlier step failed too, so one breach does not hide
       # another.
@@ -92,6 +102,7 @@ jobs:
         env:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           T821_SIM_DAYS: '3'
+      # Its parallel index build needs 2 GB of /dev/shm: the service's --shm-size above.
       - name: Vector recall with filters, 100,000 jobs (T-831, recall at 200 of 0.95 or more)
         id: recall
         if: ${{ !cancelled() }}

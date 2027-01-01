@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
 import { defineContract, withMobile, type AuthPolicy } from '../route';
+import { MAX_RENDERED_RESUME_BYTES, ResumeFormat } from './review';
 
 /**
  * Experience bank contracts (docs/design/T-203.md section 3.2). The import routes start and report
@@ -96,6 +97,15 @@ const DateInput = strict({
   precision: Precision,
 });
 const FactText = z.string().trim().min(3).max(500);
+
+/**
+ * T-741 D11: every saved text goes through the screen. `cut` and `unsure` answer 400
+ * `invalid_request` with the detail code `screen_cut` or `screen_unsure` (the message of the
+ * second is the one fixed question); neither says what was found. The page then offers
+ * `experience.screen` for the text without the cut part, or sends the same body again with
+ * `aboutWork: true`, which saves an unsure text with a mark and never a cut one.
+ */
+const AboutWork = z.literal(true).optional();
 const Metric = strict({
   value: z.number(),
   unit: z.string().trim().min(1).max(40),
@@ -218,6 +228,7 @@ export const experienceFactUpdate = defineContract({
   params: FactParams,
   body: strict({
     text: FactText.optional(),
+    aboutWork: AboutWork,
     neverUse: z.boolean().optional(),
     verified: z.boolean().optional(),
     isPublic: z.boolean().optional(),
@@ -242,6 +253,7 @@ export const experienceFactCreate = defineContract({
   body: strict({
     itemId: Id.nullable(),
     text: FactText,
+    aboutWork: AboutWork,
     metric: Metric.nullable().optional(),
     tools: Tools.optional(),
   }),
@@ -250,6 +262,7 @@ export const experienceFactCreate = defineContract({
 });
 
 const ItemBody = {
+  aboutWork: AboutWork,
   kind: ItemKind.optional(),
   employer: z.string().trim().min(1).max(200).nullable().optional(),
   location: z.string().trim().min(1).max(200).nullable().optional(),
@@ -289,4 +302,65 @@ export const experienceItemDelete = defineContract({
   params: ItemParams,
   response: z.object({ deleted: z.literal(true) }),
   auth: withMobile(itemOwner),
+});
+
+/**
+ * The first resume, put together by code from the person's confirmed facts (T-741 part 2,
+ * docs/design/T-741.md D9). Each line is one fact's text with that fact's id. `leftOut` lists the
+ * facts that did not become a line and the reason code, never their text.
+ */
+export const FirstResume = z.object({
+  sections: z.array(
+    z.object({
+      itemId: Id,
+      kind: ItemKind,
+      title: z.string(),
+      employer: z.string().nullable(),
+      startDate: z.iso.date().nullable(),
+      endDate: z.iso.date().nullable(),
+      isCurrent: z.boolean(),
+      lines: z.array(z.object({ factId: Id, text: z.string() })),
+    }),
+  ),
+  skills: z.array(z.string()),
+  leftOut: z.array(z.object({ factId: Id, code: z.string() })),
+});
+export type FirstResume = z.infer<typeof FirstResume>;
+
+export const experienceResumeGet = defineContract({
+  id: 'experience.resumeGet',
+  method: 'GET',
+  path: '/v1/experience/resume',
+  response: FirstResume,
+  auth: WEB_AUTH,
+});
+
+/**
+ * The first resume as a PDF or Word file, rendered on request and not stored, so a deleted fact is
+ * not still in a file of ours. 409 `no_confirmed_facts` when no fact is confirmed, 409
+ * `name_missing` when the account has no name to put at the top.
+ */
+export const experienceResumeFile = defineContract({
+  id: 'experience.resumeFile',
+  method: 'GET',
+  path: '/v1/experience/resume/file',
+  query: strict({ format: ResumeFormat }),
+  response: z.object({
+    filename: z.string().min(1).max(255),
+    mimeType: z.string().min(1).max(127),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    size: z.number().int().positive().max(MAX_RENDERED_RESUME_BYTES),
+    contentBase64: z.base64(),
+  }),
+  auth: WEB_AUTH,
+  rateLimit: 'render',
+});
+/** T-741 D11: the text without the part that the screen cut, for the page to offer. Stores and logs nothing. */
+export const experienceScreen = defineContract({
+  id: 'experience.screen',
+  method: 'POST',
+  path: '/v1/experience/screen',
+  body: strict({ text: z.string().min(1).max(2000) }),
+  response: z.object({ result: z.enum(['clean', 'cut', 'unsure']), text: z.string() }),
+  auth: WEB_AUTH,
 });

@@ -3,7 +3,7 @@
  * Both are checked against the call's worst-case cost before the model is called, and both
  * fail closed: if spend cannot be read, the call is refused.
  */
-import type { RouteName } from './routing.js';
+import { ROUTING_TABLE, type RouteName, type RouteShare } from './routing.js';
 
 export interface BudgetLimits {
   /** Per user per UTC day, micro-dollars. */
@@ -19,6 +19,30 @@ export const DEFAULT_LIMITS: BudgetLimits = {
   routeDailyMicros: {},
   defaultRouteDailyMicros: 50_000_000,
 };
+
+/**
+ * A user's daily limits per share, in micro-dollars (T-980 D2). Without the port, `userDailyMicros`
+ * holds for both shares, so every test and tool keeps its behaviour.
+ */
+export interface UserLimits {
+  readonly peopleMicros: number;
+  readonly backgroundMicros: number;
+}
+
+export interface UserLimitsPort {
+  /** Throws when the plan cannot be read; the gateway then refuses the call (budget_unavailable). */
+  forUser(userId: string): Promise<UserLimits>;
+}
+
+/** The share a route spends from (T-980 D1). */
+export function routeShare(route: RouteName): RouteShare {
+  return ROUTING_TABLE[route].share;
+}
+
+/** The user limit that applies to a call of `route`. */
+export function userLimitFor(limits: UserLimits, share: RouteShare): number {
+  return share === 'people' ? limits.peopleMicros : limits.backgroundMicros;
+}
 
 export function routeLimit(limits: BudgetLimits, route: RouteName): number {
   return limits.routeDailyMicros[route] ?? limits.defaultRouteDailyMicros;
@@ -57,6 +81,8 @@ export interface BudgetRequest {
   readonly worstMicros: number;
   readonly userLimitMicros: number;
   readonly routeLimitMicros: number;
+  /** Whose share the hold counts against (T-980). Absent: `people`, as before. */
+  readonly share?: RouteShare;
   readonly at: Date;
   /**
    * A batch hold (T-713 part 3): shared, user-less, expires after `BATCH_HOLD_HOURS` instead of
@@ -77,7 +103,7 @@ export interface BudgetHold {
 
 export type BudgetDecision =
   | { readonly ok: true; readonly hold: BudgetHold }
-  | { readonly ok: false; readonly denied: 'user' | 'route' | 'batches' };
+  | { readonly ok: false; readonly denied: 'user' | 'route' | 'batches' | 'pot' };
 
 /**
  * Atomic budgets (T-712): `reserve` counts settled spend plus every open hold and, only if the

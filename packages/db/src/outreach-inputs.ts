@@ -5,6 +5,7 @@
  */
 import { postingTermsFrom, type RequirementLike } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
+import { onUnconfirmedBoard } from './board-visibility.js';
 import type { Hmac } from './schema/columns.js';
 import type { RoleBucket } from './contacts.js';
 import type { Tx } from './tx.js';
@@ -110,6 +111,8 @@ export async function loadProspectRows(
       FROM best b
       JOIN jobs j ON j.id = b.job_id
       JOIN companies c ON c.id = j.company_id
+     -- T-894 D5: a company nobody confirmed is not looked up for people to write to.
+     WHERE NOT ${onUnconfirmedBoard('j')}
      ORDER BY b.score DESC, b.job_id
      LIMIT ${MAX_PROSPECT_ROWS}`);
   return res.rows.flatMap((r) => (MATCH_STATUS.has(r.status) ? [toProspect(r)] : []));

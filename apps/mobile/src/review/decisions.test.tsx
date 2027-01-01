@@ -1,6 +1,12 @@
 // T-919 decisions: approve names the version on screen, refusals use web's words, writes never retry.
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
-import { HANDOFF_PHONE, REVIEW_DONE_TEXT, refusalText } from '@autopilot/app-client/review';
+import {
+  EMPLOYER_CONFIRM_LABEL,
+  HANDOFF_PHONE,
+  REVIEW_DONE_TEXT,
+  UNSAVED_EDIT_SHEET_WARNING,
+  refusalText,
+} from '@autopilot/app-client/review';
 import { UNKNOWN_OUTCOME } from '../data';
 import { DRAFT_CHANGED_PHONE } from './copy';
 import { APPROVED, BASE, conflict, ok, review, rig } from './testing/rig';
@@ -18,6 +24,23 @@ describe('approve (T-919 AC 1)', () => {
     expect(String(sent?.body?.clientKey)).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
     );
+  });
+
+  it('T-998 AC 9: a job at the excluded employer shows the warning and approves only after the confirmation', async () => {
+    const { calls } = await rig({
+      [`GET ${BASE}`]: [
+        ok(review({ atExcludedEmployer: true })),
+        ok(review({ atExcludedEmployer: true, state: 'approved' })),
+      ],
+      [`POST ${BASE}/approve`]: APPROVED,
+    });
+    expect(await screen.findByText(/may be your current employer/u)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    await userEvent.press(screen.getByRole('checkbox', { name: EMPLOYER_CONFIRM_LABEL }));
+    await userEvent.press(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText(HANDOFF_PHONE)).toBeOnTheScreen();
+    const sent = calls.find((c) => c.key === `POST ${BASE}/approve`);
+    expect(sent?.body).toMatchObject({ draftVersion: 3, confirmEmployer: true });
   });
 
   it('when the draft changed, shows the new version and asks again with its version', async () => {
@@ -175,5 +198,26 @@ describe('edit a line (T-919 AC 2)', () => {
     await waitFor(() => {
       expect(calls.filter((c) => c.key === `GET ${BASE}`)).toHaveLength(2);
     });
+  });
+});
+
+describe('unsaved edit on the phone (T-745 part 2)', () => {
+  it('closing a changed, unsaved line warns once, then drops the change', async () => {
+    await rig({ [`GET ${BASE}`]: ok(review()) });
+    await userEvent.press(await screen.findByRole('button', { name: 'Edit this line' }));
+    await userEvent.type(screen.getByLabelText('Text'), ' and more');
+    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByText(UNSAVED_EDIT_SHEET_WARNING)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Check and save' })).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Check and save' })).toBeNull();
+  });
+
+  it('closing an untouched line asks nothing', async () => {
+    await rig({ [`GET ${BASE}`]: ok(review()) });
+    await userEvent.press(await screen.findByRole('button', { name: 'Edit this line' }));
+    await userEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(UNSAVED_EDIT_SHEET_WARNING)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check and save' })).toBeNull();
   });
 });

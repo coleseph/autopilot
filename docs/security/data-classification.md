@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-150 tables, 1622 columns: 5 S3, 92 S2, 873 S1, 652 S0.
+152 tables, 1660 columns: 5 S3, 96 S2, 885 S1, 674 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`profile_resume_variants`](#profile_resume_variants) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`profile_answer_overrides`](#profile_answer_overrides) | Profiles | user | yes | S3 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`experience_items`](#experience_items) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`experience_facts`](#experience_facts) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`experience_facts`](#experience_facts) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`projects`](#projects) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`skills`](#skills) | Experience | user | yes | S1 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`resume_imports`](#resume_imports) | Experience | user | yes | S2 | T-203 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -54,10 +54,10 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
-| [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics |
+| [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827) |
 | [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
 | [`geo_places`](#geo_places) | Discovery | global | no | S0 | T-306 | versioned; GeoNames cities15000 (CC BY 4.0) |
-| [`job_enrichments`](#job_enrichments) | Discovery | global | no | S0 | T-306 | unreferenced rows deleted after 90 days (T-307 sweep) |
+| [`job_enrichments`](#job_enrichments) | Discovery | global | no | S0 | T-306 | unreferenced rows deleted after 90 days (T-827) |
 | [`job_raw`](#job_raw) | Discovery | global | no | S0 | T-301 | 90 days |
 | [`job_requirements`](#job_requirements) | Discovery | global | no | S0 | T-306 | with the job |
 | [`job_knockouts`](#job_knockouts) | Discovery | global | no | S0 | T-306 | with the job |
@@ -161,9 +161,10 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
-| [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
+| [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`employer_answers`](#employer_answers) | Apply engine | user | yes | S2 | T-998 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`guest_starts`](#guest_starts) | Start chat | system | yes | S2 | T-863 | 24 hours after the last action |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
 | [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
@@ -171,6 +172,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
+| [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
 
 ## 3. Columns by table
 
@@ -417,6 +419,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `start_precision` | S1 |  | year \| month |
 | `end_precision` | S1 |  |  |
 | `is_current` | S1 |  |  |
+| `about_work_hash` | S2 |  | hash of the title and employer the person confirmed to be about their work after the screen was unsure (T-741 D11); never the text |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -443,6 +446,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `span_start` | S1 |  | offsets into the import's normalized text |
 | `span_end` | S1 |  |  |
 | `text_hash` | S1 |  | sha256 of the normalized fact text, for dedupe |
+| `about_work_hash` | S2 |  | hash of the text the person confirmed to be about their work after the screen was unsure (T-741 D11); an edit clears it |
 | `user_edited_at` | S1 |  | merges never overwrite an edited fact |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -764,6 +768,9 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `confirmed_via` | S0 |  | import, domain_link or staff; null means not confirmed (T-894) |
 | `confirm_checked_at` | S0 |  | the weekly domain check |
 | `confirm_blocked_at` | S0 |  | set by a staff withdrawal; import and domain_link may not confirm while set |
+| `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
+| `gone_first_at` | S0 |  | when the first of those reads happened |
+| `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -816,7 +823,7 @@ Owner **global** · RLS **no** · item T-301 · retention: kept
 
 #### jobs
 
-Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 years for analytics
+Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827)
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
@@ -841,6 +848,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `first_seen_at` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
+| `closed_reason` | S0 |  | board_gone when the board was retired; null when its listing closed it (T-829) |
 | `missing_count` | S0 |  | consecutive complete listings without the job |
 | `first_missing_at` | S0 |  |  |
 | `content_hash` | S0 |  |  |
@@ -913,7 +921,7 @@ Owner **global** · RLS **no** · item T-306 · retention: versioned; GeoNames c
 
 #### job_enrichments
 
-Owner **global** · RLS **no** · item T-306 · retention: unreferenced rows deleted after 90 days (T-307 sweep)
+Owner **global** · RLS **no** · item T-306 · retention: unreferenced rows deleted after 90 days (T-827)
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
@@ -991,6 +999,7 @@ Owner **global** · RLS **no** · item T-308 · retention: with the job
 | `job_id` | S0 |  |  |
 | `model` | S0 |  |  |
 | `vector` | S0 |  |  |
+| `half` | S0 |  | the vector at half precision, filled by the database (T-886) |
 | `content_hash` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
@@ -1033,6 +1042,9 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `skip_reason` | S1 | F |  |
 | `saved_at` | S1 |  |  |
 | `skipped_at` | S1 |  |  |
+| `rerank_key` | S1 | F | hash of what the stored model answer was about (T-979 D1); never logged or exported |
+| `rerank_tries` | S1 |  | tries for this key that brought no answer (T-979 D5) |
+| `rerank_tried_at` | S1 |  | when the last try was, on the database clock |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1487,6 +1499,7 @@ Invitation content follows the email data's retention (T-847 AC 5).
 | `meeting_url` | S2 | U | https link on a known video host; opened by the person, never fetched by us |
 | `format` | S1 |  |  |
 | `interviewers` | S2 |  | names only, at most five, never addresses |
+| `organizer_hash` | S1 |  | salt and HMAC-SHA256 of the ORGANIZER address; the address is never stored; a later invitation may move or cancel only if it matches |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1871,7 +1884,8 @@ Settled model spend per user per UTC day and per route per UTC day (T-712). Writ
 | `user_id` | S1 |  | set for a user's daily total; NULL for a route's total |
 | `route` | S0 |  | set for a route's daily total; NULL for a user's total |
 | `day` | S0 |  |  |
-| `spent_micros` | S1 |  |  |
+| `spent_micros` | S1 |  | a user's people share (drafts someone waits for); a route's or pot's total |
+| `background_micros` | S1 |  | a user's background share (T-980): match scoring, email reading |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -1892,6 +1906,8 @@ Worst-case spend held for one in-flight model call (T-712). Written only through
 | `state` | S0 |  | open \| settled \| released |
 | `expires_at` | S0 |  | an open reservation stops counting after 15 minutes; a batch hold after up to 26 hours |
 | `batch` | S0 |  | true for a batch hold (T-713 part 3): shared, at most 2 open per route |
+| `share` | S0 |  | people \| background (T-980): whose share of the user's day the hold counts against |
+| `pot` | S0 |  | people \| background \| NULL (T-980): the pot it counts against; NULL for an older process's hold |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -2845,7 +2861,7 @@ T-951: the board it created is a global company_boards row and stays; a worker w
 
 #### posting_quarantine
 
-Owner **global** · RLS **no** · item T-822 · retention: until the posting reads again, leaves the listing, or its board is removed
+Owner **global** · RLS **no** · item T-822 · retention: until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed
 
 Postings a board lists but that could not be read. Never holds posting text. Holds no user data.
 
@@ -2915,6 +2931,26 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
+
+### Apply engine
+
+#### employer_answers
+
+Owner **user** · RLS **yes** · item T-998 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-998: no row means not asked yet, and an unanswered question is never read as no. A list: two jobs are two rows. Leaves with the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | employer \| none: a named employer, or the one stored state for no employer now |
+| `answer` | S1 |  | never \| usual \| left for an employer row; null for none |
+| `employer_name` | S2 | FN | as the person typed or confirmed it; never in a log, event or model call |
+| `name_key` | S2 | N | the name folded for matching (normalizeCompanyName); never in a log, event or model call |
+| `company_id` | S1 |  | the company once known; null for an employer with no company record yet |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 ### Start chat
 
@@ -3041,4 +3077,30 @@ Counts only; holds no card and no user id.
 | `region_code` | S0 |  |  |
 | `card_count` | S0 |  |  |
 | `refreshed_at` | S0 |  |  |
+
+### Discovery
+
+#### start_roles
+
+Owner **global** · RLS **no** · item T-865 · retention: with its search row; deleted when the role closes
+
+One narrow row for each role that may be counted for a visitor of the start page. Holds no text and nothing a visitor said (T-865 D2).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_id` | S0 |  |  |
+| `title_id` | S0 |  |  |
+| `level` | S0 |  |  |
+| `work_type` | S0 |  |  |
+| `refuses_sponsor` | S0 |  |  |
+| `needs_us_person` | S0 |  |  |
+| `needs_clearance` | S0 |  |  |
+| `pay_top_usd` | S0 |  |  |
+| `mode` | S0 |  |  |
+| `remote_us` | S0 |  |  |
+| `in_us` | S0 |  |  |
+| `place_ids` | S0 |  |  |
+| `states` | S0 |  |  |
+| `first_listed_at` | S0 |  |  |
+| `hidden` | S0 |  |  |
 
