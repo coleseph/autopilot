@@ -34,8 +34,6 @@ import type { Database, UserTx } from '../deps';
 import type { Answer, Confirm, Create, NotesService } from './notes-types';
 import { checkDates, factHash, screenedMark } from './service';
 
-export type { NotesService } from './notes-types';
-
 const db = (tx: UserTx): Tx => tx as Tx;
 
 /** The per-note key service: the API makes the key and opens it (ADR-0026 amendment). */
@@ -44,7 +42,7 @@ interface NoteKeys {
   open(userId: string, noteId: string, wrapped: Uint8Array): Promise<NoteKey>;
 }
 
-export interface NotesServiceOptions {
+interface NotesServiceOptions {
   readonly db: Database;
   /** Without it the routes answer `unavailable`: no key, no draft. */
   readonly noteKeys?: NoteKeys;
