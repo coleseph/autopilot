@@ -17,7 +17,7 @@ import {
   type TailoredSection,
 } from '@autopilot/core';
 import { REASON_TEXT } from '../jobs/view.js';
-import { sendView, type InAppJob, type SendView } from './send.js';
+import { inAppSendView, type InAppJob, type InAppSendView } from './in-app-send.js';
 
 export type AnswerSource = 'bank' | 'pack' | 'derived' | 'composed' | 'needs_you';
 
@@ -159,7 +159,7 @@ export interface ReviewView {
   /** Why this application is with the person and was not sent for them, one sentence a reason (T-956). */
   readonly placementReasons: readonly string[];
   /** Set for a job in the app: the screen offers Send in place of Approve (T-969). */
-  readonly send: SendView | null;
+  readonly send: InAppSendView | null;
 }
 
 export const SOURCE_LABEL: Readonly<Record<AnswerSource, string>> = {
@@ -302,7 +302,7 @@ export function buildReviewView(data: ReviewData): ReviewView {
     canApprove: approveBlocker === null,
     approveBlocker,
     placementReasons: placementReasonLines(data.placementReasons ?? []),
-    send: sendView(data, approveBlocker),
+    send: inAppSendView(data, approveBlocker),
   };
 }
 

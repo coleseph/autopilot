@@ -39,7 +39,7 @@ row("Review, edit, approve, skip", ["review/[applicationId]"],
     "applications.review applications.reviewEdit applications.reviewApprove applications.reviewSkip applications.reviewApproveCover applications.resumeFile",
     "T-919", "Source facts open on tap instead of hover")
 row("Send to an employer in the app, what you shared, withdraw", [],
-    a("review/[applicationId]", "sendAction") + a("applications/[applicationId]", "withdrawAction"),
+    a("review/[applicationId]", "sendInAppAction") + a("applications/[applicationId]", "withdrawAction"),
     "applications.send applications.receipt applications.withdraw", "T-919",
     "Taking an application back asks once more on the phone (T-969)")
 row("Copy sheet for manual jobs", ["applications/[applicationId]/copy", "applications/[applicationId]/copy/[fieldId]"],

@@ -14,9 +14,9 @@ import {
   sendRefusalText,
   sendReview,
   type ReviewView,
-  type SendOutcome,
-  type SendPress,
-  type SendView,
+  type InAppSendOutcome,
+  type InAppSendPress,
+  type InAppSendView,
 } from '@autopilot/app-client/review';
 import { useWrite } from '../data';
 import { Button, Stack, Text } from '../ui';
@@ -24,12 +24,12 @@ import { SEND_CHANGED_PHONE, clientKeyOf } from './copy';
 import type { DecisionNote } from './decision';
 import { DecisionStatus } from './parts';
 
-type Press = Omit<SendPress, 'clientKey'>;
+type Press = Omit<InAppSendPress, 'clientKey'>;
 const send = (call: Call, press: Press, ctx: { readonly idempotencyKey: string }) =>
   sendReview(call, { ...press, clientKey: clientKeyOf(ctx.idempotencyKey) });
 
 /** What the phone says after a press. Where web asks for a reload, the phone has already loaded. */
-function noteOf(out: SendOutcome): DecisionNote {
+function noteOf(out: InAppSendOutcome): DecisionNote {
   if (out.ok) return { tone: 'success', text: SENT };
   const text = Object.hasOwn(SEND_CHANGED_PHONE, out.kind)
     ? SEND_CHANGED_PHONE[out.kind as keyof typeof SEND_CHANGED_PHONE]
@@ -57,10 +57,10 @@ export function SendInApp({
   reload,
 }: {
   readonly view: ReviewView;
-  readonly send: SendView;
+  readonly send: InAppSendView;
   readonly reload: () => void;
 }) {
-  const write = useWrite<Press, SendOutcome>(send);
+  const write = useWrite<Press, InAppSendOutcome>(send);
   const [note, setNote] = useState<DecisionNote | null>(null);
   const press = async (formVersionId: string) => {
     setNote(null);

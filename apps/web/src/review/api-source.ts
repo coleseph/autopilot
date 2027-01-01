@@ -43,7 +43,7 @@ export function createApiReviewSource(): ReviewSource {
       decide((c) =>
         api.approveReview(c, applicationId, draftVersion, clientKey, withCoverTemplate === true),
       ),
-    async send(press) {
+    async sendInApp(press) {
       const d = await deps();
       const res = await api.sendReview((fn) => call(d, fn), press);
       return res.ok ? res.value : null;

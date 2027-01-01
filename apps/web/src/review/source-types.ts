@@ -4,8 +4,8 @@ import type {
   ResumeFormat,
   ReviewData,
   ReviewOutcome,
-  SendOutcome,
-  SendPress,
+  InAppSendOutcome,
+  InAppSendPress,
 } from '@autopilot/app-client/review';
 
 export {
@@ -31,7 +31,7 @@ export interface ReviewSource {
     withCoverTemplate?: boolean,
   ): Promise<ReviewOutcome>;
   /** Approves and sends to an employer in the app (T-969). Null: no answer, so it may have gone out. */
-  send(press: SendPress): Promise<SendOutcome | null>;
+  sendInApp(press: InAppSendPress): Promise<InAppSendOutcome | null>;
   skip(applicationId: string, reason: string, clientKey: string): Promise<ReviewOutcome>;
   /** The tailored resume as a PDF or DOCX file (T-704 part 2). Read only; the API audits the download. */
   resumeFile(applicationId: string, format: ResumeFormat): Promise<ResumeFileOutcome>;

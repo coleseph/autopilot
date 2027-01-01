@@ -201,7 +201,7 @@ export function createFixtureReviewSource(): ReviewSource & {
       }
       return Promise.resolve(OK);
     },
-    send: ({ applicationId: id, formVersionId }) => {
+    sendInApp: ({ applicationId: id, formVersionId }) => {
       const data = store.get(id);
       if (data?.inApp?.formVersionId !== formVersionId)
         return Promise.resolve({ ok: false, kind: 'form_changed' });

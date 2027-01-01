@@ -29,7 +29,7 @@ import { APPROVED_NOTE } from './copy';
 import { useDecision } from './decision';
 import { Bullet } from './edit';
 import { Answers, DecisionStatus, Requirements, SourceFacts } from './parts';
-import { SendInApp } from './send';
+import { SendInApp } from './in-app-send';
 
 export const reviewKey = (applicationId: string): string =>
   keyOf(applicationsReview.id, { params: { applicationId } });
