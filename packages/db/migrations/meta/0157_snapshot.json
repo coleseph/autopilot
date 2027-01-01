@@ -1,5 +1,5 @@
 {
-  "id": "0d7c46e2-35d4-4596-9b75-3c47198afab6",
+  "id": "1b09b0bc-da0b-48d4-9225-df08195a6426",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6236,6 +6236,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "employment_type": {
+          "name": "employment_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "employment_type_source": {
+          "name": "employment_type_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6678,6 +6690,18 @@
         "jobs_comp_source_ck": {
           "name": "jobs_comp_source_ck",
           "value": "\"jobs\".\"comp_source\" in ('ats', 'text')"
+        },
+        "jobs_employment_type_ck": {
+          "name": "jobs_employment_type_ck",
+          "value": "\"jobs\".\"employment_type\" in ('full_time', 'part_time', 'contract', 'internship', 'temporary')"
+        },
+        "jobs_employment_type_source_ck": {
+          "name": "jobs_employment_type_source_ck",
+          "value": "\"jobs\".\"employment_type_source\" in ('ats', 'title')"
+        },
+        "jobs_employment_type_pair_ck": {
+          "name": "jobs_employment_type_pair_ck",
+          "value": "(\"jobs\".\"employment_type\" is null) = (\"jobs\".\"employment_type_source\" is null)"
         },
         "jobs_duplicate_not_self_ck": {
           "name": "jobs_duplicate_not_self_ck",
