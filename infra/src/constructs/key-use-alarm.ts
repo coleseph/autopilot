@@ -33,6 +33,11 @@ export interface KeyUseAlarmProps {
   readonly exceptRole?: iam.IRole;
   /** Like `exceptRole`, for a key more than one role may use: counts callers outside all of them. */
   readonly exceptRoles?: readonly iam.IRole[];
+  /**
+   * AWS services use this key for themselves (SES writes the mail, SNS fills the queue): do not count
+   * calls that carry a service as their identity. The key policy names which services may.
+   */
+  readonly exceptAwsServices?: boolean;
   /** KMS operations to count (default Decrypt only). */
   readonly eventNames?: readonly string[];
   /** Count only AccessDenied calls, on any key (CloudTrail may omit the resource on denials). */
@@ -86,7 +91,12 @@ export class KeyUseAlarm extends Construct {
               ),
             ),
           ),
-          logs.FilterPattern.stringValue('$.userIdentity.type', '!=', 'AssumedRole'),
+          props.exceptAwsServices === true
+            ? logs.FilterPattern.all(
+                logs.FilterPattern.stringValue('$.userIdentity.type', '!=', 'AssumedRole'),
+                logs.FilterPattern.stringValue('$.userIdentity.type', '!=', 'AWSService'),
+              )
+            : logs.FilterPattern.stringValue('$.userIdentity.type', '!=', 'AssumedRole'),
         ),
       );
     if (props.deniedOnly === true)
