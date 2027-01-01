@@ -1,9 +1,5 @@
 {
-<<<<<<<< HEAD:packages/db/migrations/meta/0185_snapshot.json
-  "id": "b4803552-fd96-4a88-aa33-010e5d27ef1a",
-========
-  "id": "1d58cb6d-e942-428b-a1f6-7ea57e4a0f8c",
->>>>>>>> 97a07e736 (T-865: part 3b, the sample jobs: a card view, the newest roles that fit, one for each company):packages/db/migrations/meta/0155_snapshot.json
+  "id": "4c1fe76a-6b66-451e-bd69-7dc96170909d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
