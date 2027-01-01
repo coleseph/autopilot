@@ -47,7 +47,7 @@ const LIMITS: Readonly<Record<string, 'min' | 'max'>> = {
 
 /** What else decides how strict the type check and the lint run are: scripts, compiler options, tool versions. */
 const TOOLING =
-  /(^|\/)(package\.json|tsconfig[^/]*\.json|\.prettierrc[^/]*)$|^pnpm-(lock|workspace)\.yaml$/u;
+  /(^|\/)(package\.json|tsconfig[^/]*\.json|turbo\.json|\.npmrc|\.prettierrc[^/]*)$|^pnpm-(lock|workspace)\.yaml$/u;
 
 /** Whether a change to this file can make a gate more lenient (handed-over.ts). */
 export const isGate = (path: string): boolean =>
