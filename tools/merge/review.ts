@@ -18,6 +18,8 @@ export interface Verdict {
   readonly sha: string | undefined;
   /** The reviewer looked at the test, limit and gate changes ("Test changes: approved"). */
   readonly testChanges: boolean;
+  /** When it was written. */
+  readonly at?: string;
 }
 
 const HEADER = /^\W*(Watchdog|Second) Opus (?:[a-z]+[ -])*(?:review|check)(?: \([^)]*\))?:(.*)$/iu;
@@ -49,7 +51,7 @@ export function verdictsIn(comments: readonly Comment[]): Verdict[] {
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     .flatMap((c) => {
       const v = parseVerdict(c.body);
-      return v === undefined ? [] : [v];
+      return v === undefined ? [] : [{ ...v, at: c.at }];
     });
 }
 

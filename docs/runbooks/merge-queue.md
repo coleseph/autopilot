@@ -134,7 +134,7 @@ Test changes: approved
 
 A first line that is not a plain approval ("in substance", "but", a condition) counts as changes requested. Put remarks below it.
 
-`pnpm merge:lock` lists what would be held, before you push. When the approval arrives after the job failed, the queue re-runs the job; nobody has to push.
+`pnpm merge:lock` lists what would be held, before you push. When the approval arrives after the job failed, the queue re-runs the job; nobody has to push. It does so at most three times, and once more for every approval that is newer than the last run. The job carries an approval to a newer commit by the queue's own rule (`tools/merge/carry.ts`), so a train that rebuilds an infra snapshot for its main does not wait for a second review (T-887).
 
 The job runs the base branch's copy of the rules, so a pull request cannot loosen them for itself.
 
