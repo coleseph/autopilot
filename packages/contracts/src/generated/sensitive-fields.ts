@@ -14,6 +14,7 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'enc_address',
   'enc_answers',
   'enc_auth_secret',
+  'enc_code',
   'enc_device_token',
   'enc_extracted_text',
   'enc_reading',

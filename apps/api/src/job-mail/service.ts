@@ -26,7 +26,12 @@ import {
   type JobMailRow,
   type Tx,
 } from '@autopilot/db';
-import { mailCopyRef, type MailCopyReader, type UserKey } from '@autopilot/crypto';
+import {
+  mailCopyRef,
+  type MailCopyReader,
+  type MailSetupReader,
+  type UserKey,
+} from '@autopilot/crypto';
 import {
   chooseReplyAddress,
   correctJobMail,
@@ -35,6 +40,7 @@ import {
 } from '@autopilot/inbox';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import type { UserTx } from '../deps';
+import { createSetupActions } from './setup';
 import type { JobMailService } from './types';
 
 /** A mail of any category that is held needs the person; a sign-in code and a rejection stay apart. */
@@ -100,6 +106,8 @@ export interface ReplyAddressSetup {
 }
 
 export interface JobMailOptions {
+  /** T-1017: the key that opens Gmail's confirmation code; without it no set-up is open. */
+  readonly setup?: Pick<MailSetupReader, 'open'>;
   readonly addresses?: ReplyAddressSetup;
   readonly copies?: { readonly store: CopyStore; readonly keys: CopyKeys };
   /** Counts one opening for the person; throws `rate_limited` past the hourly cap. */
@@ -206,6 +214,11 @@ function forwardingActions(db: JobMailOptions['db']) {
 export function createJobMailService(opts: JobMailOptions): JobMailService {
   return {
     ...forwardingActions(opts.db),
+    ...createSetupActions(
+      opts.setup === undefined || opts.addresses === undefined
+        ? undefined
+        : { keys: opts.setup, keyring: opts.addresses.keyring, db: opts.db },
+    ),
     async list(tx: unknown, userId, page) {
       const rows = await listJobMail(tx as Tx, userId, page.limit + 1, page.offset);
       return rows.map(toItem);

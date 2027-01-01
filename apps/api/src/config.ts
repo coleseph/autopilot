@@ -198,6 +198,8 @@ export const BootSchema = ConfigSchema.extend({
   /** T-1015: the bucket and key of the 7-day readable copies of employers' replies; both or neither. */
   JOB_MAIL_COPY_BUCKET: optional(z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)),
   KMS_MAIL_COPY_KEY_ID: optional(z.string().min(1)),
+  /** T-1017: the key that opens Gmail's confirmation code for the person it was sent for. */
+  KMS_MAIL_SETUP_KEY_ID: optional(z.string().min(1)),
   /** T-1017: the mail domain and the key behind address hashes (the gate's own); both or neither. Unset: the choice of address is not open. */
   JOB_MAIL_DOMAIN: optional(z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/)),
   JOB_MAIL_ADDRESS_KEY: optional(z.string().min(43).max(512)),
@@ -402,7 +404,8 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     GROUPS.storage.some(has) ||
     has('KMS_CREDENTIALS_KEY_ID') ||
     has('KMS_IMPORT_KEY_ID') ||
-    has('KMS_MAIL_COPY_KEY_ID');
+    has('KMS_MAIL_COPY_KEY_ID') ||
+    has('KMS_MAIL_SETUP_KEY_ID');
   if (usesAws && !has('AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
   if (has('JOB_MAIL_DOMAIN') !== has('JOB_MAIL_ADDRESS_KEY'))

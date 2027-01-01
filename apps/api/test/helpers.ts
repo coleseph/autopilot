@@ -624,6 +624,23 @@ export const fakeJobMail: JobMailService = {
   release: (_u, ids) => Promise.resolve({ released: ids.length }),
   rejections: (_u, mode) => Promise.resolve({ mode }),
   resume: () => Promise.resolve({ resumed: true as const }),
+  setupGet: () =>
+    Promise.resolve({
+      open: false,
+      expiresAt: null,
+      codeReady: false,
+      shown: false,
+      forwardingAddress: null,
+    }),
+  setupStart: () =>
+    Promise.resolve({
+      open: true,
+      expiresAt: '2027-01-01T12:30:00.000Z',
+      codeReady: false,
+      shown: false,
+      forwardingAddress: null,
+    }),
+  setupShow: () => Promise.resolve({ code: '123456789' }),
   correct: () => Promise.resolve({ application: 'none' as const, changed: true }),
   open: (_userId, id) =>
     Promise.resolve({

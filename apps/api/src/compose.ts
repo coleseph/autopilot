@@ -20,6 +20,7 @@ import {
   AwsKms,
   ImportKeyService,
   MailCopyReader,
+  MailSetupReader,
   LocalKms,
   type KeyManagementService,
 } from '@autopilot/crypto';
@@ -426,6 +427,9 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
             },
           }),
       ...(copies === undefined ? {} : { copies }),
+      ...(ctx.cfg.KMS_MAIL_SETUP_KEY_ID === undefined
+        ? {}
+        : { setup: new MailSetupReader(keys.kms, ctx.cfg.KMS_MAIL_SETUP_KEY_ID) }),
     }),
     insights: createInsightsService(),
     visibility: createVisibilityService(),

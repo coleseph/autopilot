@@ -3,6 +3,7 @@ import type {
   JobMailCorrection,
   JobMailItem,
   JobMailText,
+  JobMailSetup,
 } from '@autopilot/contracts';
 
 /** Employers' replies to an address of ours (T-1015). */
@@ -29,6 +30,10 @@ export interface JobMailService {
   release(userId: string, ids: readonly string[]): Promise<{ released: number }>;
   rejections(userId: string, mode: 'forward' | 'summary'): Promise<{ mode: 'forward' | 'summary' }>;
   resume(userId: string): Promise<{ resumed: true }>;
+  /** T-1017: the set-up of Gmail forwarding, its confirmation code shown once. */
+  setupGet(userId: string): Promise<JobMailSetup>;
+  setupStart(userId: string): Promise<JobMailSetup>;
+  setupShow(userId: string): Promise<{ code: string }>;
   /** The Gmail filter file for the person's +jobs address (T-501, T-1017). */
   filters(userId: string): Promise<{ fileName: 'mailFilters.xml'; xml: string }>;
 }

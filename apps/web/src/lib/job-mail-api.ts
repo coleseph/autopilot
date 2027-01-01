@@ -52,3 +52,15 @@ export function chooseRejectionMail(
 export function resumeJobMail(deps: SupportApiDeps): Promise<Outcome<{ resumed: true }>> {
   return api.resumeJobMail((fn) => call(deps, fn));
 }
+
+export function loadMailSetup(deps: SupportApiDeps): Promise<Outcome<api.JobMailSetup>> {
+  return api.loadMailSetup((fn) => call(deps, fn));
+}
+
+export function startMailSetup(deps: SupportApiDeps): Promise<Outcome<api.JobMailSetup>> {
+  return api.startMailSetup((fn) => call(deps, fn));
+}
+
+export function showMailSetupCode(deps: SupportApiDeps): Promise<Outcome<{ code: string }>> {
+  return api.showMailSetupCode((fn) => call(deps, fn));
+}

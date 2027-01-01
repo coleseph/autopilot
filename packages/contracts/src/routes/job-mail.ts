@@ -191,3 +191,51 @@ export const jobMailResume = defineContract({
   response: z.object({ resumed: z.literal(true) }),
   auth: AUTH,
 });
+
+/**
+ * T-1017 (docs/design/T-1013.md section 8): set up Gmail's forwarding to our address. A set-up is open for
+ * 30 minutes; Gmail's confirmation code, when it comes, is shown once to the person who started it.
+ */
+export const JobMailSetup = z.object({
+  /** False when none is open (never started, ended, or the code was shown). */
+  open: z.boolean(),
+  expiresAt: z.iso.datetime().nullable(),
+  /** The code has come and can be shown now. It is never part of this answer. */
+  codeReady: z.boolean(),
+  /** The code was shown already; it cannot be shown again. */
+  shown: z.boolean(),
+  /** The forwarding address Gmail is asked to forward to. */
+  forwardingAddress: z.string().max(320).nullable(),
+});
+export type JobMailSetup = z.infer<typeof JobMailSetup>;
+
+export const jobMailSetupGet = defineContract({
+  id: 'jobMail.setupGet',
+  method: 'GET',
+  path: '/v1/job-mail/setup',
+  response: JobMailSetup,
+  auth: AUTH,
+});
+
+/** Opens a set-up for the person's forwarding address (an earlier one ends). 404 until they have one. */
+export const jobMailSetupStart = defineContract({
+  id: 'jobMail.setupStart',
+  method: 'POST',
+  path: '/v1/job-mail/setup',
+  body: strict({}),
+  response: JobMailSetup,
+  auth: AUTH,
+});
+
+/**
+ * Shows Gmail's confirmation code, once, to the person whose set-up it is. The code is never stored in
+ * the open, logged, or sent to a model (ADR-0043). 404 when there is none to show, or it was shown.
+ */
+export const jobMailSetupShow = defineContract({
+  id: 'jobMail.setupShow',
+  method: 'POST',
+  path: '/v1/job-mail/setup/show',
+  body: strict({}),
+  response: z.object({ code: z.string().regex(/^[0-9]{6,12}$/u) }),
+  auth: AUTH,
+});

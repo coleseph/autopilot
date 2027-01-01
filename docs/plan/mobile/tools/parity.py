@@ -67,8 +67,8 @@ row("Voice profile: samples and banned phrases", ["answers/voice"], a("answers",
 row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction"), "onboarding.get onboarding.recordStep", "T-925")
 row("Replies from employers (our address)", ["inbox/replies", "inbox/replies/[id]"], a("inbox/replies", "correctAction releaseAction"), "jobMail.list jobMail.open jobMail.correct jobMail.release", "web-only",
     "T-1015: the list of mail that came to an address of ours; the phone shows it after the forwarder (T-1016)")
-row("Address for employers (our address or your own rule)", ["settings/reply-address", "settings/reply-address/outlook"], a("settings/reply-address", "chooseAction rejectionAction resumeAction") + a("settings/reply-address/filters", "GET"),
-    "jobMail.addressGet jobMail.addressChoose jobMail.filters jobMail.rejections jobMail.resume", "web-only",
+row("Address for employers (our address or your own rule)", ["settings/reply-address", "settings/reply-address/outlook", "settings/reply-address/gmail"], a("settings/reply-address", "chooseAction rejectionAction resumeAction") + a("settings/reply-address/filters", "GET") + a("settings/reply-address/gmail", "startAction showCodeAction"),
+    "jobMail.addressGet jobMail.addressChoose jobMail.filters jobMail.rejections jobMail.resume jobMail.setupGet jobMail.setupStart jobMail.setupShow", "web-only",
     "T-1017: the choice; the set-up pages need a computer")
 row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "modeAction undoAction disconnectAction"),
     "inbox.gmail_status inbox.gmail_mode_put inbox.gmail_activity inbox.gmail_undo inbox.gmail_disconnect", "T-926")

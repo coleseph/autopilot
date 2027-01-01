@@ -13,9 +13,13 @@ import {
   jobMailRejections,
   jobMailRelease,
   jobMailResume,
+  jobMailSetupGet,
+  jobMailSetupShow,
+  jobMailSetupStart,
   JOB_MAIL_CORRECTIONS,
   type JobMailCorrection,
   type JobMailItem,
+  type JobMailSetup,
   type JobMailText,
   type ReplyAddress,
 } from '@autopilot/contracts';
@@ -23,7 +27,7 @@ import type { Call } from '../call.js';
 import type { Outcome } from '../outcome.js';
 import { LIST_PAGE_SIZE } from '../page-size.js';
 
-export type { JobMailCorrection, JobMailItem, JobMailText, ReplyAddress };
+export type { JobMailCorrection, JobMailItem, JobMailSetup, JobMailText, ReplyAddress };
 export { JOB_MAIL_CORRECTIONS };
 
 export function loadJobMail(call: Call): Promise<Outcome<readonly JobMailItem[]>> {
@@ -86,4 +90,19 @@ export function chooseRejectionMail(
 /** Starts forwarding again after a pause (T-1016). */
 export function resumeJobMail(call: Call): Promise<Outcome<{ resumed: true }>> {
   return call((opts) => callRoute(jobMailResume, { body: {} }, opts));
+}
+
+/** Where the person's Gmail set-up stands (T-1017). The answer never holds the code. */
+export function loadMailSetup(call: Call): Promise<Outcome<JobMailSetup>> {
+  return call((opts) => callRoute(jobMailSetupGet, {}, opts));
+}
+
+/** Opens a set-up for 30 minutes: Gmail is asked to forward to our address, and its code will be shown here. */
+export function startMailSetup(call: Call): Promise<Outcome<JobMailSetup>> {
+  return call((opts) => callRoute(jobMailSetupStart, { body: {} }, opts));
+}
+
+/** Gmail's confirmation code, once. Nothing keeps it: not the page, not a log, not a model. */
+export function showMailSetupCode(call: Call): Promise<Outcome<{ code: string }>> {
+  return call((opts) => callRoute(jobMailSetupShow, { body: {} }, opts));
 }
