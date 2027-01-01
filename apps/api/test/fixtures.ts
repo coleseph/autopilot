@@ -262,6 +262,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'billing.portal': { passStatusFor: { mobile: 400, mobile_other: 400 } },
   'queue.list': { params: P },
   'queue.accept': { params: { matchId: R1 } },
+  'roles.apply': { params: { profileId: R1, roleId: R1 } },
   'queue.skip': { params: { matchId: R1 }, body: { reason: 'not_interested' } },
   'queue.shelf': { params: P, query: { kind: 'saved' } },
   'queue.save': { params: { matchId: R1 }, body: { saved: true } },

@@ -424,4 +424,32 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     expect(list.json<ListOut>().items.map((i) => i.matchId)).toEqual([m]);
     expect(await shelf(A, p, 'skipped')).toEqual([]);
   });
+  it('T-962 AC 5: Apply from a search result takes the queue path and never makes a match', async () => {
+    const p = await profile(C, 'apply', 5);
+    const m = await match(C, p);
+    const role = await one('INSERT INTO job_roles DEFAULT VALUES RETURNING id');
+    const merged = await one('INSERT INTO job_roles DEFAULT VALUES RETURNING id');
+    await q(
+      'UPDATE jobs SET role_id = $1 WHERE id = (SELECT job_id FROM matches WHERE id = $2)',
+      [merged, m],
+    );
+    await q('UPDATE job_roles SET open = false, merged_into = $1 WHERE id = $2', [role, merged]);
+    const url = (profileId: string, roleId: string) =>
+      `/v1/profiles/${profileId}/roles/${roleId}/apply`;
+    // A role with no match for this profile: refused, and no match row appears.
+    const other = await one('INSERT INTO job_roles DEFAULT VALUES RETURNING id');
+    const before = (await q('SELECT count(*)::int AS n FROM matches')).rows[0];
+    const refused = await call(C, 'POST', url(p, other));
+    expect(refused.statusCode).toBe(409);
+    expect(JSON.stringify(refused.json())).toContain('not_scored');
+    expect((await q('SELECT count(*)::int AS n FROM matches')).rows[0]).toEqual(before);
+    // Someone else's profile is not found.
+    expect((await call(B, 'POST', url(p, role))).statusCode).toBe(404);
+    // The match sits on a role merged into this one: the application is reserved from it.
+    const ok = await call(C, 'POST', url(p, role));
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json<{ created: boolean }>().created).toBe(true);
+    const again = await call(C, 'POST', url(p, role));
+    expect(again.json<{ created: boolean }>().created).toBe(false);
+  });
 });

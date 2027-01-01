@@ -439,6 +439,7 @@ export function createClient(opts: ClientOptions) {
       unskip: (...a: ArgsTuple<R['queue.unskip']>) => callRoute(routes['queue.unskip'], a[0], opts),
     },
     roles: {
+      apply: (...a: ArgsTuple<R['roles.apply']>) => callRoute(routes['roles.apply'], a[0], opts),
       get: (...a: ArgsTuple<R['roles.get']>) => callRoute(routes['roles.get'], a[0], opts),
       hide: (...a: ArgsTuple<R['roles.hide']>) => callRoute(routes['roles.hide'], a[0], opts),
       marked: (...a: ArgsTuple<R['roles.marked']>) => callRoute(routes['roles.marked'], a[0], opts),

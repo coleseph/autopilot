@@ -821,6 +821,13 @@ export const fakeQueue: QueueService = {
       created: true,
       remaining: { day: 9, week: 49 },
     }),
+  acceptRole: () =>
+    Promise.resolve({
+      applicationId: R2,
+      lane: 'one_tap',
+      created: true,
+      remaining: { day: 9, week: 49 },
+    }),
   skip: () => Promise.resolve(),
   shelf: () => Promise.resolve([]),
   save: () => Promise.resolve(),

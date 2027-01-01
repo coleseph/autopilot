@@ -25,6 +25,7 @@ import {
   reportPosting,
   requestPostingDetails,
   reservationsLeft,
+  findMatchForRole,
   reserveFromMatch,
   setMatchSaved,
   skipMatch,
@@ -177,6 +178,18 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
         created: r.created,
         remaining: r.remaining,
       };
+    },
+
+    async acceptRole(tx, userId, profileId, roleId) {
+      // Never creates a match: only one the matcher scored for this profile can be applied to. The
+      // same caps, duplicate and cooldown checks run in accept (reserveFromMatch).
+      const matchId = await findMatchForRole(db(tx), userId, profileId, roleId);
+      if (matchId === null) {
+        throw new AppError('conflict', 'This job has not been scored for this profile yet', [
+          { path: 'role', code: 'not_scored' },
+        ]);
+      }
+      return this.accept(tx, userId, matchId);
     },
 
     ownsJob: (tx, userId, jobId) => userKnowsJob(db(tx), userId, jobId),
