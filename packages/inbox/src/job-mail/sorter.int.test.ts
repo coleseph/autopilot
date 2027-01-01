@@ -17,6 +17,7 @@ import {
   announceLetter,
   emailOf,
   jobsOf,
+  mailEventsOf,
   seedPerson,
   type Letter,
 } from './__tests__/mail-world.js';
@@ -54,26 +55,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
   const stateOf = async (id: string) =>
     (await tdb.pool.query<{ state: string }>('SELECT state FROM applications WHERE id = $1', [id]))
       .rows[0]?.state;
-  const eventsOf = async (userId: string) =>
-    (
-      await tdb.pool.query<{
-        id: string;
-        source: string;
-        category: string;
-        method: string | null;
-        sender_domain: string | null;
-        linked: boolean;
-        state: string;
-        held_reason: string | null;
-        object_key: string | null;
-      }>(
-        `SELECT e.id, e.source, e.category, e.method, e.sender_domain,
-                e.linked_application_id IS NOT NULL AS linked, i.state, i.held_reason, i.object_key
-           FROM email_events e JOIN inbound_messages i ON i.email_event_id = e.id
-          WHERE e.user_id = $1 ORDER BY e.created_at, e.id`,
-        [userId],
-      )
-    ).rows;
+  const eventsOf = (userId: string) => mailEventsOf(tdb, userId);
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
