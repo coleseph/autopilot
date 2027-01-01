@@ -1,3 +1,4 @@
+import { START_NOTICE } from '@autopilot/contracts';
 import { R1 } from './helpers';
 import type { RouteFixture } from './authz-matrix';
 
@@ -42,6 +43,7 @@ export const fixtures: Record<string, RouteFixture> = {
     body: { scheduledAt: '2026-12-30T15:00:00.000Z' },
   },
   'interviews.link': { params: { itemId: R1 }, body: { applicationId: R1 } },
+  'interviews.kind': { params: { itemId: R1 }, body: { kind: 'coding' } },
   'interviews.thankYou': { params: { itemId: R1 } },
   'interviews.dismiss': { params: { itemId: R1 } },
   'interviews.prepPack': { params: { itemId: R1 } },
@@ -70,11 +72,21 @@ export const fixtures: Record<string, RouteFixture> = {
   'outreach.startRun': {},
   'needsYou.list': {},
   'needsYou.resolve': { params: { itemId: R1 }, body: { action: 'done' } },
+  'start.get': {},
+  'start.facts': { body: { noticeVersion: START_NOTICE.version, set: { level: 'senior' } } },
+  'start.clear': {},
   'companyPages.list': {},
   'companyPages.create': { body: { company: 'Acme', url: 'https://acme.example/careers' } },
   'aiConsent.get': {},
   'aiConsent.put': { body: { answer: 'granted', version: 1, client: 'web' } },
   'aiConsent.withdraw': {},
+  'savedSearches.list': {},
+  'savedSearches.create': { body: { name: 'Staff engineer', filters: {} } },
+  'savedSearches.patch': {
+    params: { id: R1 },
+    body: { paused: true },
+  },
+  'savedSearches.delete': { params: { id: R1 } },
   'currentEmployer.get': {},
   'currentEmployer.patch': { body: { none: true, employers: [], client: 'web' } },
   'currentEmployer.put': { body: { none: true, employers: [], client: 'web' } },

@@ -51,7 +51,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    const single = 13 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
+    const single = 14 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
     expect(n).toBe(single + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
 
@@ -221,6 +221,11 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       Dimensions: [{ Name: 'outcome', Value: 'pot' }],
       Period: OPS_ALARMS.guestPotMinutes * 60,
       Threshold: 1,
+    });
+    expect(named('llm-budget-near-limit')).toMatchObject({
+      MetricName: 'llm.budget.near_limit',
+      Period: OPS_ALARMS.llmBudgetNearLimitMinutes * 60,
+      Threshold: OPS_ALARMS.llmBudgetNearLimit,
     });
     for (const [cls, ms] of [
       ['standard', SLO.latencyStandardMs],

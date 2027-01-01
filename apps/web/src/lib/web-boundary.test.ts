@@ -60,6 +60,12 @@ export const ALLOWED_CORE_NAMES: Readonly<Record<string, string>> = {
   reminderFor: 'display text for an interview reminder',
   stageOf: 'names the stage of an interview for its next-step line (T-847)',
   nextStepOf: 'the one next step shown for an interview stage (T-847)',
+  INTERVIEW_KINDS: 'the twelve interview kinds, to list them in the kind picker (T-845)',
+  KIND_PACKS: 'reviewed pack text per kind (labels, steps), shown as written (T-845)',
+  ACCOMMODATION_NOTE: 'fixed note for a machine-scored step, shown as written (T-845)',
+  NO_PROXY_NOTE: 'fixed note that nobody else may sit the step for the person (T-845)',
+  planFor: 'fits the reviewed pack to the days left, pure and deterministic (T-845)',
+  InterviewKind: 'type',
   InterviewStage: 'type',
   StageFacts: 'type',
   validateTailoredResume:

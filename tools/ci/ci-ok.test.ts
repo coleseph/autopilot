@@ -18,6 +18,7 @@ interface Case {
   readonly event?: string;
   readonly done?: string;
   readonly light?: string;
+  readonly handed?: string;
 }
 
 /** A pull request by default: `slow` is skipped there. */
@@ -36,6 +37,7 @@ function run(core: Record<string, string>, c: Case = {}): number | null {
       MOBILE_CHANGED: String(c.changed ?? false),
       TESTED: c.done ?? '',
       LIGHT: c.light ?? 'false',
+      HANDED: c.handed ?? '',
       EVENT: c.event ?? 'pull_request',
     },
     stdio: 'ignore',
@@ -103,6 +105,19 @@ describe('ci-ok (T-903)', () => {
     const { lint, ...without } = light;
     expect(lint).toBe('success');
     expect(run(without, { light: 'true' })).not.toBe(0);
+  });
+  it('T-887: lets the three jobs off that the train ran, and only on a light pull request', () => {
+    const left = ['test-lock', 'gitleaks', 'security-docs'];
+    const none = { ...all('skipped'), ...Object.fromEntries(left.map((k) => [k, 'success'])) };
+    const handed: Case = { light: 'true', handed: 'true' };
+    expect(run(none, handed)).toBe(0);
+    expect(run(none, { light: 'true' })).not.toBe(0);
+    expect(run(none, { handed: 'true' })).not.toBe(0);
+    expect(run(none, { ...handed, event: 'push' })).not.toBe(0);
+    expect(run(none, { ...handed, tested: 'failure' })).not.toBe(0);
+    for (const job of left) expect(run({ ...none, [job]: 'skipped' }, handed), job).not.toBe(0);
+    // A job that ran after all and failed still counts.
+    expect(run({ ...none, lint: 'failure' }, handed)).not.toBe(0);
   });
   it('passes with nothing run only when main holds what the train tested (T-809)', () => {
     const skipped: Case = { event: 'push', tested: 'success', slow: 'skipped' };
