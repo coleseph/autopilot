@@ -1257,6 +1257,7 @@
                         { "type": "null" }
                       ]
                     },
+                    "noCoverPlace": { "default": false, "type": "boolean" },
                     "context": {
                       "type": "object",
                       "properties": {
@@ -1366,6 +1367,7 @@
                     "posting",
                     "resume",
                     "coverLetter",
+                    "noCoverPlace",
                     "context",
                     "answers"
                   ],
