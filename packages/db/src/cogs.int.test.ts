@@ -74,6 +74,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 COGS report', () => {
         users: 12,
         p50Usd: 0.065,
         p90Usd: 0.109,
+        p95Usd: 0.1145,
         meanUsd: 0.065,
       },
     ]);

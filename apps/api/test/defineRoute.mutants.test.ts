@@ -123,17 +123,13 @@ describe('registration refusals, exact (T-816 mutants)', () => {
     ).toBe('registered');
   });
 
-  it('allows a body limit of exactly 1 MiB', async () => {
-    expect(
-      await one({
-        id: 'x.l',
-        method: 'POST',
-        path: '/v1/x/l',
-        response: res,
-        auth: web,
-        bodyLimitBytes: MAX_BODY_LIMIT_BYTES,
-      }),
-    ).toBe('registered');
+  it('allows a body limit of exactly 1 MiB, and no more', async () => {
+    const limit = (bodyLimitBytes: number) =>
+      one({ id: 'x.l', method: 'POST', path: '/v1/x/l', response: res, auth: web, bodyLimitBytes });
+    expect(await limit(MAX_BODY_LIMIT_BYTES)).toBe('registered');
+    expect(await limit(MAX_BODY_LIMIT_BYTES + 1)).toBe(
+      'Route x.l cannot be registered: bodyLimitBytes above 1 MiB',
+    );
   });
 
   it('refuses a repeated id on another path and a repeated method+path under another id', async () => {

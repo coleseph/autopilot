@@ -57,6 +57,8 @@ function RootStack({ push }: { readonly push: boolean }) {
           <Stack.Screen name="applications/[applicationId]/copy" />
           <Stack.Screen name="applications/[applicationId]/copy/[fieldId]" />
           <Stack.Screen name="interviews/[itemId]/prep" />
+          <Stack.Screen name="interviews/practice/index" />
+          <Stack.Screen name="interviews/practice/[sessionId]" />
           <Stack.Screen name="review/[applicationId]" />
         </Stack.Protected>
       </Stack>

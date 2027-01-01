@@ -1,6 +1,7 @@
 /** Reads what a pull request changes, straight from git (T-809). No GitHub calls here. */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { REASONS, reasonsChange } from './reasons.ts';
 
 export interface FileChange {
   /** Path on the base side. Equal to `path` unless the file was renamed. */
@@ -11,12 +12,13 @@ export interface FileChange {
   readonly added: readonly string[];
 }
 
-export function git(args: readonly string[], cwd = process.cwd()): string {
+export function git(args: readonly string[], cwd = process.cwd(), input?: string): string {
   return execFileSync('git', [...args], {
     cwd,
     encoding: 'utf8',
     maxBuffer: 512 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+    ...(input === undefined ? {} : { input }),
   });
 }
 
@@ -71,7 +73,15 @@ export function changesBetween(base: string, head: string, cwd?: string): FileCh
   const from = git(['merge-base', base, head], cwd).trim();
   return parseNameStatus(git(['diff', '--name-status', '-z', '-M', from, head], cwd)).map((f) => {
     const paths = f.oldPath === f.path ? [f.path] : [f.oldPath, f.path];
-    const patch = git(['diff', '-U0', '--no-color', '-M', from, head, '--', ...paths], cwd);
+    if (f.path === REASONS && f.status === 'modified') {
+      const [before, after] = [from, head].map((ref) => fileAt(ref, REASONS, cwd) ?? '');
+      const entries = reasonsChange(before ?? '', after ?? '');
+      if (entries !== undefined) return { ...f, ...entries };
+    }
+    // One line of context, which parsePatch skips. With none, git cuts off the common end of both files
+    // in blocks before it compares, and a row added to a list then shows shifted by a line or two,
+    // depending on how far it stands from the end of the file.
+    const patch = git(['diff', '-U1', '--no-color', '-M', from, head, '--', ...paths], cwd);
     return { ...f, ...parsePatch(patch) };
   });
 }

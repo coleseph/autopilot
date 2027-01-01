@@ -21,6 +21,8 @@ vi.mock('./send-approval-api.js', () => ({
   narrowSendApproval: (...a: unknown[]) => narrow(...a) as unknown,
   withdrawSendApproval: () => withdraw() as unknown,
 }));
+const employer = vi.fn();
+vi.mock('./current-employer-api.js', () => ({ loadCurrentEmployer: () => employer() as unknown }));
 const record = vi.fn();
 vi.mock('./onboarding-api.js', () => ({
   recordOnboardingStep: (...a: unknown[]) => record(...a) as unknown,
@@ -84,8 +86,25 @@ const run = async (fn: () => Promise<void>) => {
 describe('send approval actions (T-955)', () => {
   beforeEach(() => {
     redirects.length = 0;
-    for (const m of [load, grant, narrow, withdraw, record, redeem, start]) m.mockReset();
+    for (const m of [load, grant, narrow, withdraw, record, redeem, start, employer]) m.mockReset();
     redeem.mockResolvedValue('');
+    employer.mockResolvedValue({ ok: true, value: { answered: true, none: true, employers: [] } });
+  });
+
+  it('T-998: turning sending on asks who the person works for first, before any code or grant', async () => {
+    load.mockResolvedValue({ ok: true, value: viewOf(null) });
+    employer.mockResolvedValue({
+      ok: true,
+      value: { answered: false, none: false, employers: [] },
+    });
+    const asked = '/settings/employer?returnTo=/settings/sending&ask=1';
+    expect(await run(() => sendCodeAction(good()))).toBe(asked);
+    expect(await run(() => saveSendApprovalAction(good()))).toBe(asked);
+    // A read that fails counts as not answered.
+    employer.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect(await run(() => saveSendApprovalAction(good()))).toBe(asked);
+    expect(start).not.toHaveBeenCalled();
+    expect(grant).not.toHaveBeenCalled();
   });
 
   it('refuses a bad form before calling the API', async () => {
