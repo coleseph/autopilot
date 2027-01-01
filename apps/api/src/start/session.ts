@@ -7,8 +7,8 @@
  * this browser opens nothing that is saved after it, and a store that fails to forget the old token
  * changes nothing: the old key no longer opens the row.
  */
-import { randomBytes, randomUUID } from 'node:crypto';
-import { AppError, StartState, type StartConflict } from '@autopilot/contracts';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { AppError, StartState, type ClaimConflict, type StartConflict } from '@autopilot/contracts';
 import { EMPTY_START_STATE } from '@autopilot/core';
 import { GuestKey, newGuestKeyBytes, type Ciphertext } from '@autopilot/crypto';
 import {
@@ -16,6 +16,7 @@ import {
   expireGuestStart,
   insertGuestStart,
   loadGuestStart,
+  takeGuestStart,
   touchGuestStart,
   updateGuestStart,
   type DataAccessHandle,
@@ -42,8 +43,16 @@ export interface Guest {
   readonly key: Uint8Array;
 }
 
-export function startConflict(code: StartConflict): AppError {
-  const message = code === 'start_busy' ? 'Send that again' : 'Show the current notice first';
+const CONFLICTS: Readonly<Record<StartConflict | ClaimConflict, string>> = {
+  start_busy: 'Send that again',
+  notice_outdated: 'Show the current notice first',
+  offer_changed: 'Show the current facts first',
+  needs_title: 'Add a job title first',
+  profile_limit: 'This account has as many profiles as it can hold',
+};
+
+export function startConflict(code: StartConflict | ClaimConflict): AppError {
+  const message = CONFLICTS[code];
   return new AppError('conflict', message, [{ path: '', code }]);
 }
 
@@ -80,6 +89,11 @@ export interface GuestSessions {
     change: (state: StartState) => StartState,
   ): Promise<{ readonly guest: Guest; readonly state: StartState }>;
   /**
+   * Inside the claim's transaction (T-869 D4): removes the row and opens it. Null when there is none.
+   * Throws `start_busy`, which puts the row back, when this key does not open it.
+   */
+  take(tx: Tx, guest: Guest): Promise<StartState | null>;
+  /**
    * Forgets the visitor. When this returns nobody can read what they said, because the key is gone.
    * False: the sealed row is still there, and the sweep takes it.
    */
@@ -93,6 +107,16 @@ const issue = async (kv: KvStore, id: string): Promise<Guest> => {
   return guest;
 };
 
+/**
+ * Names the state this guest's key opens, for a page that shows it (T-869 D3). Every write of a fact
+ * replaces the key, so another state has another name.
+ */
+export const seenMark = (guest: Guest): string =>
+  createHmac('sha256', guest.key).update('guest-offer-seen').digest('base64url');
+
+/** The visitor's row is gone: claimed, cleared or swept. Its id never gets another one (T-869 D4). */
+const GONE = Symbol('gone');
+
 /** Null when somebody else wrote first, or this key no longer opens the row. */
 const store = async (
   tx: Tx,
@@ -100,9 +124,10 @@ const store = async (
   to: Guest,
   noticeVersion: number,
   change: (state: StartState) => StartState,
-): Promise<StartState | null> => {
+): Promise<StartState | typeof GONE | null> => {
   const row = await loadGuestStart(tx, to.id);
   if (row === null) {
+    if (from !== null) return GONE;
     const state = change(EMPTY_START_STATE);
     const first = { id: to.id, encState: seal(to, state), noticeVersion };
     return (await insertGuestStart(tx, first)) ? state : null;
@@ -128,15 +153,53 @@ async function find(kv: KvStore, token: string | null): Promise<Guest | null> {
   };
 }
 
-export function createGuestSessions(deps: {
+interface SessionDeps {
   readonly kv: KvStore;
   readonly data: Pick<DataAccessHandle, 'withGuestTx'>;
   readonly notice: Pick<GuestNotice, 'record' | 'touch' | 'drop'>;
-}): GuestSessions {
+}
+
+/** Every write makes a new token and key, and a visitor whose row is gone starts over. */
+const writer = ({ kv, data, notice }: SessionDeps): GuestSessions['write'] => {
+  const write: GuestSessions['write'] = async (from, noticeVersion, change) => {
+    const to = await issue(kv, from?.id ?? randomUUID());
+    const undo = () => kv.delete(recordName(to.token)).catch(() => undefined);
+    let state: StartState | typeof GONE | null;
+    try {
+      await notice.record(to.id, 'message');
+      state = await data.withGuestTx(to.id, (tx) => store(tx, from, to, noticeVersion, change));
+    } catch (err) {
+      await undo();
+      throw err;
+    }
+    if (state === GONE) {
+      await undo();
+      return write(null, noticeVersion, change);
+    }
+    if (state === null) {
+      await undo();
+      throw startConflict('start_busy');
+    }
+    // The old key opens nothing any more; this only makes the answer to the old cookie a clear one.
+    if (from)
+      await kv
+        .set(
+          recordName(from.token),
+          JSON.stringify({ v: 1, replaced: true } satisfies z.input<typeof Replaced>),
+          REPLACED_SECONDS,
+        )
+        .catch(() => undefined);
+    return { guest: to, state };
+  };
+  return write;
+};
+
+export function createGuestSessions(deps: SessionDeps): GuestSessions {
   const { kv, data, notice } = deps;
 
   return {
     find: (token) => find(kv, token),
+    write: writer(deps),
 
     async read(guest) {
       await kv.touch(recordName(guest.token), GUEST_IDLE_SECONDS);
@@ -150,31 +213,14 @@ export function createGuestSessions(deps: {
       });
     },
 
-    async write(from, noticeVersion, change) {
-      const to = await issue(kv, from?.id ?? randomUUID());
-      const undo = () => kv.delete(recordName(to.token)).catch(() => undefined);
-      let state: StartState | null;
-      try {
-        await notice.record(to.id, 'message');
-        state = await data.withGuestTx(to.id, (tx) => store(tx, from, to, noticeVersion, change));
-      } catch (err) {
-        await undo();
-        throw err;
-      }
-      if (state === null) {
-        await undo();
-        throw startConflict('start_busy');
-      }
-      // The old key opens nothing any more; this only makes the answer to the old cookie a clear one.
-      if (from)
-        await kv
-          .set(
-            recordName(from.token),
-            JSON.stringify({ v: 1, replaced: true } satisfies z.input<typeof Replaced>),
-            REPLACED_SECONDS,
-          )
-          .catch(() => undefined);
-      return { guest: to, state };
+    async take(tx, guest) {
+      const row = await takeGuestStart(tx, guest.id);
+      if (row === null) return null;
+      // A resume moves with the claim once T-868 can move it. Until then no visitor has one, and a row
+      // that does is left whole and not half claimed.
+      const state = row.fileId === null ? open(guest, row.encState) : null;
+      if (state === null) throw startConflict('start_busy');
+      return state;
     },
 
     async drop(guest) {

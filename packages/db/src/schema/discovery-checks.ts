@@ -14,6 +14,22 @@ export const payRangeCheck = (t: { payMin: AnyPgColumn; payMax: AnyPgColumn }) =
     sql`(${t.payMin} is null or ${t.payMin} between 0 and ${JS_SAFE_MAX}) and (${t.payMax} is null or ${t.payMax} between 0 and ${JS_SAFE_MAX})`,
   );
 
+/** T-830: one of five types, read from the posting or its title, and a source whenever there is a type. */
+export const employmentTypeChecks = (t: {
+  employmentType: AnyPgColumn;
+  employmentTypeSource: AnyPgColumn;
+}) => [
+  check(
+    'jobs_employment_type_ck',
+    sql`${t.employmentType} in ('full_time', 'part_time', 'contract', 'internship', 'temporary')`,
+  ),
+  check('jobs_employment_type_source_ck', sql`${t.employmentTypeSource} in ('ats', 'title')`),
+  check(
+    'jobs_employment_type_pair_ck',
+    sql`(${t.employmentType} is null) = (${t.employmentTypeSource} is null)`,
+  ),
+];
+
 export const sourceTierCheck = (tier: AnyPgColumn) =>
   check(
     'jobs_source_tier_ck',

@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import {
   COMPANY_SIZES,
   WORK_MODES,
+  WORK_TYPES,
   savePreferences,
   type PreferencesBody,
 } from '@autopilot/app-client/profiles';
@@ -120,6 +121,7 @@ function PayFields({ values, errors, set }: Part) {
 
 function WorkFields({ values, errors, set }: Part) {
   const modes = WORK_MODES.map(([k]) => k as string);
+  const types = WORK_TYPES.map(([k]) => k as string);
   return (
     <>
       <Text bold>Work modes</Text>
@@ -130,6 +132,17 @@ function WorkFields({ values, errors, set }: Part) {
           checked={values.workModes.split(',').includes(key)}
           onChange={(on) => {
             set('workModes', toggled(values.workModes, modes, key, on));
+          }}
+        />
+      ))}
+      <Text bold>Kind of work</Text>
+      {WORK_TYPES.map(([key, label]) => (
+        <Checkbox
+          key={key}
+          label={label}
+          checked={values.workTypes.split(',').includes(key)}
+          onChange={(on) => {
+            set('workTypes', toggled(values.workTypes, types, key, on));
           }}
         />
       ))}

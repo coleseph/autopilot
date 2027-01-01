@@ -146,6 +146,8 @@ THREATS = [
  "Playwright mask for S3 fields; 30-day lifecycle on the traces bucket. The runner writes no traces or screenshots today, so the DEK-encrypted trace store is not exercised yet.", ["T-405", "T-109"], "Low"),
 ("TM-RUN-05", "RUN", "TB4", "T,E", "A forged pilot record, a seed or a stale deploy opens automatic sending on a hiring system to everyone.",
  "T-959: send_routes and the pilot evidence tables have no grant to any app, worker or ops role; only migrator-owned definers write them, behind a staff session with ops_switch and a trace id, each pinning the app.send_pilot gate; widening to everyone needs the computed record (census, 20 ok runs of the current owner since the last close with the email confirmation, a review of the deployed commit); a deploy with no DEPLOY_COMMIT_SHA clears the commit; an owner change closes owner routes; a grep test and a fresh-migrate test keep seeds at nobody.", ["T-959"], "Low"),
+("TM-RUN-06", "RUN", "TB4", "D,R", "An open send route is held because its daily health check stopped, and nobody learns that automatic sending has silently ended; or the read view of the routes leaks who the pilot owner is or what was sent.",
+ "T-959 part 3: the ops snapshot reads one number through app_send_route_hold_hours (scope ops_metrics, migrator-owned, every gate pinned) and the send-route-held alarm fires after a day; a hold writes nothing and no role but the migrator can lift it by hand. support_send_routes is read only, for an active administrator, and returns counts, dates, enums and the deployed commit: whether an owner is set, never a user, attempt or answer; the admin page has no form and gate.ts routes reads an exported file only.", ["T-959"], "Low"),
 # --- Inbox
 ("TM-INB-01", "INB", "TB7", "I", "Gmail refresh tokens stolen from the DB or logs give full mailbox access.",
  "Tokens encrypted with a dedicated KMS key, sealed by the API (Encrypt only) and opened only by the Gmail-only workers role (sync, undo, disconnect) and the privacy workers (revoke on deletion), under the token context (CO-18); the general workers that crawl, fill ATS forms and parse resumes hold no statement on the key; a CredentialsKeyOtherCaller alarm pages on any other Decrypt; never logged; revoke on disconnect.", ["T-504", "T-104"], "Low"),
@@ -304,6 +306,8 @@ THREATS = [
  "The S3 screen runs before anything is sent, stored or logged, and a hit is dropped with a fixed reply (T-864); field rules for guest words in the logger; the screen misses some phrasings, measured on a fresh set, so T-866 sends only words it can place (T-863 section 3, D11).", ["T-863", "T-864", "T-866"], "Medium"),
 ("TM-GST-06", "GST", "TB4", "E", "The visitor role becomes a way into the other tables.",
  "autopilot_guest is NOLOGIN, holds no other table, sequence or function that runs as its owner, and has no policy elsewhere; a catalog test pins its grants, the holders of its table and every policy on it (D3).", ["T-863"], "Low"),
+("TM-GST-07", "GST", "TB4", "S,T,I", "What one person said in a browser ends up in the account of the next person who signs in there.",
+ "Sign-in only offers it, to the one session that began with the same visitor's cookie; the person sees every fact and the account it goes to before anything is written, and what changed since is refused; one transaction removes the visitor and writes the profile; eligibility answers need a yes of their own (docs/design/T-869.md D1 to D5).", ["T-869"], "Low"),
 ]
 
 ABUSE = [

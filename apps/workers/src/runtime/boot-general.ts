@@ -45,7 +45,7 @@ import { durableSleep, registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { billingSignalHooks } from '../billing/signals.js';
 import { registerBillingSync } from '../billing/sync.js';
-import { registerPrepPack } from '../coach/workflow.js';
+import { registerIntroAnswer, registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
 import {
   MemoryEmailSender,
@@ -69,6 +69,7 @@ import {
   type QueueLike,
 } from '../notify/index.js';
 import { buildDiscovery } from './boot-discovery.js';
+import { SOURCE_FINDER_JOBS } from '../source-finder/jobs.js';
 import { createS3AuditSink } from '../audit/s3-sink.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
 import { createLambdaExtractor, createS3ResumeReader } from '../resume/ports.js';
@@ -458,6 +459,12 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const filesScan = buildFilesScan(ctx);
   const billing = buildBilling(ctx);
   const discovery = buildDiscovery(ctx);
+  // The source finders are off unless SOURCE_FINDERS=1 and the crawl runtime exists (T-971).
+  const sourceFinders =
+    ctx.cfg.SOURCE_FINDERS === '1' && discovery !== undefined
+      ? { fetcher: discovery.runtime.fetcher, log: ctx.log }
+      : undefined;
+  if (sourceFinders === undefined) ctx.disabled.push(...SOURCE_FINDER_JOBS);
   const built = buildNotify(ctx);
   return {
     data,
@@ -496,6 +503,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
         },
       }),
       prepPack: registerPrepPack({ data, gateway }),
+      introAnswer: registerIntroAnswer({ data, gateway }),
       practice: registerPractice({ data, gateway, ...(voice ? { voice } : {}) }),
       ghostTimer: registerGhostTimer(data),
       readyReminder: registerReadyReminder(data),
@@ -506,9 +514,11 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(built?.events ? { notifyEvents: built.events } : {}),
     // Scheduled work (T-703 part 2).
     ...(discovery ? { discovery } : {}),
+    ...(sourceFinders ? { sourceFinders } : {}),
     closedJobSweep: true,
     draftedRecovery: true,
     cardStats: true,
+    visibilityExpire: true,
     jobArchive: true,
     intentSeed: true,
     titleSeed: { load: () => ctx.data.loadTitleCatalog() },

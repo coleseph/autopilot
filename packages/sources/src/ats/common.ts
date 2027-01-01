@@ -1,11 +1,14 @@
 /** Shared helpers for the board connectors (T-302). */
-import type { TermsFlags } from '@autopilot/contracts';
+import type { EmploymentType, TermsFlags } from '@autopilot/contracts';
 import type { z } from 'zod';
 import { entryHash } from '../core/cadence.js';
-import type { DiscoveryClient, RejectedEntry } from '../core/connector.js';
+import { LOCATION_MAX, type DiscoveryClient, type RejectedEntry } from '../core/connector.js';
 import { safePath } from '../core/posting-repair.js';
 import type { FetchResult } from '../core/fetcher.js';
 import { JsonItemSplitter, JsonListError } from '../core/json-items.js';
+
+/** The places kept of one posting: the same 20 as the rules read (MAX_LOCATIONS in core). */
+const LOCATIONS_KEPT = 20;
 
 export const TERMS_REVIEWED_AT = '2026-12-19';
 
@@ -241,4 +244,62 @@ export function rejectedPart(rejected: readonly RejectedEntry[]): {
   rejected?: readonly RejectedEntry[];
 } {
   return rejected.length === 0 ? {} : { rejected };
+}
+
+/**
+ * T-830: a hiring system's own employment label ("Full-time", "FullTime", "Contract", "Intern") as
+ * one of our five types, or undefined when it is empty or something else. Case, spaces, hyphens and
+ * underscores do not matter. Nothing is inferred from the title here: the rules do that later and
+ * mark it as read from the title.
+ */
+export function employmentTypeOf(label: string | null | undefined): EmploymentType | undefined {
+  const key = (label ?? '').toLowerCase().replace(/[^a-z]/g, '');
+  switch (key) {
+    case 'fulltime':
+    case 'regular':
+    case 'permanent':
+      return 'full_time';
+    case 'parttime':
+      return 'part_time';
+    case 'contract':
+    case 'contractor':
+    case 'contractual':
+    case 'freelance':
+      return 'contract';
+    case 'intern':
+    case 'internship':
+    case 'coop':
+      return 'internship';
+    case 'temporary':
+    case 'temp':
+    case 'seasonal':
+    case 'fixedterm':
+      return 'temporary';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * T-830: every place of a posting as one string for `location`: trimmed, each place once (case
+ * does not matter), at most MAX_LOCATIONS of them, joined by `; ` (the rules split on it), cut to
+ * what a posting may hold. The first place stays first.
+ */
+export function joinLocations(places: readonly (string | null | undefined)[]): string | undefined {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const p of places) {
+    const t = (p ?? '').replace(/\s+/g, ' ').replace(/;/g, ',').trim();
+    if (t === '' || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    kept.push(t.slice(0, 300));
+    if (kept.length === LOCATIONS_KEPT) break;
+  }
+  if (kept.length === 0) return undefined;
+  let out = kept.join('; ');
+  while (out.length > LOCATION_MAX && kept.length > 1) {
+    kept.pop();
+    out = kept.join('; ');
+  }
+  return out.slice(0, LOCATION_MAX);
 }

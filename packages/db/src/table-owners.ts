@@ -40,6 +40,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-304)',
   },
+  board_proposals: {
+    side: 'system',
+    why: 'Discovery: platform-internal proposals of moved boards (T-829)',
+  },
   company_page_requests: {
     side: 'candidate',
     why: 'Discovery: careers pages the candidate asked to add (T-951)',
@@ -47,6 +51,7 @@ export const TABLE_OWNERS: Readonly<
   consents: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-210)' },
   contact_suppressions: { side: 'system', why: 'Coach/agents: platform-internal (T-604)' },
   contacts: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },
+  crawl_board_runs: { side: 'system', why: 'Discovery: the crawl ledger, one row per run (T-828)' },
   crawl_board_events: { side: 'system', why: 'Discovery: platform-internal crawl log (T-950)' },
   crawl_host_holds: { side: 'system', why: 'Discovery: platform-internal crawl state (T-950)' },
   deletion_requests: { side: 'system', why: 'Platform: platform-internal (T-210)' },
@@ -171,6 +176,8 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Coach/agents: what the candidate’s interview invitations said (T-847)',
   },
+  intro_requests: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-846)' },
+  intro_versions: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-846)' },
   guest_starts: {
     side: 'system',
     why: 'Start chat: a visitor without an account, sealed; only autopilot_guest reads it (T-863)',

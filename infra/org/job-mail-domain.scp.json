@@ -1,0 +1,37 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyGivingUpADomain",
+      "Effect": "Deny",
+      "Action": [
+        "route53domains:DeleteDomain",
+        "route53domains:DisableDomainAutoRenew",
+        "route53domains:DisableDomainTransferLock",
+        "route53domains:TransferDomain",
+        "route53domains:TransferDomainToAnotherAwsAccount",
+        "route53domains:UpdateDomainNameservers",
+        "route53domains:UpdateDomainContact",
+        "route53domains:RetrieveDomainAuthCode",
+        "route53domains:DisassociateDelegationSignerFromDomain",
+        "route53:DeleteHostedZone",
+        "route53:DisableHostedZoneDNSSEC",
+        "route53:DeactivateKeySigningKey",
+        "route53:DeleteKeySigningKey"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyChangingTheAddressKey",
+      "Effect": "Deny",
+      "Action": [
+        "secretsmanager:DeleteSecret",
+        "secretsmanager:PutSecretValue",
+        "secretsmanager:UpdateSecret",
+        "secretsmanager:UpdateSecretVersionStage",
+        "secretsmanager:RotateSecret"
+      ],
+      "Resource": ["arn:aws:secretsmanager:*:*:secret:autopilot/prod/job-mail-address-key-*"]
+    }
+  ]
+}

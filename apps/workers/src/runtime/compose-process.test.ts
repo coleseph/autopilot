@@ -19,6 +19,7 @@ import {
 } from './compose.js';
 import { composeWorker, type ComposedWorker } from './compose-process.js';
 import { loadWorkerConfig, WORKER_GROUPS, workerGroupEnabled } from './config.js';
+import { SOURCE_FINDER_JOBS } from '../source-finder/jobs.js';
 import { roleHandlers, roleJobs } from './start.js';
 
 const noS3 = { send: () => Promise.reject(new Error('no network in unit tests')) };
@@ -74,6 +75,13 @@ describe('worker composition (T-701 AC 2)', () => {
     expect(general.jobs).not.toContain('discovery.enrich_batch');
   });
 
+  it('the source finders are disabled by name while SOURCE_FINDERS is off, never left unwired (T-971)', () => {
+    for (const job of SOURCE_FINDER_JOBS) {
+      expect(general.composed.disabled).toContain(job);
+      expect(general.jobs).not.toContain(job);
+    }
+  });
+
   it('each role runs its scheduled jobs; board crawling waits for the crawl budget store', () => {
     expect([...general.jobs].sort()).toEqual([
       'applications.drafted_recovery',
@@ -98,6 +106,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'terms.watch',
       'titles.seed_catalog',
       'visibility.card_stats',
+      'visibility.expire',
     ]);
     expect(privacy.jobs.sort()).toEqual([
       'privacy.ai_optout_check',
@@ -136,6 +145,10 @@ describe('worker composition (T-701 AC 2)', () => {
     expect([...general.composed.disabled].sort()).toEqual([
       'discovery.enrich_batch',
       'discovery.registry_health',
+      // T-971: the source finders stay off until SOURCE_FINDERS is set.
+      'source_finder.common_crawl',
+      'source_finder.homepage',
+      'source_finder.posting_link',
     ]);
     expect(privacy.composed.disabled).toEqual([]);
   });
