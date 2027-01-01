@@ -309,6 +309,8 @@ export function payPeriodOf(
   interval: string | null | undefined,
 ): 'year' | 'month' | 'hour' | undefined {
   const t = (interval ?? '').toLowerCase();
+  // Twice a month, every two months and the like are not a month: no conversion is documented.
+  if (/semi|bi[- ]?(month|week|annual|year)|twice|quarter/.test(t)) return undefined;
   if (/year|annual/.test(t)) return 'year';
   if (/month/.test(t)) return 'month';
   if (/hour/.test(t)) return 'hour';
