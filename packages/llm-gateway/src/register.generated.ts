@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'd73ae127c4e7c5c37f08be3208f577e250938293eaf91cc21688b53d84f2376f';
+export const REGISTER_HASH = 'be9be1b1fe2e2c53b5f99f6fbb45c96d5b88a8107a197778424fb5767190e4d6';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1168,6 +1168,19 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'onboarding_steps.step': { cls: 'S1', flags: '' },
   'onboarding_steps.updated_at': { cls: 'S1', flags: '' },
   'onboarding_steps.user_id': { cls: 'S1', flags: '' },
+  'org_affiliations.confirmed_at': { cls: 'S1', flags: '' },
+  'org_affiliations.confirmed_by': { cls: 'S1', flags: '' },
+  'org_affiliations.created_at': { cls: 'S1', flags: '' },
+  'org_affiliations.end_reason': { cls: 'S1', flags: '' },
+  'org_affiliations.ended_at': { cls: 'S1', flags: '' },
+  'org_affiliations.ends_at': { cls: 'S1', flags: '' },
+  'org_affiliations.id': { cls: 'S1', flags: '' },
+  'org_affiliations.requested_by': { cls: 'S1', flags: '' },
+  'org_affiliations.school_name': { cls: 'S1', flags: '' },
+  'org_affiliations.school_org_id': { cls: 'S1', flags: '' },
+  'org_affiliations.state': { cls: 'S1', flags: '' },
+  'org_affiliations.student_org_id': { cls: 'S1', flags: '' },
+  'org_affiliations.updated_at': { cls: 'S1', flags: '' },
   'outbound_drafts.action_id': { cls: 'S1', flags: '' },
   'outbound_drafts.body': { cls: 'S1', flags: 'F' },
   'outbound_drafts.channel': { cls: 'S1', flags: '' },
