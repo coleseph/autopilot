@@ -1,4 +1,5 @@
 // Public surface of @autopilot/db. No raw pool or client is exported (T-102).
+/* eslint-disable max-lines -- the package barrel is one export line per module; it passed the limit with the T-1011 send-press export */
 export * from './auth-repo.js';
 export {
   createDataAccess,
