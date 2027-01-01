@@ -99,8 +99,12 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
   // Principal first so the rate limiter can key by user (T-103 supplies the real resolver).
   app.addHook('onRequest', async (req) => {
     req.pendingCookies = [];
-    // Webhooks carry a third party's bearer token, verified by their handler, not a session.
-    if ((EXTERNAL_BEARER_PATHS as readonly string[]).includes(req.routeOptions.url ?? '')) {
+    // Webhooks carry a third party's bearer token, verified by their handler, not a session. A guest
+    // route (T-863) answers a signed-in person exactly as it answers anybody.
+    if (
+      req.routeOptions.config.autopilotContract?.auth.kind === 'guest' ||
+      (EXTERNAL_BEARER_PATHS as readonly string[]).includes(req.routeOptions.url ?? '')
+    ) {
       req.principal = null;
       return;
     }

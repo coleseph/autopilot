@@ -256,9 +256,9 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** Someone wants to read what another person tells the start chat.
 - **How:** Stores a first fact, puts that cookie into the other person's browser and comes back to read what was added.
-- **Controls:** A __Host- cookie cannot be set from another site, a subdomain or plain HTTP, so this needs hands on the browser; the panel shows every stored fact, and nothing is saved to an account before the person has seen it (T-869). Accepted residual (T-863 D2).
+- **Controls:** Every write of a fact replaces the token and the key, so the planted cookie opens nothing that is saved after it (T-863 D2). A __Host- cookie cannot be set from another site, a subdomain or plain HTTP. Accepted residual: the other person starts with foreign facts; the panel shows them, and nothing is saved to an account before the person has seen it (T-869).
 - **Owner items:** T-863, T-869
-- **Detection signal:** None on our side: it looks like one visitor.
+- **Detection signal:** 409 start_busy for a token replaced long ago.
 
 ## AB-24
 
