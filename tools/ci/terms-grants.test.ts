@@ -26,6 +26,10 @@ const ALLOWED = new Set([
   'packages/db/migrations/0108_t953_terms_storage.sql',
   'packages/db/src/terms-confirmations.int.test.ts',
   'tools/ci/terms-grants.test.ts',
+  // T-754: the fill confirmation's own function body, which checks the actor the same way, and the
+  // test that proves it with two staff members it makes itself.
+  'packages/db/migrations/0165_t754_fill_switches.sql',
+  'packages/db/src/fill-switches.int.test.ts',
 ]);
 
 describe('T-953 only the admin console confirms or grants', () => {

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'd73ae127c4e7c5c37f08be3208f577e250938293eaf91cc21688b53d84f2376f';
+export const REGISTER_HASH = '6b1a9e69c3cd8f928fcd0e9c2c75cf7881a47de0f8d3aad16d854600aa8ab50d';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -757,6 +757,21 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'files.size_bytes': { cls: 'S1', flags: '' },
   'files.updated_at': { cls: 'S1', flags: '' },
   'files.user_id': { cls: 'S1', flags: '' },
+  'fill_pilot_results.id': { cls: 'S0', flags: '' },
+  'fill_pilot_results.recorded_at': { cls: 'S0', flags: '' },
+  'fill_pilot_results.recorded_by': { cls: 'S1', flags: '' },
+  'fill_pilot_results.result': { cls: 'S0', flags: '' },
+  'fill_pilot_results.system': { cls: 'S0', flags: '' },
+  'fill_pilot_results.trace_id': { cls: 'S1', flags: '' },
+  'fill_switches.audience': { cls: 'S0', flags: '' },
+  'fill_switches.changed_at': { cls: 'S0', flags: '' },
+  'fill_switches.changed_by': { cls: 'S1', flags: '' },
+  'fill_switches.closed_at': { cls: 'S0', flags: '' },
+  'fill_switches.closed_reason': { cls: 'S0', flags: '' },
+  'fill_switches.entry_hash': { cls: 'S0', flags: '' },
+  'fill_switches.pilot_user_id': { cls: 'S1', flags: '' },
+  'fill_switches.system': { cls: 'S0', flags: '' },
+  'fill_switches.trace_id': { cls: 'S1', flags: '' },
   'form_schemas.ats': { cls: 'S0', flags: '' },
   'form_schemas.created_at': { cls: 'S0', flags: '' },
   'form_schemas.id': { cls: 'S0', flags: '' },
@@ -1725,6 +1740,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'submission_terms_confirmations.evidence': { cls: 'S1', flags: '' },
   'submission_terms_confirmations.id': { cls: 'S0', flags: '' },
   'submission_terms_confirmations.register_version': { cls: 'S0', flags: '' },
+  'submission_terms_confirmations.subject': { cls: 'S0', flags: '' },
   'submission_terms_confirmations.system': { cls: 'S0', flags: '' },
   'submission_terms_confirmations.updated_at': { cls: 'S0', flags: '' },
   'submission_terms_confirmations.withdrawn_at': { cls: 'S0', flags: '' },
