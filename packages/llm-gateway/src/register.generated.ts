@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'd3ccacc740a34aa405bd47ae03bb187fba5a32521420f668b5650c48d026600e';
+export const REGISTER_HASH = 'ce251c12ebdabcf18e88fb6a338e370b771c000063fa9dd0248b21b3b1305f22';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1396,6 +1396,25 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'saved_links.updated_at': { cls: 'S1', flags: '' },
   'saved_links.url': { cls: 'S1', flags: 'UF' },
   'saved_links.user_id': { cls: 'S1', flags: '' },
+  'saved_search_alerts.emailed_at': { cls: 'S1', flags: '' },
+  'saved_search_alerts.found_at': { cls: 'S1', flags: '' },
+  'saved_search_alerts.id': { cls: 'S1', flags: '' },
+  'saved_search_alerts.pushed_at': { cls: 'S1', flags: '' },
+  'saved_search_alerts.read_at': { cls: 'S1', flags: '' },
+  'saved_search_alerts.role_id': { cls: 'S0', flags: '' },
+  'saved_search_alerts.search_id': { cls: 'S1', flags: '' },
+  'saved_search_alerts.user_id': { cls: 'S1', flags: '' },
+  'saved_searches.by_email': { cls: 'S1', flags: '' },
+  'saved_searches.by_push': { cls: 'S1', flags: '' },
+  'saved_searches.cadence': { cls: 'S1', flags: '' },
+  'saved_searches.created_at': { cls: 'S1', flags: '' },
+  'saved_searches.filters': { cls: 'S2', flags: 'FN' },
+  'saved_searches.id': { cls: 'S1', flags: '' },
+  'saved_searches.name': { cls: 'S2', flags: 'FN' },
+  'saved_searches.paused': { cls: 'S1', flags: '' },
+  'saved_searches.seen_seq': { cls: 'S1', flags: '' },
+  'saved_searches.updated_at': { cls: 'S1', flags: '' },
+  'saved_searches.user_id': { cls: 'S1', flags: '' },
   'send_approval_profiles.created_at': { cls: 'S1', flags: '' },
   'send_approval_profiles.id': { cls: 'S0', flags: '' },
   'send_approval_profiles.profile_id': { cls: 'S1', flags: '' },

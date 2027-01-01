@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'aceac6b5b8bd888a9e23663d44699d15d3b2911f99ed39bc12496dc0e7d744bf';
+export const REGISTER_HASH = '8a227b78fc0237c32c1e9ddb2268cfdec26e4612ce040dd6302a7258abde319a';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -9406,6 +9406,115 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'hidden',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_searches',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'name',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'filters',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'cadence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'by_email',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'by_push',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'paused',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'seen_seq',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_search_alerts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'search_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'found_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'read_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'emailed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pushed_at',
+        cls: 'S1',
         flags: '',
       },
     ],
