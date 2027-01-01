@@ -76,6 +76,7 @@ import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
 import { runVisibilityExpire } from '../visibility/expire.js';
+import { runVisibilityReminders } from '../visibility/remind.js';
 import { runCardStats } from '../visibility/stats.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -240,7 +241,12 @@ export interface WorkerWiring {
     };
   };
   /** T-971: the source finders, on the crawl runtime's fetcher; absent unless SOURCE_FINDERS is on. */
-  readonly sourceFinders?: { readonly fetcher: Fetcher; readonly log: Pick<Logger, 'info'> };
+  readonly sourceFinders?: {
+    readonly fetcher: Fetcher;
+    readonly registry: ConnectorRegistry;
+    readonly log: Pick<Logger, 'info'>;
+    readonly index?: boolean;
+  };
   /**
    * T-950 §D2: the crawl's lane loops (crawl role only). Runs until the signal aborts and rejects
    * when a loop fails, so the process stops instead of idling half alive.
@@ -370,6 +376,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.new_sign_in': 'alarm_only',
     'notify.new_phone': 'alarm_only',
     'notify.send_route_paused': 'alarm_only',
+    'notify.visibility_ending': 'alarm_only',
     'notify.new_sign_in_summary': 'alarm_only',
     'notify.billing_blocked': 'alarm_only',
     'notify.status_change': 'alarm_only',
@@ -487,6 +494,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'visibility.expire': {
             run: async () => {
               await runVisibilityExpire({ data: w.data });
+              await runVisibilityReminders({ data: w.data });
             },
           },
         }

@@ -105,6 +105,23 @@ export async function queueSend(
   return id;
 }
 
+/** Each of these waits for a browser no more: the person sends it. */
+export const leaveToPerson = (
+  data: DataAccess,
+  userId: string,
+  applications: readonly { readonly id: string }[],
+): Promise<unknown> =>
+  data.withUserTx(userId, async (tx) => {
+    for (const { id } of applications)
+      await applyTransition(tx, {
+        applicationId: id,
+        event: 'demote_lane',
+        actor: 'system',
+        reason: 'lane_policy',
+        trace: testTraceOrigin(),
+      });
+  });
+
 export const grantSends = (data: DataAccess, userId: string, profileId: string): Promise<unknown> =>
   data.withUserTx(userId, (tx) =>
     writeGrant(tx, userId, {

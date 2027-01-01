@@ -2,7 +2,6 @@
  * T-821 on real Postgres 16: what operators see of the detail queue, the pass that moves wanted
  * details to the front, and an idle lane's sleep while a host is held.
  */
-import { readFileSync } from 'node:fs';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { detailBacklog, promoteWantedDetails } from './crawl-detail-gauges.js';
@@ -10,6 +9,7 @@ import { enqueueDetails, type DetailReason } from './crawl-detail.js';
 import { holdHost } from './crawl-hold.js';
 import { nextDueAt } from './crawl-lanes.js';
 import { ensureJobSources, upsertDiscoveredJobs } from './discovery.js';
+import * as publicSurface from './index.js';
 import type { Tx } from './tx.js';
 import {
   asRole,
@@ -25,12 +25,13 @@ const hours = (n: number): Date => new Date(T0.getTime() + n * 3_600_000);
 
 describe('T-821 the package surface', () => {
   it('exports the fenced detail commit and refusal, never the writers inside them', () => {
-    const index = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+    // The real exports, so that a name which reaches index.ts through another file counts too.
+    const names = Object.keys(publicSurface);
     // The only ways to write a detail or pause a board from the detail loop.
-    expect(index).toMatch(/\bcommitDetailBatch\b/);
-    expect(index).toMatch(/\brefuseDetailBatch\b/);
+    expect(names).toContain('commitDetailBatch');
+    expect(names).toContain('refuseDetailBatch');
     for (const inner of ['settleJob', 'applyResult', 'pauseBoardFromDetail', 'endRow', 'freeRows'])
-      expect(index, inner).not.toMatch(new RegExp(`\\b${inner}\\b`, 'u'));
+      expect(names).not.toContain(inner);
   });
 });
 
