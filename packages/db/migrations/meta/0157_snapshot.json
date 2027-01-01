@@ -1,5 +1,5 @@
 {
-  "id": "0d7c46e2-35d4-4596-9b75-3c47198afab6",
+  "id": "2621df7e-fa32-4c35-b44a-1c81a8e5120f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4852,6 +4852,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "confirm_pending_at": {
+          "name": "confirm_pending_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirm_company_id": {
+          "name": "confirm_company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "gone_count": {
           "name": "gone_count",
           "type": "integer",
@@ -4932,6 +4944,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_boards_confirm_pending_idx": {
+          "name": "company_boards_confirm_pending_idx",
+          "columns": [
+            {
+              "expression": "confirm_pending_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"company_boards\".\"confirm_pending_at\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -5025,7 +5053,7 @@
       "checkConstraints": {
         "company_boards_retired_reason_ck": {
           "name": "company_boards_retired_reason_ck",
-          "value": "\"company_boards\".\"retired_reason\" IS NULL OR \"company_boards\".\"retired_reason\" IN ('gone', 'errors')"
+          "value": "\"company_boards\".\"retired_reason\" IS NULL OR \"company_boards\".\"retired_reason\" IN ('gone', 'errors', 'unclaimed')"
         },
         "company_boards_confirmed_via_ck": {
           "name": "company_boards_confirmed_via_ck",
