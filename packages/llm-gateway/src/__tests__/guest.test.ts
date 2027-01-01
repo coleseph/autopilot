@@ -82,13 +82,14 @@ describe('T-863 visitors in the gateway', () => {
       limits?: Partial<GuestLimits>;
       send?: () => never;
       visitorsMicros?: number;
+      answer?: Parameters<typeof reply>[1];
     } = {},
   ) {
     const store = over.store ?? kv();
     const pot = memoryPot();
     const reserve = vi.spyOn(pot, 'reserve');
     const notice = createGuestNotice({ kv: store, version: VERSION });
-    const transport = fakeTransport(over.send ?? (() => reply({ title: 'Nurse' })));
+    const transport = fakeTransport(over.send ?? (() => reply({ title: 'Nurse' }, over.answer)));
     const ledger = createMemoryLedger();
     const cache = { get: vi.fn(() => Promise.resolve(undefined)), set: vi.fn() };
     const requestTrace = newTraceId();
@@ -285,6 +286,28 @@ describe('T-863 visitors in the gateway', () => {
     await notice.drop('g');
     expect(await notice.touch('g')).toBe(false);
     expect(await notice.allows('g', 'message')).toBe(false);
+  });
+
+  it('the resume line alone does not record that the line under the box was shown', async () => {
+    const r = rig();
+    await r.notice.record('guest-1', 'resume');
+    expect(await r.notice.allows('guest-1', 'resume')).toBe(true);
+    expect(await r.notice.allows('guest-1', 'message')).toBe(false);
+    await r.notice.record('guest-1', 'message');
+    expect(await r.notice.allows('guest-1', 'resume')).toBe(true);
+  });
+
+  it('visitors whose calls the model refuses never close the model for users', async () => {
+    const r = rig({ answer: { stopReason: 'refusal' } });
+    for (let i = 0; i < 20; i += 1) {
+      await r.notice.record(`guest-${String(i)}`, 'message');
+      const call = r.gateway.run(messageRoute, visitor(i), words);
+      expect(await code(call)).toBe('refused');
+    }
+    const asUser = r.gateway.run(userRoute, { userId: USER_A }, { question: 'q', facts: [] });
+    // It reached the model, which refuses everybody here: the breaker would have answered instead.
+    expect(await code(asUser)).toBe('refused');
+    expect(r.transport.requests).toHaveLength(21);
   });
 
   it('a message route is built from picked words only, never from a message', async () => {
