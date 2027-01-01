@@ -71,8 +71,15 @@ export function createGuestBudget(deps: {
   readonly kv: KvStore;
   readonly pot: GuestPot;
   readonly limits: GuestLimits;
+  /**
+   * The visitors' part of the daily ceiling (`potLimits(ceiling).visitorsMicros`, T-980 D4). The
+   * day's pot is the smaller of this and `limits.dailyMicros`, so the visitors can never spend more
+   * than their share of the ceiling. Left out, only `limits.dailyMicros` applies.
+   */
+  readonly visitorsMicros?: number;
 }): GuestBudgetPort {
   const { kv, pot, limits } = deps;
+  const daily = Math.min(limits.dailyMicros, deps.visitorsMicros ?? limits.dailyMicros);
   const under = async (key: string, max: number): Promise<boolean> =>
     max > 0 && (await kv.hit(key, DAY_MS)).count <= max;
   return {
@@ -92,7 +99,7 @@ export function createGuestBudget(deps: {
       const shared = kind === 'resume' ? limits.addressResumeCalls : limits.addressMessageCalls;
       if (!(await under(`guest-address-calls:${kind}:${address}`, shared)))
         return { ok: false, denied: 'address' };
-      const hold = await pot.reserve(worstMicros, limits.dailyMicros);
+      const hold = await pot.reserve(worstMicros, daily);
       return hold === null ? { ok: false, denied: 'pot' } : { ok: true, hold };
     },
     settle: (hold, actualMicros) => pot.settle(hold, actualMicros),
@@ -106,6 +113,7 @@ export function createGuestPorts(deps: {
   readonly pot: GuestPot;
   readonly notice: GuestNoticePort;
   readonly limits: GuestLimits;
+  readonly visitorsMicros?: number;
 }): GuestPorts {
   return {
     notice: deps.notice,
