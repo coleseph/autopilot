@@ -18,7 +18,7 @@ describe.skipIf(DATABASE_URL === undefined)('the mail gate role (T-1014)', () =>
   const names = async (sql: string, values: unknown[] = []) =>
     (await tdb.pool.query<{ n: string }>(sql, values)).rows.map((r) => r.n);
 
-  it('T-1014 AC 7: holds nothing on any table, view or sequence', async () => {
+  it('T-1014 AC 8: holds nothing on any table, view or sequence', async () => {
     for (const role of ROLES)
       expect(
         await names(
@@ -33,7 +33,7 @@ describe.skipIf(DATABASE_URL === undefined)('the mail gate role (T-1014)', () =>
       ).toEqual([]);
   });
 
-  it('T-1014 AC 7: may run its two functions and no other definer', async () => {
+  it('T-1014 AC 8: may run its two functions and no other definer', async () => {
     for (const role of ROLES)
       expect(
         await names(

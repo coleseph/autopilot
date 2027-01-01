@@ -296,27 +296,27 @@
     "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
-  "T-1014 AC 5": {
+  "T-1014 AC 6": {
     "kind": "later-part",
     "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for the gate; part 3 adds the sorter's second check and removes this entry",
     "until": "2027-01-07"
   },
-  "T-1014 AC 6": {
+  "T-1014 AC 7": {
     "kind": "later-part",
     "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 3 (the sorter) names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
-  "T-1014 AC 7": {
+  "T-1014 AC 8": {
     "kind": "later-part",
     "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for the gate's role; part 3 makes the sorter's role with its service, names it and removes this entry",
     "until": "2027-01-07"
   },
-  "T-1014 AC 9": {
+  "T-1014 AC 10": {
     "kind": "later-part",
     "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 1 names it for what the gate counts; part 4 adds the pause and removes this entry",
     "until": "2027-01-07"
   },
-  "T-1014 AC 10": {
+  "T-1014 AC 11": {
     "kind": "later-part",
     "reason": "T-1014 is built in four parts (part 1 is the domain, the gate and the store); part 2 (the tables) names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
