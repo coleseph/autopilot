@@ -248,6 +248,8 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
         return script.tailor(r.jobId);
       },
       cover: () => script.cover(),
+      // T-982: this fixture form has no cover letter field; its letter is scripted, so the form takes one.
+      coverSlot: () => ({ kind: 'cover_letter', signature: 'p:cover', as: 'file' }),
       // The pilot switch (T-959) is not under test here: the send route counts as open.
       routeOpen: () => Promise.resolve(true),
     };
