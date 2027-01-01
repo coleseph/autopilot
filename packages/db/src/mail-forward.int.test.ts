@@ -236,7 +236,7 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
       const many = Array.from({ length: 201 }, () => randomUUID());
       const refused = await appData
         .withUserTx(a.user, (tx) => releaseMail(tx, many))
-        .catch((e: { cause?: { message?: string } }) => e.cause?.message ?? '');
+        .catch((e: unknown) => (e as { cause?: { message?: string } }).cause?.message ?? '');
       expect(refused).toContain('release_limit');
     } finally {
       await appData.close();
