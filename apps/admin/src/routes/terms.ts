@@ -9,11 +9,17 @@
  * closing a task need the signed-in session and the CSRF token; the database function checks the grant
  * and a security key again.
  */
-import { HiringSystemSchema } from '@autopilot/contracts';
-import { TERMS_REGISTER_VERSION, entryContentHash } from '@autopilot/core';
+import { HiringSystemSchema, PersonSendsSystemSchema } from '@autopilot/contracts';
+import {
+  FILL_TERMS_REGISTER_VERSION,
+  TERMS_REGISTER_VERSION,
+  entryContentHash,
+  fillEntryContentHash,
+} from '@autopilot/core';
 import type { StaffTx } from '@autopilot/db/support';
 import { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { fillEntryRows, findFillEntry } from '../fill-model.js';
 import { html, type Raw } from '../html.js';
 import { entryRows, findEntry } from '../terms-model.js';
 import type { AdminEnv, Ctx } from './env.js';
@@ -33,6 +39,13 @@ const ConfirmBody = z.object({
   capacity: z.enum(['owner', 'counsel']),
   evidence: z.string().trim().min(1).max(500),
   /** What the page showed; compared with the deployed register's hash, never used as the hash. */
+  entryHash: z.string().regex(HASH),
+});
+const FillConfirmBody = z.object({
+  system: PersonSendsSystemSchema,
+  capacity: z.enum(['owner', 'counsel']),
+  evidence: z.string().trim().min(1).max(500),
+  /** What the page showed; compared with the deployed fill register's hash, never used as the hash. */
   entryHash: z.string().regex(HASH),
 });
 const GrantBody = z.object({ target: z.uuid(), on: z.boolean() });
@@ -72,12 +85,15 @@ async function renderPage(
     effective: await tx.listEffectiveTermsConfirmations(ctx.staff.staffId),
     tasks: await tx.listTermsTasks(ctx.staff.staffId),
     people: await peopleOf(tx, ctx),
+    fillSwitches: await tx.listFillSwitches(ctx.staff.staffId),
   }));
   const entries = entryRows(today, data.effective, data.all);
   const page = termsPage({
     ctx,
     entries,
     tasks: data.tasks,
+    fillEntries: fillEntryRows(data.all),
+    fillSwitches: data.fillSwitches,
     people: data.people,
     ...(banner ? { banner } : {}),
   });
@@ -141,6 +157,37 @@ const CONFIRM: StepUp<ConfirmArgs> = {
   },
 };
 
+type FillConfirmArgs = z.infer<typeof FillConfirmBody> & { readonly hash: string };
+
+/**
+ * T-754: confirming one entry of the fill register. The same rules as a send confirmation, and a
+ * different binding, so a key touch for a send entry can never confirm a fill entry or the reverse.
+ * It confirms words only: no switch moves here.
+ */
+const FILL_CONFIRM: StepUp<FillConfirmArgs> = {
+  name: 'fill_terms_confirm',
+  allowed: mayConfirm,
+  parse(body) {
+    const p = FillConfirmBody.safeParse(body);
+    if (!p.success) return null;
+    const entry = findFillEntry(p.data.system);
+    if (entry === undefined) return null;
+    return { ...p.data, hash: fillEntryContentHash(entry) };
+  },
+  refuse: (b) => (b.entryHash !== b.hash ? 409 : null),
+  bind: (b) => `fill-terms-confirm:${b.system}:${b.hash}:${b.capacity}`,
+  async run(tx, actor, b) {
+    await tx.confirmFillTerms(actor, {
+      system: b.system,
+      entryHash: b.hash,
+      registerVersion: FILL_TERMS_REGISTER_VERSION,
+      capacity: b.capacity,
+      evidence: b.evidence,
+    });
+    return undefined;
+  },
+};
+
 const GRANT: StepUp<z.infer<typeof GrantBody>> = {
   name: 'terms_grant',
   allowed: (_env, ctx) => ctx.staff.role === 'admin',
@@ -196,6 +243,12 @@ export function registerTerms(app: FastifyInstance, env: AdminEnv): void {
   app.post('/terms/confirm/options', (req, reply) => stepUpOptions(CONFIRM, env, req, reply));
   app.post('/terms/confirm/verify', limited, (req, reply) =>
     stepUpVerify(CONFIRM, env, req, reply),
+  );
+  app.post('/terms/fill/confirm/options', (req, reply) =>
+    stepUpOptions(FILL_CONFIRM, env, req, reply),
+  );
+  app.post('/terms/fill/confirm/verify', limited, (req, reply) =>
+    stepUpVerify(FILL_CONFIRM, env, req, reply),
   );
   app.post('/terms/grant/options', (req, reply) => stepUpOptions(GRANT, env, req, reply));
   app.post('/terms/grant/verify', limited, (req, reply) => stepUpVerify(GRANT, env, req, reply));

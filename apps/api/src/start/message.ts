@@ -9,6 +9,7 @@ import {
   START_NOTICE,
   type StartAnswer,
   type StartMessageInput,
+  type StartShown,
   type StartState,
 } from '@autopilot/contracts';
 import { applyReadChanges, EMPTY_START_STATE, screenStartText } from '@autopilot/core';
@@ -26,6 +27,20 @@ export interface MessageDeps {
   readonly reader: MessageReader;
   readonly recount: (who: MeteredGuest, state: StartState) => Promise<Tail>;
   readonly read: (guest: Guest, cookie: StartCookie) => Promise<StartState>;
+  readonly finish: (
+    cookie: StartCookie,
+    guest: Guest | null,
+    state: StartState,
+    tail: Tail,
+    more: {
+      noticeVersion: number;
+      shown?: StartShown | undefined;
+      choice: StartAnswer['choice'];
+      rulesOnly: boolean;
+      rulesOnlyNote: boolean;
+      leftOut: 'cut' | 'unsure' | null;
+    },
+  ) => Promise<StartAnswer>;
 }
 
 export async function typedMessage(
@@ -59,10 +74,12 @@ export async function typedMessage(
   );
   cookie.send(written.guest.token);
   const tail = await deps.recount({ id: written.guest.id, address: caller.address }, written.state);
-  return {
-    state: written.state,
-    ...tail,
+  return deps.finish(cookie, written.guest, written.state, tail, {
+    noticeVersion: input.noticeVersion,
+    shown: input.shown,
     choice: outcome.choice,
     rulesOnly: outcome.rulesOnly,
-  };
+    rulesOnlyNote: outcome.rulesOnly,
+    leftOut: screened.result === 'clean' ? null : screened.result,
+  });
 }

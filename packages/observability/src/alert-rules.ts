@@ -177,6 +177,8 @@ export const METRIC_EVENTS = {
   sourceFinderWeekly: 'source_finder.weekly',
   /** T-971 D6: over half of a finder's boards of the last 90 days are dead, two weeks running (`component`, `ratio`); a ticket. */
   sourceFinderDeadShare: 'source_finder.dead_share_high',
+  /** T-754 D16: filling was closed on one hiring system (`system`), by the monitor or an operator. */
+  fillSwitchClosed: 'fill.switch_closed',
 } as const;
 
 /** CO-20: alarm when the audit export is this many seconds past its 15 minute window (3 runs missed). */

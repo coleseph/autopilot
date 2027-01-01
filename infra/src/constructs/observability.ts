@@ -491,6 +491,14 @@ export class Observability extends Construct {
       'SourceFinderDeadShare',
       { workersOnly: true },
     );
+    // T-754 D16: filling ("we fill, the person sends") was closed on a hiring system.
+    filter(
+      'FillSwitchClosed',
+      metricFilterPattern(METRIC_EVENTS.fillSwitchClosed),
+      NS.workers,
+      'FillSwitchClosed',
+      { workersOnly: true },
+    );
     filter(
       'LlmBudgetSettleFailed',
       metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
@@ -781,6 +789,22 @@ export class Observability extends Construct {
         threshold: 1,
         description:
           'The route health monitor closed automatic sending on a hiring system (T-959; docs/design/T-959.md D9)',
+      },
+    );
+
+    // T-754 D16: filling was closed on a system; nobody's form is filled there until a person reopens it.
+    alarm(
+      'fill-switch-closed',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'FillSwitchClosed',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description:
+          'Filling was closed on a hiring system after a visible check, a block page or a tool tag (T-754; docs/design/T-754.md D16)',
       },
     );
 

@@ -11,6 +11,7 @@ export interface StartTitleRow {
   readonly title: string;
   /** For an alias row, the canonical title that search shows instead. */
   readonly canonicalTitle: string | null;
+  readonly family: string | null;
 }
 
 export interface StartPlaceRow {
@@ -26,8 +27,13 @@ export interface StartPlaceRow {
 export async function loadStartLexiconRows(
   tx: Tx,
 ): Promise<{ titles: StartTitleRow[]; places: StartPlaceRow[] }> {
-  const titles = await tx.execute<{ id: string; title: string; canonical: string | null }>(sql`
-    SELECT id::text, title,
+  const titles = await tx.execute<{
+    id: string;
+    title: string;
+    canonical: string | null;
+    family: string | null;
+  }>(sql`
+    SELECT id::text, title, family_id::text AS family,
            CASE WHEN source = 'overlay-alias' THEN synonyms ->> 0 ELSE NULL END AS canonical
       FROM title_catalog`);
   const places = await tx.execute<{
@@ -43,7 +49,12 @@ export async function loadStartLexiconRows(
       FROM geo_places
      WHERE country = 'US'`);
   return {
-    titles: titles.rows.map((r) => ({ id: r.id, title: r.title, canonicalTitle: r.canonical })),
+    titles: titles.rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      canonicalTitle: r.canonical,
+      family: r.family,
+    })),
     places: places.rows.map((r) => ({
       id: r.id,
       name: r.name,

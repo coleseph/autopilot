@@ -460,6 +460,7 @@ export function connectSupport(
 
 export { poolAuthFromEnv } from './pool-auth.js';
 export type { TermsConfirmInput, TermsConfirmationRow, TermsTaskRow } from './support-terms.js';
+export type { FillSwitchRow } from './fill-switches.js';
 export type { Database as SupportDatabase };
 
 // T-991: the console makes codes with the same key and hash as sign-up.
