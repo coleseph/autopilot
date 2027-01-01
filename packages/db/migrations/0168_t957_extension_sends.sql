@@ -43,6 +43,19 @@ BEGIN
     RAISE EXCEPTION 'auto_attempts cannot move from % to % (%)', OLD."state", NEW."state", OLD."channel"
       USING ERRCODE = 'integrity_constraint_violation';
   END IF;
+  -- The permit is what lets a browser click, so its state decides, not the caller's order of calls.
+  -- Separate statements: a role that only closes attempts needs no right on send_permits.
+  IF OLD."state" = 'bundle_served' AND NEW."state" = 'permit_issued' THEN
+    IF NOT EXISTS (SELECT 1 FROM "send_permits" p WHERE p."attempt_id" = OLD."id"
+                     AND p."state" = 'issued' AND p."expires_at" > clock_timestamp()) THEN
+      RAISE EXCEPTION 'attempt has no live send permit (T-957)' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+  END IF;
+  IF OLD."state" = 'permit_issued' AND NEW."state" = 'submit_intent' THEN
+    IF NOT EXISTS (SELECT 1 FROM "send_permits" p WHERE p."attempt_id" = OLD."id" AND p."state" = 'used') THEN
+      RAISE EXCEPTION 'attempt has no used send permit (T-957)' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+  END IF;
   IF OLD."state" IN ('settled', 'expired') THEN
     RAISE EXCEPTION 'auto_attempts % is final', OLD."state" USING ERRCODE = 'integrity_constraint_violation';
   END IF;
@@ -109,6 +122,9 @@ BEGIN
   IF OLD."state" <> 'issued' THEN
     RAISE EXCEPTION 'send permit % is final', OLD."state" USING ERRCODE = 'integrity_constraint_violation';
   END IF;
+  IF NEW."state" = 'used' AND OLD."expires_at" <= clock_timestamp() THEN
+    RAISE EXCEPTION 'the send permit has run out (T-957)' USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
   RETURN NEW;
 END
 $$;--> statement-breakpoint
@@ -116,6 +132,16 @@ CREATE TRIGGER "send_permits_guard" BEFORE UPDATE ON "send_permits" FOR EACH ROW
 ALTER TABLE "send_permits" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "send_permits" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "send_permits_user_isolation" ON "send_permits" FOR ALL TO autopilot_app, autopilot_worker USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
+-- What the API may write: an unused permit, made now, for at most 60 seconds, for this person's own
+-- extension attempt in the same browser, on the attempt's own host, with its bundle served.
+CREATE POLICY "send_permits_app_insert" ON "send_permits" AS RESTRICTIVE FOR INSERT TO autopilot_app
+  WITH CHECK ("state" = 'issued' AND "used_at" IS NULL
+    AND "created_at" = now() AND "expires_at" > now() AND "expires_at" <= now() + interval '60 seconds'
+    AND EXISTS (SELECT 1 FROM "auto_attempts" a
+                 WHERE a."id" = "send_permits"."attempt_id" AND a."user_id" = app_current_user_id()
+                   AND a."channel" = 'extension' AND a."state" = 'bundle_served' AND a."expires_at" > now()
+                   AND a."pairing_id" = "send_permits"."pairing_id"
+                   AND a."target_host" = "send_permits"."target_host"));--> statement-breakpoint
 GRANT SELECT ON "send_permits" TO autopilot_app, autopilot_worker;--> statement-breakpoint
 GRANT INSERT ON "send_permits" TO autopilot_app;--> statement-breakpoint
 GRANT UPDATE ("state", "used_at") ON "send_permits" TO autopilot_app, autopilot_worker;--> statement-breakpoint
