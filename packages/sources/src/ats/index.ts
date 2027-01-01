@@ -15,9 +15,13 @@ export * from './lever.js';
 export * from './reading-notes.js';
 export * from './recruitee.js';
 export * from './smartrecruiters.js';
+export * from './teamtailor.js';
 export * from './workable.js';
 
-/** The six supported ATS connectors. */
+/**
+ * The six supported ATS connectors. A further system's reader (T-973, `teamtailor.ts`) joins this
+ * list in its own part, with its alarm, crawl lane host and rehearsal world.
+ */
 export const BOARD_CONNECTORS: readonly SourceConnector[] = [
   greenhouseConnector,
   leverConnector,

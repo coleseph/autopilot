@@ -76,6 +76,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - board:lever: no terms review
 - board:recruitee: no terms review
 - board:smartrecruiters: no terms review
+- board:teamtailor: no terms review
 - board:workable: no terms review
 - crawler:career_pages: no terms review
 
