@@ -16,6 +16,7 @@ import {
 import { JOB_SEARCH_SORTS, REMOTE_TYPES, type RoleSummary } from '@autopilot/contracts';
 import { EmptyState, ErrorState, Field, FilterBar, Input, Pagination, Select } from '@autopilot/ui';
 import { searchJobs } from '../../../lib/job-search-api.js';
+import { MarkButtons } from './role-marks.js';
 import type { serverDeps } from '../../../lib/server-api.js';
 
 type Raw = Record<string, string | string[] | undefined>;
@@ -33,6 +34,7 @@ function RoleCard({ role }: { role: RoleSummary }) {
       <p>
         {rolePayText(role.pay)} · {roleAgeText(role.firstListedAt, new Date())}
       </p>
+      <MarkButtons roleId={role.roleId} />
     </li>
   );
 }
