@@ -87,7 +87,7 @@ export async function dueSavedSearches(tx: Tx, ceiling: number, limit: number): 
 }
 
 /** The search-page input for saved filters; the sort is only a placeholder, matching does not rank. */
-function toInput(f: SavedFilters, placeIds: string[] | undefined, now: Date): RoleSearchInput {
+export function toInput(f: SavedFilters, placeIds: string[] | undefined, now: Date): RoleSearchInput {
   return {
     sort: 'newest',
     now,
