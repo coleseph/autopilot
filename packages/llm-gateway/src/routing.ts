@@ -52,6 +52,8 @@ export const ROUTING_TABLE = {
   classifyEmail: sonnetLow(1_000, 'background', false),
   /** Reads the user's profile (S1/S2): never batched (T-713). */
   rerankMatches: sonnetLow(3_000, 'background', false),
+  /** Reads a visitor's words from an allow-list, no account (T-866): never batched, short (300 tokens out). */
+  readStartMessage: sonnetLow(500, 'people', false),
   parseResume: sonnet('medium', 12_000, 'people'),
   /** Reads the person's own words (S2): never batched, a batch has no zero data retention (T-741 D5). */
   readExperienceNote: sonnetLow(2_000, 'people', false),

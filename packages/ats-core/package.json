@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./egress": "./src/guard/egress.ts"
+    "./egress": "./src/guard/egress.ts",
+    "./step": "./src/step/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

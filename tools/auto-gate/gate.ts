@@ -4,8 +4,11 @@
  * 100 consecutive clean fixture runs, 20 supervised real runs and a watchdog review. CI runs
  * `check` so the file cannot claim "opened for others" without the evidence.
  * Usage: node --experimental-strip-types tools/auto-gate/gate.ts [status.json]
+ *        node --experimental-strip-types tools/auto-gate/gate.ts routes <export.json> (T-959: the
+ *        send routes' pilot records, from an export of the admin console's Send routes page)
  */
 import { readFileSync } from 'node:fs';
+import { describeRoutes } from './routes.ts';
 
 export const REQUIRED_FIXTURE_RUNS = 100;
 export const REQUIRED_SUPERVISED_RUNS = 20;
@@ -65,7 +68,19 @@ export function check(s: GateStatus): string[] {
   return problems;
 }
 
+function routesCommand(path: string | undefined): never {
+  if (path === undefined) {
+    console.error('usage: gate.ts routes <export.json>');
+    process.exit(2);
+  }
+  const { lines, problems } = describeRoutes(JSON.parse(readFileSync(path, 'utf8')));
+  for (const l of lines) console.log(l);
+  for (const p of problems) console.error(p);
+  process.exit(problems.length > 0 ? 1 : 0);
+}
+
 if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
+  if (process.argv[2] === 'routes') routesCommand(process.argv[3]);
   const path = process.argv[2] ?? 'docs/security/auto-runner/gate-status.json';
   const status = JSON.parse(readFileSync(path, 'utf8')) as GateStatus;
   const problems = check(status);
