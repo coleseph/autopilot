@@ -98,6 +98,20 @@
         "largestChunkBytes": 74842,
         "serverApiCalls": 2
       }
+    },
+    "start": {
+      "pages": ["/(public)/start/page"],
+      "url": "/start",
+      "baseline": {
+        "firstLoadJsBytes": 193268,
+        "largestChunkBytes": 67932,
+        "serverApiCalls": 1
+      },
+      "limits": {
+        "firstLoadJsBytes": 212595,
+        "largestChunkBytes": 74726,
+        "serverApiCalls": 2
+      }
     }
   },
   "timing": {

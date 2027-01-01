@@ -399,20 +399,5 @@
     "kind": "later-part",
     "reason": "T-1022 is built in three parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check; part 3 (the wiring) and its runbook delivers this and removes this entry",
     "until": "2027-01-08"
-  },
-  "T-867 AC 1": {
-    "kind": "later-part",
-    "reason": "The browser test with axe (a first-time visitor gets a count after one message, keyboard and screen reader, 390px, reduced motion) needs the page built against a running API with sample jobs (T-865 part 3b) and the flag on; part 3 of T-867 adds it",
-    "until": "2027-01-06"
-  },
-  "T-867 AC 2": {
-    "kind": "later-part",
-    "reason": "The browser test with axe (a first-time visitor gets a count after one message, keyboard and screen reader, 390px, reduced motion) needs the page built against a running API with sample jobs (T-865 part 3b) and the flag on; part 3 of T-867 adds it",
-    "until": "2027-01-06"
-  },
-  "T-867 AC 4": {
-    "kind": "later-part",
-    "reason": "The page loads nothing from another site (tested in start-chat.test.tsx); its place under the web performance budget is measured by the built-page check, which part 3 of T-867 adds to the budget file",
-    "until": "2027-01-06"
   }
 }
