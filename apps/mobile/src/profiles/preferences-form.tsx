@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import {
+  CAREER_STAGE_CHOICES,
   COMPANY_SIZES,
   WORK_MODES,
   WORK_TYPES,
@@ -29,6 +30,10 @@ const TRI = [
   { value: '', label: 'Not set' },
   { value: 'yes', label: 'Yes' },
   { value: 'no', label: 'No' },
+];
+const STAGES = [
+  { value: '', label: 'Not said' },
+  ...CAREER_STAGE_CHOICES.map(([value, label]) => ({ value, label })),
 ];
 const BASIS = [
   { value: 'base', label: 'Base pay' },
@@ -157,15 +162,7 @@ function WorkFields({ values, errors, set }: Part) {
           }}
         />
       ))}
-      <RadioGroup
-        legend="Open to relocating"
-        options={TRI}
-        value={values.relocationOk}
-        onChange={(v) => {
-          set('relocationOk', v);
-        }}
-        error={errors.relocationOk}
-      />
+      <RelocationFields values={values} errors={errors} set={set} />
       <RadioGroup
         legend="Need visa sponsorship"
         options={TRI}
@@ -175,6 +172,55 @@ function WorkFields({ values, errors, set }: Part) {
         }}
         error={errors.visaSponsorshipNeeded}
       />
+    </>
+  );
+}
+
+function RelocationFields({ values, errors, set }: Part) {
+  return (
+    <>
+      <RadioGroup
+        legend="Open to relocating"
+        options={TRI}
+        value={values.relocationOk}
+        onChange={(v) => {
+          set('relocationOk', v);
+        }}
+        error={errors.relocationOk}
+      />
+      <Text>
+        We look anywhere in the countries of the places you list, and at remote jobs. To look in
+        another country, add a place there.
+      </Text>
+    </>
+  );
+}
+
+function StageFields({ values, errors, set }: Part) {
+  return (
+    <>
+      <RadioGroup
+        legend="Where are you now?"
+        options={STAGES}
+        value={values.careerStage}
+        onChange={(v) => {
+          set('careerStage', v);
+        }}
+        error={errors.careerStage}
+      />
+      <Field
+        label="Month you finish or finished studying"
+        hint="Year and month, such as 2027-05. Leave empty if it does not apply."
+        error={errors.graduation}
+      >
+        <Input
+          value={values.graduation}
+          onChangeText={(v) => {
+            set('graduation', v);
+          }}
+          autoCapitalize="none"
+        />
+      </Field>
     </>
   );
 }
@@ -210,6 +256,7 @@ function ListFields({ values, errors, set }: Part) {
           }}
         />
       </Field>
+      <StageFields values={values} errors={errors} set={set} />
       <Field
         label="Earliest start date"
         hint="Year-month-day, such as 2027-02-01."

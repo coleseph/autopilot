@@ -32,6 +32,20 @@ import {
   type KnockoutHit,
   type SeekerFacts,
 } from './types.js';
+import { employmentTypesFor } from './work-types.js';
+
+/** A job with no known work mode, or a person who chose none, is never left out. */
+function allowsWorkMode(modes: SeekerFacts['workModes'], mode: JobFacts['remoteType']): boolean {
+  return mode === null || modes.length === 0 || modes.includes(mode);
+}
+
+/** A job that states no type, or a person who chose none, is never left out. */
+function allowsEmploymentType(choice: SeekerFacts['workTypes'], stated: string | null): boolean {
+  const allowed = employmentTypesFor(choice);
+  return (
+    allowed === undefined || stated === null || (allowed as readonly string[]).includes(stated)
+  );
+}
 
 /** First hard filter the pair fails, or null. Unknown data never filters. */
 export function hardFilter(job: JobFacts, seeker: SeekerFacts, now: Date): FilterReason | null {
@@ -41,12 +55,8 @@ export function hardFilter(job: JobFacts, seeker: SeekerFacts, now: Date): Filte
   const sameCurrency = job.compCurrency === null || job.compCurrency === seeker.compCurrency;
   if (sameCurrency && !meetsCompFloor(seeker.compFloor, job.compMax ?? job.compMin))
     return 'below_comp_floor';
-  if (
-    job.remoteType !== null &&
-    seeker.workModes.length > 0 &&
-    !seeker.workModes.includes(job.remoteType)
-  )
-    return 'work_mode';
+  if (!allowsWorkMode(seeker.workModes, job.remoteType)) return 'work_mode';
+  if (!allowsEmploymentType(seeker.workTypes, job.employmentType)) return 'work_type';
   if (
     job.remoteType !== 'remote' &&
     seeker.relocationOk !== true &&
