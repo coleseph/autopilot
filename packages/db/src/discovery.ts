@@ -436,11 +436,12 @@ export async function upsertDiscoveredJobs(
         normalized_title = EXCLUDED.normalized_title,
         listing_hash = EXCLUDED.listing_hash,
         ${input.detailAdds === undefined ? WHOLE_POSTING(input.boardId) : listColumns(input.detailAdds, input.boardId)}`);
-    await moveDetailRows(tx, {
-      sourceId: input.sourceId,
-      boardId: input.boardId,
-      externalIds: chunk.map((r) => r.external_id),
-    });
   }
+  // One statement for every chunk: the queue rows of the jobs this board now owns move with them.
+  await moveDetailRows(tx, {
+    sourceId: input.sourceId,
+    boardId: input.boardId,
+    externalIds: rows.map((r) => r.external_id),
+  });
   return rows.length;
 }
