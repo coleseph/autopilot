@@ -1,5 +1,9 @@
 {
+<<<<<<<< HEAD:packages/db/migrations/meta/0155_snapshot.json
   "id": "8eef44ed-85d7-4943-9809-fd4ad3aa62a8",
+========
+  "id": "0d7c46e2-35d4-4596-9b75-3c47198afab6",
+>>>>>>>> origin/main:packages/db/migrations/meta/0156_snapshot.json
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4871,6 +4875,7 @@
           "primaryKey": false,
           "notNull": false
         },
+<<<<<<<< HEAD:packages/db/migrations/meta/0155_snapshot.json
         "read_ok_at": {
           "name": "read_ok_at",
           "type": "timestamp with time zone",
@@ -4879,10 +4884,15 @@
         },
         "fail_reason": {
           "name": "fail_reason",
+========
+        "source_key": {
+          "name": "source_key",
+>>>>>>>> origin/main:packages/db/migrations/meta/0156_snapshot.json
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
+<<<<<<<< HEAD:packages/db/migrations/meta/0155_snapshot.json
         "failing_since": {
           "name": "failing_since",
           "type": "timestamp with time zone",
@@ -4907,6 +4917,8 @@
           "primaryKey": false,
           "notNull": false
         },
+========
+>>>>>>>> origin/main:packages/db/migrations/meta/0156_snapshot.json
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4993,6 +5005,21 @@
             },
             {
               "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_boards_source_key_key": {
+          "name": "company_boards_source_key_key",
+          "columns": [
+            {
+              "expression": "source_key",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -11355,6 +11382,32 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.gmail_connect_ledger": {
+      "name": "gmail_connect_ledger",
+      "schema": "",
+      "columns": {
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "connected_at": {
+          "name": "connected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -19623,6 +19676,13 @@
           "notNull": true,
           "default": "'unverified'"
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'employer'"
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -19679,7 +19739,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "employer_orgs_kind_ck": {
+          "name": "employer_orgs_kind_ck",
+          "value": "\"employer_orgs\".\"kind\" IN ('employer', 'school', 'student_org')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.employer_users": {
@@ -20759,6 +20824,1270 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.event_bookings": {
+      "name": "event_bookings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot_id": {
+          "name": "slot_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'booked'"
+        },
+        "joined_to": {
+          "name": "joined_to",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_name": {
+          "name": "first_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "intro": {
+          "name": "intro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_bookings_slot_key": {
+          "name": "event_bookings_slot_key",
+          "columns": [
+            {
+              "expression": "slot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "state = 'booked'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_bookings_user_time_key": {
+          "name": "event_bookings_user_time_key",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "state = 'booked'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_bookings_event_idx": {
+          "name": "event_bookings_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_bookings_slot_idx": {
+          "name": "event_bookings_slot_idx",
+          "columns": [
+            {
+              "expression": "slot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_bookings_joined_idx": {
+          "name": "event_bookings_joined_idx",
+          "columns": [
+            {
+              "expression": "joined_to",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_bookings_user_idx": {
+          "name": "event_bookings_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_bookings_user_id_users_id_fk": {
+          "name": "event_bookings_user_id_users_id_fk",
+          "tableFrom": "event_bookings",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_bookings_joined_fk": {
+          "name": "event_bookings_joined_fk",
+          "tableFrom": "event_bookings",
+          "tableTo": "event_bookings",
+          "columnsFrom": [
+            "joined_to"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_bookings_state_ck": {
+          "name": "event_bookings_state_ck",
+          "value": "\"event_bookings\".\"state\" in ('booked', 'cancelled', 'done', 'missed')"
+        },
+        "event_bookings_first_name_ck": {
+          "name": "event_bookings_first_name_ck",
+          "value": "\"event_bookings\".\"first_name\" is null or length(\"event_bookings\".\"first_name\") <= 80"
+        },
+        "event_bookings_intro_ck": {
+          "name": "event_bookings_intro_ck",
+          "value": "\"event_bookings\".\"intro\" is null or length(\"event_bookings\".\"intro\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.event_booth_jobs": {
+      "name": "event_booth_jobs",
+      "schema": "",
+      "columns": {
+        "booth_id": {
+          "name": "booth_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "event_booth_jobs_booth_id_event_booths_id_fk": {
+          "name": "event_booth_jobs_booth_id_event_booths_id_fk",
+          "tableFrom": "event_booth_jobs",
+          "tableTo": "event_booths",
+          "columnsFrom": [
+            "booth_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "event_booth_jobs_pk": {
+          "name": "event_booth_jobs_pk",
+          "columns": [
+            "booth_id",
+            "job_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.event_booths": {
+      "name": "event_booths",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "table_number": {
+          "name": "table_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "queue_state": {
+          "name": "queue_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'closed'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_booths_org_idx": {
+          "name": "event_booths_org_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_booths_event_org_fk": {
+          "name": "event_booths_event_org_fk",
+          "tableFrom": "event_booths",
+          "tableTo": "event_orgs",
+          "columnsFrom": [
+            "event_id",
+            "org_id"
+          ],
+          "columnsTo": [
+            "event_id",
+            "org_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "event_booths_event_org_key": {
+          "name": "event_booths_event_org_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "event_id",
+            "org_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "event_booths_text_ck": {
+          "name": "event_booths_text_ck",
+          "value": "length(\"event_booths\".\"text\") <= 5000"
+        },
+        "event_booths_table_ck": {
+          "name": "event_booths_table_ck",
+          "value": "\"event_booths\".\"table_number\" is null or length(\"event_booths\".\"table_number\") <= 20"
+        },
+        "event_booths_queue_ck": {
+          "name": "event_booths_queue_ck",
+          "value": "\"event_booths\".\"queue_state\" in ('closed', 'open', 'paused')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.event_orgs": {
+      "name": "event_orgs",
+      "schema": "",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'invited'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_orgs_org_idx": {
+          "name": "event_orgs_org_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_orgs_event_id_events_id_fk": {
+          "name": "event_orgs_event_id_events_id_fk",
+          "tableFrom": "event_orgs",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_orgs_org_id_employer_orgs_id_fk": {
+          "name": "event_orgs_org_id_employer_orgs_id_fk",
+          "tableFrom": "event_orgs",
+          "tableTo": "employer_orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "event_orgs_pk": {
+          "name": "event_orgs_pk",
+          "columns": [
+            "event_id",
+            "org_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_orgs_role_ck": {
+          "name": "event_orgs_role_ck",
+          "value": "\"event_orgs\".\"role\" in ('co_host', 'employer')"
+        },
+        "event_orgs_state_ck": {
+          "name": "event_orgs_state_ck",
+          "value": "\"event_orgs\".\"state\" in ('invited', 'accepted', 'declined', 'withdrawn', 'paused')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.event_registrations": {
+      "name": "event_registrations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'registered'"
+        },
+        "checked_in_at": {
+          "name": "checked_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_ref": {
+          "name": "code_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_check": {
+          "name": "device_check",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_registrations_code_key": {
+          "name": "event_registrations_code_key",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_registrations_event_idx": {
+          "name": "event_registrations_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_registrations_user_idx": {
+          "name": "event_registrations_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_registrations_user_id_users_id_fk": {
+          "name": "event_registrations_user_id_users_id_fk",
+          "tableFrom": "event_registrations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "event_registrations_event_user_key": {
+          "name": "event_registrations_event_user_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "event_id",
+            "user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "event_registrations_state_ck": {
+          "name": "event_registrations_state_ck",
+          "value": "\"event_registrations\".\"state\" in ('registered', 'waitlisted', 'cancelled')"
+        },
+        "event_registrations_code_ck": {
+          "name": "event_registrations_code_ck",
+          "value": "\"event_registrations\".\"code_ref\" ~ '^[A-Za-z0-9_-]{8,32}$'"
+        },
+        "event_registrations_device_ck": {
+          "name": "event_registrations_device_ck",
+          "value": "\"event_registrations\".\"device_check\" is null or (jsonb_typeof(\"event_registrations\".\"device_check\") = 'object' and pg_column_size(\"event_registrations\".\"device_check\") <= 1024)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.event_sessions": {
+      "name": "event_sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "room": {
+          "name": "room",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_sessions_event_idx": {
+          "name": "event_sessions_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_sessions_event_id_events_id_fk": {
+          "name": "event_sessions_event_id_events_id_fk",
+          "tableFrom": "event_sessions",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_sessions_type_ck": {
+          "name": "event_sessions_type_ck",
+          "value": "\"event_sessions\".\"type\" in ('talk', 'panel', 'table')"
+        },
+        "event_sessions_times_ck": {
+          "name": "event_sessions_times_ck",
+          "value": "\"event_sessions\".\"ends_at\" > \"event_sessions\".\"starts_at\""
+        },
+        "event_sessions_title_ck": {
+          "name": "event_sessions_title_ck",
+          "value": "length(\"event_sessions\".\"title\") between 1 and 200"
+        },
+        "event_sessions_room_ck": {
+          "name": "event_sessions_room_ck",
+          "value": "\"event_sessions\".\"room\" is null or length(\"event_sessions\".\"room\") <= 100"
+        },
+        "event_sessions_capacity_ck": {
+          "name": "event_sessions_capacity_ck",
+          "value": "\"event_sessions\".\"capacity\" between 1 and 1000 and (\"event_sessions\".\"type\" <> 'table' or \"event_sessions\".\"capacity\" <= 6)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.event_slots": {
+      "name": "event_slots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booth_id": {
+          "name": "booth_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mentor_id": {
+          "name": "mentor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rep_id": {
+          "name": "rep_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_slots_event_idx": {
+          "name": "event_slots_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_slots_booth_idx": {
+          "name": "event_slots_booth_idx",
+          "columns": [
+            {
+              "expression": "booth_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_slots_rep_idx": {
+          "name": "event_slots_rep_idx",
+          "columns": [
+            {
+              "expression": "rep_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_slots_event_id_events_id_fk": {
+          "name": "event_slots_event_id_events_id_fk",
+          "tableFrom": "event_slots",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_slots_booth_id_event_booths_id_fk": {
+          "name": "event_slots_booth_id_event_booths_id_fk",
+          "tableFrom": "event_slots",
+          "tableTo": "event_booths",
+          "columnsFrom": [
+            "booth_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_slots_rep_id_employer_users_id_fk": {
+          "name": "event_slots_rep_id_employer_users_id_fk",
+          "tableFrom": "event_slots",
+          "tableTo": "employer_users",
+          "columnsFrom": [
+            "rep_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_slots_owner_ck": {
+          "name": "event_slots_owner_ck",
+          "value": "(\"event_slots\".\"booth_id\" is not null)::int + (\"event_slots\".\"mentor_id\" is not null)::int = 1"
+        },
+        "event_slots_state_ck": {
+          "name": "event_slots_state_ck",
+          "value": "\"event_slots\".\"state\" in ('open', 'booked', 'offered', 'closed', 'failed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.events": {
+      "name": "events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "host_org_id": {
+          "name": "host_org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "place": {
+          "name": "place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access": {
+          "name": "access",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot_minutes": {
+          "name": "slot_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
+        "buffer_minutes": {
+          "name": "buffer_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
+        },
+        "booking_opens_at": {
+          "name": "booking_opens_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "round2_opens_at": {
+          "name": "round2_opens_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "open_to_all_at": {
+          "name": "open_to_all_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "listed": {
+          "name": "listed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "is_test": {
+          "name": "is_test",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "events_host_idx": {
+          "name": "events_host_idx",
+          "columns": [
+            {
+              "expression": "host_org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "events_public_idx": {
+          "name": "events_public_idx",
+          "columns": [
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "status in ('published', 'live') and listed",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "events_created_by_idx": {
+          "name": "events_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "events_host_org_id_employer_orgs_id_fk": {
+          "name": "events_host_org_id_employer_orgs_id_fk",
+          "tableFrom": "events",
+          "tableTo": "employer_orgs",
+          "columnsFrom": [
+            "host_org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "events_created_by_employer_users_id_fk": {
+          "name": "events_created_by_employer_users_id_fk",
+          "tableFrom": "events",
+          "tableTo": "employer_users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "events_kind_ck": {
+          "name": "events_kind_ck",
+          "value": "\"events\".\"kind\" in ('fair', 'info_session', 'panel', 'coffee_chats', 'meetup')"
+        },
+        "events_place_ck": {
+          "name": "events_place_ck",
+          "value": "\"events\".\"place\" in ('online', 'in_person', 'both')"
+        },
+        "events_access_ck": {
+          "name": "events_access_ck",
+          "value": "\"events\".\"access\" in ('open', 'school_email', 'invitation')"
+        },
+        "events_status_ck": {
+          "name": "events_status_ck",
+          "value": "\"events\".\"status\" in ('draft', 'checking', 'published', 'live', 'ended', 'reported', 'held', 'cancelled')"
+        },
+        "events_times_ck": {
+          "name": "events_times_ck",
+          "value": "\"events\".\"ends_at\" > \"events\".\"starts_at\""
+        },
+        "events_title_ck": {
+          "name": "events_title_ck",
+          "value": "length(\"events\".\"title\") between 1 and 200"
+        },
+        "events_text_ck": {
+          "name": "events_text_ck",
+          "value": "length(\"events\".\"text\") <= 20000"
+        },
+        "events_capacity_ck": {
+          "name": "events_capacity_ck",
+          "value": "\"events\".\"capacity\" between 1 and (CASE \"events\".\"kind\"\n        WHEN 'fair' THEN (CASE WHEN \"events\".\"place\" = 'online' THEN 400 ELSE 5000 END)\n        WHEN 'coffee_chats' THEN 400\n        ELSE (CASE WHEN \"events\".\"place\" = 'online' THEN 200 ELSE 1000 END) END)"
+        },
+        "events_grid_ck": {
+          "name": "events_grid_ck",
+          "value": "\"events\".\"slot_minutes\" between 5 and 60 and \"events\".\"buffer_minutes\" between 0 and 30"
+        },
+        "events_address_ck": {
+          "name": "events_address_ck",
+          "value": "\"events\".\"status\" in ('draft', 'cancelled') or \"events\".\"place\" = 'online' or (\"events\".\"address\" is not null and length(\"events\".\"address\") between 1 and 500)"
+        },
+        "events_rounds_ck": {
+          "name": "events_rounds_ck",
+          "value": "(\"events\".\"booking_opens_at\" is null or \"events\".\"round2_opens_at\" is null or \"events\".\"booking_opens_at\" <= \"events\".\"round2_opens_at\") and (\"events\".\"round2_opens_at\" is null or \"events\".\"open_to_all_at\" is null or \"events\".\"round2_opens_at\" <= \"events\".\"open_to_all_at\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.deploy_state": {
@@ -22060,6 +23389,317 @@
         "shared_candidate_cards_skills_ck": {
           "name": "shared_candidate_cards_skills_ck",
           "value": "cardinality(\"shared_candidate_cards\".\"skill_keys\") <= 5"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.source_candidates": {
+      "name": "source_candidates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "source_key": {
+          "name": "source_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finder": {
+          "name": "finder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "found_at": {
+          "name": "found_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "evidence_url": {
+          "name": "evidence_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "company_hint": {
+          "name": "company_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "found_by_user": {
+          "name": "found_by_user",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'proposed'"
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_check_at": {
+          "name": "next_check_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "board_id": {
+          "name": "board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seen_count": {
+          "name": "seen_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "source_candidates_source_key_key": {
+          "name": "source_candidates_source_key_key",
+          "columns": [
+            {
+              "expression": "source_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "source_candidates_next_check_idx": {
+          "name": "source_candidates_next_check_idx",
+          "columns": [
+            {
+              "expression": "next_check_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"source_candidates\".\"status\" = 'proposed'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "source_candidates_board_idx": {
+          "name": "source_candidates_board_idx",
+          "columns": [
+            {
+              "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "source_candidates_board_id_company_boards_id_fk": {
+          "name": "source_candidates_board_id_company_boards_id_fk",
+          "tableFrom": "source_candidates",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_candidates_key_shape": {
+          "name": "source_candidates_key_shape",
+          "value": "\"source_candidates\".\"source_key\" ~ '^(ats|site):[^[:space:]]+$' AND length(\"source_candidates\".\"source_key\") <= 300"
+        },
+        "source_candidates_finder_known": {
+          "name": "source_candidates_finder_known",
+          "value": "\"source_candidates\".\"finder\" IN ('common_crawl', 'homepage', 'posting_link', 'user', 'employer', 'directory')"
+        },
+        "source_candidates_status_known": {
+          "name": "source_candidates_status_known",
+          "value": "\"source_candidates\".\"status\" IN ('proposed', 'accepted', 'rejected', 'duplicate')"
+        },
+        "source_candidates_reason_known": {
+          "name": "source_candidates_reason_known",
+          "value": "\"source_candidates\".\"reason\" IS NULL OR \"source_candidates\".\"reason\" IN ('forbidden_host', 'terms', 'robots_disallowed', 'robots_unreadable', 'not_live', 'no_jobs', 'bot_check', 'unsupported') OR \"source_candidates\".\"reason\" ~ '^same_jobs_as:[0-9a-f-]{36}$'"
+        },
+        "source_candidates_accepted_has_board": {
+          "name": "source_candidates_accepted_has_board",
+          "value": "(\"source_candidates\".\"status\" = 'accepted') = (\"source_candidates\".\"board_id\" IS NOT NULL)"
+        },
+        "source_candidates_lengths": {
+          "name": "source_candidates_lengths",
+          "value": "length(\"source_candidates\".\"url\") <= 2048 AND length(\"source_candidates\".\"evidence_url\") <= 2048 AND length(\"source_candidates\".\"company_hint\") <= 200"
+        },
+        "source_candidates_counts": {
+          "name": "source_candidates_counts",
+          "value": "\"source_candidates\".\"attempts\" >= 0 AND \"source_candidates\".\"seen_count\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.source_finder_runs": {
+      "name": "source_finder_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "finder": {
+          "name": "finder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requests": {
+          "name": "requests",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "stopped_at": {
+          "name": "stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stop_reason": {
+          "name": "stop_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "source_finder_runs_finder_idx": {
+          "name": "source_finder_runs_finder_idx",
+          "columns": [
+            {
+              "expression": "finder",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_finder_runs_finder_known": {
+          "name": "source_finder_runs_finder_known",
+          "value": "\"source_finder_runs\".\"finder\" IN ('common_crawl', 'homepage', 'posting_link')"
+        },
+        "source_finder_runs_stop_reason_known": {
+          "name": "source_finder_runs_stop_reason_known",
+          "value": "\"source_finder_runs\".\"stop_reason\" IS NULL OR \"source_finder_runs\".\"stop_reason\" IN ('done', 'requests', 'bytes', 'time', 'lease_lost', 'error')"
+        },
+        "source_finder_runs_stop_shape": {
+          "name": "source_finder_runs_stop_shape",
+          "value": "(\"source_finder_runs\".\"stopped_at\" IS NULL) = (\"source_finder_runs\".\"stop_reason\" IS NULL)"
+        },
+        "source_finder_runs_counts": {
+          "name": "source_finder_runs_counts",
+          "value": "\"source_finder_runs\".\"requests\" >= 0 AND \"source_finder_runs\".\"bytes\" >= 0"
         }
       },
       "isRLSEnabled": false

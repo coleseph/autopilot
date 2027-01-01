@@ -21,6 +21,7 @@ export const NON_RLS = new Set([
   'stripe_webhook_events',
   'crawl_board_events',
   'crawl_board_runs',
+  'source_finder_runs',
 ]);
 
 function policiesFor(spec: PurgeSpec): string[] {

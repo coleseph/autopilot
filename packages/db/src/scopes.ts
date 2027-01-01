@@ -10,6 +10,11 @@
  *   scope (migration 0003) grant any rows.
  */
 export const SYSTEM_SCOPES = {
+  /** Event life-cycle sweep (T-837): moves events through event_transition only. No user. */
+  event_sweep: {
+    subject: 'none',
+    description: 'Move events through their life cycle: publish, go live, end, report',
+  },
   /** Scheduled retention purge across users (T-210). Policies: <table>_retention_select/delete (migration 0011). */
   retention_purge: {
     subject: 'none',

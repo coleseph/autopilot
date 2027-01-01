@@ -9,6 +9,7 @@ const STATE = `m.${'S'.repeat(32)}`;
 const TICKET = 'T'.repeat(32);
 const NONCE = 'N'.repeat(43);
 const STATUS = {
+  offered: true,
   connected: true,
   status: 'active',
   mode: 'dry_run',
@@ -115,6 +116,7 @@ describe('connectGmail (T-926)', () => {
       [COMPLETE]: {
         status: 200,
         body: {
+          offered: true,
           connected: false,
           status: 'not_connected',
           mode: null,

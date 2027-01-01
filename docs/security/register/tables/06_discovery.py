@@ -30,7 +30,8 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("failing_since", "S0", "", "when the current run of failed checks began (T-828)"),
     ("listed_count", "S0", "", "postings the last full listing named; unchanged by an unchanged answer (T-828)"),
     ("elsewhere_count", "S0", "", "of those, postings whose job belongs to another active board"),
-    ("listing_complete", "S0", "", "false when the last listing was cut off")))
+    ("listing_complete", "S0", "", "false when the last listing was cut off"),
+    ("source_key", "S0", "", "the one key of the source, derived from ats, slug and url by a trigger (T-971)")))
 table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
     ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
     ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),
