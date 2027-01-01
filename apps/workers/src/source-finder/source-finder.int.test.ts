@@ -39,7 +39,7 @@ describe.skipIf(DATABASE_URL === undefined)('the source finders (T-971, real Pos
       }>(
         `SELECT source_key AS key, url, finder, evidence_url AS evidence, company_hint AS hint,
                 found_by_user AS by_user, seen_count AS seen, status
-           FROM source_candidates ORDER BY source_key`,
+           FROM source_candidates ORDER BY source_key COLLATE "C"`,
       )
     ).rows;
   const runs = async (finder: string) =>
