@@ -83,6 +83,7 @@ CREATE FUNCTION staff_held_jobs(p_actor uuid, p_limit integer)
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.mail_gate = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
 AS $$
@@ -146,6 +147,7 @@ CREATE FUNCTION staff_decide_held_job(p_actor uuid, p_job uuid, p_revision integ
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.mail_gate = ''
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
 AS $$
