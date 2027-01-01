@@ -1,0 +1,179 @@
+/**
+ * What the forwarder reads and writes (T-1016 sections 3, 4 and 7). It runs as `autopilot_forward`,
+ * as the person, in the system scope `mail_forward`: their own rows only. Nothing here reads a
+ * subject, a sender address or text; the recipient is the person's own verified address.
+ */
+import { sql } from 'drizzle-orm';
+import type { Tx } from './tx.js';
+
+export interface ForwardState {
+  readonly state: string;
+  readonly tries: number;
+  readonly senderDomain: string;
+  readonly senderVerified: boolean;
+  readonly markedSpam: boolean;
+  readonly textWanted: boolean;
+  readonly email: string;
+  readonly emailVerified: boolean;
+  readonly paused: boolean;
+}
+
+/**
+ * The row, the mailbox and whether it is paused. A mailbox that differs from the one on record (by its
+ * keyed hash) starts fresh: no refusals, no pause.
+ */
+export async function loadForward(
+  tx: Tx,
+  userId: string,
+  messageId: string,
+  mailboxHash: Buffer,
+): Promise<ForwardState | null> {
+  const hex = mailboxHash.toString('hex');
+  await tx.execute(sql`
+    INSERT INTO mail_destinations (user_id, mailbox_hash) VALUES (${userId}, decode(${hex}, 'hex'))
+    ON CONFLICT (user_id) DO UPDATE
+       SET mailbox_hash = excluded.mailbox_hash, refusals = 0, paused_at = NULL, pause_reason = NULL
+     WHERE mail_destinations.mailbox_hash <> excluded.mailbox_hash`);
+  const res = await tx.execute<{
+    state: string;
+    tries: number;
+    sender_domain: string | null;
+    sender_verified: boolean;
+    marked_spam: boolean;
+    text_wanted: boolean;
+    email: string;
+    verified: boolean;
+    paused: boolean;
+  }>(sql`
+    SELECT i.state, f.tries, e.sender_domain, i.sender_verified, i.marked_spam,
+           (f.text_wanted_at IS NOT NULL) AS text_wanted, u.email,
+           (u.email_verified_at IS NOT NULL) AS verified, (d.paused_at IS NOT NULL) AS paused
+      FROM inbound_messages i
+      JOIN mail_forwards f ON f.message_id = i.id
+      JOIN email_events e ON e.id = i.email_event_id
+      JOIN users u ON u.id = i.user_id
+      JOIN mail_destinations d ON d.user_id = i.user_id
+     WHERE i.id = ${messageId} AND i.user_id = ${userId}`);
+  const r = res.rows[0];
+  if (r === undefined) return null;
+  return {
+    state: r.state,
+    tries: Number(r.tries),
+    senderDomain: r.sender_domain ?? '',
+    senderVerified: r.sender_verified,
+    markedSpam: r.marked_spam,
+    textWanted: r.text_wanted,
+    email: r.email,
+    emailVerified: r.verified,
+    paused: r.paused,
+  };
+}
+
+/** SES took the message. The lease stays until it ends, so that no one sends it again meanwhile. */
+export async function markAccepted(tx: Tx, messageId: string, at: Date): Promise<void> {
+  await tx.execute(sql`
+    UPDATE mail_forwards SET accepted_at = ${at.toISOString()}, next_try_at = NULL
+     WHERE message_id = ${messageId} AND delivered_at IS NULL`);
+}
+
+/** Gives the lease back; the row is due again at `at`. */
+export async function deferForward(tx: Tx, messageId: string, at: Date): Promise<void> {
+  await tx.execute(sql`
+    UPDATE mail_forwards SET lease_until = NULL, next_try_at = ${at.toISOString()}
+     WHERE message_id = ${messageId} AND delivered_at IS NULL`);
+}
+
+/** A text version is asked for: the sorter makes it, and the row is due again when it is there. */
+export async function askForText(tx: Tx, messageId: string, at: Date): Promise<void> {
+  await tx.execute(sql`
+    UPDATE mail_forwards SET text_wanted_at = coalesce(text_wanted_at, ${at.toISOString()}),
+           lease_until = NULL, next_try_at = ${new Date(at.getTime() + 60_000).toISOString()}
+     WHERE message_id = ${messageId} AND delivered_at IS NULL`);
+}
+
+/**
+ * A failed try. The next one comes after `retryMinutes`; after the second, or 2 hours after the
+ * message came, the message is held as `refused` (the person hears of it, and we go on trying).
+ */
+export async function failForwardTry(
+  tx: Tx,
+  messageId: string,
+  at: Date,
+  result: 'bounced' | 'soft_bounced' | 'refused_address',
+  retryMinutes: number,
+): Promise<{ held: boolean }> {
+  const next = new Date(at.getTime() + retryMinutes * 60_000).toISOString();
+  const res = await tx.execute<{ tries: number }>(sql`
+    UPDATE mail_forwards SET accepted_at = NULL, lease_until = NULL, next_try_at = ${next},
+           last_result = ${result}
+     WHERE message_id = ${messageId} AND delivered_at IS NULL RETURNING tries`);
+  const tries = Number(res.rows[0]?.tries ?? 0);
+  const held = await tx.execute(sql`
+    UPDATE inbound_messages SET state = 'held', held_reason = 'refused'
+     WHERE id = ${messageId} AND state = 'waiting'
+       AND (${tries} >= 2 OR created_at <= ${new Date(at.getTime() - 2 * 3_600_000).toISOString()})
+    RETURNING id`);
+  return { held: held.rows.length > 0 };
+}
+
+/**
+ * SES delivered it. The message is `forwarded` (from `held` as well), the lease and the next try are
+ * gone, and refusals start at 0 again. The object is deleted by the caller, which then calls
+ * `clearForwardedObject`.
+ */
+export async function markDelivered(
+  tx: Tx,
+  userId: string,
+  messageId: string,
+  at: Date,
+): Promise<string | null> {
+  await tx.execute(sql`
+    UPDATE mail_forwards SET delivered_at = coalesce(delivered_at, ${at.toISOString()}),
+           lease_until = NULL, next_try_at = NULL, last_result = NULL
+     WHERE message_id = ${messageId}`);
+  const moved = await tx.execute<{ object_key: string | null }>(sql`
+    UPDATE inbound_messages SET state = 'forwarded', held_reason = NULL
+     WHERE id = ${messageId} AND state IN ('waiting', 'held') RETURNING object_key`);
+  await tx.execute(sql`
+    UPDATE mail_destinations SET refusals = 0, paused_at = NULL, pause_reason = NULL
+     WHERE user_id = ${userId}`);
+  return moved.rows[0]?.object_key ?? null;
+}
+
+/** The object is gone: the key is cleared. Only a `forwarded` row may lose it. */
+export async function clearForwardedObject(tx: Tx, messageId: string): Promise<void> {
+  await tx.execute(sql`
+    UPDATE inbound_messages SET object_key = NULL WHERE id = ${messageId} AND state = 'forwarded'`);
+}
+
+/**
+ * A permanent bounce counts one refusal; the second in a row pauses the mailbox, and everything is
+ * held as `refused`. A complaint pauses at once. Returns whether the mailbox is paused now.
+ */
+export async function countRefusal(
+  tx: Tx,
+  userId: string,
+  reason: 'refused' | 'complaint',
+): Promise<boolean> {
+  const res = await tx.execute<{ paused: boolean }>(sql`
+    UPDATE mail_destinations
+       SET refusals = refusals + ${reason === 'refused' ? 1 : 0},
+           paused_at = CASE WHEN ${reason} = 'complaint' OR refusals + 1 >= 2
+                            THEN coalesce(paused_at, now()) ELSE paused_at END,
+           pause_reason = CASE WHEN ${reason} = 'complaint' OR refusals + 1 >= 2
+                               THEN coalesce(pause_reason, ${reason}) ELSE pause_reason END
+     WHERE user_id = ${userId} RETURNING (paused_at IS NOT NULL) AS paused`);
+  const paused = res.rows[0]?.paused === true;
+  if (paused)
+    await tx.execute(sql`
+      UPDATE inbound_messages SET state = 'held', held_reason = 'refused'
+       WHERE user_id = ${userId} AND state = 'waiting'`);
+  return paused;
+}
+
+/** "Start forwarding again" (section 7): the person ends the pause. */
+export async function resumeForwarding(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(sql`
+    UPDATE mail_destinations SET refusals = 0, paused_at = NULL, pause_reason = NULL
+     WHERE user_id = ${userId}`);
+}

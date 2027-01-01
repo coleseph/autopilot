@@ -155,6 +155,7 @@ export const USER_TX_ROLES = [
   'autopilot_worker',
   'autopilot_gmail',
   'autopilot_mail',
+  'autopilot_forward',
 ] as const;
 export type UserTxRole = (typeof USER_TX_ROLES)[number];
 
@@ -205,6 +206,7 @@ export const SYSTEM_TX_ROLES = [
   'autopilot_api_system',
   'autopilot_gmail',
   'autopilot_mail',
+  'autopilot_forward',
 ] as const;
 export type SystemTxRole = (typeof SYSTEM_TX_ROLES)[number];
 
@@ -234,6 +236,7 @@ export const SYSTEM_ROLE_SCOPES: Readonly<Record<SystemTxRole, readonly SystemSc
   // gmail-group.int.test.ts proves exactly which scopes its policies name.
   autopilot_gmail: null,
   autopilot_mail: ['job_mail', 'job_mail_lookup'],
+  autopilot_forward: ['mail_forward'],
 };
 
 function validateSystemRequest(request: SystemTxRequest, role: SystemTxRole): string | null {

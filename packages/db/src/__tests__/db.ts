@@ -15,7 +15,7 @@ export const DATABASE_URL = process.env['DATABASE_URL'];
  */
 /** `employer` is autopilot_employer_login (T-965), a member of autopilot_employer only; `verifier` is autopilot_verifier_login (T-966), a member of autopilot_verifier only. */
 export type LoginKind =
-  'app' | 'worker' | 'privacy' | 'gmail' | 'ops' | 'support' | 'employer' | 'verifier' | 'mail';
+  'app' | 'worker' | 'privacy' | 'gmail' | 'ops' | 'support' | 'employer' | 'verifier' | 'mail' | 'forward';
 
 const LOGIN_GROUP: Record<
   LoginKind,
@@ -26,6 +26,7 @@ const LOGIN_GROUP: Record<
   | 'autopilot_employer'
   | 'autopilot_verifier'
   | 'autopilot_mail'
+  | 'autopilot_forward'
 > = {
   app: 'autopilot_app',
   worker: 'autopilot_worker',
@@ -36,6 +37,7 @@ const LOGIN_GROUP: Record<
   employer: 'autopilot_employer',
   verifier: 'autopilot_verifier',
   mail: 'autopilot_mail',
+  forward: 'autopilot_forward',
 };
 
 export interface TestDatabase {
@@ -69,7 +71,7 @@ export async function loginDataAccess(
   return createDataAccess({
     ...options,
     connectionString: await tdb.loginUrl(kind),
-    ...(kind === 'gmail' || kind === 'mail'
+    ...(kind === 'gmail' || kind === 'mail' || kind === 'forward'
       ? { userRole: `autopilot_${kind}` as const, systemRole: `autopilot_${kind}` as const }
       : LOGIN_GROUP[kind] === 'autopilot_worker'
         ? { userRole: 'autopilot_worker' as const }

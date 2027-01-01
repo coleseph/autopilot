@@ -1,14 +1,36 @@
 /** T-1016 section 3 and 4: what the forwarder may claim, and in what order. */
 import { randomBytes, randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import type { DataAccessHandle } from './access.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from './__tests__/db.js';
+import {
+  askForText,
+  clearForwardedObject,
+  countRefusal,
+  deferForward,
+  failForwardTry,
+  loadForward,
+  markAccepted,
+  markDelivered,
+  resumeForwarding,
+} from './mail-forward.js';
 
 describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
   let tdb: TestDatabase;
+  let data: DataAccessHandle;
   beforeAll(async () => {
     tdb = await createTestDatabase();
+    data = await loginDataAccess(tdb, 'forward');
   });
   afterAll(async () => {
+    await data.close();
     await tdb.drop();
   });
 
@@ -93,5 +115,83 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
               has_function_privilege('autopilot_mail', 'app_mail_forward_owner(uuid)', 'EXECUTE') AS m`,
     );
     expect(rows[0]).toEqual({ f: true, a: false, w: false, m: false });
+  });
+
+  it('as the forwarder: claims, loads as the person, sends, delivers, and sees no one else', async () => {
+    const a = await person();
+    const b = await person();
+    const mine = await waiting(a, 'interview', 3);
+    const other = await waiting(b, 'interview', 3);
+    const hash = randomBytes(32);
+    const claimed = await data.withSystemTx(
+      { scope: 'mail_forward', reason: 'test', trace: testTraceOrigin() },
+      async (tx) => (await tx.execute(sql`SELECT * FROM app_mail_forward_claim(10)`)).rows,
+    );
+    expect(claimed).toHaveLength(2);
+    const loaded = await data.withUserTx(a.user, (tx) => loadForward(tx, a.user, mine, hash));
+    expect(loaded).toMatchObject({
+      state: 'waiting',
+      tries: 1,
+      senderDomain: 'acme.com',
+      paused: false,
+    });
+    expect(loaded?.email).toBe(`${a.user}@example.test`);
+    // Another person's row is not there for this person.
+    expect(await data.withUserTx(a.user, (tx) => loadForward(tx, a.user, other, hash))).toBeNull();
+    await data.withUserTx(a.user, async (tx) => {
+      await markAccepted(tx, mine, new Date());
+      const key = await markDelivered(tx, a.user, mine, new Date());
+      expect(key).not.toBeNull();
+      await clearForwardedObject(tx, mine);
+    });
+    const { rows } = await tdb.pool.query(
+      'SELECT state, object_key FROM inbound_messages WHERE id = $1',
+      [mine],
+    );
+    expect(rows[0]).toEqual({ state: 'forwarded', object_key: null });
+  });
+
+  it('a second permanent refusal pauses the mailbox and holds what waits; starting again ends it', async () => {
+    const p = await person();
+    const m1 = await waiting(p, 'interview', 3);
+    const m2 = await waiting(p, 'interview', 2);
+    await tdb.pool.query('SELECT * FROM app_mail_forward_claim(10)');
+    const hash = randomBytes(32);
+    await data.withUserTx(p.user, async (tx) => {
+      await loadForward(tx, p.user, m1, hash);
+      expect(await countRefusal(tx, p.user, 'refused')).toBe(false);
+      expect(await countRefusal(tx, p.user, 'refused')).toBe(true);
+    });
+    const held = await tdb.pool.query(
+      'SELECT held_reason FROM inbound_messages WHERE id = ANY($1)',
+      [[m1, m2]],
+    );
+    expect(held.rows).toEqual([{ held_reason: 'refused' }, { held_reason: 'refused' }]);
+    await data.withUserTx(p.user, (tx) => resumeForwarding(tx, p.user));
+    const d = await tdb.pool.query(
+      'SELECT refusals, paused_at FROM mail_destinations WHERE user_id = $1',
+      [p.user],
+    );
+    expect(d.rows[0]).toEqual({ refusals: 0, paused_at: null });
+  });
+
+  it('a failed try sets the next one, and the second holds the message as refused', async () => {
+    const p = await person();
+    const m = await waiting(p, 'interview', 3);
+    await tdb.pool.query('SELECT * FROM app_mail_forward_claim(10)');
+    await data.withUserTx(p.user, async (tx) => {
+      expect((await failForwardTry(tx, m, new Date(), 'soft_bounced', 1)).held).toBe(false);
+    });
+    await tdb.pool.query('UPDATE mail_forwards SET tries = 2 WHERE message_id = $1', [m]);
+    await data.withUserTx(p.user, async (tx) => {
+      expect((await failForwardTry(tx, m, new Date(), 'bounced', 5)).held).toBe(true);
+      await deferForward(tx, m, new Date());
+      await askForText(tx, m, new Date());
+    });
+    const { rows } = await tdb.pool.query(
+      'SELECT held_reason FROM inbound_messages WHERE id = $1',
+      [m],
+    );
+    expect(rows[0]).toEqual({ held_reason: 'refused' });
   });
 });

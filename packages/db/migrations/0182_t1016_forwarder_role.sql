@@ -59,6 +59,8 @@ CREATE POLICY "user_settings_select_forward" ON "user_settings" FOR SELECT TO au
 --> statement-breakpoint
 CREATE POLICY "audit_events_user_insert_forward" ON "audit_events" FOR INSERT TO autopilot_forward WITH CHECK ("user_id" = app_current_user_id());
 --> statement-breakpoint
+CREATE POLICY "audit_events_system_insert_forward" ON "audit_events" FOR INSERT TO autopilot_forward WITH CHECK ("user_id" IS NULL AND app_current_system_scope() = 'mail_forward');
+--> statement-breakpoint
 CREATE POLICY "outbox_user_select_forward" ON "outbox" FOR SELECT TO autopilot_forward USING ("user_id" = app_current_user_id());
 --> statement-breakpoint
 CREATE POLICY "outbox_user_insert_forward" ON "outbox" FOR INSERT TO autopilot_forward WITH CHECK ("user_id" = app_current_user_id());

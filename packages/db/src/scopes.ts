@@ -42,6 +42,14 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Find which user an address for employers’ replies belongs to',
   },
+  /**
+   * The forwarder of employers' replies (T-1016): claims what is due, for anyone, through
+   * app_mail_forward_claim and app_mail_forward_owner (SECURITY DEFINER). Only its role may run it.
+   */
+  mail_forward: {
+    subject: 'none',
+    description: 'Claim employers’ replies that are due to be sent on to their people',
+  },
   /** Matching and ranking for one user (T-309, T-311). */
   matching: { subject: 'user', description: 'Score and rank jobs for a user' },
   /**
