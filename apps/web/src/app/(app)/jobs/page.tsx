@@ -187,8 +187,7 @@ function AllJobsView({
 }
 
 export default async function JobsPage({ searchParams }: Props) {
-  const q = await searchParams;
-  const deps = await serverDeps();
+  const [q, deps] = [await searchParams, await serverDeps()];
   if (one(q.view) === 'all') return <AllJobsView raw={q} deps={deps} />;
   const profiles = await loadProfiles(deps);
   if (!profiles.ok) {
