@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-175 tables, 1923 columns: 5 S3, 105 S2, 1027 S1, 786 S0.
+175 tables, 1924 columns: 5 S3, 105 S2, 1027 S1, 787 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -3356,7 +3356,7 @@ Holds no user id and nothing a person typed. The registry's history, so it is ke
 | `id` | S0 |  | uuid v7 |
 | `source_key` | S0 |  | the one key of the source: ats:<system>:<slug> or site:<host> |
 | `url` | S0 |  | the address the key is stored with, built from the key |
-| `finder` | S0 |  | common_crawl, homepage, posting_link, user, employer or directory |
+| `finder` | S0 |  | common_crawl, homepage, posting_link, user, employer, directory or board_move |
 | `found_at` | S0 |  |  |
 | `evidence_url` | S0 | U | where it was first seen; for a person's submission only the address built from the key, never what they typed |
 | `company_hint` | S0 | U | a name or domain from the place where it was found |
@@ -3367,6 +3367,7 @@ Holds no user id and nothing a person typed. The registry's history, so it is ke
 | `next_check_at` | S0 |  |  |
 | `decided_at` | S0 |  |  |
 | `board_id` | S0 |  | the board it became when accepted |
+| `moved_from_board_id` | S0 |  | the retired or failing board whose employer moved here |
 | `seen_count` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
 

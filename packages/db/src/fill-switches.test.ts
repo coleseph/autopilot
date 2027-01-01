@@ -10,7 +10,7 @@ import { FILL_EARLY_SAVING_DECIDED, FILL_TERMS_REGISTER } from '@autopilot/core'
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
-const MIGRATION = 'packages/db/migrations/0183_t754_fill_switches.sql';
+const MIGRATION = 'packages/db/migrations/0184_t754_fill_switches.sql';
 
 /** The writers that open or feed a switch, by their SQL and TypeScript names. Closing is narrow only. */
 const WRITERS =

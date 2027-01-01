@@ -28,7 +28,7 @@ const ALLOWED = new Set([
   'tools/ci/terms-grants.test.ts',
   // T-754: the fill confirmation's own function body, which checks the actor the same way, and the
   // test that proves it with two staff members it makes itself.
-  'packages/db/migrations/0183_t754_fill_switches.sql',
+  'packages/db/migrations/0184_t754_fill_switches.sql',
   'packages/db/src/fill-switches.int.test.ts',
 ]);
 

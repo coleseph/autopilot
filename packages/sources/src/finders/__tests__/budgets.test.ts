@@ -92,6 +92,24 @@ describe('the run meter (T-971 D3)', () => {
     expect(meter.bytes).toBe(30);
   });
 
+  it('a redirect the fetch followed counts as a request of its own', async () => {
+    const meter = new RunMeter(budget, () => 0);
+    const hopped: Fetcher = () =>
+      Promise.resolve({
+        status: 200,
+        url: 'https://www.acme.example/',
+        notModified: false,
+        headers: {},
+        body: Buffer.alloc(5),
+        redirects: ['https://acme.example/', 'https://acme.example/home'],
+      });
+    await meteredFetcher(hopped, meter)({ url: 'https://acme.example/' });
+    expect(meter.requests).toBe(3);
+    await expect(
+      meteredFetcher(hopped, meter)({ url: 'https://acme.example/' }),
+    ).rejects.toMatchObject({ reason: 'requests' });
+  });
+
   it('stops on bytes once the limit is reached, and on time by its own clock', async () => {
     let now = 0;
     const meter = new RunMeter(budget, () => now);

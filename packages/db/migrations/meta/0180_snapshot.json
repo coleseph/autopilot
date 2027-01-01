@@ -1,5 +1,5 @@
 {
-  "id": "c32cad4c-1558-43ce-8859-957eeb15b046",
+  "id": "b94e4046-a748-487b-acb9-f8a5169759e8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -25024,6 +25024,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "moved_from_board_id": {
+          "name": "moved_from_board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -25072,6 +25078,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "source_candidates_moved_from_idx": {
+          "name": "source_candidates_moved_from_idx",
+          "columns": [
+            {
+              "expression": "moved_from_board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -25087,19 +25108,36 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "source_candidates_moved_from_board_id_company_boards_id_fk": {
+          "name": "source_candidates_moved_from_board_id_company_boards_id_fk",
+          "tableFrom": "source_candidates",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "moved_from_board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "source_candidates_moved_only_accepted": {
+          "name": "source_candidates_moved_only_accepted",
+          "value": "\"source_candidates\".\"moved_from_board_id\" IS NULL OR \"source_candidates\".\"status\" = 'accepted'"
+        },
         "source_candidates_key_shape": {
           "name": "source_candidates_key_shape",
           "value": "\"source_candidates\".\"source_key\" ~ '^(ats|site):[^[:space:]]+$' AND length(\"source_candidates\".\"source_key\") <= 300"
         },
         "source_candidates_finder_known": {
           "name": "source_candidates_finder_known",
-          "value": "\"source_candidates\".\"finder\" IN ('common_crawl', 'homepage', 'posting_link', 'user', 'employer', 'directory')"
+          "value": "\"source_candidates\".\"finder\" IN ('common_crawl', 'homepage', 'posting_link', 'user', 'employer', 'directory', 'board_move')"
         },
         "source_candidates_status_known": {
           "name": "source_candidates_status_known",
