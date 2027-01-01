@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-164 tables, 1777 columns: 5 S3, 98 S2, 943 S1, 731 S0.
+165 tables, 1787 columns: 5 S3, 100 S2, 959 S1, 723 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -51,7 +51,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`seniority_levels`](#seniority_levels) | Catalog | global | no | S0 | T-201 | versioned |
 | [`companies`](#companies) | Discovery | global | no | S1 | T-304 | kept; retired flag |
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
-| [`board_proposals`](#board_proposals) | Discovery | global | no | S0 | T-829 | kept |
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
@@ -175,6 +174,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
+| [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
@@ -779,30 +780,12 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `confirmed_via` | S0 |  | import, domain_link or staff; null means not confirmed (T-894) |
 | `confirm_checked_at` | S0 |  | the weekly domain check |
 | `confirm_blocked_at` | S0 |  | set by a staff withdrawal; import and domain_link may not confirm while set |
+| `confirm_pending_at` | S0 |  | a staff decision whose jobs the worker has not moved yet |
+| `confirm_company_id` | S0 |  | the company a staff confirm names, until the worker applies it |
 | `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
 | `gone_first_at` | S0 |  | when the first of those reads happened |
 | `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
-| `move_checked_at` | S0 |  | when the search for an employer that moved ran for this retired board (T-829) |
 | `source_key` | S0 |  | the one key of the source, derived from ats, slug and url by a trigger (T-971) |
-| `created_at` | S0 |  |  |
-| `updated_at` | S0 |  |  |
-
-#### board_proposals
-
-Owner **global** · RLS **no** · item T-829 · retention: kept
-
-A proposal only: nothing registers or crawls the board. Holds no user data.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S0 |  | uuid v7 |
-| `retired_board_id` | S0 |  |  |
-| `company_id` | S0 |  |  |
-| `ats` | S0 |  |  |
-| `slug` | S0 |  |  |
-| `evidence` | S0 |  | same_slug or careers_link |
-| `detail` | S0 |  | where the careers link was found; no page content |
-| `status` | S0 |  | open, accepted or dismissed |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -3147,6 +3130,47 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `states` | S0 |  |  |
 | `first_listed_at` | S0 |  |  |
 | `hidden` | S0 |  |  |
+
+### Job search
+
+#### saved_searches
+
+Owner **user** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-963: matched as jobs arrive, never by re-running every search. At most 25 per person (service).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `name` | S2 | FN | what the person called the search; never in a log, event or URL |
+| `filters` | S2 | FN | the search filters, with the text query, which can hold personal details |
+| `cadence` | S1 |  | instant \| daily \| weekly: how often an email or push is sent |
+| `by_email` | S1 |  |  |
+| `by_push` | S1 |  |  |
+| `paused` | S1 |  |  |
+| `seen_seq` | S1 |  | how far through the job index this search has been matched |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### saved_search_alerts
+
+Owner **user** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-963: one row per person and role, so a job found by three searches, or posted again, alerts once.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `role_id` | S0 |  | the job role found |
+| `search_id` | S1 |  | the search that found it first; null once that search is deleted |
+| `found_at` | S1 |  |  |
+| `read_at` | S1 |  |  |
+| `emailed_at` | S1 |  |  |
+| `pushed_at` | S1 |  |  |
+
+### Discovery
 
 #### source_candidates
 

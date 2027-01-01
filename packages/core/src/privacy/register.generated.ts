@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '561dcb03b59ae3cfeab80091e7a14b9aa1e55dc88aafa883f2230ea31ac5c21b';
+export const REGISTER_HASH = '8a227b78fc0237c32c1e9ddb2268cfdec26e4612ce040dd6302a7258abde319a';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2001,6 +2001,16 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'confirm_pending_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirm_company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'gone_count',
         cls: 'S0',
         flags: '',
@@ -2016,69 +2026,7 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
-        name: 'move_checked_at',
-        cls: 'S0',
-        flags: '',
-      },
-      {
         name: 'source_key',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'created_at',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S0',
-        flags: '',
-      },
-    ],
-  },
-  {
-    name: 'board_proposals',
-    owner: 'global',
-    retention: 'kept',
-    columns: [
-      {
-        name: 'id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'retired_board_id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'company_id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'ats',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'slug',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'evidence',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'detail',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'status',
         cls: 'S0',
         flags: '',
       },
@@ -9458,6 +9406,115 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'hidden',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_searches',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'name',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'filters',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'cadence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'by_email',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'by_push',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'paused',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'seen_seq',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_search_alerts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'search_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'found_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'read_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'emailed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pushed_at',
+        cls: 'S1',
         flags: '',
       },
     ],
