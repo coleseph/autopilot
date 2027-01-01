@@ -450,7 +450,6 @@ export async function withClaimTx<S, T>(
         return userTx.run({ userId, tx }, () => write(tx, taken));
       });
     }),
-
   );
 }
 

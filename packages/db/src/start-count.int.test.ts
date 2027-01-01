@@ -116,8 +116,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-865 the count role and its query'
   });
 
   it('T-865 AC 3: a statement that runs past two seconds is cancelled', async () => {
-    expect(
-      await codeOf(api.withStartCountTx((tx) => tx.execute('SELECT pg_sleep(3)'))),
-    ).toBe('57014');
+    expect(await codeOf(api.withStartCountTx((tx) => tx.execute('SELECT pg_sleep(3)')))).toBe(
+      '57014',
+    );
   });
 });

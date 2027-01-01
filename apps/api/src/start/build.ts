@@ -8,7 +8,6 @@ import {
 import { createGuestNotice, type KvStore } from '@autopilot/kv';
 import type { Gateway } from '@autopilot/llm-gateway';
 import { currentOrigin, errorClassOf } from '@autopilot/observability';
-import type { Gateway } from '@autopilot/llm-gateway';
 import type { Logger } from '../deps';
 import { createWordsHolder, type StartWordsHolder } from './lexicon-load';
 import { createStartMeter, type StartLimits } from './meter';
