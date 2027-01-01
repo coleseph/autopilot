@@ -8,11 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-<<<<<<< HEAD
-export const REGISTER_HASH = '935d88cf82b1384caa45faebbe8681e4fbe5173e8c42b3fa6b0455795c36742f';
-=======
-export const REGISTER_HASH = 'e3912903bbdab21f085419cd466f77befd607be1816858a96f754efa84c38c7c';
->>>>>>> origin/main
+export const REGISTER_HASH = '8bfb6c28ab40d086cf9e4bec5a35d796fa7bbd40b17aad789482066e1e1c9f00';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
