@@ -40,6 +40,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runOpsSnapshot: 'ops.metrics_snapshot',
   runCrawlMeasures: 'crawl.measures',
   runRouteHealth: 'send.route_health',
+  runExtensionSweep: 'send.extension_sweep',
   runAuditExport: 'audit.export',
   runAuditExportReconcile: 'audit.export_reconcile',
   pollGmail: 'inbox.gmail_poll',

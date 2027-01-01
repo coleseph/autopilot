@@ -45,6 +45,8 @@ export const RATE_LIMITS = {
   company_pages: { max: 20, timeWindow: '1 hour' },
   /** T-961 D11: search and role reads, 60 a minute per user; fails open to the local share (not in FAIL_CLOSED_CLASSES). */
   job_search: { max: 60, timeWindow: '1 minute' },
+  /** T-957: one question a minute and three calls per send; per user, whatever the browser. */
+  extension_send: { max: 30, timeWindow: '1 minute' },
   /** T-863 D9: a visitor reads and saves facts; per address, shared by a campus or a career fair. */
   start: { max: 240, timeWindow: '1 minute' },
   start_message: { max: 120, timeWindow: '1 minute' },
