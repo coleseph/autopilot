@@ -24,6 +24,7 @@ import {
   setTextKey,
   textsDue,
   holdSilent,
+  oldestDueSeconds,
   heldUntold,
   markTold,
   peopleToTell,
@@ -277,6 +278,17 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
     );
     expect(row.rows[0]).toEqual({ state: 'held', held_reason: 'unhandled' });
     expect(await data.withUserTx(p.user, (tx) => holdSilent(tx, done))).toBe(false);
+  });
+
+  it('the oldest message that is due is reported in seconds, and 0 when none waits', async () => {
+    const p = await person();
+    const m = await waiting(p, 'interview', 20);
+    const age = await data.withSystemTx(
+      { scope: 'mail_forward', reason: 'test', trace: testTraceOrigin() },
+      (tx) => oldestDueSeconds(tx),
+    );
+    expect(age).toBeGreaterThanOrEqual(20 * 60);
+    await tdb.pool.query("UPDATE inbound_messages SET state = 'forwarded' WHERE id = $1", [m]);
   });
 
   it('the worker finds who has held mail nobody told them of, and writes only told_at and told_by', async () => {

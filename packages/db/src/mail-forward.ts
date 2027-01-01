@@ -434,3 +434,9 @@ export async function markTold(tx: Tx, ids: readonly string[], by: 'email' | 'ap
     sql`UPDATE inbound_messages SET told_at = now(), told_by = ${by} WHERE id IN (${list}) AND state = 'held' AND told_at IS NULL`,
   );
 }
+
+/** Seconds the oldest message that is due has waited to be forwarded; 0 when nothing is due. */
+export async function oldestDueSeconds(tx: Tx): Promise<number> {
+  const res = await tx.execute<{ age: number }>(sql`SELECT app_mail_forward_oldest() AS age`);
+  return res.rows[0]?.age ?? 0;
+}

@@ -76,7 +76,9 @@ describe('T-1016: the forwarder service', () => {
       .sort();
     expect(names).toEqual([
       'autopilot-prod-job-mail-forward-events-dlq',
+      'autopilot-prod-job-mail-forward-overdue',
       'autopilot-prod-job-mail-forward-silent',
+      'autopilot-prod-job-mail-forward-stalled',
       'autopilot-prod-job-mail-forwarder-down',
     ]);
   });

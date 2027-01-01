@@ -172,6 +172,36 @@ export class JobMailForwardService extends Construct {
       metricName: `${config.name}-ForwardSilent`,
       metricValue: '1',
     }).metric({ statistic: 'Sum', period: Duration.minutes(5) });
+    // One line a minute says the loop is alive; a warning says the oldest due message waited over 5 minutes.
+    const line = (id: string, text: string, period: Duration): cw.IMetric =>
+      new logs.MetricFilter(this, id, {
+        logGroup: jobMail.forwarder.logGroup,
+        filterPattern: logs.FilterPattern.literal(`"${text}"`),
+        metricNamespace: 'Autopilot/JobMail',
+        metricName: `${config.name}-${id}`,
+        metricValue: '1',
+      }).metric({ statistic: 'Sum', period });
+    page('Overdue', {
+      alarmName: `autopilot-${config.name}-job-mail-forward-overdue`,
+      alarmDescription:
+        'Page: a reply has waited over five minutes to be forwarded. docs/runbooks/inbound-mail.md section 10.',
+      metric: line('OverdueFilter', 'forward overdue', Duration.minutes(5)),
+      threshold: 0,
+      comparisonOperator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      evaluationPeriods: 1,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    page('Stalled', {
+      alarmName: `autopilot-${config.name}-job-mail-forward-stalled`,
+      alarmDescription:
+        'Page: the forwarder has not reported for five minutes, although a task runs. docs/runbooks/inbound-mail.md section 10.',
+      metric: line('TickFilter', 'forward tick', Duration.minutes(1)),
+      threshold: 1,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: 5,
+      datapointsToAlarm: 5,
+      treatMissingData: cw.TreatMissingData.BREACHING,
+    });
     page('Silent', {
       alarmName: `autopilot-${config.name}-job-mail-forward-silent`,
       alarmDescription:

@@ -161,6 +161,7 @@ The forwarder sends a copy of employers' replies to the person's own mailbox, fr
 - **Pages** (all on the platform topic):
   - `job-mail-forwarder-down`: no task for five minutes. Nothing is lost. Look at the service events and the `mail-forwarder` logs.
   - `job-mail-forward-events-dlq`: SES's word on a forward could not be read five times. Look at the queue and the logs. Until the word is read, the message stays `waiting`; after 26 hours without it, it is held as `unhandled` and the person can ask for it in the app.
+  - `job-mail-forward-overdue`: a reply has waited over five minutes to be forwarded (the forwarder logs `forward overdue` with the seconds). `job-mail-forward-stalled`: no `forward tick` for five minutes. Look at the logs; the mail waits in the bucket.
   - `job-mail-forward-silent`: SES took a forward and said nothing for 26 hours. It is held as `unhandled` and shown in the app. Check the SES sending events for the tenant and the configuration set.
   - `JobMailTripKeyReadByOther`: something other than the sorter or the forwarder read `job-mail-trip-key`. The key only tells our own forwards from new mail; replace it by hand and restart both services (the forwards of the last 30 days then count as new mail once).
 - **The suppression list:** the configuration set has none on purpose. A hard bounce of a person's mailbox is counted in our own table (two in a row pause it), so one refusal cannot stop our other mail.
