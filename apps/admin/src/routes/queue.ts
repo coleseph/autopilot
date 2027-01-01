@@ -13,7 +13,7 @@ import { layout } from './views.js';
 const LIMIT = 200;
 
 /** The waiting items of the kinds a role may see, one existing list each. */
-export async function collectTasks(env: AdminEnv, ctx: Ctx): Promise<StaffTask[]> {
+async function collectTasks(env: AdminEnv, ctx: Ctx): Promise<StaffTask[]> {
   const kinds = new Set(kindsFor(ctx.staff.role).map((k) => k.kind));
   const out: StaffTask[] = [];
   await env.supportTx(ctx, async (tx) => {
@@ -25,7 +25,7 @@ export async function collectTasks(env: AdminEnv, ctx: Ctx): Promise<StaffTask[]
         out.push({ kind: 'crawl_paused', ref: b.boardId, since: null });
     if (kinds.has('board_unconfirmed'))
       for (const b of await tx.listUnconfirmedBoards(LIMIT))
-        out.push({ kind: 'board_unconfirmed', ref: b.boardId, since: null });
+        out.push({ kind: 'board_unconfirmed', ref: b.boardId, since: b.addedAt });
   });
   return out;
 }

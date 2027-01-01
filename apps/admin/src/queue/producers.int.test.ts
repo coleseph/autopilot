@@ -1,6 +1,6 @@
 import { createTestDatabase, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NOT_A_QUEUE, STAFF_TASK_KINDS } from './kinds.js';
+import { NOT_A_QUEUE, STAFF_TASK_KINDS } from '@autopilot/contracts';
 
 describe.skipIf(process.env['DATABASE_URL'] === undefined)('staff queue producers (T-860)', () => {
   let db: TestDatabase;

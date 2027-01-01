@@ -74,6 +74,10 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
 - `review-backlog-old`: an application has waited in queued or drafting for an hour or more, for
   15 minutes. Check the `workflow.draft_application` deliveries and `workflow-failures`, and the
   model gateway (`llm-refusals-high`, `llm-budget-settle-failed`).
+- `staff-queue-overdue`: a staff work queue item (`/queue` in the admin console) has waited past its
+  promised time (`promiseHours` per kind in `packages/contracts/src/staff-queue.ts`), for 10 minutes.
+  Open `/queue`, work the overdue rows first; the gauge `staff.queue_overdue_kinds` counts kinds, and
+  it covers dead background tasks and unconfirmed boards (paused crawl boards have no start time).
 - `processing-lag-rules`, `processing-lag-roles`, `processing-lag-embed`, `processing-lag-model`: the
   oldest stored job has waited too long at that step (`processing.oldest_waiting_seconds` by
   `stage`; limits in `PROCESSING_LAG`). In order: the rules read title, place, level, work type and

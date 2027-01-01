@@ -5,58 +5,7 @@
  * in the queue, and `queue.unit.test.ts` fails when a staff list exists in the database without a
  * row here, so a new producer cannot be forgotten. Pure.
  */
-import type { StaffRole } from '@autopilot/contracts';
-
-export interface StaffTaskKind {
-  readonly kind: string;
-  /** The role that may see the kind. An admin sees every kind. */
-  readonly role: StaffRole;
-  readonly label: string;
-  /** Staff promise to look at an item within this many hours of when it began waiting. */
-  readonly promiseHours: number;
-  /** The existing console page with the audited action. */
-  readonly path: string;
-  /** The database function that lists the kind (a `support_*` SECURITY DEFINER function). */
-  readonly source: string;
-}
-
-export const STAFF_TASK_KINDS: readonly StaffTaskKind[] = [
-  {
-    kind: 'outbox_dead',
-    role: 'admin',
-    label: 'A background task failed every retry',
-    promiseHours: 24,
-    path: '/outbox',
-    source: 'support_outbox_dead',
-  },
-  {
-    kind: 'crawl_paused',
-    role: 'admin',
-    label: 'A crawl board is paused for review',
-    promiseHours: 72,
-    path: '/crawl',
-    source: 'support_crawl_paused',
-  },
-  {
-    kind: 'board_unconfirmed',
-    role: 'admin',
-    label: 'A board a person added is not confirmed',
-    promiseHours: 168,
-    path: '/boards',
-    source: 'support_boards_unconfirmed',
-  },
-];
-
-/** Staff lists that are not work to do: a grant list and the per-account reads, each behind a grant. */
-export const NOT_A_QUEUE: readonly string[] = [
-  'support_list_grants',
-  'support_read_account',
-  'support_read_agent_activity',
-  'support_read_applications_summary',
-  'support_read_inbox_summary',
-  'support_read_profile_structure',
-  'support_revoke_sessions_target',
-];
+import { STAFF_TASK_KINDS, type StaffRole, type StaffTaskKind } from '@autopilot/contracts';
 
 export interface StaffTask {
   readonly kind: string;
@@ -66,7 +15,7 @@ export interface StaffTask {
   readonly since: Date | null;
 }
 
-export interface QueueItem extends StaffTask {
+interface QueueItem extends StaffTask {
   readonly label: string;
   readonly path: string;
   /** `since` plus the promise; null with no `since`. */

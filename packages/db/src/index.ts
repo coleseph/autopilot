@@ -247,6 +247,7 @@ export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';
 export * from './ops-snapshot.js';
+export * from './staff-queue-ages.js';
 export {
   observeReviewReady,
   type ReviewReadyLane,

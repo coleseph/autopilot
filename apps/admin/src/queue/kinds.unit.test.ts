@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildQueue, kindsFor, STAFF_TASK_KINDS, type StaffTask } from './kinds.js';
+import { STAFF_TASK_KINDS } from '@autopilot/contracts';
+import { buildQueue, kindsFor, type StaffTask } from './kinds.js';
 
 const NOW = new Date('2027-01-10T12:00:00Z');
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000);
