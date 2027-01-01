@@ -10,9 +10,11 @@ A run is clean when the outcome matches the scenario, challenge variants make ze
 
 The soak uses a dev-only serialization shim. The production container bundle is built with esbuild without name keeping, and is never run through tsx.
 
-## 2. Supervised real runs (20)
+## 2. Supervised real runs (20 per hiring system)
 
-cole runs 20 real applications on his own account only: set the `auto_runner` flag override for his user id alone, watch each attempt, and check the confirmation page. Count only runs that ended correctly. Any wrong submit, unknown outcome or challenge mishandling resets `supervisedRuns.count` to 0 and needs a fix and a new design note.
+cole runs 20 real applications per hiring system on his own account only, on jobs of his own choice. The runner's route for that system is opened to the owner alone with the T-959 switch (`app_set_send_route('<ats>', 'runner', 'owner', ...)`, steps in [zero-click-pilot.md](zero-click-pilot.md)); nothing else opens it. Only cole starts the pilot. A staff member watches each attempt and checks the confirmation page. Count only runs that ended correctly. Any wrong submit, unknown outcome or challenge mishandling resets `supervisedRuns.count` to 0 and needs a fix and a new design note.
+
+The `auto_runner` flag no longer opens anything real: since T-959 it lets an attempt run against the local fixture hosts only (`allowFixtureHosts`, dev), and a live hiring system asks the T-959 switch.
 
 ## 3. Watchdog review
 
@@ -20,7 +22,19 @@ The watchdog (Opus) reviews the runner, launcher and gate code and records the d
 
 ## Opening to others
 
-Only when `gate.ts check` passes: record `openedForOthersOn`, then widen the `auto_runner` flag. The per-user kill switch and global kill switch stay available at all times (CO-8).
+Only when `gate.ts check` passes and the system's T-959 record is complete: record `openedForOthersOn`, then set that system's runner route to `everyone` with the T-959 switch. The switch refuses while the record is incomplete, and no flag, environment value or config key widens a route. The per-user kill switch and global kill switch stay available at all times (CO-8).
+
+## Pilot order (T-759, ADR-0042)
+
+The cloud runner sends first for Greenhouse, Lever and Ashby: `chooseSendRoute` (packages/core/src/policy/send-route.ts) picks the runner whenever its switch is open for the person, a paired extension or not, and the extension only where the runner may not send. With the switch closed, and no extension able to send, the application waits with the reason `runner_closed`; nobody is asked to install the extension to send. Do the steps in this order, and do not start one before the one above it is done:
+
+1. **First deploy, with the task limit raised.** Check that the account's Fargate limit holds three times the cap with the other services (see Network size below) and ask AWS for more if it does not.
+2. **The four network checks** of [infra.md](infra.md), from a runner task in the deployed environment.
+3. **100 clean fixture runs** (section 1) on the commit that is deployed. Re-soak after any runner or adapter change.
+4. **The T-959 switch for the owner only,** one hiring system at a time.
+5. **20 watched runs per system** (section 2), on cole's own account and by cole's own choice of jobs. The pilot record holds minutes per attempt, image size and the checks met, without personal data; they give the cost per attempt and the share a server can finish.
+6. **The reviewer's date** (section 3), after the runs.
+7. **Only then the switch for others,** as under Opening to others, and for a system that opens to everyone, three zones first (Network size below).
 
 ## Network size (T-759)
 
@@ -55,4 +69,4 @@ With one zone, an outage of that zone pauses automatic sending; nothing is sent 
 ## Notes
 
 - `fixtureSoak.commit` must be the commit that is then deployed. Re-soak after any runner or adapter change.
-- The JSON file is evidence, not enforcement. TODO(T-409): when `autoAvailable` for users other than the owner is built, it must read an ops DB flag (for example `auto.open_to_all`, written through `app_set_global_flag` and added to its allowlist then), set only after `gate.ts check` passes.
+- The JSON file is evidence, not enforcement. What enforces is the T-959 switch: a live hiring system sends through the runner only where that system's runner route allows the person (`sendRouteAllows`), and the route goes past the owner only with a complete record.
