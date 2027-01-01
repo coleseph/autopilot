@@ -60,6 +60,20 @@ describe('the screen on the by-hand forms (T-741 D11)', () => {
     expect(JSON.stringify(r)).not.toContain('planted');
   });
 
+  it('the unsure state carries what was typed, so a form reset cannot lose an edit', async () => {
+    api.current().failNext({
+      route: experienceItemCreate,
+      code: 'invalid_request',
+      details: detail('title', 'screen_unsure'),
+    });
+    const r = await experience.addItemAction(
+      NOTE_IDLE,
+      form({ title: 'Chess club lead', employer: 'Lincoln High' }),
+    );
+    expect(r.askAboutWork).toBe(true);
+    expect(r.values).toEqual({ title: 'Chess club lead', employer: 'Lincoln High' });
+  });
+
   it('a yes goes back with aboutWork and then redirects as usual', async () => {
     expect(
       await redirectOf(() =>

@@ -51,8 +51,15 @@ async function screenState(
   fields: readonly string[],
 ): Promise<NoteFormState | undefined> {
   const codes = res.issues.map((i) => i.code);
+  // The fields go back as typed, in the response only, so a form reset never loses an edit and
+  // "Yes" sends exactly what the person wrote.
   if (codes.includes('screen_unsure'))
-    return { ...NOTE_IDLE, error: ABOUT_WORK_QUESTION, askAboutWork: true };
+    return {
+      ...NOTE_IDLE,
+      error: ABOUT_WORK_QUESTION,
+      askAboutWork: true,
+      values: Object.fromEntries(fields.map((f) => [f, text(form, f)])),
+    };
   if (!codes.includes('screen_cut')) return undefined;
   const values: Record<string, string> = {};
   for (const f of fields) {
