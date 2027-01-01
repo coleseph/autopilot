@@ -1,7 +1,8 @@
 /**
  * Counts what a finder run uses and says when a limit is reached (T-971 D3, AC 3). Every request
  * of a run goes through `meteredFetcher`, robots.txt included, so the counts are the run's whole
- * traffic. The clock is injected: tests and the rehearsal run on a simulated one.
+ * traffic. A redirect hop counts as a request; only the last answer's body counts as bytes. The
+ * clock is injected: tests and the rehearsal run on a simulated one.
  */
 import type { Fetcher } from '../core/fetcher.js';
 import type { FinderBudget } from './budgets.js';
@@ -50,6 +51,8 @@ export function meteredFetcher(fetcher: Fetcher, meter: RunMeter): Fetcher {
     if (stop !== null) throw new FinderBudgetSpent(stop);
     meter.requests += 1;
     const res = await fetcher(req, signal);
+    // Each redirect the fetch followed was a request of its own to somebody's server.
+    meter.requests += res.redirects.length;
     meter.bytes += res.body.length;
     return res;
   };

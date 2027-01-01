@@ -92,6 +92,16 @@
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the browser journey from sign-up to the first send without the extension, names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
+  "T-1011 AC 1": {
+    "kind": "later-part",
+    "reason": "T-1011 lands in three parts (docs/design/T-1011.md section 6); part 1 is the stored press. Part 2 builds the Send screens and part 3 the runner taking a pressed application; the journey from the review screen to sent, on web and phone, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1011 AC 6": {
+    "kind": "later-part",
+    "reason": "T-1011 lands in three parts (docs/design/T-1011.md section 6); part 1 is the stored press. Part 3 writes the snapshot of a pressed send (what was sent and that the person pressed Send) and names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
   "T-973 AC 2": {
     "kind": "later-part",
     "reason": "T-973 lands one pull request a system (part 1 is the note lint and the Workday note, which allows no reader); the first part whose note allows a reader (Personio is read next) runs the shared connector contract tests on recorded responses, names it in a test title and replaces this entry",
@@ -123,11 +133,6 @@
   "T-835 AC 3": {
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
-  },
-  "T-971 AC 2": {
-    "kind": "later-part",
-    "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 3 (the checker, with the integration test from finder to first crawl) names this criterion in a test title and removes this entry",
-    "until": "2027-01-07"
   },
   "T-971 AC 4": {
     "kind": "later-part",
