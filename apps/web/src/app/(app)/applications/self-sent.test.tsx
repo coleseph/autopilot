@@ -85,7 +85,7 @@ describe('I sent it myself on the web page (T-1021)', () => {
       expect(parity).toContain(name);
   });
 
-  it('T-1021 AC 5: the page words the mark as yours, never as confirmed by the site', async () => {
+  it('T-1021 AC 5: the page words the mark as yours, never as confirmed by the site', () => {
     expect(SELF_SENT_TEXT.marked).toContain('by you');
     expect(SELF_SENT_TEXT.marked).not.toMatch(/confirm/iu);
   });
