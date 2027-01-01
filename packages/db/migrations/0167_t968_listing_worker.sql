@@ -121,6 +121,8 @@ CREATE FUNCTION listing_claim(p_limit integer, p_register integer) RETURNS SETOF
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -177,6 +179,8 @@ CREATE FUNCTION listing_context(p_job uuid) RETURNS TABLE (org_name text, domain
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -231,6 +235,8 @@ CREATE FUNCTION listing_places(p_job uuid) RETURNS TABLE (id uuid, region text, 
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -281,6 +287,8 @@ CREATE FUNCTION listing_name_in_use(p_job uuid, p_normalized text) RETURNS boole
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -352,6 +360,8 @@ CREATE FUNCTION listing_pass(p_job uuid, p_revision integer, p_version uuid, p_r
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -491,6 +501,8 @@ CREATE FUNCTION listing_hold(p_job uuid, p_revision integer, p_version uuid, p_c
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -550,6 +562,8 @@ CREATE FUNCTION listing_close_due(p_limit integer, p_trace text) RETURNS integer
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_listing = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -607,6 +621,8 @@ CREATE OR REPLACE FUNCTION employer_close_job(p_job uuid, p_trace text) RETURNS 
   SET app.staff_id = ''
   SET app.state_transition = ''
   SET app.trace_id = ''
+  SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 DECLARE
   v_org uuid := app_current_employer_org();
