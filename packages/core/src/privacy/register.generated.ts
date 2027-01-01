@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'a33f1bfe230f206cf3554d1c6e58b8b224e2b0fffe5d305c663fd43173d2e863';
+export const REGISTER_HASH = '31c9480e5f7132a70310303c4b8e8466df3fe64902d115af7e5347813ee80b8d';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -10628,6 +10628,63 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'intro',
         cls: 'S2',
         flags: 'U',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'event_waitlist',
+    owner: 'user',
+    retention: '90 days after the event ends',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'event_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'target_kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'target_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'seq',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'offer_ends_at',
+        cls: 'S1',
+        flags: '',
       },
       {
         name: 'created_at',

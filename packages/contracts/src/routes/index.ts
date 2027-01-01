@@ -72,6 +72,7 @@ import {
   experienceNotesDelete,
 } from './experience-notes';
 import { introAnswerRoutes } from './intro-answers';
+import { eventBookingRoutes } from './event-bookings';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -197,6 +198,7 @@ import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from '.
 
 /** Every endpoint, keyed by contract id. Add new route contracts here; the client and OpenAPI follow. */
 export const routes = {
+  ...eventBookingRoutes,
   'applications.snapshot': applicationsSnapshot,
   'applications.list': applicationsList,
   'applications.detail': applicationsDetail,

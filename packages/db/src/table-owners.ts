@@ -85,6 +85,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
   },
+  event_waitlist: {
+    side: 'candidate',
+    why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
+  },
   event_orgs: {
     side: 'employer',
     why: 'employer side, scoped by organisation: who takes part in an event (T-837)',

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '843d20484aec2beb5fc741d5fa6e212df10f5651202933526b3d9890a6a4616a';
+export const REGISTER_HASH = '863a9cb7d686c72fd3d50198cb4db08cea6bacb31c0bc075fa82f47ddb46a4cb';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -613,6 +613,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'event_slots.starts_at': { cls: 'S1', flags: '' },
   'event_slots.state': { cls: 'S1', flags: '' },
   'event_slots.updated_at': { cls: 'S1', flags: '' },
+  'event_waitlist.created_at': { cls: 'S1', flags: '' },
+  'event_waitlist.event_id': { cls: 'S1', flags: '' },
+  'event_waitlist.id': { cls: 'S1', flags: '' },
+  'event_waitlist.offer_ends_at': { cls: 'S1', flags: '' },
+  'event_waitlist.seq': { cls: 'S1', flags: '' },
+  'event_waitlist.state': { cls: 'S1', flags: '' },
+  'event_waitlist.target_id': { cls: 'S1', flags: '' },
+  'event_waitlist.target_kind': { cls: 'S1', flags: '' },
+  'event_waitlist.updated_at': { cls: 'S1', flags: '' },
+  'event_waitlist.user_id': { cls: 'S1', flags: '' },
   'events.access': { cls: 'S0', flags: '' },
   'events.address': { cls: 'S1', flags: 'U' },
   'events.booking_opens_at': { cls: 'S0', flags: '' },

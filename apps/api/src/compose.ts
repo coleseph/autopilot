@@ -8,6 +8,7 @@
  * signing key and contact key.
  */
 import { createIntroAnswersService } from './intro-answers/service';
+import { createEventsService } from './events/service';
 import { withFixtureNetwork } from '@autopilot/config';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { createContactSuppression, createTxKillSwitch, type KillSwitch } from '@autopilot/agents';
@@ -383,6 +384,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       vapidPublicKey: ctx.cfg.VAPID_PUBLIC_KEY,
     }),
     voice: createVoiceService(),
+    events: createEventsService(),
     interviews: createInterviewsService(),
     applications: createApplicationsService({
       adapters: [greenhouse, lever, ashby],
