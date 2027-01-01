@@ -491,6 +491,7 @@ export const fakeApplications: ApplicationsService = {
       posting: { title: 'Engineer', company: 'Example', requirements: [] },
       resume: { summary: null, sections: [], skills: [] },
       coverLetter: null,
+      noCoverPlace: false,
       context: {
         facts: [],
         roles: [],
