@@ -157,6 +157,20 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-953',
   },
+  /** T-963: brings every live saved search up to the newest indexed job and records the alerts it finds. */
+  'saved_search.match': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 8 * MINUTE_MS,
+    item: 'T-963',
+  },
+  /** T-963: tells people about new matches for their saved searches, by email or push, as each search's cadence allows. */
+  'saved_search.notify': {
+    role: 'general',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-963',
+  },
   /** T-975: recounts the visible shared candidate cards so the builder and the candidate screen read fresh group sizes. */
   'visibility.card_stats': {
     role: 'general',

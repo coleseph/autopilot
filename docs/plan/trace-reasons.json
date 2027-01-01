@@ -102,11 +102,6 @@
     "reason": "T-1011 lands in three parts (docs/design/T-1011.md section 6); part 1 is the stored press. Part 3 writes the snapshot of a pressed send (what was sent and that the person pressed Send) and names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
-  "T-973 AC 2": {
-    "kind": "later-part",
-    "reason": "T-973 lands one pull request a system (part 1 is the note lint and the Workday note, which allows no reader); the first part whose note allows a reader (Personio is read next) runs the shared connector contract tests on recorded responses, names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-969 AC 1": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 3 (the delivery worker's kill-and-rerun integration test, on the part 2 unique copy and receipt) names it in a test title and replaces this entry",
@@ -161,21 +156,6 @@
   "T-886 AC 4": {
     "kind": "manual",
     "reason": "A record, not a behaviour: docs/runbooks/match-recall.md, section 'What T-886 cost', gives the table and index sizes, the build and migration times and the time and log volume of 2,000 vector writes before and after, measured on 2026-12-31 at 500,000 jobs; the alternatives measured beside it are in the same section"
-  },
-  "T-963 AC 1": {
-    "kind": "later-part",
-    "reason": "T-963 lands in parts (part 1 is the saved-search tables with RLS, the API and its audit); part 2 (matching new jobs as they arrive, one alert per person and role) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
-  "T-963 AC 2": {
-    "kind": "later-part",
-    "reason": "T-963 lands in parts (part 1 is the saved-search tables with RLS, the API and its audit); part 2 (the matcher and its benchmark) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
-  "T-963 AC 3": {
-    "kind": "later-part",
-    "reason": "T-963 lands in parts (part 1 is the saved-search tables with RLS, the API and its audit); part 3 (alert email with one-click unsubscribe) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
   },
   "T-865 AC 1": {
     "kind": "later-part",
@@ -376,26 +356,6 @@
     "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); parts 5 and 6 (the SmartRecruiters and Workable adapters on saved fixtures) name this criterion in a test title and remove this entry",
     "until": "2027-01-08"
   },
-  "T-957 AC 1": {
-    "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b and part 2 add the routes and the send module; the extension e2e names this criterion, and removes this entry",
-    "until": "2027-01-07"
-  },
-  "T-957 AC 2": {
-    "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b adds the server rule and part 2 the per-build guard, and removes this entry",
-    "until": "2027-01-07"
-  },
-  "T-957 AC 6": {
-    "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 2 replaces the three guards, and removes this entry",
-    "until": "2027-01-07"
-  },
-  "T-957 AC 7": {
-    "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b refuses a signed-in page and part 2 detects it, and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-962 AC 3": {
     "kind": "later-part",
     "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds the four tabs, the old lane addresses and the sentence table; it names this criterion in a test title and removes this entry",
@@ -420,5 +380,19 @@
     "kind": "later-part",
     "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). The API already filters unconfirmed user-added boards (T-894); part 2 adds the web test over a fixture result; it names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
+  },
+  "T-853 AC 1": {
+    "kind": "later-part",
+    "reason": "T-853 lands in parts (docs/design/T-853.md section 5); part 1 is the order and the server checks. Part 2 puts the titles and place card and the first jobs on the onboarding page, names this criterion in a browser test title and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-853 AC 3": {
+    "kind": "later-part",
+    "reason": "T-853 part 5 (browser journeys for four people with the time model) names this criterion in a test title and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-853 AC 4": {
+    "kind": "manual",
+    "reason": "The consent, send approval and self-identification tests pass unchanged, in their own files and the named T-924 D6, T-869 AC 1 and T-955 tests of apps/api/src/onboarding/onboarding.int.test.ts; the order in docs/design/T-853.md D1 was chosen so that they do. No test can assert that other tests were not edited"
   }
 }
