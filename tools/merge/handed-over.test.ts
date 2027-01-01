@@ -35,11 +35,11 @@ describe('a car that the queue handed over (T-887)', { timeout: 60_000 }, () => 
   let train: string;
 
   /** Three pull requests on one train that passed; the first has landed. `third` is what the last changes. */
-  const depart = (third = 'c.ts'): void => {
+  const depart = (third = 'c.ts', text = '2\n'): void => {
     const start = git('rev-parse', 'main');
     cars = ['a.ts', 'b.ts', third].map((path, i) => {
       git('checkout', '-q', '--detach', start);
-      return commit(path, `${String(i)}\n`);
+      return commit(path, i === 2 ? text : `${String(i)}\n`);
     });
     git('checkout', '-q', '--detach', start);
     const states = cars.map((sha, i) => {
@@ -131,6 +131,24 @@ echo '{"workflow_runs":[{"id":1,"status":"completed","conclusion":"'$c'"}]}'`,
   it('says no when a car further back changes the rules that the train ran by', () => {
     depart('tools/ci/lint-budget.json');
     expect(asked(handover())).toBe('handed=false');
+  });
+
+  it('goes on when a car further back names its own criteria or tightens a limit', () => {
+    const limit = 'tools/ci/unused-exports-budget.json';
+    for (const [path, before, after, handed] of [
+      ['docs/plan/trace-reasons.json', '{}\n', '{ "T-1 AC 1": {} }\n', true],
+      [limit, '{ "exports": 9, "types": 9 }\n', '{ "exports": 8, "types": 9 }\n', true],
+      [limit, '{ "exports": 9, "types": 9 }\n', '{ "exports": 8, "types": 10 }\n', false],
+      [limit, '{ "exports": 9, "types": 9 }\n', 'not json\n', false],
+    ] as const) {
+      git('checkout', '-q', 'main');
+      commit(path, before);
+      depart(path, after);
+      expect(asked(handover()), after).toBe(`handed=${String(handed)}`);
+      git('checkout', '-q', 'main');
+      git('rm', '-q', path);
+      git('commit', '-qm', 'away');
+    }
   });
 
   it('knows what decides how strict the left out jobs are', () => {
