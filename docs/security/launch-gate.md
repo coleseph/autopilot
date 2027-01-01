@@ -14,7 +14,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G6 | Incident response runbook and tabletop | blocking | 1 |
 | G7 | Restore drill under RTO and RPO | blocking | 1 |
 | G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
-| G9 | ATS and aggregator terms reviewed | blocking | 15 |
+| G9 | ATS and aggregator terms reviewed | blocking | 16 |
 | G10 | Google CASA approval (blocks offering Gmail, not the launch) | pass | 0 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
 | G12 | Review carry-overs closed | blocking | 9 |
@@ -70,6 +70,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - apply:ashby: no terms review
 - apply:greenhouse: no terms review
 - apply:lever: no terms review
+- apply:step: no terms review
 - board:ashby: no terms review
 - board:greenhouse: no terms review
 - board:lever: no terms review

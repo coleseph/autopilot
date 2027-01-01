@@ -107,6 +107,14 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('bad').out).toContain('extension-never-submits');
   });
 
+  it('fails when the step filler reaches code that can press Next or Submit (T-754 AC 1)', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('step-fill-never-navigates');
+    expect(r.out).toContain('packages/ats-core/src/step/reaches-submit.ts');
+    expect(r.out).toContain('packages/ats-core/src/step/reaches-through.ts');
+    expect(cruise('good').status).toBe(0);
+  });
+
   it('fails when the employer app imports candidate contracts or client code (T-965 D11)', () => {
     const r = cruise('bad');
     expect(r.out).toContain('employer-app-imports-only-employer-contracts');
