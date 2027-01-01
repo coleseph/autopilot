@@ -22,9 +22,11 @@ import {
   getJsonItems,
   joinLocations,
   parseDate,
+  payPeriodOf,
   publicApiTerms,
   readEntries,
   rejectedPart,
+  statedFigure,
   validators,
 } from './common.js';
 import { htmlToText } from './html.js';
@@ -69,25 +71,33 @@ const WORKPLACE: Readonly<Record<string, NormalizedJob['remoteType']>> = {
   hybrid: 'hybrid',
 };
 
-function salary(job: AshbyJob): Pick<NormalizedJob, 'compMin' | 'compMax' | 'compCurrency'> {
+function salary(
+  job: AshbyJob,
+): Pick<NormalizedJob, 'compMin' | 'compMax' | 'compCurrency' | 'payPeriod'> {
   const comps = [
     ...(job.compensation?.summaryComponents ?? []),
     ...(job.compensation?.compensationTiers ?? []).flatMap((t) => t.components ?? []),
   ].filter(
     (c) =>
       c.compensationType === 'Salary' &&
-      /year/i.test(c.interval ?? '') &&
+      payPeriodOf(c.interval) !== undefined &&
       typeof c.minValue === 'number' &&
       typeof c.maxValue === 'number' &&
       /^[A-Z]{3}$/.test(c.currencyCode ?? ''),
   );
   const currency = comps[0]?.currencyCode ?? undefined;
-  if (currency === undefined) return {};
-  const same = comps.filter((c) => c.currencyCode === currency);
+  const period = payPeriodOf(comps[0]?.interval);
+  if (currency === undefined || period === undefined) return {};
+  // Tiers may differ in currency or period; only the first's kind is combined (figures of
+  // different periods are never mixed).
+  const same = comps.filter(
+    (c) => c.currencyCode === currency && payPeriodOf(c.interval) === period,
+  );
   return {
-    compMin: Math.round(Math.min(...same.map((c) => c.minValue ?? 0))),
-    compMax: Math.round(Math.max(...same.map((c) => c.maxValue ?? 0))),
+    compMin: statedFigure(Math.min(...same.map((c) => c.minValue ?? 0)), period),
+    compMax: statedFigure(Math.max(...same.map((c) => c.maxValue ?? 0)), period),
     compCurrency: currency,
+    ...(period === 'year' ? {} : { payPeriod: period }),
   };
 }
 

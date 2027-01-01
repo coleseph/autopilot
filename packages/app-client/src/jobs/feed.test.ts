@@ -149,3 +149,27 @@ describe('T-852 filters, sorting and paging', () => {
     ]);
   });
 });
+
+describe('T-830 AC 2: pay as the posting wrote it', () => {
+  it('shows an hourly job by its hourly figures, with cents, not the computed yearly ones', () => {
+    const hourly = {
+      min: 52_000,
+      max: 67_600,
+      currency: 'USD',
+      period: 'hour',
+      original: { min: 25, max: 32.5 },
+    } as const;
+    expect(payText(hourly)).toBe('USD 25 to 32.5 an hour');
+    expect(payText({ ...hourly, period: 'month', original: { min: 4_000, max: 5_000 } })).toBe(
+      'USD 4,000 to 5,000 a month',
+    );
+  });
+  it('keeps yearly pay yearly, also from a text read without original figures', () => {
+    expect(payText({ min: 93_600, max: 124_800, currency: 'USD', period: 'hour' })).toBe(
+      'USD 93,600 to 124,800 a year',
+    );
+    expect(
+      payText({ min: 90_000, max: 110_000, currency: 'USD', period: 'year', original: null }),
+    ).toBe('USD 90,000 to 110,000 a year');
+  });
+});
