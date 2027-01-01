@@ -4,20 +4,23 @@
  * each of those pushes a new head. The change the reviewers read stays the same, so its verdicts carry.
  * Anything else, one more line, an edited migration or an extra journal entry, needs a new review.
  */
+import { z } from 'zod';
 import { changesBetween, fileAt, fingerprint, git } from './diff.ts';
 import { isPartGenerated, proseChange } from './part-generated.ts';
 import { EXPORTS_BUDGET, isGenerated, JOURNAL, LOCKFILE } from './prep.ts';
 import { extendsMain, Journal } from './renumber.ts';
 
+const Budget = z.record(z.string(), z.number());
+
 /** Whether no number in the budget is higher than before. A file that is new, or reads badly, is not. */
 function onlyLowered(before: string | undefined, after: string | undefined): boolean {
   if (before === undefined || after === undefined) return false;
-  const [was, now] = [before, after].map((t) => JSON.parse(t) as Record<string, unknown>);
-  const names = Object.keys({ ...was, ...now });
-  return names.every((k) => {
-    const [a, b] = [was?.[k], now?.[k]];
-    return typeof a === 'number' && typeof b === 'number' && b <= a;
-  });
+  try {
+    const [was, now] = [Budget.parse(JSON.parse(before)), Budget.parse(JSON.parse(after))];
+    return Object.keys({ ...was, ...now }).every((k) => (now[k] ?? Infinity) <= (was[k] ?? -1));
+  } catch {
+    return false;
+  }
 }
 
 /**
