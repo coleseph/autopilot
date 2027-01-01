@@ -48,7 +48,7 @@ describe('replies page (T-1015)', () => {
     };
     const out = await html();
     expect(out.indexOf('Needs you')).toBeLessThan(out.indexOf('Rejections'));
-    expect(out).toContain('Interview request from acme.com');
+    expect(out).toContain('Interview request from acme[.]com');
     expect(out).not.toContain('<a ');
   });
 

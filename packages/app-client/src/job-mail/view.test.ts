@@ -28,8 +28,12 @@ describe('job mail view (T-1015)', () => {
 
   it('names the sender domain as plain text', () => {
     expect(itemSentence(item({ category: 'interview_scheduling', group: 'needs_you' }))).toBe(
-      'Interview request from acme.com.',
+      'Interview request from acme[.]com.',
     );
+  });
+
+  it('shows look-alike letters in their xn-- form', () => {
+    expect(itemSentence(item({ senderDomain: 'аcme.com' }))).toContain('xn--');
   });
 
   it('says why a message is held', () => {

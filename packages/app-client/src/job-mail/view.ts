@@ -42,9 +42,18 @@ const HELD_TEXT: Readonly<Record<NonNullable<JobMailItem['heldReason']>, string>
 export const categoryText = (category: string | null): string =>
   category === null ? 'Message we could not sort' : (CATEGORY_TEXT[category] ?? 'Other message');
 
-/** The domain as plain text. Callers render it as text, never as a link (the sender is a stranger). */
+/** ASCII (`xn--`) form of a domain, so that look-alike letters show; the text as given if it cannot be read. */
+function asciiHost(domain: string): string {
+  try {
+    return new URL(`http://${domain}`).hostname;
+  } catch {
+    return domain;
+  }
+}
+
+/** The sender's domain in `xn--` form, written `acme[.]com` so that nothing makes it a link. */
 export const domainText = (domain: string | null): string =>
-  domain === null ? 'an unknown sender' : domain;
+  domain === null ? 'an unknown sender' : asciiHost(domain).replaceAll('.', '[.]');
 
 /** One line for a row: what it was, from whom, and where it stands. */
 export function itemSentence(m: JobMailItem): string {
