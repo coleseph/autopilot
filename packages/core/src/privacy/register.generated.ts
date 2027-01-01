@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '62a06c6815079ee26f4c57b2630f4ab2f3fb14b7761c33dd464f77d9f2dcf7b0';
+export const REGISTER_HASH = '3819a06c7e6c0ec008484e470ad22713b94e279485a1c36dec34413fc0bdabc8';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2103,6 +2103,36 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'read_ok_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fail_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'failing_since',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listed_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'elsewhere_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listing_complete',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'move_checked_at',
         cls: 'S0',
         flags: '',
@@ -2260,6 +2290,103 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'crawl_board_runs',
+    owner: 'global',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ended_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'outcome',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listed',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'elsewhere',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'written',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'unchanged',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'quarantined',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'details_queued',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'marked_missing',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'held',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'complete',
         cls: 'S0',
         flags: '',
       },
@@ -2490,6 +2617,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'comp_source',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'employment_type',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'employment_type_source',
         cls: 'S0',
         flags: '',
       },
@@ -4679,6 +4816,135 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'organizer_hash',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'intro_versions',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'profile_key',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'pieces',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'spoken_text',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'seconds',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'edited',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'prompt_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'intro_requests',
+    owner: 'user',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'profile_key',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'own_words',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'refusal',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'version_id',
         cls: 'S1',
         flags: '',
       },
@@ -9802,6 +10068,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'stop_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'leased_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_until',
         cls: 'S0',
         flags: '',
       },

@@ -1,0 +1,56 @@
+/**
+ * The gate's Lambda entry point: wires `gate-handler.ts` to Postgres and Secrets Manager. The login
+ * may run two functions and read no table (T-1014 part 2 creates both).
+ */
+import { readFileSync } from 'node:fs';
+import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { openMailGateStore } from '@autopilot/db/mail-gate';
+import { z } from 'zod';
+import { gateMetric } from './metric.js';
+import { createGate } from './gate-handler.js';
+
+const env = z
+  .object({
+    AWS_REGION: z.string().min(1),
+    JOB_MAIL_DOMAIN: z.string().min(1),
+    ADDRESS_KEY_SECRET_ID: z.string().min(1),
+    DB_HOST: z.string().min(1),
+    DB_USER: z.string().min(1),
+    // Where the Node.js runtime keeps the certificates of Amazon RDS.
+    DB_SSL_CA_FILE: z.string().default('/var/runtime/ca-cert.pem'),
+  })
+  .parse(process.env);
+
+const BUDGET_MS = 2000;
+
+const store = openMailGateStore({
+  host: env.DB_HOST,
+  user: env.DB_USER,
+  region: env.AWS_REGION,
+  sslCa: readFileSync(env.DB_SSL_CA_FILE, 'utf8'),
+  timeoutMs: BUDGET_MS,
+});
+const secrets = new SecretsManagerClient({});
+let addressKey: Promise<Uint8Array> | undefined;
+
+/** Read once for each instance; a failed read is tried again with the next message. */
+function key(): Promise<Uint8Array> {
+  addressKey ??= secrets
+    .send(new GetSecretValueCommand({ SecretId: env.ADDRESS_KEY_SECRET_ID }))
+    .then((out) => Buffer.from(z.string().min(43).parse(out.SecretString), 'utf8'))
+    .catch((e: unknown) => {
+      addressKey = undefined;
+      throw e;
+    });
+  return addressKey;
+}
+
+export const handler = createGate({
+  domain: env.JOB_MAIL_DOMAIN,
+  key,
+  store,
+  log: (line) => {
+    console.log(JSON.stringify(gateMetric(line, Date.now())));
+  },
+  budgetMs: BUDGET_MS,
+});

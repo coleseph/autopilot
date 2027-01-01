@@ -25,7 +25,8 @@ import {
   type MeterReportDeps,
   type ReconcileDeps,
 } from '../billing/index.js';
-import { prepPackHandler, type PrepPackInput } from '../coach/workflow.js';
+import { introAnswerHandler, prepPackHandler, type IntroAnswerInput } from '../coach/workflow.js';
+import { type PrepPackInput } from '../coach/workflow.js';
 import {
   reviewBreakglassSession,
   runBreakglassReviews,
@@ -73,6 +74,7 @@ import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
+import { runVisibilityExpire } from '../visibility/expire.js';
 import { runCardStats } from '../visibility/stats.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -102,6 +104,7 @@ import { runGuestSweep } from '../privacy/guest-sweep.js';
 import type { GuestFiles } from '../privacy/object-eraser.js';
 import type { QuarantineStore } from '../files/quarantine-store.js';
 import type { ScheduledJobs } from '../workflows/scheduled.js';
+import { sourceFinderJobs } from '../source-finder/jobs.js';
 import {
   forwardNeedsYouResolution,
   startsWorkflow,
@@ -160,6 +163,7 @@ export interface WorkerWiring {
     readonly prepareAnswers?: Def<PrepareAnswersInput>;
     readonly agentRun?: Def<AgentRunInput>;
     readonly prepPack?: Def<PrepPackInput>;
+    readonly introAnswer?: Def<IntroAnswerInput>;
     readonly practice?: Def<PracticeInput>;
     readonly filesScan?: Def<FilesScanInput>;
     readonly autoAttempt?: Def<AutoAttemptInput>;
@@ -179,6 +183,8 @@ export interface WorkerWiring {
   readonly draftedRecovery?: boolean;
   /** T-975: the 15-minute recount of shared candidate cards. General service only. */
   readonly cardStats?: boolean;
+  /** T-975 part 3: the every-minute sweep of expired candidate cards (general role). */
+  readonly visibilityExpire?: boolean;
   /** Turns on the daily archive of closed jobs (T-827). */
   readonly jobArchive?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
@@ -232,6 +238,8 @@ export interface WorkerWiring {
       readonly shared: NonNullable<DiscoveryRuntime['shared']>;
     };
   };
+  /** T-971: the source finders, on the crawl runtime's fetcher; absent unless SOURCE_FINDERS is on. */
+  readonly sourceFinders?: { readonly fetcher: Fetcher; readonly log: Pick<Logger, 'info'> };
   /**
    * T-950 §D2: the crawl's lane loops (crawl role only). Runs until the signal aborts and rejects
    * when a loop fails, so the process stops instead of idling half alive.
@@ -298,6 +306,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
       : {}),
     ...(wf.agentRun ? { 'workflow.agent_run': agentRunHandler(wf.agentRun) } : {}),
     ...(wf.prepPack ? { 'workflow.prep_pack': prepPackHandler(wf.prepPack) } : {}),
+    ...(wf.introAnswer ? { 'workflow.intro_answer': introAnswerHandler(wf.introAnswer) } : {}),
     ...(wf.practice ? { 'workflow.practice': practiceHandler(wf.practice) } : {}),
     ...(wf.filesScan ? { 'files.scan': filesScanHandler(wf.filesScan) } : {}),
     ...(wf.autoAttempt ? { 'workflow.submit': autoAttemptHandler(wf.autoAttempt) } : {}),
@@ -351,6 +360,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'workflow.export_download_cleanup': 'alarm_only',
     'workflow.match_profile': 'alarm_only',
     'workflow.prep_pack': 'alarm_only',
+    'workflow.intro_answer': 'alarm_only',
     'application.approved': 'alarm_only',
     'notify.needs_you': 'alarm_only',
     'notify.export_ready': 'alarm_only',
@@ -470,6 +480,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           },
         }
       : {}),
+    ...(w.visibilityExpire === true
+      ? {
+          'visibility.expire': {
+            run: async () => {
+              await runVisibilityExpire({ data: w.data });
+            },
+          },
+        }
+      : {}),
     ...(filesSweep
       ? {
           'privacy.files_sweep': {
@@ -537,6 +556,7 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           },
         }
       : {}),
+    ...(w.sourceFinders ? sourceFinderJobs({ data: w.data, ...w.sourceFinders }) : {}),
     ...(enrich
       ? {
           // T-824: beside the model pass, not inside it, so a spent budget never holds it back.

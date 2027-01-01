@@ -53,6 +53,41 @@ describe('T-824 drain', () => {
     expect(q.aside).toEqual([5]);
   });
 
+  it('looks again after a window whose work another worker had already done', async () => {
+    // The other worker finished 0 to 3 after we listed them, and could not take 4 to 7 because we
+    // still held their company: it stops, so nobody else will come for them in this run.
+    const q = queueOf(8);
+    const { list, process } = q.options;
+    let lists = 0;
+    const s = await drain({
+      ...q.options,
+      list: async () => {
+        lists += 1;
+        if (lists > 1) return list();
+        for (const id of [0, 1, 2, 3]) q.waiting.delete(id);
+        return [[0, 1, 2, 3]];
+      },
+      process: (unit) => (unit.includes(0) ? Promise.resolve(0) : process(unit)),
+    });
+    expect(s).toMatchObject({ done: 4, drained: true });
+    expect(q.waiting.size).toBe(0);
+  });
+
+  it('stops when the same work stays with another worker', async () => {
+    const q = queueOf(8);
+    let lists = 0;
+    const s = await drain({
+      ...q.options,
+      list: () => {
+        lists += 1;
+        return q.options.list();
+      },
+      process: () => Promise.resolve(0),
+    });
+    expect(s).toMatchObject({ done: 0, drained: true });
+    expect(lists).toBe(2);
+  });
+
   it('tries a deadlocked unit again whole, and sets nothing aside', async () => {
     const q = queueOf(4);
     const { process } = q.options;
