@@ -1,7 +1,7 @@
 /** T-847 part 4: the page of one interview, rendered for each stage the item can be in. */
 import type { InterviewItem } from '@autopilot/contracts';
 import { prerender } from 'react-dom/static';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_INTERVIEWS } from '../../../../interviews/fixture.js';
 import {
   InterviewsUnavailableError,
@@ -42,6 +42,13 @@ async function html(id: string, tab?: string): Promise<string> {
   const { prelude } = await prerender(el);
   return (await new Response(prelude).text()).replaceAll('<!-- -->', '');
 }
+
+// Each test starts on fixtures and no applications: the real sources read cookies, and a test may
+// leave its own.
+beforeEach(() => {
+  registerInterviewSource(source(FIXTURE_INTERVIEWS));
+  registerPipelineSource({ list: () => Promise.resolve([]) } as never);
+});
 
 afterEach(() => {
   registerInterviewSource(source(FIXTURE_INTERVIEWS));

@@ -43,6 +43,7 @@ import {
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
+import { runExtensionSweep, type ExtensionSweepDeps } from '../send/extension-sweep.js';
 import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
@@ -240,7 +241,12 @@ export interface WorkerWiring {
     };
   };
   /** T-971: the source finders, on the crawl runtime's fetcher; absent unless SOURCE_FINDERS is on. */
-  readonly sourceFinders?: { readonly fetcher: Fetcher; readonly log: Pick<Logger, 'info'> };
+  readonly sourceFinders?: {
+    readonly fetcher: Fetcher;
+    readonly registry: ConnectorRegistry;
+    readonly log: Pick<Logger, 'info'>;
+    readonly index?: boolean;
+  };
   /**
    * T-950 §D2: the crawl's lane loops (crawl role only). Runs until the signal aborts and rejects
    * when a loop fails, so the process stops instead of idling half alive.
@@ -269,6 +275,7 @@ export interface WorkerWiring {
   readonly opsSnapshot?: OpsSnapshotDeps;
   /** T-959 part 2: the daily send route health measure. */
   readonly routeHealth?: RouteHealthDeps;
+  readonly extensionSweep?: ExtensionSweepDeps;
   /** Copy of the audit trail to the Object Lock store (CO-20); present only with the bucket and key. */
   readonly auditExport?: AuditExportDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
@@ -642,6 +649,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'send.route_health': {
             run: async () => {
               await runRouteHealth(w.routeHealth as RouteHealthDeps);
+            },
+          },
+        }
+      : {}),
+    ...(w.extensionSweep
+      ? {
+          'send.extension_sweep': {
+            run: async () => {
+              await runExtensionSweep(w.extensionSweep as ExtensionSweepDeps);
             },
           },
         }

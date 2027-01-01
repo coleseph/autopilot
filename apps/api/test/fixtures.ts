@@ -5,6 +5,13 @@ import type { RouteFixture } from './authz-matrix';
 /** A fixture per non-public route. The matrix test fails when a new route has none. */
 const P = { profileId: R1 };
 const OVERRIDE = { profileId: R1, intentKey: 'salary_expectation' };
+const SEND_TOKEN = `${R1}.${R1}.${'t'.repeat(43)}`;
+const SEND_PAGE = {
+  url: 'https://boards.greenhouse.io/acme/jobs/1',
+  checkClass: 'none',
+  signedIn: false,
+  issueKinds: [],
+};
 export const fixtures: Record<string, RouteFixture> = {
   'notifications.subscribePush': {
     body: {
@@ -52,6 +59,12 @@ export const fixtures: Record<string, RouteFixture> = {
   'stories.hide': { params: { storyId: R1 } },
   'outreach.optOut': { body: { email: 'a@example.com' } },
   'notify.unsubscribe': { body: { token: 'A'.repeat(43) } },
+  'introAnswers.list': {},
+  'introAnswers.request': {
+    body: { kind: 'intro_30', profileKey: 'default', ownWords: [] },
+  },
+  'introAnswers.edit': { params: { versionId: R1 }, body: { text: 'My own wording.' } },
+  'introAnswers.delete': { params: { versionId: R1 } },
   'practice.create': { body: { questionKey: 'common:q1', mode: 'text' } },
   'practice.answer': { params: { sessionId: R1 }, body: { text: 'My answer.' } },
   'practice.get': { params: { sessionId: R1 } },
@@ -171,6 +184,16 @@ export const fixtures: Record<string, RouteFixture> = {
   'applications.reviewApprove': {
     params: { applicationId: R1 },
     body: { clientKey: '11111111-1111-4111-8111-111111111111', draftVersion: 1 },
+  },
+  'applications.pressOffer': { params: { applicationId: R1 } },
+  'applications.sendPress': {
+    params: { applicationId: R1 },
+    body: {
+      clientKey: '11111111-1111-4111-8111-111111111111',
+      draftVersion: 1,
+      viewHash: 'a'.repeat(64),
+      statements: [],
+    },
   },
   'applications.reviewSkip': {
     params: { applicationId: R1 },
@@ -334,6 +357,14 @@ export const fixtures: Record<string, RouteFixture> = {
     body: { outcome: 'aborted', challenge: null, endHost: null, filled: 0, needsYou: 0, issues: 0 },
     passStatus: 401,
   },
+  // T-957: the attempt token in the body is checked by the service.
+  'extension_send.next': {},
+  'extension_send.permit': { body: { token: SEND_TOKEN, page: SEND_PAGE }, passStatus: 401 },
+  'extension_send.redeem': {
+    body: { token: SEND_TOKEN, permit: 'p'.repeat(43), page: SEND_PAGE },
+    passStatus: 401,
+  },
+  'extension_send.result': { body: { token: SEND_TOKEN, outcome: 'unclear' }, passStatus: 401 },
   'auth.extension_token': {
     body: { code: 'x'.repeat(20), codeVerifier: 'v'.repeat(43) },
     passStatus: 400,

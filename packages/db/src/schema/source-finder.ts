@@ -40,6 +40,8 @@ export const sourceCandidates = pgTable(
     boardId: uuid('board_id').references(() => companyBoards.id), // S0
     seenCount: integer('seen_count').default(1).notNull(), // S0
     lastSeenAt: timestamp('last_seen_at', TZ).defaultNow().notNull(), // S0
+    /** T-971 D4 step 5: the retired or failing board whose employer this accepted board is. */
+    movedFromBoardId: uuid('moved_from_board_id').references(() => companyBoards.id), // S0
   },
   (t) => [
     uniqueIndex('source_candidates_source_key_key').on(t.sourceKey),
@@ -47,13 +49,18 @@ export const sourceCandidates = pgTable(
       .on(t.nextCheckAt)
       .where(sql`${t.status} = 'proposed'`),
     index('source_candidates_board_idx').on(t.boardId),
+    index('source_candidates_moved_from_idx').on(t.movedFromBoardId),
+    check(
+      'source_candidates_moved_only_accepted',
+      sql`${t.movedFromBoardId} IS NULL OR ${t.status} = 'accepted'`,
+    ),
     check(
       'source_candidates_key_shape',
       sql`${t.sourceKey} ~ '^(ats|site):[^[:space:]]+$' AND length(${t.sourceKey}) <= 300`,
     ),
     check(
       'source_candidates_finder_known',
-      sql`${t.finder} IN ('common_crawl', 'homepage', 'posting_link', 'user', 'employer', 'directory')`,
+      sql`${t.finder} IN ('common_crawl', 'homepage', 'posting_link', 'user', 'employer', 'directory', 'board_move')`,
     ),
     check(
       'source_candidates_status_known',
