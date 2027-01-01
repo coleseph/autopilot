@@ -78,6 +78,9 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
   promised time (`promiseHours` per kind in `packages/contracts/src/staff-queue.ts`), for 10 minutes.
   Open `/queue`, work the overdue rows first; the gauge `staff.queue_overdue_kinds` counts kinds, and
   it covers dead background tasks and unconfirmed boards (paused crawl boards have no start time).
+- `staff-queue-due-soon` (ticket): a queue item is due within 24 hours, or is already overdue
+  (`staff.queue_due_soon_kinds`). Same page, `/queue`; the alarm text names no kind, count or person
+  because everyone on the alarm topic reads it.
 - `processing-lag-rules`, `processing-lag-roles`, `processing-lag-embed`, `processing-lag-model`: the
   oldest stored job has waited too long at that step (`processing.oldest_waiting_seconds` by
   `stage`; limits in `PROCESSING_LAG`). In order: the rules read title, place, level, work type and

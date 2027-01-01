@@ -13,13 +13,22 @@ export interface StaffQueueAge {
   readonly oldestSeconds: number;
 }
 
-/** The kinds that wait past their promised time: how many kinds, and which. */
-export function overdueKinds(ages: readonly StaffQueueAge[]): string[] {
+const DAY = 24 * 3600;
+
+/**
+ * The kinds that hold an item past its promised time (`within` 0), or within `within` seconds of
+ * it: the first is the overdue alarm, the second the warning a day ahead of a missed promise.
+ */
+export function kindsNearPromise(ages: readonly StaffQueueAge[], within = 0): string[] {
   const promise = new Map(STAFF_TASK_KINDS.map((k) => [k.kind, k.promiseHours * 3600]));
   return ages
-    .filter((a) => a.waiting > 0 && a.oldestSeconds > (promise.get(a.kind) ?? Infinity))
+    .filter((a) => a.waiting > 0 && a.oldestSeconds > (promise.get(a.kind) ?? Infinity) - within)
     .map((a) => a.kind);
 }
+
+export const overdueKinds = (ages: readonly StaffQueueAge[]): string[] => kindsNearPromise(ages);
+export const dueSoonKinds = (ages: readonly StaffQueueAge[]): string[] =>
+  kindsNearPromise(ages, DAY);
 
 export async function readStaffQueueAges(tx: Tx): Promise<StaffQueueAge[]> {
   const res = await tx.execute<{ kind: string; waiting: number; oldest_seconds: number }>(

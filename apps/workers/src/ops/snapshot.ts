@@ -7,6 +7,7 @@
  */
 import { OUTBOX_TOPICS, SCHEDULED_JOBS } from '@autopilot/contracts';
 import {
+  dueSoonKinds,
   overdueKinds,
   PROCESSING_STAGES,
   readOpsSnapshot,
@@ -100,6 +101,14 @@ const staffQueueOverdue = defineGauge({
   ttlMs: SNAPSHOT_TTL_MS,
 });
 
+const staffQueueDueSoon = defineGauge({
+  name: 'staff.queue_due_soon_kinds',
+  description: 'Staff work queue kinds with an item due within a day, or already past its promise',
+  unit: '1',
+  attributes: [],
+  ttlMs: SNAPSHOT_TTL_MS,
+});
+
 const isJob = (name: string): name is keyof typeof SCHEDULED_JOBS =>
   Object.prototype.hasOwnProperty.call(SCHEDULED_JOBS, name);
 
@@ -146,5 +155,6 @@ export async function runOpsSnapshot(deps: OpsSnapshotDeps): Promise<OpsSnapshot
     (tx) => readStaffQueueAges(tx),
   );
   staffQueueOverdue.set(overdueKinds(ages).length, {});
+  staffQueueDueSoon.set(dueSoonKinds(ages).length, {});
   return snapshot;
 }

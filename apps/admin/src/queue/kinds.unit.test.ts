@@ -21,6 +21,23 @@ describe('staff work queue (T-860)', () => {
     expect(admin.counts['outbox_dead']).toBe(1);
   });
 
+  it('T-860 AC 2: the summary counts waiting, new, due within a day and overdue, for the role only', () => {
+    const tasks: StaffTask[] = [
+      { kind: 'outbox_dead', ref: 'new', since: hoursAgo(2) },
+      { kind: 'outbox_dead', ref: 'soon', since: hoursAgo(20) },
+      { kind: 'outbox_dead', ref: 'late', since: hoursAgo(30) },
+      { kind: 'board_unconfirmed', ref: 'b', since: null },
+    ];
+    const admin = buildQueue(tasks, 'admin', NOW);
+    expect(admin.summary.find((s) => s.kind === 'outbox_dead')).toMatchObject({
+      waiting: 3,
+      arrivedLastDay: 2,
+      dueWithinDay: 2,
+      overdue: 1,
+    });
+    expect(buildQueue(tasks, 'support', NOW).summary).toEqual([]);
+  });
+
   it('T-860 AC 3: an item past its promised time is overdue and sorts first', () => {
     const view = buildQueue(
       [

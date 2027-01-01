@@ -5,7 +5,7 @@
  * database functions behind each list check the role again.
  */
 import { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { html, raw } from '../html.js';
+import { html } from '../html.js';
 import { buildQueue, kindsFor, type StaffTask } from '../queue/kinds.js';
 import type { AdminEnv, Ctx } from './env.js';
 import { layout } from './views.js';
@@ -38,6 +38,20 @@ async function getQueue(env: AdminEnv, req: FastifyRequest, reply: FastifyReply)
   const ctx = await env.guard(req, reply);
   if (ctx === null) return reply;
   const view = buildQueue(await collectTasks(env, ctx), ctx.staff.role, new Date(env.now()));
+  return env.send(reply, 200, queuePage(ctx, view));
+}
+
+function queuePage(ctx: Ctx, view: ReturnType<typeof buildQueue>): string {
+  const lines = view.summary.map(
+    (s) =>
+      html`<tr>
+        <td>${s.label}</td>
+        <td>${s.waiting}</td>
+        <td>${s.arrivedLastDay}</td>
+        <td>${s.dueWithinDay}</td>
+        <td>${s.overdue}</td>
+      </tr>`,
+  );
   const rows = view.items.map(
     (i) =>
       html`<tr>
@@ -49,34 +63,41 @@ async function getQueue(env: AdminEnv, req: FastifyRequest, reply: FastifyReply)
         <td><a href="${i.path}">Open</a></td>
       </tr>`,
   );
-  return env.send(
-    reply,
-    200,
-    layout(
-      ctx,
-      'Work queue',
-      html`<h1>Work queue</h1>
-        <p class="note">
-          What waits for a person on staff, for your role. The action itself is on the page each row
-          opens, with its ticket and audit.
-        </p>
-        ${
-          view.items.length === 0
-            ? html`<p>Nothing is waiting.</p>`
-            : html`<p>${view.items.length} waiting, ${view.overdue} overdue.</p>
-                <table>
-                  <tr>
-                    <th>What</th>
-                    <th>Id</th>
-                    <th>Waiting since</th>
-                    <th>Promised by</th>
-                    <th></th>
-                    <th></th>
-                  </tr>
-                  ${rows}
-                </table>`
-        }
-        ${raw('')}`,
-    ),
+  return layout(
+    ctx,
+    'Work queue',
+    html`<h1>Work queue</h1>
+      <p class="note">
+        What waits for a person on staff, for your role. The action itself is on the page each row
+        opens, with its ticket and audit.
+      </p>
+      <h2>Today</h2>
+      <table>
+        <tr>
+          <th>Kind</th>
+          <th>Waiting</th>
+          <th>Came in the last 24 hours</th>
+          <th>Due within 24 hours</th>
+          <th>Overdue</th>
+        </tr>
+        ${lines}
+      </table>
+      <p class="note">Closed items are not counted here yet: the lists show only what waits.</p>
+      ${
+        view.items.length === 0
+          ? html`<p>Nothing is waiting.</p>`
+          : html`<p>${view.items.length} waiting, ${view.overdue} overdue.</p>
+              <table>
+                <tr>
+                  <th>What</th>
+                  <th>Id</th>
+                  <th>Waiting since</th>
+                  <th>Promised by</th>
+                  <th></th>
+                  <th></th>
+                </tr>
+                ${rows}
+              </table>`
+      }`,
   );
 }

@@ -23,7 +23,20 @@ interface QueueItem extends StaffTask {
   readonly overdue: boolean;
 }
 
+/** One line of the summary at the top of the page, for one kind the role may see. */
+interface KindSummary {
+  readonly kind: string;
+  readonly label: string;
+  readonly waiting: number;
+  /** Began waiting in the last 24 hours (items with no start time are not counted). */
+  readonly arrivedLastDay: number;
+  /** Not yet overdue, and due within 24 hours. */
+  readonly dueWithinDay: number;
+  readonly overdue: number;
+}
+
 export interface QueueView {
+  readonly summary: readonly KindSummary[];
   readonly items: readonly QueueItem[];
   readonly counts: Readonly<Record<string, number>>;
   readonly overdue: number;
@@ -67,5 +80,21 @@ export function buildQueue(
   );
   const counts: Record<string, number> = Object.fromEntries([...kinds.keys()].map((k) => [k, 0]));
   for (const i of items) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
-  return { items, counts, overdue: items.filter((i) => i.overdue).length };
+  const day = 24 * 3_600_000;
+  const summary = [...kinds.values()].map((k) => {
+    const mine = items.filter((i) => i.kind === k.kind);
+    return {
+      kind: k.kind,
+      label: k.label,
+      waiting: mine.length,
+      arrivedLastDay: mine.filter(
+        (i) => i.since !== null && i.since.getTime() > now.getTime() - day,
+      ).length,
+      dueWithinDay: mine.filter(
+        (i) => !i.overdue && i.promiseAt !== null && i.promiseAt.getTime() <= now.getTime() + day,
+      ).length,
+      overdue: mine.filter((i) => i.overdue).length,
+    };
+  });
+  return { summary, items, counts, overdue: items.filter((i) => i.overdue).length };
 }
