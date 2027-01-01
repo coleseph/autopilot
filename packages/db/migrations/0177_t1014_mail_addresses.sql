@@ -94,6 +94,29 @@ CREATE TRIGGER "mail_addresses_set_updated_at" BEFORE UPDATE ON "mail_addresses"
 --> statement-breakpoint
 CREATE TRIGGER "mail_rule_targets_set_updated_at" BEFORE UPDATE ON "mail_rule_targets" FOR EACH ROW EXECUTE FUNCTION app_set_updated_at();
 --> statement-breakpoint
+-- The gate trusts a row's state, so no writer may take back what ended: a closed address stays closed,
+-- and what an address is never changes.
+CREATE FUNCTION app_mail_addresses_guard() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF OLD."state" = 'closed' AND NEW."state" <> 'closed' THEN
+    RAISE EXCEPTION 'a closed mail address stays closed' USING ERRCODE = 'check_violation';
+  END IF;
+  IF (OLD."closed_at" IS NOT NULL AND NEW."closed_at" IS DISTINCT FROM OLD."closed_at")
+     OR (OLD."replaced_at" IS NOT NULL AND NEW."replaced_at" IS DISTINCT FROM OLD."replaced_at") THEN
+    RAISE EXCEPTION 'the end of a mail address is set once' USING ERRCODE = 'check_violation';
+  END IF;
+  IF (NEW."id", NEW."user_id", NEW."way", NEW."domain", NEW."address_hash", NEW."mailbox_hash")
+     IS DISTINCT FROM
+     (OLD."id", OLD."user_id", OLD."way", OLD."domain", OLD."address_hash", OLD."mailbox_hash") THEN
+    RAISE EXCEPTION 'a mail address never becomes another one' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER "mail_addresses_guard" BEFORE UPDATE ON "mail_addresses" FOR EACH ROW EXECUTE FUNCTION app_mail_addresses_guard();
+--> statement-breakpoint
 ALTER TABLE "mail_addresses" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "mail_addresses" FORCE ROW LEVEL SECURITY;
@@ -110,7 +133,8 @@ CREATE POLICY "mail_addresses_user_isolation" ON "mail_addresses" FOR ALL TO aut
 --> statement-breakpoint
 CREATE POLICY "mail_rule_targets_user_isolation" ON "mail_rule_targets" FOR ALL TO autopilot_app, autopilot_worker USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());
 --> statement-breakpoint
-GRANT SELECT, INSERT ON "mail_addresses" TO autopilot_app;
+-- No INSERT: a row is made by app_mail_address_claim only, together with the hash that keeps it single.
+GRANT SELECT ON "mail_addresses" TO autopilot_app;
 --> statement-breakpoint
 GRANT UPDATE ("state", "replaced_at", "closed_at") ON "mail_addresses" TO autopilot_app;
 --> statement-breakpoint
@@ -119,9 +143,11 @@ GRANT SELECT, INSERT ON "mail_rule_targets" TO autopilot_app;
 GRANT SELECT ON "mail_addresses", "mail_rule_targets" TO autopilot_worker;
 --> statement-breakpoint
 -- The three functions below run as autopilot_migrator, behind a gate that every other definer pins.
-GRANT SELECT ("user_id", "way", "state", "address_hash", "mailbox_hash", "drop_day", "drops_own", "drops_other") ON "mail_addresses" TO autopilot_migrator;
+GRANT SELECT ("user_id", "way", "state", "replaced_at", "address_hash", "mailbox_hash", "drop_day", "drops_own", "drops_other") ON "mail_addresses" TO autopilot_migrator;
 --> statement-breakpoint
-GRANT UPDATE ("drop_day", "drops_own", "drops_other", "updated_at") ON "mail_addresses" TO autopilot_migrator;
+GRANT UPDATE ("state", "replaced_at", "closed_at", "drop_day", "drops_own", "drops_other", "updated_at") ON "mail_addresses" TO autopilot_migrator;
+--> statement-breakpoint
+GRANT INSERT ("id", "user_id", "way", "domain", "enc_address", "address_hash", "mailbox_hash") ON "mail_addresses" TO autopilot_migrator;
 --> statement-breakpoint
 GRANT SELECT ("user_id", "jobs_hash") ON "mail_rule_targets" TO autopilot_migrator;
 --> statement-breakpoint
@@ -213,8 +239,12 @@ REVOKE ALL ON FUNCTION app_mail_gate_drop(text, boolean) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app_mail_gate_drop(text, boolean) TO autopilot_mail_gate;
 --> statement-breakpoint
--- Takes an address for the caller, for good. False when anybody ever had it.
-CREATE FUNCTION app_mail_address_claim(p_hash text) RETURNS boolean
+-- Gives the caller an address, for good: takes its hash, puts the one before it aside and stores the
+-- row, all or nothing. False when anybody ever had it; then nothing changed.
+--
+-- Employers have the old application address, so it stays open. A forwarding address is known to one
+-- mail rule, which the person changes, so the old one closes at once.
+CREATE FUNCTION app_mail_address_claim(p_id uuid, p_way text, p_domain text, p_address bytea, p_hash text, p_mailbox_hash text) RETURNS boolean
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
   SET app.auth_lookup = '' SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.support_user = ''
@@ -232,9 +262,10 @@ CREATE FUNCTION app_mail_address_claim(p_hash text) RETURNS boolean
   SET app.employer_listing = ''
 AS $$
 DECLARE
+  v_user uuid := app_current_user_id();
   v_taken boolean;
 BEGIN
-  IF app_current_user_id() IS NULL THEN
+  IF v_user IS NULL THEN
     RAISE EXCEPTION 'an address is made for a signed-in user' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN
@@ -243,15 +274,24 @@ BEGIN
   PERFORM set_config('app.mail_gate', 'on', true);
   INSERT INTO "mail_address_hashes" ("address_hash") VALUES (decode(p_hash, 'hex')) ON CONFLICT DO NOTHING;
   v_taken := FOUND;
+  IF v_taken THEN
+    UPDATE "mail_addresses" a
+       SET "replaced_at" = now(),
+           "state" = CASE WHEN p_way = 'forwarding' THEN 'closed' ELSE a."state" END,
+           "closed_at" = CASE WHEN p_way = 'forwarding' THEN now() END
+     WHERE a."user_id" = v_user AND a."way" = p_way AND a."state" <> 'closed' AND a."replaced_at" IS NULL;
+    INSERT INTO "mail_addresses" ("id", "user_id", "way", "domain", "enc_address", "address_hash", "mailbox_hash")
+    VALUES (p_id, v_user, p_way, p_domain, p_address, decode(p_hash, 'hex'), decode(p_mailbox_hash, 'hex'));
+  END IF;
   PERFORM set_config('app.mail_gate', '', true);
   RETURN v_taken;
 END $$;
 --> statement-breakpoint
-ALTER FUNCTION app_mail_address_claim(text) OWNER TO autopilot_migrator;
+ALTER FUNCTION app_mail_address_claim(uuid, text, text, bytea, text, text) OWNER TO autopilot_migrator;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app_mail_address_claim(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app_mail_address_claim(uuid, text, text, bytea, text, text) FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION app_mail_address_claim(text) TO autopilot_app;
+GRANT EXECUTE ON FUNCTION app_mail_address_claim(uuid, text, text, bytea, text, text) TO autopilot_app;
 --> statement-breakpoint
 DO $$
 DECLARE r record;

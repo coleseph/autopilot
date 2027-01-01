@@ -69,9 +69,12 @@ describe.skipIf(DATABASE_URL === undefined)('the mail gate role (T-1014)', () =>
     const c = await tdb.pool.connect();
     try {
       await c.query('SET ROLE autopilot_app');
-      await expect(c.query('SELECT app_mail_address_claim($1)', ['ab'.repeat(32)])).rejects.toThrow(
-        /signed-in/u,
-      );
+      await expect(
+        c.query(
+          "SELECT app_mail_address_claim(uuid_generate_v7(), 'application', 'x.test', '\\x01', $1, NULL)",
+          ['ab'.repeat(32)],
+        ),
+      ).rejects.toThrow(/signed-in/u);
       await c.query('SET ROLE autopilot_mail_gate');
       await expect(c.query('SELECT * FROM app_mail_gate($1)', ['x'])).rejects.toThrow(/64 hex/u);
     } finally {
