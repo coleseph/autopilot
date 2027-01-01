@@ -1,4 +1,5 @@
 name: merge-train
+run-name: merge-train ${{ inputs.list }}
 # T-887: puts queued pull requests that conflict only in generated files, such as two migrations, on one
 # merge train (tools/merge/stack.ts, docs/runbooks/merge-queue.md). The merge queue starts it. `build` runs
 # the pull requests' code, so it holds a read-only token. `publish` holds the merge App's token, so it runs
@@ -13,6 +14,10 @@ on:
       cars:
         description: The pull requests in order, as number:commit,number:commit
         required: true
+        type: string
+      list:
+        description: A short name for the list, which the queue counts its tries by (listId in tools/merge/stack.ts)
+        required: false
         type: string
 
 permissions: {}

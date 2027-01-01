@@ -171,6 +171,8 @@ const EMPTY_PREFS = {
   locations: [],
   workModes: [],
   workTypes: [],
+  careerStage: null,
+  graduation: null,
   relocationOk: null,
   companySizes: [],
   industries: [],
@@ -223,6 +225,8 @@ const NO_START: StartAnswer = {
   jobs: { is: 'not_counted' },
   rulesOnly: true,
   choice: null,
+  lines: [],
+  next: null,
 };
 /** Static start service (T-863); the real one is exercised in start.int.test.ts. */
 export const fakeStart: StartService = {
