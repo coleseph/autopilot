@@ -1,4 +1,5 @@
 import { START_NOTICE } from '@autopilot/contracts';
+import { eventFixtures } from './fixtures-events';
 import { R1 } from './helpers';
 import type { RouteFixture } from './authz-matrix';
 
@@ -37,17 +38,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'support.grants_list': {},
   'support.grants_revoke': { params: { grantId: R1 } },
   'support.activity': {},
-  'events.list': {},
-  'events.get': { params: { eventId: R1 } },
-  'events.register': { params: { eventId: R1 } },
-  'events.cancel': { params: { eventId: R1 } },
-  'events.calendar': { params: { eventId: R1 } },
-  'events.slots': { params: { eventId: R1 } },
-  'events.book': { params: { eventId: R1, slotId: R1 } },
-  'events.unbook': { params: { eventId: R1, bookingId: R1 } },
-  'events.waitlistJoin': { params: { eventId: R1, slotId: R1 } },
-  'events.waitlistLeave': { params: { eventId: R1, entryId: R1 } },
-  'events.waitlistTake': { params: { eventId: R1, entryId: R1 } },
+  ...eventFixtures,
   'interviews.list': {},
   'interviews.schedule': {
     params: { itemId: R1 },
