@@ -21,6 +21,7 @@ import {
   LANE_TARGET,
   PRE_SUBMIT_STATES,
   REVIEW_STATES,
+  SELF_SENT_FROM,
   SYSTEM_SKIP_STATES,
   TRANSITIONS,
 } from './table.js';
@@ -110,6 +111,10 @@ const UNDO_TARGETS: ReadonlySet<ApplicationState> = new Set([
   'awaiting_review',
   'approved',
   'manual_prep',
+  // T-1021: a self-reported send from these two comes back as One-tap review, never as auto_ready
+  // (entering it would start a send by itself).
+  'auto_ready',
+  'needs_you',
 ]);
 /** Where an email-outcome undo may return to: the post-submit states an email can move from. */
 const REVERT_TARGETS: ReadonlySet<ApplicationState> = new Set([
@@ -165,7 +170,9 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
       throw new InvalidTransitionError('undo_not_allowed', app.state, input.event);
     }
     // T-708: only `approve` enters `approved`, so the approval time is always the approval itself.
-    return input.undoTo === 'approved' ? 'awaiting_review' : input.undoTo;
+    return ['approved', 'auto_ready', 'needs_you'].includes(input.undoTo)
+      ? 'awaiting_review'
+      : input.undoTo;
   }
   if (edge.to === 'revert') {
     // Only the user undoes an email's move, and only to the state that move started from.
@@ -331,6 +338,30 @@ function checkDeferAndUndo(
   // T-956 part 4: only the draft step's ask (`raise_needs_you`) carries `answers_needed`.
   if (reason === 'answers_needed' && input.event !== 'raise_needs_you')
     throw new InvalidTransitionError('reason_not_allowed', from, input.event);
+  checkSelfReported(from, input, reason);
+}
+
+/**
+ * T-1021: "I sent it myself". Only a person says it (`user_reported`, never an agent, worker or
+ * email), and from `auto_ready` and `needs_you` it is the only reason that is accepted. The reason
+ * belongs to this event alone.
+ */
+function checkSelfReported(
+  from: ApplicationState,
+  input: TransitionInput,
+  reason: TransitionReason | null,
+): void {
+  const { event, actor } = input;
+  if (event !== 'mark_submitted_manually') {
+    if (reason === 'user_reported')
+      throw new InvalidTransitionError('reason_not_allowed', from, event);
+    return;
+  }
+  const selfSentOnly = (SELF_SENT_FROM as readonly ApplicationState[]).includes(from);
+  if (selfSentOnly && reason !== 'user_reported')
+    throw new InvalidTransitionError('reason_required', from, event);
+  if (reason === 'user_reported' && !actor.startsWith('user:'))
+    throw new InvalidTransitionError('actor_not_allowed', from, event);
 }
 
 /** Validate one state change and list its side effects. Throws InvalidTransitionError. */

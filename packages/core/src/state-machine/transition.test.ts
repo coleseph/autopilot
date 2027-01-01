@@ -34,6 +34,14 @@ const app = (
 /** T-956: a system skip from drafted or auto_ready, and every deferral, come from a system actor. */
 const systemMove = (event: ApplicationEvent, state?: ApplicationState): boolean =>
   event === 'defer_send' || (event === 'skip' && (state === 'drafted' || state === 'auto_ready'));
+/** T-1021: from auto_ready and needs_you only the person's own report marks it sent. */
+function selfSentReason(
+  event: ApplicationEvent,
+  state?: ApplicationState,
+): Partial<TransitionInput> {
+  const only = state === 'auto_ready' || state === 'needs_you';
+  return event === 'mark_submitted_manually' && only ? { reason: 'user_reported' } : {};
+}
 /** The reason each event needs in these tests (T-956 system skips use a system reason). */
 function reasonFor(event: ApplicationEvent, state?: ApplicationState): Partial<TransitionInput> {
   if (event === 'raise_needs_you' || event === 'submit_interrupted' || event === 'demote_lane')
@@ -41,7 +49,7 @@ function reasonFor(event: ApplicationEvent, state?: ApplicationState): Partial<T
   if (event === 'skip') return { reason: systemMove(event, state) ? 'weak_match' : 'skip_other' };
   if (event === 'revise') return { reason: 'draft_edited' };
   if (event === 'defer_send') return { reason: 'daily_limit' };
-  return {};
+  return selfSentReason(event, state);
 }
 const TARGETS: Partial<Record<ApplicationEvent, Partial<TransitionInput>>> = {
   resolve_needs_you: { resumeTo: 'drafted' },
@@ -635,5 +643,53 @@ describe('side effects', () => {
     expect(topicsOf('drafting')).toEqual(['workflow.draft']);
     expect(topicsOf('drafted')).not.toContain('workflow.draft');
     expect(topicsOf('awaiting_review')).not.toContain('workflow.draft');
+  });
+});
+
+describe('I sent it myself (T-1021)', () => {
+  const mark = (from: ApplicationState, input: Partial<TransitionInput> = {}) =>
+    transition(app(from), {
+      event: 'mark_submitted_manually',
+      actor,
+      reason: 'user_reported',
+      ...input,
+    });
+
+  it.each(['awaiting_review', 'approved', 'manual_prep', 'auto_ready', 'needs_you'] as const)(
+    'T-1021 AC 2: a person marks %s as sent',
+    (from) => {
+      expect(mark(from).to).toBe('submitted');
+    },
+  );
+
+  it('T-1021 AC 4: never from submitting, where the click may have happened', () => {
+    expect(() => mark('submitting')).toThrow(InvalidTransitionError);
+  });
+
+  it('from auto_ready and needs_you only the reason user_reported is accepted', () => {
+    for (const from of ['auto_ready', 'needs_you'] as const) {
+      expect(() => mark(from, { reason: 'extension_observed' })).toThrow(InvalidTransitionError);
+      expect(() => transition(app(from), { event: 'mark_submitted_manually', actor })).toThrow(
+        InvalidTransitionError,
+      );
+    }
+  });
+
+  it('only a person reports, and the reason belongs to this event alone', () => {
+    expect(() => mark('auto_ready', { actor: 'worker:placer' })).toThrow(InvalidTransitionError);
+    expect(() => mark('needs_you', { actor: 'agent:outreach' as never })).toThrow(
+      InvalidTransitionError,
+    );
+    expect(() =>
+      transition(app('awaiting_review'), { event: 'withdraw', actor, reason: 'user_reported' }),
+    ).toThrow(InvalidTransitionError);
+  });
+
+  it('T-1021 AC 6: undo returns a waiting or stopped send as One-tap review, never auto_ready', () => {
+    for (const undoTo of ['auto_ready', 'needs_you'] as const) {
+      const r = transition(app('submitted'), { event: 'undo_observed_submit', actor, undoTo });
+      expect(r.to).toBe('awaiting_review');
+      expect(r.effects.some((e) => e.topic === 'workflow.submit')).toBe(false);
+    }
   });
 });

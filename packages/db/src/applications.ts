@@ -177,7 +177,7 @@ async function undoStateOf(
     .limit(1);
   if (
     last?.event !== 'mark_submitted_manually' ||
-    last.reason !== 'extension_observed' ||
+    (last.reason !== 'extension_observed' && last.reason !== 'user_reported') ||
     last.actor !== actor
   ) {
     return undefined;
@@ -280,7 +280,12 @@ export async function applyTransition(
   // A demoted Auto application is One-tap from now on (T-409): the lane moves with the state, so
   // entering auto_ready again can never start another runner attempt.
   // A taken-back system skip (T-956) is the person's own One-tap review, never automatic again.
-  const oneTap = event === 'demote_lane' || event === 'undo_system_skip';
+  // T-1021: a self-reported send that is undone comes back as the person's own One-tap review, also
+  // when it was waiting for the cloud: entering auto_ready would start a send by itself.
+  const oneTap =
+    event === 'demote_lane' ||
+    event === 'undo_system_skip' ||
+    (event === 'undo_observed_submit' && (undoTo === 'auto_ready' || undoTo === 'needs_you'));
   await tx
     .update(applications)
     .set({ state: result.to, ...(oneTap ? { lane: 'one_tap' } : {}), ...sentTimeOf(event) })
