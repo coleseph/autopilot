@@ -8,6 +8,7 @@ import {
   KIND_TEXT,
   monthValue,
 } from '../../../lib/experience-view.js';
+import { ScreenedForm } from '../../../components/screened-form.js';
 import { Field, describedBy } from '../profiles/field.js';
 import {
   addFactAction,
@@ -74,7 +75,7 @@ export function ItemForm({
   const p = `${where}-`;
   const err = (k: string) => errors[k];
   return (
-    <form action={item === null ? addItemAction : saveItemAction} noValidate>
+    <ScreenedForm action={item === null ? addItemAction : saveItemAction}>
       {item === null ? null : <input type="hidden" name="itemId" value={item.id} />}
       <Field id={`${p}title`} label="Title, degree or project name" error={err('title')}>
         <input
@@ -111,7 +112,7 @@ export function ItemForm({
         </label>
       </p>
       <Button type="submit">{item === null ? 'Add to my experience' : 'Save changes'}</Button>
-    </form>
+    </ScreenedForm>
   );
 }
 
@@ -142,7 +143,7 @@ function FactEditor({ fact, error: err }: { fact: ExperienceFact; error: string 
   return (
     <details open={err !== undefined}>
       <summary>Edit or remove</summary>
-      <form action={saveFactAction} noValidate>
+      <ScreenedForm action={saveFactAction}>
         <input type="hidden" name="factId" value={fact.id} />
         <Field id={`fact-${fact.id}`} label="Fact" error={err}>
           <textarea
@@ -158,7 +159,7 @@ function FactEditor({ fact, error: err }: { fact: ExperienceFact; error: string 
         <Button type="submit" variant="secondary">
           Save fact
         </Button>
-      </form>
+      </ScreenedForm>
       <form action={deleteFactAction}>
         <input type="hidden" name="factId" value={fact.id} />
         <Button
@@ -255,7 +256,7 @@ export function AddFact({
   const key = `new-fact-${itemId ?? 'other'}`;
   const err = failedAt === key ? errors.text : undefined;
   return (
-    <form action={addFactAction} noValidate>
+    <ScreenedForm action={addFactAction}>
       <input type="hidden" name="itemId" value={itemId ?? ''} />
       <Field id={key} label="Add a fact" hint="One thing you did, in a sentence." error={err}>
         <textarea
@@ -270,7 +271,7 @@ export function AddFact({
       <Button type="submit" variant="secondary">
         Add fact
       </Button>
-    </form>
+    </ScreenedForm>
   );
 }
 

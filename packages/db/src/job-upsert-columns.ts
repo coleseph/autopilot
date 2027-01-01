@@ -1,7 +1,18 @@
 /** What the job upsert in discovery.ts writes, and when, kept apart for that file's length. */
+import type { EmploymentType } from '@autopilot/contracts';
+import { readEmploymentType } from '@autopilot/core';
 import { sql, type SQL } from 'drizzle-orm';
 
 type DetailAdds = readonly ('pay' | 'text' | 'form')[];
+
+/** T-830: what the posting states, else what its title says, else nothing; with where it came from. */
+export const employmentColumns = (job: {
+  readonly employmentType?: EmploymentType | undefined;
+  readonly title: string;
+}) => {
+  const read = readEmploymentType(job.employmentType, job.title);
+  return { employment_type: read?.type ?? null, employment_type_source: read?.source ?? null };
+};
 
 /**
  * T-826: whether a listed posting (`r`) differs from the job stored for it (`j`). The list entry's
@@ -15,6 +26,9 @@ export const needsWrite = (boardId: string, whole: boolean): SQL => sql`(
   j.closed_at IS NOT NULL OR j.missing_count > 0 OR r.listing_hash IS NULL
   OR (j.listing_hash, j.canonical_url, j.terms_flags)
      IS DISTINCT FROM (r.listing_hash, r.canonical_url, r.terms_flags)
+  -- T-830: a type this release reads for the first time is stored although the entry is the same.
+  OR (j.employment_type, j.employment_type_source)
+     IS DISTINCT FROM (r.employment_type, r.employment_type_source)
   ${whole ? sql`OR j.content_hash IS DISTINCT FROM r.content_hash OR j.enrich_status = 'skipped'` : sql``})`;
 
 /** The same title, place and text as stored, as far as this record carries them. */
