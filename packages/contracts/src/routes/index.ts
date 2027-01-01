@@ -24,7 +24,7 @@ import {
   applicationsReviewSkip,
   applicationsResumeFile,
 } from './review';
-import { applicationsReceipt, applicationsSend, applicationsWithdraw } from './in-app';
+import { inAppSendRoutes } from './in-app';
 import {
   authCallback,
   authInvite,
@@ -213,9 +213,7 @@ export const routes = {
   'applications.reviewApprove': applicationsReviewApprove,
   'applications.reviewSkip': applicationsReviewSkip,
   'applications.resumeFile': applicationsResumeFile,
-  'applications.send': applicationsSend,
-  'applications.receipt': applicationsReceipt,
-  'applications.withdraw': applicationsWithdraw,
+  ...inAppSendRoutes,
   'applications.copySheet': applicationsCopySheet,
   'applications.copySheetField': applicationsCopySheetField,
   'applications.ready': applicationsReady,
