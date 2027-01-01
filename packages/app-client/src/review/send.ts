@@ -37,8 +37,10 @@ export type SendOutcome =
         | 'needs_you_open'
         | 'cover_template_pending'
         | 'client_key_reused'
+        | 'employer_confirm_needed'
         | 'state'
-        | 'unavailable';
+        | 'unavailable'
+        | 'unconfirmed';
     };
 
 const OWN = new Set([
@@ -48,6 +50,7 @@ const OWN = new Set([
   'needs_you_open',
   'cover_template_pending',
   'client_key_reused',
+  'employer_confirm_needed',
 ]);
 const NOT_OFFERED: ReadonlySet<string> = new Set<SendPressRefusal | 'already_sent'>([
   'invalid',
@@ -61,7 +64,20 @@ const NOT_OFFERED: ReadonlySet<string> = new Set<SendPressRefusal | 'already_sen
   'already_sent',
 ]);
 
-/** A refusal of the press as a value the screen words; anything else is `unavailable`. */
+/** Answers that mean the server looked at the press and stored nothing. */
+const ANSWERED_NOTHING_STORED: ReadonlySet<string> = new Set([
+  'unauthenticated',
+  'step_up_required',
+  'forbidden',
+  'not_found',
+  'invalid_request',
+  'rate_limited',
+]);
+
+/**
+ * A refusal of the press as a value the screen words; anything else is `unavailable` (the server
+ * answered and stored nothing, or the call never left).
+ */
 export function sendOutcomeOf(err: unknown): SendOutcome {
   if (!(err instanceof ApiError) || err.body.error.code !== 'conflict')
     return { ok: false, kind: 'unavailable' };
@@ -107,7 +123,11 @@ export function pressSend(
       return { ok: true };
     } catch (err) {
       if (err instanceof ApiError && err.body.error.code === 'conflict') return sendOutcomeOf(err);
-      throw err;
+      // A refusal the server answered before storing anything is passed on. Anything else (no
+      // answer, a timeout, a 5xx) may have come after the press was stored and the approval made,
+      // so it is never worded "nothing was sent".
+      if (err instanceof ApiError && ANSWERED_NOTHING_STORED.has(err.body.error.code)) throw err;
+      return { ok: false, kind: 'unconfirmed' };
     }
   });
 }
@@ -122,6 +142,8 @@ export interface SendModel {
   readonly canSend: boolean;
   /** Why the button is off, in words; null when it is on. */
   readonly blocker: string | null;
+  /** Why Send is not offered here, when the person can do something about it; else null. */
+  readonly notice: string | null;
 }
 
 export const SEND_TEXT = {
@@ -148,7 +170,11 @@ export const SEND_OUTCOME_TEXT: Record<Exclude<SendOutcome, { ok: true }>['kind'
   cover_template_pending: 'Approve your first cover letter for this profile first.',
   client_key_reused: 'That request was already used for something else. Reload and try again.',
   state: 'This application has already moved on. Reload the page to see where it is.',
+  employer_confirm_needed:
+    'This job is at an employer you excluded, or may be. Confirm the employer in the review first; nothing was sent.',
   unavailable: 'Sending is not available right now. Nothing was sent.',
+  unconfirmed:
+    'We could not confirm whether it was sent. Reload this page: it shows whether you pressed Send.',
 };
 
 /**
@@ -162,14 +188,45 @@ export function sendModel(
   reviewReady: boolean,
 ): SendModel {
   if (view === null)
-    return { offered: false, pressed: false, statements: [], canSend: false, blocker: null };
+    return {
+      offered: false,
+      pressed: false,
+      statements: [],
+      canSend: false,
+      blocker: null,
+      notice: null,
+    };
   if (view.press !== null)
-    return { offered: false, pressed: true, statements: [], canSend: false, blocker: null };
+    return {
+      offered: false,
+      pressed: true,
+      statements: [],
+      canSend: false,
+      blocker: null,
+      notice: null,
+    };
   if (!view.offered || view.viewHash === null)
-    return { offered: false, pressed: false, statements: [], canSend: false, blocker: null };
+    return {
+      offered: false,
+      pressed: false,
+      statements: [],
+      canSend: false,
+      blocker: null,
+      notice:
+        view.refusal === 'employer_confirm_needed'
+          ? SEND_OUTCOME_TEXT.employer_confirm_needed
+          : null,
+    };
   const agreed = new Set(agreedKeys);
   const statements = view.statements.map((s) => ({ ...s, agreed: agreed.has(s.key) }));
   const allAgreed = statements.every((s) => s.agreed);
   const blocker = !reviewReady ? SEND_TEXT.notReady : !allAgreed ? SEND_TEXT.needAgreement : null;
-  return { offered: true, pressed: false, statements, canSend: blocker === null, blocker };
+  return {
+    offered: true,
+    pressed: false,
+    statements,
+    canSend: blocker === null,
+    blocker,
+    notice: null,
+  };
 }

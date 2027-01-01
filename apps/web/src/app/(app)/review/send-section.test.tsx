@@ -92,7 +92,35 @@ describe('Send on the web review page (T-1011)', () => {
     });
     expect(decisions().filter((d) => d.startsWith('send:'))).toEqual([]);
   });
+});
 
+describe('Send on the web review page, what goes wrong (T-1011)', () => {
+  it('T-1011: a press with no usable answer says it could not confirm, never that nothing was sent', async () => {
+    const source = getReviewSource();
+    const spy = vi.spyOn(source, 'send').mockResolvedValueOnce({ ok: false, kind: 'unconfirmed' });
+    const out = await pressed();
+    spy.mockRestore();
+    expect(out).toEqual({ ok: false, summary: [SEND_OUTCOME_TEXT.unconfirmed] });
+    expect(SEND_OUTCOME_TEXT.unconfirmed).not.toContain('Nothing was sent');
+  });
+
+  it('T-1011 (T-998 AC 9): a job at an excluded employer shows why there is no Send, not a button', async () => {
+    const source = getReviewSource();
+    const spy = vi.spyOn(source, 'sendOffer').mockResolvedValueOnce({
+      ...FIXTURE_SEND_VIEW,
+      offered: false,
+      refusal: 'employer_confirm_needed',
+      statements: [],
+      viewHash: null,
+    });
+    const page = await html(FIXTURE_SEND_ID);
+    spy.mockRestore();
+    expect(page).toContain(SEND_OUTCOME_TEXT.employer_confirm_needed);
+    expect(page).not.toContain('name="agree"');
+  });
+});
+
+describe('Send on the web review page, the press itself (T-1011)', () => {
   it('one press sends exactly the ticked statement, and the page then says it was pressed', async () => {
     expect(await pressed()).toEqual({ ok: true, message: SEND_TEXT.done });
     expect(decisions()).toContain(`send:${FIXTURE_SEND_ID}:${STATEMENT.key}`);

@@ -2,7 +2,6 @@
 // ticked for the person, one tap sends exactly what was ticked, and a refusal sends nothing.
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
 import { HANDOFF_PHONE, SEND_OUTCOME_TEXT, SEND_TEXT } from '@autopilot/app-client/review';
-import { UNKNOWN_OUTCOME } from '../data';
 import { BASE, NO_SEND, SEND, conflict, ok, review, rig } from './testing/rig';
 
 const STATEMENT = {
@@ -102,7 +101,9 @@ describe('a Send press that does not go through (T-1011)', () => {
     expect(sendButton()).toBeDisabled();
     expect(presses(calls)).toHaveLength(1);
   });
+});
 
+describe('Send on the phone review screen, what goes wrong (T-1011)', () => {
   it('a press that got no response is not sent again by itself and does not say nothing was sent', async () => {
     const { calls } = await rig({
       [`GET ${BASE}`]: ok(review()),
@@ -111,7 +112,7 @@ describe('a Send press that does not go through (T-1011)', () => {
     });
     await userEvent.press(await box());
     await userEvent.press(sendButton());
-    expect(await screen.findByText(UNKNOWN_OUTCOME)).toBeOnTheScreen();
+    expect(await screen.findByText(SEND_OUTCOME_TEXT.unconfirmed)).toBeOnTheScreen();
     expect(screen.queryByText(SEND_OUTCOME_TEXT.unavailable)).toBeNull();
     expect(presses(calls)).toHaveLength(1);
   });
@@ -136,5 +137,14 @@ describe('a Send press that does not go through (T-1011)', () => {
     await userEvent.press(await box());
     expect(sendButton()).toBeDisabled();
     expect(screen.getByText(SEND_TEXT.notReady)).toBeOnTheScreen();
+  });
+  it('T-1011 (T-998 AC 9): a job at an excluded employer shows why there is no Send, and no button', async () => {
+    await rig({
+      [`GET ${BASE}`]: ok(review()),
+      [`GET ${SEND}`]: ok({ ...NO_SEND, refusal: 'employer_confirm_needed' }),
+    });
+    expect(await screen.findByText(SEND_OUTCOME_TEXT.employer_confirm_needed)).toBeOnTheScreen();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: SEND_TEXT.button })).toBeNull();
   });
 });

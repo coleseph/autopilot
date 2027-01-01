@@ -65,7 +65,8 @@ export function createApiReviewSource(): ReviewSource {
         clientKey,
         withCoverTemplate === true,
       );
-      return res.ok ? res.value : { ok: false, kind: 'unavailable' };
+      // A press that got no usable answer may still have been stored: never "nothing was sent".
+      return res.ok ? res.value : { ok: false, kind: 'unconfirmed' };
     },
     skip: (applicationId, reason, clientKey) =>
       decide((c) => api.skipReview(c, applicationId, reason, clientKey)),

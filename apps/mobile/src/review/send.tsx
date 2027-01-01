@@ -49,8 +49,9 @@ function usePress(applicationId: string, reload: () => void) {
     const res = await write.run(args);
     if (res === undefined) return;
     if (!res.ok) {
+      // No usable answer: the press may have been stored, so it is never "nothing was sent".
       if (res.reason !== 'signed_out')
-        setNote({ tone: 'danger', text: SEND_OUTCOME_TEXT.unavailable });
+        setNote({ tone: 'danger', text: SEND_OUTCOME_TEXT.unconfirmed });
       return;
     }
     // Whatever the answer, what is on screen may be old: read the offer and the review again.
@@ -144,8 +145,9 @@ export function useSendOnPhone(
     };
   if (!model.offered || view.approved) {
     const section =
-      press.note === null ? null : (
+      press.note === null && (model.notice === null || view.approved) ? null : (
         <Section title={SEND_TEXT.heading}>
+          {model.notice === null || view.approved ? null : <Text>{model.notice}</Text>}
           <DecisionStatus state={press.state} note={press.note} />
         </Section>
       );

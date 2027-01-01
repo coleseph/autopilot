@@ -76,6 +76,7 @@ describe('the Send section (T-1011)', () => {
       statements: [],
       canSend: false,
       blocker: null,
+      notice: null,
     };
     expect(sendModel(null, [], true)).toEqual(hidden);
     expect(sendModel({ ...view, offered: false, refusal: 'route_closed' }, [], true)).toEqual(
@@ -154,5 +155,41 @@ describe('the Send section (T-1011)', () => {
         '018f0000-0000-7000-8000-0000000000b2',
       ),
     ).toEqual({ ok: true, value: { ok: false, kind: 'view_changed' } });
+  });
+  it('T-1011: a press with no answer is never worded "nothing was sent" (it may have been stored)', async () => {
+    const ID = '018f0000-0000-7000-8000-0000000000a1';
+    const KEY = '018f0000-0000-7000-8000-0000000000b2';
+    const noAnswer = recording(() => new Error('socket closed'));
+    expect(await pressSend(noAnswer.call, ID, view, [H('a'), H('b')], KEY)).toEqual({
+      ok: true,
+      value: { ok: false, kind: 'unconfirmed' },
+    });
+    const apiError = (status: number, code: string) =>
+      new ApiError(status, { error: { code, message: 'x' } } as never);
+    const serverError = recording(() => apiError(500, 'internal'));
+    expect(await pressSend(serverError.call, ID, view, [H('a'), H('b')], KEY)).toEqual({
+      ok: true,
+      value: { ok: false, kind: 'unconfirmed' },
+    });
+    expect(SEND_OUTCOME_TEXT.unconfirmed).not.toContain('Nothing was sent');
+    expect(SEND_OUTCOME_TEXT.unconfirmed).toContain('Reload this page');
+    // A refusal the server answered before storing anything is still passed on as such.
+    const signedOut = recording(() => apiError(401, 'unauthenticated'));
+    expect(await pressSend(signedOut.call, ID, view, [H('a'), H('b')], KEY)).toEqual(
+      fail('unavailable'),
+    );
+  });
+
+  it('T-1011 (T-998 AC 9): a job at an excluded employer is not offered Send, and says why', () => {
+    const held = { ...view, offered: false, refusal: 'employer_confirm_needed' as const };
+    expect(sendModel(held, [], true)).toMatchObject({
+      offered: false,
+      notice: SEND_OUTCOME_TEXT.employer_confirm_needed,
+    });
+    expect(sendOutcomeOf(refusal('employer_confirm_needed'))).toEqual({
+      ok: false,
+      kind: 'employer_confirm_needed',
+    });
+    expect(SEND_OUTCOME_TEXT.employer_confirm_needed).toContain('Confirm the employer');
   });
 });

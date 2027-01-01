@@ -286,6 +286,11 @@ function ReviewBody({
       </section>
       {send !== null && send.offered && !view.approved ? (
         <SendSection view={view} send={send} />
+      ) : send?.notice != null && !view.approved ? (
+        <section aria-labelledby="send-h">
+          <h2 id="send-h">{SEND_TEXT.heading}</h2>
+          <p>{send.notice}</p>
+        </section>
       ) : null}
       <section aria-labelledby="decide-h">
         <h2 id="decide-h">Decide</h2>
