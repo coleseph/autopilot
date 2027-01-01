@@ -1,9 +1,17 @@
 import { START_NOTICE } from '@autopilot/contracts';
-import { anySwitchOn, auditEvents, type DataAccessHandle } from '@autopilot/db';
+import {
+  anySwitchOn,
+  auditEvents,
+  loadStartLexiconRows,
+  type DataAccessHandle,
+} from '@autopilot/db';
 import { createGuestNotice, type KvStore } from '@autopilot/kv';
-import { currentOrigin } from '@autopilot/observability';
+import { currentOrigin, errorClassOf } from '@autopilot/observability';
+import type { Gateway } from '@autopilot/llm-gateway';
 import type { Logger } from '../deps';
+import { createWordsHolder } from './lexicon-load';
 import { createStartMeter, type StartLimits } from './meter';
+import { createMessageReader, gatewayModel, type StartModel } from './read';
 import type { StartSearch } from './search';
 import { createStartService } from './service';
 import type { ClaimServices } from './claim-store';
@@ -62,11 +70,34 @@ export function buildStart(deps: {
   readonly logger: Logger;
   /** T-865 wires it. */
   readonly search?: StartSearch;
+  /** The model that reads a visitor's words (T-866). Without it every message is read by rules. */
+  readonly model?: StartModel;
+  /** Or the gateway, which makes the model of `gatewayModel`. Compose passes neither until the switch plan opens it (T-874). */
+  readonly gateway?: Pick<Gateway, 'run'>;
 }): StartService {
   const { data, kv, limits, logger, search = null } = deps;
+  const model = deps.model ?? (deps.gateway ? gatewayModel(deps.gateway) : null);
+  const meter = createStartMeter(kv, limits);
+  const failed = (event: string, err: unknown) => {
+    logger.warn({ event, error: errorClassOf(err) }, 'start reader step failed');
+  };
   return createStartService({
     ...visitors(deps),
-    meter: createStartMeter(kv, limits),
+    meter,
+    words: createWordsHolder({
+      load: () => data.withGlobalReadTx((tx) => loadStartLexiconRows(tx)),
+      failed: (err) => {
+        failed('start.lexicon_failed', err);
+      },
+    }),
+    reader: createMessageReader({
+      model,
+      meter,
+      failed: (err) => {
+        failed('start.model_failed', err);
+      },
+    }),
+    modelOn: model !== null,
     search,
     // Says that it happened. Who, from where and what they had said is in no row.
     auditCleared: () => {
