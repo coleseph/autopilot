@@ -71,6 +71,7 @@ import {
   experienceNotesCurrent,
   experienceNotesDelete,
 } from './experience-notes';
+import { introAnswerRoutes } from './intro-answers';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -262,6 +263,7 @@ export const routes = {
   'outreach.optOut': optOut,
   'notify.unsubscribe': notifyUnsubscribe,
   'outreach.startRun': outreachRunsStart,
+  ...introAnswerRoutes,
   'practice.create': practiceCreate,
   'practice.answer': practiceAnswer,
   'practice.get': practiceGet,
