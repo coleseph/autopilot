@@ -48,6 +48,7 @@ CREATE FUNCTION app_gmail_ledger_admit(p_connection uuid, p_cap integer) RETURNS
   SET app.invite_redeem = ''
   SET app.job_archive = ''
   SET app.employer_claims = ''
+  SET app.drafted_recovery = ''
 AS $$
 DECLARE
   v_count integer;
