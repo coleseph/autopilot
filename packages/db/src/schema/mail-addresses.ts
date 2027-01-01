@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { ciphertext, hmac, pk, timestamps, TZ } from './columns.js';
+import { ciphertext, hmac, pk, timestamps, TZ, wrappedKey } from './columns.js';
 import { users } from './identity.js';
 import { emailEvents } from './inbox.js';
 
@@ -111,6 +111,10 @@ export const inboundMessages = pgTable(
     objectKey: text('object_key'), // S1
     senderKey: hmac('sender_key'), // S2 H
     forwardAfter: timestamp('forward_after', TZ), // S1
+    /** T-1015: the 7-day readable copy. Wrapped per-message key (S2 EN) and the object in the copy bucket. */
+    copyKey: wrappedKey('wrapped_key'), // S2 K
+    copyObject: text('copy_object'), // S1
+    copyAt: timestamp('copy_at', TZ), // S1
     toldAt: timestamp('told_at', TZ), // S1
     ...timestamps(),
   },
@@ -132,6 +136,10 @@ export const inboundMessages = pgTable(
     uniqueIndex('inbound_messages_object_key')
       .on(t.objectKey, t.mailAddressId)
       .where(sql`object_key IS NOT NULL`),
+    check(
+      'inbound_messages_copy_ck',
+      sql`(${t.copyKey} is null) = (${t.copyObject} is null) and (${t.copyObject} is null) = (${t.copyAt} is null)`,
+    ),
     check('inbound_messages_object_ck', sql`(${t.state} = 'sorted') = (${t.objectKey} is null)`),
   ],
 );

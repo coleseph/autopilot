@@ -44,11 +44,15 @@ const COLUMNS = [
   'email_events SELECT(user_id)',
   'email_events UPDATE(linked_application_id)',
   // T-1014 part 4: a held message that is sorted late, and the end of one (never when it was told).
+  // T-1015 part 2: the 7-day readable copy (migration 0160).
+  'inbound_messages UPDATE(copy_at)',
+  'inbound_messages UPDATE(copy_object)',
   'inbound_messages UPDATE(email_event_id)',
   'inbound_messages UPDATE(forward_after)',
   'inbound_messages UPDATE(held_reason)',
   'inbound_messages UPDATE(sender_key)',
   'inbound_messages UPDATE(state)',
+  'inbound_messages UPDATE(wrapped_key)',
   'interview_items UPDATE(cancelled_at)',
   'interview_items UPDATE(scheduled_at)',
   'interview_items UPDATE(status)',
