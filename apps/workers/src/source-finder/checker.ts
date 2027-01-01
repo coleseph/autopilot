@@ -28,6 +28,7 @@ import {
   CRAWLER_PRODUCT_TOKEN,
   jobFingerprint,
   normalizeCompanyName,
+  registrableDomain,
   RobotsCache,
   sameJobs,
   type CheckVerdict,
@@ -69,7 +70,8 @@ function hintOf(claim: CandidateClaim): { domain: string; normalizedName: string
   const hint = (claim.companyHint ?? '').trim().toLowerCase();
   if (hint === '') return null;
   const domain = /^[a-z0-9.-]+\.[a-z]{2,}$/u.test(hint) ? hint.replace(/^www\./u, '') : '';
-  const name = domain === '' ? hint : (domain.split('.')[0] ?? '');
+  // The company's own label, not a sub-domain's: `careers.acme.com` is about "acme".
+  const name = domain === '' ? hint : ((registrableDomain(domain) ?? domain).split('.')[0] ?? '');
   return { domain, normalizedName: normalizeCompanyName(name) };
 }
 
@@ -84,6 +86,8 @@ async function knownUnderAnotherAddress(
   live: Live,
 ): Promise<{ duplicateOf?: string; movedFrom?: string }> {
   const hint = hintOf(claim);
+  // Skipping is safe only because an accepted board enters unconfirmed and hidden (T-894): whoever
+  // later shows unconfirmed boards has to come back to this skip first.
   if (hint === null) return {};
   const rows = await sys(deps.data, 'read the jobs of boards a candidate may duplicate', (tx) =>
     jobsOfHintedBoards(tx, { ...hint, exceptKey: claim.key }),

@@ -26,8 +26,10 @@ describe.skipIf(DATABASE_URL === undefined)('proposed moved boards go through th
   let data: DataAccess;
   const transport: Transport = (req) => {
     const slug = /^\/v1\/boards\/([^/]+)\/jobs/u.exec(req.url.pathname)?.[1] ?? '';
-    const live = req.url.hostname === 'boards-api.greenhouse.io' && slug === 'acme';
-    const jobs = TITLES.map((title, i) => ({
+    const live =
+      req.url.hostname === 'boards-api.greenhouse.io' &&
+      (slug === 'acme' || slug === 'fresh' || slug.startsWith('dup-'));
+    const jobs = (slug === 'fresh' ? ['Nurse', 'Driver', 'Cook'] : TITLES).map((title, i) => ({
       id: i + 1,
       title,
       absolute_url: `https://boards.greenhouse.io/${slug}/jobs/${String(i + 1)}`,
@@ -141,5 +143,40 @@ describe.skipIf(DATABASE_URL === undefined)('proposed moved boards go through th
     const again = await check();
     expect(again).toMatchObject({ checked: 0, accepted: 0 });
     expect(await proposals()).toEqual([{ ats: 'greenhouse', slug: 'acme', status: 'accepted' }]);
+  });
+
+  it('a proposal that duplicates a live board is closed after one run, and the next run reads the proposals behind it', async () => {
+    const old = await retired();
+    // Acme's live board under another address, with the jobs every `dup-` board lists.
+    const live = await tdb.pool.query<{ id: string }>(
+      `INSERT INTO company_boards (company_id, ats, slug, confirmed_via, last_checked_at)
+       VALUES ($1, 'ashby', 'acme-live', 'import', now()) RETURNING id`,
+      [old.companyId],
+    );
+    for (const [n, title] of TITLES.entries()) {
+      await tdb.pool.query(
+        `INSERT INTO jobs (title, location, company_id, board_id, external_id, terms_flags,
+                           last_seen_at)
+         VALUES ($1, 'Berlin', $2, $3, $4, $5::jsonb, now())`,
+        [title, old.companyId, live.rows[0]?.id, `l${String(n)}`, FLAGS],
+      );
+    }
+    // Twenty proposals that will all end as duplicates fill one run; a good one waits behind them.
+    for (let n = 0; n < 20; n += 1) {
+      await tdb.pool.query(
+        `INSERT INTO board_proposals (retired_board_id, company_id, ats, slug, evidence, created_at)
+         VALUES ($1, $2, 'greenhouse', $3, 'same_slug', now() - interval '1 hour')`,
+        [old.boardId, old.companyId, `dup-${String(n).padStart(2, '0')}`],
+      );
+    }
+    await propose(old, 'greenhouse', 'fresh');
+    const first = await check();
+    expect(first).toMatchObject({ checked: 20, duplicate: 20, accepted: 0 });
+    const after = await proposals();
+    expect(after.filter((p) => p.status === 'dismissed')).toHaveLength(20);
+    expect(after.find((p) => p.slug === 'fresh')?.status).toBe('open');
+    const second = await check();
+    expect(second).toMatchObject({ checked: 1, accepted: 1 });
+    expect((await proposals()).find((p) => p.slug === 'fresh')?.status).toBe('accepted');
   });
 });

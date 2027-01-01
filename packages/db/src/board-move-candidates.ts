@@ -37,7 +37,11 @@ export async function dismissBoardProposals(tx: Tx, ids: readonly string[]): Pro
 
 /**
  * Writes the checker's decisions back: an open proposal whose board now exists is `accepted`; one
- * whose candidate was turned down is `dismissed`. A candidate still waiting leaves it open.
+ * whose candidate was turned down is `dismissed`. A candidate that ended as a duplicate is turned
+ * down too: the proposal asked for a new board, and the listing is one we have already (the same
+ * jobs under a live board's other address, or the same key on a retired board). Every decided
+ * candidate closes its proposal, so none keeps a place among the open ones; a candidate still
+ * waiting leaves it open.
  */
 export async function settleBoardProposals(
   tx: Tx,
@@ -50,7 +54,7 @@ export async function settleBoardProposals(
                                   AND b.retired_at IS NULL) THEN 'accepted'
                   WHEN EXISTS (SELECT 1 FROM source_candidates s
                                 WHERE s.source_key = app_source_key(p.ats, p.slug, NULL)
-                                  AND s.status = 'rejected') THEN 'dismissed'
+                                  AND s.status IN ('rejected', 'duplicate')) THEN 'dismissed'
              END AS status
         FROM board_proposals p WHERE p.status = 'open')
     UPDATE board_proposals p SET status = d.status, updated_at = now()
