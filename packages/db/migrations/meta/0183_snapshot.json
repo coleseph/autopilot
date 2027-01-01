@@ -1,5 +1,5 @@
 {
-  "id": "80aeac46-b7db-4d90-80ce-faf9d6c1c30a",
+  "id": "c57fc677-f428-4e9b-8f5a-24f9a1ec6c78",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -8611,6 +8611,21 @@
         }
       },
       "indexes": {
+        "job_search_indexed_seq_idx": {
+          "name": "job_search_indexed_seq_idx",
+          "columns": [
+            {
+              "expression": "indexed_seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "job_search_doc_idx": {
           "name": "job_search_doc_idx",
           "columns": [
