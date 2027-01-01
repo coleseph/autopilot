@@ -32,6 +32,7 @@ ALTER TABLE "org_affiliations" ADD CONSTRAINT "org_affiliations_school_org_id_em
 ALTER TABLE "org_affiliations" ADD CONSTRAINT "org_affiliations_requested_by_employer_users_id_fk" FOREIGN KEY ("requested_by") REFERENCES "public"."employer_users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "org_affiliations" ADD CONSTRAINT "org_affiliations_confirmed_by_employer_users_id_fk" FOREIGN KEY ("confirmed_by") REFERENCES "public"."employer_users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "org_affiliations_live_key" ON "org_affiliations" USING btree ("student_org_id") WHERE state IN ('requested', 'confirmed');--> statement-breakpoint
+CREATE INDEX "org_affiliations_student_idx" ON "org_affiliations" USING btree ("student_org_id");--> statement-breakpoint
 CREATE INDEX "org_affiliations_school_idx" ON "org_affiliations" USING btree ("school_org_id", "state");--> statement-breakpoint
 CREATE INDEX "org_affiliations_requested_by_idx" ON "org_affiliations" USING btree ("requested_by");--> statement-breakpoint
 CREATE INDEX "org_affiliations_confirmed_by_idx" ON "org_affiliations" USING btree ("confirmed_by");--> statement-breakpoint
