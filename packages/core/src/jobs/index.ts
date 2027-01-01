@@ -2,6 +2,7 @@ export * from './comp.js';
 export * from './description.js';
 export * from './employment.js';
 export * from './early-career.js';
+export * from './early-career-fit.js';
 export * from './enrichment-validate.js';
 export * from './hash.js';
 export * from './knockouts.data.js';
