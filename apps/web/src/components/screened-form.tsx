@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@autopilot/ui';
-import { useRef, useState, useTransition, type ReactNode } from 'react';
+import { useActionState, useEffect, useRef, type ReactNode } from 'react';
 import { NOTE_IDLE, type NoteFormState } from '../lib/experience-notes-view.js';
 
 /**
@@ -15,52 +15,33 @@ export function ScreenedForm({
   action,
   children,
 }: {
-  readonly action: (form: FormData) => Promise<NoteFormState | undefined>;
+  readonly action: (prev: NoteFormState, form: FormData) => Promise<NoteFormState>;
   readonly children: ReactNode;
 }) {
   const ref = useRef<HTMLFormElement>(null);
-  const [state, setState] = useState<NoteFormState>(NOTE_IDLE);
-  const [pending, start] = useTransition();
+  // A real form action: React renders it as a POST that works before hydration and without
+  // JavaScript, so the person's words never go into an address (D3). "Yes" is a second submit
+  // button carrying `aboutWork`, so no handler is needed.
+  const [state, formAction, pending] = useActionState(action, NOTE_IDLE);
 
-  const run = (yes: boolean): void => {
+  // React resets an uncontrolled form after its action; put the words back in the page's memory.
+  useEffect(() => {
     const form = ref.current;
     if (form === null) return;
-    const data = new FormData(form);
-    if (yes) data.set('aboutWork', '1');
-    start(async () => {
-      const next = await action(data);
-      if (next === undefined) return;
-      setState(next);
-      for (const [name, value] of Object.entries(next.values)) {
-        const el = form.elements.namedItem(name);
-        if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = value;
-      }
-    });
-  };
+    for (const [name, value] of Object.entries(state.values)) {
+      const el = form.elements.namedItem(name);
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = value;
+    }
+  }, [state]);
 
   return (
-    <form
-      ref={ref}
-      noValidate
-      aria-busy={pending}
-      onSubmit={(e) => {
-        e.preventDefault();
-        setState(NOTE_IDLE);
-        run(false);
-      }}
-    >
+    <form ref={ref} action={formAction} aria-busy={pending}>
       {children}
       <div aria-live="polite">
         {state.error === null ? null : <p role="alert">{state.error}</p>}
         {state.askAboutWork ? (
           <p>
-            <Button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                run(true);
-              }}
-            >
+            <Button type="submit" name="aboutWork" value="1" disabled={pending}>
               Yes, it is about my work
             </Button>{' '}
             If not, change the words and press the button again.

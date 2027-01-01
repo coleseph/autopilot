@@ -37,6 +37,10 @@ function go(query: string): never {
 }
 
 /**
+ * The four screened saves take `(previous state, form)` so `useActionState` can post them as a
+ * real form: the page works before hydration and without JavaScript, and the words never go into
+ * an address (T-741 D3).
+ *
  * T-741 D11: the screen's two answers on a by-hand save. `unsure` asks the one fixed question
  * (a yes goes back with `aboutWork`); `cut` hands back the same fields without the part the
  * screen would cut. The words stay in the response only. Nothing is logged, counted or stored.
@@ -88,7 +92,7 @@ function itemBody(form: FormData, where: string): ItemBody & { title: string } {
   };
 }
 
-export async function addItemAction(form: FormData): Promise<NoteFormState | undefined> {
+export async function addItemAction(_prev: NoteFormState, form: FormData): Promise<NoteFormState> {
   await requireSession();
   const res = await createItem(await deps(), itemBody(form, 'new-item'));
   if (!res.ok)
@@ -96,7 +100,7 @@ export async function addItemAction(form: FormData): Promise<NoteFormState | und
   go('notice=item_added');
 }
 
-export async function saveItemAction(form: FormData): Promise<NoteFormState | undefined> {
+export async function saveItemAction(_prev: NoteFormState, form: FormData): Promise<NoteFormState> {
   await requireSession();
   const id = text(form, 'itemId');
   if (!isId(id)) go('error=invalid');
@@ -114,7 +118,7 @@ export async function deleteItemAction(form: FormData): Promise<void> {
   go('notice=item_deleted');
 }
 
-export async function addFactAction(form: FormData): Promise<NoteFormState | undefined> {
+export async function addFactAction(_prev: NoteFormState, form: FormData): Promise<NoteFormState> {
   await requireSession();
   const raw = text(form, 'itemId');
   const itemId = raw === '' ? null : raw;
@@ -130,7 +134,7 @@ export async function addFactAction(form: FormData): Promise<NoteFormState | und
   go('notice=fact_added');
 }
 
-export async function saveFactAction(form: FormData): Promise<NoteFormState | undefined> {
+export async function saveFactAction(_prev: NoteFormState, form: FormData): Promise<NoteFormState> {
   await requireSession();
   const id = text(form, 'factId');
   if (!isId(id)) go('error=invalid');

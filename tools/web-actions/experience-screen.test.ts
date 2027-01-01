@@ -6,6 +6,7 @@ import {
   experienceItemUpdate,
 } from '@autopilot/contracts';
 import { describe, expect, it, vi } from 'vitest';
+import { NOTE_IDLE } from '../../apps/web/src/lib/experience-notes-view.js';
 import { form, R1, redirectOf, useWebHarness } from './harness.js';
 
 const next = await vi.hoisted(async () => {
@@ -28,21 +29,25 @@ const detail = (path: string, code: string) => [{ path, code, message: 'planted'
 
 describe('the screen on the by-hand forms (T-741 D11)', () => {
   it.each([
-    ['a fact', experienceFactCreate, () => experience.addFactAction(form({ text: 'a story' }))],
+    [
+      'a fact',
+      experienceFactCreate,
+      () => experience.addFactAction(NOTE_IDLE, form({ text: 'a story' })),
+    ],
     [
       'an edited fact',
       experienceFactUpdate,
-      () => experience.saveFactAction(form({ factId: R1, text: 'a story' })),
+      () => experience.saveFactAction(NOTE_IDLE, form({ factId: R1, text: 'a story' })),
     ],
     [
       'an entry',
       experienceItemCreate,
-      () => experience.addItemAction(form({ title: 'Volunteer' })),
+      () => experience.addItemAction(NOTE_IDLE, form({ title: 'Volunteer' })),
     ],
     [
       'an edited entry',
       experienceItemUpdate,
-      () => experience.saveItemAction(form({ itemId: R1, title: 'Volunteer' })),
+      () => experience.saveItemAction(NOTE_IDLE, form({ itemId: R1, title: 'Volunteer' })),
     ],
   ] as const)('asks the one fixed question for %s that is unsure', async (_n, route, run) => {
     api.current().failNext({
@@ -57,7 +62,9 @@ describe('the screen on the by-hand forms (T-741 D11)', () => {
 
   it('a yes goes back with aboutWork and then redirects as usual', async () => {
     expect(
-      await redirectOf(() => experience.addFactAction(form({ text: 'a story', aboutWork: '1' }))),
+      await redirectOf(() =>
+        experience.addFactAction(NOTE_IDLE, form({ text: 'a story', aboutWork: '1' })),
+      ),
     ).toBe('/experience?notice=fact_added');
     expect(api.current().called(experienceFactCreate)).toBe(true);
   });
@@ -69,11 +76,12 @@ describe('the screen on the by-hand forms (T-741 D11)', () => {
       details: detail('text', 'screen_cut'),
     });
     const r = await experience.addFactAction(
+      NOTE_IDLE,
       form({ text: 'Ran the club. My SSN is 123-45-6789.' }),
     );
-    expect(r?.askAboutWork).toBe(false);
-    expect(r?.values['text']).not.toContain('6789');
-    expect(r?.error).not.toMatch(/ssn|number|health|religion/i);
+    expect(r.askAboutWork).toBe(false);
+    expect(r.values['text']).not.toContain('6789');
+    expect(r.error).not.toMatch(/ssn|number|health|religion/i);
   });
 
   it('other refusals still redirect with the usual field errors', async () => {
@@ -82,8 +90,8 @@ describe('the screen on the by-hand forms (T-741 D11)', () => {
       code: 'invalid_request',
       details: detail('text', 'too_small'),
     });
-    expect(await redirectOf(() => experience.addFactAction(form({ text: 'x' })))).toMatch(
-      /^\/experience\?error=invalid/,
-    );
+    expect(
+      await redirectOf(() => experience.addFactAction(NOTE_IDLE, form({ text: 'x' }))),
+    ).toMatch(/^\/experience\?error=invalid/);
   });
 });
