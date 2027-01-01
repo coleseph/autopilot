@@ -10,7 +10,6 @@ import {
   ROLE_MARK_LIMIT,
   setRoleMark,
   type DataAccess,
-  type Tx,
 } from '@autopilot/db';
 import { sql } from 'drizzle-orm';
 import {
