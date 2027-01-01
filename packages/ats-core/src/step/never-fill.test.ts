@@ -35,6 +35,47 @@ describe('never-fill classes (T-754 AC 3)', () => {
     expect(neverFillClass({ label })).toBe(cls);
   });
 
+  // W2's review of part 1: forms ask in the second person, or with one bare word.
+  it.each([
+    ['May we retain your resume for other positions?', 'consent'],
+    ['Can we keep your information on file?', 'consent'],
+    ['Allow us to store your application for 12 months', 'consent'],
+    ['Would you like to join our candidate database?', 'consent'],
+    ['Do you give us permission to contact you about other jobs?', 'consent'],
+    ['Yes, I would like to receive updates', 'consent'],
+    ['Opt-in to communications', 'consent'],
+    ['Opt in to our emails', 'consent'],
+    ['Do you authorize us to run a background screening?', 'consent'],
+    ['By checking this box you confirm the information provided is correct', 'certification'],
+    ['Please confirm that everything in this application is accurate', 'certification'],
+    ['Please acknowledge the statement above', 'certification'],
+    ['Accept', 'consent'],
+    ['Agree', 'consent'],
+    ['I agree', 'consent'],
+    ['Yes, I accept', 'consent'],
+  ])('asked of the person, %s is %s', (label, cls) => {
+    expect(neverFillClass({ label })).toBe(cls);
+  });
+
+  it('a question whose choice is one bare word of agreement is a consent', () => {
+    expect(neverFillClass({ label: 'Almost done' }, ['Agree', 'Disagree'])).toBe('consent');
+    expect(neverFillClass({ label: 'Almost done', groupLabel: 'Accept' })).toBe('consent');
+    expect(neverFillClass({ label: 'Do you need a visa?' }, ['Yes', 'No'])).toBeNull();
+  });
+
+  it.each([
+    'Years of experience',
+    'Will you now or in the future require sponsorship?',
+    'Desired salary',
+    'Are you willing to relocate?',
+    'Earliest start date',
+    'Which office do you prefer?',
+    'Do you agree with remote work as a default?',
+    'How did you hear about us?',
+  ])('the wider patterns still leave an ordinary question alone: %s', (label) => {
+    expect(neverFillClass({ label })).toBeNull();
+  });
+
   it('reads the group label, the name and the id as well as the label', () => {
     expect(neverFillClass({ label: 'Yes', groupLabel: 'Do you agree to the terms of use?' })).toBe(
       'consent',

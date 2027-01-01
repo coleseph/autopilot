@@ -54,6 +54,9 @@ const CERTIFICATION = [
   /\b(no|without|did not use|have not used) (ai|artificial intelligence|automated tool)/,
   /\b(ai|artificial intelligence|chatgpt|automated tools?) (was|were|has been|have been) used\b/,
   /\bi understand that\b/,
+  // Asked of the person, not said by them (W2's review of part 1).
+  /\backnowledg(e|ement|ment)\b/,
+  /\bconfirm (that )?.{0,80}\b(correct|accurate|true|complete)\b/,
 ];
 
 const CONSENT = [
@@ -62,7 +65,14 @@ const CONSENT = [
   /\bterms (of (use|service)|and conditions)\b/,
   /\bprivacy (policy|notice|statement)\b/,
   /\bdata (processing|protection|retention)\b/,
-  /\b(keep|retain|store|save) my (data|details|information|profile|application|resume|cv)\b/,
+  /\b(keep|retain|store|save|hold) (my|your) (data|details|information|info|profile|application|resume|cv|records?)\b/,
+  /\b(kept|keep|retained?|stored?|held|hold) .{0,40}\bon (file|record)\b/,
+  /\b(candidate|applicant|talent) (database|pool|bank)\b/,
+  /\b(receive|get|send (me|you)) (our |the |any |future )?(updates?|news|offers|emails?|alerts?|notifications?|communications?)\b/,
+  /\bopt[- ]?(in|into|out)\b/,
+  /\bauthori[sz]e\b/,
+  /\b(give|grant) (us|your|my) (permission|consent)\b/,
+  /\bpermission to\b/,
   /\bfuture (opportunities|openings|roles|positions|vacancies)\b/,
   /\btalent (pool|community|network)\b/,
   /\bjob alerts?\b/,
@@ -70,7 +80,7 @@ const CONSENT = [
   /\b(sms|text messages?|whatsapp)\b/,
   /\bsubscribe\b/,
   /\bnewsletter\b/,
-  /\bbackground check\b/,
+  /\bbackground (checks?|screening|investigation|verification)\b/,
   /\bgdpr\b/,
   /\bi have read\b/,
   /\bread and (understood|understand|agree|accept)/,
@@ -81,6 +91,9 @@ const CONSENT = [
   /\bdsgvo\b/,
   /\b(ich stimme|einwilligung|datenschutz|j'accepte|acepto|consentement|consentimiento)\b/,
 ];
+
+/** A label or choice that is only these words is an agreement, whatever it agrees to. */
+const BARE_AGREEMENT = /^(yes )?(i )?(accept|agree|consent|acknowledge|confirm)$/;
 
 const NAME_PARTS: readonly [NeverFill, RegExp][] = [
   ['id_number', /(^|[^a-z])(ssn|passport|nationalid|national_id|taxid|tax_id|driverlicen[cs]e)/],
@@ -148,7 +161,7 @@ const FOREIGN_WORDS = new Set(
 
 /** True when a text holds a character outside printable ASCII and common typographic marks. */
 export function isOutsideEnglishLetters(text: string): boolean {
-  return /[^\s -~\u2018-\u201d\u2013\u2014\u2026]/.test(text);
+  return /[^\s!-~\u2018-\u201d\u2013\u2014\u2026]/.test(text);
 }
 
 /**
@@ -175,8 +188,10 @@ export function neverFillClass(
   words: FieldWords,
   choiceLabels: readonly string[] = [],
 ): NeverFill | null {
-  const text = [words.label, words.groupLabel, ...choiceLabels].map(normal).join(' | ');
+  const parts = [words.label, words.groupLabel, ...choiceLabels].map(normal);
+  const text = parts.join(' | ');
   for (const [cls, patterns] of CLASSES) if (patterns.some((p) => p.test(text))) return cls;
+  if (parts.some((part) => BARE_AGREEMENT.test(part))) return 'consent';
   const names = `${(words.name ?? '').toLowerCase()} ${(words.id ?? '').toLowerCase()}`;
   for (const [cls, pattern] of NAME_PARTS) if (pattern.test(names)) return cls;
   return null;
