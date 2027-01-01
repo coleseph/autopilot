@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '6ba21ff60f2d15da8f27a14e019835ea610eb35ce64e79b2246f2cf7b9cf2ea6';
+export const REGISTER_HASH = '088ce904f8db8e01205f3cdfa26a307c5d30e620e721f9542830080a694d5255';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4612,6 +4612,135 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'organizer_hash',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'intro_versions',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'profile_key',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'pieces',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'spoken_text',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'seconds',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'edited',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'prompt_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'intro_requests',
+    owner: 'user',
+    retention: '30 days',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'profile_key',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'own_words',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'refusal',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'version_id',
         cls: 'S1',
         flags: '',
       },
