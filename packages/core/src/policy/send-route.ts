@@ -1,15 +1,18 @@
 /**
- * `chooseSendRoute` (T-957 D12, with the T-969 in-app rule): the one pure function that says how an
- * application placed as `send` goes out. Rules, in order:
+ * `chooseSendRoute` (T-957 D12, with the T-969 in-app rule and the T-759 order): the one pure
+ * function that says how an application placed as `send` goes out. Rules, in order (ADR-0042):
  *
  *   1. A job an employer wrote in the app (`formHost` `autopilot`) always goes `in_app`. It needs
  *      neither a browser nor the runner, and no other route may ever take it (T-969 D3).
- *   2. The extension, when the person has a paired installation seen in the last 10 minutes that is
- *      not paused.
- *   3. The runner, only when its own gate is open and no installation has been seen for 24 hours.
- *   4. Otherwise wait.
+ *   2. The cloud runner, whenever its own gate is open for this person and this hiring system
+ *      (the T-959 switch, read fresh by the caller). A paired extension does not come before it.
+ *   3. The extension, when the runner may not send and the person has a paired installation seen
+ *      in the last 10 minutes that is not paused. Pass `extension: null` while the extension
+ *      cannot send at all (until T-957 is on main): nobody is ever asked to install it to send.
+ *   4. Otherwise wait, with the reason.
  *
- * Input that does not validate waits (fail closed): a wait sends nothing.
+ * This function opens nothing: a closed gate stays closed whatever else is passed. Input that
+ * does not validate waits (fail closed): a wait sends nothing.
  */
 import { z } from 'zod';
 
@@ -17,7 +20,6 @@ import { z } from 'zod';
 export const SEND_FORM_HOSTS = ['greenhouse', 'lever', 'ashby', 'autopilot'] as const;
 
 export const EXTENSION_FRESH_MS = 10 * 60 * 1000;
-export const RUNNER_QUIET_MS = 24 * 60 * 60 * 1000;
 
 export const SendRouteInput = z.strictObject({
   formHost: z.enum(SEND_FORM_HOSTS),
@@ -35,15 +37,38 @@ export type SendRouteInput = z.infer<typeof SendRouteInput>;
 
 export type SendRouteChoice = 'in_app' | 'extension' | 'runner' | 'wait';
 
-export function chooseSendRoute(input: unknown): SendRouteChoice {
+/**
+ * Why an application waits. Each says what is closed, never anything about the person:
+ * `runner_closed` covers a switch that is closed and one that could not be read.
+ */
+export const SEND_WAIT_REASONS = [
+  'runner_closed',
+  'extension_paused',
+  'extension_away',
+  'invalid_input',
+] as const;
+export type SendWaitReason = (typeof SEND_WAIT_REASONS)[number];
+
+export type SendRouteDecision =
+  | { readonly route: Exclude<SendRouteChoice, 'wait'>; readonly reason: null }
+  | { readonly route: 'wait'; readonly reason: SendWaitReason };
+
+/** The route and, for a wait, its reason. Every wait here also means the runner's gate is closed. */
+export function explainSendRoute(input: unknown): SendRouteDecision {
   const parsed = SendRouteInput.safeParse(input);
-  if (!parsed.success) return 'wait';
+  if (!parsed.success) return { route: 'wait', reason: 'invalid_input' };
   const i = parsed.data;
-  if (i.formHost === 'autopilot') return 'in_app';
+  if (i.formHost === 'autopilot') return { route: 'in_app', reason: null };
+  if (i.runnerOpen) return { route: 'runner', reason: null };
   const e = i.extension;
-  if (e === null) return i.runnerOpen ? 'runner' : 'wait';
+  if (e === null) return { route: 'wait', reason: 'runner_closed' };
+  if (e.paused) return { route: 'wait', reason: 'extension_paused' };
   // Milliseconds since the installation was last seen: fresh is the last 10 minutes, not the future.
   const age = i.now.getTime() - e.lastSeenAt.getTime();
-  if (age >= 0 && age <= EXTENSION_FRESH_MS && !e.paused) return 'extension';
-  return i.runnerOpen && age > RUNNER_QUIET_MS ? 'runner' : 'wait';
+  if (age >= 0 && age <= EXTENSION_FRESH_MS) return { route: 'extension', reason: null };
+  return { route: 'wait', reason: 'extension_away' };
+}
+
+export function chooseSendRoute(input: unknown): SendRouteChoice {
+  return explainSendRoute(input).route;
 }

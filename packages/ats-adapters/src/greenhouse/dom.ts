@@ -130,3 +130,13 @@ export function isGreenhouseConfirmation(snap: DomSnapshot): boolean {
     /\/confirmation(\/|$|\?)/.test(new URL(snap.url).pathname)
   );
 }
+
+/**
+ * The page is signed in to a MyGreenhouse account (T-957 D9). The terms register allows a send by
+ * Autopilot only without one, so an uncertain MyGreenhouse control counts as signed in: that costs
+ * one press, the other mistake would send from an account. Built from the fixture; a real page has
+ * to be checked before the Greenhouse pilot opens (docs/design/T-957.md section 11).
+ */
+export function isGreenhouseSignedIn(snap: DomSnapshot): boolean {
+  return (snap.account ?? []).length > 0;
+}

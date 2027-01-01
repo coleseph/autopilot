@@ -1,0 +1,252 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": {
+      "name": "autopilot T-973 synthetic fixture",
+      "version": "1"
+    },
+    "comment": "Synthetic recording built from the feed's documented shape and one real feed's element names (read 2026-12-31); not captured from a real employer.",
+    "entries": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://acme.teamtailor.com/robots.txt",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/plain"
+            }
+          ],
+          "content": {
+            "mimeType": "text/plain",
+            "text": "User-Agent: aihitdata\nDisallow: /\n\nUser-Agent: *\nDisallow: /app/\nDisallow: /jobs/internal/\n"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://acme.teamtailor.com/jobs.rss?per_page=50&offset=0",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/rss+xml; charset=utf-8"
+            }
+          ],
+          "content": {
+            "mimeType": "application/rss+xml; charset=utf-8",
+            "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:tt=\"https://teamtailor.com/locations\"><channel><title>Acme</title><description>Current job openings</description><link>https://acme.teamtailor.com/jobs</link><item><title>Backend Engineer &amp; Platform</title><description><![CDATA[<p>Build the platform.</p><p>PostgreSQL &amp; Go.</p>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8909399-backend-engineer-platform</link><remoteStatus>hybrid</remoteStatus><guid>87bf4458-c896-4582-b7bd-ebcd2bb5cbcd</guid><tt:locations><tt:location><tt:name>Austin office</tt:name><tt:address>1 Main St</tt:address><tt:zip>78701</tt:zip><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location><tt:location><tt:name>Denver</tt:name><tt:city>Denver</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department><tt:role>Backend</tt:role><tt:division/></item><item><title>Support Lead</title><description><![CDATA[<p>Lead support.</p>]]></description><pubDate>Mon, 14 Dec 2026 10:00:00 +0000</pubDate><link>https://careers.acme.example/jobs/8909400-support-lead</link><remoteStatus>fully</remoteStatus><guid>11111111-2222-4333-8444-555555555555</guid><tt:locations/><tt:department>Support</tt:department></item><item><description><![CDATA[<p>No title or link.</p>]]></description><guid>99999999-0000-4000-8000-000000000009</guid></item></channel></rss>"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://big.teamtailor.com/robots.txt",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/plain"
+            }
+          ],
+          "content": {
+            "mimeType": "text/plain",
+            "text": "User-Agent: aihitdata\nDisallow: /\n\nUser-Agent: *\nDisallow: /app/\nDisallow: /jobs/internal/\n"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://big.teamtailor.com/jobs.rss?per_page=50&offset=0",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/rss+xml; charset=utf-8"
+            }
+          ],
+          "content": {
+            "mimeType": "application/rss+xml; charset=utf-8",
+            "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:tt=\"https://teamtailor.com/locations\"><channel><title>Acme</title><description>Current job openings</description><link>https://acme.teamtailor.com/jobs</link><item><title>Role 1</title><description><![CDATA[<p>Join us as Role 1.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900001-job-1</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000001</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 2</title><description><![CDATA[<p>Join us as Role 2.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900002-job-2</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000002</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 3</title><description><![CDATA[<p>Join us as Role 3.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900003-job-3</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000003</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 4</title><description><![CDATA[<p>Join us as Role 4.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900004-job-4</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000004</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 5</title><description><![CDATA[<p>Join us as Role 5.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900005-job-5</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000005</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 6</title><description><![CDATA[<p>Join us as Role 6.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900006-job-6</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000006</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 7</title><description><![CDATA[<p>Join us as Role 7.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900007-job-7</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000007</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 8</title><description><![CDATA[<p>Join us as Role 8.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900008-job-8</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000008</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 9</title><description><![CDATA[<p>Join us as Role 9.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900009-job-9</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000009</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 10</title><description><![CDATA[<p>Join us as Role 10.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900010-job-10</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000010</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 11</title><description><![CDATA[<p>Join us as Role 11.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900011-job-11</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000011</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 12</title><description><![CDATA[<p>Join us as Role 12.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900012-job-12</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000012</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 13</title><description><![CDATA[<p>Join us as Role 13.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900013-job-13</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000013</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 14</title><description><![CDATA[<p>Join us as Role 14.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900014-job-14</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000014</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 15</title><description><![CDATA[<p>Join us as Role 15.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900015-job-15</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000015</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 16</title><description><![CDATA[<p>Join us as Role 16.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900016-job-16</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000016</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 17</title><description><![CDATA[<p>Join us as Role 17.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900017-job-17</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000017</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 18</title><description><![CDATA[<p>Join us as Role 18.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900018-job-18</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000018</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 19</title><description><![CDATA[<p>Join us as Role 19.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900019-job-19</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000019</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 20</title><description><![CDATA[<p>Join us as Role 20.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900020-job-20</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000020</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 21</title><description><![CDATA[<p>Join us as Role 21.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900021-job-21</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000021</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 22</title><description><![CDATA[<p>Join us as Role 22.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900022-job-22</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000022</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 23</title><description><![CDATA[<p>Join us as Role 23.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900023-job-23</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000023</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 24</title><description><![CDATA[<p>Join us as Role 24.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900024-job-24</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000024</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 25</title><description><![CDATA[<p>Join us as Role 25.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900025-job-25</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000025</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 26</title><description><![CDATA[<p>Join us as Role 26.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900026-job-26</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000026</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 27</title><description><![CDATA[<p>Join us as Role 27.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900027-job-27</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000027</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 28</title><description><![CDATA[<p>Join us as Role 28.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900028-job-28</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000028</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 29</title><description><![CDATA[<p>Join us as Role 29.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900029-job-29</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000029</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 30</title><description><![CDATA[<p>Join us as Role 30.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900030-job-30</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000030</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 31</title><description><![CDATA[<p>Join us as Role 31.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900031-job-31</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000031</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 32</title><description><![CDATA[<p>Join us as Role 32.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900032-job-32</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000032</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 33</title><description><![CDATA[<p>Join us as Role 33.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900033-job-33</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000033</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 34</title><description><![CDATA[<p>Join us as Role 34.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900034-job-34</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000034</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 35</title><description><![CDATA[<p>Join us as Role 35.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900035-job-35</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000035</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 36</title><description><![CDATA[<p>Join us as Role 36.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900036-job-36</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000036</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 37</title><description><![CDATA[<p>Join us as Role 37.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900037-job-37</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000037</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 38</title><description><![CDATA[<p>Join us as Role 38.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900038-job-38</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000038</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 39</title><description><![CDATA[<p>Join us as Role 39.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900039-job-39</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000039</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 40</title><description><![CDATA[<p>Join us as Role 40.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900040-job-40</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000040</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 41</title><description><![CDATA[<p>Join us as Role 41.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900041-job-41</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000041</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 42</title><description><![CDATA[<p>Join us as Role 42.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900042-job-42</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000042</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 43</title><description><![CDATA[<p>Join us as Role 43.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900043-job-43</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000043</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 44</title><description><![CDATA[<p>Join us as Role 44.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900044-job-44</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000044</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 45</title><description><![CDATA[<p>Join us as Role 45.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900045-job-45</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000045</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 46</title><description><![CDATA[<p>Join us as Role 46.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900046-job-46</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000046</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 47</title><description><![CDATA[<p>Join us as Role 47.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900047-job-47</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000047</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 48</title><description><![CDATA[<p>Join us as Role 48.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900048-job-48</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000048</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 49</title><description><![CDATA[<p>Join us as Role 49.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900049-job-49</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000049</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 50</title><description><![CDATA[<p>Join us as Role 50.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900050-job-50</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000050</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item></channel></rss>"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://big.teamtailor.com/jobs.rss?per_page=50&offset=50",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/rss+xml; charset=utf-8"
+            }
+          ],
+          "content": {
+            "mimeType": "application/rss+xml; charset=utf-8",
+            "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:tt=\"https://teamtailor.com/locations\"><channel><title>Acme</title><description>Current job openings</description><link>https://acme.teamtailor.com/jobs</link><item><title>Role 50</title><description><![CDATA[<p>Join us as Role 50.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900050-job-50</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000050</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 51</title><description><![CDATA[<p>Join us as Role 51.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900051-job-51</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000051</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 52</title><description><![CDATA[<p>Join us as Role 52.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900052-job-52</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000052</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item><item><title>Role 53</title><description><![CDATA[<p>Join us as Role 53.</p><ul><li>Ship things</li></ul>]]></description><pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://acme.teamtailor.com/jobs/8900053-job-53</link><remoteStatus>none</remoteStatus><guid>00000000-0000-4000-8000-000000000053</guid><tt:locations><tt:location><tt:name>HQ</tt:name><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations><tt:department>Engineering</tt:department></item></channel></rss>"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://empty.teamtailor.com/robots.txt",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/plain"
+            }
+          ],
+          "content": {
+            "mimeType": "text/plain",
+            "text": "User-Agent: aihitdata\nDisallow: /\n\nUser-Agent: *\nDisallow: /app/\nDisallow: /jobs/internal/\n"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://empty.teamtailor.com/jobs.rss?per_page=50&offset=0",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/rss+xml; charset=utf-8"
+            }
+          ],
+          "content": {
+            "mimeType": "application/rss+xml; charset=utf-8",
+            "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:tt=\"https://teamtailor.com/locations\"><channel><title>Acme</title><description>Current job openings</description><link>https://acme.teamtailor.com/jobs</link></channel></rss>"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://closed.teamtailor.com/robots.txt",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/plain"
+            }
+          ],
+          "content": {
+            "mimeType": "text/plain",
+            "text": "User-agent: *\nDisallow: /\n"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://gone.teamtailor.com/robots.txt",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/plain"
+            }
+          ],
+          "content": {
+            "mimeType": "text/plain",
+            "text": "User-Agent: aihitdata\nDisallow: /\n\nUser-Agent: *\nDisallow: /app/\nDisallow: /jobs/internal/\n"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://gone.teamtailor.com/jobs.rss?per_page=50&offset=0",
+          "headers": []
+        },
+        "response": {
+          "status": 404,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/html"
+            }
+          ],
+          "content": {
+            "mimeType": "text/html",
+            "text": "<html><body>Not found</body></html>"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://page.teamtailor.com/robots.txt",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/plain"
+            }
+          ],
+          "content": {
+            "mimeType": "text/plain",
+            "text": "User-Agent: aihitdata\nDisallow: /\n\nUser-Agent: *\nDisallow: /app/\nDisallow: /jobs/internal/\n"
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "https://page.teamtailor.com/jobs.rss?per_page=50&offset=0",
+          "headers": []
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/html"
+            }
+          ],
+          "content": {
+            "mimeType": "text/html",
+            "text": "<html><body>Welcome to our careers site</body></html>"
+          }
+        }
+      }
+    ]
+  }
+}
