@@ -23,7 +23,7 @@ import { approvalFor, reviewsFor, testChangesReason, type Approval } from './rev
 import { lockBetween } from './test-lock.ts';
 import { changedBy, names, rides, slowTests, startSlowTests, type SlowTests } from './slow.ts';
 import { handover, nextCar, turnOf, type Standing } from './follow.ts';
-import { carList, STACK_WORKFLOW } from './stack.ts';
+import { mayStack, STACK_WORKFLOW, stackInputs } from './stack.ts';
 import * as train from './train.ts';
 
 export { overlap, workspaceDeps };
@@ -341,17 +341,17 @@ const stackRuns = (): github.Run[] =>
 
 /**
  * Pull requests that conflict only in generated files need their own code run to go on one train, so a
- * job without a token stacks them. Twice at most for one main: after that the train takes what fits.
+ * job without a token stacks them. After `mayStack` says no, the train takes what fits.
  */
 function start(ready: readonly train.Car[]): void {
   if (
     inActions &&
     github.mergeToken() !== undefined &&
     !train.landTogether(ready, mainSha()) &&
-    stackRuns().length < 2
+    mayStack(stackRuns(), ready)
   ) {
     log(`train: stacking ${ready.map((c) => `#${c.number}`).join(', ')}`);
-    github.dispatch(STACK_WORKFLOW, 'main', { main: mainSha(), cars: carList(ready) });
+    github.dispatch(STACK_WORKFLOW, 'main', stackInputs(mainSha(), ready));
     return;
   }
   const on = train.buildTrain(ready, mainSha(), log);

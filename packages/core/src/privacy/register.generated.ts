@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '0e9c0f6f0afc2b2a62b23bd636b5dda8e61cdd08978fd84d0902a94f176a12a6';
+export const REGISTER_HASH = '5c778d943026f957cc80a7c73c5f23d70bd53bcb19273170e9525406b6ad867d';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -9192,6 +9192,78 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'resolved_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'org_affiliations',
+    owner: 'system',
+    retention: 'until the organisation is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'student_org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'school_org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'school_name',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'requested_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'confirmed_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ends_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ended_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'end_reason',
         cls: 'S1',
         flags: '',
       },
