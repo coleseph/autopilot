@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '63ff34779d1debfa0f38dc1efbdf01a1f2d712f195076fe40063fa9629426ed4';
+export const REGISTER_HASH = '7933265409b1a1aecd31106454e8bab817563cb6ea059ab3b712d01b166a359f';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -7668,6 +7668,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'subject',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'confirmed_by',
         cls: 'S0',
         flags: '',
@@ -10522,6 +10527,95 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'posted_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'fill_switches',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'system',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'audience',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'entry_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pilot_user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'closed_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'changed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'changed_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'fill_pilot_results',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'system',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'result',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'recorded_at',
         cls: 'S0',
         flags: '',
       },
