@@ -129,6 +129,7 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
       ),
     ).toEqual([
       'app_mail_copies_due',
+      'app_mail_forward_seen',
       'app_mail_objects',
       'app_mail_recipient',
       'app_mail_text_due',

@@ -124,6 +124,9 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
     ),
     key: Buffer.from(cfg.JOB_MAIL_ADDRESS_KEY, 'utf8'),
     messageKey: Buffer.from(cfg.JOB_MAIL_MESSAGE_KEY, 'utf8'),
+    ...(cfg.JOB_MAIL_TRIP_KEY === undefined
+      ? {}
+      : { tripKey: Buffer.from(cfg.JOB_MAIL_TRIP_KEY, 'utf8') }),
     domain: cfg.JOB_MAIL_DOMAIN,
     logger: log,
   };

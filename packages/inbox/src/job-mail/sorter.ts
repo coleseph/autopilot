@@ -11,6 +11,7 @@
 import { createHmac } from 'node:crypto';
 import {
   earlierCopy,
+  forwardSeen,
   inboundMessageIdOf,
   setMailCopy,
   findMailRecipient,
@@ -43,6 +44,7 @@ import {
   SES_AUTHSERV_ID,
 } from './announcement.js';
 import { mayHaveCopy, readableCopyOf, type CopyMaker } from './copy.js';
+import { verifyTrip } from './forward/message.js';
 import { judge, namedAddresses } from './gate.js';
 import type { RawMail } from './raw-mail.js';
 import { screenedModel, type Screen } from './screened-model.js';
@@ -79,6 +81,8 @@ export interface JobMailSorterDeps {
    * the sorter reads, so that it can be replaced; the address key never can.
    */
   readonly messageKey: Uint8Array;
+  /** T-1016 section 7: the key behind the mark on a forward of ours. Without it no mark is looked at. */
+  readonly tripKey?: Uint8Array;
   readonly domain: string;
   /** The classifier's model for one user; null means rules only. */
   readonly model: ((userId: string) => EmailModel) | null;
@@ -303,8 +307,20 @@ async function attachCopy(
   }
 }
 
+/** A copy of something we sent to this person: its mark is ours, and the row says it went out (section 7). */
+async function isOurForward(deps: JobMailSorterDeps, s: Seen): Promise<boolean> {
+  if (deps.tripKey === undefined) return false;
+  const id = verifyTrip(deps.tripKey, s.mail?.trip);
+  if (id === null) return false;
+  return asUser(deps, s.to.userId, 'job mail our forward', (tx) =>
+    forwardSeen(tx, id, s.to.userId),
+  );
+}
+
 async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
   const { userId, addressId, way } = s.to;
+  // Our own forward, come back: the person has it already.
+  if (await isOurForward(deps, s)) return 'copy';
   const source: InboundSource = way === 'application' ? 'address' : 'forwarded';
   const objectKey = s.a.receipt.action.objectKey;
   const domain = s.mail === null ? null : senderDomainOf(fromLine(s.mail));

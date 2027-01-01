@@ -30,6 +30,8 @@ export interface RawMail {
   readonly calendar: string | null;
   /** The address SES took it for, by the first Received line, which SES writes above all others. */
   readonly receivedFor: string | null;
+  /** T-1016 section 7: the mark a forward of ours carries (`v1.<message id>.<mark>`), unchecked. */
+  readonly trip?: string | null;
   /** A limit was reached: something in the message was not read. */
   readonly cut: boolean;
 }
@@ -202,6 +204,12 @@ function receivedFor(headers: readonly Header[]): string | null {
   return m?.[1]?.includes('@') === true ? m[1].toLowerCase() : null;
 }
 
+/** One header, once, short and plain; anything else is no mark. */
+function tripOf(headers: readonly Header[]): string | null {
+  const v = only(headers, 'x-autopilot-trip')?.trim();
+  return v !== undefined && /^[\x21-\x7e]{1,200}$/u.test(v) ? v : null;
+}
+
 export function readRawMail(input: Uint8Array): RawMail {
   const bytes = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   const body: Body = {};
@@ -224,6 +232,7 @@ export function readRawMail(input: Uint8Array): RawMail {
     text: text.slice(0, RAW_MAIL_LIMITS.text),
     calendar: body.calendar?.slice(0, RAW_MAIL_LIMITS.text) ?? null,
     receivedFor: receivedFor(headers),
+    ...(tripOf(headers) === null ? {} : { trip: tripOf(headers) }),
     cut: cut || short || text.length > RAW_MAIL_LIMITS.text,
   };
 }

@@ -5,7 +5,7 @@
  * The body is the original bytes from the empty line on, so a signed or encoded message stays whole.
  * It never throws; when the message cannot go whole, the result says `text`.
  */
-import { createHmac } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { decodeWords, oneLine, senderOf } from '../mail-decode.js';
 import { readHeaders, type Header } from '../raw-mail.js';
 
@@ -35,6 +35,19 @@ const CONTENT = ['mime-version', 'content-type', 'content-transfer-encoding'] as
 /** What a content header may hold: printable ASCII only. */
 const CONTENT_VALUE = /^[\x20-\x7e]{1,2000}$/u;
 const LINE = 998;
+
+/** The message id a valid mark names, or null. Constant-time; anything that is not exactly ours is null. */
+export function verifyTrip(key: Uint8Array, header: string | null | undefined): string | null {
+  const m =
+    /^v1\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([0-9a-f]{32})$/u.exec(
+      header ?? '',
+    );
+  if (m === null) return null;
+  const id = m[1] ?? '';
+  const want = Buffer.from(tripMark(key, id));
+  const got = Buffer.from(m[2] ?? '');
+  return got.length === want.length && timingSafeEqual(got, want) ? id : null;
+}
 
 /** The mark that says "this is a copy of something we sent" (section 7, loops). */
 export const tripMark = (key: Uint8Array, messageId: string): string =>

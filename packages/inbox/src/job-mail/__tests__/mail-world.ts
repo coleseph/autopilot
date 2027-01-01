@@ -28,6 +28,8 @@ export interface Letter {
   truncated?: boolean;
   /** What SES writes above the message; null for a line that names nobody. */
   receivedFor?: string | null;
+  /** The `X-Autopilot-Trip` header a forward of ours carries. */
+  trip?: string;
 }
 
 export const emailOf = (id: string) => `u-${id.slice(0, 8)}@example.test`;
@@ -76,6 +78,7 @@ export function announceLetter(
     { name: 'To', value: l.to ?? recipients.join(', ') },
     { name: 'Subject', value: l.subject ?? 'Your application' },
     { name: 'Message-ID', value: l.id ?? `<${sesId}@mail.example>` },
+    ...(l.trip === undefined ? [] : [{ name: 'X-Autopilot-Trip', value: l.trip }]),
   ];
   const body =
     l.calendar === undefined

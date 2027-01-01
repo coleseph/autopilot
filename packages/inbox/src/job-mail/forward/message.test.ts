@@ -6,6 +6,7 @@ import {
   replyTo,
   tripHeader,
   encodeValue,
+  verifyTrip,
 } from './message.js';
 
 const KEY = Buffer.alloc(32, 7);
@@ -116,5 +117,14 @@ describe('buildForward (T-1016 section 5)', () => {
     expect(text.startsWith('[Autopilot: this came')).toBe(true);
     expect(text).toContain('Hello\r\nthere');
     for (const line of t.split('\r\n')) expect(line.length).toBeLessThanOrEqual(998);
+  });
+
+  it('verifyTrip accepts only our own mark, for any key', () => {
+    const mark = tripHeader(KEY, base.messageId);
+    expect(verifyTrip(KEY, mark)).toBe(base.messageId);
+    expect(verifyTrip(Buffer.alloc(32, 8), mark)).toBeNull();
+    expect(verifyTrip(KEY, mark.slice(0, -1) + (mark.endsWith('0') ? '1' : '0'))).toBeNull();
+    for (const bad of [null, undefined, '', 'v2.x.y', `${mark} `, mark.toUpperCase()])
+      expect(verifyTrip(KEY, bad)).toBeNull();
   });
 });

@@ -349,3 +349,11 @@ export async function setTextKey(
     UPDATE mail_forwards SET text_key = ${key}
      WHERE message_id = ${messageId} AND user_id = ${userId} AND text_key IS NULL`);
 }
+
+/** True when this message was really sent on to this person in the last 30 days (a mark counts only then). */
+export async function forwardSeen(tx: Tx, messageId: string, userId: string): Promise<boolean> {
+  const res = await tx.execute<{ seen: boolean }>(
+    sql`SELECT app_mail_forward_seen(${messageId}::uuid, ${userId}::uuid, 30) AS seen`,
+  );
+  return res.rows[0]?.seen === true;
+}

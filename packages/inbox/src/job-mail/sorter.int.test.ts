@@ -23,10 +23,12 @@ import {
 } from './__tests__/mail-world.js';
 import type { CopyMaker } from './copy.js';
 import { correctJobMail } from './correct.js';
+import { tripHeader } from './forward/message.js';
 import { readRawMail } from './raw-mail.js';
 import { createJobMailSorter, type JobMailSorterDeps, type SortResult } from './sorter.js';
 
 const KEY = Buffer.alloc(32, 9);
+const TRIP = Buffer.alloc(32, 7);
 const DOMAIN = 'replies.example.test';
 const ATS = 'no-reply@ashbyhq.com';
 const REJECTED =
@@ -44,6 +46,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
   let verdict: Awaited<ReturnType<EmailModel>> | Error = { category: 'other', confidence: 0.9 };
   let parse = (bytes: Uint8Array) => Promise.resolve(readRawMail(bytes) as never);
   let sorter: ReturnType<typeof createJobMailSorter>;
+  let tripping: ReturnType<typeof createJobMailSorter>;
   let copying: ReturnType<typeof createJobMailSorter>;
   /** A copy maker that keeps what it is given: the real one seals it and writes it to the copy bucket. */
   const copies = new Map<string, { userId: string; messageId: string; subject: string }>();
@@ -115,6 +118,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     };
     sorter = createJobMailSorter(deps);
     copying = createJobMailSorter({ ...deps, copies: maker });
+    tripping = createJobMailSorter({ ...deps, tripKey: TRIP });
   });
   afterAll(async () => {
     await app.close();
@@ -276,6 +280,58 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     expect(store.size).toBe(before);
     expect(await eventsOf(p.id)).toEqual([]);
     expect(await stateOf(p.application)).toBe('submitted');
+  });
+
+  describe('T-1016 section 7: our own forward, come back', () => {
+    const sentOn = async (userId: string, messageId: string, daysAgo: number) => {
+      await tdb.pool.query(
+        'INSERT INTO mail_forwards (message_id, user_id, accepted_at) VALUES ($1, $2, now() - make_interval(days => $3::int))',
+        [messageId, userId, daysAgo],
+      );
+    };
+    const first = async (p: Awaited<ReturnType<typeof person>>) => {
+      await send(p.address, reply({ id: '<real@ashbyhq.com>' }));
+      return (
+        (
+          await tdb.pool.query<{ id: string }>(
+            'SELECT id FROM inbound_messages WHERE user_id = $1 ORDER BY created_at LIMIT 1',
+            [p.id],
+          )
+        ).rows[0]?.id ?? ''
+      );
+    };
+    let n = 0;
+    const back = (p: Awaited<ReturnType<typeof person>>, trip: string) =>
+      tripping.handle(
+        announce([p.address], reply({ id: `<loop-${String(n++)}@ashbyhq.com>`, trip })),
+      );
+
+    it('a valid mark for a message we really sent is a copy, and its object goes', async () => {
+      const p = await person('application');
+      const id = await first(p);
+      await sentOn(p.id, id, 1);
+      const before = store.size;
+      expect(await back(p, tripHeader(TRIP, id))).toEqual(['copy']);
+      expect(store.size).toBe(before);
+      expect(await eventsOf(p.id)).toHaveLength(1);
+    });
+
+    it('a wrong mark, another person, an old send or no key is read like any new mail', async () => {
+      const p = await person('application');
+      const q = await person('application');
+      const id = await first(p);
+      await sentOn(p.id, id, 40);
+      expect(await back(p, tripHeader(TRIP, id))).toEqual(['waiting']);
+      expect(await back(p, tripHeader(Buffer.alloc(32, 1), id))).toEqual(['waiting']);
+      const id2 = await first(q);
+      await sentOn(q.id, id2, 1);
+      expect(await back(p, tripHeader(TRIP, id2))).toEqual(['waiting']);
+      expect(
+        await sorter.handle(
+          announce([p.address], reply({ id: '<n@ashbyhq.com>', trip: tripHeader(TRIP, id2) })),
+        ),
+      ).toEqual(['waiting']);
+    });
   });
 
   describe('T-1014 AC 7: a copy counts once', () => {
