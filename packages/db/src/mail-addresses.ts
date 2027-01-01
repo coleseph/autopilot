@@ -3,7 +3,7 @@
  * in the caller's own user transaction. Hashing and sealing happen outside: this file never sees an
  * address in the clear.
  */
-import { applicationEmail, type ReplyAddressChoice } from '@autopilot/core';
+import { applicationEmail, jobsAddress, type ReplyAddressChoice } from '@autopilot/core';
 import type { Ciphertext, FieldRef } from '@autopilot/crypto';
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
@@ -180,4 +180,20 @@ export async function replyEmailRef(
   return kind === 'jobs' && application.profileId !== null
     ? `jobs_email:${application.profileId}`
     : null;
+}
+
+/** The account's email and every +jobs address its profiles put on forms (T-1017); the default one is always there. */
+export async function jobsAddressesOf(
+  tx: Tx,
+  userId: string,
+): Promise<{ accountEmail: string; legalName: string; jobsAddresses: string[] } | null> {
+  const u = await tx.execute<{ email: string }>(sql`SELECT email FROM users WHERE id = ${userId}`);
+  const accountEmail = u.rows[0]?.email;
+  if (accountEmail === undefined) return null;
+  const p = await tx.execute<{ tagged: string | null }>(
+    sql`SELECT contact_email_override AS tagged FROM profiles WHERE user_id = ${userId}`,
+  );
+  const all = new Set<string>([jobsAddress(accountEmail)]);
+  for (const r of p.rows) if (r.tagged !== null) all.add(r.tagged.toLowerCase());
+  return { accountEmail, legalName: '', jobsAddresses: [...all] };
 }
