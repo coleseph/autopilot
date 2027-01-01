@@ -41,10 +41,10 @@ CREATE TABLE "crawl_measures" (
 );--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "crawl_latency_hourly" TO autopilot_worker;--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "crawl_measures" TO autopilot_worker;--> statement-breakpoint
-GRANT SELECT ON "crawl_latency_hourly" TO autopilot_app;--> statement-breakpoint
-GRANT SELECT ON "crawl_measures" TO autopilot_app;--> statement-breakpoint
-GRANT SELECT ON "crawl_latency_hourly" TO autopilot_analytics;--> statement-breakpoint
-GRANT SELECT ON "crawl_measures" TO autopilot_analytics;--> statement-breakpoint
+GRANT SELECT ("hour", "ats", "kind", "within_n", "over_n") ON "crawl_latency_hourly" TO autopilot_app;--> statement-breakpoint
+GRANT SELECT ("hour", "ats", "boards_active", "boards_never_read", "boards_fresh", "boards_paused", "boards_failing", "boards_cut_off", "listed", "elsewhere", "stored", "covered", "leftover", "jobs_open", "jobs_unconfirmed", "quarantined", "details_waiting", "searchable_within", "searchable_over", "searchable_waiting", "closed_within", "closed_over", "closed_waiting", "listed_now_cohort", "listed_then_cohort", "measured_at") ON "crawl_measures" TO autopilot_app;--> statement-breakpoint
+GRANT SELECT ("hour", "ats", "kind", "within_n", "over_n") ON "crawl_latency_hourly" TO autopilot_analytics;--> statement-breakpoint
+GRANT SELECT ("hour", "ats", "boards_active", "boards_never_read", "boards_fresh", "boards_paused", "boards_failing", "boards_cut_off", "listed", "elsewhere", "stored", "covered", "leftover", "jobs_open", "jobs_unconfirmed", "quarantined", "details_waiting", "searchable_within", "searchable_over", "searchable_waiting", "closed_within", "closed_over", "closed_waiting", "listed_now_cohort", "listed_then_cohort", "measured_at") ON "crawl_measures" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON COLUMN "crawl_latency_hourly"."hour" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "crawl_latency_hourly"."ats" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "crawl_latency_hourly"."kind" IS 'class=S0 flags=';--> statement-breakpoint
