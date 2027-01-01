@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'c5f9af1703ba8f62b3b76c8de05ad62e77807ab95ff81d06791f32f924654055';
+export const REGISTER_HASH = '1acf9464422d7c071b5763a31b3d3985c457b14567c59fecef8ff800bd931042';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -9917,6 +9917,63 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'drops_other',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'mail_setups',
+    owner: 'user',
+    retention: '1 day (it ends in 30 minutes; the code goes when it is shown)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'mail_address_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'enc_code',
+        cls: 'S2',
+        flags: 'EN',
+      },
+      {
+        name: 'wrapped_key',
+        cls: 'S2',
+        flags: 'K',
+      },
+      {
+        name: 'code_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'shown_at',
         cls: 'S1',
         flags: '',
       },

@@ -19,6 +19,8 @@ import {
 const TABLES: Record<string, string> = {
   // The message: its row, where it is, and what it moved (with undo).
   inbound_messages: 'INSERT,SELECT',
+  // T-1017: Gmail's confirmation, sealed once into the open set-up of an address.
+  mail_setups: 'SELECT',
   undo_log: 'INSERT',
   applications: 'SELECT',
   application_events: 'INSERT,SELECT',
@@ -66,6 +68,9 @@ const COLUMNS = [
   'mail_forwards SELECT(text_key)',
   'mail_forwards SELECT(user_id)',
   'mail_forwards UPDATE(text_key)',
+  'mail_setups UPDATE(code_at)',
+  'mail_setups UPDATE(enc_code)',
+  'mail_setups UPDATE(wrapped_key)',
   'user_settings SELECT(timezone)',
   'user_settings SELECT(user_id)',
   'users SELECT(ai_consent)',

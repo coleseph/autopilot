@@ -110,6 +110,12 @@ function plainValue(v: unknown): unknown {
 /** Rows per withheld column, keyed `table.column`; filled while the tables are collected. */
 type WithheldCounts = Map<string, WithheldEntry>;
 
+/** Tables whose row is named by another column than `id` (T-1016): the key that pages and names the row. */
+const ROW_KEY: Readonly<Record<string, string>> = {
+  mail_forwards: 'message_id',
+  mail_destinations: 'user_id',
+};
+
 async function collectTable(
   tx: Tx,
   key: UserKey,
@@ -120,7 +126,8 @@ async function collectTable(
   if (!IDENT.test(t.table)) throw new Error(`bad table name ${t.table}`);
   const kept = t.columns.filter((c) => c.treatment !== 'omit');
   for (const c of kept) if (!IDENT.test(c.name)) throw new Error(`bad column name ${c.name}`);
-  const names = [...new Set(['id', ...kept.map((c) => c.name)])];
+  const rowKey = ROW_KEY[t.table] ?? 'id';
+  const names = [...new Set([rowKey, ...kept.map((c) => c.name)])];
   const owner = t.table === 'users' ? 'id' : 'user_id';
   const select = sql.join(
     names.map((n) => sql.identifier(n)),
@@ -132,10 +139,10 @@ async function collectTable(
     const page: { rows: ExportRow[] } = await tx.execute<ExportRow>(sql`
       SELECT ${select} FROM ${sql.identifier(t.table)}
        WHERE ${sql.identifier(owner)} = ${userId}
-         ${after === null ? sql`` : sql`AND id > ${after}`}
-       ORDER BY id LIMIT ${EXPORT_PAGE_SIZE}`);
+         ${after === null ? sql`` : sql`AND ${sql.identifier(rowKey)} > ${after}`}
+       ORDER BY ${sql.identifier(rowKey)} LIMIT ${EXPORT_PAGE_SIZE}`);
     for (const row of page.rows) {
-      const rowId = String(row['id']);
+      const rowId = String(row[rowKey]);
       const clean: ExportRow = {};
       for (const c of kept) {
         const v = row[c.name];
@@ -169,11 +176,11 @@ async function collectTable(
           clean[c.name] = plainValue(v);
         }
       }
-      if (!kept.some((c) => c.name === 'id')) clean['id'] = rowId;
+      if (!kept.some((c) => c.name === rowKey)) clean[rowKey] = rowId;
       out.push(clean);
     }
     if (page.rows.length < EXPORT_PAGE_SIZE) return out;
-    after = String(page.rows.at(-1)?.['id']);
+    after = String(page.rows.at(-1)?.[rowKey]);
   }
 }
 

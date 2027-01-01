@@ -88,6 +88,38 @@ export const mailRuleTargets = pgTable(
   ],
 );
 
+/**
+ * mail_setups (user, T-1017). Gmail's confirmation of a forwarding address, shown once (T-1013 section 8).
+ * Open for 30 minutes; holds the sealed code until it is shown, then nothing.
+ */
+export const mailSetups = pgTable(
+  'mail_setups',
+  {
+    id: pk(), // S1
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    mailAddressId: uuid('mail_address_id')
+      .notNull()
+      .references(() => mailAddresses.id, { onDelete: 'cascade' }), // S1
+    expiresAt: timestamp('expires_at', TZ).notNull(), // S1
+    encCode: ciphertext('enc_code'), // S2 EN
+    wrappedKey: wrappedKey('wrapped_key'), // S2 K
+    codeAt: timestamp('code_at', TZ), // S1
+    shownAt: timestamp('shown_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('mail_setups_user_idx').on(t.userId),
+    index('mail_setups_address_idx').on(t.mailAddressId),
+    check(
+      'mail_setups_code_ck',
+      sql`(${t.encCode} is null) = (${t.wrappedKey} is null) and ((${t.encCode} is null) or (${t.codeAt} is not null))`,
+    ),
+    check('mail_setups_shown_ck', sql`${t.shownAt} is null or ${t.encCode} is null`),
+  ],
+);
+
 /** Why a message of way 1 was not sent on at once (T-1013 section 3.5). */
 export type HeldReason =
   | 'spam'

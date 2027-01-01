@@ -910,6 +910,21 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'created_at', duration: { amount: 18, unit: 'months' } },
   },
   {
+    table: 'mail_forwards',
+    register: 'goes with its message',
+    rule: { kind: 'with_parent', parent: 'inbound_messages' },
+  },
+  {
+    table: 'mail_destinations',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'mail_setups',
+    register: '1 day (it ends in 30 minutes; the code goes when it is shown)',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'days' } },
+  },
+  {
     table: 'mail_rule_targets',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },

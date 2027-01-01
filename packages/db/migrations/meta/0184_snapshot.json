@@ -1,5 +1,5 @@
 {
-  "id": "b76090c1-c76c-4bee-be4a-1ca21afc48cc",
+  "id": "212f0c4f-9b85-4be0-8a30-a52b607aa68d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -25534,6 +25534,149 @@
         "mail_rule_targets_hash_ck": {
           "name": "mail_rule_targets_hash_ck",
           "value": "octet_length(\"mail_rule_targets\".\"jobs_hash\") = 32"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mail_setups": {
+      "name": "mail_setups",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mail_address_id": {
+          "name": "mail_address_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enc_code": {
+          "name": "enc_code",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wrapped_key": {
+          "name": "wrapped_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_at": {
+          "name": "code_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shown_at": {
+          "name": "shown_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "mail_setups_user_idx": {
+          "name": "mail_setups_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mail_setups_address_idx": {
+          "name": "mail_setups_address_idx",
+          "columns": [
+            {
+              "expression": "mail_address_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mail_setups_user_id_users_id_fk": {
+          "name": "mail_setups_user_id_users_id_fk",
+          "tableFrom": "mail_setups",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "mail_setups_mail_address_id_mail_addresses_id_fk": {
+          "name": "mail_setups_mail_address_id_mail_addresses_id_fk",
+          "tableFrom": "mail_setups",
+          "tableTo": "mail_addresses",
+          "columnsFrom": [
+            "mail_address_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mail_setups_code_ck": {
+          "name": "mail_setups_code_ck",
+          "value": "(\"mail_setups\".\"enc_code\" is null) = (\"mail_setups\".\"wrapped_key\" is null) and ((\"mail_setups\".\"enc_code\" is null) or (\"mail_setups\".\"code_at\" is not null))"
+        },
+        "mail_setups_shown_ck": {
+          "name": "mail_setups_shown_ck",
+          "value": "\"mail_setups\".\"shown_at\" is null or \"mail_setups\".\"enc_code\" is null"
         }
       },
       "isRLSEnabled": false

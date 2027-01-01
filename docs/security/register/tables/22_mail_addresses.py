@@ -12,6 +12,14 @@ table("mail_addresses", "Inbox", "user", "T-1014", KEEP, U(
     ("drops_other", "S1", "", "every other copy dropped that day; never counts toward a pause")),
     analytics=False,
     note="T-1014: way 1 and way 2 of T-1013. Leaves with the account; only the hash in mail_address_hashes stays.")
+table("mail_setups", "Inbox", "user", "T-1017", "1 day (it ends in 30 minutes; the code goes when it is shown)", U(
+    ("mail_address_id", "S1", "", "the forwarding address this set-up made"),
+    ("expires_at", "S1", "", "30 minutes after the set-up started"),
+    ("enc_code", "S2", "EN", "Gmail's confirmation code, sealed under a key of its own; null until it arrives and after it is shown"),
+    ("wrapped_key", "S2", "K", "the wrapped data key of enc_code; the API alone opens it"),
+    ("code_at", "S1", "", "when the code arrived"), ("shown_at", "S1", "", "when the person was shown the code; the code is gone then")),
+    analytics=False,
+    note="T-1017: the one email code we may show (ADR-0043). It never reaches a log or a model.")
 table("mail_rule_targets", "Inbox", "user", "T-1014", KEEP, U(
     ("jobs_hash", "S2", "H", "keyed hash of a +jobs address that was put on a form")),
     analytics=False,
