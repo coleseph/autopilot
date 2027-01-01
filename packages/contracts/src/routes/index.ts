@@ -15,7 +15,8 @@ import {
   extensionFillSession,
   jobsSave,
 } from './extension';
-import { autoAttemptBundle, autoAttemptResult, autoAttemptSubmitIntent } from './auto-attempt';
+import { extensionSendRoutes } from './extension-send';
+import { autoAttemptRoutes } from './auto-attempt';
 import {
   applicationsReview,
   applicationsReviewApprove,
@@ -107,7 +108,7 @@ import { postingsReport } from './postings';
 import { cspReport } from './csp';
 import { clientEvents } from './client-events';
 import { queueAccept, queueList, queueSave, queueShelf, queueSkip, queueUnskip } from './queue';
-import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
+import { billingRoutes } from './billing';
 import { openapiDoc } from './openapi';
 import {
   practiceAnswer,
@@ -201,6 +202,7 @@ export const routes = {
   'applications.file': applicationsFile,
   'applications.resumeArtifact': applicationsResumeArtifact,
   'extension.fill_session': extensionFillSession,
+  ...extensionSendRoutes,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
   'applications.reviewEdit': applicationsReviewEdit,
@@ -249,9 +251,7 @@ export const routes = {
   'inbox.gmail_undo': gmailUndo,
   'inbox.gmail_disconnect': gmailDisconnect,
   'inbox.gmail_push': gmailPush,
-  'auto_attempt.bundle': autoAttemptBundle,
-  'auto_attempt.submit_intent': autoAttemptSubmitIntent,
-  'auto_attempt.result': autoAttemptResult,
+  ...autoAttemptRoutes,
   'contacts.list': contactsList,
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,
@@ -296,10 +296,7 @@ export const routes = {
   'queue.shelf': queueShelf,
   'queue.save': queueSave,
   'queue.unskip': queueUnskip,
-  'billing.get': billingGet,
-  'billing.stripe_webhook': billingStripeWebhook,
-  'billing.checkout': billingCheckout,
-  'billing.portal': billingPortal,
+  ...billingRoutes,
   'notifications.subscribePush': notificationsSubscribePush,
   'notifications.unsubscribePush': notificationsUnsubscribePush,
   'notifications.getPrefs': notificationsGetPrefs,
