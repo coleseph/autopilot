@@ -1,3 +1,13 @@
+-- @contract revoke autopilot_worker update saved_searches.id released-in 324afe5314e7ae3009f9401650b448747c08251c
+-- @contract revoke autopilot_worker update saved_searches.user_id released-in 324afe5314e7ae3009f9401650b448747c08251c
+-- @contract revoke autopilot_worker update saved_searches.name released-in 324afe5314e7ae3009f9401650b448747c08251c
+-- @contract revoke autopilot_worker update saved_searches.filters released-in 324afe5314e7ae3009f9401650b448747c08251c
+-- @contract revoke autopilot_worker update saved_searches.cadence released-in 324afe5314e7ae3009f9401650b448747c08251c
+-- @contract revoke autopilot_worker update saved_searches.by_email released-in 324afe5314e7ae3009f9401650b448747c08251c
+-- @contract revoke autopilot_worker update saved_searches.by_push released-in 324afe5314e7ae3009f9401650b448747c08251c
+-- @contract revoke autopilot_worker update saved_searches.paused released-in 324afe5314e7ae3009f9401650b448747c08251c
+-- @contract revoke autopilot_worker update saved_searches.created_at released-in 324afe5314e7ae3009f9401650b448747c08251c
+-- @contract revoke autopilot_worker update saved_searches.updated_at released-in 324afe5314e7ae3009f9401650b448747c08251c
 -- T-963 part 2: matching new jobs to saved searches as they arrive (expand only).
 --   * job_search gets an index on indexed_seq, so "the jobs indexed since this search last looked"
 --     reads only the new rows, not the whole index, once per saved search per run.
