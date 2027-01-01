@@ -48,6 +48,7 @@ const full: WorkerWiring = {
     prepareAnswers: def('application.prepare_answers'),
     agentRun: def('agent.run'),
     prepPack: def('coach.prep_pack'),
+    introAnswer: def('coach.intro_answer'),
     ghostTimer: def('application.ghost_timer'),
     readyReminder: def('application.ready_reminder'),
     billingSync: def('billing.sync'),
@@ -63,6 +64,7 @@ const full: WorkerWiring = {
   closedJobSweep: true,
   draftedRecovery: true,
   cardStats: true,
+  visibilityExpire: true,
   jobArchive: true,
   intentSeed: true,
   titleSeed: { load: () => Promise.resolve({ families: 0, seniorityLevels: 0, titles: 0 }) },
@@ -130,6 +132,7 @@ const GENERAL_JOBS = [
   'titles.seed_catalog',
   'terms.watch',
   'visibility.card_stats',
+  'visibility.expire',
   'discovery.registry_health',
   'source_finder.common_crawl',
   'source_finder.homepage',
@@ -201,6 +204,7 @@ describe('worker composition (ADR-0026)', () => {
     for (const t of PRIVACY_TOPICS) expect(general).not.toContain(t);
     expect(general).toContain('workflow.prepare_answers');
     expect(general).toContain('workflow.prep_pack');
+    expect(general).toContain('workflow.intro_answer');
   });
 });
 

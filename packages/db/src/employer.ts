@@ -62,6 +62,15 @@ export async function employerMe(tx: Tx): Promise<EmployerMeRow | null> {
   return rows[0] ?? null;
 }
 
+/** The organisation's kind is not one the route allows (T-835 3.1): the API answers 403 and does not say why. */
+export class OrgKindError extends Error {
+  readonly code = 'org_kind';
+  constructor(readonly kind: string) {
+    super(`the organisation is of kind ${kind}`);
+    this.name = 'OrgKindError';
+  }
+}
+
 /** The organisation is not verified, or its verification lapsed (T-966 D6): the API answers 403 `org_unverified`. */
 export class OrgUnverifiedError extends Error {
   readonly code = 'org_unverified';
@@ -86,6 +95,19 @@ export async function requireVerifiedOrg(tx: Tx): Promise<void> {
   if (status !== 'verified') throw new OrgUnverifiedError(status);
 }
 
+/**
+ * Refuses unless the organisation the request is for is one of `allowed` kinds. Read in the
+ * request's own transaction, never from a cache, like `requireVerifiedOrg`.
+ */
+export async function requireOrgKind(tx: Tx, allowed: readonly string[]): Promise<void> {
+  const rows = await rowsOf<{ kind: string }>(
+    tx,
+    sql`SELECT kind FROM employer_orgs WHERE id = app_current_employer_org()`,
+  );
+  const kind = rows[0]?.kind ?? 'none';
+  if (!allowed.includes(kind)) throw new OrgKindError(kind);
+}
+
 /** The organisation picker: the caller's own memberships (employer_orgs_of). */
 export async function employerOrgsOf(tx: Tx): Promise<EmployerOrgRow[]> {
   return rowsOf<EmployerOrgRow>(
@@ -95,10 +117,15 @@ export async function employerOrgsOf(tx: Tx): Promise<EmployerOrgRow[]> {
 }
 
 /** Creates an organisation with the caller as its only owner (audited by the definer). */
-export async function employerCreateOrg(tx: Tx, name: string, trace: string): Promise<string> {
+export async function employerCreateOrg(
+  tx: Tx,
+  name: string,
+  trace: string,
+  kind: 'employer' | 'school' | 'student_org' = 'employer',
+): Promise<string> {
   const rows = await rowsOf<{ id: string }>(
     tx,
-    sql`SELECT employer_create_org(${name}, ${trace}) AS id`,
+    sql`SELECT employer_create_org(${name}, ${kind}, ${trace}) AS id`,
   );
   const id = rows[0]?.id;
   if (id === undefined) throw new Error('employer_create_org returned no id');

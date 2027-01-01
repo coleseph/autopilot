@@ -626,9 +626,18 @@ importers:
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
+      '@autopilot/db':
+        specifier: workspace:*
+        version: link:../packages/db
+      '@autopilot/inbox':
+        specifier: workspace:*
+        version: link:../packages/inbox
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../packages/observability
+      '@aws-sdk/client-secrets-manager':
+        specifier: ^3.1196.0
+        version: 3.1196.0
       aws-cdk-lib:
         specifier: 2.279.0
         version: 2.279.0(constructs@10.8.1)
@@ -638,10 +647,16 @@ importers:
       constructs:
         specifier: 10.8.1
         version: 10.8.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       aws-cdk:
         specifier: 2.1151.0
         version: 2.1151.0
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       tsx:
         specifier: 4.23.16
         version: 4.23.16

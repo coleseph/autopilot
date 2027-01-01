@@ -165,6 +165,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-975',
   },
   /**
+   * T-975 part 3: removes expired shared candidate cards and marks the candidates' rows expired
+   * (design D5). Every minute; an alarm fires when the lag since `expires_at` passes 120 seconds.
+   */
+  'visibility.expire': {
+    role: 'general',
+    everyMs: MINUTE_MS,
+    timeoutMs: 45_000,
+    item: 'T-975',
+  },
+  /**
    * T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. T-829: every
    * hour, 200 boards, so a board nobody crawls has a result at most a week old; a retired board is
    * probed once a month.

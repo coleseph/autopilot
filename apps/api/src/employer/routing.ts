@@ -17,7 +17,14 @@ import {
   type RouteContract,
 } from '@autopilot/contracts';
 import { EMPLOYER_PUBLIC_PATHS, REACHES_CANDIDATES_PATH } from '@autopilot/contracts/employer';
-import { NotOrgMemberError, OrgUnverifiedError, requireVerifiedOrg, type Tx } from '@autopilot/db';
+import {
+  NotOrgMemberError,
+  OrgKindError,
+  OrgUnverifiedError,
+  requireOrgKind,
+  requireVerifiedOrg,
+  type Tx,
+} from '@autopilot/db';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { parseCookies, safeEqual, type SetCookie } from '../auth/cookies';
@@ -82,11 +89,17 @@ function assertVerifiedGate(contract: RouteContract, fail: (reason: string) => n
   const gate = contract.requiresVerifiedOrg;
   if (contract.auth.kind !== 'org_member') {
     if (gate !== undefined) fail('requiresVerifiedOrg is for organisation routes (org_member)');
+    if (contract.requiresOrgKind !== undefined)
+      fail('requiresOrgKind is for organisation routes (org_member)');
     return;
   }
   if (gate === undefined) fail('an organisation route states requiresVerifiedOrg (true or false)');
   if (!gate && REACHES_CANDIDATES_PATH.test(contract.path))
     fail('a route that publishes, receives or invites candidates sets requiresVerifiedOrg: true');
+  const kinds = contract.requiresOrgKind;
+  if (kinds !== undefined && kinds.length === 0) fail('requiresOrgKind names at least one kind');
+  if (kinds === undefined && REACHES_CANDIDATES_PATH.test(contract.path))
+    fail('a route that publishes, receives or invites candidates states requiresOrgKind');
 }
 
 /** Refuses a contract that does not belong in the employer process. Exported for the start check. */
@@ -234,6 +247,16 @@ export function defineEmployerAuthRoute<const C extends RouteContract>(
   });
 }
 
+/** The kind check (T-835 3.1): another kind gets the plain 403, which does not name the reason. */
+async function orgKindOrRefuse(tx: Tx, allowed: readonly string[]): Promise<void> {
+  try {
+    await requireOrgKind(tx, allowed);
+  } catch (err) {
+    if (err instanceof OrgKindError) throw new AppError('forbidden', 'Not allowed');
+    throw err;
+  }
+}
+
 /** The live status check, in the request's own transaction (build condition 6 on #744). */
 async function verifiedOrgOrRefuse(tx: Tx): Promise<void> {
   try {
@@ -268,6 +291,8 @@ export function defineEmployerRoute<const C extends RouteContract>(
         async (tx, role) => {
           if (auth.kind === 'org_member' && (role === null || !auth.roles.includes(role)))
             throw new AppError('forbidden', 'Not allowed');
+          if (contract.requiresOrgKind !== undefined)
+            await orgKindOrRefuse(tx, contract.requiresOrgKind);
           if (contract.requiresVerifiedOrg === true) await verifiedOrgOrRefuse(tx);
           return impl.handler({
             params,
