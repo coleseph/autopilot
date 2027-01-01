@@ -10,8 +10,8 @@ describe('draft.cover counter (T-982 AC 6)', () => {
     expect(() => {
       coverDrafts.add(1, { ats: 'greenhouse', outcome: 'written' });
     }).not.toThrow();
-    expect(() =>
-      coverDrafts.add(1, { ats: 'lever', outcome: 'written, for person 7' as never }),
-    ).toThrow();
+    expect(() => {
+      coverDrafts.add(1, { ats: 'lever', outcome: 'written, for person 7' as never });
+    }).toThrow();
   });
 });
