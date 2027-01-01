@@ -60,6 +60,8 @@ async function seedCandidate(q: Q): Promise<{ user: string; profile: string }> {
     `w_${user}`,
     `${user}@c.test`,
   ]);
+  // Nobody they work for now (T-998): without an answer nothing is sent by itself.
+  await q("INSERT INTO employer_answers (user_id, kind) VALUES ($1, 'none')", [user]);
   const [p] = await q<{ id: string }>(
     `INSERT INTO profiles (user_id, name, autonomy, daily_cap, fit_threshold)
        VALUES ($1, 'Backend', 'auto', 20, 50) RETURNING id`,
