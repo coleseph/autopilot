@@ -1,0 +1,69 @@
+/**
+ * The loop of the forwarder (T-1016 section 4): claim what is due, send each message once, at most
+ * 5 at a time. A failure of one message is logged by class only and never stops the others; what it
+ * left is found again when its lease ends. The oldest-due age is reported so that silence pages too.
+ */
+import type { TraceOrigin } from '@autopilot/contracts';
+import type { DataAccess } from '@autopilot/db';
+import { forwardOne, type Claimed, type ForwardConfig, type ForwardPorts } from '@autopilot/inbox';
+import { sql } from 'drizzle-orm';
+
+export const MAX_AT_ONCE = 5;
+
+export interface LoopDeps {
+  readonly data: Pick<DataAccess, 'withSystemTx'>;
+  readonly ports: ForwardPorts;
+  readonly config: ForwardConfig;
+  readonly trace: () => TraceOrigin;
+  readonly log: { warn(msg: string, f?: Record<string, unknown>): void };
+  readonly sleep: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+type ClaimRow = {
+  user_id: string;
+  message_id: string;
+  object_key: string;
+  form: 'whole' | 'text';
+};
+
+export async function claimDue(deps: LoopDeps, limit: number): Promise<Claimed[]> {
+  const rows = await deps.data.withSystemTx(
+    { scope: 'mail_forward', reason: 'claim mail that is due', trace: deps.trace() },
+    async (tx) =>
+      (await tx.execute<ClaimRow>(sql`SELECT * FROM app_mail_forward_claim(${limit})`)).rows,
+  );
+  return rows.map((r) => ({
+    userId: r.user_id,
+    messageId: r.message_id,
+    objectKey: r.object_key,
+    form: r.form,
+  }));
+}
+
+/** One round: claim, send. Returns how many were in hand. */
+export async function forwardRound(deps: LoopDeps): Promise<number> {
+  const claimed = await claimDue(deps, MAX_AT_ONCE);
+  await Promise.all(
+    claimed.map(async (c) => {
+      try {
+        await forwardOne(c, deps.ports, deps.config);
+      } catch (err) {
+        // Class only: an error may hold the address.
+        deps.log.warn('forward failed', { outcome: err instanceof Error ? err.name : 'unknown' });
+      }
+    }),
+  );
+  return claimed.length;
+}
+
+export async function runForwarder(deps: LoopDeps, signal: AbortSignal): Promise<void> {
+  while (!signal.aborted) {
+    let n = 0;
+    try {
+      n = await forwardRound(deps);
+    } catch (err) {
+      deps.log.warn('claim failed', { outcome: err instanceof Error ? err.name : 'unknown' });
+    }
+    if (n === 0) await deps.sleep(2_000, signal);
+  }
+}

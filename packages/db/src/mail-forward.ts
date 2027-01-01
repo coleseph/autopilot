@@ -26,9 +26,14 @@ export async function loadForward(
   tx: Tx,
   userId: string,
   messageId: string,
-  mailboxHash: Buffer,
+  hashOf: (email: string) => Buffer,
 ): Promise<ForwardState | null> {
-  const hex = mailboxHash.toString('hex');
+  const who = await tx.execute<{ email: string }>(
+    sql`SELECT email FROM users WHERE id = ${userId}`,
+  );
+  const email = who.rows[0]?.email;
+  if (email === undefined) return null;
+  const hex = hashOf(email).toString('hex');
   await tx.execute(sql`
     INSERT INTO mail_destinations (user_id, mailbox_hash) VALUES (${userId}, decode(${hex}, 'hex'))
     ON CONFLICT (user_id) DO UPDATE

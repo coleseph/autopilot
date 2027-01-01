@@ -128,7 +128,7 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
       async (tx) => (await tx.execute(sql`SELECT * FROM app_mail_forward_claim(10)`)).rows,
     );
     expect(claimed).toHaveLength(2);
-    const loaded = await data.withUserTx(a.user, (tx) => loadForward(tx, a.user, mine, hash));
+    const loaded = await data.withUserTx(a.user, (tx) => loadForward(tx, a.user, mine, () => hash));
     expect(loaded).toMatchObject({
       state: 'waiting',
       tries: 1,
@@ -137,7 +137,9 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
     });
     expect(loaded?.email).toBe(`${a.user}@example.test`);
     // Another person's row is not there for this person.
-    expect(await data.withUserTx(a.user, (tx) => loadForward(tx, a.user, other, hash))).toBeNull();
+    expect(
+      await data.withUserTx(a.user, (tx) => loadForward(tx, a.user, other, () => hash)),
+    ).toBeNull();
     await data.withUserTx(a.user, async (tx) => {
       await markAccepted(tx, mine, new Date());
       const key = await markDelivered(tx, a.user, mine, new Date());
@@ -158,7 +160,7 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
     await tdb.pool.query('SELECT * FROM app_mail_forward_claim(10)');
     const hash = randomBytes(32);
     await data.withUserTx(p.user, async (tx) => {
-      await loadForward(tx, p.user, m1, hash);
+      await loadForward(tx, p.user, m1, () => hash);
       expect(await countRefusal(tx, p.user, 'refused')).toBe(false);
       expect(await countRefusal(tx, p.user, 'refused')).toBe(true);
     });

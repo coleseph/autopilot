@@ -35,6 +35,9 @@ GRANT SELECT ("id", "user_id", "category", "sender_domain") ON "email_events" TO
 --> statement-breakpoint
 GRANT SELECT ("id", "email", "email_verified_at") ON "users" TO autopilot_forward;
 --> statement-breakpoint
+-- The kill switch (`mail.forward.kill`), read before every send.
+GRANT SELECT ON "feature_flags" TO autopilot_forward;
+--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "mail_forwards" TO autopilot_forward;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "mail_destinations" TO autopilot_forward;
