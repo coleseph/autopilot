@@ -24,6 +24,9 @@ import {
   setTextKey,
   textsDue,
   holdSilent,
+  heldUntold,
+  markTold,
+  peopleToTell,
   silentForwards,
 } from './mail-forward.js';
 
@@ -274,6 +277,46 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
     );
     expect(row.rows[0]).toEqual({ state: 'held', held_reason: 'unhandled' });
     expect(await data.withUserTx(p.user, (tx) => holdSilent(tx, done))).toBe(false);
+  });
+
+  it('the worker finds who has held mail nobody told them of, and writes only told_at and told_by', async () => {
+    const worker = await loginDataAccess(tdb, 'worker');
+    try {
+      const p = await person();
+      const a = await waiting(p, 'rejection', 5);
+      const b = await waiting(p, 'other', 5);
+      await tdb.pool.query(
+        "UPDATE inbound_messages SET state = 'held', held_reason = 'rejection' WHERE id = $1",
+        [a],
+      );
+      const list = () =>
+        worker.withSystemTx(
+          { scope: 'mail_forward', reason: 'test', trace: testTraceOrigin() },
+          (tx) => peopleToTell(tx, 500),
+        );
+      // Rejections alone: the person is listed, and the flag says only rejections.
+      expect((await list()).find((x) => x.userId === p.user)).toEqual({
+        userId: p.user,
+        moreThanRejections: false,
+      });
+      await tdb.pool.query(
+        "UPDATE inbound_messages SET state = 'held', held_reason = 'spam' WHERE id = $1",
+        [b],
+      );
+      expect((await list()).find((x) => x.userId === p.user)?.moreThanRejections).toBe(true);
+      const rows = await worker.withUserTx(p.user, (tx) => heldUntold(tx));
+      expect(rows.map((r) => r.id).sort()).toEqual([a, b].sort());
+      await worker.withUserTx(p.user, (tx) => markTold(tx, [a, b], 'app'));
+      expect(await worker.withUserTx(p.user, (tx) => heldUntold(tx))).toEqual([]);
+      expect((await list()).some((x) => x.userId === p.user)).toBe(false);
+      await expect(
+        worker.withUserTx(p.user, (tx) =>
+          tx.execute(sql`UPDATE inbound_messages SET state = 'waiting' WHERE id = ${a}`),
+        ),
+      ).rejects.toThrow();
+    } finally {
+      await worker.close();
+    }
   });
 
   it('the sorter asks which messages want a text version, and sets where it lies', async () => {

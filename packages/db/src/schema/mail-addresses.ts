@@ -125,6 +125,8 @@ export const inboundMessages = pgTable(
     copyObject: text('copy_object'), // S1
     copyAt: timestamp('copy_at', TZ), // S1
     toldAt: timestamp('told_at', TZ), // S1
+    /** T-1016: how the person was told ('email' or 'app'). */
+    toldBy: text('told_by'), // S1
     /** T-1016: the sender passed the archive bar; SES's own spam mark; whole message or text only. */
     senderVerified: boolean('sender_verified').notNull().default(false), // S1
     markedSpam: boolean('marked_spam').notNull().default(false), // S1

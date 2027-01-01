@@ -378,3 +378,59 @@ export async function silentForwards(
   );
   return res.rows.map((r) => ({ userId: r.user_id, messageId: r.message_id }));
 }
+
+export interface HeldRow {
+  readonly id: string;
+  readonly domain: string | null;
+  readonly verified: boolean;
+  readonly reason: string;
+  readonly createdAt: Date;
+}
+
+/** People who have held mail nobody told them of (ids only). */
+export async function peopleToTell(
+  tx: Tx,
+  limit: number,
+): Promise<{ userId: string; moreThanRejections: boolean }[]> {
+  const res = await tx.execute<{ user_id: string; more_than_rejections: boolean }>(
+    sql`SELECT * FROM app_mail_held_untold(${limit})`,
+  );
+  return res.rows.map((r) => ({
+    userId: r.user_id,
+    moreThanRejections: r.more_than_rejections,
+  }));
+}
+
+/** The held mail of this person that they were not told of, oldest first (as the person). */
+export async function heldUntold(tx: Tx): Promise<HeldRow[]> {
+  const res = await tx.execute<{
+    id: string;
+    sender_domain: string | null;
+    sender_verified: boolean;
+    held_reason: string;
+    created_at: string;
+  }>(sql`
+    SELECT i.id, e.sender_domain, i.sender_verified, i.held_reason, i.created_at
+      FROM inbound_messages i LEFT JOIN email_events e ON e.id = i.email_event_id
+     WHERE i.state = 'held' AND i.told_at IS NULL
+     ORDER BY i.created_at LIMIT 200`);
+  return res.rows.map((r) => ({
+    id: r.id,
+    domain: r.sender_domain,
+    verified: r.sender_verified,
+    reason: r.held_reason,
+    createdAt: new Date(r.created_at),
+  }));
+}
+
+/** SES took the notice (or the app shows it, when no mail can go): these messages are told of. */
+export async function markTold(tx: Tx, ids: readonly string[], by: 'email' | 'app'): Promise<void> {
+  if (ids.length === 0) return;
+  const list = sql.join(
+    ids.map((i) => sql`${i}::uuid`),
+    sql`, `,
+  );
+  await tx.execute(
+    sql`UPDATE inbound_messages SET told_at = now(), told_by = ${by} WHERE id IN (${list}) AND state = 'held' AND told_at IS NULL`,
+  );
+}

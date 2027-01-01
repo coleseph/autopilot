@@ -27,6 +27,7 @@ table("inbound_messages", "Inbox", "user", "T-1014", "18 months", U(
     ("sender_key", "S2", "H", "keyed hash of the person and the sender, for the limit of one sender; way 1 only"),
     ("forward_after", "S1", "", "a hiring system over that limit waits until then"),
     ("told_at", "S1", "", "when the person was told that the message is held"),
+    ("told_by", "S1", "", "how they were told: email, or app when the mailbox cannot receive"),
     ("wrapped_key", "S2", "K", "T-1015: the wrapped key of this message's 7-day readable copy; the API alone opens it"),
     ("copy_object", "S1", "", "T-1015: name of the readable copy in the copy bucket; random, names nobody"),
     ("copy_at", "S1", "", "T-1015: when the copy was made; it is readable for 7 days from the message's arrival"),
