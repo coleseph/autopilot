@@ -245,6 +245,7 @@ CREATE FUNCTION app_fill_health(p_system text)
   SET app.invite_redeem = ''
   SET app.job_archive = ''
   SET app.drafted_recovery = ''
+  SET app.employer_claims = ''
 AS $$
 #variable_conflict use_column
 DECLARE
