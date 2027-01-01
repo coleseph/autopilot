@@ -109,6 +109,8 @@ async function view(
     workModes: (row?.workModes ?? []) as Preferences['workModes'],
     workTypes: (row?.workTypes ?? []) as Preferences['workTypes'],
     relocationOk: row?.relocationOk ?? null,
+    careerStage: (row?.careerStage ?? null) as Preferences['careerStage'],
+    graduation: row?.graduationMonth ?? null,
     companySizes: (row?.companySizes ?? []) as Preferences['companySizes'],
     industries: row?.industries ?? [],
     excludedCompanies: excluded,
@@ -175,6 +177,10 @@ export function createPreferencesService(): PreferencesService {
         workModes: [...new Set(input.workModes ?? [])],
         workTypes: [...new Set(input.workTypes ?? before?.workTypes ?? [])],
         relocationOk: input.relocationOk ?? null,
+        careerStage:
+          input.careerStage === undefined ? (before?.careerStage ?? null) : input.careerStage,
+        graduationMonth:
+          input.graduation === undefined ? (before?.graduationMonth ?? null) : input.graduation,
         companySizes: [...new Set(input.companySizes ?? [])],
         industries: [...new Set((input.industries ?? []).map((s) => s.trim()))],
         excludedCompanyIds: ids,

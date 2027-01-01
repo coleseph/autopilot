@@ -17490,6 +17490,29 @@
                       "items": { "type": "string", "enum": ["permanent", "contract", "internship"] }
                     },
                     "relocationOk": { "type": ["boolean", "null"] },
+                    "careerStage": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "student",
+                            "recent_graduate",
+                            "working",
+                            "between_jobs",
+                            "changing_field"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "graduation": {
+                      "default": null,
+                      "anyOf": [
+                        { "type": "string", "pattern": "^(199\\d|20\\d\\d)-(0[1-9]|1[0-2])$" },
+                        { "type": "null" }
+                      ]
+                    },
                     "companySizes": {
                       "type": "array",
                       "items": {
@@ -17528,6 +17551,8 @@
                     "workModes",
                     "workTypes",
                     "relocationOk",
+                    "careerStage",
+                    "graduation",
                     "companySizes",
                     "industries",
                     "excludedCompanies",
@@ -17614,6 +17639,27 @@
                     "items": { "type": "string", "enum": ["permanent", "contract", "internship"] }
                   },
                   "relocationOk": { "type": ["boolean", "null"] },
+                  "careerStage": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "student",
+                          "recent_graduate",
+                          "working",
+                          "between_jobs",
+                          "changing_field"
+                        ]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "graduation": {
+                    "anyOf": [
+                      { "type": "string", "pattern": "^(199\\d|20\\d\\d)-(0[1-9]|1[0-2])$" },
+                      { "type": "null" }
+                    ]
+                  },
                   "companySizes": {
                     "maxItems": 6,
                     "type": "array",
@@ -17728,6 +17774,29 @@
                       "items": { "type": "string", "enum": ["permanent", "contract", "internship"] }
                     },
                     "relocationOk": { "type": ["boolean", "null"] },
+                    "careerStage": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "student",
+                            "recent_graduate",
+                            "working",
+                            "between_jobs",
+                            "changing_field"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "graduation": {
+                      "default": null,
+                      "anyOf": [
+                        { "type": "string", "pattern": "^(199\\d|20\\d\\d)-(0[1-9]|1[0-2])$" },
+                        { "type": "null" }
+                      ]
+                    },
                     "companySizes": {
                       "type": "array",
                       "items": {
@@ -17766,6 +17835,8 @@
                     "workModes",
                     "workTypes",
                     "relocationOk",
+                    "careerStage",
+                    "graduation",
                     "companySizes",
                     "industries",
                     "excludedCompanies",
