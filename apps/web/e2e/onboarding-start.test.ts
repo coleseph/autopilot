@@ -169,8 +169,8 @@ describe('onboarding start (T-853)', () => {
             (t) => t.titleId,
           );
           send(200, profile());
-        } else if (path === `/v1/profiles/${PROFILE}/preferences` && req.method === 'PUT') {
-          prefs = JSON.parse(raw);
+        } else if (path === `/v1/profiles/${PROFILE}/preferences`) {
+          if (req.method === 'PUT') prefs = JSON.parse(raw);
           send(200, {
             profileId: PROFILE,
             compFloor: null,
@@ -269,6 +269,24 @@ describe('onboarding start (T-853)', () => {
       'Choose how AI is used',
     );
     expect(await axe(page)).toEqual([]);
+    await context.close();
+  });
+
+  it('after a claim without a place asks only for the place, with no title search', async () => {
+    done = new Set(['titles', 'profile']);
+    hasProfile = true;
+    titles = [TITLE];
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/onboarding`);
+    await page.getByLabel('City or state').fill('Denver, CO');
+    expect(await page.getByRole('searchbox', { name: 'Job title' }).count()).toBe(0);
+    await page.getByRole('button', { name: 'Show me jobs' }).click();
+    await page.getByRole('heading', { name: 'Jobs that fit you' }).waitFor();
+    expect(calls.filter((c) => c.startsWith('POST /v1/onboarding/steps/'))).toEqual([
+      'POST /v1/onboarding/steps/targets',
+    ]);
+    expect(calls).not.toContain(`PUT /v1/profiles/${PROFILE}/titles`);
     await context.close();
   });
 

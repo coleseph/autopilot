@@ -118,6 +118,7 @@ function StepCard({
         {current && onStartCard(s.id) ? (
           <StartCard
             q={q}
+            titlesOpen={view.steps.find((x) => x.id === 'titles')?.status !== 'done'}
             placeOpen={view.steps.find((x) => x.id === 'targets')?.status !== 'done'}
           />
         ) : current && s.id === 'ai_consent' ? (

@@ -7,6 +7,7 @@ import { loadOnboarding, recordOnboardingStep, type ApiDeps } from '../../../lib
 import { parseStart, startPreferences, START_CARD_STEPS } from '../../../lib/onboarding-start.js';
 import {
   createProfile,
+  loadPreferences,
   loadProfiles,
   saveTitles,
   savePreferences,
@@ -69,7 +70,7 @@ export async function saveStartAction(form: FormData): Promise<void> {
   if (!view.ok) back('unavailable', search);
   const status = new Map(view.value.steps.map((s) => [s.id, s.status]));
   const placeOpen = status.get('targets') !== 'done';
-  const parsed = parseStart(form, placeOpen);
+  const parsed = parseStart(form, { title: status.get('titles') !== 'done', place: placeOpen });
   if (!parsed.ok) back(parsed.error, search);
   const input = parsed.input;
 
@@ -83,13 +84,16 @@ export async function saveStartAction(form: FormData): Promise<void> {
     profile = made.value;
   }
   const have = profile.titles.map((t) => t.titleId);
-  const titled = await saveTitles(deps, profile.id, [
-    ...have,
-    ...input.titleIds.filter((id) => !have.includes(id)),
-  ]);
-  if (!titled.ok) back('unavailable', search);
+  const added = input.titleIds.filter((id) => !have.includes(id));
+  if (added.length > 0) {
+    const titled = await saveTitles(deps, profile.id, [...have, ...added]);
+    if (!titled.ok) back('unavailable', search);
+  }
   if (placeOpen) {
-    const placed = await savePreferences(deps, profile.id, startPreferences(input));
+    // Keep what sign-up saved (T-869): only the place and the work modes change.
+    const current = await loadPreferences(deps, profile.id);
+    if (!current.ok) back('unavailable', search);
+    const placed = await savePreferences(deps, profile.id, startPreferences(input, current.value));
     if (!placed.ok) back('unavailable', search);
   }
   for (const step of START_CARD_STEPS) {

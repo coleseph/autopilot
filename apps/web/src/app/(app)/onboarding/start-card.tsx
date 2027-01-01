@@ -71,19 +71,48 @@ async function Results({ search, placeOpen }: { search: string; placeOpen: boole
   );
 }
 
+/** Only the place, for a person whose titles are saved already (a claim without a place). */
+function PlaceOnly() {
+  return (
+    <form action={saveStartAction} noValidate aria-labelledby="start-heading">
+      <PlaceFields />
+      <Button type="submit">Show me jobs</Button>
+    </form>
+  );
+}
+
 /** The titles and place card, for whichever of titles, profile and targets is current. */
-export function StartCard({ q, placeOpen }: { q: Query; placeOpen: boolean }) {
+export function StartCard({
+  q,
+  titlesOpen,
+  placeOpen,
+}: {
+  q: Query;
+  titlesOpen: boolean;
+  placeOpen: boolean;
+}) {
   const search = one(q.tq).trim().slice(0, 100);
   const error = one(q.start);
+  const alert = Object.hasOwn(START_ERROR_TEXT, error) ? (
+    <p role="alert">{START_ERROR_TEXT[error as keyof typeof START_ERROR_TEXT]}</p>
+  ) : null;
+  if (!titlesOpen) {
+    return (
+      <div id="start">
+        <p>Say where you can work. We show you real jobs that fit right after.</p>
+        {alert}
+        <PlaceOnly />
+      </div>
+    );
+  }
   return (
     <div id="start">
       <p>
         Say what job you want{placeOpen ? ' and where' : ''}. We show you real jobs that fit right
-        after, before you upload anything.
+        after, before you upload anything. Tick every title you want from one search; you can add
+        more on Profiles later.
       </p>
-      {Object.hasOwn(START_ERROR_TEXT, error) ? (
-        <p role="alert">{START_ERROR_TEXT[error as keyof typeof START_ERROR_TEXT]}</p>
-      ) : null}
+      {alert}
       <form method="get" role="search" aria-label="Search job titles" action="/onboarding#start">
         <label htmlFor="s-q">Job title</label>{' '}
         <input id="s-q" name="tq" type="search" defaultValue={search} maxLength={100} />{' '}

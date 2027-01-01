@@ -2,7 +2,7 @@
  * The start of onboarding on the web (T-853 D3, D5): the one form for titles and place, the words
  * around it, and the line on Today. Pure, so the server action and the pages share it.
  */
-import type { OnboardingView } from '@autopilot/contracts';
+import type { OnboardingView, Preferences } from '@autopilot/contracts';
 import { startProgress, type StartProgress } from '@autopilot/core';
 import type { PreferencesBody } from '@autopilot/app-client/profiles';
 
@@ -32,10 +32,19 @@ interface FormLike {
 
 const text = (v: FormDataEntryValue | null): string => (typeof v === 'string' ? v.trim() : '');
 
-/** Reads the start form. `placeNeeded` is false when the place step is already done (a claim). */
+/** What the card still has to ask: the titles, the place, or both (after a claim, one may be saved). */
+export interface StartNeeds {
+  readonly title: boolean;
+  readonly place: boolean;
+}
+
+/**
+ * Reads the start form. A place is a city or state, or Remote: Hybrid and In the office need a city.
+ * When the titles are saved already (a claim), the place alone is enough.
+ */
 export function parseStart(
   form: FormLike,
-  placeNeeded: boolean,
+  needs: StartNeeds,
 ): { ok: true; input: StartInput } | { ok: false; error: StartError } {
   const titleIds = [
     ...new Set(
@@ -45,32 +54,44 @@ export function parseStart(
         .filter((v) => ID.test(v)),
     ),
   ];
-  if (titleIds.length === 0) return { ok: false, error: 'no_title' };
+  if (needs.title && titleIds.length === 0) return { ok: false, error: 'no_title' };
   if (titleIds.length > MAX_START_TITLES) return { ok: false, error: 'too_many' };
   const place = text(form.get('place')).slice(0, PLACE_MAX);
   const modes = MODES.filter((m) => form.getAll('mode').includes(m));
-  if (placeNeeded && place === '' && modes.length === 0) return { ok: false, error: 'no_place' };
+  if (needs.place && place === '' && !modes.includes('remote')) {
+    return { ok: false, error: 'no_place' };
+  }
   const first = titleIds[0] ?? '';
   const firstTitle = text(form.get(`label:${first}`)).slice(0, 80);
   return { ok: true, input: { titleIds, firstTitle, place, modes } };
 }
 
-/** The preferences a first profile starts with: only the place and the modes; the rest is unset. */
-export function startPreferences(input: StartInput): PreferencesBody {
+/**
+ * The preferences after the card: what is saved already (a claim may have saved the lowest pay and
+ * the work type, T-869), with only the place and the work modes the card asked for changed.
+ */
+export function startPreferences(input: StartInput, current: Preferences): PreferencesBody {
   return {
-    compFloor: null,
-    compTarget: null,
-    compCurrency: 'USD',
-    compBasis: 'base',
-    locations: input.place === '' ? [] : [{ text: input.place }],
-    workModes: [...input.modes],
-    workTypes: [],
-    relocationOk: null,
-    companySizes: [],
-    industries: [],
-    excludedCompanyNames: [],
-    visaSponsorshipNeeded: null,
-    startDate: null,
+    compFloor: current.compFloor,
+    compTarget: current.compTarget,
+    compCurrency: current.compCurrency,
+    compBasis: current.compBasis,
+    locations:
+      input.place === ''
+        ? current.locations.map((l) => ({ text: l.text, radiusMiles: l.radiusMiles }))
+        : [{ text: input.place }],
+    workModes: input.modes.length === 0 ? [...current.workModes] : [...input.modes],
+    workTypes: [...current.workTypes],
+    relocationOk: current.relocationOk,
+    companySizes: [...current.companySizes],
+    industries: [...current.industries],
+    // As the preferences page sends them: by name, resolved again by the server.
+    excludedCompanyNames: [
+      ...current.excludedCompanies.map((c) => c.name),
+      ...current.unresolvedCompanyNames,
+    ],
+    visaSponsorshipNeeded: current.visaSponsorshipNeeded,
+    startDate: current.startDate,
   };
 }
 

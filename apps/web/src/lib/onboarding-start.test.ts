@@ -1,3 +1,4 @@
+import type { Preferences } from '@autopilot/contracts';
 import { buildView } from '@autopilot/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,6 +11,7 @@ import {
 
 const T1 = '0190f000-0000-7000-8000-000000000001';
 const T2 = '0190f000-0000-7000-8000-000000000002';
+const BOTH = { title: true, place: true };
 const form = (entries: [string, string][]) => {
   const f = new FormData();
   for (const [k, v] of entries) f.append(k, v);
@@ -29,7 +31,7 @@ describe('onboarding start card (T-853 D3)', () => {
         ['mode', 'remote'],
         ['mode', 'moon'],
       ]),
-      true,
+      BOTH,
     );
     expect(r).toEqual({
       ok: true,
@@ -43,27 +45,81 @@ describe('onboarding start card (T-853 D3)', () => {
   });
 
   it('refuses no title, too many titles, and no place while the place step is open', () => {
-    expect(parseStart(form([['place', 'Denver']]), true)).toEqual({ ok: false, error: 'no_title' });
+    expect(parseStart(form([['place', 'Denver']]), BOTH)).toEqual({ ok: false, error: 'no_title' });
     const six = Array.from(
       { length: 6 },
       (_, n) => ['titleId', `0190f000-0000-7000-8000-00000000001${String(n)}`] as [string, string],
     );
-    expect(parseStart(form(six), true)).toEqual({ ok: false, error: 'too_many' });
-    expect(parseStart(form([['titleId', T1]]), true)).toEqual({ ok: false, error: 'no_place' });
+    expect(parseStart(form(six), BOTH)).toEqual({ ok: false, error: 'too_many' });
+    expect(parseStart(form([['titleId', T1]]), BOTH)).toEqual({ ok: false, error: 'no_place' });
     // After a claim the place is saved already: titles alone are enough.
-    expect(parseStart(form([['titleId', T1]]), false).ok).toBe(true);
+    expect(parseStart(form([['titleId', T1]]), { title: true, place: false }).ok).toBe(true);
   });
 
-  it('starts the preferences with the place and the modes only', () => {
-    const body = startPreferences({
-      titleIds: [T1],
-      firstTitle: 'x',
-      place: '',
-      modes: ['remote'],
+  it('takes the place alone when the titles are saved, and Hybrid or In the office only with a city', () => {
+    const placeOnly = { title: false, place: true };
+    expect(parseStart(form([['place', 'Denver, CO']]), placeOnly)).toMatchObject({
+      ok: true,
+      input: { titleIds: [], place: 'Denver, CO' },
     });
-    expect(body.locations).toEqual([]);
-    expect(body.workModes).toEqual(['remote']);
-    expect(body.visaSponsorshipNeeded).toBeNull();
+    expect(parseStart(form([['mode', 'remote']]), placeOnly).ok).toBe(true);
+    for (const mode of ['hybrid', 'onsite']) {
+      expect(parseStart(form([['mode', mode]]), placeOnly)).toEqual({
+        ok: false,
+        error: 'no_place',
+      });
+    }
+  });
+
+  it('keeps what sign-up saved and changes only the place and the work modes', () => {
+    const current: Preferences = {
+      profileId: T1,
+      compFloor: 120_000,
+      compTarget: null,
+      compCurrency: 'USD',
+      compBasis: 'base',
+      locations: [],
+      workModes: [],
+      workTypes: ['permanent'],
+      relocationOk: null,
+      companySizes: [],
+      industries: [],
+      excludedCompanies: [{ id: T2, name: 'Acme' }],
+      unresolvedCompanyNames: [],
+      visaSponsorshipNeeded: true,
+      startDate: null,
+    };
+    const body = startPreferences(
+      { titleIds: [T1], firstTitle: 'x', place: 'Denver, CO', modes: ['remote'] },
+      current,
+    );
+    expect(body).toMatchObject({
+      compFloor: 120_000,
+      workTypes: ['permanent'],
+      visaSponsorshipNeeded: true,
+      excludedCompanyNames: ['Acme'],
+      locations: [{ text: 'Denver, CO' }],
+      workModes: ['remote'],
+    });
+    // No new place: the saved one stays.
+    const kept = startPreferences(
+      { titleIds: [], firstTitle: '', place: '', modes: ['remote'] },
+      {
+        ...current,
+        locations: [
+          {
+            text: 'Austin, TX',
+            kind: 'city',
+            city: 'Austin',
+            region: 'TX',
+            country: 'US',
+            resolved: true,
+            radiusMiles: 25,
+          },
+        ],
+      },
+    );
+    expect(kept.locations).toEqual([{ text: 'Austin, TX', radiusMiles: 25 }]);
   });
 
   it('says where the person stands and shows the jobs only between the place and the end of the start', () => {
