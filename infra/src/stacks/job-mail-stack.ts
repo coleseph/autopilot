@@ -9,6 +9,7 @@ import { forwardingHost } from '@autopilot/inbox/job-mail';
 import { GATE_METRIC, GATE_NAMESPACE } from '../../lambda/job-mail-gate/metric.js';
 import type { EnvConfig } from '../config.js';
 import { JobMailCopies } from '../constructs/job-mail-copies.js';
+import { JobMailSetupKey } from '../constructs/job-mail-setup-key.js';
 import { JobMailChangeAlarm } from '../constructs/job-mail-change-alarm.js';
 import { JobMailDns } from '../constructs/job-mail-dns.js';
 import { JobMailForward } from '../constructs/job-mail-forward.js';
@@ -52,6 +53,8 @@ export class JobMailStack extends Stack {
   public readonly store: JobMailStore;
   /** The 7-day readable copies: their bucket and key, apart from the raw mail (T-1015). */
   public readonly copies: JobMailCopies;
+  /** The key that seals Gmail's confirmation code until it is shown once (T-1017). */
+  public readonly setupKey: JobMailSetupKey;
   /** The mail service's roles; the services stack runs it with the image of the deploy. */
   public readonly sorter: JobMailSorterAccess;
   public readonly domain: string;
@@ -85,10 +88,16 @@ export class JobMailStack extends Stack {
       trailLogGroup: platform.trailLogGroup,
       retainData: config.retainData,
     });
+    this.setupKey = new JobMailSetupKey(this, 'SetupKey', {
+      envName,
+      alarmTopic: platform.alarmTopic,
+      trailLogGroup: platform.trailLogGroup,
+      retainData: config.retainData,
+    });
     // Attached from here: the platform stack must not depend on this one.
-    iam.Role.fromRoleName(this, 'ApiTaskRole', taskRoleName(envName, 'api')).addManagedPolicy(
-      this.copies.apiPolicy,
-    );
+    const apiRole = iam.Role.fromRoleName(this, 'ApiTaskRole', taskRoleName(envName, 'api'));
+    apiRole.addManagedPolicy(this.copies.apiPolicy);
+    apiRole.addManagedPolicy(this.setupKey.apiPolicy);
     const database = platform.database.instance;
     this.gate = new JobMailGate(this, 'Gate', {
       envName,
@@ -135,6 +144,7 @@ export class JobMailStack extends Stack {
       retainData: config.retainData,
     });
     this.sorter.taskRole.addManagedPolicy(this.copies.sorterPolicy);
+    this.sorter.taskRole.addManagedPolicy(this.setupKey.sorterPolicy);
     this.forwarder = new JobMailForwarderAccess(this, 'Forwarder', {
       envName,
       domain,

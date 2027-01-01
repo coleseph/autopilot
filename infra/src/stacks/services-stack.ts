@@ -152,6 +152,7 @@ export class ServicesStack extends Stack {
               bucket: jobMail.copies.bucket.bucketName,
               keyArn: jobMail.copies.key.keyArn,
             },
+            jobMailSetupKeyArn: jobMail.setupKey.key.keyArn,
             jobMailDomain: jobMail.domain,
             jobMailAddressKeyArn: jobMail.gate.addressKey.secretArn,
           }),

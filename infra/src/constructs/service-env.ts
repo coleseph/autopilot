@@ -105,6 +105,8 @@ export interface EnvInputs {
   /** Gmail settings, present only when the environment configures all of them (all or nothing). */
   readonly gmail?: GmailInputs;
   /** T-1015: where the 7-day readable copies of employers' replies lie; set when the job mail stack exists. */
+  /** T-1017: the key that opens Gmail's confirmation code. */
+  readonly jobMailSetupKeyArn?: string;
   readonly jobMailCopies?: { readonly bucket: string; readonly keyArn: string };
   /** T-1017: the mail domain, so the API can make addresses; its key comes as a secret (services-stack). */
   readonly jobMailDomain?: string;
@@ -162,6 +164,9 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
               JOB_MAIL_COPY_BUCKET: i.jobMailCopies.bucket,
               KMS_MAIL_COPY_KEY_ID: i.jobMailCopies.keyArn,
             }),
+        ...(i.jobMailSetupKeyArn === undefined
+          ? {}
+          : { KMS_MAIL_SETUP_KEY_ID: i.jobMailSetupKeyArn }),
         ...(i.jobMailDomain === undefined ? {} : { JOB_MAIL_DOMAIN: i.jobMailDomain }),
         // T-890: every deployed environment signs with KMS, so dev and staging prove it before prod.
         AUTH_SIGNING_KMS_KEY_ID: i.tokenSigning.signingAlias,

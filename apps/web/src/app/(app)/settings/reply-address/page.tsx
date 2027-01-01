@@ -143,6 +143,12 @@ export default async function ReplyAddressPage({ searchParams }: Props) {
           The address your rule sends to: <code>{a.forwardingAddress}</code>
         </p>
       )}
+      {a.forwardingAddress === null ? null : (
+        <p>
+          Set it up for <a href="/settings/reply-address/gmail">Gmail</a> or{' '}
+          <a href="/settings/reply-address/outlook">Outlook.com</a>.
+        </p>
+      )}
     </>
   );
 }

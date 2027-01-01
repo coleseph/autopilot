@@ -130,6 +130,7 @@ export class JobMailService extends Construct {
         // The readable copy is made only once an operator adds JOB_MAIL_COPIES=1 (T-1015).
         JOB_MAIL_COPY_BUCKET: jobMail.copies.bucket.bucketName,
         JOB_MAIL_COPY_KEY_ID: jobMail.copies.key.keyArn,
+        JOB_MAIL_SETUP_KEY_ID: jobMail.setupKey.key.keyArn,
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
         LLM_DAILY_CEILING_USD: String(config.llmDailyCeilingUsd),
