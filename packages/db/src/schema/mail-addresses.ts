@@ -207,7 +207,7 @@ export const mailForwards = pgTable(
     ),
     check(
       'mail_forwards_released_ck',
-      sql`${t.releasedFrom} is null or ${t.releasedFrom} in ('rejection', 'spam', 'virus', 'one_sender', 'too_many', 'refused')`,
+      sql`${t.releasedFrom} is null or ${t.releasedFrom} in ('rejection', 'spam', 'virus', 'one_sender', 'too_many', 'refused', 'unhandled')`,
     ),
   ],
 );

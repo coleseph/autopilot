@@ -242,3 +242,20 @@ export async function holdForVirus(tx: Tx, messageId: string): Promise<void> {
     UPDATE inbound_messages SET state = 'held', held_reason = 'virus'
      WHERE id = ${messageId} AND state IN ('waiting', 'held')`);
 }
+
+/**
+ * "Send it to me" (section 6): held messages of this person go out. Runs as the person through
+ * `app_mail_release`, which also stops at 200 a day. Returns how many were released; a message that
+ * is not held, or not theirs, is left alone and not counted.
+ */
+export async function releaseMail(tx: Tx, ids: readonly string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const list = sql.join(
+    ids.map((i) => sql`${i}`),
+    sql`, `,
+  );
+  const res = await tx.execute<{ n: number }>(
+    sql`SELECT app_mail_release(ARRAY[${list}]::uuid[]) AS n`,
+  );
+  return res.rows[0]?.n ?? 0;
+}

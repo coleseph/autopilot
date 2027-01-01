@@ -1,5 +1,5 @@
 {
-  "id": "4d2750fe-97de-4aeb-b26f-c6200efd991d",
+  "id": "add52c4a-70cc-4e11-98dc-7c262f98eb15",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -25440,7 +25440,7 @@
         },
         "mail_forwards_released_ck": {
           "name": "mail_forwards_released_ck",
-          "value": "\"mail_forwards\".\"released_from\" is null or \"mail_forwards\".\"released_from\" in ('rejection', 'spam', 'virus', 'one_sender', 'too_many', 'refused')"
+          "value": "\"mail_forwards\".\"released_from\" is null or \"mail_forwards\".\"released_from\" in ('rejection', 'spam', 'virus', 'one_sender', 'too_many', 'refused', 'unhandled')"
         }
       },
       "isRLSEnabled": false

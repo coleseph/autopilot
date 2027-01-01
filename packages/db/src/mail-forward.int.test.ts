@@ -19,6 +19,7 @@ import {
   loadForward,
   markAccepted,
   markDelivered,
+  releaseMail,
   resumeForwarding,
 } from './mail-forward.js';
 
@@ -195,5 +196,50 @@ describe.skipIf(DATABASE_URL === undefined)('app_mail_forward_claim', () => {
       [m],
     );
     expect(rows[0]).toEqual({ held_reason: 'refused' });
+  });
+
+  it('"send it to me": the person releases their own held mail, with a text version for a virus, up to 200 a day', async () => {
+    const appData = await loginDataAccess(tdb, 'app');
+    try {
+      const a = await person();
+      const b = await person();
+      const mine = await waiting(a, 'interview', 5);
+      const virus = await waiting(a, 'interview', 5);
+      const theirs = await waiting(b, 'interview', 5);
+      await tdb.pool.query(
+        "UPDATE inbound_messages SET state = 'held', held_reason = 'spam' WHERE id = $1",
+        [mine],
+      );
+      await tdb.pool.query(
+        "UPDATE inbound_messages SET state = 'held', held_reason = 'virus' WHERE id = $1",
+        [virus],
+      );
+      await tdb.pool.query(
+        "UPDATE inbound_messages SET state = 'held', held_reason = 'spam' WHERE id = $1",
+        [theirs],
+      );
+      const n = await appData.withUserTx(a.user, (tx) => releaseMail(tx, [mine, virus, theirs]));
+      expect(n).toBe(2);
+      const rows = await tdb.pool.query(
+        `SELECT i.state, f.released_from, f.text_wanted_at IS NOT NULL AS text FROM inbound_messages i
+           JOIN mail_forwards f ON f.message_id = i.id WHERE i.id = ANY($1) ORDER BY f.released_from`,
+        [[mine, virus]],
+      );
+      expect(rows.rows).toEqual([
+        { state: 'waiting', released_from: 'spam', text: false },
+        { state: 'waiting', released_from: 'virus', text: true },
+      ]);
+      expect(
+        (await tdb.pool.query('SELECT state FROM inbound_messages WHERE id = $1', [theirs]))
+          .rows[0],
+      ).toEqual({ state: 'held' });
+      const many = Array.from({ length: 201 }, () => randomUUID());
+      const refused = await appData
+        .withUserTx(a.user, (tx) => releaseMail(tx, many))
+        .catch((e: { cause?: { message?: string } }) => e.cause?.message ?? '');
+      expect(refused).toContain('release_limit');
+    } finally {
+      await appData.close();
+    }
   });
 });

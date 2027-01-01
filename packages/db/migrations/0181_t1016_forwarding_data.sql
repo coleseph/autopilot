@@ -41,7 +41,7 @@ CREATE TABLE "mail_forwards" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "mail_forwards_tries_ck" CHECK ("tries" >= 0),
 	CONSTRAINT "mail_forwards_result_ck" CHECK ("last_result" is null or "last_result" in ('bounced', 'soft_bounced', 'complained', 'rejected_form', 'rejected_virus', 'refused_address', 'no_word')),
-	CONSTRAINT "mail_forwards_released_ck" CHECK ("released_from" is null or "released_from" in ('rejection', 'spam', 'virus', 'one_sender', 'too_many', 'refused'))
+	CONSTRAINT "mail_forwards_released_ck" CHECK ("released_from" is null or "released_from" in ('rejection', 'spam', 'virus', 'one_sender', 'too_many', 'refused', 'unhandled'))
 );--> statement-breakpoint
 ALTER TABLE "mail_forwards" ADD CONSTRAINT "mail_forwards_message_id_inbound_messages_id_fk" FOREIGN KEY ("message_id") REFERENCES "public"."inbound_messages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mail_forwards" ADD CONSTRAINT "mail_forwards_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
