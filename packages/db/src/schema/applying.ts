@@ -341,6 +341,10 @@ export const autoAttempts = pgTable(
     index('auto_attempts_application_idx').on(t.applicationId),
     uniqueIndex('auto_attempts_active_key')
       .on(t.applicationId)
+      .where(sql`${t.state} in ('issued', 'bundle_served', 'submit_intent')`),
+    // T-957: the same with `permit_issued`. The key above goes once no release before it runs.
+    uniqueIndex('auto_attempts_open_key')
+      .on(t.applicationId)
       .where(sql`${t.state} in ('issued', 'bundle_served', 'permit_issued', 'submit_intent')`),
     // T-957: a person's browser runs one send at a time.
     uniqueIndex('auto_attempts_extension_active_key')
