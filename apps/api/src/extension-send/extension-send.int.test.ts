@@ -220,6 +220,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
     expect(await next()).toEqual({ idle: 'nothing_waiting' });
   });
 
+  it('T-1014: a second address is not handed to a browser, which cannot use one yet', async () => {
+    const id = await waiting();
+    await q('UPDATE application_answers SET answer_ref = $2 WHERE application_id = $1', [
+      id,
+      `jobs_email:${profileId}`,
+    ]);
+    const attempt = await claim();
+    expect(JSON.stringify(attempt)).toContain('a+jobs@x.test');
+    expect(attempt).not.toHaveProperty('fallbacks');
+  });
+
   it('hands out one at a time, the oldest first, and takes back what a browser lost', async () => {
     const [first, second] = [await waiting(), await waiting()];
     const a = await claim();
