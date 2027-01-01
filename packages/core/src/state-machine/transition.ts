@@ -171,9 +171,7 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
       throw new InvalidTransitionError('undo_not_allowed', app.state, input.event);
     }
     // T-708: only `approve` enters `approved`, so the approval time is always the approval itself.
-    return ['approved', 'auto_ready'].includes(input.undoTo)
-      ? 'awaiting_review'
-      : input.undoTo;
+    return ['approved', 'auto_ready'].includes(input.undoTo) ? 'awaiting_review' : input.undoTo;
   }
   if (edge.to === 'revert') {
     // Only the user undoes an email's move, and only to the state that move started from.
@@ -343,9 +341,8 @@ function checkDeferAndUndo(
 }
 
 /**
- * T-1021: "I sent it myself". Only a person says it (`user_reported`, never an agent, worker or
- * email), and from `auto_ready` and `needs_you` it is the only reason that is accepted. The reason
- * belongs to this event alone.
+ * T-1021: "I sent it myself". Only a person says it: `user_reported`, the only reason accepted from
+ * `auto_ready` and `needs_you`, and it belongs to this event alone.
  */
 function checkSelfReported(
   from: ApplicationState,
