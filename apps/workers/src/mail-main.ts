@@ -69,6 +69,16 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
   const gateway = buildGateway({ cfg, data, fallbacks });
   for (const tag of fallbacks)
     log.warn('dev stand-in in use', { component: tag, outcome: 'fallback' });
+  // The bucket and key may be set while the switch is off: copies already made are still removed.
+  const copier =
+    cfg.JOB_MAIL_COPY_BUCKET === undefined || cfg.JOB_MAIL_COPY_KEY_ID === undefined
+      ? undefined
+      : s3CopyMaker(
+          clients.copyS3 ?? new S3Client(region),
+          cfg.JOB_MAIL_COPY_BUCKET,
+          clients.kms ?? new AwsKms(new KMSClient(region)),
+          cfg.JOB_MAIL_COPY_KEY_ID,
+        );
   const shared = {
     data,
     store: s3JobMailStore(clients.s3 ?? new S3Client(region), cfg.JOB_MAIL_BUCKET),
@@ -84,20 +94,13 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
     model: (userId) => createGatewayEmailModel(gateway, userId),
     screen: screenStartText,
     // Off until an operator sets JOB_MAIL_COPIES=1 (T-1015, Security's ruling).
-    ...(cfg.JOB_MAIL_COPIES === '1' &&
-    cfg.JOB_MAIL_COPY_BUCKET !== undefined &&
-    cfg.JOB_MAIL_COPY_KEY_ID !== undefined
-      ? {
-          copies: s3CopyMaker(
-            clients.copyS3 ?? new S3Client(region),
-            cfg.JOB_MAIL_COPY_BUCKET,
-            clients.kms ?? new AwsKms(new KMSClient(region)),
-            cfg.JOB_MAIL_COPY_KEY_ID,
-          ),
-        }
-      : {}),
+    ...(cfg.JOB_MAIL_COPIES === '1' && copier !== undefined ? { copies: copier } : {}),
   });
-  const tidy = (signal: AbortSignal) => tidyJobMail(shared, signal);
+  const tidy = (signal: AbortSignal) =>
+    tidyJobMail(
+      { ...shared, ...(copier === undefined ? {} : { copies: { delete: copier.discard } }) },
+      signal,
+    );
   return { log, data, sorter, tidy, sqs: clients.sqs ?? new SQSClient(region) };
 }
 

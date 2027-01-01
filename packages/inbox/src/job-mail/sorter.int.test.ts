@@ -22,7 +22,7 @@ import {
 } from './__tests__/mail-world.js';
 import type { CopyMaker } from './copy.js';
 import { readRawMail } from './raw-mail.js';
-import { createJobMailSorter, type SortResult } from './sorter.js';
+import { createJobMailSorter, type JobMailSorterDeps, type SortResult } from './sorter.js';
 
 const KEY = Buffer.alloc(32, 9);
 const DOMAIN = 'replies.example.test';
@@ -109,7 +109,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     const log = (...args: unknown[]) => {
       logged.push(JSON.stringify(args));
     };
-    const deps = {
+    const deps: JobMailSorterDeps = {
       data: sorterData,
       store: {
         read: (k) => Promise.resolve(store.get(k) ?? null),

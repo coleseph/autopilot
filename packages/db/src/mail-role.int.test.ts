@@ -120,6 +120,7 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
             AND has_function_privilege('autopilot_mail', p.oid, 'EXECUTE') ORDER BY 1`,
       ),
     ).toEqual([
+      'app_mail_copies_due',
       'app_mail_objects',
       'app_mail_recipient',
       'llm_budget_release',
@@ -129,7 +130,7 @@ describe.skipIf(DATABASE_URL === undefined)('the sorter’s role (T-1014)', () =
     expect(
       await names(
         `SELECT DISTINCT r.rolname AS n FROM pg_roles r, pg_proc p
-          WHERE p.proname IN ('app_mail_recipient', 'app_mail_objects') AND NOT r.rolsuper AND r.rolname LIKE 'autopilot\\_%'
+          WHERE p.proname IN ('app_mail_recipient', 'app_mail_objects', 'app_mail_copies_due') AND NOT r.rolsuper AND r.rolname LIKE 'autopilot\\_%'
             AND has_function_privilege(r.oid, p.oid, 'EXECUTE') ORDER BY 1`,
       ),
     ).toEqual(['autopilot_mail', 'autopilot_mail_login', 'autopilot_migrator']);

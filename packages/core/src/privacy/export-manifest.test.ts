@@ -67,6 +67,12 @@ describe('export plan', () => {
     expect(columns.find((c) => c.name === 'sender_key')?.treatment).toBe('omit');
   });
 
+  it('T-1015: the wrapped key of a readable copy is never exported, and the text is read in the app', () => {
+    const columns = plan.find((p) => p.table === 'inbound_messages')?.columns ?? [];
+    expect(columns.find((c) => c.name === 'wrapped_key')?.treatment).toBe('omit');
+    expect(columns.find((c) => c.name === 'copy_at')?.treatment).toBe('plain');
+  });
+
   it('every S3 value column is either decrypted, a pointer, or omitted: never exported as plain ciphertext', () => {
     for (const t of REGISTER.filter((r) => r.owner === 'user'))
       for (const col of t.columns.filter((c) => c.cls === 'S3' && c.flags.includes('E')))

@@ -345,4 +345,62 @@ describe.skipIf(DATABASE_URL === undefined)('limits and clean-up of employers’
     daysLater(7);
     expect(await tidy()).toMatchObject({ deleted: 1 });
   });
+
+  describe('T-1015: the readable copies end after 7 days', () => {
+    const made = new Set<string>();
+    const copyDeps = (fail = false) => ({
+      ...deps(),
+      copies: {
+        delete: (o: string) => {
+          if (fail) return Promise.reject(new Error('away'));
+          made.delete(o);
+          return Promise.resolve();
+        },
+      },
+    });
+    const copyOf = async (userId: string) =>
+      (
+        await tdb.pool.query<{ copy_object: string | null; has_key: boolean }>(
+          'SELECT copy_object, wrapped_key IS NOT NULL AS has_key FROM inbound_messages WHERE user_id = $1',
+          [userId],
+        )
+      ).rows;
+    const giveCopy = async (userId: string, object: string, ageDays: number) => {
+      made.add(object);
+      await tdb.pool.query(
+        `UPDATE inbound_messages SET copy_object = $2, wrapped_key = '\\x01',
+                copy_at = $3 WHERE user_id = $1`,
+        [userId, object, new Date(clock - ageDays * DAY)],
+      );
+    };
+
+    it('deletes the object and forgets the key at 7 days, and not a minute before', async () => {
+      const p = await person();
+      await sorter.handle(announce(p.address, {}));
+      await giveCopy(p.id, 'c-1', 7 - 1 / 1440);
+      await tidyJobMail(copyDeps());
+      expect(await copyOf(p.id)).toEqual([{ copy_object: 'c-1', has_key: true }]);
+      clock += 2 * 60_000;
+      expect(await tidyJobMail(copyDeps())).toMatchObject({ copies: 1 });
+      expect(await copyOf(p.id)).toEqual([{ copy_object: null, has_key: false }]);
+      expect(made.has('c-1')).toBe(false);
+    });
+
+    it('a failed delete keeps the row so that the next hour tries again', async () => {
+      const p = await person();
+      await sorter.handle(announce(p.address, {}));
+      await giveCopy(p.id, 'c-2', 8);
+      expect(await tidyJobMail(copyDeps(true))).toMatchObject({ copies: 0, failed: 1 });
+      expect(await copyOf(p.id)).toEqual([{ copy_object: 'c-2', has_key: true }]);
+      expect(await tidyJobMail(copyDeps())).toMatchObject({ copies: 1 });
+    });
+
+    it('with copies off, nothing is asked of the database or the bucket', async () => {
+      const p = await person();
+      await sorter.handle(announce(p.address, {}));
+      await giveCopy(p.id, 'c-3', 9);
+      expect(await tidy()).toMatchObject({ copies: 0 });
+      expect(await copyOf(p.id)).toEqual([{ copy_object: 'c-3', has_key: true }]);
+    });
+  });
 });

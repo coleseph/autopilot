@@ -117,3 +117,27 @@ An `unhandled` message was never checked by us: SES's word about spam and viruse
 - **`autopilot-<env>-job-mail-path-changed`**: somebody changed the receipt rules, the topic, the bucket or a record of the zone. A deploy of this stack and section 4 page too, so say so to whoever is on call before. If nobody did either, treat it as an incident: look at who and what in CloudTrail, and put it back with a deploy.
 - **`autopilot-<env>-job-mail-unknown`** (over 2,000 in an hour): someone may be trying out addresses. SES can block a server by IP (`create-receipt-filter`). We never answer such mail.
 - **`autopilot-<env>-JobMailKeyUsedByOther`**: something other than the two mail services opened mail or tried to. Treat it as an incident (incident-response.md). Reading a person's mail by hand is not allowed, also not to help them.
+
+## 8. The readable copy (T-1015)
+
+The text of a reply to an application address can be read in the app for 7 days (T-1013 section 5). It lies in its own
+bucket (`job-mail-copies`) under its own key (`alias/autopilot/<env>/job-mail-copy`), one data key per message. It is
+made by the mail service only while `JOB_MAIL_COPIES=1`, which nobody has set at the start; the bucket and key are
+already in its environment, so the clean-up removes copies even when the switch goes off again.
+
+**Turn it on** (Security reads the pull request first): set `JOB_MAIL_COPIES=1` in the mail service's environment and
+deploy. Then send a message from an address of ours to a test person and open it in the app.
+
+**Alarms** (all page): `JobMailCopyKeyOpenedByOther` (any role but the API opened the copy key),
+`JobMailCopyKeyMadeByOther` (any role but the mail service made a key under it), `JobMailCopyKeyManyOpens` (the API
+opened over 500 in an hour; the app itself limits a person to 120 an hour). A change to the copy bucket's policy,
+lifecycle, encryption or public access block pages with the mail bucket's (`job-mail-path-changed`).
+
+**What is never copied:** way 2 mail, anything that SES marked as spam or with a virus, held mail (except a rejection
+kept for the summary, T-1016), and any message with a sign of a sign-in code or a reset link, whatever the classifier
+called it (`looksLikeSignInMail`, packages/inbox/src/job-mail/copy.ts). A copy that fails never stops sorting or
+forwarding; the message is simply without a copy.
+
+**End of a copy:** the app refuses it 7 days after the message arrived. The hourly clean-up deletes the object and clears
+the wrapped key 7 days after the copy was made (`copies=` in the `job mail tidied` line). A copy that cannot be deleted
+is tried again the next hour and shows as `failed`. The bucket's rule (8 days) is only the backstop.

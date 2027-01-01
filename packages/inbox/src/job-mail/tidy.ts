@@ -10,6 +10,8 @@
  * Two of these at the same time do no harm. Logs carry counts only.
  */
 import {
+  clearMailCopy,
+  copiesDue,
   endHeldMail,
   findMailObjects,
   findMailRecipient,
@@ -24,6 +26,8 @@ import type { JobMailShelf, JobMailSorterDeps, StoredMail } from './sorter.js';
 const DAY_MS = 86_400_000;
 /** In days. `renew` leaves a week before the backstop of the bucket (infra: job-mail-store.ts). */
 const TIDY_DAYS = { told: 7, renew: 13, unhandled: 1, untold: 8 } as const;
+/** A readable copy lives this long from when it was made (the app also checks the arrival). */
+const COPY_DAYS = 7;
 const HEAVY_BYTES = 1024 ** 3;
 const PREFIX = 'application/';
 
@@ -32,6 +36,8 @@ interface JobMailTidyDeps extends Pick<JobMailSorterDeps, 'key' | 'domain' | 'pa
   readonly store: JobMailShelf;
   readonly logger?: Logger;
   readonly now?: () => Date;
+  /** Deletes a readable copy's object (T-1015). Absent while copies are off. */
+  readonly copies?: { delete(object: string): Promise<void> };
 }
 
 interface TidyResult {
@@ -50,6 +56,8 @@ interface TidyResult {
   heavy: number;
   /** Could not be handled this time. The next hour tries again. */
   failed: number;
+  /** Readable copies whose 7 days were over: the object deleted and the key forgotten. */
+  copies: number;
 }
 
 const lookup = { scope: 'job_mail_lookup' } as const;
@@ -136,6 +144,40 @@ async function tidyOne(
     sum.untold += 1;
 }
 
+/** The readable copies whose 7 days are over: delete the object first, then forget the key. A failure is tried again next hour. */
+async function tidyCopies(
+  deps: JobMailTidyDeps,
+  now: Date,
+  sum: TidyResult,
+  signal?: AbortSignal,
+): Promise<void> {
+  const copies = deps.copies;
+  if (copies === undefined) return;
+  const before = new Date(now.getTime() - COPY_DAYS * DAY_MS);
+  const due = await deps.data.withSystemTxIfAny(
+    { ...lookup, reason: 'copies due', trace: currentOrigin() },
+    (tx) => copiesDue(tx, before, 500),
+    (rows) => rows.length,
+  );
+  for (const c of due) {
+    if (signal?.aborted === true) return;
+    try {
+      await copies.delete(c.object);
+      await deps.data.withSystemTx(
+        { scope: 'job_mail', userId: c.userId, reason: 'copy ends', trace: currentOrigin() },
+        (tx) => clearMailCopy(tx, c),
+      );
+      sum.copies += 1;
+    } catch (e) {
+      sum.failed += 1;
+      deps.logger?.warn('job mail copy not removed', {
+        outcome: 'failed',
+        errorCode: e instanceof Error ? e.name : 'unknown',
+      });
+    }
+  }
+}
+
 async function tidy(deps: JobMailTidyDeps, signal?: AbortSignal): Promise<TidyResult> {
   const now = (deps.now ?? (() => new Date()))();
   const sum: TidyResult = {
@@ -148,6 +190,7 @@ async function tidy(deps: JobMailTidyDeps, signal?: AbortSignal): Promise<TidyRe
     overdue: 0,
     heavy: 0,
     failed: 0,
+    copies: 0,
   };
   const heldBytes = new Map<string, number>();
   for await (const page of deps.store.list(PREFIX)) {
@@ -180,6 +223,7 @@ async function tidy(deps: JobMailTidyDeps, signal?: AbortSignal): Promise<TidyRe
       }
     }
   }
+  await tidyCopies(deps, now, sum, signal);
   sum.heavy = [...heldBytes.values()].filter((b) => b > HEAVY_BYTES).length;
   const words = (names: readonly (keyof TidyResult)[]) =>
     names.map((n) => `${n}=${String(sum[n])}`).join(' ');
@@ -187,7 +231,7 @@ async function tidy(deps: JobMailTidyDeps, signal?: AbortSignal): Promise<TidyRe
   if (sum.failed === 0)
     deps.logger?.info('job mail tidied', {
       count: sum.seen,
-      outcome: words(['deleted', 'renewed', 'unhandled']),
+      outcome: words(['deleted', 'renewed', 'unhandled', 'copies']),
     });
   if (sum.unhandled + sum.lost + sum.untold + sum.overdue + sum.heavy > 0)
     deps.logger?.error('job mail needs a look', {

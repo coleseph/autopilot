@@ -377,3 +377,24 @@ export async function findMailCopy(
     readableUntil: new Date(r.readable_until),
   };
 }
+
+/** A copy whose 7 days are over. Under the scope `job_mail_lookup`; ids and the object's name only. */
+export interface DueCopy {
+  readonly id: string;
+  readonly userId: string;
+  readonly object: string;
+}
+
+export async function copiesDue(tx: Tx, before: Date, limit: number): Promise<DueCopy[]> {
+  const res = await tx.execute<{ id: string; user_id: string; copy_object: string }>(
+    sql`SELECT * FROM app_mail_copies_due(${before.toISOString()}::timestamptz, ${limit}::integer)`,
+  );
+  return res.rows.map((r) => ({ id: r.id, userId: r.user_id, object: r.copy_object }));
+}
+
+/** Forgets a copy after its object was deleted: the key goes with it, so nothing could open it again. */
+export async function clearMailCopy(tx: Tx, copy: DueCopy): Promise<void> {
+  await tx.execute(sql`
+    UPDATE inbound_messages SET wrapped_key = NULL, copy_object = NULL, copy_at = NULL
+     WHERE id = ${copy.id} AND user_id = ${copy.userId} AND copy_object = ${copy.object}`);
+}
