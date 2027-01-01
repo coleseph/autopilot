@@ -31,7 +31,18 @@ const BANNED: readonly string[] = [
   'localStorage',
   'indexedDB',
   'document.cookie',
+  'location.assign',
+  'location.replace',
+  'location.reload',
+  'window.open',
+  'WebSocket',
+  'EventSource',
+  'postMessage',
+  'history.pushState',
 ];
+
+/** Setting the address, in any spelling. Reading it is how the script checks where it is. */
+const SETS_ADDRESS = /\blocation(\.href)?\s*=(?!=)/;
 
 const WATCH_BANNED: readonly string[] = ['DataTransfer', '.selected =', '.files =', 'setter.call'];
 
@@ -52,6 +63,7 @@ export function checkStepBundle(code: string, kind: StepBundleKind): string[] {
   const found: string[] = [];
   for (const word of [...BANNED, ...(kind === 'watch' ? WATCH_BANNED : [])])
     if (code.includes(word)) found.push(`contains ${word}`);
+  if (SETS_ADDRESS.test(code)) found.push('sets the page address');
   for (const [name, pattern] of Object.entries(COUNTED)) {
     const n = (code.match(pattern) ?? []).length;
     const limit = LIMITS[kind][name] ?? 0;

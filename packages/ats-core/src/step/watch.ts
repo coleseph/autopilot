@@ -8,10 +8,7 @@
  */
 import { captureDomSnapshot } from '../dom/snapshot.js';
 import { atPinnedPlace, type StepSpec, type StepTenant } from './fill-step.js';
-import { pageKindOf, type PageKind } from './page-kind.js';
-
-export const ACCOUNT_SELECTOR =
-  'input[type="password"],input[autocomplete~="one-time-code"],input[autocomplete~="current-password"],input[autocomplete~="new-password"]';
+import { ACCOUNT_SELECTOR, pageKindOf, type PageKind } from './page-kind.js';
 
 export interface WatchedDocument {
   querySelector(selector: string): unknown;

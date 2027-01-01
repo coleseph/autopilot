@@ -140,4 +140,32 @@ describe('the one press: an answer choice only (T-754 AC 1)', () => {
     expect(isNavigationName('Next step')).toBe(true);
     expect(isNavigationName('  SUBMIT ')).toBe(true);
   });
+
+  it('sees a link or button through a slot and a shadow root', () => {
+    const link = node({ tag: 'A', parent: body });
+    // The choice sits in a shadow tree whose host is inside the link.
+    const host = node({ tag: 'X-CHOICES', parent: link });
+    const field: ChoiceNode = { ...node({ tag: 'FIELDSET' }), getRootNode: () => ({ host }) };
+    const inShadow = node({ tag: 'INPUT', attrs: { type: 'radio' }, parent: field });
+    expect(pressRefusal(inShadow, field)).toBe('inside_link_or_button');
+
+    // The choice is slotted into a button's slot; its own parent is harmless.
+    const button = node({ tag: 'BUTTON', parent: body });
+    const slot = node({ tag: 'SLOT', parent: button });
+    const plain = node({ tag: 'FIELDSET', parent: body });
+    const slotted: ChoiceNode = {
+      ...node({ tag: 'INPUT', attrs: { type: 'checkbox' }, parent: plain }),
+      assignedSlot: slot,
+    };
+    expect(pressRefusal(slotted, plain)).not.toBeNull();
+
+    // A shadow tree with nothing activating above it is fine.
+    const calm = node({ tag: 'X-CHOICES', parent: form });
+    const calmField: ChoiceNode = {
+      ...node({ tag: 'FIELDSET' }),
+      getRootNode: () => ({ host: calm }),
+    };
+    const ok = node({ tag: 'INPUT', attrs: { type: 'radio' }, parent: calmField });
+    expect(pressRefusal(ok, calmField)).toBeNull();
+  });
 });

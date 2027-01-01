@@ -8,6 +8,12 @@ describe('empty or not (T-754 AC 4)', () => {
     expect(textIsEmpty({ value: 'Ada' })).toBe(false);
   });
 
+  it('a half-typed date or number reads as an empty value and is still something', () => {
+    expect(textIsEmpty({ value: '', validity: { badInput: true } })).toBe(false);
+    expect(textIsEmpty({ value: '', validity: { badInput: false } })).toBe(true);
+    expect(textIsEmpty({ value: '', validity: null })).toBe(true);
+  });
+
   it('a file field is empty with no file', () => {
     expect(fileIsEmpty({ files: null })).toBe(true);
     expect(fileIsEmpty({ files: { length: 0 } })).toBe(true);

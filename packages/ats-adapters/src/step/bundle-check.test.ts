@@ -72,6 +72,11 @@ describe('T-754 AC 1: the check catches a planted violation', () => {
     ['a page watcher', `new MutationObserver(() => undefined);`, 'contains MutationObserver'],
     ['a request from the page', `void fetch('/x');`, 'contains fetch('],
     ['moving the focus', `document.body.focus();`, 'contains .focus('],
+    ['going to another address', `location.href = '/next';`, 'sets the page address'],
+    ['assigning the address', `location.assign('/next');`, 'contains location.assign'],
+    ['opening a window', `window.open('/next');`, 'contains window.open'],
+    ['a socket', `new WebSocket('wss://x.example');`, 'contains WebSocket'],
+    ['a message to the page', `window.postMessage('x', '*');`, 'contains postMessage'],
   ];
   it.each(planted)('%s in the step script', async (_name, line, expected) => {
     const code = await bundleSource(`import './entry-step.ts';\n${line}`);

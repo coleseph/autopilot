@@ -42,6 +42,7 @@ const SIGNATURE = [
   /\bdate signed\b/,
   /\bsignature date\b/,
   /\binitials\b/,
+  /\btoday'?s date\b/,
 ];
 
 const CERTIFICATION = [
@@ -71,6 +72,14 @@ const CONSENT = [
   /\bnewsletter\b/,
   /\bbackground check\b/,
   /\bgdpr\b/,
+  /\bi have read\b/,
+  /\bread and (understood|understand|agree|accept)/,
+  /\bby (checking|ticking|selecting|clicking|submitting)\b/,
+  /\b(may|can) we contact you\b/,
+  /\bcontact (you|me) about\b/,
+  /\b(allow|permit) us to\b/,
+  /\bdsgvo\b/,
+  /\b(ich stimme|einwilligung|datenschutz|j'accepte|acepto|consentement|consentimiento)\b/,
 ];
 
 const NAME_PARTS: readonly [NeverFill, RegExp][] = [
@@ -95,9 +104,78 @@ const normal = (s: string | undefined): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** The never-fill class of a field, or null when it may be considered for filling. */
-export function neverFillClass(words: FieldWords): NeverFill | null {
-  const text = `${normal(words.label)} | ${normal(words.groupLabel)}`;
+/**
+ * Sensitive questions (S3: self-identification, disability, veteran status, criminal history, birth
+ * date), told from the field's own words. A hit is filled only when its key is on the one list of
+ * D10, whatever table or saved answer points at it; the server refuses the same keys (part 3).
+ */
+const SENSITIVE = [
+  /\b(gender|sex|pronouns?|transgender|non-?binary|sexual orientation|lgbt\w*)\b/,
+  /\b(race|racial|ethnic\w*|hispanic|latin[oax]|indigenous|aboriginal)\b/,
+  /\b(disabilit\w*|disabled|impairment|accommodations?)\b/,
+  /\b(veteran|military (status|service)|armed forces|protected veteran)\b/,
+  /\b(criminal|convict\w*|felon\w*|misdemeanou?r|arrest\w*|offen[cs]es?|court record)\b/,
+  /\b(date of birth|birth ?date|birthday|dob|year of birth|your age|how old)\b/,
+  /\b(marital status|religio\w*|citizenship status|national origin|self-?identif\w*)\b/,
+  /\b(eeo|equal (employment )?opportunity|voluntary (self|disclosure))\b/,
+];
+const SENSITIVE_NAMES =
+  /(^|[^a-z])(gender|ethnic|race|disab|veteran|criminal|convict|felony|dob|birth|eeo|selfid|self_id)/;
+
+/** True when the field's own words ask a sensitive question. Choice labels count. */
+export function isSensitiveWords(words: FieldWords, choiceLabels: readonly string[] = []): boolean {
+  const text = [words.label, words.groupLabel, ...choiceLabels].map(normal).join(' | ');
+  if (SENSITIVE.some((p) => p.test(text))) return true;
+  return SENSITIVE_NAMES.test(
+    `${(words.name ?? '').toLowerCase()} ${(words.id ?? '').toLowerCase()}`,
+  );
+}
+
+const ENGLISH_WORDS = new Set(
+  (
+    'a an the of to in on at for from with by about and or if is are was do does did have has will ' +
+    'would can could should may what which who when where why how your you we our this that any ' +
+    'please not yes no'
+  ).split(' '),
+);
+const FOREIGN_WORDS = new Set(
+  (
+    'ich sie und der das nicht mit fur von ist ein eine haben wir ihr ihre bitte oder je vous nous ' +
+    'les des est et pour avec votre vos une el los las para con que usted su por del een het ik ' +
+    'uw og jeg och jag du din avez etes sind'
+  ).split(' '),
+);
+
+/** True when a text holds a character outside printable ASCII and common typographic marks. */
+export function isOutsideEnglishLetters(text: string): boolean {
+  return /[^\s -~\u2018-\u201d\u2013\u2014\u2026]/.test(text);
+}
+
+/**
+ * Whether a label reads as English. The never-fill and sensitive patterns are English, so a label in
+ * another language cannot be screened: on the saved-question way it is the person's (Security's
+ * review of part 1). It needs one common English word, no letter outside ASCII and no common word of
+ * another language. A short label with none of these is left to the person too.
+ */
+export function looksEnglish(label: string): boolean {
+  if (isOutsideEnglishLetters(label)) return false;
+  const tokens = normal(label)
+    .split(/[ '-]+/)
+    .filter((t) => t !== '');
+  if (tokens.some((t) => FOREIGN_WORDS.has(t))) return false;
+  return tokens.some((t) => ENGLISH_WORDS.has(t));
+}
+
+/**
+ * The never-fill class of a field, or null when it may be considered for filling. The labels of its
+ * choices are read too: a group called "Almost done" with the choice "I agree to the terms" is a
+ * consent.
+ */
+export function neverFillClass(
+  words: FieldWords,
+  choiceLabels: readonly string[] = [],
+): NeverFill | null {
+  const text = [words.label, words.groupLabel, ...choiceLabels].map(normal).join(' | ');
   for (const [cls, patterns] of CLASSES) if (patterns.some((p) => p.test(text))) return cls;
   const names = `${(words.name ?? '').toLowerCase()} ${(words.id ?? '').toLowerCase()}`;
   for (const [cls, pattern] of NAME_PARTS) if (pattern.test(names)) return cls;

@@ -16,7 +16,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { bundle } from './fixtures/build.js';
-import { CONFIRMATION, MOVES_ON, SIGN_IN } from './fixtures/pages.js';
+import { CONFIRMATION, INSERTS, MOVES_ON, SIGN_IN } from './fixtures/pages.js';
 
 const FORM = readFileSync(new URL('./fixtures/form.html', import.meta.url), 'utf8');
 const PINNED = { tenant: 'FixtureCo', job: '123' };
@@ -65,7 +65,9 @@ beforeAll(async () => {
         ? SIGN_IN
         : path.endsWith('/moves')
           ? MOVES_ON
-          : FORM;
+          : path.endsWith('/inserts')
+            ? INSERTS
+            : FORM;
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(body);
   });
@@ -182,6 +184,21 @@ describe('T-754: one press fills one step of our own saved form', () => {
     const answer = await press(page);
     expect(answer.result).toMatchObject({ status: 'page_moved', filledKeys: ['work.authorized'] });
     expect(await page.inputValue('#ph')).toBe('');
+    await page.close();
+  });
+
+  it('T-754 AC 4: a field the page adds during the fill never gets another field\u2019s value', async () => {
+    const page = await open('/step-fixture/FixtureCo/123/inserts');
+    await page.addScriptTag({ content: stepJs });
+    const answer = await press(page);
+    expect(await page.inputValue('[name="first_name"]')).toBe('Ada');
+    // The page added "Passport number" where the phone field stood. It stays empty.
+    expect(await page.inputValue('[name="extra"]')).toBe('');
+    const phone = await page.inputValue('[name="phone"]');
+    expect(['', '555 0100']).toContain(phone);
+    const result = answer.result as Exclude<PressAnswer['result'], string>;
+    expect(result.filledKeys).toContain('contact.first_name');
+    expect(result.filledKeys.includes('contact.phone')).toBe(phone !== '');
     await page.close();
   });
 

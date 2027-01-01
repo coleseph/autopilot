@@ -7,6 +7,10 @@
 import { detectChallenges, stoppingChallenges } from '../dom/challenges.js';
 import type { DomSnapshot, SnapshotControl } from '../dom/snapshot.js';
 
+/** Password and code fields. Looked for before anything else is read (D8). */
+export const ACCOUNT_SELECTOR =
+  'input[type="password"],input[autocomplete~="one-time-code"],input[autocomplete~="current-password"],input[autocomplete~="new-password"]';
+
 export type PageKind = 'form_step' | 'account' | 'confirmation' | 'check' | 'unknown';
 
 const ACCOUNT_AUTOCOMPLETE =

@@ -16,6 +16,9 @@ export interface ChoiceNode {
     getElementById(id: string): { textContent: string | null } | null;
   } | null;
   readonly labels?: ArrayLike<{ readonly textContent: string | null }> | null;
+  /** The slot the node is shown in, and its root: a press is checked through shadow trees too. */
+  readonly assignedSlot?: ChoiceNode | null;
+  getRootNode?: () => unknown;
   click?: () => void;
 }
 
@@ -93,6 +96,17 @@ export function isNavigationName(name: string, extra: readonly string[] = []): b
   );
 }
 
+/** The node above, as the page shows it: the slot, else the parent, else the shadow root's host. */
+function above(n: ChoiceNode): ChoiceNode | null {
+  if (n.assignedSlot != null) return n.assignedSlot;
+  if (n.parentElement !== null) return n.parentElement;
+  const root = n.getRootNode?.();
+  const host = typeof root === 'object' && root !== null && 'host' in root ? root.host : null;
+  return typeof host === 'object' && host !== null && 'tagName' in host
+    ? (host as ChoiceNode)
+    : null;
+}
+
 /** Why this element may not be pressed, or null when it is an answer choice of this field. */
 export function pressRefusal(
   el: ChoiceNode,
@@ -101,7 +115,7 @@ export function pressRefusal(
 ): PressRefusal | null {
   if (!isChoice(el)) return 'not_a_choice';
   let inside = false;
-  for (let cur: ChoiceNode | null = el; cur !== null; cur = cur.parentElement) {
+  for (let cur: ChoiceNode | null = el; cur !== null; cur = above(cur)) {
     if (cur === field) inside = true;
     if (activates(cur)) return 'inside_link_or_button';
   }

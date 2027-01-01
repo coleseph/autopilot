@@ -9,6 +9,8 @@
  */
 export interface TextLike {
   readonly value: string;
+  /** A half-typed date or number has an empty value and `badInput` true: that is not empty. */
+  readonly validity?: { readonly badInput: boolean } | null;
 }
 export interface FileLike {
   readonly files: { readonly length: number } | null;
@@ -22,7 +24,7 @@ export interface SelectLike {
 }
 
 export function textIsEmpty(el: TextLike): boolean {
-  return el.value.length === 0;
+  return el.value.length === 0 && el.validity?.badInput !== true;
 }
 
 export function fileIsEmpty(el: FileLike): boolean {

@@ -98,10 +98,12 @@ describe('step sources: empty or not, and nothing else (T-754 AC 4)', () => {
       ['fileIsEmpty(', 'writeFile('],
     ];
     for (const [check, write] of pairs) {
-      const at = src.indexOf(check, src.indexOf('createStepDriver'));
-      const then = src.indexOf(write, at);
+      const then = src.indexOf(write);
+      const at = src.lastIndexOf(check, then);
       expect(at).toBeGreaterThan(0);
       expect(then).toBeGreaterThan(at);
+      // The check and the write are in the same method: no method ends between them.
+      expect(src.slice(at, then)).not.toMatch(/\n {4}\},\n/);
       // No other write sits between a check and its own write.
       const between = src.slice(at, then);
       for (const [, other] of pairs) if (other !== write) expect(between).not.toContain(other);

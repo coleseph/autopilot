@@ -81,6 +81,11 @@ function page(els: Record<string, FakeEl | FakeEl[]>): Document {
       HTMLTextAreaElement: FakeTextArea,
       HTMLSelectElement: FakeSelect,
     },
+    querySelector(selector: string): FakeEl | null {
+      return selector.includes('password')
+        ? ((els['account'] as FakeEl | undefined) ?? null)
+        : null;
+    },
     querySelectorAll(selector: string): FakeEl[] {
       if (selector === '!!') throw new Error('bad selector');
       const found = els[selector];
@@ -141,7 +146,8 @@ describe('the step driver writes only into what is empty (T-754 AC 4)', () => {
     expect(driver.typeIfEmpty('#sel', 'x')).toBe('missing');
     expect(driver.selectIfEmpty('#none', 'x')).toBe('missing');
     expect(driver.attachIfEmpty('#none', FILE)).toBe('missing');
-    expect(driver.chooseIfEmpty(['#none'], ['#none'], [])).toBe('missing');
+    expect(driver.choiceRefusal(['#none'], ['#none'], [])).toBe('missing');
+    expect(driver.pressOne(['#none'], '#none', [], [])).toBe('missing');
   });
 
   it('chooses the one option with the exact label in an empty select', () => {
@@ -170,16 +176,37 @@ describe('the step driver writes only into what is empty (T-754 AC 4)', () => {
     expect(twice.events).toEqual([]);
   });
 
-  it('presses a choice only when no member of its group is chosen', () => {
+  it('checks every choice before any is pressed, and presses nothing while checking', () => {
     const yes = new FakeInput();
     const no = new FakeInput();
     group(yes, no);
-    const driver = createStepDriver(page({ '#yes': yes, '#no': no }));
-    expect(driver.chooseIfEmpty(['#yes', '#no'], [], [])).toBe('missing');
-    expect(driver.chooseIfEmpty(['#yes', '#no'], ['#yes'], [])).toBe('filled');
-    expect(yes.presses).toBe(1);
-    expect(driver.chooseIfEmpty(['#yes', '#no'], ['#no'], [])).toBe('had_something');
-    expect(no.presses).toBe(0);
+    const text = new FakeInput();
+    text.attrs['type'] = 'text';
+    text.parentElement = new FakeEl();
+    const driver = createStepDriver(page({ '#yes': yes, '#no': no, '#t': text }));
+    expect(driver.choiceRefusal(['#yes', '#no'], [], [])).toBe('missing');
+    expect(driver.choiceRefusal(['#yes', '#no'], ['#yes'], [])).toBeNull();
+    expect(driver.choiceRefusal(['#yes', '#no', '#t'], ['#yes', '#t'], [])).toBe('not_a_choice');
+    expect([yes.presses, no.presses, text.presses]).toEqual([0, 0, 0]);
+    no.checked = true;
+    expect(driver.choiceRefusal(['#yes', '#no'], ['#yes'], [])).toBe('had_something');
+  });
+
+  it('presses one choice, only when nothing but its own earlier presses is chosen', () => {
+    const a = new FakeInput();
+    const b = new FakeInput();
+    const c = new FakeInput();
+    group(a, b, c);
+    const all = ['#a', '#b', '#c'];
+    const driver = createStepDriver(page({ '#a': a, '#b': b, '#c': c }));
+    expect(driver.pressOne(all, '#a', [], [])).toBe('filled');
+    expect(a.presses).toBe(1);
+    // The person, or the page, chose something in between: the next one is left.
+    expect(driver.pressOne(all, '#b', [], [])).toBe('had_something');
+    expect(driver.pressOne(all, '#b', ['#a'], [])).toBe('filled');
+    c.checked = true;
+    expect(driver.pressOne(all, '#a', ['#a', '#b'], [])).toBe('missing');
+    expect([a.presses, b.presses, c.presses]).toEqual([1, 1, 0]);
   });
 
   it('passes on the refusal when the choice is not an answer choice', () => {
@@ -187,8 +214,13 @@ describe('the step driver writes only into what is empty (T-754 AC 4)', () => {
     text.attrs['type'] = 'text';
     text.parentElement = new FakeEl();
     const driver = createStepDriver(page({ '#t': text }));
-    expect(driver.chooseIfEmpty(['#t'], ['#t'], [])).not.toBe('filled');
+    expect(driver.pressOne(['#t'], '#t', [], [])).toBe('not_a_choice');
     expect(text.presses).toBe(0);
+  });
+
+  it('says whether the page holds a password or code field', () => {
+    expect(createStepDriver(page({})).hasAccountField()).toBe(false);
+    expect(createStepDriver(page({ account: new FakeInput() })).hasAccountField()).toBe(true);
   });
 
   it('attaches a file only to an empty file field', () => {

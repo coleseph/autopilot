@@ -67,11 +67,22 @@ function driver(snaps: DomSnapshot[], outcome: WriteOutcome = 'filled') {
     snapshot: () => snaps[i] as DomSnapshot,
     typeIfEmpty: (sel) => act('type', sel),
     selectIfEmpty: (sel) => act('select', sel),
-    chooseIfEmpty: (_m, targets) => act('choose', targets.join(',')),
+    hasAccountField: () => false,
+    choiceRefusal: () => (outcome === 'filled' ? null : outcome),
+    pressOne: (_m, target) => act('choose', target),
     attachIfEmpty: (sel) => act('attach', sel),
   };
   return { d, calls };
 }
+
+const AT = { href: HREF, pinned: PINNED };
+/** Plans over a page that stands still. */
+const planAt = (
+  snap: DomSnapshot,
+  s: StepSpec,
+  at: { href: string; pinned: typeof PINNED },
+  saved: SavedQuestions,
+): StepPlan => planStep(driver([snap]).d, s, at, saved);
 
 const ok = (p: StepPlan): Extract<StepPlan, { ok: true }> => {
   if (!p.ok) throw new Error(`plan refused: ${p.reason}`);
@@ -94,7 +105,7 @@ describe('planning a step: only our own keys leave the page (T-754 AC 4)', () =>
   ]);
 
   it('asks for answer keys and carries no label, option text or address', () => {
-    const plan = ok(planStep(snap, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(snap, spec, { href: HREF, pinned: PINNED }, noSaved));
     expect(plan.asks.map((a) => a.key)).toEqual([
       'contact.first_name',
       'contact.email',
@@ -106,13 +117,13 @@ describe('planning a step: only our own keys leave the page (T-754 AC 4)', () =>
   });
 
   it('an employer’s own question is asked for only when the person saved an answer to it', () => {
-    const none = ok(planStep(snap, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const none = ok(planAt(snap, spec, { href: HREF, pinned: PINNED }, noSaved));
     expect(none.yours.map((y) => y.why)).toEqual(['unknown']);
     const saved: SavedQuestions = {
       keys: new Set(['q:Why do you want to work at FixtureCo, Ada Lovelace?']),
       keyOf: (f) => `q:${f.label}`,
     };
-    const some = ok(planStep(snap, spec, { href: HREF, pinned: PINNED }, saved));
+    const some = ok(planAt(snap, spec, { href: HREF, pinned: PINNED }, saved));
     expect(some.asks.map((a) => a.key)).toContain(
       'q:Why do you want to work at FixtureCo, Ada Lovelace?',
     );
@@ -124,7 +135,7 @@ describe('planning a step: only our own keys leave the page (T-754 AC 4)', () =>
       control({ name: 'email', label: 'Email' }),
       control({ name: 'email', label: 'Email again', selector: '#email2' }),
     ]);
-    const plan = ok(planStep(twice, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(twice, spec, { href: HREF, pinned: PINNED }, noSaved));
     expect(plan.asks).toEqual([]);
     expect(plan.yours.map((y) => y.why)).toEqual(['ambiguous', 'ambiguous']);
   });
@@ -140,28 +151,28 @@ describe('planted fields are never filled (T-754 AC 3)', () => {
       control({ name: 'd', type: 'checkbox', label: 'I agree to the Privacy Policy' }),
       control({ name: 'e', type: 'checkbox', label: 'Send me job alerts' }),
     ]);
-    const plan = ok(planStep(snap, everything, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(snap, everything, { href: HREF, pinned: PINNED }, noSaved));
     expect(plan.asks).toEqual([]);
     expect(plan.yours.map((y) => y.why)).toEqual(['never', 'never', 'never', 'never', 'never']);
     const { d, calls } = driver([snap]);
-    const result = fillStep(d, everything, plan, values);
+    const result = fillStep(d, everything, AT, plan, values);
     expect(calls).toEqual([]);
     expect(result.counts.never).toBe(5);
   });
 
   it('a sensitive answer is not asked for while the one list of sensitive keys is empty', () => {
     const snap = step([radio('gender', 'Woman'), radio('gender', 'Man')]);
-    const plan = ok(planStep(snap, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(snap, spec, { href: HREF, pinned: PINNED }, noSaved));
     expect(plan.asks).toEqual([]);
     expect(plan.yours.map((y) => y.why)).toEqual(['sensitive']);
   });
 
   it('a field that became a never-fill one between the plan and the fill is left alone', () => {
     const before = step([control({ name: 'first_name', label: 'First name' })]);
-    const plan = ok(planStep(before, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(before, spec, { href: HREF, pinned: PINNED }, noSaved));
     const after = step([control({ name: 'first_name', label: 'Signature' })]);
     const { d, calls } = driver([after]);
-    expect(fillStep(d, spec, plan, values).counts.filled).toBe(0);
+    expect(fillStep(d, spec, AT, plan, values).counts.filled).toBe(0);
     expect(calls).toEqual([]);
   });
 });
@@ -174,9 +185,9 @@ describe('one press fills one step (T-754 AC 2)', () => {
   const two = step([control({ name: 'email', label: 'Email' })], 'Step 2');
 
   it('fills the visible fields and returns', () => {
-    const plan = ok(planStep(one, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(one, spec, { href: HREF, pinned: PINNED }, noSaved));
     const { d, calls } = driver([one]);
-    const result = fillStep(d, spec, plan, values);
+    const result = fillStep(d, spec, AT, plan, values);
     expect(result.status).toBe('filled');
     expect(calls).toEqual(['type:[name="first_name"]', 'type:[name="email"]']);
     expect(result.filledKeys).toEqual(['contact.first_name', 'contact.email']);
@@ -184,54 +195,54 @@ describe('one press fills one step (T-754 AC 2)', () => {
   });
 
   it('a form that moves on by itself after an answer gets nothing more', () => {
-    const plan = ok(planStep(one, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(one, spec, { href: HREF, pinned: PINNED }, noSaved));
     const { d, calls } = driver([one, two]);
-    const result = fillStep(d, spec, plan, values);
+    const result = fillStep(d, spec, AT, plan, values);
     expect(result.status).toBe('page_moved');
     expect(calls).toEqual(['type:[name="first_name"]']);
   });
 
   it('a page that already moved before the fill gets nothing', () => {
-    const plan = ok(planStep(one, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(one, spec, { href: HREF, pinned: PINNED }, noSaved));
     const { d, calls } = driver([two]);
-    expect(fillStep(d, spec, plan, values).status).toBe('page_moved');
+    expect(fillStep(d, spec, AT, plan, values).status).toBe('page_moved');
     expect(calls).toEqual([]);
   });
 
   it('a visible check that appears while filling stops the fill at once', () => {
-    const plan = ok(planStep(one, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(one, spec, { href: HREF, pinned: PINNED }, noSaved));
     const checked = { ...one, challengeMarkers: ['h-captcha'] };
     const { d, calls } = driver([one, checked]);
-    expect(fillStep(d, spec, plan, values).status).toBe('check');
+    expect(fillStep(d, spec, AT, plan, values).status).toBe('check');
     expect(calls).toHaveLength(1);
   });
 
   it('a field the adapter knows moves the page on is the person’s', () => {
     const snap = step([radio('quick_pick', 'Apply with profile')]);
     const moving: StepSpec = { ...spec, keyFor: () => ({ key: 'x' }) };
-    const plan = ok(planStep(snap, moving, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(snap, moving, { href: HREF, pinned: PINNED }, noSaved));
     expect(plan.asks).toEqual([]);
     expect(plan.yours.map((y) => y.why)).toEqual(['moves_on']);
   });
 
   it('a field that held something is counted and left', () => {
-    const plan = ok(planStep(one, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(one, spec, { href: HREF, pinned: PINNED }, noSaved));
     const { d } = driver([one], 'had_something');
-    const result = fillStep(d, spec, plan, values);
+    const result = fillStep(d, spec, AT, plan, values);
     expect(result.counts).toEqual({ filled: 0, hadSomething: 2, yours: 0, never: 0 });
     expect(result.filledKeys).toEqual([]);
   });
 
   it('chooses through the closed vocabulary and leaves an option it does not know', () => {
     const snap = step([radio('work_auth', 'Yes'), radio('work_auth', 'No')]);
-    const plan = ok(planStep(snap, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const plan = ok(planAt(snap, spec, { href: HREF, pinned: PINNED }, noSaved));
     const { d, calls } = driver([snap]);
-    fillStep(d, spec, plan, values);
+    fillStep(d, spec, AT, plan, values);
     expect(calls).toEqual(['choose:#work_auth-Yes']);
     const odd = step([radio('work_auth', 'Sure'), radio('work_auth', 'Nope')]);
-    const oddPlan = ok(planStep(odd, spec, { href: HREF, pinned: PINNED }, noSaved));
+    const oddPlan = ok(planAt(odd, spec, { href: HREF, pinned: PINNED }, noSaved));
     const second = driver([odd]);
-    expect(fillStep(second.d, spec, oddPlan, values).counts.yours).toBe(1);
+    expect(fillStep(second.d, spec, AT, oddPlan, values).counts.yours).toBe(1);
     expect(second.calls).toEqual([]);
   });
 });
@@ -239,7 +250,7 @@ describe('one press fills one step (T-754 AC 2)', () => {
 describe('the wrong place gets nothing (T-754 AC 5)', () => {
   const snap = step([control({ name: 'first_name', label: 'First name' })]);
   const plan = (href: string, s: DomSnapshot = snap) =>
-    planStep(s, spec, { href, pinned: PINNED }, noSaved);
+    planAt(s, spec, { href, pinned: PINNED }, noSaved);
 
   it.each([
     ['another tenant', 'https://jobs.smartrecruiters.com/OtherCo/744000012345'],
@@ -270,7 +281,7 @@ describe('the wrong place gets nothing (T-754 AC 5)', () => {
       ok: false,
       reason: 'confirmation',
     });
-    const unknown = planStep(
+    const unknown = planAt(
       snap,
       { ...spec, pageKind: () => null },
       { href: HREF, pinned: PINNED },

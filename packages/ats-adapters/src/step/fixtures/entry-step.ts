@@ -20,12 +20,8 @@ let watching = false;
 
 function onPress(input: Press): { asked: string[]; result: StepResult | string } {
   const driver = createStepDriver(document);
-  const plan = planStep(
-    driver.snapshot(),
-    fixtureSpec,
-    { href: location.href, pinned: input.pinned },
-    { keys: new Set(), keyOf: () => '' },
-  );
+  const at = { href: location.href, pinned: input.pinned };
+  const plan = planStep(driver, fixtureSpec, at, { keys: new Set(), keyOf: () => '' });
   if (!plan.ok) return { asked: [], result: plan.reason };
   if (!watching) {
     watching = true;
@@ -33,7 +29,7 @@ function onPress(input: Press): { asked: string[]; result: StepResult | string }
       presses += 1;
     });
   }
-  const result = fillStep(driver, fixtureSpec, plan, new Map(input.values));
+  const result = fillStep(driver, fixtureSpec, at, plan, new Map(input.values));
   return { asked: plan.asks.map((a) => a.key), result };
 }
 

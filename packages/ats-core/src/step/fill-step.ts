@@ -13,7 +13,12 @@ import type { DomSnapshot } from '../dom/snapshot.js';
 import type { UploadFile } from '../driver/types.js';
 import type { StepDriver, WriteOutcome } from './driver.js';
 import { readStep, type StepField } from './layout.js';
-import { neverFillClass } from './never-fill.js';
+import {
+  isOutsideEnglishLetters,
+  isSensitiveWords,
+  looksEnglish,
+  neverFillClass,
+} from './never-fill.js';
 import { pageKindOf, type PageKind, type PageKindSpec } from './page-kind.js';
 import { STEP_S3_KEYS, type StepSystem } from './systems.js';
 
@@ -55,6 +60,12 @@ export interface SavedQuestions {
 export interface StepAsk {
   readonly fieldId: string;
   readonly key: string;
+  /**
+   * What the field was when it was planned: kind, names, labels and choices. Compared with the page
+   * directly before every write, so a value never lands in a field that took this one's place. It
+   * stays in the browser; only `key` is ever sent.
+   */
+  readonly facts: string;
   readonly vocabulary?: Readonly<Record<string, readonly string[]>>;
 }
 
@@ -96,8 +107,50 @@ const REFUSAL: Readonly<Record<Exclude<PageKind, 'form_step'>, StepRefusal>> = {
   unknown: 'unknown',
 };
 
+/** The labels of a field's choices: a consent or a sensitive question can hide in them. */
+const choiceLabels = (field: StepField): string[] => field.choices.map((c) => c.label);
+
 const isNever = (field: StepField): boolean =>
-  neverFillClass({ ...field, id: field.htmlId }) !== null;
+  neverFillClass({ ...field, id: field.htmlId }, choiceLabels(field)) !== null;
+
+const isSensitive = (field: StepField): boolean =>
+  isSensitiveWords({ ...field, id: field.htmlId }, choiceLabels(field));
+
+/** Everything the page says about a field, as one text. Two fields with the same text are the same. */
+export function factsOf(field: StepField): string {
+  return JSON.stringify([
+    field.id,
+    field.family,
+    field.label,
+    field.groupLabel,
+    field.name,
+    field.htmlId,
+    field.autocomplete,
+    field.type,
+    field.choices.map((c) => [c.selector, c.label]),
+  ]);
+}
+
+export interface StepPlace {
+  /** The page's own address, read by the script itself. */
+  readonly href: string;
+  readonly pinned: StepTenant;
+}
+
+/**
+ * A question the adapter's table does not know, answered from what the person saved. The patterns
+ * that screen a field are English and cannot screen a consent in another language, and a checkbox
+ * that stands alone is most often a consent: both are the person's (Security's review of part 1).
+ */
+function savedWay(field: StepField, saved: SavedQuestions): StepAsk | 'unknown' {
+  if (field.family === 'checkbox') return 'unknown';
+  const texts = [field.label, field.groupLabel, ...choiceLabels(field)].filter((t) => t !== '');
+  if (!looksEnglish(field.label) || texts.some(isOutsideEnglishLetters)) return 'unknown';
+  const question = saved.keyOf(field);
+  return saved.keys.has(question)
+    ? { fieldId: field.id, key: question, facts: factsOf(field) }
+    : 'unknown';
+}
 
 function classify(
   field: StepField,
@@ -109,29 +162,42 @@ function classify(
   if (spec.movesOn?.(field) === true) return 'moves_on';
   if (field.family === 'file' && spec.fileSlotOccupied?.(snap, field) === true) return 'file_here';
   const known = spec.keyFor(field);
-  if (known !== null) {
-    if (known.sensitive === true && !STEP_S3_KEYS.includes(known.key)) return 'sensitive';
-    return {
-      fieldId: field.id,
-      key: known.key,
-      ...(known.vocabulary === undefined ? {} : { vocabulary: known.vocabulary }),
-    };
-  }
-  const question = saved.keyOf(field);
-  return saved.keys.has(question) ? { fieldId: field.id, key: question } : 'unknown';
+  // A sensitive question, by the table or by its own words, is filled only from the one list of D10.
+  const sensitive = known?.sensitive === true || isSensitive(field);
+  if (sensitive && (known === null || !STEP_S3_KEYS.includes(known.key))) return 'sensitive';
+  if (known === null) return savedWay(field, saved);
+  return {
+    fieldId: field.id,
+    key: known.key,
+    facts: factsOf(field),
+    ...(known.vocabulary === undefined ? {} : { vocabulary: known.vocabulary }),
+  };
+}
+
+/** Where the script is, told before the page is read: the address first, then account fields. */
+function refusedBeforeReading(
+  driver: StepDriver,
+  spec: StepSpec,
+  at: StepPlace,
+): StepRefusal | null {
+  if (!atPinnedPlace(at.href, spec, at.pinned)) return 'wrong_place';
+  return driver.hasAccountField() ? 'account' : null;
 }
 
 /**
- * What to ask the server for on this step. Nothing is planned on a page that is not a recognised
- * form step at the pinned tenant.
+ * What to ask the server for on this step. The address is checked first, then password and code
+ * fields, and only then is the page read (D8, D12). Nothing is planned on a page that is not a
+ * recognised form step at the pinned tenant.
  */
 export function planStep(
-  snap: DomSnapshot,
+  driver: StepDriver,
   spec: StepSpec,
-  at: { readonly href: string; readonly pinned: StepTenant },
+  at: StepPlace,
   saved: SavedQuestions,
 ): StepPlan {
-  if (!atPinnedPlace(at.href, spec, at.pinned)) return { ok: false, reason: 'wrong_place' };
+  const early = refusedBeforeReading(driver, spec, at);
+  if (early !== null) return { ok: false, reason: early };
+  const snap = driver.snapshot();
   const kind = pageKindOf(snap, spec);
   if (kind !== 'form_step') return { ok: false, reason: REFUSAL[kind] };
   const asks: StepAsk[] = [];
@@ -172,7 +238,7 @@ export interface StepCounts {
 export interface StepResult {
   readonly status: 'filled' | 'page_moved' | 'check' | StepRefusal;
   readonly counts: Readonly<StepCounts>;
-  /** Our own keys that were typed in. No label, no value. */
+  /** Our own keys that were typed in, also when only some choices of one were pressed. */
   readonly filledKeys: readonly string[];
 }
 
@@ -190,44 +256,6 @@ function selectLabel(field: StepField, ask: StepAsk, value: string): string | nu
   return matches.length === 1 ? (matches[0]?.label ?? null) : null;
 }
 
-function writeChoices(
-  driver: StepDriver,
-  field: StepField,
-  ask: StepAsk,
-  values: readonly string[],
-  nav: readonly string[],
-): WriteOutcome {
-  const targets = values.map((v) => targetsFor(field, ask, v));
-  if (targets.some((t) => t.length !== 1)) return 'option_missing';
-  return driver.chooseIfEmpty(
-    field.choices.map((c) => c.selector),
-    targets.flat(),
-    nav,
-  );
-}
-
-function write(
-  driver: StepDriver,
-  field: StepField,
-  ask: StepAsk,
-  value: StepValue,
-  nav: readonly string[],
-): WriteOutcome {
-  const textual = field.family === 'text' || field.family === 'long_text';
-  if (value.kind === 'text' && textual) return driver.typeIfEmpty(field.id, value.text);
-  if (value.kind === 'file' && field.family === 'file')
-    return driver.attachIfEmpty(field.id, value.file);
-  if (value.kind === 'choice' && field.family === 'select') {
-    const label = selectLabel(field, ask, value.choice);
-    return label === null ? 'option_missing' : driver.selectIfEmpty(field.id, label);
-  }
-  if (value.kind === 'choice' && (field.family === 'radio' || field.family === 'checkbox'))
-    return writeChoices(driver, field, ask, [value.choice], nav);
-  if (value.kind === 'choices' && field.family === 'checkboxes')
-    return writeChoices(driver, field, ask, value.chosen, nav);
-  return 'missing';
-}
-
 /** Where the page is now, compared with the step that was planned. */
 function moved(snap: DomSnapshot, spec: StepSpec, stepId: string): 'check' | 'page_moved' | null {
   const kind = pageKindOf(snap, spec);
@@ -236,12 +264,86 @@ function moved(snap: DomSnapshot, spec: StepSpec, stepId: string): 'check' | 'pa
 }
 
 /**
+ * The planned field as it stands on the newest page, or null when it is gone, is no longer what was
+ * planned, or now reads as a never-fill or sensitive field. Null means: leave it to the person.
+ */
+function fieldNow(snap: DomSnapshot, ask: StepAsk): StepField | null {
+  const field = readStep(snap).find((f) => f.id === ask.fieldId);
+  if (field === undefined || factsOf(field) !== ask.facts || isNever(field)) return null;
+  return isSensitive(field) && !STEP_S3_KEYS.includes(ask.key) ? null : field;
+}
+
+interface Run {
+  readonly driver: StepDriver;
+  readonly spec: StepSpec;
+  readonly stepId: string;
+  /** The newest reading of the page; replaced after every write. */
+  snap: DomSnapshot;
+  /** Set when the page moved on or showed a check: the fill ends there. */
+  ended: 'check' | 'page_moved' | null;
+}
+
+/** Reads the page again after a write, as D4 asks, and notes whether the fill has to end. */
+function look(run: Run): void {
+  run.snap = run.driver.snapshot();
+  run.ended = moved(run.snap, run.spec, run.stepId);
+}
+
+/** Presses the choices one at a time, reading the page and checking the field again in between. */
+function writeChoices(
+  run: Run,
+  ask: StepAsk,
+  field: StepField,
+  chosen: readonly string[],
+): WriteOutcome {
+  const nav = run.spec.navMarkers ?? [];
+  const members = field.choices.map((c) => c.selector);
+  const targets = chosen.map((v) => targetsFor(field, ask, v));
+  if (targets.some((t) => t.length !== 1)) return 'option_missing';
+  const all = targets.flat();
+  const refusal = run.driver.choiceRefusal(members, all, nav);
+  if (refusal !== null) return refusal;
+  const pressed: string[] = [];
+  for (const target of all) {
+    const outcome = run.driver.pressOne(members, target, pressed, nav);
+    if (outcome !== 'filled') break;
+    pressed.push(target);
+    look(run);
+    if (run.ended !== null || fieldNow(run.snap, ask) === null) break;
+  }
+  // A choice that was pressed is reported, also when a later one of the same field was not.
+  return pressed.length > 0 ? 'filled' : 'missing';
+}
+
+function write(run: Run, ask: StepAsk, field: StepField, value: StepValue): WriteOutcome {
+  const { driver } = run;
+  const textual = field.family === 'text' || field.family === 'long_text';
+  let outcome: WriteOutcome = 'missing';
+  if (value.kind === 'text' && textual) outcome = driver.typeIfEmpty(field.id, value.text);
+  else if (value.kind === 'file' && field.family === 'file')
+    outcome = driver.attachIfEmpty(field.id, value.file);
+  else if (value.kind === 'choice' && field.family === 'select') {
+    const label = selectLabel(field, ask, value.choice);
+    outcome = label === null ? 'option_missing' : driver.selectIfEmpty(field.id, label);
+  } else if (value.kind === 'choice' && (field.family === 'radio' || field.family === 'checkbox'))
+    return writeChoices(run, ask, field, [value.choice]);
+  else if (value.kind === 'choices' && field.family === 'checkboxes')
+    return writeChoices(run, ask, field, value.chosen);
+  if (outcome === 'filled') look(run);
+  return outcome;
+}
+
+/**
  * Fills the planned fields that are empty, with the values the server returned for the plan's keys.
- * Synchronous from start to end: a press fills one step and returns (D4).
+ * Synchronous from start to end: a press fills one step and returns (D4). The address and account
+ * fields are checked again first, because the page can change while the server answers. Directly
+ * before every write the field is taken from the newest reading of the page and compared with what
+ * was planned; a field that is gone or different is left to the person.
  */
 export function fillStep(
   driver: StepDriver,
   spec: StepSpec,
+  at: StepPlace,
   plan: Extract<StepPlan, { ok: true }>,
   values: ReadonlyMap<string, StepValue>,
 ): StepResult {
@@ -254,26 +356,25 @@ export function fillStep(
   };
   const filledKeys: string[] = [];
   const done = (status: StepResult['status']): StepResult => ({ status, counts, filledKeys });
+  const early = refusedBeforeReading(driver, spec, at);
+  if (early !== null) return done(early);
   const first = driver.snapshot();
-  const start = moved(first, spec, plan.stepId);
-  if (start !== null) return done(start);
-  const fields = new Map(readStep(first).map((f) => [f.id, f]));
+  const run: Run = { driver, spec, stepId: plan.stepId, snap: first, ended: null };
+  run.ended = moved(first, spec, plan.stepId);
   for (const ask of plan.asks) {
-    const field = fields.get(ask.fieldId);
+    if (run.ended !== null) break;
+    const field = fieldNow(run.snap, ask);
     const value = values.get(ask.key);
-    // Checked again at the write: a field that turned into a never-fill one is left alone.
-    if (field === undefined || value === undefined || isNever(field)) {
+    if (field === null || value === undefined) {
       counts.yours += 1;
       continue;
     }
-    const outcome = write(driver, field, ask, value, spec.navMarkers ?? []);
+    const outcome = write(run, ask, field, value);
     if (outcome === 'filled') {
       counts.filled += 1;
       filledKeys.push(ask.key);
     } else if (outcome === 'had_something') counts.hadSomething += 1;
     else counts.yours += 1;
-    const now = moved(driver.snapshot(), spec, plan.stepId);
-    if (now !== null) return done(now);
   }
-  return done('filled');
+  return done(run.ended ?? 'filled');
 }

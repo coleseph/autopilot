@@ -19,3 +19,16 @@ document.querySelectorAll('[name=work_auth]').forEach((r) => r.addEventListener(
   document.getElementById('s1').remove(); document.getElementById('s2').hidden = false;
 }));
 </script></body></html>`;
+
+/** After the first answer the page puts a new field where the next one stood (no ids, by position). */
+export const INSERTS = `<!doctype html><html><body><form>
+<h2>Step 1</h2>
+<div><label>First name <input name="first_name"></label></div>
+<div id="slot"><label>Phone <input name="phone"></label></div>
+</form><script>
+document.querySelector('[name=first_name]').addEventListener('input', () => {
+  const extra = document.createElement('div');
+  extra.innerHTML = '<label>Passport number <input name="extra"></label>';
+  document.querySelector('form').insertBefore(extra, document.getElementById('slot'));
+}, { once: true });
+</script></body></html>`;

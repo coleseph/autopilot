@@ -7,7 +7,8 @@
 import { captureDomSnapshot, type DomSnapshot } from '../dom/snapshot.js';
 import type { UploadFile } from '../driver/types.js';
 import { fileIsEmpty, groupIsEmpty, selectIsEmpty, textIsEmpty } from './is-empty.js';
-import { pressChoice, type PressRefusal } from './press-choice.js';
+import { ACCOUNT_SELECTOR } from './page-kind.js';
+import { pressChoice, pressRefusal, type PressRefusal } from './press-choice.js';
 import { writeFile, writeOption, writeText } from './write.js';
 
 export type WriteOutcome = 'filled' | 'had_something' | 'missing' | 'option_missing' | PressRefusal;
@@ -16,10 +17,25 @@ export interface StepDriver {
   snapshot(): DomSnapshot;
   typeIfEmpty(selector: string, text: string): WriteOutcome;
   selectIfEmpty(selector: string, label: string): WriteOutcome;
-  /** Presses `targets` of a group, only when no member of the group is chosen. */
-  chooseIfEmpty(
+  /** True when the page holds a password or code field. Asked before anything else is read. */
+  hasAccountField(): boolean;
+  /**
+   * Whether every one of `targets` could be pressed now: the group is empty and no target is
+   * refused. Presses nothing. Null means yes.
+   */
+  choiceRefusal(
     members: readonly string[],
     targets: readonly string[],
+    navMarkers: readonly string[],
+  ): WriteOutcome | null;
+  /**
+   * Presses one choice, only when no member of its group is chosen other than the ones this fill
+   * pressed before (`pressed`). The caller reads the page again before the next one (D4).
+   */
+  pressOne(
+    members: readonly string[],
+    target: string,
+    pressed: readonly string[],
     navMarkers: readonly string[],
   ): WriteOutcome;
   attachIfEmpty(selector: string, file: UploadFile): WriteOutcome;
@@ -48,6 +64,32 @@ function fieldOf(el: Element): Element {
   );
 }
 
+type Inputs = (selectors: readonly string[]) => HTMLInputElement[] | null;
+
+/** The two choice calls: check every target without pressing, then press one at a time. */
+function choices(doc: Document, inputs: Inputs): Pick<StepDriver, 'choiceRefusal' | 'pressOne'> {
+  return {
+    choiceRefusal(members, targets, navMarkers): WriteOutcome | null {
+      const group = inputs(members);
+      const wanted = inputs(targets);
+      if (group === null || wanted === null || wanted.length === 0) return 'missing';
+      if (!groupIsEmpty(group)) return 'had_something';
+      for (const el of wanted) {
+        const refusal = pressRefusal(el, fieldOf(el), navMarkers);
+        if (refusal !== null) return refusal;
+      }
+      return null;
+    },
+    pressOne(members, target, pressed, navMarkers): WriteOutcome {
+      const others = inputs(members.filter((m) => !pressed.includes(m)));
+      const el = inputs([target])?.[0];
+      if (others === null || el === undefined || pressed.includes(target)) return 'missing';
+      if (!groupIsEmpty(others)) return 'had_something';
+      return pressChoice(el, fieldOf(el), navMarkers) ?? 'filled';
+    },
+  };
+}
+
 export function createStepDriver(doc: Document = document): StepDriver {
   const view = doc.defaultView ?? window;
   const inputs = (selectors: readonly string[]): HTMLInputElement[] | null => {
@@ -74,21 +116,10 @@ export function createStepDriver(doc: Document = document): StepDriver {
       writeOption(el, option);
       return 'filled';
     },
-    chooseIfEmpty(
-      members: readonly string[],
-      targets: readonly string[],
-      navMarkers: readonly string[],
-    ): WriteOutcome {
-      const group = inputs(members);
-      const wanted = inputs(targets);
-      if (group === null || wanted === null || wanted.length === 0) return 'missing';
-      if (!groupIsEmpty(group)) return 'had_something';
-      for (const el of wanted) {
-        const refusal = pressChoice(el, fieldOf(el), navMarkers);
-        if (refusal !== null) return refusal;
-      }
-      return 'filled';
+    hasAccountField(): boolean {
+      return doc.querySelector(ACCOUNT_SELECTOR) !== null;
     },
+    ...choices(doc, inputs),
     attachIfEmpty(selector: string, file: UploadFile): WriteOutcome {
       const el = one(doc, selector, view.HTMLInputElement);
       if (el === null) return 'missing';
