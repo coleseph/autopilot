@@ -47,6 +47,11 @@ const statementsOf = (type: string, field: string, of = ''): Statement[] =>
         ),
   );
 
+const trailFilters = (): string[] =>
+  Object.values(prod.findResources('AWS::Logs::MetricFilter')).map((r) =>
+    JSON.stringify((r as { Properties: { FilterPattern: unknown } }).Properties.FilterPattern),
+  );
+
 describe('T-1014: no domain, no job mail', () => {
   it('the default context builds none of it', () => {
     for (const s of Object.values(build().stacks)) expect(s.jobMail).toBeUndefined();
@@ -220,7 +225,8 @@ describe('T-1014 AC 6: the gate runs before a message is stored', () => {
 describe('T-1014 AC 3: the store lets go of everything', () => {
   it('deletes way 1 after 21 days and way 2 after 7 whatever happens, and keeps no version', () => {
     expect(BACKSTOP_DAYS).toEqual({ application: 21, forwarding: 7 });
-    prod.resourceCountIs('AWS::S3::Bucket', 1);
+    // The store's bucket, and the readable copies' own (T-1015).
+    prod.resourceCountIs('AWS::S3::Bucket', 2);
     prod.hasResourceProperties('AWS::S3::Bucket', {
       VersioningConfiguration: Match.absent(),
       ObjectLockConfiguration: Match.absent(),
@@ -297,6 +303,9 @@ describe('T-1014 AC 9: what pages', () => {
 
   it('a gate that fails, is slow, blind or cannot read, a changed path, and tried addresses', () => {
     expect(alarms.map((a) => a['AlarmName']).sort()).toEqual([
+      'autopilot-prod-JobMailCopyKeyMadeByOther',
+      'autopilot-prod-JobMailCopyKeyManyOpens',
+      'autopilot-prod-JobMailCopyKeyOpenedByOther',
       'autopilot-prod-JobMailKeyUsedByOther',
       'autopilot-prod-job-mail-dlq',
       'autopilot-prod-job-mail-gate-blind',
@@ -317,11 +326,6 @@ describe('T-1014 AC 9: what pages', () => {
     expect(blind).toMatchObject({ Threshold: 0, EvaluationPeriods: 1 });
   });
 
-  const trailFilters = (): string[] =>
-    Object.values(prod.findResources('AWS::Logs::MetricFilter')).map((r) =>
-      JSON.stringify((r as { Properties: { FilterPattern: unknown } }).Properties.FilterPattern),
-    );
-
   it('a change to where the mail goes, whoever makes it', () => {
     const changes = trailFilters().filter((p) => !p.includes('Decrypt'));
     for (const [event, ours] of [
@@ -341,7 +345,8 @@ describe('T-1014 AC 9: what pages', () => {
   });
 
   it('any role but the two mail services that uses the key, and no AWS service that must', () => {
-    const pattern = trailFilters().find((p) => p.includes('Decrypt')) ?? '';
+    const pattern =
+      trailFilters().find((p) => p.includes('Decrypt') && p.includes('mail-workers')) ?? '';
     expect(pattern).toContain('autopilot-prod-mail-workers-task');
     expect(pattern).toContain('autopilot-prod-mail-forwarder-task');
     expect(pattern).toContain('AWSService');
@@ -363,5 +368,72 @@ describe('T-1014: the stack stands alone', () => {
 
   it('synthesizes with no unacknowledged cdk-nag finding', () => {
     expect(() => built.app.synth()).not.toThrow();
+  });
+});
+
+describe('T-1015: the readable copy has a bucket and a key of its own', () => {
+  const policies = Object.values(prod.findResources('AWS::IAM::ManagedPolicy')) as {
+    Properties: { PolicyDocument: { Statement: Statement[] } };
+  }[];
+  const statements = (sid: string) =>
+    policies.flatMap((p) => p.Properties.PolicyDocument.Statement).filter((s) => s.Sid === sid);
+  const text = (x: unknown) => JSON.stringify(x);
+
+  it('a bucket with a backstop of 8 days, no versions and public access blocked', () => {
+    const buckets = Object.entries(prod.findResources('AWS::S3::Bucket')).filter(([id]) =>
+      id.includes('Copies'),
+    );
+    expect(buckets).toHaveLength(1);
+    const props = (buckets[0]?.[1] as { Properties: Record<string, unknown> }).Properties;
+    expect(text(props['LifecycleConfiguration'])).toContain('"ExpirationInDays":8');
+    expect(props['VersioningConfiguration']).toBeUndefined();
+    expect(text(props['PublicAccessBlockConfiguration'])).toContain('"BlockPublicAcls":true');
+  });
+
+  it('the sorter may write and delete copies and make a key, and cannot read or open', () => {
+    const all = [statements('CopyWrite'), statements('CopyMakeKey'), statements('CopySealViaS3')];
+    expect(all.flat()).toHaveLength(3);
+    const actions = all.flat().flatMap((s) => asArray(s.Action));
+    expect(actions.sort()).toEqual(
+      ['kms:GenerateDataKey', 'kms:GenerateDataKey', 's3:DeleteObject', 's3:PutObject'].sort(),
+    );
+    expect(text(all)).not.toMatch(/GetObject|kms:Decrypt/u);
+  });
+
+  it('the API may read a copy and open its key, with nothing on the mail bucket or its key', () => {
+    const api = [statements('CopyRead'), statements('CopyOpenKey'), statements('CopyOpenViaS3')];
+    const actions = api.flat().flatMap((s) => asArray(s.Action));
+    expect(actions.sort()).toEqual(['kms:Decrypt', 'kms:Decrypt', 's3:GetObject']);
+    expect(text(api)).not.toMatch(/PutObject|DeleteObject|ListBucket|GenerateDataKey/u);
+    expect(text(api)).not.toContain('StoreBucket');
+    expect(text(api)).not.toContain('StoreKey');
+    expect(text(statements('CopyOpenKey'))).toContain('job_mail_copy');
+  });
+
+  it('the policy is attached from this stack to the API role', () => {
+    const roles = Object.values(prod.findResources('AWS::IAM::Role')).map(text).join();
+    // The API's role stands in the platform stack, so this stack adds a policy and not the role.
+    expect(roles).not.toContain('autopilot-prod-api-task');
+    expect(text(prod.toJSON())).toContain('autopilot-prod-api-task');
+  });
+
+  it('neither alarm on the key spares a third role', () => {
+    const patterns = trailFilters().filter(
+      (p) => p.includes('Decrypt') || p.includes('GenerateDataKey'),
+    );
+    const opens = patterns.find(
+      (p) => p.includes('autopilot-prod-api-task') && !p.includes('mail-workers'),
+    );
+    const makes = patterns.find(
+      (p) => p.includes('autopilot-prod-mail-workers-task') && !p.includes('forwarder'),
+    );
+    expect(opens).toBeDefined();
+    expect(makes).toBeDefined();
+    for (const p of [opens, makes]) expect(p).toContain('sessionIssuer');
+  });
+
+  it('a change to the copy bucket pages like a change to the mail bucket', () => {
+    const changes = trailFilters().filter((p) => p.includes('PutBucketPolicy'));
+    expect(changes.some((p) => p.includes('Copies'))).toBe(true);
   });
 });

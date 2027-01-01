@@ -2,6 +2,7 @@ import { Duration } from 'aws-cdk-lib';
 import * as cw from 'aws-cdk-lib/aws-cloudwatch';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
+import type { JobMailCopies } from './job-mail-copies.js';
 import type { JobMailStore } from './job-mail-store.js';
 import { KEY_USE_NAMESPACE } from './key-use-alarm.js';
 
@@ -10,6 +11,7 @@ interface JobMailChangeAlarmProps {
   /** CloudWatch Logs copy of the account trail. */
   readonly trailLogGroup: logs.ILogGroup;
   readonly store: JobMailStore;
+  readonly copies: JobMailCopies;
   readonly hostedZoneId: string;
 }
 
@@ -69,7 +71,11 @@ export class JobMailChangeAlarm extends Construct {
     });
   }
 
-  private watched({ store, hostedZoneId }: JobMailChangeAlarmProps): Record<string, Watched> {
+  private watched({
+    store,
+    copies,
+    hostedZoneId,
+  }: JobMailChangeAlarmProps): Record<string, Watched> {
     const { topicArn } = store.topic;
     return {
       // Only this stack receives mail in the account, so every rule is ours or should not be there.
@@ -118,7 +124,10 @@ export class JobMailChangeAlarm extends Construct {
           'PutBucketEncryption',
           'DeleteBucket',
         ],
-        names: [['bucketName', store.bucket.bucketName]],
+        names: [
+          ['bucketName', store.bucket.bucketName],
+          ['bucketName', copies.bucket.bucketName],
+        ],
       },
       // The API takes the id with and without its path.
       Zone: {

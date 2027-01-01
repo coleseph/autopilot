@@ -7,6 +7,7 @@ import type { Construct } from 'constructs';
 import { forwardingHost } from '@autopilot/inbox/job-mail';
 import { GATE_METRIC, GATE_NAMESPACE } from '../../lambda/job-mail-gate/metric.js';
 import type { EnvConfig } from '../config.js';
+import { JobMailCopies } from '../constructs/job-mail-copies.js';
 import { JobMailChangeAlarm } from '../constructs/job-mail-change-alarm.js';
 import { JobMailDns } from '../constructs/job-mail-dns.js';
 import { JobMailGate } from '../constructs/job-mail-gate.js';
@@ -45,6 +46,8 @@ export class JobMailStack extends Stack {
   public readonly dns: JobMailDns;
   public readonly gate: JobMailGate;
   public readonly store: JobMailStore;
+  /** The 7-day readable copies: their bucket and key, apart from the raw mail (T-1015). */
+  public readonly copies: JobMailCopies;
   /** The mail service's roles; the services stack runs it with the image of the deploy. */
   public readonly sorter: JobMailSorterAccess;
   public readonly domain: string;
@@ -66,6 +69,16 @@ export class JobMailStack extends Stack {
       alarmTopic: platform.alarmTopic,
       retainData: config.retainData,
     });
+    this.copies = new JobMailCopies(this, 'Copies', {
+      envName,
+      alarmTopic: platform.alarmTopic,
+      trailLogGroup: platform.trailLogGroup,
+      retainData: config.retainData,
+    });
+    // Attached from here: the platform stack must not depend on this one.
+    iam.Role.fromRoleName(this, 'ApiTaskRole', taskRoleName(envName, 'api')).addManagedPolicy(
+      this.copies.apiPolicy,
+    );
     const database = platform.database.instance;
     this.gate = new JobMailGate(this, 'Gate', {
       envName,
@@ -90,6 +103,7 @@ export class JobMailStack extends Stack {
       secrets: [this.gate.addressKey, platform.appSecrets.secrets['anthropic-api-key']],
       retainData: config.retainData,
     });
+    this.sorter.taskRole.addManagedPolicy(this.copies.sorterPolicy);
     this.receive(domain, ruleSetName, receiptRuleArn);
     this.gateAlarms(envName);
     this.verdictAlarms(envName);
@@ -98,6 +112,7 @@ export class JobMailStack extends Stack {
       envName,
       trailLogGroup: platform.trailLogGroup,
       store: this.store,
+      copies: this.copies,
       hostedZoneId: this.dns.zone.hostedZoneId,
     });
     new CfnOutput(this, 'RuleSetName', {

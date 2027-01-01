@@ -47,4 +47,21 @@ export const JOB_MAIL_ACKNOWLEDGEMENTS: readonly Ack[] = [
       'An access log would outlive the mail and show when a person gets replies. CloudTrail records every use of ' +
       'the bucket key, and any role but the two mail services pages (docs/design/T-1013.md section 3.2).',
   },
+  {
+    path: 'Copies/Bucket',
+    ids: () => ['AwsSolutions::AwsSolutions-S1'],
+    reason:
+      'An access log would outlive the copy and show when a person reads a reply. CloudTrail records every use ' +
+      'of the copy key, and any role but the API or the mail service pages (docs/design/T-1013.md section 5).',
+  },
+  {
+    path: 'Copies/SorterPolicy',
+    ids: (c) => [res(`${c.arnOf('Copies/Bucket')}/*`)], // every copy, and only in this bucket
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Copies/ApiPolicy',
+    ids: (c) => [res(`${c.arnOf('Copies/Bucket')}/*`)], // every copy, and only in this bucket
+    reason: RESOURCE_SCOPED,
+  },
 ];
