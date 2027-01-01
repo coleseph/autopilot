@@ -100,6 +100,9 @@ function llmFailureOutcome(err: unknown): NeedsYou | null {
   if (isLlmError(err, 'consent_required'))
     return { kind: 'needs_you', reason: 'ai_consent_required' };
   if (isLlmError(err, 'refused')) return { kind: 'needs_you', reason: 'model_refused' };
+  // A limit of ours is not the person's spent allowance (T-980 D8).
+  if (isLlmError(err, 'over_budget') && err.limit === 'product')
+    return { kind: 'needs_you', reason: 'model_failed' };
   if (isLlmError(err, 'over_budget') || isLlmError(err, 'budget_unavailable'))
     return { kind: 'needs_you', reason: 'over_budget' };
   if (isLlmError(err)) return { kind: 'needs_you', reason: 'model_failed' };

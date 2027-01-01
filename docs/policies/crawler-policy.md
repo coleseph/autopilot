@@ -10,6 +10,15 @@
 - To find new sources (T-971): Common Crawl's public URL index at `index.commoncrawl.org`, of which we read only the `url` field of each record and never a stored page, and the homepage of a company we know plus at most one careers link on the same host. See "Finding new sources" below.
 - Never LinkedIn, Indeed or Glassdoor (ADR-0011).
 - Never anything behind a login, CAPTCHA, bot challenge or email code.
+- A further hiring system (T-973: Workday, Personio, JazzHR, BambooHR, Teamtailor, iCIMS) only after its terms and robots.txt are read and a note in `packages/sources/src/ats/reading-notes.ts` says it may be read. The note names the terms address and the day it was read. A test refuses a reader without such a note.
+
+### Hiring systems we do not read
+
+| System  | Read on    | Why not                                                                                                                                                                                                                                                             | What would change it                                                            |
+| ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Workday | 2026-12-31 | Workday documents no public listings API. Its Online Terms of Service (last updated 08/13/2026) forbid robots, data gathering and unapproved applications on its sites, and do not say whether employers' careers sites on myworkdayjobs.com are among those sites. | A lawyer's answer on whether the terms reach those sites, or Workday's consent. |
+
+A person can still add a Workday job by its link, and applying there stays with the person (ADR-0003).
 
 ## Per-host limits
 
