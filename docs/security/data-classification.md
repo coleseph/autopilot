@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-167 tables, 1827 columns: 5 S3, 103 S2, 972 S1, 747 S0.
+167 tables, 1819 columns: 5 S3, 103 S2, 973 S1, 738 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -52,9 +52,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`seniority_levels`](#seniority_levels) | Catalog | global | no | S0 | T-201 | versioned |
 | [`companies`](#companies) | Discovery | global | no | S1 | T-304 | kept; retired flag |
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
+| [`board_proposals`](#board_proposals) | Discovery | global | no | S0 | T-829 | kept |
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
-| [`crawl_board_runs`](#crawl_board_runs) | Discovery | global | no | S0 | T-828 | 30 days |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
 | [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827) |
 | [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
@@ -367,6 +367,7 @@ Owner **user** · RLS **yes** · item T-204 · retention: until the user deletes
 | `locations` | S2 |  | jsonb: places + radius |
 | `home_geo` | S2 | N | geocoded point; never leaves the matcher |
 | `work_modes` | S1 |  |  |
+| `work_types` | S1 |  | permanent \| contract \| internship (T-869) |
 | `relocation_ok` | S2 |  |  |
 | `company_sizes` | S1 |  |  |
 | `industries` | S1 |  |  |
@@ -809,13 +810,27 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
 | `gone_first_at` | S0 |  | when the first of those reads happened |
 | `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
-| `read_ok_at` | S0 |  | when a listing of this board was last read well; never set by a claim or a probe (T-828) |
-| `fail_reason` | S0 |  | reason of the last failed check, a code from the closed list, never text (T-828) |
-| `failing_since` | S0 |  | when the current run of failed checks began (T-828) |
-| `listed_count` | S0 |  | postings the last full listing named; unchanged by an unchanged answer (T-828) |
-| `elsewhere_count` | S0 |  | of those, postings whose job belongs to another active board |
-| `listing_complete` | S0 |  | false when the last listing was cut off |
+| `move_checked_at` | S0 |  | when the search for an employer that moved ran for this retired board (T-829) |
 | `source_key` | S0 |  | the one key of the source, derived from ats, slug and url by a trigger (T-971) |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### board_proposals
+
+Owner **global** · RLS **no** · item T-829 · retention: kept
+
+A proposal only: nothing registers or crawls the board. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `retired_board_id` | S0 |  |  |
+| `company_id` | S0 |  |  |
+| `ats` | S0 |  |  |
+| `slug` | S0 |  |  |
+| `evidence` | S0 |  | same_slug or careers_link |
+| `detail` | S0 |  | where the careers link was found; no page content |
+| `status` | S0 |  | open, accepted or dismissed |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -850,33 +865,6 @@ Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.
 | `lease_seq` | S0 |  |  |
 | `trace_id` | S0 |  |  |
 | `created_at` | S0 |  |  |
-
-#### crawl_board_runs
-
-Owner **global** · RLS **no** · item T-828 · retention: 30 days
-
-Append-only (no UPDATE or TRUNCATE; DELETE only by retention). Holds no user data.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S0 |  | uuid v7; the retention job deletes by id |
-| `board_id` | S0 |  |  |
-| `lease_seq` | S0 |  | a lease number is never used twice for a board, so a run is written once |
-| `ats` | S0 |  |  |
-| `ended_at` | S0 |  |  |
-| `trace_id` | S0 |  |  |
-| `outcome` | S0 |  | ok, failed or paused |
-| `reason` | S0 |  | a closed-list code, only and always for a failed run |
-| `listed` | S0 |  | distinct postings the listing named, with those that could not be read |
-| `elsewhere` | S0 |  |  |
-| `written` | S0 |  |  |
-| `unchanged` | S0 |  |  |
-| `quarantined` | S0 |  |  |
-| `details_queued` | S0 |  |  |
-| `marked_missing` | S0 |  |  |
-| `closed` | S0 |  |  |
-| `held` | S0 |  |  |
-| `complete` | S0 |  | false when the listing was cut off |
 
 #### job_sources
 
@@ -934,6 +922,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `seniority_source` | S0 |  |  |
 | `comp_period` | S0 |  |  |
 | `comp_source` | S0 |  |  |
+| `employment_type` | S0 |  | full_time, part_time, contract, internship or temporary, as stated or read from the title (T-830) |
+| `employment_type_source` | S0 |  | ats when the hiring system states the type, title when its words were read (T-830) |
 | `description_hash` | S0 |  |  |
 | `enrich_status` | S0 |  |  |
 | `enrich_attempts` | S0 |  |  |
@@ -3273,6 +3263,8 @@ One row per finder run. Holds no user data.
 | `started_at` | S0 |  |  |
 | `stopped_at` | S0 |  |  |
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
+| `leased_by` | S0 |  | worker id holding the run |
+| `lease_until` | S0 |  |  |
 
 ### Events
 
