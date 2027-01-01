@@ -285,5 +285,25 @@
     "kind": "later-part",
     "reason": "T-1015 is built in parts; the planted-value test comes with the reader in part 2; the list carries no text or link by construction; the part that proves it removes this entry",
     "until": "2027-01-06"
+  },
+  "T-1017 AC 2": {
+    "kind": "later-part",
+    "reason": "T-1017 is built in parts; the Gmail confirmation shown once comes with the set-up store and its page in a later part; the part that proves it removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-1017 AC 3": {
+    "kind": "later-part",
+    "reason": "T-1017 is built in parts; the test message through the notification path comes with the guided pages in a later part; the part that proves it removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-1017 AC 5": {
+    "kind": "later-part",
+    "reason": "T-1017 is built in parts; needs a hand import in a real Gmail account, dated in the guide; a person does it when the guide page is built; the part that proves it removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-1017 AC 7": {
+    "kind": "later-part",
+    "reason": "T-1017 is built in parts; the guided pages and their actions come in later parts; the choice page has its row; the part that proves it removes this entry",
+    "until": "2027-01-06"
   }
 }
