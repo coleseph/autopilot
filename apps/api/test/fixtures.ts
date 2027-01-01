@@ -59,6 +59,12 @@ export const fixtures: Record<string, RouteFixture> = {
   'stories.hide': { params: { storyId: R1 } },
   'outreach.optOut': { body: { email: 'a@example.com' } },
   'notify.unsubscribe': { body: { token: 'A'.repeat(43) } },
+  'introAnswers.list': {},
+  'introAnswers.request': {
+    body: { kind: 'intro_30', profileKey: 'default', ownWords: [] },
+  },
+  'introAnswers.edit': { params: { versionId: R1 }, body: { text: 'My own wording.' } },
+  'introAnswers.delete': { params: { versionId: R1 } },
   'practice.create': { body: { questionKey: 'common:q1', mode: 'text' } },
   'practice.answer': { params: { sessionId: R1 }, body: { text: 'My answer.' } },
   'practice.get': { params: { sessionId: R1 } },

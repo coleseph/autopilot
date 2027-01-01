@@ -70,6 +70,12 @@ export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
     web: '/settings',
     channel: 'account',
   },
+  visibility_ending: {
+    title: 'Employers can find you for a few more days',
+    body: 'Renew in settings to stay visible.',
+    web: '/settings',
+    channel: 'account',
+  },
   send_route_paused: {
     title: 'Automatic sending is paused',
     body: 'Some applications need one click from you.',

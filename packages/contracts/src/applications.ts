@@ -5,6 +5,7 @@
  * outbox and the DBOS system tables never hold S2/S3 values.
  */
 import { z } from 'zod';
+import { visibilityEndingPayload } from './outbox-visibility.js';
 import { AtsKindSchema } from './sources.js';
 
 export const APPLICATION_STATES = [
@@ -271,6 +272,9 @@ export const PREP_STAGES = [
 export const PrepStageSchema = z.enum(PREP_STAGES);
 export type PrepStage = z.infer<typeof PrepStageSchema>;
 
+/** Ids only: the user and a trace (notices and cascades that carry nothing else). */
+const USER_ONLY = z.object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() }).strict();
+
 export const OUTBOX_PAYLOADS = {
   'workflow.draft': z
     .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
@@ -447,9 +451,7 @@ export const OUTBOX_PAYLOADS = {
    * worker counts them when it delivers, and the message carries the count, never a job or answer.
    * One per user per UTC day (idempotency key `ready_on_computer:<user>:<day>`).
    */
-  'notify.ready_on_computer': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'notify.ready_on_computer': USER_ONLY,
   /**
    * T-510 CO-21: a sign-in from a browser this account has not used before
    * (docs/design/T-510-new-device.md D4). Enums and ints only: no IP, user agent, session id or
@@ -469,9 +471,7 @@ export const OUTBOX_PAYLOADS = {
    * T-510 CO-21 D6: queued, delayed, when the hourly cap holds a notice back. At delivery the worker
    * counts and marks the held devices, and sends nothing if a later notice already reported them.
    */
-  'notify.new_sign_in_summary': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'notify.new_sign_in_summary': USER_ONLY,
   /**
    * T-901 part 3: a phone was paired to the account (docs/design/T-901.md section 2.2). Queued in
    * the pairing's own transaction, for every pairing. No device label, install id, key or IP.
@@ -483,9 +483,7 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
-  'notify.billing_blocked': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'notify.billing_blocked': USER_ONLY,
   'notify.status_change': z
     .object({
       applicationId: UUID,
@@ -500,9 +498,7 @@ export const OUTBOX_PAYLOADS = {
    * T-955 D9: the person withdrew their send approval. The worker moves every `auto_ready` application of
    * this user back to review with `demote_lane` through `transition()`. Ids only.
    */
-  'send_approval.withdrawn': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'send_approval.withdrawn': USER_ONLY,
   /**
    * T-959 D9: automatic sending on this hiring system was closed. Queued by the close definer, one
    * row per user with a queued automatic send there. The worker moves those applications to one
@@ -520,6 +516,7 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  'notify.visibility_ending': visibilityEndingPayload(TraceCarrierPayloadSchema),
   /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
   'gmail.sync': z
     .object({

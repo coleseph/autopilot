@@ -25,9 +25,11 @@ import {
   employmentTypeOf,
   getJsonItems,
   parseDate,
+  payPeriodOf,
   publicApiTerms,
   readEntries,
   rejectedPart,
+  statedFigure,
   validators,
 } from './common.js';
 import { htmlToText } from './html.js';
@@ -57,17 +59,21 @@ const Offer = z.looseObject({
 });
 type RecruiteeOffer = z.infer<typeof Offer>;
 
-function salary(o: RecruiteeOffer): Pick<NormalizedJob, 'compMin' | 'compMax' | 'compCurrency'> {
+function salary(
+  o: RecruiteeOffer,
+): Pick<NormalizedJob, 'compMin' | 'compMax' | 'compCurrency' | 'payPeriod'> {
   const s = o.salary;
   const min = Number(s?.min);
   const max = Number(s?.max);
   if (!s || !Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) return {};
-  if (s.period !== undefined && s.period !== null && !/year|annual/i.test(s.period)) return {};
+  const period = s.period === undefined || s.period === null ? 'year' : payPeriodOf(s.period);
+  if (period === undefined) return {};
   if (!s.currency || !/^[A-Z]{3}$/.test(s.currency.toUpperCase())) return {};
   return {
-    compMin: Math.round(min),
-    compMax: Math.round(max),
+    compMin: statedFigure(min, period),
+    compMax: statedFigure(max, period),
     compCurrency: s.currency.toUpperCase(),
+    ...(period === 'year' ? {} : { payPeriod: period }),
   };
 }
 
