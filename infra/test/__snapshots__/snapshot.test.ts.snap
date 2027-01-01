@@ -10635,6 +10635,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityfillswitchclosed8910EE70",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityjobsearchreconcilefixedCA9B745E",
                   "Arn",
                 ],
@@ -11027,7 +11034,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/451502d5bf6423bc1f89165bfd21e746220f43738152a518afd33b253bd23f52.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/15543ce5075132284bc3b331f493eb403d712877750508bd70b91f6bc7a28e63.json",
             ],
           ],
         },
@@ -11996,6 +12003,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 10,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityfillswitchclosed8910EE70": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Filling was closed on a hiring system after a visible check, a block page or a tool tag (T-754; docs/design/T-754.md D16)",
+        "AlarmName": "autopilot-dev-fill-switch-closed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "FillSwitchClosed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -27587,6 +27624,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityfillswitchclosed8910EE70",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityjobsearchreconcilefixedCA9B745E",
                   "Arn",
                 ],
@@ -27979,7 +28023,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/c21959aecf134ce31943d179ff4ea6585a8e1e98e56db7974a7e75bc1bbb1081.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/02ab3f1347c5240faef1d4016fba0f99bef1fe390bca482bf1eeb11f4d7818e7.json",
             ],
           ],
         },
@@ -28948,6 +28992,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 10,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityfillswitchclosed8910EE70": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Filling was closed on a hiring system after a visible check, a block page or a tool tag (T-754; docs/design/T-754.md D16)",
+        "AlarmName": "autopilot-prod-fill-switch-closed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "FillSwitchClosed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",

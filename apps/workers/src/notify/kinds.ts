@@ -303,6 +303,13 @@ export function billingBlockedContent(): NotificationContent {
  * fact of the card, no company. One tap on the settings page renews it.
  */
 export function visibilityEndingContent(step: number): NotificationContent {
+  if (step >= 3)
+    return {
+      kind: 'visibility_ending',
+      title: 'Employers can no longer find you',
+      body: 'Your visibility to employers ended and your profile is no longer shown. You can turn it on again in settings.',
+      link: '/settings',
+    };
   return {
     kind: 'visibility_ending',
     title:

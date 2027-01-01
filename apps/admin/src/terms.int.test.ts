@@ -300,4 +300,54 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('terms console (T-953
     expect((await close('Read the change twice by mistake.')).statusCode).toBe(404);
     expect((await confirmed()).filter((r) => r.withdrawn_at === null)).toEqual([]);
   });
+  it('T-754 AC 6: the page shows every fill switch at nobody and offers no way to change one', async () => {
+    const page = (await call('bob', 'GET', '/terms')).body;
+    for (const system of [
+      'smartrecruiters',
+      'workable',
+      'paylocity',
+      'workday',
+      'taleo',
+      'oracle_recruiting',
+      'icims',
+    ]) {
+      expect(page).toContain(`<td>${system}</td>`);
+    }
+    expect(page.match(/<td><b>nobody<\/b><\/td>/gu)?.length).toBe(7);
+    expect(page).not.toMatch(/<td><b>(owner|everyone)<\/b><\/td>/u);
+    expect(page).toContain('No entry yet.');
+    // No route of the console moves a switch, whatever it is called.
+    const csrf = await csrfOf('bob');
+    for (const path of ['/terms/fill/switch', '/terms/fill/open', '/fill/switch', '/terms/fill']) {
+      const res = await call('bob', 'POST', path, {
+        json: { system: 'workable', audience: 'everyone' },
+        csrf,
+      });
+      expect(res.statusCode).toBe(404);
+    }
+    const rows = await db.pool.query<{ audience: string }>('SELECT audience FROM fill_switches');
+    expect(rows.rows.map((r) => r.audience)).toEqual(Array.from({ length: 7 }, () => 'nobody'));
+  });
+
+  it('T-754 AC 6: a fill confirmation is refused for a system with no entry, for a send system, and for a person without the grant', async () => {
+    const before = (await confirmed()).length;
+    const fill = { system: 'workable', ...SAY, entryHash: 'a'.repeat(64) };
+    // The fill register is empty until a system's terms are read: nothing can be confirmed.
+    expect((await stepUp('lawyer', '/terms/fill/confirm', fill)).statusCode).toBe(400);
+    // A system that is sent automatically is not a fill system.
+    expect(
+      (await stepUp('lawyer', '/terms/fill/confirm', { ...fill, system: 'greenhouse' })).statusCode,
+    ).toBe(400);
+    // A send entry's hash confirms nothing about filling.
+    expect(
+      (await stepUp('lawyer', '/terms/fill/confirm', { ...fill, entryHash: hashOf('greenhouse') }))
+        .statusCode,
+    ).toBe(400);
+    expect((await stepUp('alice', '/terms/fill/confirm', fill)).statusCode).toBe(403);
+    expect((await confirmed()).length).toBe(before);
+    const subjects = await db.pool.query<{ subject: string }>(
+      'SELECT DISTINCT subject FROM submission_terms_confirmations',
+    );
+    expect(subjects.rows.every((r) => r.subject === 'send')).toBe(true);
+  });
 });

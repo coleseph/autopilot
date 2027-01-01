@@ -173,6 +173,8 @@ export const METRIC_EVENTS = {
   auditExportGap: 'audit.export.gap',
   /** T-959 D9: the health monitor closed automatic sending on one hiring system and route (`route`). */
   sendRouteClosed: 'send.route_closed',
+  /** T-754 D16: filling was closed on one hiring system (`system`), by the monitor or an operator. */
+  fillSwitchClosed: 'fill.switch_closed',
 } as const;
 
 /** CO-20: alarm when the audit export is this many seconds past its 15 minute window (3 runs missed). */

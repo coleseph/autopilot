@@ -24,6 +24,7 @@ import {
   type CensusPolicy,
   type CensusSystem,
 } from './census.js';
+import { readingRefuses } from './reading.js';
 
 const ADAPTERS: Readonly<Record<CensusSystem, AtsAdapter>> = { greenhouse, lever, ashby };
 
@@ -167,7 +168,8 @@ async function postingData(
   const http: JsonFetcher = async (target) => {
     request.asked = true;
     const api = new URL(target);
-    if (!deps.dataPolicy.allows(system, api) || !(await deps.robots.isAllowed(api))) {
+    const allowed = readingRefuses(api.hostname) === null && deps.dataPolicy.allows(system, api);
+    if (!allowed || !(await deps.robots.isAllowed(api))) {
       request.refused = true;
       throw new Error('the posting data address is not allowed');
     }
@@ -254,7 +256,9 @@ async function readOne(
     t.failed += 1;
     return 'failed';
   }
-  if (!deps.policy.allows(system, url)) {
+  // W2's condition 1 of T-754: a host whose system's reading note is not `read` is never opened,
+  // whatever policy the caller passed.
+  if (readingRefuses(url.hostname) !== null || !deps.policy.allows(system, url)) {
     t.refusedHost += 1;
     return 'refused_host';
   }
