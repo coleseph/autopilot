@@ -304,6 +304,7 @@ export const employerJobsPublish = defineContract({
   auth: WRITER,
   rateLimit: 'employer_publish',
   requiresVerifiedOrg: true,
+  requiresOrgKind: ['employer'], // a school or student organisation hosts events, it does not list jobs (T-836)
 });
 
 export const employerJobsClose = defineContract({
@@ -327,6 +328,7 @@ export const employerJobsReopen = defineContract({
   auth: WRITER,
   rateLimit: 'employer_publish',
   requiresVerifiedOrg: true,
+  requiresOrgKind: ['employer'], // a school or student organisation hosts events, it does not list jobs (T-836)
 });
 
 /** Voluntary answers, as suppressed counts only (D7): a missing cell means fewer than 10. */

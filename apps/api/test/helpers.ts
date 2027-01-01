@@ -18,6 +18,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buildApp, type BuildOptions } from '../src/app';
 import type { InsightsService } from '../src/insights/types';
+import type { VisibilityService } from '../src/visibility/types';
 import type { DocumentsService } from '../src/applications/documents-types';
 import type { NotesService } from '../src/experience/notes-types';
 import { ConfigSchema, type Config } from '../src/config';
@@ -29,6 +30,7 @@ import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { AiConsentService } from '../src/ai-consent/types';
 import type { CompanyPagesService } from '../src/company-pages/types';
+import type { GuestOfferService } from '../src/start/offer-types';
 import type { StartService } from '../src/start/types';
 import type { CurrentEmployerService } from '../src/current-employer/types';
 import type { SavedSearchService } from '../src/saved-searches/types';
@@ -165,6 +167,7 @@ const EMPTY_PREFS = {
   compBasis: 'base' as const,
   locations: [],
   workModes: [],
+  workTypes: [],
   relocationOk: null,
   companySizes: [],
   industries: [],
@@ -222,6 +225,15 @@ export const fakeStart: StartService = {
   get: () => Promise.resolve(NO_START),
   change: () => Promise.resolve(NO_START),
   clear: () => Promise.resolve(NO_START),
+};
+
+/** Static offer service (T-869); the real one is exercised in offer.int.test.ts. */
+export const fakeGuestOffer: GuestOfferService = {
+  mark: () => Promise.resolve(null),
+  bind: () => Promise.resolve(false),
+  get: () => Promise.resolve({ offer: null }),
+  claim: () => Promise.resolve({ is: 'nothing' }),
+  discard: () => Promise.resolve({ offer: null }),
 };
 
 export const fakeCompanyPages: CompanyPagesService = {
@@ -561,6 +573,30 @@ export const fakeInsights: InsightsService = {
   decide: (_tx, _user, id, status) => Promise.resolve({ id, status }),
 };
 
+const FAKE_VISIBILITY = {
+  status: 'off',
+  chosenFacts: {
+    skills: false,
+    region: false,
+    workModes: false,
+    relocationOk: false,
+    activeThisMonth: false,
+  },
+  optedInAt: null,
+  expiresAt: null,
+  card: null,
+  heldReason: null,
+  blocks: [],
+} as const;
+
+export const fakeVisibility: VisibilityService = {
+  get: () => Promise.resolve({ ...FAKE_VISIBILITY, blocks: [] }),
+  put: () => Promise.resolve({ ...FAKE_VISIBILITY, blocks: [] }),
+  renew: () => Promise.resolve({ ...FAKE_VISIBILITY, blocks: [] }),
+  withdraw: () => Promise.resolve({ ...FAKE_VISIBILITY, blocks: [] }),
+  blockSuggestions: () => Promise.resolve({ matches: [], unmatched: [] }),
+};
+
 export const fakeNeedsYou: NeedsYouService = {
   owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   list: () => Promise.resolve([]),
@@ -732,6 +768,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     aiConsent: fakeAiConsent,
     companyPages: fakeCompanyPages,
     start: fakeStart,
+    guestOffer: fakeGuestOffer,
     sendApproval: fakeSendApproval,
     currentEmployer: fakeCurrentEmployer,
     savedSearches: fakeSavedSearches,
@@ -751,6 +788,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     copySheet: fakeCopySheet,
     needsYou: fakeNeedsYou,
     insights: fakeInsights,
+    visibility: fakeVisibility,
     documents: fakeDocuments,
     interviews: fakeInterviews,
     extension: fakeExtension,

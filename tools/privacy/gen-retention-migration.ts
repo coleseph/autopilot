@@ -20,6 +20,7 @@ export const NON_RLS = new Set([
   'job_raw',
   'stripe_webhook_events',
   'crawl_board_events',
+  'crawl_board_runs',
   'source_finder_runs',
 ]);
 
