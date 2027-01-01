@@ -7,6 +7,7 @@ import type { KnockoutKind } from '../jobs/knockouts.data.js';
 import type { LocationKind } from '../jobs/locations.js';
 import type { SeniorityKey } from '../jobs/seniority.js';
 import type { PreferredLocation } from '../preferences/location.js';
+import type { WorkTypeChoice } from './work-types.js';
 
 export type RequirementKind =
   'skill' | 'experience' | 'education' | 'certification' | 'language' | 'authorization' | 'other';
@@ -35,6 +36,8 @@ export interface JobFacts {
   readonly titleId: string | null;
   readonly seniority: SeniorityKey | null;
   readonly remoteType: LocationKind | null;
+  /** The employment type the posting states (source `ats`); null when it states none. */
+  readonly employmentType: string | null;
   readonly locations: readonly JobPlace[];
   /** Annualized, as T-306 stores them. */
   readonly compMin: number | null;
@@ -72,6 +75,8 @@ export interface SeekerFacts {
   readonly compCurrency: string;
   readonly locations: readonly PreferredLocation[];
   readonly workModes: readonly WorkMode[];
+  /** Types of work the person chose (T-830, profile_preferences.work_types); empty allows all. */
+  readonly workTypes: readonly WorkTypeChoice[];
   readonly relocationOk: boolean | null;
   readonly excludedCompanyIds: readonly string[];
   readonly eligibility: Eligibility;
@@ -101,7 +106,7 @@ export interface Component {
 export type Components = Readonly<Record<ComponentKey, Component>>;
 
 export type FilterReason =
-  'job_closed' | 'company_excluded' | 'below_comp_floor' | 'work_mode' | 'location';
+  'job_closed' | 'company_excluded' | 'below_comp_floor' | 'work_mode' | 'work_type' | 'location';
 
 export interface KnockoutHit {
   readonly kind: KnockoutKind;

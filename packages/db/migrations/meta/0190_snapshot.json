@@ -1,5 +1,5 @@
 {
-  "id": "8556d3a1-bd12-4db2-a2db-f7dd43923a76",
+  "id": "359d6a81-fab4-4317-adb2-13bc0a98b5f9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1887,6 +1887,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "career_stage": {
+          "name": "career_stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "graduation_month": {
+          "name": "graduation_month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "company_sizes": {
           "name": "company_sizes",
           "type": "text[]",
@@ -1999,6 +2011,14 @@
         "profile_preferences_comp_basis_ck": {
           "name": "profile_preferences_comp_basis_ck",
           "value": "\"profile_preferences\".\"comp_basis\" in ('base', 'total')"
+        },
+        "profile_preferences_career_stage_ck": {
+          "name": "profile_preferences_career_stage_ck",
+          "value": "\"profile_preferences\".\"career_stage\" is null or \"profile_preferences\".\"career_stage\" in ('student', 'recent_graduate', 'working', 'between_jobs', 'changing_field')"
+        },
+        "profile_preferences_graduation_ck": {
+          "name": "profile_preferences_graduation_ck",
+          "value": "\"profile_preferences\".\"graduation_month\" is null or \"profile_preferences\".\"graduation_month\" ~ '^(199[0-9]|20[0-9][0-9])-(0[1-9]|1[0-2])$'"
         }
       },
       "isRLSEnabled": false

@@ -170,6 +170,8 @@ const EMPTY_PREFS = {
   locations: [],
   workModes: [],
   workTypes: [],
+  careerStage: null,
+  graduation: null,
   relocationOk: null,
   companySizes: [],
   industries: [],
