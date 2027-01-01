@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { Id, strict } from './common';
+import { employerAffiliationRoutes } from './employer-affiliations';
 import { employerJobRoutes } from './employer-jobs';
 import {
   defineContract,
@@ -30,6 +31,7 @@ export {
   type ClientAssertionPayload,
 } from './client-assertion';
 /** T-968 part 3: jobs and their application forms. */
+export * from './employer-affiliations';
 export * from './employer-jobs';
 export { normalizeClientAddress } from './client-address';
 export type { OrgRole, RouteContract };
@@ -347,5 +349,6 @@ export const employerRoutes = {
   employerClaimsCreate,
   employerClaimsCheck,
   employerClaimsWithdraw,
+  ...employerAffiliationRoutes,
   ...employerJobRoutes,
 } as const;
