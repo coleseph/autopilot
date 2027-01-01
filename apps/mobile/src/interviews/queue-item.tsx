@@ -12,6 +12,7 @@ import { Badge, Button, Card, Stack, Text } from '../ui';
 import { ScheduleForm } from './schedule-form';
 import { formatInterviewTime } from './time';
 import type { QueueAction } from './use-queue-actions';
+import { KindBlock } from './kind-block';
 import { WhichApplication } from './which-application';
 
 export interface ItemControls {
@@ -141,6 +142,44 @@ function EndButtons({
   );
 }
 
+/** The kind of interview and, for an unlinked one, which application it is (T-845, T-847). */
+function Guidance({
+  item,
+  now,
+  controls,
+}: {
+  readonly item: InterviewItem;
+  readonly now: Date;
+  readonly controls: ItemControls;
+}) {
+  const { disabled, pending, run } = controls;
+  return (
+    <>
+      {item.cancelledAt == null ? (
+        <KindBlock
+          item={item}
+          now={now}
+          disabled={disabled}
+          pending={pending}
+          onChoose={(interviewKind) => {
+            run({ kind: 'interview_kind', id: item.id, interviewKind });
+          }}
+        />
+      ) : null}
+      {item.applicationId === null && item.cancelledAt == null ? (
+        <WhichApplication
+          itemId={item.id}
+          disabled={disabled}
+          pending={pending}
+          onLink={(applicationId) => {
+            run({ kind: 'link', id: item.id, applicationId });
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export function QueueItem({
   item,
   bucket,
@@ -159,16 +198,7 @@ export function QueueItem({
       <Stack gap="2">
         <Facts item={item} now={now} />
         <PrepLink item={item} openPrep={openPrep} />
-        {item.applicationId === null && item.cancelledAt == null ? (
-          <WhichApplication
-            itemId={item.id}
-            disabled={disabled}
-            pending={pending}
-            onLink={(applicationId) => {
-              run({ kind: 'link', id: item.id, applicationId });
-            }}
-          />
-        ) : null}
+        <Guidance item={item} now={now} controls={controls} />
         {url === null ? null : (
           <Button
             variant="secondary"

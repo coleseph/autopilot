@@ -322,6 +322,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'on_event', event: 'disconnect' },
   },
   {
+    table: 'gmail_connect_ledger',
+    register: 'kept for the life of the Google project',
+    rule: { kind: 'keep', reason: "Google's limit counts everyone who ever connected" },
+  },
+  {
     table: 'email_rules',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -868,6 +873,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'shared_test_copies',
     register: 'none (no rows outside tests)',
     rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
+  },
+  {
+    table: 'saved_searches',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'saved_search_alerts',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
   },
   {
     table: 'employer_answers',

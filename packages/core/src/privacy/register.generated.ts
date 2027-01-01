@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '3382a3c90543c29b2c1bbbb3790e54f506acdccfaa806136888d702584e23eca';
+export const REGISTER_HASH = '248714633e5a476d935460ba452e660aac6ddb06296c0a7b10bf4c3f13926733';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1997,6 +1997,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'confirm_blocked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirm_pending_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirm_company_id',
         cls: 'S0',
         flags: '',
       },
@@ -4030,6 +4040,23 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'gmail_connect_ledger',
+    owner: 'global',
+    retention: 'kept for the life of the Google project',
+    columns: [
+      {
+        name: 'connection_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'connected_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'email_rules',
     owner: 'user',
     retention: 'until the user deletes it or the account (crypto-shred, D-16)',
@@ -4426,6 +4453,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'cancelled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind_source',
         cls: 'S1',
         flags: '',
       },
@@ -7830,6 +7867,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'closed_hold_codes',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_by',
         cls: 'S1',
         flags: '',
@@ -9379,6 +9421,115 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'hidden',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_searches',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'name',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'filters',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'cadence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'by_email',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'by_push',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'paused',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'seen_seq',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_search_alerts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'search_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'found_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'read_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'emailed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pushed_at',
+        cls: 'S1',
         flags: '',
       },
     ],

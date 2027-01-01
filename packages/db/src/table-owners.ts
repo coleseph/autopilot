@@ -157,6 +157,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-306)',
   },
+  gmail_connect_ledger: {
+    side: 'candidate',
+    why: 'Inbox: the lifetime count of Gmail connections, read by definer functions only (T-1018)',
+  },
   gmail_connections: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
   intent_lexicon: {
     side: 'candidate',
@@ -279,6 +283,14 @@ export const TABLE_OWNERS: Readonly<
   send_routes: {
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
+  },
+  saved_searches: {
+    side: 'candidate',
+    why: 'Job search: the person’s own saved searches (T-963)',
+  },
+  saved_search_alerts: {
+    side: 'candidate',
+    why: 'Job search: the person’s own new-match alerts (T-963)',
   },
   employer_answers: {
     side: 'candidate',
