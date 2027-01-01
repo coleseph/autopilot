@@ -255,10 +255,10 @@ describe('visibility ending notice (T-975 D5)', () => {
     }
   });
 
-  it('T-975: the notice at the end says it ended, links the page to turn it on again and promises nothing', () => {
+  it('T-975: the notice at the end says it ended, links settings to turn it on again and promises nothing', () => {
     const ended = visibilityEndingContent(3);
     expect(ended.title).toBe('Employers can no longer find you');
-    expect(ended.link).toBe('/settings/visibility');
+    expect(ended.link).toBe('/settings');
     expect(ended.body).not.toContain('Renew it');
     expect(ACCOUNT_KINDS.has(ended.kind)).toBe(true);
   });
