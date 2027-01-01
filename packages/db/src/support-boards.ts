@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
 /** A board that is not confirmed (T-894 D2): never who added it and never the typed text. */
-export interface UnconfirmedBoard {
+interface UnconfirmedBoard {
   readonly boardId: string;
   readonly ats: string;
   readonly slug: string;

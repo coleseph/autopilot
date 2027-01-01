@@ -52,7 +52,7 @@ CREATE FUNCTION support_board_confirm(p_board uuid, p_company uuid, p_ticket tex
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
-  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = '' SET app.drafted_recovery = ''
 AS $$
 DECLARE
   v_staff uuid := nullif(current_setting('app.staff_id', true), '')::uuid;
@@ -121,7 +121,7 @@ CREATE FUNCTION support_board_unconfirm(p_board uuid, p_ticket text) RETURNS boo
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
-  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = '' SET app.drafted_recovery = ''
 AS $$
 DECLARE
   v_staff uuid := nullif(current_setting('app.staff_id', true), '')::uuid;
@@ -184,7 +184,7 @@ CREATE FUNCTION support_boards_unconfirmed(p_limit integer)
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
-  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = '' SET app.drafted_recovery = ''
 AS $$
 #variable_conflict use_column
 DECLARE
