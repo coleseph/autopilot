@@ -69,7 +69,8 @@ describe('Profiles through a Call (T-905)', () => {
     });
     expect(await loadPreferences(call, ID)).toMatchObject({
       ok: true,
-      value: { compCurrency: 'USD' },
+      // T-869: this API does not know the work types yet, so none is chosen.
+      value: { compCurrency: 'USD', workTypes: [] },
     });
     expect(
       await savePreferences(call, ID, {
@@ -79,6 +80,7 @@ describe('Profiles through a Call (T-905)', () => {
         compBasis: 'base',
         locations: [],
         workModes: ['remote'],
+        workTypes: [],
         relocationOk: null,
         companySizes: [],
         industries: [],

@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '088ce904f8db8e01205f3cdfa26a307c5d30e620e721f9542830080a694d5255';
+export const REGISTER_HASH = 'afd433f1662283eea40b3f7a772db27b2621b73952598ec51289cd4ec9309fdb';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -590,6 +590,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'work_modes',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'work_types',
         cls: 'S1',
         flags: '',
       },
@@ -2098,7 +2103,69 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'move_checked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'source_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'board_proposals',
+    owner: 'global',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'retired_board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'slug',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'evidence',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'status',
         cls: 'S0',
         flags: '',
       },
@@ -2423,6 +2490,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'comp_source',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'employment_type',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'employment_type_source',
         cls: 'S0',
         flags: '',
       },
@@ -9864,6 +9941,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'stop_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'leased_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_until',
         cls: 'S0',
         flags: '',
       },

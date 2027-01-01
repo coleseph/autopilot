@@ -20,7 +20,9 @@ import type {
 import {
   assertSlug,
   defined,
+  employmentTypeOf,
   getJsonItems,
+  joinLocations,
   parseDate,
   publicApiTerms,
   readEntries,
@@ -45,6 +47,7 @@ const Posting = z.looseObject({
     .looseObject({
       location: z.string().nullish(),
       allLocations: z.array(z.string()).nullish(),
+      commitment: z.string().nullish(),
     })
     .nullish(),
   salaryRange: z
@@ -110,7 +113,8 @@ export const leverConnector: SourceConnector = {
 
   normalize(posting): NormalizedJob {
     const p = posting.payload as LeverPosting;
-    const location = p.categories?.location ?? p.categories?.allLocations?.[0] ?? undefined;
+    // T-830: every place the posting names, its main one first.
+    const location = joinLocations([p.categories?.location, ...(p.categories?.allLocations ?? [])]);
     const text =
       p.descriptionPlain ?? (p.description ? htmlToText(p.description) : undefined) ?? undefined;
     const extra = p.additionalPlain ?? undefined;
@@ -119,7 +123,8 @@ export const leverConnector: SourceConnector = {
       canonicalUrl: p.hostedUrl,
       applyUrl: p.applyUrl ?? undefined,
       title: p.text,
-      location: location === undefined || location === '' ? undefined : location.slice(0, 300),
+      location,
+      employmentType: employmentTypeOf(p.categories?.commitment),
       remoteType: WORKPLACE[(p.workplaceType ?? '').toLowerCase()],
       ...salary(p),
       descriptionText:
