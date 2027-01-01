@@ -5,7 +5,7 @@
  */
 import { createStripeAdapter } from '@autopilot/billing';
 import { freshChecksGuard, VOICE_PRACTICE_CHECKS, isLocalEnv } from '@autopilot/config';
-import { ImportKeyService } from '@autopilot/crypto';
+import { ImportKeyService, NoteKeyService } from '@autopilot/crypto';
 import { readSystemCheck } from '@autopilot/db';
 import {
   createGatewayClassifier,
@@ -14,7 +14,13 @@ import {
   TAXONOMY,
   taxonomyExemplars,
 } from '@autopilot/intents';
-import { BACKGROUND_SHARE_MICROS, DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
+import {
+  BACKGROUND_SHARE_MICROS,
+  DEFAULT_LIMITS,
+  createRouteLimits,
+  potLimits,
+  type Gateway,
+} from '@autopilot/llm-gateway';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { crawlerUserAgent } from '@autopilot/sources';
 import { createTermsFetcher } from '../terms-watch/fetcher.js';
@@ -72,10 +78,15 @@ import {
   createLocalExtractor,
   devObjects,
 } from './dev-objects.js';
+import {
+  registerExperienceNotePurge,
+  registerExperienceNoteRead,
+} from '../experience-notes/index.js';
 import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
 import { registerReadyReminder } from '../workflows/ready-reminder.js';
 import {
+  activeUsersFor,
   buildConsent,
   buildModels,
   kmsFor,
@@ -404,6 +415,20 @@ function buildResumeImport(ctx: WorkerCtx, gateway: Gateway) {
   });
 }
 
+/**
+ * T-741 start without a resume. The note's key is under the import CMK with a purpose of its own
+ * (ADR-0026 amendment). Dev and test use the local KMS, which `kmsFor` refuses outside them.
+ */
+function buildExperienceNoteRead(ctx: WorkerCtx, gateway: Gateway) {
+  const { kms, keyId } = kmsFor(ctx, ctx.cfg.KMS_IMPORT_KEY_ID, 'experience note keys', 'import');
+  const keys = new NoteKeyService(kms, keyId);
+  return registerExperienceNoteRead({
+    data: ctx.data,
+    noteKeys: { open: (userId, noteId, wrapped) => keys.open(userId, noteId, wrapped) },
+    gateway,
+  });
+}
+
 /** The audit export (CO-20): wired only with its bucket and key; otherwise disabled by name. */
 function buildAuditExport(ctx: WorkerCtx): WorkerWiring['auditExport'] {
   const { cfg } = ctx;
@@ -437,6 +462,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   return {
     data,
     workflows: {
+      experienceNoteRead: buildExperienceNoteRead(ctx, gateway),
+      experienceNotePurge: registerExperienceNotePurge({ data }),
       resumeImport: buildResumeImport(ctx, gateway),
       resumeImportPurge: registerResumeImportPurge({ data }),
       matchProfile: registerMatchProfile({ data, embedder, gateway, consent: buildConsent(ctx) }),
@@ -480,6 +507,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     // Scheduled work (T-703 part 2).
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
+    draftedRecovery: true,
     cardStats: true,
     savedSearchMatch: true,
     jobArchive: true,
@@ -490,7 +518,18 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       data,
       gateway,
       ...(ctx.cfg.ENRICH_COMBINED_ROUTE === '1' ? { combinedRoute: true } : {}),
-      pacing: { limits: DEFAULT_LIMITS, log: ctx.log },
+      pacing: {
+        limits: DEFAULT_LIMITS,
+        routeLimits: createRouteLimits({
+          limits: DEFAULT_LIMITS,
+          pots:
+            ctx.cfg.LLM_DAILY_CEILING_USD === undefined
+              ? undefined
+              : potLimits(ctx.cfg.LLM_DAILY_CEILING_USD),
+          activeUsers: activeUsersFor(ctx),
+        }),
+        log: ctx.log,
+      },
     },
     // T-713 part 3b: off unless ENRICH_BATCH=1; the job is then registered with its 15-minute cadence.
     ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),
