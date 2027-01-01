@@ -258,6 +258,7 @@ export const orgAffiliations = pgTable(
     uniqueIndex('org_affiliations_live_key')
       .on(t.studentOrgId)
       .where(sql`state IN ('requested', 'confirmed')`),
+    index('org_affiliations_student_idx').on(t.studentOrgId),
     index('org_affiliations_school_idx').on(t.schoolOrgId, t.state),
     index('org_affiliations_requested_by_idx').on(t.requestedBy),
     index('org_affiliations_confirmed_by_idx').on(t.confirmedBy),
