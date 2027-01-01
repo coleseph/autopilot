@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'c1f7a01e98daeaab643d6ec58f8a63110b4b02a3d9398a9f97b5c0d722af5082';
+export const REGISTER_HASH = '34f889d2537d2c05060400abd026d548fa0ce059c000db0b7e7ca4b403ad4819';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2004,6 +2004,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'due_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'claim_previous_interval_s',
         cls: 'S0',
         flags: '',
       },
@@ -9970,6 +9975,192 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'hidden',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_permissions',
+    owner: 'system',
+    retention: 'kept as proof after withdrawal, removed with the organisation, by hand',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'granted_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'text_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'consent_text',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'shows_description',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'granted_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_claimed_jobs',
+    owner: 'system',
+    retention: 'kept with the organisation, removed with it, by hand',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'permission_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'claimed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'released_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'release_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'delivery_choice',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_link_requests',
+    owner: 'system',
+    retention: '90 days after it ends, then removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'url',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'code',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'job_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'terminal_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
         flags: '',
       },
     ],
