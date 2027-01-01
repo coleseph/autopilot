@@ -901,7 +901,7 @@ export const RETENTION_RULES: readonly TableRetention[] = [
   },
   {
     table: 'user_role_marks',
-    register: 'until the user removes the mark or the account (crypto-shred, D-16)',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
   },
   {
