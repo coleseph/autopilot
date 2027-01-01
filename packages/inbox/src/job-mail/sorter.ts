@@ -11,6 +11,8 @@
 import { createHmac } from 'node:crypto';
 import {
   earlierCopy,
+  inboundMessageIdOf,
+  setMailCopy,
   findMailRecipient,
   insertInboundMessage,
   isEmployerDomain,
@@ -40,6 +42,7 @@ import {
   gateMailOf,
   SES_AUTHSERV_ID,
 } from './announcement.js';
+import { mayHaveCopy, readableCopyOf, type CopyMaker } from './copy.js';
 import { judge, namedAddresses } from './gate.js';
 import type { RawMail } from './raw-mail.js';
 import { screenedModel, type Screen } from './screened-model.js';
@@ -76,6 +79,8 @@ export interface JobMailSorterDeps {
   readonly model: ((userId: string) => EmailModel) | null;
   /** The S3 screen every excerpt passes before a model may see it. */
   readonly screen: Screen;
+  /** Makes the 7-day readable copy of way 1 mail (T-1015); absent while the switch is off. */
+  readonly copies?: CopyMaker;
   readonly logger?: Logger;
 }
 
@@ -245,6 +250,54 @@ function knownBefore(
   }));
 }
 
+/**
+ * The readable copy (T-1015). It never delays or stops the sorting or the forwarding: whatever goes wrong
+ * here leaves the message without a copy, and the object it wrote, if any, is removed.
+ */
+async function attachCopy(
+  deps: JobMailSorterDeps,
+  s: Seen,
+  eventId: string,
+  place: InboundPlace,
+  category: string,
+  clean: boolean,
+): Promise<void> {
+  const maker = deps.copies;
+  if (maker === undefined) return;
+  const { userId } = s.to;
+  let object: string | null = null;
+  try {
+    const reason = place.state === 'held' ? place.reason : null;
+    if (
+      s.mail === null ||
+      !mayHaveCopy({
+        way: s.to.way,
+        clean,
+        state: place.state,
+        heldReason: reason,
+        category,
+        mail: s.mail,
+      })
+    )
+      return;
+    const messageId = await asUser(deps, userId, 'job mail copy id', (tx) =>
+      inboundMessageIdOf(tx, userId, eventId),
+    );
+    if (messageId === null) return;
+    const made = await maker.make({ userId, messageId, copy: readableCopyOf(s.mail) });
+    object = made.object;
+    const kept = await asUser(deps, userId, 'job mail copy', (tx) =>
+      setMailCopy(tx, userId, messageId, made),
+    );
+    if (kept) object = null;
+  } catch {
+    // Counted and not told: no text, no sender and no id goes into a log.
+    deps.logger?.warn('job mail copy failed', { outcome: 'no_copy' });
+  } finally {
+    if (object !== null) await maker?.discard(object).catch(() => undefined);
+  }
+}
+
 async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
   const { userId, addressId, way } = s.to;
   const source: InboundSource = way === 'application' ? 'address' : 'forwarded';
@@ -270,7 +323,11 @@ async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
       : null;
   const invitation = moves ? invitationOf(deps, s, cls) : null;
   const sender = senderKey(deps, s, authenticated, cls.category === 'verification_code');
-  return asUser(deps, userId, 'job mail record', async (tx) => {
+  const made: { eventId: string | null; place: InboundPlace | null } = {
+    eventId: null,
+    place: null,
+  };
+  const result = await asUser(deps, userId, 'job mail record', async (tx) => {
     const place: InboundPlace =
       way === 'forwarding'
         ? { state: 'sorted' }
@@ -293,6 +350,8 @@ async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
       const other = await earlierCopy(tx, userId, source, key);
       return other?.objectKey === objectKey ? 'waiting' : 'copy';
     }
+    made.eventId = eventId;
+    made.place = place;
     if (moves)
       await recordConsequences(tx, {
         userId,
@@ -306,6 +365,9 @@ async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
       });
     return place.state;
   });
+  if (made.eventId !== null && made.place !== null)
+    await attachCopy(deps, s, made.eventId, made.place, cls.category, clean);
+  return result;
 }
 
 async function sort(deps: JobMailSorterDeps, a: Announcement): Promise<SortResult[]> {

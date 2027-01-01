@@ -36,6 +36,13 @@ const MailBootSchema = z.object({
   JOB_MAIL_DOMAIN: z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/),
   JOB_MAIL_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/),
   JOB_MAIL_QUEUE_URL: z.url(),
+  /** T-1015: the bucket and key of the 7-day readable copies; a copy is made only when the switch is `1`. */
+  JOB_MAIL_COPY_BUCKET: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
+    .optional(),
+  JOB_MAIL_COPY_KEY_ID: z.string().min(1).max(2048).optional(),
+  JOB_MAIL_COPIES: z.literal('1').optional(),
   /** The key behind the address hashes, the same text the gate reads. It can never change. */
   JOB_MAIL_ADDRESS_KEY: z.string().min(43).max(512),
 
@@ -65,6 +72,10 @@ function crossChecks(raw: RawEnv, cfg: MailBootConfig): Issue[] {
     if (cfg.LLM_MODE !== undefined && cfg.LLM_MODE !== 'live')
       issues.push({ path: 'LLM_MODE', message: 'must be live outside dev and test' });
   }
+  if (cfg.JOB_MAIL_COPIES === '1')
+    for (const k of ['JOB_MAIL_COPY_BUCKET', 'JOB_MAIL_COPY_KEY_ID'])
+      if (!hasValue(raw, k))
+        issues.push({ path: k, message: 'is required when JOB_MAIL_COPIES=1' });
   if (cfg.LLM_MODE === 'live')
     for (const k of ['LLM_ALLOW_LIVE', 'ANTHROPIC_API_KEY'])
       if (!hasValue(raw, k)) issues.push({ path: k, message: 'is required when LLM_MODE=live' });

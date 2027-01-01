@@ -298,3 +298,33 @@ export async function listJobMail(
     toldAt: r.told_at === null ? null : new Date(r.told_at),
   }));
 }
+
+/** The id of the row that says where a message stands, from the id of its event. Null when there is none. */
+export async function inboundMessageIdOf(
+  tx: Tx,
+  userId: string,
+  eventId: string,
+): Promise<string | null> {
+  const res = await tx.execute<{ id: string }>(
+    sql`SELECT id FROM inbound_messages WHERE user_id = ${userId} AND email_event_id = ${eventId}`,
+  );
+  return res.rows[0]?.id ?? null;
+}
+
+/**
+ * Records that a readable copy was written (T-1015). Only a row that has none yet and is not gone:
+ * returns false when nothing was recorded, and the caller then removes what it wrote.
+ */
+export async function setMailCopy(
+  tx: Tx,
+  userId: string,
+  messageId: string,
+  copy: { readonly object: string; readonly wrapped: Uint8Array },
+): Promise<boolean> {
+  const res = await tx.execute(sql`
+    UPDATE inbound_messages
+       SET wrapped_key = ${Buffer.from(copy.wrapped)}, copy_object = ${copy.object}, copy_at = now()
+     WHERE id = ${messageId} AND user_id = ${userId} AND copy_object IS NULL
+       AND state IN ('waiting', 'held')`);
+  return (res.rowCount ?? 0) > 0;
+}

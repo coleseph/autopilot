@@ -125,6 +125,9 @@ export class JobMailService extends Construct {
         JOB_MAIL_DOMAIN: jobMail.domain,
         JOB_MAIL_BUCKET: store.bucket.bucketName,
         JOB_MAIL_QUEUE_URL: store.queue.queueUrl,
+        // The readable copy is made only once an operator adds JOB_MAIL_COPIES=1 (T-1015).
+        JOB_MAIL_COPY_BUCKET: jobMail.copies.bucket.bucketName,
+        JOB_MAIL_COPY_KEY_ID: jobMail.copies.key.keyArn,
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
       },

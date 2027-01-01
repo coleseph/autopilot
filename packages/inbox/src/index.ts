@@ -7,3 +7,9 @@ export * from './scheduling/index.js';
 export * from './outcomes/index.js';
 export { createJobMailSorter, type JobMailShelf } from './job-mail/sorter.js';
 export { tidyJobMail } from './job-mail/tidy.js';
+export {
+  COPY_READABLE_DAYS,
+  COPY_TEXT_BYTES,
+  type CopyMaker,
+  type ReadableCopy,
+} from './job-mail/copy.js';

@@ -20,6 +20,7 @@ import {
   seedPerson,
   type Letter,
 } from './__tests__/mail-world.js';
+import type { CopyMaker } from './copy.js';
 import { readRawMail } from './raw-mail.js';
 import { createJobMailSorter, type SortResult } from './sorter.js';
 
@@ -41,6 +42,22 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
   let verdict: Awaited<ReturnType<EmailModel>> | Error = { category: 'other', confidence: 0.9 };
   let parse = (bytes: Uint8Array) => Promise.resolve(readRawMail(bytes) as never);
   let sorter: ReturnType<typeof createJobMailSorter>;
+  let copying: ReturnType<typeof createJobMailSorter>;
+  /** A copy maker that keeps what it is given: the real one seals it and writes it to the copy bucket. */
+  const copies = new Map<string, { userId: string; messageId: string; subject: string }>();
+  let makeFails = false;
+  const maker: CopyMaker = {
+    make: ({ userId, messageId, copy }) => {
+      if (makeFails) return Promise.reject(new Error('the copy bucket is away'));
+      const object = `copy-${String(copies.size)}`;
+      copies.set(object, { userId, messageId, subject: copy.subject });
+      return Promise.resolve({ object, wrapped: new Uint8Array([1, 2, 3]) });
+    },
+    discard: (object) => {
+      copies.delete(object);
+      return Promise.resolve();
+    },
+  };
 
   const person = (way: 'application' | 'forwarding') =>
     seedPerson({ tdb, app, jobId, key: KEY, domain: DOMAIN }, way);
@@ -92,7 +109,7 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     const log = (...args: unknown[]) => {
       logged.push(JSON.stringify(args));
     };
-    sorter = createJobMailSorter({
+    const deps = {
       data: sorterData,
       store: {
         read: (k) => Promise.resolve(store.get(k) ?? null),
@@ -111,7 +128,9 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
       // The real one is core's; the worker's test runs with it.
       screen: (text) => ({ result: /disabilit/iu.test(text) ? 'unsure' : 'clean', text }),
       logger: { info: log, warn: log, error: log } as never,
-    });
+    };
+    sorter = createJobMailSorter(deps);
+    copying = createJobMailSorter({ ...deps, copies: maker });
   });
   afterAll(async () => {
     await app.close();
@@ -428,6 +447,72 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
       [a.id],
     );
     expect(left.rows).toEqual([]);
+  });
+
+  describe('T-1015: the readable copy', () => {
+    const copyRow = async (userId: string) =>
+      (
+        await tdb.pool.query<{
+          copy_object: string | null;
+          has_key: boolean;
+          copy_at: Date | null;
+        }>(
+          `SELECT copy_object, wrapped_key IS NOT NULL AS has_key, copy_at FROM inbound_messages WHERE user_id = $1`,
+          [userId],
+        )
+      ).rows;
+    const plain = reply({ text: 'We would like to talk on Tuesday.', subject: 'Interview' });
+
+    it('a clean way 1 message gets a copy, recorded on its row', async () => {
+      const p = await person('application');
+      expect(await copying.handle(announce([p.address], plain))).toEqual(['waiting']);
+      const [row] = await copyRow(p.id);
+      expect(row).toMatchObject({ has_key: true });
+      expect(row?.copy_at).toBeInstanceOf(Date);
+      expect(copies.get(row?.copy_object ?? '')).toMatchObject({
+        userId: p.id,
+        subject: 'Interview',
+      });
+    });
+
+    it('way 2, sign-in mail and a message with a virus get none', async () => {
+      const way2 = await person('forwarding');
+      await copying.handle(announce([way2.address], { ...plain, to: jobsOf(way2.id) }));
+      const code = await person('application');
+      await copying.handle(
+        announce(
+          [code.address],
+          reply({ text: 'Your code is 481516. Do not share it.', subject: 'Sign in' }),
+        ),
+      );
+      for (const id of [way2.id, code.id])
+        expect((await copyRow(id)).every((r) => r.copy_object === null)).toBe(true);
+    });
+
+    it('a failed copy never stops the sorting, and leaves no object behind', async () => {
+      const p = await person('application');
+      makeFails = true;
+      try {
+        expect(await copying.handle(announce([p.address], plain))).toEqual(['waiting']);
+      } finally {
+        makeFails = false;
+      }
+      expect((await copyRow(p.id)).every((r) => r.copy_object === null)).toBe(true);
+      expect(await stateOf(p.application)).toBeDefined();
+    });
+
+    it('the sorter without a copy maker writes none', async () => {
+      const p = await person('application');
+      await sorter.handle(announce([p.address], plain));
+      expect((await copyRow(p.id)).every((r) => r.copy_object === null)).toBe(true);
+    });
+
+    it('no subject, sender or text of a copy is logged', async () => {
+      const p = await person('application');
+      const planted = 'plughxyzzy';
+      await copying.handle(announce([p.address], reply({ subject: planted, text: planted })));
+      expect(logged.join()).not.toContain(planted);
+    });
   });
 
   it('refuses an announcement it does not know', async () => {

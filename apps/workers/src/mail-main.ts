@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { installEgressGuard } from '@autopilot/ats-core/egress';
 import { ConfigError, EXIT_CONFIG, formatConfigError } from '@autopilot/config';
 import { screenStartText } from '@autopilot/core';
+import { AwsKms, type KeyManagementService } from '@autopilot/crypto';
 import { createDataAccess, poolAuthFromEnv } from '@autopilot/db';
 import { createGatewayEmailModel, createJobMailSorter, tidyJobMail } from '@autopilot/inbox';
 import {
@@ -17,10 +18,12 @@ import {
   initTracing,
   installCrashHandlers,
 } from '@autopilot/observability';
+import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { loadMailConfig, type MailBootConfig } from './inbound/config.js';
 import { consumeJobMail } from './inbound/consume.js';
+import { s3CopyMaker } from './inbound/copy-store.js';
 import { createMailParser } from './inbound/parse-mail.js';
 import { s3JobMailStore } from './inbound/store.js';
 import { tidyHourly } from './inbound/tidy-loop.js';
@@ -34,6 +37,10 @@ const STOP_CEILING_MS = 28_000;
 export interface MailClients {
   readonly s3?: Pick<S3Client, 'send'>;
   readonly sqs?: Pick<SQSClient, 'send'>;
+  /** T-1015: the key service the copy's data keys come from. */
+  readonly kms?: Pick<KeyManagementService, 'generateDataKey'>;
+  /** T-1015: the copy bucket's client. */
+  readonly copyS3?: Pick<S3Client, 'send'>;
   /** The bundled parser; next to this file in the image. */
   readonly parserScript?: string;
 }
@@ -76,6 +83,19 @@ function compose(cfg: MailBootConfig, clients: MailClients) {
     ...shared,
     model: (userId) => createGatewayEmailModel(gateway, userId),
     screen: screenStartText,
+    // Off until an operator sets JOB_MAIL_COPIES=1 (T-1015, Security's ruling).
+    ...(cfg.JOB_MAIL_COPIES === '1' &&
+    cfg.JOB_MAIL_COPY_BUCKET !== undefined &&
+    cfg.JOB_MAIL_COPY_KEY_ID !== undefined
+      ? {
+          copies: s3CopyMaker(
+            clients.copyS3 ?? new S3Client(region),
+            cfg.JOB_MAIL_COPY_BUCKET,
+            clients.kms ?? new AwsKms(new KMSClient(region)),
+            cfg.JOB_MAIL_COPY_KEY_ID,
+          ),
+        }
+      : {}),
   });
   const tidy = (signal: AbortSignal) => tidyJobMail(shared, signal);
   return { log, data, sorter, tidy, sqs: clients.sqs ?? new SQSClient(region) };
