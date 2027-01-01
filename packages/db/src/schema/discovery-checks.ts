@@ -63,3 +63,25 @@ export const processingQueueIndexes = (
     .on(t.closedAt, t.id)
     .where(sql`closed_at IS NOT NULL AND content_hash IS NOT NULL`),
 ];
+
+/** The ranges of a board's reason, confirmation, cadence and lane columns (T-967 moved them here to keep discovery.ts under its limit). */
+export const boardChecks = (t: {
+  retiredReason: AnyPgColumn;
+  confirmedVia: AnyPgColumn;
+  refreshIntervalS: AnyPgColumn;
+  crawlLane: AnyPgColumn;
+}) => [
+  check(
+    'company_boards_retired_reason_ck',
+    sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors', 'unclaimed')`,
+  ),
+  check(
+    'company_boards_confirmed_via_ck',
+    sql`${t.confirmedVia} IS NULL OR ${t.confirmedVia} IN ('import', 'domain_link', 'staff')`,
+  ),
+  check('company_boards_refresh_interval_range', sql`${t.refreshIntervalS} BETWEEN 3600 AND 86400`),
+  check(
+    'company_boards_crawl_lane_known',
+    sql`${t.crawlLane} IN ('ats_feed', 'company_site', 'job_board', 'source_finding')`,
+  ),
+];
