@@ -31,6 +31,7 @@ import type { AiConsentService } from '../src/ai-consent/types';
 import type { CompanyPagesService } from '../src/company-pages/types';
 import type { StartService } from '../src/start/types';
 import type { CurrentEmployerService } from '../src/current-employer/types';
+import type { SavedSearchService } from '../src/saved-searches/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
@@ -257,10 +258,28 @@ export const fakeCurrentEmployer: CurrentEmployerService = {
   save: () => Promise.resolve(FAKE_EMPLOYER_VIEW),
 };
 
+const FAKE_SAVED_SEARCH = {
+  id: '0190f000-0000-7000-8000-0000000000b1',
+  name: 'Staff engineer',
+  filters: {},
+  cadence: 'daily' as const,
+  byEmail: false,
+  byPush: false,
+  paused: false,
+  createdAt: '2026-12-31T00:00:00.000Z',
+};
+export const fakeSavedSearches: SavedSearchService = {
+  list: () => Promise.resolve({ items: [] }),
+  create: () => Promise.resolve(FAKE_SAVED_SEARCH),
+  patch: () => Promise.resolve(FAKE_SAVED_SEARCH),
+  remove: () => Promise.resolve({ deleted: true }),
+};
+
 /** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
 export const fakeGmail: GmailConnectService = {
   status: () =>
     Promise.resolve({
+      offered: true,
       connected: false,
       status: 'not_connected',
       mode: null,
@@ -554,6 +573,7 @@ export const fakeInterviews: InterviewsService = {
   list: () => Promise.resolve([]),
   schedule: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'scheduled' }),
   link: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'to_schedule' }),
+  setKind: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'to_schedule' }),
   thankYou: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'done' }),
   dismiss: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'dismissed' }),
   prepPack: (_tx, _u, itemId) =>
@@ -714,6 +734,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     start: fakeStart,
     sendApproval: fakeSendApproval,
     currentEmployer: fakeCurrentEmployer,
+    savedSearches: fakeSavedSearches,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {
       search: () => Promise.resolve({ results: [], next: null }),

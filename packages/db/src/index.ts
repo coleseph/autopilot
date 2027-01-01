@@ -246,7 +246,7 @@ export {
   deleteGmailData,
   getGmailConnection,
   getUndoTarget,
-  gmailConnectionCount,
+  admitGmailConnection,
   gmailDueSyncs,
   gmailMailboxOwner,
   hasEmailEvent,
@@ -274,6 +274,7 @@ export * from './job-roles-backfill.js';
 export * from './job-search.js';
 export * from './job-search-query.js';
 export * from './job-search-view.js';
+export * from './saved-search-repo.js';
 export * from './job-closure.js';
 export * from './job-archive.js';
 export { clearBoardListed } from './last-seen.js';
@@ -329,6 +330,7 @@ export * from './fill-session.js';
 export * from './answer-prep.js';
 export * from './lanes.js';
 export * from './interview-items.js';
+export * from './interview-invitations.js';
 export * from './prep-packs.js';
 export * from './story-bank.js';
 export * from './queue.js';
