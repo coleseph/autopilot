@@ -26,6 +26,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runSavedSearchMatch: 'saved_search.match',
   runSavedSearchNotify: 'saved_search.notify',
   runVisibilityExpire: 'visibility.expire',
+  runEventOfferSweep: 'events.offer_sweep',
   runHealthPass: 'discovery.registry_health',
   runCommonCrawlFinder: 'source_finder.common_crawl',
   runHomepageFinder: 'source_finder.homepage',

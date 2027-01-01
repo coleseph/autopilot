@@ -120,3 +120,13 @@ export async function takeOffer(tx: Tx, entryId: string): Promise<string | null>
     return res.rows[0]?.id ?? null;
   });
 }
+
+/**
+ * The sweep of overdue waitlist offers (W2's condition on T-837 part 3). Runs in system scope
+ * `event_sweep` with no user. Returns how many slots it moved on: each one lost an offer nobody took
+ * and was offered to the next person in its queue, or opened again when the queue was empty.
+ */
+export async function sweepEventOffers(tx: Tx, limit: number): Promise<number> {
+  const res = await tx.execute<{ n: number }>(sql`SELECT event_sweep_offers(${limit}) AS n`);
+  return res.rows[0]?.n ?? 0;
+}
