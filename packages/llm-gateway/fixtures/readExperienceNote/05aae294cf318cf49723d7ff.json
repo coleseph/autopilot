@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "05aae294cf318cf49723d7ff",
+  "route": "readExperienceNote",
+  "promptVersion": "read-experience-note@4bb1e2c7caba",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"title\":null,\"organisation\":{\"text\":\"Art Club\",\"quote\":\"Art Club\"},\"start\":null,\"end\":null,\"facts\":[{\"text\":\"I made posters for the Art Club\",\"quote\":\"I made posters for the Art Club\",\"about\":\"did\",\"metric\":null,\"tools\":[]},{\"text\":\"I hung them around campus\",\"quote\":\"I hung them around campus\",\"about\":\"did\",\"metric\":null,\"tools\":[]}]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 932,
+      "outputTokens": 85,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}

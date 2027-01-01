@@ -1,0 +1,18 @@
+{
+  "fixtureKey": "674e549c1665c09652053380",
+  "route": "readExperienceNote",
+  "promptVersion": "read-experience-note@4bb1e2c7caba",
+  "model": "claude-sonnet-5-5",
+  "synthetic": true,
+  "response": {
+    "text": "{\"title\":null,\"organisation\":{\"text\":\"Eastside Food Pantry\",\"quote\":\"Eastside Food Pantry\"},\"start\":null,\"end\":null,\"facts\":[{\"text\":\"I volunteered at the Eastside Food Pantry\",\"quote\":\"I volunteered at the Eastside Food Pantry\",\"about\":\"did\",\"metric\":null,\"tools\":[]}]}",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "usage": {
+      "inputTokens": 935,
+      "outputTokens": 68,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  }
+}
