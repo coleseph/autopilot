@@ -102,6 +102,7 @@ export function assertEmployerContract(contract: RouteContract): void {
   }
   const side = policySide(auth);
   if (side === 'candidate') fail('a candidate route is never served by the employer process');
+  if (auth.kind === 'guest') fail('guest routes are not served by the employer process');
   if (auth.kind === 'system') fail('system routes are not served by the employer process');
   if (auth.kind === 'public' && !publicPathAllowed(contract.path))
     fail(`public route outside the employer allowlist: ${contract.path}`);
