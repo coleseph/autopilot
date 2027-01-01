@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '62d0817f16f9a70f5f42beef5b71df0cd69c4576c9d445a09f2b02306fc5b675';
+export const REGISTER_HASH = 'cd5b85dc4190d54a664a9a8490640baec05ec1ed6d85726d7cfd56f882876be9';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1438,6 +1438,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'profile_answer_overrides.updated_at': { cls: 'S1', flags: '' },
   'profile_answer_overrides.user_id': { cls: 'S1', flags: '' },
   'profile_answer_overrides.value': { cls: 'S2', flags: '' },
+  'profile_preferences.career_stage': { cls: 'S1', flags: '' },
   'profile_preferences.comp_basis': { cls: 'S1', flags: '' },
   'profile_preferences.comp_currency': { cls: 'S1', flags: '' },
   'profile_preferences.comp_floor': { cls: 'S2', flags: '' },
@@ -1445,6 +1446,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'profile_preferences.company_sizes': { cls: 'S1', flags: '' },
   'profile_preferences.created_at': { cls: 'S1', flags: '' },
   'profile_preferences.excluded_company_ids': { cls: 'S1', flags: '' },
+  'profile_preferences.graduation_month': { cls: 'S2', flags: '' },
   'profile_preferences.home_geo': { cls: 'S2', flags: 'N' },
   'profile_preferences.id': { cls: 'S1', flags: '' },
   'profile_preferences.industries': { cls: 'S1', flags: '' },

@@ -1324,6 +1324,13 @@
       "when": 1798840133796,
       "tag": "0192_t828_measures",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1798840159148,
+      "tag": "0193_t854_career_stage",
+      "breakpoints": true
     }
   ]
 }

@@ -82,6 +82,8 @@ describe('Profiles through a Call (T-905)', () => {
         workModes: ['remote'],
         workTypes: [],
         relocationOk: null,
+        careerStage: null,
+        graduation: null,
         companySizes: [],
         industries: [],
         excludedCompanyNames: [],
