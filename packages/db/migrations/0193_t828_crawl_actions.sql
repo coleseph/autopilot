@@ -48,6 +48,7 @@ CREATE FUNCTION support_crawl_recheck(p_board uuid, p_ticket text) RETURNS text
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -115,6 +116,7 @@ CREATE FUNCTION support_crawl_pause(p_board uuid, p_days integer, p_ticket text)
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -188,6 +190,7 @@ CREATE FUNCTION support_crawl_retire(p_board uuid, p_slug text, p_ticket text) R
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -269,6 +272,7 @@ CREATE FUNCTION support_crawl_restore(p_board uuid, p_ticket text) RETURNS text
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -350,6 +354,7 @@ CREATE FUNCTION support_crawl_board(p_ats text, p_slug text)
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -400,6 +405,7 @@ CREATE FUNCTION support_crawl_measures(p_days integer)
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -442,6 +448,7 @@ CREATE FUNCTION support_crawl_reasons()
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -479,6 +486,7 @@ CREATE FUNCTION support_crawl_worst(p_limit integer)
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
@@ -531,6 +539,7 @@ CREATE FUNCTION support_crawl_backlogs()
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_claims = '' SET app.drafted_recovery = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
 AS $$
