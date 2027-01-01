@@ -11,6 +11,7 @@
 import type { BrowserContext, Browser } from 'playwright';
 import { captureDomSnapshot, type DomSnapshot } from '../../packages/ats-core/src/dom/snapshot.js';
 import type { CensusPolicy, CensusSystem, ReadOnlyPage } from './census.js';
+import { readingRefuses } from './reading.js';
 
 /** The runner's in-page snapshot function, typed with no argument so Playwright runs it on the page. */
 const capture: () => DomSnapshot = captureDomSnapshot;
@@ -98,7 +99,12 @@ export function createReadOnlyPage(
         acceptDownloads: false,
       });
       try {
-        await blockNonGet(context, log, (u) => options.policy.allows(system, u));
+        // Every hop, redirects included: a reading note that is not `read` stops it before the policy.
+        await blockNonGet(
+          context,
+          log,
+          (u) => readingRefuses(u.hostname) === null && options.policy.allows(system, u),
+        );
         const page = await context.newPage();
         const res = await page.goto(url, {
           waitUntil: 'load',
