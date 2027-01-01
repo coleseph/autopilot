@@ -112,7 +112,7 @@ describe('mutation run checks (T-816)', () => {
 
   it('selects only modules whose source or guarding tests changed (T-816 AC 3)', () => {
     expect(changedModules(['packages/core/src/policy/lane.ts', 'README.md'])).toEqual(['policy']);
-    expect(changedModules(['apps/api/test/authz-matrix.test.ts'])).toEqual(['api-routing']);
+    expect(changedModules(['apps/api/test/authz-matrix.test.ts'])).toEqual(['api-requests']);
     expect(changedModules(['apps/web/src/page.tsx'])).toEqual([]);
     expect(changedModules(['tools/mutation/survivors.json'])).toEqual([
       'state-machine',
@@ -124,6 +124,7 @@ describe('mutation run checks (T-816)', () => {
       'crypto',
       'api-authz',
       'api-routing',
+      'api-requests',
     ]);
   });
 

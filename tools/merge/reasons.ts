@@ -24,6 +24,25 @@ function read(text: string): Entries | undefined {
 }
 
 /**
+ * What a branch did to the file, as the text of the entries it removed and added. A diff of the lines
+ * also shows a comma, or another entry's brace, that moved because main's neighbours did, and a
+ * reviewer's approval would end there. Undefined when a side does not read as entries.
+ */
+export function reasonsChange(
+  before: string,
+  after: string,
+): { removed: string[]; added: string[] } | undefined {
+  const [was, now] = [read(before), read(after)];
+  if (was === undefined || now === undefined) return undefined;
+  const only = (a: Entries, b: Entries): string[] =>
+    [...a]
+      .filter(([key, text]) => b.get(key) !== text)
+      .sort(([x], [y]) => (x < y ? -1 : 1))
+      .flatMap(([, text]) => text.split('\n'));
+  return { removed: only(was, now), added: only(now, was) };
+}
+
+/**
  * Main's file with the branch's own changes: in main's order.
  * Undefined when both changed one entry in different ways, or a file does not read as entries.
  */

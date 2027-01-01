@@ -42,6 +42,8 @@ const it = originIt(vitestIt);
 const A = randomUUID();
 const B = randomUUID();
 const NOW = new Date('2026-12-19T12:00:00Z');
+/** Every attempt of a failing step, without the waits between them. */
+const QUICK = { intervalSeconds: 0.01, maxIntervalSeconds: 0.01 };
 const SKILL_MARKER = 'Zyxwvutsk';
 const REASON_MARKER = 'Qmodelreasonq';
 
@@ -75,7 +77,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   let consented: ReturnType<typeof registerMatchProfile>;
   const answer: { current: 'granted' | 'declined' | 'unreadable' } = { current: 'granted' };
   let crashing: ReturnType<typeof registerMatchProfile>;
-  /** The `now()` call, counted from 1, at which the `crashing` copy throws; 0 is never. */
+  /** From this `now()` call on, counted from 1, the `crashing` copy throws; 0 is never. */
   let crashAt = 0;
   const modelRequests: TransportRequest[] = [];
   const embedder = createEmbedder({
@@ -215,7 +217,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
         transport: scriptedRerank(modelRequests),
         ledger: createMemoryLedger(),
       });
-      reranking = registerMatchProfile({ data, embedder, gateway, now: () => NOW }, 'rerank');
+      reranking = registerMatchProfile(
+        { data, embedder, gateway, consent: allowAllConsent(), now: () => NOW },
+        'rerank',
+      );
       const consent = {
         isGranted: () =>
           answer.current === 'unreadable'
@@ -225,7 +230,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       consented = registerMatchProfile(
         {
           data,
+          retry: QUICK,
           now: () => NOW,
+          consent,
           embedder: createEmbedder({
             consent,
             transport: createReplayEmbeddingTransport(),
@@ -251,13 +258,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
         },
         'lanes',
       );
-      // T-956 part 5: a run that dies once inside its scoring transaction, before it saves.
+      // T-956 part 5: a run whose every attempt dies inside its scoring transaction, before it saves.
       crashing = registerMatchProfile(
         {
           data,
+          retry: QUICK,
           embedder,
           now: () => {
-            if (crashAt > 0 && (crashAt -= 1) === 0) throw new Error('injected crash');
+            if (crashAt === 1) throw new Error('injected crash');
+            if (crashAt > 1) crashAt -= 1;
             return NOW;
           },
         },
@@ -435,6 +444,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     // The third reading of the clock is inside `score_save`, after the facts are loaded.
     crashAt = 3;
     await expect(run(A, profileA, crashing)).rejects.toThrow('injected crash');
+    crashAt = 0;
     expect((await stale()).rows[0]?.n).toBeGreaterThan(0);
     expect(await run(A, profileA, crashing)).toMatchObject({ status: 'done', placed: 0 });
     expect((await stale()).rows[0]?.n).toBe(0);
@@ -532,7 +542,37 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     answer.current = 'unreadable';
     await expect(run(A, profileA, consented)).rejects.toThrow(/could not read the AI consent/u);
     answer.current = 'granted';
-    expect(await run(A, profileA, consented)).toMatchObject({ vectorRecall: true, reranked: 2 });
+    // T-979: the earlier test left a kept answer for one job; only the other is asked again.
+    expect(await run(A, profileA, consented)).toMatchObject({ vectorRecall: true, reranked: 1 });
+  });
+
+  it('T-979 AC 1, 2, 4: a second run asks the model nothing, a new job costs one line, the kept answer stays', async () => {
+    await run(A, profileA, reranking);
+    modelRequests.length = 0;
+    expect(await run(A, profileA, reranking)).toMatchObject({ reranked: 0 });
+    expect(modelRequests).toHaveLength(0);
+    const answered = async () =>
+      (
+        await q<{ job_id: string; note: string }>(
+          "SELECT job_id, components -> 'rerank' ->> 'note' AS note FROM matches WHERE profile_id = $1 AND status = 'scored'",
+          [profileA],
+        )
+      ).rows;
+    for (const r of await answered()) expect(r.note).toMatch(new RegExp(REASON_MARKER, 'u'));
+
+    const fresh = await addJob('fresh', { titleId: titleBackend });
+    expect(await run(A, profileA, reranking)).toMatchObject({ reranked: 1 });
+    expect(modelRequests).toHaveLength(1);
+    const lines = [...(modelRequests[0]?.user ?? '').matchAll(/^j[0-9]+ \|/gmu)];
+    expect(lines).toHaveLength(1);
+    const after = await answered();
+    expect(after).toHaveLength(3);
+    for (const r of after) expect(r.note).toMatch(new RegExp(REASON_MARKER, 'u'));
+    expect(after.map((r) => r.job_id)).toContain(fresh);
+    // Leave the shared fixtures as they were for the tests that follow.
+    await q('DELETE FROM matches WHERE job_id = $1', [fresh]);
+    await q('DELETE FROM job_requirements WHERE job_id = $1', [fresh]);
+    await q('DELETE FROM jobs WHERE id = $1', [fresh]);
   });
 
   it('is idempotent, and marks a match filtered when the preferences change', async () => {

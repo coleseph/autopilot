@@ -186,6 +186,22 @@ Options: (a) **counts, and up to five sample jobs per search as facts only** (re
 - **Status: ACCEPTED 2026-12-30 by cole — option (c) in steps, "Yes, and to strangers too", "Yes, one press per post", "Yes, with a day to stop each post".** Email to strangers stays off until a lawyer and Google accept it. Recorded in ADR-0039.
 Options: (a) nothing, agents only draft (ADR-0015); (b) **email to people the user knows and their own blog under one approval, one press for each LinkedIn post** (recommended: does what was asked where terms allow it); (c) the same, and email to people we find (more reach, with a risk of spam complaints and of Google restricting our access for every user). Blocks T-746 to T-751.
 
+### D-34 — Which more forms the extension fills, with the person sending
+- **Status: ACCEPTED 2026-12-30 by cole — option (c), "All six, in order".** Workday, Taleo with Oracle Recruiting, and iCIMS start only after a lawyer's yes. Recorded in ADR-0040.
+Options: (a) SmartRecruiters, Workable and Paylocity; (b) those and Workday; (c) **those and Workday, Taleo and iCIMS, in that order** (recommended: covers most jobs outside software, and a lawyer's no drops only that system). Changes the Manual lane of D-03. Blocks T-754 to T-757.
+
+### D-35 — One industry version before launch
+- **Status: ACCEPTED 2026-12-30 by cole — option (a), "Yes, sales in any field".** Recorded in ADR-0041.
+Options: (a) **sales in any field** (recommended: many people, similar roles, and least to build); (b) sales, then accounting; (c) none before launch. Widens D-14. Blocks T-758.
+
+### D-36 — How applications go out when nobody installs an extension
+- **Status: ACCEPTED 2026-12-31 by cole — option (a), "Cloud now, test sign-in after launch".** The same day: build the cloud and the extension in parallel, and retire the extension if the cloud is enough. Recorded in ADR-0042.
+Options: (a) **our cloud sends on Greenhouse, Lever and Ashby, the extension is optional, and after a lawyer's yes we test accounts we make on Workday, on cole first** (recommended: nobody installs anything, launch does not wait, and signing in stays possible without betting on it); (b) the same, and never sign in for people; (c) no extension at all; (d) the extension first, as ADR-0033 had it. Blocks T-759, T-1011 and T-1012.
+
+### D-37 — How employers' replies reach us before Google approves the Gmail connection
+- **Status: ACCEPTED 2026-12-31 by cole — (a) and (c), "We're gonna have to build both. We cant delay launch waiting for google approval".** Recorded in ADR-0043.
+Options: (a) **an application address on our own domain for each person** (recommended: nothing to set up, and Google leaves the launch path); (b) keep connecting Gmail; (c) the person's own address, with a rule that forwards a copy to us. Amends D-04 and D-04b, and reverses the brief's rule against addresses on our domain. Blocks T-1013 to T-1018.
+
 ## D. Setup questions for cole (not design, but blocking)
 
 ### D-17 — Local storage

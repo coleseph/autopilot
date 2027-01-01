@@ -12,10 +12,13 @@ import {
   experienceItemUpdate,
   experienceResumeFile,
   experienceResumeGet,
+  experienceScreen,
 } from '@autopilot/contracts';
+import { screenForOffer } from '@autopilot/core';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
+import { registerNoteRoutes } from './note-routes';
 
 function need<T>(v: T | null, what: string): T {
   if (v === null) throw new AppError('internal', `${what} missing in an authenticated route`);
@@ -79,5 +82,10 @@ export function registerExperienceRoutes(app: FastifyInstance): void {
   defineRoute(app, experienceResumeGet, { handler: (c) => documents().firstResume(uid(c)) });
   defineRoute(app, experienceResumeFile, {
     handler: (c) => documents().firstResumeFile(uid(c), c.query.format),
+  });
+  registerNoteRoutes(app);
+  // T-741 D11: the text without the part the screen cut. Pure; stores and logs nothing.
+  defineRoute(app, experienceScreen, {
+    handler: (c) => Promise.resolve(screenForOffer(c.body.text)),
   });
 }

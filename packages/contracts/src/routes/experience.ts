@@ -97,6 +97,15 @@ const DateInput = strict({
   precision: Precision,
 });
 const FactText = z.string().trim().min(3).max(500);
+
+/**
+ * T-741 D11: every saved text goes through the screen. `cut` and `unsure` answer 400
+ * `invalid_request` with the detail code `screen_cut` or `screen_unsure` (the message of the
+ * second is the one fixed question); neither says what was found. The page then offers
+ * `experience.screen` for the text without the cut part, or sends the same body again with
+ * `aboutWork: true`, which saves an unsure text with a mark and never a cut one.
+ */
+const AboutWork = z.literal(true).optional();
 const Metric = strict({
   value: z.number(),
   unit: z.string().trim().min(1).max(40),
@@ -219,6 +228,7 @@ export const experienceFactUpdate = defineContract({
   params: FactParams,
   body: strict({
     text: FactText.optional(),
+    aboutWork: AboutWork,
     neverUse: z.boolean().optional(),
     verified: z.boolean().optional(),
     isPublic: z.boolean().optional(),
@@ -243,6 +253,7 @@ export const experienceFactCreate = defineContract({
   body: strict({
     itemId: Id.nullable(),
     text: FactText,
+    aboutWork: AboutWork,
     metric: Metric.nullable().optional(),
     tools: Tools.optional(),
   }),
@@ -251,6 +262,7 @@ export const experienceFactCreate = defineContract({
 });
 
 const ItemBody = {
+  aboutWork: AboutWork,
   kind: ItemKind.optional(),
   employer: z.string().trim().min(1).max(200).nullable().optional(),
   location: z.string().trim().min(1).max(200).nullable().optional(),
@@ -342,4 +354,13 @@ export const experienceResumeFile = defineContract({
   }),
   auth: WEB_AUTH,
   rateLimit: 'render',
+});
+/** T-741 D11: the text without the part that the screen cut, for the page to offer. Stores and logs nothing. */
+export const experienceScreen = defineContract({
+  id: 'experience.screen',
+  method: 'POST',
+  path: '/v1/experience/screen',
+  body: strict({ text: z.string().min(1).max(2000) }),
+  response: z.object({ result: z.enum(['clean', 'cut', 'unsure']), text: z.string() }),
+  auth: WEB_AUTH,
 });

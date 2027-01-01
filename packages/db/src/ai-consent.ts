@@ -7,7 +7,7 @@
  * stays in packages/contracts (ai-consent.generated.ts).
  */
 import { eq, sql } from 'drizzle-orm';
-import { experienceFacts, users } from './schema/index.js';
+import { experienceFacts, experienceNotes, users } from './schema/index.js';
 import type { Tx } from './tx.js';
 
 export type AiConsentAnswer = 'granted' | 'declined';
@@ -27,12 +27,18 @@ export function aiConsentAllows(record: AiConsentRecord, currentVersion: number)
 }
 
 /** The user's recorded answer. A missing row (a deleted user) reads as never asked. */
-export async function readAiConsent(tx: Tx, userId: string): Promise<AiConsentRecord> {
-  const [row] = await tx
+export async function readAiConsent(
+  tx: Tx,
+  userId: string,
+  /** `FOR SHARE` on the user's row: a withdrawal (an update of that row) waits for this transaction. */
+  lockShare = false,
+): Promise<AiConsentRecord> {
+  const q = tx
     .select({ a: users.aiConsent, v: users.aiConsentVersion, at: users.aiConsentAt })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
+  const [row] = await (lockShare ? q.for('share') : q);
   if (row === undefined || row.a === null) return NO_AI_CONSENT;
   return { answer: row.a as AiConsentAnswer, version: row.v, at: row.at };
 }
@@ -56,7 +62,8 @@ export async function writeAiConsent(
 /**
  * Withdrawal (design section 7): the answer becomes `declined` at the current version, and the
  * stored profile embeddings are deleted so matching is the same as for someone who never granted.
- * A later grant rebuilds them on the next profile refresh. Returns how many embeddings were removed.
+ * A later grant rebuilds them on the next profile refresh. The open experience note (T-741 D2: the
+ * words a model was to read) goes too, in the same transaction. Returns how many embeddings were removed.
  */
 export async function withdrawAiConsent(
   tx: Tx,
@@ -66,6 +73,7 @@ export async function withdrawAiConsent(
 ): Promise<{ written: boolean; embeddingsDeleted: number }> {
   const written = await writeAiConsent(tx, userId, 'declined', version, at);
   if (!written) return { written, embeddingsDeleted: 0 };
+  await tx.delete(experienceNotes).where(eq(experienceNotes.userId, userId));
   const cleared = await tx
     .update(experienceFacts)
     .set({ embedding: null })

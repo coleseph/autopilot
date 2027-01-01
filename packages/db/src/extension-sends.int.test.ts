@@ -202,6 +202,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 extension sends', () => {
       expect(await raw('pairing_id = gen_random_uuid()')).toBe('23000');
       const p = await as((tx) => issueSendPermit(tx, a.token, { ...PAGE, checkClass: 'none' }));
       expect(p).not.toBeNull();
+      expect(await code(as((tx) => beginSubmitIntent(tx, a.token)))).toBe('23000');
+      expect(await as((tx) => useSendPermit(tx, a.attemptId))).toBe(true);
       expect(await as((tx) => beginSubmitIntent(tx, a.token))).toMatchObject({
         attemptId: a.attemptId,
       });
@@ -331,6 +333,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 extension sends', () => {
 
     it('lists a click without a report after 15 minutes, never a younger one or a runner’s', async () => {
       const a = await permitted();
+      await as((tx) => useSendPermit(tx, a.attemptId));
       await as((tx) => beginSubmitIntent(tx, a.token));
       expect(await list()).toEqual([]);
       await tdb.pool.query('ALTER TABLE auto_attempts DISABLE TRIGGER auto_attempts_guard');
