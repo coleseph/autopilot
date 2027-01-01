@@ -7,6 +7,7 @@ export * from './experience.js';
 export * from './answers.js';
 export * from './places.js';
 export * from './discovery.js';
+export * from './job-parts.js';
 export * from './company-pages.js';
 export * from './crawl.js';
 export * from './job-roles.js';
