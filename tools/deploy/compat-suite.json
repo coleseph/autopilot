@@ -14,6 +14,10 @@
       "reason": "Lists, by name, which definer functions may read each gate (gatesOwnedBy, the employer function list); a newer migration that adds a gate's owner, such as T-965's app_current_employer_role, is meant to differ. The new release's own copy of the test still runs in CI."
     },
     {
+      "path": "packages/db/src/employer-jobs-roles.int.test.ts",
+      "reason": "Asserts the exact column and function grants of the listing worker's role; a newer migration that grants it more (T-968 part 4a: two columns to read and its functions) is meant to differ. The new release's own copy of the test still runs in CI."
+    },
+    {
       "path": "packages/db/src/employer-role.int.test.ts",
       "reason": "Asserts the exact list of definer functions the employer role may execute; a newer migration that adds an employer function is meant to differ. The new release's own copy of the test still runs in CI."
     },
