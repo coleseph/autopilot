@@ -1,5 +1,5 @@
 {
-  "id": "1f631f88-111f-4fcc-a6e4-74a59cdb4e89",
+  "id": "e946b84c-1758-4b51-9dfe-7c3a7f5b44c7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -25587,6 +25587,24 @@
         },
         "shown_at": {
           "name": "shown_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "test_hash": {
+          "name": "test_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "test_sent_at": {
+          "name": "test_sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "test_seen_at": {
+          "name": "test_seen_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

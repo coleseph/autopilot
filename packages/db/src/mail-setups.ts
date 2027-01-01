@@ -12,6 +12,9 @@ export const SETUP_MINUTES = 30;
 
 export interface MailSetupRow {
   readonly id: string;
+  /** The test message: when it was sent and when its forwarded copy came back. */
+  readonly testSentAt: Date | null;
+  readonly testSeenAt: Date | null;
   readonly addressId: string;
   readonly expiresAt: Date;
   readonly hasCode: boolean;
@@ -24,10 +27,14 @@ type Raw = {
   expires_at: string;
   has_code: boolean;
   shown: boolean;
+  test_sent_at: string | null;
+  test_seen_at: string | null;
 };
 
 const viewOf = (r: Raw): MailSetupRow => ({
   id: r.id,
+  testSentAt: r.test_sent_at === null ? null : new Date(r.test_sent_at),
+  testSeenAt: r.test_seen_at === null ? null : new Date(r.test_seen_at),
   addressId: r.mail_address_id,
   expiresAt: new Date(r.expires_at),
   hasCode: r.has_code,
@@ -49,7 +56,8 @@ export async function startMailSetup(tx: Tx, userId: string, addressId: string):
 /** The person's set-up that is open now, or null (an ended one is the same as none). */
 export async function readOpenMailSetup(tx: Tx, userId: string): Promise<MailSetupRow | null> {
   const res = await tx.execute<Raw>(sql`
-    SELECT id, mail_address_id, expires_at, (enc_code IS NOT NULL) AS has_code, (shown_at IS NOT NULL) AS shown
+    SELECT id, mail_address_id, expires_at, (enc_code IS NOT NULL) AS has_code, (shown_at IS NOT NULL) AS shown,
+           test_sent_at, test_seen_at
       FROM mail_setups
      WHERE user_id = ${userId} AND expires_at > now()
      ORDER BY created_at DESC LIMIT 1`);
@@ -118,4 +126,24 @@ export async function deleteEndedSetups(tx: Tx): Promise<number> {
     sql`DELETE FROM mail_setups WHERE expires_at < now() - interval '1 hour' RETURNING id`,
   );
   return res.rows.length;
+}
+
+/**
+ * "Send a test": keeps the hash of the one-time mark of the message we are about to send, in the person's open
+ * set-up. A new test replaces the old one. False when no set-up is open.
+ */
+export async function markTestSent(tx: Tx, userId: string, markHash: string): Promise<boolean> {
+  const res = await tx.execute<{ id: string }>(sql`
+    UPDATE mail_setups SET test_hash = ${markHash}, test_sent_at = now(), test_seen_at = NULL
+     WHERE user_id = ${userId} AND expires_at > now() RETURNING id`);
+  return res.rows.length > 0;
+}
+
+/** The forwarded test message came back: the mark's hash names an open set-up of this person, once. */
+export async function markTestSeen(tx: Tx, userId: string, markHash: string): Promise<boolean> {
+  const res = await tx.execute<{ id: string }>(sql`
+    UPDATE mail_setups SET test_seen_at = now()
+     WHERE user_id = ${userId} AND test_hash = ${markHash} AND test_seen_at IS NULL
+       AND expires_at > now() RETURNING id`);
+  return res.rows.length > 0;
 }

@@ -2,7 +2,12 @@
  * T-1014 part 3, real Postgres: a message to an address of ours moves the right application, once, and
  * nothing of it stays that the design does not name. The sorter runs as its own login. All mail is made up.
  */
-import { startMailSetup, undoEmailOutcome, type DataAccessHandle } from '@autopilot/db';
+import {
+  markTestSent,
+  startMailSetup,
+  undoEmailOutcome,
+  type DataAccessHandle,
+} from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -24,6 +29,7 @@ import {
 import type { CopyMaker } from './copy.js';
 import { correctJobMail } from './correct.js';
 import { tripHeader } from './forward/message.js';
+import { newTestMark, testMarkHash, testSubject } from './setup-test.js';
 import { readRawMail } from './raw-mail.js';
 import { createJobMailSorter, type JobMailSorterDeps, type SortResult } from './sorter.js';
 
@@ -722,6 +728,64 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
       expect(sealed).toHaveLength(n);
       expect(await held(p)).toBe('0');
       expect(await held(q)).toBe('0');
+    });
+  });
+
+  describe('T-1017 AC 3: the test message comes back through the rule', () => {
+    const OURS = '"Autopilot" <notify@autopilot.example>';
+    const seen = async (p: { id: string }) =>
+      (
+        await tdb.pool.query<{ t: string | null }>(
+          'SELECT test_seen_at AS t FROM mail_setups WHERE user_id = $1',
+          [p.id],
+        )
+      ).rows[0]?.t ?? null;
+    const sentTest = async (p: { id: string }, mark: string) => {
+      const a = await tdb.pool.query<{ id: string }>(
+        'SELECT id FROM mail_addresses WHERE user_id = $1 AND way = $2',
+        [p.id, 'forwarding'],
+      );
+      await app.withUserTx(p.id, async (tx) => {
+        await startMailSetup(tx, p.id, a.rows[0]?.id ?? '');
+        await markTestSent(tx, p.id, testMarkHash(mark));
+      });
+    };
+
+    it('says "works" once, for the person whose mark it is, and is not sorted', async () => {
+      const p = await person('forwarding');
+      const mark = newTestMark();
+      await sentTest(p, mark);
+      const before = store.size;
+      expect(
+        await send(p.address, { from: OURS, subject: testSubject(mark), to: jobsOf(p.id) }),
+      ).toEqual(['setup']);
+      expect(await seen(p)).not.toBeNull();
+      expect(store.size).toBe(before);
+      expect(await eventsOf(p.id)).toHaveLength(0);
+      expect(
+        await send(p.address, {
+          from: OURS,
+          subject: testSubject(mark),
+          to: jobsOf(p.id),
+          id: '<again@x.example>',
+        }),
+      ).not.toEqual(['setup']);
+    });
+
+    it('shows nothing for another person’s mark, a failed DMARC or no set-up', async () => {
+      const p = await person('forwarding');
+      const q = await person('forwarding');
+      const mark = newTestMark();
+      await sentTest(p, mark);
+      await send(q.address, { from: OURS, subject: testSubject(mark), to: jobsOf(q.id) });
+      await send(p.address, {
+        from: OURS,
+        subject: testSubject(mark),
+        to: jobsOf(p.id),
+        dmarc: 'FAIL',
+      });
+      expect(await seen(p)).toBeNull();
+      expect(await seen(q)).toBeNull();
     });
   });
 });

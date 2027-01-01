@@ -13,6 +13,7 @@ import {
   earlierCopy,
   forwardSeen,
   inboundMessageIdOf,
+  markTestSeen,
   openSetupFor,
   storeSetupCode,
   setMailCopy,
@@ -47,6 +48,7 @@ import {
 } from './announcement.js';
 import { mayHaveCopy, readableCopyOf, type CopyMaker } from './copy.js';
 import { GMAIL_CONFIRMATION_SENDER, readGmailConfirmation } from './confirmation.js';
+import { testMarkHash, testMarkOf } from './setup-test.js';
 import { verifyTrip } from './forward/message.js';
 import { judge, namedAddresses } from './gate.js';
 import type { RawMail } from './raw-mail.js';
@@ -366,9 +368,25 @@ async function isGmailConfirmation(deps: JobMailSorterDeps, s: Seen): Promise<bo
   return true;
 }
 
+/**
+ * The test message of a set-up (T-1017 AC 3): our own notice, sent to the person's +jobs address, came back
+ * through their rule. Its subject carries a one-time mark that only a hash of is kept. It proves the rule
+ * works; nothing else is read or kept, and it is not sorted. Anything that does not match is ordinary mail.
+ */
+async function isSetupTest(deps: JobMailSorterDeps, s: Seen): Promise<boolean> {
+  if (s.to.way !== 'forwarding' || s.a.receipt.dmarcVerdict.status !== 'PASS') return false;
+  const mark = testMarkOf(s.mail?.subject ?? '');
+  if (mark === null) return false;
+  const { userId } = s.to;
+  return asUser(deps, userId, 'job mail setup test', (tx) =>
+    markTestSeen(tx, userId, testMarkHash(mark)),
+  );
+}
+
 async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
   const { userId, addressId, way } = s.to;
   if (await isGmailConfirmation(deps, s)) return 'setup';
+  if (await isSetupTest(deps, s)) return 'setup';
   // Our own forward, come back: the person has it already.
   if (await isOurForward(deps, s)) return 'copy';
   const source: InboundSource = way === 'application' ? 'address' : 'forwarded';

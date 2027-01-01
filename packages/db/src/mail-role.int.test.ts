@@ -70,6 +70,7 @@ const COLUMNS = [
   'mail_forwards UPDATE(text_key)',
   'mail_setups UPDATE(code_at)',
   'mail_setups UPDATE(enc_code)',
+  'mail_setups UPDATE(test_seen_at)',
   'mail_setups UPDATE(wrapped_key)',
   'user_settings SELECT(timezone)',
   'user_settings SELECT(user_id)',

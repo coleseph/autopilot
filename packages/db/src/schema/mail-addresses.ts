@@ -107,6 +107,9 @@ export const mailSetups = pgTable(
     wrappedKey: wrappedKey('wrapped_key'), // S2 K
     codeAt: timestamp('code_at', TZ), // S1
     shownAt: timestamp('shown_at', TZ), // S1
+    testHash: text('test_hash'), // S1
+    testSentAt: timestamp('test_sent_at', TZ), // S1
+    testSeenAt: timestamp('test_seen_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [

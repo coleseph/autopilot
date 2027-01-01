@@ -17,7 +17,9 @@ table("mail_setups", "Inbox", "user", "T-1017", "1 day (it ends in 30 minutes; t
     ("expires_at", "S1", "", "30 minutes after the set-up started"),
     ("enc_code", "S2", "EN", "Gmail's confirmation code, sealed under a key of its own; null until it arrives and after it is shown"),
     ("wrapped_key", "S2", "K", "the wrapped data key of enc_code; the API alone opens it"),
-    ("code_at", "S1", "", "when the code arrived"), ("shown_at", "S1", "", "when the person was shown the code; the code is gone then")),
+    ("code_at", "S1", "", "when the code arrived"), ("shown_at", "S1", "", "when the person was shown the code; the code is gone then"),
+    ("test_hash", "S1", "", "hash of the one-time mark of the test message; the mark is no secret and proves nothing but that the test came back"),
+    ("test_sent_at", "S1", "", "when the test message was sent"), ("test_seen_at", "S1", "", "when the forwarded test message arrived")),
     analytics=False,
     note="T-1017: the one email code we may show (ADR-0043). It never reaches a log or a model.")
 table("mail_rule_targets", "Inbox", "user", "T-1014", KEEP, U(
