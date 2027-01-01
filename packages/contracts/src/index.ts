@@ -72,3 +72,4 @@ export * from './shared-application';
 export * from './start';
 export * from './start-notice';
 export * from './routes/start';
+export * from './routes/guest-offer';
