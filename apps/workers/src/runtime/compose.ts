@@ -75,6 +75,7 @@ import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
 import { runVisibilityExpire } from '../visibility/expire.js';
+import { runVisibilityReminders } from '../visibility/remind.js';
 import { runCardStats } from '../visibility/stats.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -373,6 +374,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.new_sign_in': 'alarm_only',
     'notify.new_phone': 'alarm_only',
     'notify.send_route_paused': 'alarm_only',
+    'notify.visibility_ending': 'alarm_only',
     'notify.new_sign_in_summary': 'alarm_only',
     'notify.billing_blocked': 'alarm_only',
     'notify.status_change': 'alarm_only',
@@ -490,6 +492,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'visibility.expire': {
             run: async () => {
               await runVisibilityExpire({ data: w.data });
+              await runVisibilityReminders({ data: w.data });
             },
           },
         }
