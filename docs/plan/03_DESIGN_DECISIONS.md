@@ -120,6 +120,7 @@ Decisions are grouped: **A. Product decisions** (change what users get; cole sho
 
 ### D-16 — Data region and retention
 - **Status: ACCEPTED 2026-12-19 by cole — US region only; no email bodies stored; traces 30 days; snapshots until user deletes; deletion within 30 days (recommendation).**
+- **Changed 2026-12-31 by cole, for one case (card `cmsg_012TUKQvKZnsendvkXPtrai9NiwyDPWML7RvdNkjcuorpq`):** mail that came to an address of **ours** is kept as plain text for 7 days, encrypted, without attachments or links, and only the person can open it. No text of a sign-in code, of held mail, or of anything from the person's own mailbox (docs/design/T-1013.md section 5).
 - **Recommendation.** US region only. Raw email bodies are never stored (only sender, subject, received time, category, confidence). Browser traces and screenshots kept 30 days. Submitted-application snapshots kept until the user deletes them. Full account deletion within 30 days with crypto-shredding.
 - **Blocks:** T-104, T-210, T-502.
 
