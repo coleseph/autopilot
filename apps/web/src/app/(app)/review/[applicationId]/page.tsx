@@ -1,12 +1,16 @@
 import {
+  EMPLOYER_CONFIRM_LABEL,
   HANDOFF_DESKTOP,
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
   FIRST_COVER_NOTE,
+  UNSAVED_EDIT_BLOCK,
+  UNSAVED_EDIT_WARNING,
 } from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { UnsavedEditGuard } from '../../../../components/unsaved-edit-guard.js';
 import { TurnOnAi } from '../../../../components/turn-on-ai.js';
 import { getSession } from '../../../../lib/session.js';
 import { ReviewUnavailableError, getReviewSource } from '../../../../review/source.js';
@@ -76,6 +80,7 @@ function Bullet({
           <Textarea
             id={inputId}
             name="text"
+            data-unsaved-guard=""
             defaultValue={bullet.text}
             maxLength={MAX_BULLET_CHARS}
             rows={3}
@@ -93,6 +98,7 @@ function ReviewBody({ view }: { view: ReviewView }) {
   return (
     <>
       <PageHeader title={view.heading} />
+      <UnsavedEditGuard warning={UNSAVED_EDIT_WARNING} block={UNSAVED_EDIT_BLOCK} />
       <div className="ap-review">
         {view.placementReasons.length > 0 ? (
           <section aria-labelledby="placement-h">
@@ -237,6 +243,16 @@ function ReviewBody({ view }: { view: ReviewView }) {
               <input type="hidden" name="applicationId" value={view.applicationId} />
               <input type="hidden" name="clientKey" value={approveKey} />
               <input type="hidden" name="draftVersion" value={view.draftVersion} />
+              {view.employerWarning === null ? null : (
+                <p role="alert">
+                  {view.employerWarning}
+                  <br />
+                  <label>
+                    <input type="checkbox" name="confirmEmployer" value="yes" />{' '}
+                    {EMPLOYER_CONFIRM_LABEL}
+                  </label>
+                </p>
+              )}
             </ActionForm>
           </>
         )}

@@ -5,7 +5,13 @@ import {
   parseLocation,
   type PreferredLocation,
 } from '@autopilot/core';
-import { companies, profilePreferences, requestMatchRefresh, type Tx } from '@autopilot/db';
+import {
+  companies,
+  profilePreferences,
+  requestMatchRefresh,
+  widenCompanyIds,
+  type Tx,
+} from '@autopilot/db';
 import { eq, inArray } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import type { PreferencesInputValue, PreferencesService } from './types';
@@ -66,7 +72,8 @@ async function resolveCompanies(
       else unresolved.push(original);
     }
   }
-  return { ids: [...found], unresolved };
+  // T-894 D4: several companies can share a name now; the exclusion keeps all of them.
+  return { ids: await widenCompanyIds(tx, [...found]), unresolved };
 }
 
 async function view(

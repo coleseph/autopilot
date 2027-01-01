@@ -16,6 +16,7 @@ _Last updated: [date of publication]_
 - **Sensitive answers you choose to give.** Some application forms ask voluntary self-identification questions, for example on gender, ethnicity, veteran or disability status. Answering is always optional, and "decline to answer" is always available. We encrypt these answers with a key specific to your account. We never send them to an AI provider, never log them, and use them only to fill the forms you ask us to fill.
 - **Applications.** The jobs you apply to, the status of each application, and the answers submitted for each one.
 - **Gmail data**, only if you connect Gmail. See section 4.
+- **Employers' replies**, only if you use an application address from us or set up a rule that forwards them to us. See section 4a.
 - **Payments.** If you subscribe, our payment processor handles your card details. We keep a customer id and your plan.
 - **Technical data.** Security logs and error reports with personal data removed, plus basic device and browser information needed to keep the service secure.
 - **Mobile app data**, only if you use the app:
@@ -88,6 +89,26 @@ We never store the subject, the body or the sender's address of any message. We 
 - Deleting your Autopilot account deletes all of it.
 
 **Limited Use.** Autopilot's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
+
+## 4a. Employers' replies that reach us by email
+
+> **DRAFT for T-1013.** This describes something that is not offered yet. The sentences about the 7-day copy and about mail after an account closes wait for a decision and for counsel.
+
+You can apply with an address from us, or with your own address and a rule in your mailbox that forwards a copy to us. No Google account access is involved in either.
+
+**What we do with a message.** We sort it, for example as an interview request or a rejection, and update your application. You can undo that. If it came to an address from us, we send it on to your own inbox. If your rule forwarded it, we send nothing. If fixed rules cannot sort a message and you have allowed AI, we send a shortened excerpt to Anthropic for a category, as described in section 4.
+
+**What we never do.** We do not open links or attachments. We do not read, use or show sign-in codes or password resets from employers; we only pass them on. Nobody on our staff reads your mail. We do not use it for advertising or to train AI models.
+
+**How long we keep it.**
+
+- The message as we received it: until it is sorted or sent on, normally a few minutes. If your own rule forwarded it, 7 days at most.
+- A message to an address from us that we hold back or cannot deliver, for example because it looks like spam: we tell you which domain sent it and on which day it goes. You then have 7 days to have it sent to you. We keep it encrypted, and nobody can read it with us. That is normally 14 days at most, and longer only when our notice to you was late.
+- If it came to an address from us, a text copy that only you can open: 7 days.
+- The category, the sender's domain, the time and the application it belongs to: 18 months.
+- Mail that your rule forwards by mistake and that is not addressed to your job address: we discard it without storing it.
+
+**When you leave.** You choose whether we keep forwarding mail for 12 months or stop at once. To keep forwarding, we store your address and nothing else about you. We never give an address to another person. To make sure of that, we keep a scrambled form of it that does not say whose it was.
 
 ## 5. Security
 

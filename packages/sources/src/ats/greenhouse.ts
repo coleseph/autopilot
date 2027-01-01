@@ -9,7 +9,6 @@
  * key, so submission is never done through this API (the extension fills the form).
  */
 import { z } from 'zod';
-import { LIST_MAX_BYTES } from '../core/fetcher.js';
 import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
@@ -23,7 +22,7 @@ import type { DetailRef, PostingDetail } from '../core/detail.js';
 import {
   assertSlug,
   defined,
-  getJson,
+  getJsonItems,
   jsonBody,
   parseDate,
   publicApiTerms,
@@ -54,7 +53,6 @@ const ListJob = z.looseObject({
   first_published: z.string().nullish(),
   content: z.string().nullish(),
 });
-const ListBody = z.looseObject({ jobs: z.array(z.unknown()) });
 
 const Option = z.looseObject({ label: z.string(), value: z.union([z.string(), z.number()]) });
 const FormFieldRaw = z.looseObject({
@@ -244,16 +242,17 @@ export const greenhouseConnector: SourceConnector = {
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
     return readLargeList(client, signal, async (onLarge) => {
       const slug = assertSlug(board.slug);
-      const res = await getJson(
+      const res = await getJsonItems(
         client,
         `${HOST}/v1/boards/${slug}/jobs?content=true`,
         'greenhouse list',
         board,
+        'jobs',
         signal,
-        { maxBytes: LIST_MAX_BYTES, onLarge },
+        { onLarge },
       );
       if (res.notModified) return { notModified: true, postings: [] };
-      const { read, rejected } = readEntries(ListBody.parse(res.json).jobs, ListJob, 'id');
+      const { read, rejected } = readEntries(res.items, ListJob, 'id');
       return {
         notModified: false,
         ...rejectedPart(rejected),

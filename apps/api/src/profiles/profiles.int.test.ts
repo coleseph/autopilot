@@ -43,6 +43,8 @@ import {
   fakeGmail,
   fakePrivacy,
   fakeSendApproval,
+  fakeCurrentEmployer,
+  fakeSavedSearches,
   fakeCompanyPages,
   testConfig,
 } from '../../test/helpers';
@@ -154,6 +156,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         aiConsent: createAiConsentService(),
         companyPages: fakeCompanyPages,
         sendApproval: fakeSendApproval,
+        currentEmployer: fakeCurrentEmployer,
+        savedSearches: fakeSavedSearches,
         catalog: createCatalogService(),
         jobSearch: createJobSearchService({
           cursor: Buffer.alloc(32, 1),

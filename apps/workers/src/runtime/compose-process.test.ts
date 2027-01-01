@@ -76,10 +76,12 @@ describe('worker composition (T-701 AC 2)', () => {
 
   it('each role runs its scheduled jobs; board crawling waits for the crawl budget store', () => {
     expect([...general.jobs].sort()).toEqual([
+      'applications.drafted_recovery',
       'audit.export',
       'audit.export_reconcile',
       'billing.meter_report',
       'billing.reconcile',
+      'discovery.archive_jobs',
       'discovery.closed_job_sweep',
       'discovery.dedupe',
       'discovery.embed_jobs',

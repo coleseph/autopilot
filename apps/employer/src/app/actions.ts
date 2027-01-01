@@ -6,6 +6,9 @@
  * redirects or returns a plain-language result. Next checks the Origin of every action request.
  */
 import {
+  employerClaimsCheck,
+  employerClaimsCreate,
+  employerClaimsWithdraw,
   employerInvitationsAccept,
   employerInvitationsCreate,
   employerInvitationsRevoke,
@@ -15,7 +18,7 @@ import {
 } from '@autopilot/contracts/employer';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { refusalText } from '../lib/copy.js';
+import { claimRefusalText, refusalText } from '../lib/copy.js';
 import { employer } from '../lib/server.js';
 
 export interface FormResult {
@@ -122,4 +125,45 @@ export async function acceptInvitationAction(
       : { ok: false, message: refusalText(res.status) };
   }
   redirect(`/orgs/${res.value.orgId}/members`);
+}
+
+export async function createClaimAction(_prev: FormResult, form: FormData): Promise<FormResult> {
+  const orgId = idOf(form, 'orgId');
+  const body = employerClaimsCreate.body.safeParse({
+    domain: text(form, 'domain').trim(),
+    method: text(form, 'method'),
+  });
+  if (orgId === null) return { ok: false, message: refusalText(404) };
+  if (!body.success) return { ok: false, message: claimRefusalText(400) };
+  const res = await employer(employerClaimsCreate, { params: { orgId }, body: body.data });
+  if (!res.ok) {
+    signedOut(res.status);
+    return { ok: false, message: claimRefusalText(res.status) };
+  }
+  revalidatePath(`/orgs/${orgId}/verification`);
+  return {
+    ok: true,
+    message: `Publish this at: ${res.value.instructions.where}. It is shown only once; copy it now.`,
+    token: res.value.instructions.value,
+  };
+}
+
+async function claimStep(
+  form: FormData,
+  call: typeof employerClaimsCheck | typeof employerClaimsWithdraw,
+): Promise<void> {
+  const orgId = idOf(form, 'orgId');
+  const claimId = idOf(form, 'claimId');
+  if (orgId === null || claimId === null) redirect('/');
+  const res = await employer(call, { params: { orgId, claimId } });
+  if (!res.ok) signedOut(res.status);
+  redirect(`/orgs/${orgId}/verification${res.ok ? '' : `?refused=${res.status}`}`);
+}
+
+export async function checkClaimAction(form: FormData): Promise<void> {
+  await claimStep(form, employerClaimsCheck);
+}
+
+export async function withdrawClaimAction(form: FormData): Promise<void> {
+  await claimStep(form, employerClaimsWithdraw);
 }

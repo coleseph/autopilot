@@ -9,7 +9,6 @@
  * are not covered until the registry records the region (T-304).
  */
 import { z } from 'zod';
-import { LIST_MAX_BYTES } from '../core/fetcher.js';
 import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
@@ -21,7 +20,7 @@ import type {
 import {
   assertSlug,
   defined,
-  getJson,
+  getJsonItems,
   parseDate,
   publicApiTerms,
   readEntries,
@@ -58,7 +57,6 @@ const Posting = z.looseObject({
     .nullish(),
 });
 type LeverPosting = z.infer<typeof Posting>;
-const Body = z.array(z.unknown());
 
 const WORKPLACE: Readonly<Record<string, NormalizedJob['remoteType']>> = {
   'on-site': 'onsite',
@@ -90,16 +88,17 @@ export const leverConnector: SourceConnector = {
 
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
     return readLargeList(client, signal, async (onLarge) => {
-      const res = await getJson(
+      const res = await getJsonItems(
         client,
         `https://api.lever.co/v0/postings/${assertSlug(board.slug)}?mode=json`,
         'lever list',
         board,
+        null,
         signal,
-        { maxBytes: LIST_MAX_BYTES, onLarge },
+        { onLarge },
       );
       if (res.notModified) return { notModified: true, postings: [] };
-      const { read, rejected } = readEntries(Body.parse(res.json), Posting, 'id');
+      const { read, rejected } = readEntries(res.items, Posting, 'id');
       return {
         notModified: false,
         ...rejectedPart(rejected),

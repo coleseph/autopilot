@@ -22,7 +22,8 @@
       "replacement": "true"
     }
   ],
-  "api-routing": [
+  "api-routing": [],
+  "api-requests": [
     {
       "file": "apps/api/src/routing/defineRoute.ts",
       "mutator": "StringLiteral",
@@ -71,6 +72,13 @@
       "original": "impl.ownership?.(tx, principal, id)",
       "reason": "Equivalent: registration refuses an owner route without an ownership function, so impl.ownership is always defined on this path.",
       "replacement": "impl.ownership(tx, principal, id)"
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof csrf === 'string'",
+      "reason": "Equivalent under Node: the HTTP parser joins a repeated custom header into one string, so these headers are never arrays when they reach the route.",
+      "replacement": "true"
     },
     {
       "file": "apps/api/src/routing/defineRoute.ts",
@@ -230,6 +238,13 @@
     }
   ],
   "policy": [
+    {
+      "file": "packages/core/src/policy/employer.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent: the fallback only stands in for a missing id or name, and no company id or folded name equals any other string, so '' and a different literal both match nothing.",
+      "replacement": "\"Stryker was here!\""
+    },
     {
       "file": "packages/core/src/policy/lane.ts",
       "mutator": "ConditionalExpression",
@@ -800,6 +815,41 @@
       "original": "'bullet'",
       "reason": "Equivalent: passes() returns only whether a blocking issue exists; the path label is never returned.",
       "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/base.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "reason": "Equivalent: no claim of a first resume names a posting term, so a term in this list is never found in a line and the validator's answer does not change.",
+      "replacement": "[\"Stryker was here\"]"
+    },
+    {
+      "file": "packages/core/src/provenance/base.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "reason": "Equivalent: banned phrases are matched in the claim text; the made-up phrase appears in no fact, so the validator's answer does not change.",
+      "replacement": "[\"Stryker was here\"]"
+    },
+    {
+      "file": "packages/core/src/provenance/base.ts",
+      "mutator": "ConditionalExpression",
+      "original": "i.severity === 'block'",
+      "reason": "Equivalent: a single line without posting terms or voice rules has no warning-level issue, so every issue it can have is a block.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/base.ts",
+      "mutator": "MethodExpression",
+      "original": "alone.issues.filter((i) => i.severity === 'block')",
+      "reason": "Equivalent: a single line without posting terms or voice rules has no warning-level issue, so every issue it can have is a block.",
+      "replacement": "alone.issues"
+    },
+    {
+      "file": "packages/core/src/provenance/base.ts",
+      "mutator": "ConditionalExpression",
+      "original": "code === undefined",
+      "reason": "Equivalent: the only block issue a line of the person's own words can have is too_long, which is also the code the limit gives, so the left-out list is the same.",
+      "replacement": "true"
     }
   ],
   "state-machine": [

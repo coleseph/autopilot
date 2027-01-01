@@ -9,3 +9,4 @@ export * from './title.js';
 export * from './normalize.js';
 export * from './scam.js';
 export * from './sponsorship.js';
+export * from './start-flags.js';

@@ -32,3 +32,36 @@ export function refusalText(status: number): string {
       return 'Something went wrong. Try again in a moment.';
   }
 }
+
+/** The same for the claim actions: a 409 here is a claim rule, not the owner rule. */
+export function claimRefusalText(status: number): string {
+  switch (status) {
+    case 400:
+      return 'Enter the company web address, such as acme.com.';
+    case 409:
+      return 'That cannot be done now: you may already have a claim for this domain, three open claims, or the claim is already verified.';
+    case 429:
+      return 'Please wait a minute before checking again, or try again tomorrow if you reached the daily limit.';
+    default:
+      return refusalText(status);
+  }
+}
+
+/** What each claim state means, in plain words. */
+export const CLAIM_STATUS_TEXT = {
+  pending: 'Waiting for us to find the record. We check again every few minutes.',
+  review: 'We found the record. A person at Autopilot is looking at it.',
+  verified: 'Verified. Your organisation can publish jobs.',
+  rejected: 'We could not verify this domain. You can file a new claim.',
+  disputed: 'Another organisation has also claimed this domain. We are looking into it.',
+  lapsed: 'The record is gone, so verification has lapsed. Publish it again and file a new claim.',
+  expired: 'This claim ran out before the record was found. File a new claim.',
+} as const;
+
+export const CLAIM_FLAG_TEXT = {
+  free_mail: 'This is a free mail domain.',
+  look_alike: 'The name looks like a well-known company.',
+  new_domain: 'The domain is new.',
+  no_business_record: 'We found no business record for it.',
+  already_claimed: 'Another organisation has claimed it.',
+} as const;

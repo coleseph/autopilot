@@ -25,7 +25,7 @@ const RULES_NOT_RUN = sql.raw(
 );
 /** T-824: the queues of the rules step and of the dedupe pass (processing-stages.ts). */
 export const processingQueueIndexes = (
-  t: Record<'id' | 'lastSeenAt' | 'firstSeenAt', ExtraConfigColumn>,
+  t: Record<'id' | 'lastSeenAt' | 'firstSeenAt' | 'closedAt', ExtraConfigColumn>,
 ) => [
   index('jobs_rules_waiting_idx')
     .on(t.lastSeenAt.desc().nullsLast(), t.id)
@@ -35,4 +35,8 @@ export const processingQueueIndexes = (
     .where(
       sql`dedupe_fingerprint IS NULL AND normalized_title IS NOT NULL AND description_text IS NOT NULL AND NOT (${RULES_NOT_RUN})`,
     ),
+  // T-827: closed jobs that still have their text (job-archive.ts).
+  index('jobs_archive_due_idx')
+    .on(t.closedAt, t.id)
+    .where(sql`closed_at IS NOT NULL AND content_hash IS NOT NULL`),
 ];

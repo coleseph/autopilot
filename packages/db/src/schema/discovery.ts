@@ -16,10 +16,12 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  halfvec,
   vector,
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
 import { titleCatalog } from './catalog.js';
+import { geoPlaces } from './places.js';
 import {
   payRangeCheck,
   processingQueueIndexes,
@@ -107,9 +109,23 @@ export const companyBoards = pgTable(
     confirmedVia: text('confirmed_via'), // S0
     confirmCheckedAt: timestamp('confirm_checked_at', TZ), // S0
     confirmBlockedAt: timestamp('confirm_blocked_at', TZ), // S0
+    // T-894 part 4: a staff decision whose jobs a worker has not moved yet.
+    confirmPendingAt: timestamp('confirm_pending_at', TZ), // S0
+    confirmCompanyId: uuid('confirm_company_id'), // S0: the company a staff confirm names, until applied
+    // T-829: reads in a row that found the board gone (404, 410), and when the first did.
+    goneCount: integer('gone_count').default(0).notNull(), // S0
+    goneFirstAt: timestamp('gone_first_at', TZ), // S0
+    retiredReason: text('retired_reason'), // S0
+    moveCheckedAt: timestamp('move_checked_at', TZ), // S0
+    // T-971 D1: the one key of the source, set by a trigger from `ats`, `slug` and `url`.
+    sourceKey: text('source_key'), // S0
     ...timestamps(),
   },
   (t) => [
+    check(
+      'company_boards_retired_reason_ck',
+      sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors', 'unclaimed')`,
+    ),
     check(
       'company_boards_confirmed_via_ck',
       sql`${t.confirmedVia} IS NULL OR ${t.confirmedVia} IN ('import', 'domain_link', 'staff')`,
@@ -126,6 +142,9 @@ export const companyBoards = pgTable(
       .on(t.crawlLane, sql`(coalesce(${t.dueAt}, ${t.lastCheckedAt}))`, t.id)
       .where(sql`${t.retiredAt} IS NULL`),
     index('company_boards_host_key_idx').on(t.hostKey),
+    index('company_boards_confirm_pending_idx')
+      .on(t.confirmPendingAt)
+      .where(sql`${t.confirmPendingAt} IS NOT NULL`),
     check(
       'company_boards_paused_reason_known',
       sql`${t.pausedReason} IS NULL OR ${t.pausedReason} IN ('robots_disallowed', 'bot_check', 'terms_withdrawn')`,
@@ -138,11 +157,12 @@ export const companyBoards = pgTable(
       .on(t.pausedUntil)
       .where(sql`${t.pausedUntil} IS NOT NULL`),
     uniqueIndex('company_boards_ats_slug_key').on(t.ats, t.slug),
+    uniqueIndex('company_boards_source_key_key').on(t.sourceKey),
     index('company_boards_company_idx').on(t.companyId),
   ],
 );
 
-/** jobs (global, T-306). Retention: closed jobs kept 2 years for analytics. */
+/** jobs (global, T-306). Retention: closed jobs kept 2 years for analytics, their text for 30 days (T-827). */
 export const jobs = pgTable(
   'jobs',
   {
@@ -169,6 +189,7 @@ export const jobs = pgTable(
     firstSeenAt: timestamp('first_seen_at', TZ), // S0
     lastSeenAt: timestamp('last_seen_at', TZ), // S0
     closedAt: timestamp('closed_at', TZ), // S0
+    closedReason: text('closed_reason'), // S0
     missingCount: smallint('missing_count').default(0).notNull(), // S0
     firstMissingAt: timestamp('first_missing_at', TZ), // S0
     contentHash: text('content_hash'), // S0
@@ -270,35 +291,6 @@ export const jobs = pgTable(
   ],
 );
 
-/** geo_places (global, T-306). Retention: versioned; GeoNames cities15000 (CC BY 4.0). */
-export const geoPlaces = pgTable(
-  'geo_places',
-  {
-    id: pk(),
-    name: text('name').notNull(), // S0
-    asciiName: text('ascii_name').notNull(), // S0
-    region: text('region'), // S0
-    country: text('country').notNull(), // S0
-    lat: doublePrecision('lat').notNull(), // S0
-    lon: doublePrecision('lon').notNull(), // S0
-    population: integer('population'), // S0
-    altNames: text('alt_names').array(), // S0
-    ...timestamps(),
-  },
-  (t) => [
-    index('geo_places_ascii_region_idx').on(t.asciiName, t.region),
-    index('geo_places_ascii_lower_idx').on(sql`lower(${t.asciiName})`),
-    index('geo_places_ascii_country_idx').on(t.asciiName, t.country),
-    uniqueIndex('geo_places_identity_key').on(
-      t.asciiName,
-      sql`coalesce(${t.region}, '')`,
-      t.country,
-      t.lat,
-      t.lon,
-    ),
-  ],
-);
-
 /** job_locations (global, T-306). Retention: with the job. */
 export const jobLocations = pgTable(
   'job_locations',
@@ -330,7 +322,7 @@ export const jobLocations = pgTable(
   ],
 );
 
-/** job_enrichments (global, T-306): shared cache keyed by content hash. Retention: 90 days unreferenced. */
+/** job_enrichments (global, T-306): shared cache keyed by content hash. Retention: 90 days unreferenced (T-827). */
 export const jobEnrichments = pgTable(
   'job_enrichments',
   {
@@ -420,6 +412,12 @@ export const jobEmbeddings = pgTable(
     jobId: uuid('job_id').references(() => jobs.id), // S0
     model: text('model').notNull(), // S0
     vector: vector('vector', { dimensions: EMBEDDING_DIMENSIONS }), // S0
+    // T-886: the same vector at half precision, kept in the row itself (STORAGE PLAIN, set in the
+    // migration). The exact search over one area's jobs reads it; the full vector lives out of line
+    // and costs several page reads a job. The database fills it, no writer sets it.
+    half: halfvec('half', { dimensions: EMBEDDING_DIMENSIONS }).generatedAlwaysAs(
+      sql`("vector")::halfvec(1024)`,
+    ), // S0
     contentHash: text('content_hash'), // S0
     ...timestamps(),
   },

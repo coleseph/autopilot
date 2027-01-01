@@ -10,7 +10,10 @@ export function idParam(value: string): string {
 }
 
 /** `?refused=<status>` from an action's redirect, as plain text; any other value is ignored. */
-export function refusedNotice(value: string | string[] | undefined): string | undefined {
+export function refusedNotice(
+  value: string | string[] | undefined,
+  words: (status: number) => string = refusalText,
+): string | undefined {
   if (typeof value !== 'string' || !/^[1-5]\d\d$/.test(value)) return undefined;
-  return refusalText(Number(value));
+  return words(Number(value));
 }

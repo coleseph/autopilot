@@ -26,7 +26,7 @@ import { Registry, type ImageDigests } from '../constructs/registry.js';
 import { Network } from '../constructs/network.js';
 import { AutoRunner } from '../constructs/auto-runner.js';
 import { AttemptApiEndpoint } from '../constructs/attempt-api-endpoint.js';
-import { RunnerNetwork } from '../constructs/runner-network.js';
+import { RUNNER_NETWORK_CIDR, RunnerNetwork } from '../constructs/runner-network.js';
 import { ResumeSandbox } from '../constructs/resume-sandbox.js';
 import { deployRoleName, migrateFamily } from '../names.js';
 import { Observability } from '../constructs/observability.js';
@@ -155,6 +155,7 @@ export class PlatformStack extends Stack {
       ...(sgs.gmailWorkers === undefined ? [] : [sgs.gmailWorkers]),
       sgs.crawlWorkers,
       sgs.admin,
+      ...(sgs.employerApi === undefined ? [] : [sgs.employerApi]),
       this.compute.migrate.securityGroup,
     ]) {
       sg.addEgressRule(this.database.securityGroup, ec2.Port.tcp(5432), 'Postgres');
@@ -207,9 +208,7 @@ export class PlatformStack extends Stack {
       const hostName = new URL(config.autoRunnerApiUrl).hostname;
       // 3b-2: the runner lives in its own VPC (firewalled egress) and reaches the attempt API only
       // through PrivateLink. `egressIsolated` flips in 3b-2c, after the dev soak.
-      const runnerCidr = { dev: '10.30.0.0/23', staging: '10.32.0.0/23', prod: '10.31.0.0/23' }[
-        config.name
-      ];
+      const runnerCidr = RUNNER_NETWORK_CIDR[config.name];
       // A nested stack: the lane's runner VPC, firewalls, attempt API and runner are ~120 resources, and
       // the platform stack was within a handful of the 500 cap (T-409 follow-up, F-34). Only built
       // where the lane is deployed, so the other environments' templates do not change.
@@ -218,6 +217,7 @@ export class PlatformStack extends Stack {
         config,
         logKey: this.keys.telemetry,
         cidr: runnerCidr,
+        zones: config.autoRunnerZones,
         extraDnsNames: [hostName],
       });
       const attemptApi = new AttemptApiEndpoint(lane, 'AttemptApi', {

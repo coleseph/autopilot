@@ -61,6 +61,9 @@ describe('review through a Call (T-905)', () => {
     };
     await approveReview(call, ID, 3, KEY, true);
     await approveReview(call, ID, 3, KEY);
+    await approveReview(call, ID, 3, KEY, false, true);
+    expect(bodies[2]).toContain('"confirmEmployer":true');
+    expect(bodies[1]).not.toContain('confirmEmployer');
     expect(bodies[0]).toContain('"approveCoverTemplate":true');
     expect(bodies[1]).not.toContain('approveCoverTemplate');
   });

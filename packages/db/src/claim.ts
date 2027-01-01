@@ -1,7 +1,7 @@
 /** Reads and one insert for the claim of a visitor's facts (T-869 D5), in the user's transaction. */
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { questionIntents, titleCatalog } from './schema/catalog.js';
-import { geoPlaces } from './schema/discovery.js';
+import { geoPlaces } from './schema/places.js';
 import { answers } from './schema/answers.js';
 import type { Tx } from './tx.js';
 

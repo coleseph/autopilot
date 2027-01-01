@@ -129,6 +129,8 @@ export const llmSpendDays = pgTable(
     route: text('route'), // S0
     day: date('day', { mode: 'string' }).notNull(), // S0
     spentMicros: bigint('spent_micros', { mode: 'number' }).default(0).notNull(), // S1
+    /** T-980: a user's background share (match scoring, email reading); spentMicros is the people share. */
+    backgroundMicros: bigint('background_micros', { mode: 'number' }).default(0).notNull(), // S1
     ...timestamps(),
   },
   (t) => [
@@ -142,6 +144,7 @@ export const llmSpendDays = pgTable(
       .where(sql`user_id IS NULL`),
     check('llm_spend_days_scope_ck', sql`num_nonnulls(${t.userId}, ${t.route}) = 1`),
     check('llm_spend_days_spent_ck', sql`${t.spentMicros} >= 0`),
+    check('llm_spend_days_background_ck', sql`${t.backgroundMicros} >= 0`),
   ],
 );
 
@@ -163,6 +166,10 @@ export const llmReservations = pgTable(
     expiresAt: timestamp('expires_at', TZ).notNull(), // S0
     /** A batch hold (T-713 part 3): shared, up to 26 hours, at most 2 open per route. */
     batch: boolean('batch').default(false).notNull(), // S0
+    /** T-980: whose share the hold counts against: 'people' (someone waits) or 'background'. */
+    share: text('share').default('people').notNull(), // S0
+    /** T-980: the pot ('people' | 'background') it counts against; null for a hold of an older process. */
+    pot: text('pot'), // S0
     ...timestamps(),
   },
   (t) => [
@@ -175,6 +182,8 @@ export const llmReservations = pgTable(
       .on(t.userId, t.day)
       .where(sql`state = 'open'`),
     check('llm_reservations_state_ck', sql`${t.state} IN ('open', 'settled', 'released')`),
+    check('llm_reservations_share_ck', sql`${t.share} IN ('people', 'background')`),
+    check('llm_reservations_pot_ck', sql`${t.pot} IS NULL OR ${t.pot} IN ('people', 'background')`),
     check(
       'llm_reservations_micros_ck',
       sql`${t.worstMicros} >= 0 AND (${t.actualMicros} IS NULL OR ${t.actualMicros} >= 0)`,

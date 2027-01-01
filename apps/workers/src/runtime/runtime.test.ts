@@ -56,10 +56,14 @@ const full: WorkerWiring = {
     practice: def('coach.practice'),
     filesScan: def('files.scan'),
     accountDeletion: def('account.deletion'),
+    experienceNoteRead: def('experience.note_read'),
+    experienceNotePurge: def('experience.note_purge'),
   },
   retentionPurge: true,
   closedJobSweep: true,
+  draftedRecovery: true,
   cardStats: true,
+  jobArchive: true,
   intentSeed: true,
   titleSeed: { load: () => Promise.resolve({ families: 0, seniorityLevels: 0, titles: 0 }) },
   termsWatch: {
@@ -113,6 +117,8 @@ const WIRED_JOBS = [
 const GMAIL_JOBS = ['inbox.gmail_poll'];
 const GENERAL_JOBS = [
   'discovery.closed_job_sweep',
+  'discovery.archive_jobs',
+  'applications.drafted_recovery',
   'notify.ses_events',
   'intents.seed_catalog',
   'titles.seed_catalog',

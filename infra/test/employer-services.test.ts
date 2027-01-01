@@ -148,6 +148,21 @@ describe('T-965 part 5: employer services', { timeout: 120_000 }, () => {
       throw new Error(`employer web reaches the API: ${e}`);
   });
 
+  it('T-965: every service that Postgres lets in has a way out to it', () => {
+    // Security groups close both directions: a missing egress rule is a deploy that never gets healthy.
+    const port = (r: string) => r.includes('"FromPort":5432');
+    const sgOf = (v: unknown) => /Compute(\w+?Sg)[0-9A-F]{8}/u.exec(json(v))?.[1];
+    const side = (type: string, key: string) =>
+      byType(type)
+        .filter(([, r]) => port(json(r)))
+        .map(([, r]) => sgOf(r.Properties?.[key]))
+        .filter((name) => name !== undefined)
+        .sort();
+    const letIn = side('AWS::EC2::SecurityGroupIngress', 'SourceSecurityGroupId');
+    expect(letIn).toContain('EmployerApiSg');
+    expect(side('AWS::EC2::SecurityGroupEgress', 'GroupId')).toEqual(letIn);
+  });
+
   it('give the employer API its own cache user on emp: keys only', () => {
     const users = byType('AWS::ElastiCache::User').map(([, r]) => r.Properties ?? {});
     const employer = users.find((u) => u['UserId'] === 'autopilot-dev-employer');

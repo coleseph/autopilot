@@ -93,6 +93,27 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-706',
   },
   /**
+   * T-827: clears the text of jobs closed for 30 days that nobody uses and deletes model readings no
+   * job refers to. Public postings only, so it runs in the general service.
+   */
+  'discovery.archive_jobs': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 30 * MINUTE_MS,
+    item: 'T-827',
+  },
+  /**
+   * T-956 part 6: finds applications left in `drafted` with no workflow to move them on (a run
+   * that ended in an error, a dead preparation row) and queues their preparation again; after
+   * three tries it tells the person. Ids only across users; it holds no data key.
+   */
+  'applications.drafted_recovery': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-956',
+  },
+  /**
    * T-717: drains the SES bounce and complaint queue into the email suppression list. Each run
    * long-polls for up to 20 s, so the period is only the pause between polls.
    */
@@ -143,10 +164,14 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-975',
   },
-  /** T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. */
+  /**
+   * T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. T-829: every
+   * hour, 200 boards, so a board nobody crawls has a result at most a week old; a retired board is
+   * probed once a month.
+   */
   'discovery.registry_health': {
     role: 'general',
-    everyMs: DAY_MS,
+    everyMs: HOUR_MS,
     timeoutMs: 30 * MINUTE_MS,
     item: 'T-304',
   },

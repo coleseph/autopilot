@@ -9,7 +9,7 @@ describe('retention rules (S2)', () => {
     expect(new Set(RETENTION_RULES.map((r) => r.table)).size).toBe(RETENTION_RULES.length);
   });
 
-  it("each rule's text equals the register's retention text", () => {
+  it("each rule's text equals the register's retention text (T-827 AC 4)", () => {
     const text = new Map(REGISTER.map((t) => [t.name, t.retention]));
     for (const r of RETENTION_RULES) expect(r.register, r.table).toBe(text.get(r.table));
   });

@@ -14,6 +14,7 @@ import {
 import { originIt } from '@autopilot/observability/testing';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { claimDetails, readDetailBatch } from './detail-step.js';
+import { runJobArchive } from './job-archive.js';
 import { listFirstRigs, type Posting } from './list-first-rig.js';
 
 const it = originIt(vitestIt);
@@ -117,6 +118,43 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
     expect(after).toMatchObject({ pay_min: '150000', version: before.version + 1 });
     expect(after?.content_hash).not.toBe(before.content_hash);
     expect(await r.formState('2')).toBe('ready');
+  });
+
+  it('T-827: a posting that comes back after its text was archived is read and processed again', async () => {
+    const r = await rig('archived', 2);
+    await r.refresh();
+    await readDetailBatch(r.step());
+    const before = (await r.jobs())[0];
+    const [entry] = r.postings;
+    if (entry === undefined) throw new Error('rig');
+    const [id, posting] = entry;
+    r.postings.delete(id);
+    await r.refresh();
+    await q(
+      `UPDATE jobs SET closed_at = now() - interval '60 days', enrich_status = 'done',
+              enrich_level = 'full', enriched_hash = content_hash
+        WHERE board_id = $1 AND external_id::int % 1000 = 1`,
+      [r.boardId],
+    );
+    expect(await runJobArchive({ data })).toMatchObject({ archived: 1 });
+    expect((await r.jobs())[0]).toMatchObject({ description_text: null, content_hash: null });
+
+    // It is listed again with the very entry it had before: stored in full, and its detail asked for.
+    r.postings.set(id, posting);
+    expect(await r.refresh()).toMatchObject({ ok: 1, jobs: 1 });
+    expect((await r.queue()).map((x) => x.external_id)).toEqual(['1']);
+    expect(await readDetailBatch(r.step())).toMatchObject({ claimed: 1, read: 1 });
+    const state = await q<{ closed: boolean; enrich_status: string; enriched_hash: string | null }>(
+      `SELECT closed_at IS NOT NULL AS closed, enrich_status, enriched_hash FROM jobs
+        WHERE board_id = $1 AND external_id::int % 1000 = 1`,
+      [r.boardId],
+    );
+    expect(state.rows).toEqual([{ closed: false, enrich_status: 'pending', enriched_hash: null }]);
+    expect((await r.jobs())[0]).toMatchObject({
+      description_text: before?.description_text,
+      content_hash: before?.content_hash,
+      has_form: true,
+    });
   });
 
   it('one unreadable or closed detail costs only that posting; a server error gives the rest back', async () => {
