@@ -45,14 +45,35 @@ export interface ChromeApi {
   readonly identity: {
     launchWebAuthFlow(opts: { url: string; interactive: boolean }): Promise<string | undefined>;
   };
-  /** `sendMessage` and `create`, neither of which needs the `tabs` permission. */
+  /** None of these needs the `tabs` permission. */
   readonly tabs: {
-    create(opts: { readonly url: string; readonly active: boolean }): Promise<unknown>;
+    create(opts: {
+      readonly url: string;
+      readonly active: boolean;
+      readonly windowId?: number;
+    }): Promise<{ readonly id?: number }>;
+    remove(tabId: number): Promise<void>;
+    group(opts: { readonly tabIds: number }): Promise<number>;
     sendMessage(
       tabId: number,
       msg: unknown,
       opts?: { readonly frameId?: number; readonly documentId?: string },
     ): Promise<unknown>;
+  };
+  /** Names the group of the tab a send runs in (T-957 D10). */
+  readonly tabGroups: {
+    update(groupId: number, opts: { readonly title: string }): Promise<unknown>;
+  };
+  readonly windows: {
+    /** Rejects when no window of these types is open. */
+    getLastFocused(opts: {
+      readonly windowTypes: readonly ['normal'];
+    }): Promise<{ readonly id?: number }>;
+  };
+  readonly alarms: {
+    get(name: string): Promise<unknown>;
+    create(name: string, opts: { readonly periodInMinutes: number }): Promise<void>;
+    readonly onAlarm: { addListener(cb: (alarm: { readonly name: string }) => void): void };
   };
   readonly sidePanel?: {
     setPanelBehavior(opts: { openPanelOnActionClick: boolean }): Promise<void>;
