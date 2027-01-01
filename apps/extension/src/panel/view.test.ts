@@ -179,6 +179,8 @@ describe('side panel send approval line (T-955 part 3)', () => {
       canStop: false,
     });
     expect(sendingOf({ sending: 'off' })).toEqual({ text: MESSAGES.sendingOff, canStop: false });
+    const last = sendingOf({ sending: 'off', now: true });
+    expect(last).toEqual({ text: MESSAGES.sendingLast, canStop: false });
   });
 
   it('shows a fixed message for an error or a malformed reply, never its own text', () => {

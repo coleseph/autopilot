@@ -208,13 +208,17 @@ Before step 3 above for this route, on the build that will run it:
 1. **Extension version.** The published build is the one with the send module, and the API's minimum
    extension version is not below it.
 2. **Greenhouse only: the MyGreenhouse markers.** Open a real application page twice, signed out and
-   signed in to a MyGreenhouse account, and read the page's facts (`send.page`) with the extension's
+   signed in to a real person's own MyGreenhouse account (cole's), never one made for this check. Only
+   open and read the page: fill nothing and press nothing. Read the page's facts (`send.page`) with the extension's
    developer tools. Signed out must say `signedIn: false`, signed in `true`. If either is wrong, the
    Greenhouse route stays closed and `isGreenhouseSignedIn` is fixed first.
 3. **The pages after the press.** The extension calls an application sent when it sees the system's
    confirmation page, and rejected when it sees an error there. Both were read from fixtures only.
-   Compare them with the confirmation page and a form with a missing answer on the real site, in the
-   first watched run.
+   Compare the confirmation page in the first watched real send. Compare the error page only when a
+   real send happens to meet one, or on a board of our own with that system. **Nobody provokes an
+   error on an employer's form**: a press that is not a real application of a real person is a test,
+   and tests never reach an employer. Until an error page has been seen on a system, treat "rejected"
+   from the extension there as "check this one".
 4. **Watch the tab.** The form opens in the background, in the group named Autopilot. It is filled,
    sent and closed without taking focus.
 5. **The first real send is watched** with the same steps as the runner's first one

@@ -58,6 +58,9 @@ describe('side panel send approval line and stop (T-955 part 3)', () => {
   it('says while this browser is sending one (T-957)', async () => {
     const { controller } = setup(() => view(approval()), true);
     expect(await controller.status()).toEqual({ sending: 'on', now: true });
+    // Also after the person stopped it: a form in the tab may still be sent.
+    const stopped = setup(() => view(approval({ status: 'withdrawn' })), true);
+    expect(await stopped.controller.status()).toEqual({ sending: 'off', now: true });
   });
 
   it('reads with the status route only, and stops with the withdraw route and no step-up', async () => {

@@ -95,6 +95,8 @@ export const MESSAGES = {
     'Automatic sending is on. This browser is sending an application now, in the tab group named Autopilot.',
   sendingPaused: 'Automatic sending is paused until you read the new wording in Settings.',
   sendingOff: 'Automatic sending is off. You review every application.',
+  sendingLast:
+    'Automatic sending is off. An application that was already being sent may still finish.',
   sendingUnknown: 'Could not check automatic sending. Open Settings in the web app.',
   stopped:
     'Automatic sending is off. Applications waiting to be sent are back in your review list.',
@@ -277,7 +279,12 @@ export function sendingOf(raw: unknown): { readonly text: string; readonly canSt
   if (r.data.sending === 'on')
     return { text: r.data.now === true ? MESSAGES.sendingNow : MESSAGES.sendingOn, canStop: true };
   return {
-    text: r.data.sending === 'paused' ? MESSAGES.sendingPaused : MESSAGES.sendingOff,
+    text:
+      r.data.sending === 'paused'
+        ? MESSAGES.sendingPaused
+        : r.data.now === true
+          ? MESSAGES.sendingLast
+          : MESSAGES.sendingOff,
     canStop: false,
   };
 }

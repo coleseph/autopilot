@@ -44,11 +44,9 @@ export function createSendingController(deps: {
       try {
         const v = await deps.api.call(sendApprovalGet);
         const a = v.approval;
-        if (a === null || a.status !== 'active') return { sending: 'off' };
-        return {
-          sending: a.textVersion >= v.version ? 'on' : 'paused',
-          ...(deps.busy() ? { now: true as const } : {}),
-        };
+        const now = deps.busy() ? { now: true as const } : {};
+        if (a === null || a.status !== 'active') return { sending: 'off', ...now };
+        return { sending: a.textVersion >= v.version ? 'on' : 'paused', ...now };
       } catch (err) {
         return { error: errorOf(err) };
       }
