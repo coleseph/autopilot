@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '54db765212df25730143d485ba41ac904150ed9609330d0e762ea092d8558061';
+export const REGISTER_HASH = 'd73ae127c4e7c5c37f08be3208f577e250938293eaf91cc21688b53d84f2376f';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -841,6 +841,29 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'interview_items.thank_you_sent_at': { cls: 'S1', flags: '' },
   'interview_items.updated_at': { cls: 'S1', flags: '' },
   'interview_items.user_id': { cls: 'S1', flags: '' },
+  'intro_requests.created_at': { cls: 'S1', flags: '' },
+  'intro_requests.id': { cls: 'S1', flags: '' },
+  'intro_requests.job_id': { cls: 'S0', flags: '' },
+  'intro_requests.kind': { cls: 'S1', flags: '' },
+  'intro_requests.own_words': { cls: 'S2', flags: 'F' },
+  'intro_requests.profile_key': { cls: 'S1', flags: 'F' },
+  'intro_requests.refusal': { cls: 'S1', flags: '' },
+  'intro_requests.status': { cls: 'S1', flags: '' },
+  'intro_requests.updated_at': { cls: 'S1', flags: '' },
+  'intro_requests.user_id': { cls: 'S1', flags: '' },
+  'intro_requests.version_id': { cls: 'S1', flags: '' },
+  'intro_versions.created_at': { cls: 'S1', flags: '' },
+  'intro_versions.edited': { cls: 'S1', flags: '' },
+  'intro_versions.fact_ids': { cls: 'S1', flags: '' },
+  'intro_versions.id': { cls: 'S1', flags: '' },
+  'intro_versions.kind': { cls: 'S1', flags: '' },
+  'intro_versions.pieces': { cls: 'S1', flags: 'F' },
+  'intro_versions.profile_key': { cls: 'S1', flags: 'F' },
+  'intro_versions.prompt_version': { cls: 'S0', flags: '' },
+  'intro_versions.seconds': { cls: 'S1', flags: '' },
+  'intro_versions.spoken_text': { cls: 'S1', flags: 'F' },
+  'intro_versions.updated_at': { cls: 'S1', flags: '' },
+  'intro_versions.user_id': { cls: 'S1', flags: '' },
   'invites.cancelled_at': { cls: 'S1', flags: '' },
   'invites.code_hash': { cls: 'S2', flags: 'H' },
   'invites.created_at': { cls: 'S1', flags: '' },

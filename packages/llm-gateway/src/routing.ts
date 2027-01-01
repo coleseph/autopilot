@@ -59,6 +59,7 @@ export const ROUTING_TABLE = {
   answerFreeText: sonnet('medium', 4_000, 'people'),
   coverLetter: sonnet('high', 6_000, 'people'),
   draftStarStories: sonnet('high', 8_000, 'people'),
+  introAnswer: sonnet('high', 4_000, 'people'),
   companyBrief: sonnet('medium', 2_000, 'people'),
   coachFeedback: sonnet('medium', 6_000, 'people'),
   draftOutreach: sonnet('medium', 4_000, 'background'),
