@@ -141,7 +141,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 the measures pass', () => {
     ]);
   });
 
-  it('T-828 AC 5: the register ages (90 days of counts, 400 of measures) are applied by the pass', async () => {
+  it('the register ages (90 days of counts, 400 of measures) are applied by the pass', async () => {
     await q(
       `INSERT INTO crawl_latency_hourly (hour, ats, kind, within_n, over_n) VALUES
          (now() - interval '91 days', 'old', 'searchable', 1, 1), (now() - interval '89 days', 'new', 'searchable', 1, 1)`,
