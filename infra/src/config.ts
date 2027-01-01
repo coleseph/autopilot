@@ -3,6 +3,8 @@
  * CDK context (`-c devAccount=...`) or the environment (CDK_DEV_ACCOUNT), so a
  * synth without them still works for tests and policy scans.
  */
+import { jobMailDomainOf } from './job-mail-domain.js';
+
 export type EnvName = 'dev' | 'staging' | 'prod';
 
 /** Promotion order (T-702 4c): an image reaches each environment only after the one before it. */
@@ -296,30 +298,6 @@ function mailDomainOf(value: string | undefined): string | undefined {
   if (value === undefined || value === '') return undefined;
   if (!/^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,}$/.test(value)) {
     throw new Error(`MailDomain "${value}" must be a lowercase subdomain such as mail.example.com`);
-  }
-  return value;
-}
-
-/**
- * The job mail domain: apart from the product's and the notifications', in both directions, so that
- * trouble with one does not reach the others and a change of the product's name does not touch it.
- */
-function jobMailDomainOf(
-  value: string | undefined,
-  region: string,
-  others: Record<string, string | undefined>,
-): string | undefined {
-  if (value === undefined || value === '') return undefined;
-  if (!/^(?=.{4,120}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(value))
-    throw new Error(`JobMailDomain "${value}" must be a lowercase domain such as replies.example`);
-  if (region !== 'us-east-1')
-    throw new Error(
-      'JobMailDomain needs us-east-1: DNSSEC keys live there, and SES receives there',
-    );
-  for (const [key, other] of Object.entries(others)) {
-    if (other === undefined || other === '') continue;
-    if (value === other || value.endsWith(`.${other}`) || other.endsWith(`.${value}`))
-      throw new Error(`JobMailDomain must be apart from ${key}, not the same domain or below it`);
   }
   return value;
 }
