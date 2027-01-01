@@ -5,8 +5,6 @@
  * inside that transaction (claim, fetch outside, then record).
  */
 import { TermsFlagsSchema, type CrawlFailReason, type TermsFlags } from '@autopilot/contracts';
-import { storedDescription, upsertHashes } from '@autopilot/core';
-import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import * as retire from './board-retire.js';
 import type { ListingNamed } from './crawl-runs.js';
