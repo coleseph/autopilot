@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '68f7b4f769319f2c5c4089cd7be3bcba574ba5146c87d267005b88a3dac61f5c';
+export const REGISTER_HASH = '10d03c44201288534c3906b9f073e959fa54a720082d4766dc5af77a39817fa0';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -170,9 +170,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'audit_export_days.stream': { cls: 'S0', flags: '' },
   'audit_export_days.updated_at': { cls: 'S0', flags: '' },
   'auto_attempts.application_id': { cls: 'S1', flags: '' },
+  'auto_attempts.channel': { cls: 'S1', flags: '' },
   'auto_attempts.created_at': { cls: 'S1', flags: '' },
   'auto_attempts.expires_at': { cls: 'S1', flags: '' },
   'auto_attempts.id': { cls: 'S1', flags: '' },
+  'auto_attempts.pairing_id': { cls: 'S1', flags: '' },
   'auto_attempts.result': { cls: 'S1', flags: '' },
   'auto_attempts.settled_at': { cls: 'S1', flags: '' },
   'auto_attempts.state': { cls: 'S1', flags: '' },
@@ -182,10 +184,6 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'auto_attempts.token_hash': { cls: 'S2', flags: '' },
   'auto_attempts.updated_at': { cls: 'S1', flags: '' },
   'auto_attempts.user_id': { cls: 'S1', flags: '' },
-  'auto_runner_slots.attempt_id': { cls: 'S1', flags: '' },
-  'auto_runner_slots.held_until': { cls: 'S0', flags: '' },
-  'auto_runner_slots.slot': { cls: 'S0', flags: '' },
-  'auto_runner_slots.vendor': { cls: 'S0', flags: '' },
   'billing_card_exceptions.created_at': { cls: 'S0', flags: '' },
   'billing_card_exceptions.fingerprint_hmac': { cls: 'S2', flags: 'H' },
   'billing_card_exceptions.granted_by': { cls: 'S1', flags: '' },
@@ -1516,6 +1514,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'send_approvals.updated_at': { cls: 'S1', flags: '' },
   'send_approvals.user_id': { cls: 'S1', flags: '' },
   'send_approvals.withdrawn_at': { cls: 'S1', flags: '' },
+  'send_permits.attempt_id': { cls: 'S1', flags: '' },
+  'send_permits.check_class': { cls: 'S0', flags: '' },
+  'send_permits.created_at': { cls: 'S1', flags: '' },
+  'send_permits.env': { cls: 'S0', flags: '' },
+  'send_permits.expires_at': { cls: 'S1', flags: '' },
+  'send_permits.id': { cls: 'S1', flags: '' },
+  'send_permits.pairing_id': { cls: 'S1', flags: '' },
+  'send_permits.path_prefix': { cls: 'S1', flags: '' },
+  'send_permits.permit_hash': { cls: 'S2', flags: '' },
+  'send_permits.state': { cls: 'S1', flags: '' },
+  'send_permits.target_host': { cls: 'S0', flags: '' },
+  'send_permits.updated_at': { cls: 'S1', flags: '' },
+  'send_permits.used_at': { cls: 'S1', flags: '' },
+  'send_permits.user_id': { cls: 'S1', flags: '' },
   'send_pilot_census.ats': { cls: 'S0', flags: '' },
   'send_pilot_census.id': { cls: 'S0', flags: '' },
   'send_pilot_census.measured_on': { cls: 'S0', flags: '' },
