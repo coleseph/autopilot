@@ -42,7 +42,7 @@ import {
   lockSendApproval,
   newAttemptToken,
   parseAttemptToken,
-  peekAttempt,
+  lockAttempt,
   recordRunnerTrace,
   revokeSendPermits,
   settleWithToken,
@@ -212,13 +212,13 @@ async function next(
   }
 }
 
-/** The attempt, live, at the step the call needs; else an audit row and the one 401. */
+/** The attempt, live, locked, at the step the call needs; else an audit row and the one 403. */
 async function liveAttempt(
   tx: Tx,
   token: Token,
   at: 'bundle_served' | 'permit_issued',
 ): Promise<AttemptIdentity | null> {
-  const attempt = await peekAttempt(tx, token, at);
+  const attempt = await lockAttempt(tx, token, at);
   if (attempt === null) await auditRefusal(tx, token.userId, token.attemptId, 'attempt_not_live');
   return attempt;
 }
@@ -271,12 +271,14 @@ async function redeem(
     await opts.db.withUserTx(who.userId, async (t): Promise<Outcome<RedeemAnswer>> => {
       const tx = db(t);
       const { page } = req;
-      // D10 lock order: the approval row, then the permit, then the application.
+      // D10 lock order: the approval row, then the attempt, its permit, and the application. `next`
+      // takes the attempt and then the application, and a report the attempt and then the permit.
       await lockSendApproval(tx, who.userId);
+      const held = await lockAttempt(tx, token, 'permit_issued');
       const defect = await checkSendPermit(tx, token, req.permit, { ...pageOf(page.url), env });
       if (defect !== null) {
         // The permit is burnt with its attempt. A replay after a `go` changes nothing.
-        if ((await peekAttempt(tx, token, 'permit_issued')) !== null) {
+        if (held !== null) {
           await revokeSendPermits(tx, who.userId, { attemptId: token.attemptId });
           await settleWithToken(tx, token, { outcome: 'refused', reasons: [defect] });
         }

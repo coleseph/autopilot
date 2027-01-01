@@ -26,7 +26,9 @@ const BEFORE_CLICK: readonly AttemptState[] = ['issued', 'bundle_served', 'permi
 
 /**
  * Ends this person's attempts that no browser will finish: those past their 15 minutes, and those
- * of the calling browser, which asks for work only when it holds none. Never one past its click.
+ * of the calling browser, which asks for work only when it holds none. Never one past its click: the
+ * rows are locked, so an attempt that a redemption is moving right now is read again after it and left
+ * alone.
  */
 export async function endLostAttempts(tx: Tx, userId: string, pairingId: string): Promise<void> {
   const rows = await tx
@@ -39,7 +41,9 @@ export async function endLostAttempts(tx: Tx, userId: string, pairingId: string)
         inArray(autoAttempts.state, [...BEFORE_CLICK]),
         or(eq(autoAttempts.pairingId, pairingId), sql`${autoAttempts.expiresAt} <= now()`),
       ),
-    );
+    )
+    .orderBy(autoAttempts.id)
+    .for('update');
   for (const row of rows) await closeAttempt(tx, row.id, { outcome: 'lost' });
 }
 
