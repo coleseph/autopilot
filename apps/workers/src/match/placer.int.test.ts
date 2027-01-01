@@ -41,7 +41,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
     return id;
   };
   /** A person on the paid plan with one profile set to Auto. */
-  const person = async (over: { autonomy?: string; dailyCap?: number } = {}) => {
+  const person = async (over: { autonomy?: string | null; dailyCap?: number } = {}) => {
     n += 1;
     const user = randomUUID();
     await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
@@ -57,7 +57,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
     );
     const profile = await one(
       "INSERT INTO profiles (user_id, name, is_default, autonomy, daily_cap, weekly_cap, fit_threshold) VALUES ($1, 'main', true, $2, $3, 100, 50) RETURNING id",
-      [user, over.autonomy ?? 'auto', over.dailyCap ?? 20],
+      [user, over.autonomy === undefined ? 'auto' : over.autonomy, over.dailyCap ?? 20],
     );
     return { user, profile };
   };
@@ -220,6 +220,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
     expect(await reserved(who.user)).toEqual([]);
     await q("UPDATE matches SET policy_version = 'lane-v2' WHERE id = $1", [old.id]);
     expect(await place(who)).toEqual({ status: 'placed', reserved: 1, refused: 0 });
+  });
+
+  it('T-853 D4: with no saved pace on the profile or the account, the placer takes nothing and Auto stays off', async () => {
+    const who = await person({ autonomy: null });
+    await match(who);
+    await approve(who);
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 0, refused: 0 });
+    expect(await reserved(who.user)).toEqual([]);
+    // Neither the profile nor the account has a pace saved.
+    const pace = await q(
+      'SELECT p.autonomy, us.default_autonomy FROM profiles p LEFT JOIN user_settings us ON us.user_id = p.user_id WHERE p.id = $1',
+      [who.profile],
+    );
+    expect(pace).toEqual([{ autonomy: null, default_autonomy: null }]);
   });
 
   it('a profile the person reviews or applies by hand, and one outside the approval, are left to them', async () => {

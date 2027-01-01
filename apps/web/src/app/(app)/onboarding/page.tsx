@@ -19,7 +19,10 @@ import {
 import { reviewFirstAction } from '../settings/sending/actions.js';
 import { recordStepAction } from './actions.js';
 import { FirstJobs, StartCard } from './start-card.js';
-import { FactReviewCard, ResumeCard } from './evidence-cards.js';
+import { FactReviewCard, PaceCard, ResumeCard } from './evidence-cards.js';
+
+const TICKED_TEXT =
+  'This step is ticked by itself once it is done. Come back here when you are ready.';
 import {
   START_CARD_STEPS,
   progressLine,
@@ -130,6 +133,8 @@ function StepCard({
           <ConsentStep />
         ) : current && s.id === 'send_approval' ? (
           <SendingStep q={q} />
+        ) : current && s.id === 'autonomy' ? (
+          <PaceCard />
         ) : current ? (
           <>
             <p>{copy.what}</p>
@@ -141,7 +146,9 @@ function StepCard({
                 <a href={copy.also.href}>{copy.also.linkLabel}</a>
               </p>
             )}
-            <Outcome step={s} outcome="done" label="I have finished this step" />
+            {/* No step is finished on the person's word (T-853 AC 2): the server ticks it once the
+                work is really done, and only a step that may be left can be skipped here. */}
+            <p>{TICKED_TEXT}</p>
             {s.skippable ? (
               <Outcome step={s} outcome="skipped" label="Skip for now" secondary />
             ) : null}

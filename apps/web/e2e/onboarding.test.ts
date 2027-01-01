@@ -26,6 +26,20 @@ describe('onboarding stepper (T-720)', () => {
     { id: 'standard_questions', label: 'Create your profile', skippable: false },
     { id: 'title_pack', label: 'Role questions', skippable: true },
   ] as const;
+  const PROFILE = {
+    id: '0190f000-0000-7000-8000-0000000000b1',
+    name: 'Main',
+    isDefault: true,
+    autonomy: null,
+    dailyCap: null,
+    weeklyCap: null,
+    fitThreshold: null,
+    contactEmailOverride: null,
+    archivedAt: null,
+    createdAt: '2027-01-01T00:00:00.000Z',
+    titles: [],
+    resumeVariants: [],
+  };
   let api: Server;
   let web: ChildProcess;
   let webBase = '';
@@ -63,6 +77,12 @@ describe('onboarding stepper (T-720)', () => {
         });
       } else if (url === '/v1/onboarding') {
         send(200, view());
+      } else if (url.startsWith('/v1/profiles') && req.method === 'GET') {
+        send(200, { items: [PROFILE] });
+      } else if (url === `/v1/profiles/${PROFILE.id}` && req.method === 'PATCH') {
+        // The server ticks the pace step once a pace is saved (T-853 part 4).
+        done.set('autonomy', 'done');
+        send(200, { ...PROFILE, autonomy: 'one_tap' });
       } else if (step !== undefined && req.method === 'POST') {
         let raw = '';
         req.on('data', (c: Buffer) => (raw += c.toString()));
@@ -121,7 +141,8 @@ describe('onboarding stepper (T-720)', () => {
     expect(await page.getByRole('button', { name: 'Skip for now' }).count()).toBe(0);
     expect(await axe(page)).toEqual([]);
 
-    await page.getByRole('button', { name: 'I have finished this step' }).click();
+    expect(await page.getByRole('button', { name: 'I have finished this step' }).count()).toBe(0);
+    await page.getByRole('button', { name: 'We prepare each one, you approve it' }).click();
     await page.getByRole('status').filter({ hasText: '1 of 3 steps finished.' }).waitFor();
     expect(page.url()).toBe(`${webBase}/onboarding`);
     expect(await page.locator('li[aria-current="step"]').innerText()).toContain(

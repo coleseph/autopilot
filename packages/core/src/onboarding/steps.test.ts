@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ONBOARDING_STEPS,
   START_STEPS,
+  dueSteps,
   startProgress,
   wentPast,
   STEP_SPECS,
@@ -166,5 +167,24 @@ describe('onboarding that shows jobs first (T-853)', () => {
     expect(wentPast(['titles', 'profile', 'targets'], 'ai_consent')).toBe(false);
     expect(wentPast(['titles', 'resume'], 'targets')).toBe(true);
     expect(wentPast(['titles', 'profile'], 'targets')).toBe(false);
+  });
+});
+
+describe('later steps come back when they are needed (T-853 D4)', () => {
+  it('names the open later steps whose moment has come, in order, and never a start step', () => {
+    const view = buildView({ titles: 'done', profile: 'done', targets: 'done', inbox: 'skipped' });
+    expect(dueSteps(view, new Set())).toEqual([]);
+    expect(dueSteps(view, new Set(['first_prepared']))).toEqual([
+      'standard_questions',
+      'title_pack',
+      'autonomy',
+    ]);
+    // A skipped step has an outcome, so it is not asked again.
+    expect(dueSteps(view, new Set(['first_prepared', 'first_sent', 'start', 'shown']))).toEqual([
+      'standard_questions',
+      'title_pack',
+      'autonomy',
+      'send_approval',
+    ]);
   });
 });

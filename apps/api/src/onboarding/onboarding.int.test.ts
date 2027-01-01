@@ -315,6 +315,7 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
   });
 
   it('T-853 D2: an account past the old place step is not pushed back, and an AI answer alone passes nothing', async () => {
+    selfIdDone = false;
     const old = await newUser();
     for (const step of ['titles', 'profile', 'resume', 'fact_review'])
       await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
@@ -334,6 +335,7 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
   });
 
   it('T-853 AC 2: the resume and the fact review are ticked by the server once their data is there', async () => {
+    selfIdDone = false;
     const u = await newUser();
     for (const step of ['titles', 'profile', 'targets'])
       await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
@@ -361,5 +363,64 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
     expect(
       (await q('SELECT step FROM onboarding_steps WHERE user_id = $1 ORDER BY step', [u])).rows,
     ).toEqual([{ step: 'profile' }, { step: 'targets' }, { step: 'titles' }]);
+  });
+
+  it('T-853 D4: later steps are due once an application is prepared or about to go, and tick themselves when done', async () => {
+    selfIdDone = false;
+    const u = await newUser();
+    for (const step of ['titles', 'profile', 'targets', 'resume', 'fact_review'])
+      await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
+        u,
+        step,
+        'done',
+      ]);
+    await answerConsent(u, 'granted');
+    expect((await get(u)).due).toEqual([]);
+    const app = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO applications (user_id, state, lane, ats) VALUES ($1, 'queued', 'one_tap', 'lever') RETURNING id",
+      [u],
+    );
+    const id = app.rows[0]?.id ?? '';
+    // Only the state machine moves an application; the test stands in for it (T-107).
+    let from = 'queued';
+    const move = async (to: string) => {
+      await tdb.pool.query(
+        `BEGIN; SELECT set_config('app.state_transition', '${id}', true);
+         UPDATE applications SET state = '${to}' WHERE id = '${id}';
+         INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor)
+         VALUES ('${u}', '${id}', '${from}', '${to}', 'x', 'system'); COMMIT;`,
+      );
+      from = to;
+    };
+    expect((await get(u)).due).toEqual([]);
+    await move('awaiting_review');
+    expect((await get(u)).due).toEqual(['standard_questions', 'title_pack', 'autonomy']);
+    await move('approved');
+    expect((await get(u)).due).toEqual([
+      'standard_questions',
+      'title_pack',
+      'autonomy',
+      'send_approval',
+      'inbox',
+    ]);
+    // Every self-ID answer and a chosen pace: ticked by the server, gone from the list, no row.
+    selfIdDone = true;
+    await q(
+      `INSERT INTO profiles (user_id, name, is_default, autonomy) VALUES ($1,'main', true, 'one_tap')`,
+      [u],
+    );
+    const v = await get(u);
+    expect(v.due).toEqual(['title_pack', 'send_approval', 'inbox']);
+    expect(v.steps.find((s) => s.id === 'standard_questions')?.status).toBe('done');
+    expect(
+      (
+        await q(
+          "SELECT 1 FROM onboarding_steps WHERE user_id = $1 AND step IN ('standard_questions', 'autonomy')",
+          [u],
+        )
+      ).rowCount,
+    ).toBe(0);
+    // Sending stays a choice: nothing ticks it.
+    expect(v.steps.find((s) => s.id === 'send_approval')?.status).not.toBe('done');
   });
 });

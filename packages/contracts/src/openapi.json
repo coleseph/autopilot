@@ -20549,9 +20549,31 @@
                         { "type": "null" }
                       ]
                     },
-                    "complete": { "type": "boolean" }
+                    "complete": { "type": "boolean" },
+                    "due": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "titles",
+                          "profile",
+                          "targets",
+                          "ai_consent",
+                          "resume",
+                          "fact_review",
+                          "standard_questions",
+                          "title_pack",
+                          "autonomy",
+                          "send_approval",
+                          "inbox",
+                          "extension",
+                          "first_results"
+                        ]
+                      }
+                    }
                   },
-                  "required": ["steps", "currentStep", "complete"],
+                  "required": ["steps", "currentStep", "complete", "due"],
                   "additionalProperties": false
                 }
               }
@@ -20674,9 +20696,31 @@
                         { "type": "null" }
                       ]
                     },
-                    "complete": { "type": "boolean" }
+                    "complete": { "type": "boolean" },
+                    "due": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "titles",
+                          "profile",
+                          "targets",
+                          "ai_consent",
+                          "resume",
+                          "fact_review",
+                          "standard_questions",
+                          "title_pack",
+                          "autonomy",
+                          "send_approval",
+                          "inbox",
+                          "extension",
+                          "first_results"
+                        ]
+                      }
+                    }
                   },
-                  "required": ["steps", "currentStep", "complete"],
+                  "required": ["steps", "currentStep", "complete", "due"],
                   "additionalProperties": false
                 }
               }
