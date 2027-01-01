@@ -5,7 +5,7 @@
  */
 import { createStripeAdapter } from '@autopilot/billing';
 import { freshChecksGuard, VOICE_PRACTICE_CHECKS, isLocalEnv } from '@autopilot/config';
-import { ImportKeyService } from '@autopilot/crypto';
+import { ImportKeyService, NoteKeyService } from '@autopilot/crypto';
 import { readSystemCheck } from '@autopilot/db';
 import {
   createGatewayClassifier,
@@ -69,6 +69,7 @@ import {
   type QueueLike,
 } from '../notify/index.js';
 import { buildDiscovery } from './boot-discovery.js';
+import { SOURCE_FINDER_JOBS } from '../source-finder/jobs.js';
 import { createS3AuditSink } from '../audit/s3-sink.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
 import { createLambdaExtractor, createS3ResumeReader } from '../resume/ports.js';
@@ -78,6 +79,10 @@ import {
   createLocalExtractor,
   devObjects,
 } from './dev-objects.js';
+import {
+  registerExperienceNotePurge,
+  registerExperienceNoteRead,
+} from '../experience-notes/index.js';
 import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
 import { registerReadyReminder } from '../workflows/ready-reminder.js';
@@ -411,6 +416,20 @@ function buildResumeImport(ctx: WorkerCtx, gateway: Gateway) {
   });
 }
 
+/**
+ * T-741 start without a resume. The note's key is under the import CMK with a purpose of its own
+ * (ADR-0026 amendment). Dev and test use the local KMS, which `kmsFor` refuses outside them.
+ */
+function buildExperienceNoteRead(ctx: WorkerCtx, gateway: Gateway) {
+  const { kms, keyId } = kmsFor(ctx, ctx.cfg.KMS_IMPORT_KEY_ID, 'experience note keys', 'import');
+  const keys = new NoteKeyService(kms, keyId);
+  return registerExperienceNoteRead({
+    data: ctx.data,
+    noteKeys: { open: (userId, noteId, wrapped) => keys.open(userId, noteId, wrapped) },
+    gateway,
+  });
+}
+
 /** The audit export (CO-20): wired only with its bucket and key; otherwise disabled by name. */
 function buildAuditExport(ctx: WorkerCtx): WorkerWiring['auditExport'] {
   const { cfg } = ctx;
@@ -440,10 +459,18 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const filesScan = buildFilesScan(ctx);
   const billing = buildBilling(ctx);
   const discovery = buildDiscovery(ctx);
+  // The source finders are off unless SOURCE_FINDERS=1 and the crawl runtime exists (T-971).
+  const sourceFinders =
+    ctx.cfg.SOURCE_FINDERS === '1' && discovery !== undefined
+      ? { fetcher: discovery.runtime.fetcher, log: ctx.log }
+      : undefined;
+  if (sourceFinders === undefined) ctx.disabled.push(...SOURCE_FINDER_JOBS);
   const built = buildNotify(ctx);
   return {
     data,
     workflows: {
+      experienceNoteRead: buildExperienceNoteRead(ctx, gateway),
+      experienceNotePurge: registerExperienceNotePurge({ data }),
       resumeImport: buildResumeImport(ctx, gateway),
       resumeImportPurge: registerResumeImportPurge({ data }),
       matchProfile: registerMatchProfile({ data, embedder, gateway, consent: buildConsent(ctx) }),
@@ -486,6 +513,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(built?.events ? { notifyEvents: built.events } : {}),
     // Scheduled work (T-703 part 2).
     ...(discovery ? { discovery } : {}),
+    ...(sourceFinders ? { sourceFinders } : {}),
     closedJobSweep: true,
     draftedRecovery: true,
     cardStats: true,

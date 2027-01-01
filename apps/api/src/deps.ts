@@ -17,6 +17,7 @@ import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { AiConsentService } from './ai-consent/types';
 import type { CompanyPagesService } from './company-pages/types';
+import type { GuestOfferService } from './start/offer-types';
 import type { StartService } from './start/types';
 import type { CurrentEmployerService } from './current-employer/types';
 import type { SavedSearchService } from './saved-searches/types';
@@ -24,6 +25,7 @@ import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
 import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
+import type { NotesService } from './experience/notes-types';
 import type { ExperienceService } from './experience/types';
 import type { ApplicationsService } from './applications/types';
 import type { CopySheetService } from './copy-sheet/service';
@@ -133,6 +135,8 @@ export interface AppDeps {
   companyPages: CompanyPagesService;
   /** The start page for visitors without an account (T-863). */
   start: StartService;
+  /** What a visitor said, offered to the person who signs in from the same browser (T-869). */
+  guestOffer: GuestOfferService;
   /** The one approval that covers later sends (T-955): the text, the scope, withdrawal; read by `/v1/auth/me`. */
   sendApproval: SendApprovalService;
   /** The current-employer answers (T-998). */
@@ -146,6 +150,8 @@ export interface AppDeps {
   gmail: GmailConnectService;
   answers: AnswersService;
   experience: ExperienceService;
+  /** T-741 part 1c: the draft note. Absent when no import key is configured. */
+  experienceNotes?: NotesService;
   applications: ApplicationsService;
   /** Rendered resume files (T-704 part 2). Absent in tests that fake the stores; the route is then 503. */
   documents?: DocumentsService;

@@ -179,6 +179,16 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['experience.itemDelete'], a[0], opts),
       itemUpdate: (...a: ArgsTuple<R['experience.itemUpdate']>) =>
         callRoute(routes['experience.itemUpdate'], a[0], opts),
+      notesAnswer: (...a: ArgsTuple<R['experience.notesAnswer']>) =>
+        callRoute(routes['experience.notesAnswer'], a[0], opts),
+      notesConfirm: (...a: ArgsTuple<R['experience.notesConfirm']>) =>
+        callRoute(routes['experience.notesConfirm'], a[0], opts),
+      notesCreate: (...a: ArgsTuple<R['experience.notesCreate']>) =>
+        callRoute(routes['experience.notesCreate'], a[0], opts),
+      notesCurrent: (...a: ArgsTuple<R['experience.notesCurrent']>) =>
+        callRoute(routes['experience.notesCurrent'], a[0], opts),
+      notesDelete: (...a: ArgsTuple<R['experience.notesDelete']>) =>
+        callRoute(routes['experience.notesDelete'], a[0], opts),
       resumeFile: (...a: ArgsTuple<R['experience.resumeFile']>) =>
         callRoute(routes['experience.resumeFile'], a[0], opts),
       resumeGet: (...a: ArgsTuple<R['experience.resumeGet']>) =>
@@ -198,6 +208,14 @@ export function createClient(opts: ClientOptions) {
       download: (...a: ArgsTuple<R['files.download']>) =>
         callRoute(routes['files.download'], a[0], opts),
       get: (...a: ArgsTuple<R['files.get']>) => callRoute(routes['files.get'], a[0], opts),
+    },
+    guestOffer: {
+      claim: (...a: ArgsTuple<R['guestOffer.claim']>) =>
+        callRoute(routes['guestOffer.claim'], a[0], opts),
+      discard: (...a: ArgsTuple<R['guestOffer.discard']>) =>
+        callRoute(routes['guestOffer.discard'], a[0], opts),
+      get: (...a: ArgsTuple<R['guestOffer.get']>) =>
+        callRoute(routes['guestOffer.get'], a[0], opts),
     },
     health: {
       live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),

@@ -64,6 +64,13 @@ import {
   experienceResumeGet,
   experienceScreen,
 } from './experience';
+import {
+  experienceNotesAnswer,
+  experienceNotesConfirm,
+  experienceNotesCreate,
+  experienceNotesCurrent,
+  experienceNotesDelete,
+} from './experience-notes';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -166,6 +173,7 @@ import {
 import { currentEmployerGet, currentEmployerPatch, currentEmployerPut } from './current-employer';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
+import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
 import { startClear, startFacts, startGet } from './start';
 import {
   sendApprovalGet,
@@ -219,6 +227,11 @@ export const routes = {
   'experience.resumeGet': experienceResumeGet,
   'experience.resumeFile': experienceResumeFile,
   'experience.screen': experienceScreen,
+  'experience.notesCreate': experienceNotesCreate,
+  'experience.notesCurrent': experienceNotesCurrent,
+  'experience.notesAnswer': experienceNotesAnswer,
+  'experience.notesConfirm': experienceNotesConfirm,
+  'experience.notesDelete': experienceNotesDelete,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
   'files.get': filesGet,
@@ -301,6 +314,9 @@ export const routes = {
   'start.get': startGet,
   'start.facts': startFacts,
   'start.clear': startClear,
+  'guestOffer.get': guestOfferGet,
+  'guestOffer.claim': guestOfferClaim,
+  'guestOffer.discard': guestOfferDiscard,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
