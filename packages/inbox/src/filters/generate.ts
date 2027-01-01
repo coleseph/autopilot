@@ -1,4 +1,9 @@
-import { ATS_SENDER_DOMAINS, PROTECTED_TERMS, REJECTION_PHRASES } from './lexicons.js';
+import {
+  ATS_SENDER_DOMAINS,
+  PROTECTED_TERMS,
+  REJECTION_EXCLUDES,
+  REJECTION_PHRASES,
+} from './lexicons.js';
 
 export const LABEL_ALL = 'Autopilot';
 export const LABEL_CLOSED = 'Autopilot/Closed';
@@ -90,6 +95,7 @@ export function buildFilters(config: FilterConfig): Filter[] {
   const to = `to:(${c.plusAddress})`;
   const from = `from:(${c.atsDomains.join(' OR ')})`;
   const phrases = c.rejectionPhrases.map((p) => `"${p}"`).join(' OR ');
+  const excludes = REJECTION_EXCLUDES.map((p) => (p.includes(' ') ? `"${p}"` : p)).join(' OR ');
   return [
     // 1. All mail to the plus address: label it, keep it in the inbox, never spam.
     {
@@ -109,7 +115,7 @@ export function buildFilters(config: FilterConfig): Filter[] {
     },
     // 3. Rejections only: label Closed and skip the inbox. Matches rejection phrases and nothing else.
     {
-      query: `${to} (${phrases})`,
+      query: `${to} (${phrases}) -(${excludes})`,
       properties: [
         ['label', LABEL_CLOSED],
         ['shouldSkipInbox', 'true'],

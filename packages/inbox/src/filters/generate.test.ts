@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loadLabelled } from '../classifier/labelled.js';
 import {
   buildFilters,
   FilterConfigError,
@@ -6,7 +7,12 @@ import {
   validateFilterConfig,
 } from './generate.js';
 import { renderSetupGuide } from './guide.js';
-import { ATS_SENDER_DOMAINS, PROTECTED_TERMS, REJECTION_PHRASES } from './lexicons.js';
+import {
+  ATS_SENDER_DOMAINS,
+  PROTECTED_TERMS,
+  REJECTION_EXCLUDES,
+  REJECTION_PHRASES,
+} from './lexicons.js';
 
 const cfg = { plusAddress: 'you+jobs@gmail.com' };
 
@@ -122,5 +128,37 @@ describe('generateMailFiltersXml', () => {
     expect(g).toContain('you+jobs@gmail.com');
     for (const s of ['Import filters', 'Choose file', 'Create filters', 'Autopilot/Closed'])
       expect(g).toContain(s);
+  });
+});
+
+describe('T-1017 AC 4: the rejection filter matches no interview or assessment message of the labelled set', () => {
+  /** The filter's own rule: a phrase is in the text, and no excluded word or phrase is. */
+  const filed = (text: string): boolean => {
+    const t = text.toLowerCase();
+    return (
+      REJECTION_PHRASES.some((p) => t.includes(p)) &&
+      !REJECTION_EXCLUDES.some((e) => new RegExp(`\\b${e}`, 'u').test(t))
+    );
+  };
+  const rows = loadLabelled();
+
+  it('files none of 225 interview and assessment messages, and still files most rejections', () => {
+    const mustStay = rows.filter(
+      (r) => r.label === 'interview_scheduling' || r.label === 'assessment_action',
+    );
+    expect(mustStay.length).toBeGreaterThan(200);
+    expect(mustStay.filter((r) => filed(`${r.subject} ${r.text}`)).map((r) => r.id)).toEqual([]);
+    const rejections = rows.filter((r) => r.label === 'rejection');
+    expect(rejections.filter((r) => filed(`${r.subject} ${r.text}`)).length).toBeGreaterThanOrEqual(
+      50,
+    );
+  });
+
+  it('puts the excluded words in the rejection filter, and nowhere else', () => {
+    const [all, ats, closed] = buildFilters(cfg);
+    expect(closed?.query).toContain('-(talk OR connect OR meet');
+    expect(closed?.query).toContain('"different team"');
+    expect(all?.query).not.toContain('talk');
+    expect(ats?.query).not.toContain('talk');
   });
 });

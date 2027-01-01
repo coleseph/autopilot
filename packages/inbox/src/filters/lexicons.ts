@@ -58,3 +58,22 @@ export const REJECTION_PHRASES: readonly string[] = [
   'no longer being considered',
   'chosen to pursue other candidates',
 ];
+
+/**
+ * Mail that also asks to talk or meet stays in the inbox (T-1017 AC 4): "we decided not to move forward, but
+ * another team would like to talk" must never be filed away. Words and short phrases only; the rejection
+ * filter drops any message that holds one. On the labelled set this keeps 0 of 225 interview and
+ * assessment messages out of the inbox (it was 9) and still files 54 of the 72 rejections.
+ */
+export const REJECTION_EXCLUDES: readonly string[] = [
+  'talk',
+  'connect',
+  'meet',
+  'chat',
+  'call',
+  'different team',
+  'another team',
+  'other team',
+  'would like to',
+  'calendly',
+];
