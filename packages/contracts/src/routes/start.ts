@@ -60,6 +60,21 @@ export const StartJob = z.object({
 export type StartJob = z.infer<typeof StartJob>;
 export const MAX_SAMPLE_JOBS = 5;
 
+/** The start page's own limit on a typed message (T-866 D1). */
+export const MAX_START_MESSAGE_CHARS = 2_000;
+
+/** "Is it one of these?": a choice that the page shows and the visitor taps (T-866 D6). Nothing about it is stored. */
+export const StartChoice = z.object({
+  fact: z.enum(['titles', 'where']),
+  /** The catalogue's own spelling of what was meant, for the question. */
+  name: z.string().max(120),
+  options: z
+    .array(z.object({ id: Id, name: z.string().max(120) }))
+    .min(1)
+    .max(3),
+});
+export type StartChoice = z.infer<typeof StartChoice>;
+
 const counted = z.number().int().min(0).max(COUNT_STOP);
 export const StartAnswer = z.object({
   state: StartState,
@@ -75,6 +90,8 @@ export const StartAnswer = z.object({
   ]),
   /** No model reads this visitor's messages right now: limits, budget, notice or an outage. */
   rulesOnly: z.boolean(),
+  /** At most one, titles first. Null when nothing is unclear. */
+  choice: StartChoice.nullable(),
 });
 export type StartAnswer = z.infer<typeof StartAnswer>;
 
@@ -97,6 +114,24 @@ export const startFacts = defineContract({
   response: StartAnswer,
   auth: { kind: 'guest' },
   rateLimit: 'start',
+});
+
+/** What the visitor typed (T-866 D1). The text goes through the S3 screen first and is never stored. */
+export const StartMessageInput = strict({
+  noticeVersion: z.number().int().positive(),
+  text: z.string().min(1).max(MAX_START_MESSAGE_CHARS),
+});
+export type StartMessageInput = z.infer<typeof StartMessageInput>;
+
+/** Reads one typed message into facts; sends a new cookie. 503 while the word lists are not loaded. */
+export const startMessages = defineContract({
+  id: 'start.messages',
+  method: 'POST',
+  path: '/v1/start/messages',
+  body: StartMessageInput,
+  response: StartAnswer,
+  auth: { kind: 'guest' },
+  rateLimit: 'start_message',
 });
 
 /** "Clear everything". */

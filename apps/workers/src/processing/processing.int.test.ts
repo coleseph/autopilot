@@ -175,6 +175,74 @@ describe.skipIf(DATABASE_URL === undefined)('T-824 processing steps', () => {
     });
   });
 
+  it('T-824 AC 3: two workers that refuse each other in turn leave no job behind', async () => {
+    await store(3_000, 3);
+    await runRulesPass(one);
+    // One company, three units of one job. Each worker is refused the second job while the other
+    // holds the company's lock for a job that is already done.
+    const at = new Map<string, () => void>();
+    const seen = new Map<string, Promise<void>>();
+    const when = (name: string): Promise<void> => {
+      const known = seen.get(name);
+      if (known !== undefined) return known;
+      const made = new Promise<void>((resolve) => at.set(name, resolve));
+      seen.set(name, made);
+      return made;
+    };
+    const mark = (name: string): void => {
+      void when(name);
+      at.get(name)?.();
+    };
+    /** Holds each of a worker's units before it begins and before it commits until a mark is set. */
+    const paced = (data: DataAccess, who: string, waits: Record<string, string>): DataAccess => {
+      let n = 0;
+      const step = async (name: string): Promise<void> => {
+        mark(name);
+        const until = waits[name];
+        if (until !== undefined) await when(until);
+      };
+      const withSystemTx: DataAccess['withSystemTx'] = async (ctx, fn) => {
+        if (ctx.reason !== 'dedupe and ghost-score jobs') return data.withSystemTx(ctx, fn);
+        n += 1;
+        const unit = `${who}${String(n)}`;
+        await step(`${unit} begins`);
+        const result = await data.withSystemTx(ctx, async (tx) => {
+          const r = await fn(tx);
+          await step(`${unit} holds`);
+          return r;
+        });
+        mark(`${unit} done`);
+        return result;
+      };
+      return { ...data, withSystemTx };
+    };
+    const small = { unit: 1, width: 1 };
+    const first = runDedupePass(
+      paced(one, 'a', {
+        'a1 begins': 'b1 done',
+        'a1 holds': 'b2 done',
+        'a2 begins': 'b3 holds',
+        'a3 begins': 'b3 done',
+        'a3 holds': 'b4 done',
+      }),
+      small,
+    );
+    const second = when('a1 begins').then(() =>
+      runDedupePass(
+        paced(two, 'b', {
+          'b2 begins': 'a1 holds',
+          'b3 begins': 'a1 done',
+          'b3 holds': 'a2 done',
+          'b4 begins': 'a3 holds',
+        }),
+        small,
+      ),
+    );
+    const done = (await Promise.all([first, second])).map((r) => r.fingerprinted);
+    expect(done).toEqual([1, 2]);
+    expect(await writes('roles')).toEqual({ 1: 3 });
+  });
+
   it('T-824 AC 3: two workers on the same step do every job once', async () => {
     await store(1_000, 600);
     const small = { unit: 20, width: 2 };
