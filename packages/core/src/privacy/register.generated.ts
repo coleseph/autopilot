@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '5ddc6cad1a0c0e2a55c5be41cb363fad6fe4da7489321fef01fea76758d17f57';
+export const REGISTER_HASH = '6ba21ff60f2d15da8f27a14e019835ea610eb35ce64e79b2246f2cf7b9cf2ea6';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1139,6 +1139,78 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'staged_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'experience_notes',
+    owner: 'user',
+    retention: '24 hours after it was started',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'label',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'round',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'asked',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'error_code',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'enc_text',
+        cls: 'S2',
+        flags: 'EFU',
+      },
+      {
+        name: 'enc_reading',
+        cls: 'S2',
+        flags: 'EFU',
+      },
+      {
+        name: 'wrapped_key',
+        cls: 'S2',
+        flags: 'K',
+      },
+      {
+        name: 'prompt_version',
         cls: 'S1',
         flags: '',
       },
@@ -7864,6 +7936,11 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'closed_at',
         cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_hold_codes',
+        cls: 'S1',
         flags: '',
       },
       {

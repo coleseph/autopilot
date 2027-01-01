@@ -13,6 +13,7 @@ export * from './routes/jwks';
 export * from './routes/catalog';
 export * from './routes/files';
 export * from './routes/experience';
+export * from './routes/experience-notes';
 export * from './routes/openapi';
 export * from './routes/profiles';
 export * from './routes/support';

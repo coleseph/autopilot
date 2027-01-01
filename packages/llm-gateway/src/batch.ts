@@ -15,7 +15,8 @@
  * Items are matched to results by their fixture key (the provider's custom id), never by a
  * caller key, so a result can only land on the exact input that was sent.
  */
-import { BATCH_HOLD_HOURS, routeLimit, type BudgetHold } from './budget.js';
+import { limitsForRoute } from './route-limits.js';
+import { BATCH_HOLD_HOURS, type BudgetHold } from './budget.js';
 import { cacheKey } from './cache.js';
 import { LlmGatewayError, type LlmErrorCode } from './errors.js';
 import { ZERO, checkResponse, closeBudgetHold, type Runtime } from './gateway-runtime.js';
@@ -164,7 +165,7 @@ async function reserveBatchHold<O>(
       route: route.name,
       worstMicros: worst,
       userLimitMicros: rt.limits.userDailyMicros,
-      routeLimitMicros: routeLimit(rt.limits, route.name),
+      ...(await limitsForRoute(rt, route.name)),
       at: rt.now(),
       batch: true,
     });
