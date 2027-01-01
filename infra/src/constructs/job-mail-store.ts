@@ -196,7 +196,7 @@ export class JobMailStore extends Construct {
     this.page('OldestMessage', {
       alarmName: `autopilot-${envName}-job-mail-oldest`,
       alarmDescription:
-        "Page: an employer's reply has waited over five minutes to be sorted (T-1014 AC 8). See docs/runbooks/inbound-mail.md.",
+        "Page: an employer's reply has waited over five minutes to be sorted (T-1014 AC 9). See docs/runbooks/inbound-mail.md.",
       metric: this.queue.metricApproximateAgeOfOldestMessage({
         period: Duration.minutes(1),
         statistic: 'Maximum',

@@ -81,7 +81,7 @@ describe('T-1014: the gate answers SES', () => {
     ]);
   });
 
-  it('T-1014 AC 5: a copy that is not for the +jobs address is stopped before SES stores it', async () => {
+  it('T-1014 AC 6: a copy that is not for the +jobs address is stopped before SES stores it', async () => {
     const { run, countDrop } = gate();
     expect(await run(event([FWD], JOBS))).toEqual(GO);
     expect(countDrop).not.toHaveBeenCalled();
@@ -89,7 +89,7 @@ describe('T-1014: the gate answers SES', () => {
     expect(countDrop).toHaveBeenCalledWith(jobMailHash(KEY, 'address', FWD), false);
   });
 
-  it('T-1014 AC 9: a drop counts as the own mailbox only when SPF passes for it', async () => {
+  it('T-1014 AC 10: a drop counts as the own mailbox only when SPF passes for it', async () => {
     const { run, countDrop } = gate();
     const source = `jane.planted+caf_=f-planted=in.${DOMAIN}@gmail.example`;
     await run(event([FWD], 'x@y.example', { source, spf: 'PASS' }));
