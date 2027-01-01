@@ -5903,7 +5903,7 @@
   ],
   "hot": "packages/core/policy",
   "title": "Our cloud sends first, and nobody has to install anything",
-  "delivers": "cole chose this on 2026-12-31 ('Cloud now, test sign-in after launch'); ADR-0042 holds the rules. Today `chooseSendRoute` (packages/core/src/policy/send-route.ts) picks a paired extension first and the runner only after 24 hours without one. Turn the order around for Greenhouse, Lever and Ashby: the runner when its T-959 switch is open for that person, otherwise the extension when it is paired and T-957 is on main, otherwise wait with the reason. Every rule of the send check, the approval, the terms register and SubmitGate stays. **Network first:** the runner network is a /23 with /27 subnets and at most 25 attempts at once per hiring system, near its limit at about 1,000 users (Architect's estimate), and changing it later replaces the whole network. Its first pull request picks the range and the cap for the first year and must be on main before the first production deploy. It lays out the address blocks for three zones from the start and builds one, because adding a zone later can move the blocks of the existing subnets. It runs in one zone in dev, staging and the production pilot; three zones is a named step in the runbook before a system opens to everyone. **At the cap an attempt waits its turn;** today the launch fails and the application falls back to a press. **At a visible check, an emailed code or a login** the runner stops as ADR-0034 says, and the person gets the prepared answers and the link to send it in their own browser. **Pilot order,** in docs/runbooks/auto-runner-gate.md: first deploy with the task limit raised, the four network checks of infra.md, 100 clean fixture runs on the deployed commit, the T-959 switch for the owner only, 20 watched runs per system on cole's own account and by cole's own choice of jobs, the reviewer's date, and only then the switch for others. The pilot records minutes per attempt, image size and the checks met per system, so the cost and the share a server can finish are measured. The runbook's old note about an `auto_runner` flag for others is replaced by the T-959 switch. No screen tells a person to install the extension before they can send; it is offered only on a form where it helps. **The reason is part of this item:** the API returns why an application waits, as one closed code (the 25 at once for that hiring system, the daily limit, the switch), and the application's own page on web and phone says it in one sentence. T-960 then brings the reasons together on Today.",
+  "delivers": "cole chose this on 2026-12-31 ('Cloud now, test sign-in after launch'); ADR-0042 holds the rules. Today `chooseSendRoute` (packages/core/src/policy/send-route.ts) picks a paired extension first and the runner only after 24 hours without one. Turn the order around for Greenhouse, Lever and Ashby: the runner when its T-959 switch is open for that person, otherwise the extension when it is paired and T-957 is on main, otherwise wait with the reason. Every rule of the send check, the approval, the terms register and SubmitGate stays. **Network first:** the runner network is a /23 with /27 subnets and at most 25 attempts at once per hiring system, near its limit at about 1,000 users (Architect's estimate), and changing it later replaces the whole network. Its first pull request picks the range and the cap for the first year and must be on main before the first production deploy. It lays out the address blocks for three zones from the start and builds one, because adding a zone later can move the blocks of the existing subnets. It runs in one zone in dev, staging and the production pilot; three zones is a named step in the runbook before a system opens to everyone. **At the cap an attempt waits its turn;** today the launch fails and the application falls back to a press. **At a visible check, an emailed code or a login** the runner stops as ADR-0034 says, and the person gets the prepared answers and the link to send it in their own browser. **Pilot order,** in docs/runbooks/auto-runner-gate.md: first deploy with the task limit raised, the four network checks of infra.md, 100 clean fixture runs on the deployed commit, the T-959 switch for the owner only, 20 watched runs per system on cole's own account and by cole's own choice of jobs, the reviewer's date, and only then the switch for others. The pilot records minutes per attempt, image size and the checks met per system, so the cost and the share a server can finish are measured. The runbook's old note about an `auto_runner` flag for others is replaced by the T-959 switch. No screen tells a person to install the extension before they can send; it is offered only on a form where it helps. **The reason is part of this item:** the API returns why an application waits, as one closed code (the 25 at once for that hiring system, the daily limit, the switch), and the application's own page on web and phone says it in one sentence. T-960 then brings the reasons together on Today. **No watched run of the pilot starts before part 1 of T-1022 is on main** (Security, 2027-01-01).",
   "acc": [
    "With no extension paired, a covered fixture application on each of the three systems is sent by the runner and recorded once; with one paired, the runner still goes first (route table test)",
    "With the runner's switch closed or unreadable for that system, nothing is sent by it, and the reason is shown",
@@ -6402,14 +6402,14 @@
   "dec": [],
   "hot": "apps/web/applications",
   "title": "Say 'I sent it myself' on web and phone",
-  "delivers": "Found by lane O4 on T-759. The copy sheet on the web tells the person to mark a sent application 'from the browser extension or the application page', and the application page has no such control; the phone has none either. Only the extension can record it. Once our cloud goes first and nobody needs the extension, a person who finishes an application on the employer's site has no way to tell us, so the job stays on their list, could be sent a second time, and does not count toward the daily limit as T-1010 asks. Add 'I sent it myself' to the application page and the copy sheet, on web and phone, through the event that exists (`mark_submitted_manually`). Today that event starts only from `awaiting_review`, `approved` and `manual_prep`. An application that the cloud gave back at a visible check, an emailed code or a login is in `needs_you`, and one waiting in line for the cloud is in `auto_ready`; both must be able to take it too. Marking a waiting one takes it out of the line in the same transaction. While an application is being sent the control is not offered. After an unclear result it is the answer to 'Did it arrive?'. The mark reads 'sent, you told me', is never shown as confirmed by the site, and does not enter the record of how well a way of sending works (T-959). One press of Undo takes it back to where it was, as for an observed send. Undo never starts a send by itself: an application that was waiting for the cloud comes back as one that waits for the person's press.",
+  "delivers": "Found by lane O4 on T-759. The copy sheet on the web tells the person to mark a sent application 'from the browser extension or the application page', and the application page has no such control; the phone has none either. Only the extension can record it. Once our cloud goes first and nobody needs the extension, a person who finishes an application on the employer's site has no way to tell us, so the job stays on their list, could be sent a second time, and does not count toward the daily limit as T-1010 asks. Add 'I sent it myself' to the application page and the copy sheet, on web and phone, through the event that exists (`mark_submitted_manually`). Today that event starts only from `awaiting_review`, `approved` and `manual_prep`. An application that the cloud gave back at a visible check, an emailed code or a login is in `needs_you`, and one waiting in line for the cloud is in `auto_ready`; both must be able to take it too. Marking a waiting one takes it out of the line in the same transaction. While an application is being sent the control is not offered. After an unclear result it is the answer to 'Did it arrive?'. The mark reads 'sent, you told me', is never shown as confirmed by the site, and does not enter the record of how well a way of sending works (T-959). One press of Undo takes it back to a state that nothing sends without a press: a mark made from `approved` or `auto_ready` goes back to `awaiting_review`, and one made from `needs_you` goes back to `needs_you`, never through `resume`. The mark and the claim of a sender take the same row lock, and the claim filters on the state in its own statement. The mark writes no press, attempt or pilot row.",
   "acc": [
    "The application page and the copy sheet offer it on web and phone, and every sentence that points to the control names a place where it exists",
    "It works from each state in which a person can have sent it, also after the cloud stopped at a check, an emailed code or a login (table test)",
    "A marked application is never sent by the cloud or the extension, also when the mark and the claim come at the same moment (two-connection test)",
    "It is not offered and is refused while the application is being sent",
    "It counts once toward the daily limit and is never shown or counted as confirmed by the site",
-   "Undo brings back the earlier state, stops the count and starts no send (test)",
+   "Undo goes to the state named above for every state the mark can start from, and no claim query picks that state up (table test); it stops the count, and a second mark after it counts once",
    "The state changes only through the state machine, with an audit event",
    "Each new action has a parity row"
   ],
@@ -6430,6 +6430,58 @@
   ],
   "why": "Small and close to existing code; Opus reviews because it must never lead to a second send.",
   "round": 4
+ },
+ {
+  "id": "T-1022",
+  "wave": 11,
+  "lane": "A",
+  "model": "O",
+  "review": true,
+  "size": "M",
+  "pri": "HIGH",
+  "deps": [
+   "T-759",
+   "T-954",
+   "T-959"
+  ],
+  "dec": [
+   "D-26"
+  ],
+  "hot": "apps/runner",
+  "title": "The cloud runner and forms with only an invisible bot check",
+  "delivers": "Found by lane O4 in the T-978 journeys. cole decided on 2026-12-25 that such a form may be sent openly, after a pilot (ADR-0034, D-26), and the switch of T-959 holds the answer per system (`send_routes.passive_checks`). But the answer never reaches `apps/runner/src/run.ts`, so the runner hands every such form back to the person. ADR-0034 expects most forms on the three systems to carry such a check, and opening it to everyone needs five watched runs that met one. Security ruled on 2027-01-01 that it may be wired, with the conditions in this item. Every switch stays closed in the code; an operator opens it. **Part 1, a small pull request of its own, before any watched run on any system, also with the switch at `false`:** in production the runner's browser and firewall block the usual addresses of reCAPTCHA, hCaptcha and Turnstile, so a form can look as if it had no check. A blocked or failed request to a known check vendor's host makes the page unclassified and stops the run; it is remembered for the whole run and read again just before the click; only the vendor's name is kept, never the address. **Part 2, the hosts:** for a system whose switch may open, the check has to load as for any visitor. Only hosts seen on that system's forms in the T-958 count are added, as exact names per hiring system and never with a wildcard, the same in browser, firewall and DNS list. `www.google.com` is allowed in the browser only under `/recaptcha/`. If a system needs a host that Security refuses, its switch stays closed. An operator runs the count; this part waits for it. **Part 3, the wiring:** the only source of the answer is the T-959 row for this person, this system and the route `runner`, never configuration, a flag or the runner itself. The server reads it twice, with the attempt and at the click in the same transaction as the approval, the kill switch and the limits; the stricter answer wins, only exactly `true` opens, and a missing or unreadable one is closed. The answer goes to all three places that stop on a check (`verifyPage`, the fill and the submit) and to SubmitGate's own dependency, and gate and caller must both say yes. The runner sends the kind of check it sees (`none` or `passive`) with its click request, and the server refuses a missing kind, or `passive` with a closed switch, before it records an intent. If the page then shows another kind than the one reported, there is no click. The server stores the kind on the attempt, and the pilot record takes it from there and notes whether the send was pressed or automatic. Both hold the kind only, never a token, an address or text from the page. Fixtures open only through the existing fixture setting, which production refuses. Before the switch opens to everyone, T-959 part 3 and T-953 part 2d are on main. The same switch covers a send that the person presses in our app (T-1011), because our server clicks there. **The runbook** (step 3 of docs/runbooks/zero-click-pilot.md): each system starts with `false` and goes to `true` for the owner after three watched runs without a check that the page confirmed; if the count shows fewer than 1 in 10 forms without a check, it starts with `true`, one run at a time. Nothing about the browser changes in order to pass more checks. Security's ruling: /mnt/project-files/specialists/security/T-959-passive-check-runner.md; Security reads each pull request before it lands.",
+  "acc": [
+   "A blocked request to a check vendor's host on a page with no other trace of a check stops the run, with the switch open or closed, and only the vendor's name is stored (test)",
+   "Every combination of the early answer, the answer at the click and the kind of check (`none`, `passive`, visible, unclassified, missing) behaves as follows: `passive` is sent only when both answers are exactly true, `none` does not depend on them, and every other kind is never sent (truth table test)",
+   "With the switch closed between start and click there is no click and no intent, and the application is not in `submitting` (test)",
+   "A check that is visible or unclassified, or of another kind than the one the runner reported, stops the run at any point; one that appears after the click is never clicked past, and the result is unclear unless the page confirms",
+   "The allowed hosts are exact names and equal in browser, firewall and DNS list, and a `www.google.com` address outside `/recaptcha/` is aborted (test)",
+   "No runner code reads, touches, waits on or imitates anything for a check, including the value of its response field, and a test pins the browser's launch and context options",
+   "The server stores the kind of check on the attempt, and a pilot run recorded by hand with another kind is refused",
+   "Nobody but the owner gets it before the T-959 record is complete, including the five runs that met an invisible check (test)",
+   "The runbook holds the order above, and the T-978 journey that asserts today's stop becomes a send on the fixtures"
+  ],
+  "tests": [
+   "Truth table and two-read tests",
+   "Blocked vendor host and allowed host tests",
+   "Infra test of firewall and DNS names",
+   "Fixture journeys"
+  ],
+  "files": [
+   "apps/runner/src/*",
+   "packages/contracts/src/auto-egress.ts",
+   "packages/contracts/src/routes/auto-attempt.ts",
+   "packages/ats-core/src/**",
+   "apps/api/src/auto-attempt/*",
+   "packages/db/src/schema/*",
+   "packages/db/migrations/*",
+   "infra/src/*",
+   "docs/runbooks/zero-click-pilot.md",
+   "docs/security/register/*",
+   "tools/system-test/**"
+  ],
+  "why": "Sending code and the runner's network: Opus builds, both reviewers and Security read it.",
+  "round": 5
  },
  {
   "id": "T-832",

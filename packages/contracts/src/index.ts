@@ -2,6 +2,7 @@ import './zod-config';
 export * from './auth';
 export * from './common';
 export * from './employment';
+export * from './career';
 export * from './client-address';
 export * from './client-assertion';
 export * from './errors';
