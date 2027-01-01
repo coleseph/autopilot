@@ -67,4 +67,29 @@ describe('per-note keys (T-741 D4)', () => {
     const ct = key.encrypt(ref, 'x');
     expect(() => key.decrypt({ ...ref, rowId: OTHER }, ct)).toThrow();
   });
+
+  it('clears the plaintext key buffers KMS handed over, once the key holds its own copy', async () => {
+    const kms = new LocalKms();
+    const keyId = kms.createKey();
+    const handed: Uint8Array[] = [];
+    const spy = {
+      encrypt: kms.encrypt.bind(kms),
+      async generateDataKey(k: string, c: Parameters<typeof kms.generateDataKey>[1]) {
+        const dk = await kms.generateDataKey(k, c);
+        handed.push(dk.plaintext);
+        return dk;
+      },
+      async decrypt(k: string, b: Uint8Array, c: Parameters<typeof kms.decrypt>[2]) {
+        const plain = await kms.decrypt(k, b, c);
+        handed.push(plain);
+        return plain;
+      },
+    };
+    const svc = new NoteKeyService(spy, keyId);
+    const { key, wrapped } = await svc.create(USER, NOTE);
+    const opened = await svc.open(USER, NOTE, wrapped);
+    expect(handed).toHaveLength(2);
+    for (const buf of handed) expect(buf.every((b) => b === 0)).toBe(true);
+    expect(opened.decryptString(ref, key.encrypt(ref, 'still works'))).toBe('still works');
+  });
 });
