@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'da096f7645fa934d0fa54b6ec96805366b0e2ea31b49260cc0a068c2fffa469e';
+export const REGISTER_HASH = '44eddea7f9528679fabae1644eb0f4c0115417e0a830ed1e0be36e6e5f3ce0e1';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1587,6 +1587,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'source_finder_runs.cursor': { cls: 'S0', flags: '' },
   'source_finder_runs.finder': { cls: 'S0', flags: '' },
   'source_finder_runs.id': { cls: 'S0', flags: '' },
+  'source_finder_runs.lease_until': { cls: 'S0', flags: '' },
+  'source_finder_runs.leased_by': { cls: 'S0', flags: '' },
   'source_finder_runs.requests': { cls: 'S0', flags: '' },
   'source_finder_runs.started_at': { cls: 'S0', flags: '' },
   'source_finder_runs.stop_reason': { cls: 'S0', flags: '' },

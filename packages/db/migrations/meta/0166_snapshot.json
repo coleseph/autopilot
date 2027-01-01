@@ -1,5 +1,5 @@
 {
-  "id": "80617e3e-87ef-4005-853c-59c0fc4b3a0c",
+  "id": "4b224b27-fce7-4208-addc-fadb538b608c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -23792,6 +23792,18 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "leased_by": {
+          "name": "leased_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -23812,6 +23824,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "source_finder_runs_live_key": {
+          "name": "source_finder_runs_live_key",
+          "columns": [
+            {
+              "expression": "finder",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"source_finder_runs\".\"stopped_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -241,6 +241,7 @@ export {
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';
+export * from './source-finder.js';
 export {
   deleteGmailData,
   getGmailConnection,

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-167 tables, 1815 columns: 5 S3, 103 S2, 973 S1, 734 S0.
+167 tables, 1817 columns: 5 S3, 103 S2, 973 S1, 736 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -3261,6 +3261,8 @@ One row per finder run. Holds no user data.
 | `started_at` | S0 |  |  |
 | `stopped_at` | S0 |  |  |
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
+| `leased_by` | S0 |  | worker id holding the run |
+| `lease_until` | S0 |  |  |
 
 ### Events
 

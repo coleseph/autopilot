@@ -129,11 +129,6 @@
     "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 3 (the checker, with the integration test from finder to first crawl) names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
-  "T-971 AC 3": {
-    "kind": "later-part",
-    "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 2 (the finders, their budgets and cursors) names this criterion in a test title and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-971 AC 4": {
     "kind": "later-part",
     "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 4 (the weekly report and its alarm) names this criterion in a test title and removes this entry",
