@@ -1188,6 +1188,8 @@ describe('T-203: resume import staging keys (ADR-0026 amendment)', () => {
     expect(onImportKey.map((x) => x.sid).sort()).toEqual([
       'ImportStagingKeys',
       'ImportStagingOpen',
+      'NoteKeyMintAndOpen',
+      'NoteKeyOpen',
     ]);
     const workers = onImportKey.find((x) => x.sid === 'ImportStagingKeys');
     expect(workers?.policy).toMatch(/Workers/);
@@ -1199,11 +1201,29 @@ describe('T-203: resume import staging keys (ADR-0026 amendment)', () => {
     const api = onImportKey.find((x) => x.sid === 'ImportStagingOpen');
     expect(api?.policy).toMatch(/Api/);
     expect(api?.statement.Action).toBe('kms:Decrypt');
-    for (const x of onImportKey) {
+    for (const x of onImportKey.filter((y) => !/^NoteKey/.test(y.sid ?? ''))) {
       const text = JSON.stringify(x.statement);
       expect(text).toContain('"kms:EncryptionContext:purpose":"resume_import"');
       expect(text).toContain('kms:EncryptionContext:user_id');
       expect(text).toContain('kms:EncryptionContext:import_id');
+    }
+  });
+
+  it('notes (T-741 D4): the API mints and opens, the worker only opens, purpose and keys pinned', () => {
+    const api = onImportKey.find((x) => x.sid === 'NoteKeyMintAndOpen');
+    expect(api?.policy).toMatch(/Api/);
+    expect(asArray(api?.statement.Action).sort()).toEqual(['kms:Decrypt', 'kms:GenerateDataKey']);
+    const worker = onImportKey.find((x) => x.sid === 'NoteKeyOpen');
+    expect(worker?.policy).toMatch(/Workers/);
+    expect(worker?.policy).not.toMatch(/PrivacyWorkers/);
+    expect(worker?.statement.Action).toBe('kms:Decrypt');
+    for (const x of [api, worker]) {
+      const text = JSON.stringify(x?.statement);
+      expect(text).toContain('"kms:EncryptionContext:purpose":"experience_note"');
+      expect(text).toContain('kms:EncryptionContext:user_id');
+      expect(text).toContain('kms:EncryptionContext:note_id');
+      expect(text).toContain('"kms:EncryptionContextKeys":["purpose","user_id","note_id"]');
+      expect(text).not.toContain('resume_import');
     }
   });
 

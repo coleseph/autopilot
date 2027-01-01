@@ -4,13 +4,26 @@ export {
   DEFAULT_LIMITS,
   createMemoryBudget,
   createMemoryRouteSpend,
+  routeShare,
+  userLimitFor,
   type BudgetDecision,
   type BudgetHold,
   type BudgetLimits,
   type BudgetRequest,
   type BudgetStore,
   type RouteSpendCounter,
+  type UserLimits,
+  type UserLimitsPort,
 } from './budget.js';
+export { createDbActiveUsers, createActiveUsers, type ActiveUsersPort } from './active-users.js';
+export { createRouteLimits, type RouteLimitValues } from './route-limits.js';
+export { MAX_CEILING_USD, potLimits, type PotLimits } from './pots.js';
+export {
+  BACKGROUND_SHARE_MICROS,
+  DRAFT_COST_MICROS,
+  createPlanLimits,
+  userLimitsForDailyCap,
+} from './plan-limits.js';
 export { createMemoryCache, type ResponseCache } from './cache.js';
 export { requireConsent, type ConsentPort } from './consent.js';
 export { createDbConsent, type DbConsentOptions } from './db-consent.js';
@@ -92,7 +105,7 @@ export {
   type Fixture,
 } from './replay-transport.js';
 export { defineLlmRoute, type CachePolicy, type LlmRoute, type LlmRouteSpec } from './route.js';
-export { ROUTING_TABLE, type RouteName } from './routing.js';
+export { ROUTING_TABLE, type RouteName, type RouteShare } from './routing.js';
 export { ClassifyIntentOutput, classifyIntent } from './routes/classify-intent.js';
 export {
   AnswerFreeTextOutput,
@@ -137,6 +150,11 @@ export {
   ResumeYearMonth,
   parseResume,
 } from './routes/parse-resume.js';
+export {
+  NoteFact,
+  ReadExperienceNoteOutput,
+  readExperienceNote,
+} from './routes/read-experience-note.js';
 export {
   ClassifyEmailOutput,
   EMAIL_CATEGORIES,

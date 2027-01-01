@@ -148,6 +148,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach inputs', () => {
     expect(rows[1]).toMatchObject({ requirements: [], isOpen: false, postedAt: null });
   });
 
+  it('T-894 AC 3: a job on a board nobody confirmed is never a prospect, and is again once confirmed', async () => {
+    const board = await one(
+      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'greenhouse', 'typed-page') RETURNING id",
+      [company],
+    );
+    await tdb.pool.query('UPDATE jobs SET board_id = $2 WHERE id = $1', [applied, board]);
+    const ids = async () =>
+      (await withUserTx(db, a, (tx) => loadProspectRows(tx, a, SINCE))).map((r) => r.jobId);
+    expect(await ids()).toEqual([saved]);
+    await tdb.pool.query("UPDATE company_boards SET confirmed_via = 'import' WHERE id = $1", [
+      board,
+    ]);
+    expect(await ids()).toEqual([applied, saved]);
+    await tdb.pool.query('UPDATE jobs SET board_id = NULL WHERE id = $1', [applied]);
+  });
+
   it('isolates users: b sees only its own intent (none)', async () => {
     expect(await withUserTx(db, b, (tx) => loadProspectRows(tx, b, SINCE))).toEqual([]);
   });

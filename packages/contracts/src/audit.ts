@@ -39,6 +39,10 @@ export const AUDIT_ACTIONS = [
   'artifact.rendered',
   /** T-704 part 2: the owner downloaded a rendered resume. */
   'artifact.downloaded',
+  /** T-741 part 2: the owner downloaded the first resume made from confirmed facts (no ids, no text). */
+  'resume.base_downloaded',
+  /** T-741 part 1c: the person confirmed the lines read from their note (counts only, no text). */
+  'experience.note_confirmed',
   /** CO-16: a user reported a posting (job id only; the reason and note stay in posting_reports). */
   'posting.reported',
   /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
@@ -112,6 +116,8 @@ export const AUDIT_ACTIONS = [
   'application.review.edit',
   'application.cover_template.approve',
   'application.approve',
+  /** T-998 AC 9: approved by hand after the warning that the job is at an excluded employer. */
+  'application.approve_excluded_employer',
   'application.skip',
   /** T-728 email outcomes (E5): an employer email moved the application. Target is the email event. */
   'application.email_outcome',
@@ -119,6 +125,13 @@ export const AUDIT_ACTIONS = [
   'ai_consent.grant',
   'ai_consent.decline',
   'ai_consent.withdraw',
+  /** T-998: the current-employer answers. Target is the answer count by kind (`never:1,usual:0`), never a name. */
+  'employer_answers.set',
+  'employer_answers.loosen',
+  /** T-963: saved searches. Target is the search's own id, never its name or filters. */
+  'saved_search.create',
+  'saved_search.update',
+  'saved_search.delete',
   /** T-955: the send approval. Target is `v<text version>` plus field names or counts, never text, companies or answers. */
   'send_approval.grant',
   'send_approval.widen',
@@ -128,6 +141,8 @@ export const AUDIT_ACTIONS = [
   'company_page.request',
   /** T-951: a worker decided it. Target is the request id; the outcome is the state, never page content. */
   'company_page.decided',
+  /** T-863: a visitor without an account pressed "Clear everything". No visitor id, address or fact. */
+  'guest.cleared',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -164,6 +179,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.lane_placed': 'T-956',
   'artifact.rendered': 'T-704',
   'artifact.downloaded': 'T-704',
+  'resume.base_downloaded': 'T-741',
+  'experience.note_confirmed': 'T-741',
   'posting.reported': 'T-301',
   'application.submit.anomaly': 'T-409',
   'agent.action.approve': 'T-607',
@@ -223,13 +240,20 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.review.edit': 'T-708',
   'application.cover_template.approve': 'T-708',
   'application.approve': 'T-708',
+  'application.approve_excluded_employer': 'T-998',
   'application.skip': 'T-708',
   'application.email_outcome': 'T-728',
   'ai_consent.grant': 'T-924',
   'ai_consent.decline': 'T-924',
   'ai_consent.withdraw': 'T-924',
+  'employer_answers.set': 'T-998',
+  'employer_answers.loosen': 'T-998',
+  'saved_search.create': 'T-963',
+  'saved_search.update': 'T-963',
+  'saved_search.delete': 'T-963',
   'company_page.request': 'T-951',
   'company_page.decided': 'T-951',
+  'guest.cleared': 'T-863',
   'send_approval.grant': 'T-955',
   'send_approval.widen': 'T-955',
   'send_approval.narrow': 'T-955',
@@ -253,6 +277,8 @@ export const AUDIT_TARGET_TYPES = [
   'route',
   'system_scope',
   'resume_import',
+  /** T-741: a confirmed note; the id is the new experience item's (the note itself is deleted). */
+  'experience_note',
   'contact',
   'recommendation',
   'push_subscription',
@@ -267,6 +293,10 @@ export const AUDIT_TARGET_TYPES = [
   'ai_consent',
   /** T-955: `v<text version>[:<field names or counts>]`; never the text, a company or an answer. */
   'send_approval',
+  /** T-963: the saved search's own id; never its name or filters. */
+  'saved_search',
+  /** T-998: `<kind>:<count>` pairs, never an employer name. */
+  'employer_answers',
   /** T-951: the company page request's own id; never the address. */
   'company_page',
 ] as const;

@@ -34,8 +34,9 @@ export interface ExecuteDeps {
   readonly screenshots?: boolean;
   readonly onScreenshot?: (label: string, bytes: Uint8Array) => void;
   /**
-   * Go on past a passive bot check without touching it (T-954, ADR-0034). Only the system's
-   * T-959 switch may set this; absent or false, every check stops the fill as before.
+   * Go on past a passive bot check without touching it (T-954, ADR-0034). The extension sets it,
+   * because a person presses Submit there (T-889); the runner only when the system's
+   * T-959 switch is on. Absent or false, every check stops the fill as before.
    */
   readonly passiveChecksOpen?: boolean;
 }
