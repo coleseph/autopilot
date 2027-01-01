@@ -32,9 +32,11 @@ describe('T-837 event tables in the Drizzle schema', () => {
 
   it('the host side points at no candidate table', () => {
     for (const t of [events, eventOrgs, eventBooths, eventBoothJobs, eventSessions, eventSlots])
-      expect(edges(t).filter((n) => n === 'event_registrations' || n === 'event_bookings' || n === 'event_waitlist')).toEqual(
-        [],
-      );
+      expect(
+        edges(t).filter(
+          (n) => n === 'event_registrations' || n === 'event_bookings' || n === 'event_waitlist',
+        ),
+      ).toEqual([]);
   });
 
   it('every table names its indexes and checks', () => {
