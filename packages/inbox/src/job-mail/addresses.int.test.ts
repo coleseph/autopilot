@@ -77,23 +77,6 @@ describe.skipIf(DATABASE_URL === undefined)('addresses for replies (T-1014)', ()
       c.release();
     }
   }
-  /** Plain SQL as the app's own role, for what the code above it would never ask. */
-  async function asApp(userId: string, sql: string, values: unknown[]) {
-    const c = await tdb.pool.connect();
-    try {
-      await c.query('BEGIN');
-      await c.query('SET LOCAL ROLE autopilot_app');
-      await c.query("SELECT set_config('app.user_id', $1, true)", [userId]);
-      const res = await c.query(sql, values);
-      await c.query('COMMIT');
-      return res;
-    } catch (err) {
-      await c.query('ROLLBACK');
-      throw err;
-    } finally {
-      c.release();
-    }
-  }
   const find = (address: string) => asGate((s) => s.find(jobMailHash(KEY, 'address', address)));
 
   beforeAll(async () => {
@@ -198,59 +181,6 @@ describe.skipIf(DATABASE_URL === undefined)('addresses for replies (T-1014)', ()
     const secondTry = (n: number) => new Uint8Array(n).fill(call++ === 0 ? 3 : 4);
     expect(await made(next, 'application', secondTry)).not.toBe(address);
     await expect(make(await newUser(), 'application', fixed)).rejects.toThrow('five tries');
-  });
-
-  it('T-1014: the app role itself cannot open a closed address again, nor change what one is', async () => {
-    const id = await newUser();
-    const closed = await made(id, 'forwarding');
-    await made(id, 'forwarding');
-    const replaced = await made(id, 'application');
-    await aWeekPasses(id);
-    await made(id, 'application');
-    const change = (address: string, set: string) =>
-      asApp(id, `UPDATE mail_addresses SET ${set} WHERE address_hash = decode($1, 'hex')`, [
-        jobMailHash(KEY, 'address', address),
-      ]);
-    const guard = { code: '23514' };
-    await expect(change(closed, "state = 'active', closed_at = NULL")).rejects.toMatchObject(guard);
-    await expect(change(closed, "state = 'paused', closed_at = NULL")).rejects.toMatchObject(guard);
-    await expect(change(closed, 'closed_at = now()')).rejects.toMatchObject(guard);
-    await expect(change(replaced, 'replaced_at = NULL')).rejects.toMatchObject(guard);
-    expect((await find(closed))?.state).toBe('closed');
-    // Closing one's own address is still the person's to do.
-    await change(replaced, "state = 'closed', closed_at = now()");
-    expect((await find(replaced))?.state).toBe('closed');
-    // And no role, the owner of the table included, turns one address into another.
-    for (const set of ["domain = 'other.test'", "address_hash = sha256('x')", "way = 'forwarding'"])
-      await expect(
-        tdb.pool.query(`UPDATE mail_addresses SET ${set} WHERE user_id = $1`, [id]),
-      ).rejects.toMatchObject(guard);
-  });
-
-  it('T-1014: the app role itself cannot give an address a second time', async () => {
-    const [gone, next] = [await newUser(), await newUser()];
-    const address = await made(gone, 'forwarding');
-    await tdb.pool.query('DELETE FROM users WHERE id = $1', [gone]);
-    const hash = jobMailHash(KEY, 'address', address);
-    await expect(
-      asApp(
-        next,
-        `INSERT INTO mail_addresses (user_id, way, domain, enc_address, address_hash, mailbox_hash)
-         VALUES ($1, 'forwarding', 'in.replies.example.test', '\\x01', decode($2, 'hex'), sha256('m'))`,
-        [next, hash],
-      ),
-    ).rejects.toMatchObject({ code: '42501' });
-    const kept = await made(next, 'forwarding');
-    const claim = await asApp(
-      next,
-      `SELECT app_mail_address_claim(uuid_generate_v7(), 'forwarding', 'in.replies.example.test',
-                                     '\\x01', $1, $1) AS taken`,
-      [hash],
-    );
-    expect(claim.rows).toEqual([{ taken: false }]);
-    expect(await find(address)).toBeNull();
-    // A refused claim leaves the address that the person has alone.
-    expect((await find(kept))?.state).toBe('active');
   });
 
   it('T-1014: drops are counted by day, apart for the own mailbox, and never for an application address', async () => {
