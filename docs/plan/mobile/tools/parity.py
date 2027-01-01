@@ -24,8 +24,8 @@ row("Sign out", [], a("auth/logout", "POST"), "", "T-910", "Revokes this phone's
 row("Navigation, More menu, section shells", ["menu", "[section]"], [], "", "T-912", "Tab bar plus More")
 row("Today", [""], [], "needsYou.list applications.list interviews.list insights.list", "T-916")
 row("Needs you: answer an item", [], a("", "resolveNeedsYouAction"), "needsYou.resolve", "T-916")
-row("Jobs feed by profile and lane", ["jobs"], a("jobs", "acceptAction skipAction reportAction saveAction unskipAction"),
-    "profiles.list queue.list queue.accept queue.skip queue.shelf queue.save queue.unskip postings.report",
+row("Jobs feed by profile and lane", ["jobs"], a("jobs", "acceptAction skipAction reportAction saveAction unskipAction reportSponsorshipAction"),
+    "profiles.list queue.list queue.accept queue.skip queue.shelf queue.save queue.unskip postings.report sponsorship.get sponsorship.report",
     "T-917")
 row("Search all jobs", [], [], "jobs.search jobs.searchCounts roles.get", "T-917",
     "The phone searches and opens a role with its jobs feed; the web screens are T-962 (T-961 part 3 is the API)")

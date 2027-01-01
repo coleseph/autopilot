@@ -46,6 +46,7 @@ export * from './routes/ai-consent';
 export * from './routes/current-employer';
 export * from './routes/saved-searches';
 export * from './routes/company-pages';
+export * from './routes/sponsorship';
 export * from './routes/send-approval';
 export * from './ai-consent';
 export * from './send-approval';

@@ -102,6 +102,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'guestOffer.claim': { body: { seen: 'x' } },
   'guestOffer.discard': {},
   'companyPages.list': {},
+  'sponsorship.get': { query: { company: 'Acme' } },
+  'sponsorship.report': { body: { company: 'Acme', employerId: 'acme|CA' } },
   'companyPages.create': { body: { company: 'Acme', url: 'https://acme.example/careers' } },
   'aiConsent.get': {},
   'aiConsent.put': { body: { answer: 'granted', version: 1, client: 'web' } },

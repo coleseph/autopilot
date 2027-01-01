@@ -1,6 +1,7 @@
 /** Domain: catalog (doc 04 section 3). Classes from docs/security/register/classification.py. */
 import { sql } from 'drizzle-orm';
 import {
+  check,
   doublePrecision,
   index,
   integer,
@@ -115,4 +116,52 @@ export const titleFamilyQuestionPacks = pgTable(
     ...timestamps(),
   },
   (t) => [index('title_family_question_packs_family_idx').on(t.familyId)],
+);
+
+/** sponsorship_signals (global, T-855): public, dated counts from the Labor Department's disclosure files. Retention: versioned. */
+export const sponsorshipSignals = pgTable(
+  'sponsorship_signals',
+  {
+    id: pk(),
+    employerId: text('employer_id').notNull(), // S0
+    employerKey: text('employer_key').notNull(), // S0
+    name: text('name').notNull(), // S0
+    fiscalYear: integer('fiscal_year').notNull(), // S0
+    certified: integer('certified').notNull(), // S0
+    kinds: jsonb('kinds').$type<{ group: string; label: string; count: number }[]>().notNull(), // S0
+    fileName: text('file_name').notNull(), // S0
+    fileUrl: text('file_url').notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('sponsorship_signals_employer_year_key').on(t.employerId, t.fiscalYear),
+    index('sponsorship_signals_key_idx').on(t.employerKey),
+    check(
+      'sponsorship_signals_count_ck',
+      sql`${t.certified} > 0 and ${t.fiscalYear} between 2000 and 2100`,
+    ),
+    check(
+      'sponsorship_signals_kinds_ck',
+      sql`jsonb_typeof(${t.kinds}) = 'array' and jsonb_array_length(${t.kinds}) <= 3`,
+    ),
+    check('sponsorship_signals_url_ck', sql`${t.fileUrl} ~ '^https://[a-z0-9.-]+/'`),
+  ],
+);
+
+/** sponsorship_flags (global, T-855 AC 2): "this company is not this employer", with no person. Retention: versioned. */
+export const sponsorshipFlags = pgTable(
+  'sponsorship_flags',
+  {
+    id: pk(),
+    companyKey: text('company_key').notNull(), // S0
+    employerId: text('employer_id').notNull(), // S0
+    state: text('state').$type<'open' | 'wrong' | 'kept'>().notNull().default('open'), // S0
+    reports: integer('reports').notNull().default(1), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('sponsorship_flags_pair_key').on(t.companyKey, t.employerId),
+    check('sponsorship_flags_state_ck', sql`${t.state} in ('open', 'wrong', 'kept')`),
+    check('sponsorship_flags_reports_ck', sql`${t.reports} >= 1`),
+  ],
 );

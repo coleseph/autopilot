@@ -12,12 +12,15 @@ import {
   queueShelf,
   queueSkip,
   queueUnskip,
+  sponsorshipGet,
+  sponsorshipReport,
   type PostingReportReason,
   type Profile,
   type QueueItem,
   type QueueSkipReason,
   type ShelfItem,
   type ShelfKind,
+  type SponsorshipAnswer,
 } from '@autopilot/contracts';
 import type { Call } from '../call.js';
 import type { Outcome } from '../outcome.js';
@@ -80,4 +83,14 @@ export function saveMatch(call: Call, matchId: string, saved: boolean) {
 
 export function unskipMatch(call: Call, matchId: string) {
   return call((opts) => callRoute(queueUnskip, { params: { matchId } }, opts));
+}
+
+/** T-855: the public disclosure history of the employer a company name matches, or none. */
+export function loadSponsorship(call: Call, company: string): Promise<Outcome<SponsorshipAnswer>> {
+  return call((opts) => callRoute(sponsorshipGet, { query: { company } }, opts));
+}
+
+/** T-855: "this company is not this employer"; the match is hidden for everybody until it is checked. */
+export function reportSponsorship(call: Call, company: string, employerId: string) {
+  return call((opts) => callRoute(sponsorshipReport, { body: { company, employerId } }, opts));
 }

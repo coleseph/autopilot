@@ -44,7 +44,7 @@ COMMENT ON COLUMN "mail_bounce_asks"."ses_id" IS 'class=S1 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "mail_bounce_asks"."to_address" IS 'class=S2 flags=';
 --> statement-breakpoint
-COMMENT ON COLUMN "mail_bounce_asks"."sender_hash" IS 'class=S2 flags=H';
+COMMENT ON COLUMN "mail_bounce_asks"."sender_hash" IS 'class=S2 flags=';
 --> statement-breakpoint
 COMMENT ON COLUMN "mail_bounce_asks"."claimed_at" IS 'class=S1 flags=';
 --> statement-breakpoint

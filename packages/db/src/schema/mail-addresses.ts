@@ -282,7 +282,7 @@ export const mailBounceAsks = pgTable(
     id: pk(), // S1
     sesId: text('ses_id').notNull().unique('mail_bounce_asks_ses_key'), // S1
     toAddress: text('to_address'), // S2
-    senderHash: text('sender_hash').notNull(), // S2 H
+    senderHash: text('sender_hash').notNull(), // S2
     claimedAt: timestamp('claimed_at', TZ), // S1
     doneAt: timestamp('done_at', TZ), // S1
     createdAt: timestamp('created_at', TZ).notNull().defaultNow(), // S1

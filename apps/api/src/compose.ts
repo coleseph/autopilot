@@ -90,6 +90,7 @@ import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
 import { createCompanyPagesService } from './company-pages/service.js';
+import { createSponsorshipService } from './sponsorship/service.js';
 import { buildGuestOffer, buildStart } from './start/build.js';
 import { createSendApprovalService } from './send-approval/service.js';
 import { catalogAndSearch } from './job-search/wiring.js';
@@ -394,7 +395,11 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       ...{ data, kv, logger, services: { profiles } },
       markKey: auth.secrets.contextKey,
     }),
-    ...{ companyPages: createCompanyPagesService(), sendApproval: createSendApprovalService() },
+    ...{
+      companyPages: createCompanyPagesService(),
+      sponsorship: createSponsorshipService(),
+      sendApproval: createSendApprovalService(),
+    },
     ...{ ...catalogAndSearch(ctx.cfg.AUTH_COUNTER_KEY, kv), support: createSupportService() },
     notifications: createNotificationsService({
       db,

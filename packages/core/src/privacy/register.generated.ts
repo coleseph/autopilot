@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'e236c4c59373078df20a2ef630be22de2ca966b9211e1130fa9cbf2139b2000b';
+export const REGISTER_HASH = '0dc05d9e4072b1eb226982774794408fcd7ff5abce31e10269bf5c83fc1c56c4';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1860,6 +1860,110 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'track',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'sponsorship_signals',
+    owner: 'global',
+    retention: 'versioned',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'employer_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'employer_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fiscal_year',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'certified',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kinds',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'file_name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'file_url',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'sponsorship_flags',
+    owner: 'global',
+    retention: 'versioned',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'employer_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reports',
         cls: 'S0',
         flags: '',
       },
@@ -10081,7 +10185,7 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'sender_hash',
         cls: 'S2',
-        flags: 'H',
+        flags: '',
       },
       {
         name: 'claimed_at',

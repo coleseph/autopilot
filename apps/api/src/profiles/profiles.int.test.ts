@@ -48,6 +48,7 @@ import {
   fakeCurrentEmployer,
   fakeSavedSearches,
   fakeCompanyPages,
+  fakeSponsorship,
   testConfig,
 } from '../../test/helpers';
 import { createProfilesService } from './service';
@@ -157,6 +158,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         preferences: createPreferencesService(),
         aiConsent: createAiConsentService(),
         companyPages: fakeCompanyPages,
+        sponsorship: fakeSponsorship,
         sendApproval: fakeSendApproval,
         currentEmployer: fakeCurrentEmployer,
         savedSearches: fakeSavedSearches,

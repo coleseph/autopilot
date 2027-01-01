@@ -1,5 +1,5 @@
 /** T-852: one job card. The facts come first, in a fixed order, then why it fits and the actions. */
-import type { QueueItem, ShelfItem } from '@autopilot/contracts';
+import type { QueueItem, ShelfItem, SponsorshipSignal } from '@autopilot/contracts';
 import { ActionForm, Badge, Card, Select, Stack, Textarea, VisuallyHidden } from '@autopilot/ui';
 import {
   canAdd,
@@ -14,8 +14,17 @@ import {
   POSTING_REPORT_NOTE_MAX,
   REPORT_OPTIONS,
   SKIP_OPTIONS,
+  SPONSORSHIP_NOTE,
+  sponsorshipLines,
 } from '@autopilot/app-client/jobs';
-import { acceptAction, reportAction, saveAction, skipAction, unskipAction } from './actions.js';
+import {
+  acceptAction,
+  reportAction,
+  reportSponsorshipAction,
+  saveAction,
+  skipAction,
+  unskipAction,
+} from './actions.js';
 
 type Common = Pick<
   ShelfItem,
@@ -133,7 +142,51 @@ function QueueActions({ item }: { item: QueueItem }) {
   );
 }
 
-export function QueueCard({ item }: { item: QueueItem }) {
+/**
+ * T-855 AC 1 and 2: the employer's public filing history with its source, and a way to say the company was
+ * matched to the wrong employer. Shown as history, never as a promise, and only when the match is sure.
+ */
+function SponsorshipHistory({ company, signal }: { company: string; signal: SponsorshipSignal }) {
+  const first = signal.years[0];
+  return (
+    <div>
+      <p>Past visa sponsorship filings by {signal.employerName}:</p>
+      <ul>
+        {sponsorshipLines(signal).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p>
+        {SPONSORSHIP_NOTE}{' '}
+        {first === undefined ? null : (
+          <a href={first.fileUrl} rel="noopener noreferrer" target="_blank">
+            See the Labor Department’s files
+          </a>
+        )}
+      </p>
+      <details>
+        <summary>Not the same company?</summary>
+        <ActionForm
+          action={reportSponsorshipAction}
+          submitLabel="Hide this"
+          variant="secondary"
+          pendingText="Hiding…"
+        >
+          <input type="hidden" name="company" value={company} />
+          <input type="hidden" name="employerId" value={signal.employerId} />
+        </ActionForm>
+      </details>
+    </div>
+  );
+}
+
+export function QueueCard({
+  item,
+  sponsorship = null,
+}: {
+  item: QueueItem;
+  sponsorship?: SponsorshipSignal | null;
+}) {
   const ghost = ghostLevel(item.ghostScore);
   return (
     <li>
@@ -154,6 +207,9 @@ export function QueueCard({ item }: { item: QueueItem }) {
               ))}
             </ul>
           </div>
+        )}
+        {sponsorship === null || item.company === null ? null : (
+          <SponsorshipHistory company={item.company} signal={sponsorship} />
         )}
         {ghost === 'none' ? null : (
           <p>

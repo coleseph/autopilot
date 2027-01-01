@@ -17,6 +17,7 @@ import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { AiConsentService } from './ai-consent/types';
 import type { CompanyPagesService } from './company-pages/types';
+import type { SponsorshipService } from './sponsorship/types';
 import type { GuestOfferService } from './start/offer-types';
 import type { StartService } from './start/types';
 import type { CurrentEmployerService } from './current-employer/types';
@@ -135,6 +136,7 @@ export interface AppDeps {
   /** Consent to AI data use (T-924): the disclosure, the answer, withdrawal; read by `/v1/auth/me`. */
   aiConsent: AiConsentService;
   companyPages: CompanyPagesService;
+  sponsorship: SponsorshipService;
   /** The start page for visitors without an account (T-863). */
   start: StartService;
   /** What a visitor said, offered to the person who signs in from the same browser (T-869). */

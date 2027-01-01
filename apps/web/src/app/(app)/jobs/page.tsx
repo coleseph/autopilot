@@ -1,7 +1,13 @@
-import type { QueueItem, ShelfItem } from '@autopilot/contracts';
+import type { QueueItem, ShelfItem, SponsorshipSignal } from '@autopilot/contracts';
 import { EmptyState, ErrorState, LinkTabs, PageHeader, Pagination } from '@autopilot/ui';
 import type { Metadata } from 'next';
-import { loadFeed, loadProfiles, loadShelf } from '../../../lib/jobs-api.js';
+import {
+  loadFeed,
+  loadProfiles,
+  loadShelf,
+  loadSponsorship,
+  type ApiDeps,
+} from '../../../lib/jobs-api.js';
 import Link from 'next/link';
 import {
   applyFeed,
@@ -35,19 +41,42 @@ const one = (v: string | string[] | undefined): string | undefined =>
 const href = (state: FeedState, change: Partial<FeedState>) =>
   `/jobs?${feedSearch({ ...state, page: 1, ...change })}`;
 
+/** The disclosure history of each company on the page; a company it cannot match or reach shows nothing. */
+async function signalsFor(
+  deps: ApiDeps,
+  items: readonly QueueItem[],
+): Promise<ReadonlyMap<string, SponsorshipSignal>> {
+  const names = [...new Set(items.flatMap((i) => (i.company === null ? [] : [i.company])))];
+  const found = await Promise.all(
+    names.map(async (name) => [name, await loadSponsorship(deps, name)] as const),
+  );
+  return new Map(
+    found.flatMap(([name, res]) =>
+      res.ok && res.value.signal !== null ? [[name, res.value.signal] as const] : [],
+    ),
+  );
+}
+
 /** One page of the matching jobs, with the links to the others. */
-function Matches({
+async function Matches({
   list,
   state,
+  deps,
 }: {
   list: ReturnType<typeof applyFeed<QueueItem>>;
   state: FeedState;
+  deps: ApiDeps;
 }) {
+  const signals = await signalsFor(deps, list.shown);
   return (
     <>
       <ul>
         {list.shown.map((item) => (
-          <QueueCard key={item.matchId} item={item} />
+          <QueueCard
+            key={item.matchId}
+            item={item}
+            sponsorship={item.company === null ? null : (signals.get(item.company) ?? null)}
+          />
         ))}
       </ul>
       {list.pages === 1 ? null : (
@@ -67,11 +96,13 @@ function LaneFeed({
   profileId,
   remaining,
   items,
+  deps,
 }: {
   state: FeedState;
   profileId: string;
   remaining: { day: number; week: number };
   items: readonly QueueItem[];
+  deps: ApiDeps;
 }) {
   const lane = parseLane(state.lane);
   const groups = splitByLane(items);
@@ -111,7 +142,7 @@ function LaneFeed({
             description={list.loosen ?? 'New matches show up here as they are found and scored.'}
           />
         ) : (
-          <Matches list={list} state={state} />
+          <Matches list={list} state={state} deps={deps} />
         )}
       </section>
     </>
@@ -243,6 +274,7 @@ async function Body({
       profileId={profileId}
       remaining={feed.value.remaining}
       items={feed.value.items}
+      deps={deps}
     />
   );
 }

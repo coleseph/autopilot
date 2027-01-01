@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import {
   acceptMatch,
   reportJob,
+  reportSponsorship,
   saveMatch,
   skipMatch,
   unskipMatch,
@@ -100,4 +101,20 @@ export async function unskipAction(_previous: ActionResult, form: FormData): Pro
   if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
   revalidatePath('/jobs');
   return { ok: true, message: 'Back in your matches.' };
+}
+
+/** T-855 AC 2: "this company is not that employer". The pair is hidden for everybody until it is checked. */
+export async function reportSponsorshipAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
+  await requireSession();
+  const company = field(form, 'company');
+  const employerId = field(form, 'employerId');
+  if (company === '' || company.length > 200 || employerId === '' || employerId.length > 300)
+    return INVALID;
+  const res = await reportSponsorship(await deps(), company, employerId);
+  if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
+  revalidatePath('/jobs');
+  return { ok: true, message: 'Thanks. We hid this until it is checked.' };
 }

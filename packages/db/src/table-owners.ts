@@ -334,6 +334,14 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Visibility: counts only, platform-internal (T-975)',
   },
+  sponsorship_flags: {
+    side: 'candidate',
+    why: 'Catalog: a reported wrong company match, no person (T-855)',
+  },
+  sponsorship_signals: {
+    side: 'candidate',
+    why: 'Catalog: public disclosure counts the candidate product reads (T-855)',
+  },
   seniority_levels: {
     side: 'candidate',
     why: 'Catalog: reference data the candidate product reads (T-201)',

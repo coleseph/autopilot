@@ -159,6 +159,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'global reference data' },
   },
   {
+    table: 'sponsorship_signals',
+    register: 'versioned',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
+    table: 'sponsorship_flags',
+    register: 'versioned',
+    rule: { kind: 'keep', reason: 'global reference data' },
+  },
+  {
     table: 'seniority_levels',
     register: 'versioned',
     rule: { kind: 'keep', reason: 'global reference data' },

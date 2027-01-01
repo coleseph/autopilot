@@ -30,6 +30,7 @@ import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { AiConsentService } from '../src/ai-consent/types';
 import type { CompanyPagesService } from '../src/company-pages/types';
+import type { SponsorshipService } from '../src/sponsorship/types';
 import type { GuestOfferService } from '../src/start/offer-types';
 import type { StartService } from '../src/start/types';
 import type { CurrentEmployerService } from '../src/current-employer/types';
@@ -235,6 +236,11 @@ export const fakeGuestOffer: GuestOfferService = {
   get: () => Promise.resolve({ offer: null }),
   claim: () => Promise.resolve({ is: 'nothing' }),
   discard: () => Promise.resolve({ offer: null }),
+};
+
+export const fakeSponsorship: SponsorshipService = {
+  get: () => Promise.resolve({ signal: null }),
+  report: () => Promise.resolve({ hidden: true }),
 };
 
 export const fakeCompanyPages: CompanyPagesService = {
@@ -828,6 +834,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     preferences: fakePreferences,
     aiConsent: fakeAiConsent,
     companyPages: fakeCompanyPages,
+    sponsorship: fakeSponsorship,
     start: fakeStart,
     guestOffer: fakeGuestOffer,
     sendApproval: fakeSendApproval,

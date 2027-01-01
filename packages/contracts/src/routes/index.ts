@@ -182,6 +182,7 @@ import {
 import { currentEmployerGet, currentEmployerPatch, currentEmployerPut } from './current-employer';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
+import { sponsorshipGet, sponsorshipReport } from './sponsorship';
 import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
 import { startClear, startFacts, startGet } from './start';
 import {
@@ -327,6 +328,8 @@ export const routes = {
   'notifications.nativePushStatus': notificationsNativePushStatus,
   'companyPages.list': companyPagesList,
   'companyPages.create': companyPagesCreate,
+  'sponsorship.get': sponsorshipGet,
+  'sponsorship.report': sponsorshipReport,
   'start.get': startGet,
   'start.facts': startFacts,
   'start.clear': startClear,

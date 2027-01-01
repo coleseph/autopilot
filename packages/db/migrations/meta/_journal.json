@@ -1324,6 +1324,13 @@
       "when": 1798789742798,
       "tag": "0192_t1016_bounce",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1798790342798,
+      "tag": "0193_t855_sponsorship",
+      "breakpoints": true
     }
   ]
 }

@@ -57,3 +57,12 @@ export function saveMatch(deps: ApiDeps, matchId: string, saved: boolean) {
 export function unskipMatch(deps: ApiDeps, matchId: string) {
   return api.unskipMatch((fn) => call(deps, fn), matchId);
 }
+
+/** T-855: the disclosure history for a company name, or none. */
+export function loadSponsorship(deps: ApiDeps, company: string) {
+  return api.loadSponsorship((fn) => call(deps, fn), company);
+}
+
+export function reportSponsorship(deps: ApiDeps, company: string, employerId: string) {
+  return api.reportSponsorship((fn) => call(deps, fn), company, employerId);
+}

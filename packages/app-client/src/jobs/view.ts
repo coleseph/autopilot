@@ -11,6 +11,7 @@ import {
   type PostingReportReason,
   type QueueItem,
   type QueueSkipReason,
+  type SponsorshipSignal,
 } from '@autopilot/contracts';
 
 export const LANES = ['auto', 'one_tap', 'manual'] as const;
@@ -237,3 +238,16 @@ export const NOTICE_TEXT: Record<string, string> = {
   queued: 'Added to your applications.',
   skipped: 'Skipped. We use your reason to tune what we show.',
 };
+
+/** T-855: what the disclosure history is, said once, so nobody reads it as a promise. */
+export const SPONSORSHIP_NOTE =
+  'Public filings from the US Department of Labor. They show what this employer did in the past, not what it will do for you.';
+
+/** One line for each year, newest first, with the kinds of role counted. */
+export function sponsorshipLines(signal: SponsorshipSignal): readonly string[] {
+  return signal.years.map((y) => {
+    const kinds = y.kinds.map((k) => `${k.label} ${String(k.count)}`).join(', ');
+    const n = `${String(y.certified)} certified ${y.certified === 1 ? 'filing' : 'filings'}`;
+    return kinds === '' ? `${String(y.year)}: ${n}` : `${String(y.year)}: ${n} (${kinds})`;
+  });
+}

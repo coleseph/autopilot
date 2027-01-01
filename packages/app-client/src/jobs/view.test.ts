@@ -20,6 +20,8 @@ import {
   reasonText,
   SKIP_LABEL,
   splitByLane,
+  SPONSORSHIP_NOTE,
+  sponsorshipLines,
 } from './view.js';
 
 const item = (over: Partial<QueueItem>): QueueItem => ({
@@ -162,5 +164,21 @@ describe('report this posting (CO-16)', () => {
     // Counted the way the API counts (UTF-16 units), so the two never disagree.
     expect(parseReportNote('😀'.repeat(250))).not.toBeNull();
     expect(parseReportNote('😀'.repeat(251))).toBeNull();
+  });
+});
+
+describe('T-855 the sponsorship history', () => {
+  it('says each year with its count and kinds, newest first, and never promises', () => {
+    const file = { fileName: 'f.xlsx', fileUrl: 'https://www.dol.gov/x' };
+    const lines = sponsorshipLines({
+      employerId: 'a|CA',
+      employerName: 'A',
+      years: [
+        { year: 2024, certified: 1, kinds: [], ...file },
+        { year: 2023, certified: 4, kinds: [{ label: 'Sales', count: 2 }], ...file },
+      ],
+    });
+    expect(lines).toEqual(['2024: 1 certified filing', '2023: 4 certified filings (Sales 2)']);
+    expect(SPONSORSHIP_NOTE).toContain('not what it will do for you');
   });
 });

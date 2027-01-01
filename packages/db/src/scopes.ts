@@ -261,6 +261,11 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Find people with held employer mail nobody told them of and queue the notice',
   },
+  /** The import of the Labor Department's disclosure files (T-855): writes only sponsorship_signals, public counts. */
+  sponsorship_import: {
+    subject: 'none',
+    description: 'Read a published disclosure file into dated employer counts',
+  },
   visibility_expire: {
     subject: 'none',
     description: 'Remove expired shared candidate cards and find due reminders',

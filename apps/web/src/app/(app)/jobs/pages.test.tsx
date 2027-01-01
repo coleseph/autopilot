@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
   reportJob: vi.fn(),
   saveMatch: vi.fn(),
   unskipMatch: vi.fn(),
+  loadSponsorship: vi.fn(),
+  reportSponsorship: vi.fn(),
 }));
 vi.mock('../../../lib/jobs-api.js', () => api);
 vi.mock('../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve({}) }));
@@ -78,6 +80,7 @@ const feed = (items: QueueItem[]) =>
 beforeEach(() => {
   api.loadProfiles.mockResolvedValue({ ok: true, value: [{ ...PROFILE, archivedAt: null }] });
   feed([queueItem({ workType: 'full_time' })]);
+  api.loadSponsorship.mockResolvedValue({ ok: true, value: { signal: null } });
 });
 
 describe('T-852 AC 1 the jobs page', () => {
@@ -146,6 +149,53 @@ describe('T-852 AC 1 the jobs page', () => {
     expect(await page()).toContain('Make a profile to see jobs');
     api.loadProfiles.mockResolvedValue({ ok: false, reason: 'unavailable' });
     expect(await page()).toContain('Could not load your profiles');
+  });
+});
+
+describe('T-855 AC 1 and 2 the sponsorship history on a card', () => {
+  const signal = {
+    employerId: 'acme|TX',
+    employerName: 'Acme Inc.',
+    years: [
+      {
+        year: 2024,
+        certified: 5,
+        kinds: [{ label: 'Computer and math', count: 5 }],
+        fileName: 'LCA_FY2024.xlsx',
+        fileUrl: 'https://www.dol.gov/agencies/eta/foreign-labor/performance',
+      },
+    ],
+  };
+
+  it('shows the year, the count, the kinds, the source link and a way to report a wrong match', async () => {
+    api.loadSponsorship.mockResolvedValue({ ok: true, value: { signal } });
+    const out = await page();
+    for (const text of [
+      '2024: 5 certified filings (Computer and math 5)',
+      'not what it will do for you',
+      'https://www.dol.gov/agencies/eta/foreign-labor/performance',
+      'Not the same company?',
+    ])
+      expect(out).toContain(text);
+    expect(api.loadSponsorship).toHaveBeenCalledWith({}, 'Acme');
+  });
+
+  it('shows nothing when there is no sure match or the lookup fails', async () => {
+    expect(await page()).not.toContain('sponsorship filings');
+    api.loadSponsorship.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect(await page()).not.toContain('Not the same company?');
+  });
+
+  it('reports a wrong match through the action', async () => {
+    api.reportSponsorship.mockResolvedValue({ ok: true, value: { hidden: true } });
+    const form = new FormData();
+    form.set('company', 'Acme');
+    form.set('employerId', 'acme|TX');
+    expect((await actions.reportSponsorshipAction({ ok: true, message: '' }, form)).ok).toBe(true);
+    expect(api.reportSponsorship).toHaveBeenCalledWith({}, 'Acme', 'acme|TX');
+    expect(
+      (await actions.reportSponsorshipAction({ ok: true, message: '' }, new FormData())).ok,
+    ).toBe(false);
   });
 });
 
