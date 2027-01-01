@@ -9,6 +9,7 @@ import { currentOrigin, defineGauge } from '@autopilot/observability';
 import { type DataAccess } from '@autopilot/db';
 import {
   crawlRatios,
+  purgeOldMeasures,
   readCoverageDayAgo,
   staleHosts,
   writeCrawlMeasures,
@@ -109,6 +110,7 @@ export async function runCrawlMeasures(deps: CrawlMeasuresDeps): Promise<Publish
     { scope: 'discovery', reason: 'write the crawl measures', trace: currentOrigin() },
     async (tx) => {
       await tx.execute(sql`SET LOCAL statement_timeout = '60s'`);
+      await purgeOldMeasures(tx);
       return {
         rows: await writeCrawlMeasures(tx),
         hosts: await staleHosts(tx),

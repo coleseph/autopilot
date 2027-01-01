@@ -168,6 +168,20 @@ export async function writeCrawlMeasures(tx: Tx): Promise<CrawlMeasureRow[]> {
 }
 
 /**
+ * Retention (T-210) for the two tables: neither has an `id`, so the batched purge skips them and this pass does
+ * it, by the register's own ages (90 days of counts, 400 days of measures). Returns the rows removed.
+ */
+export async function purgeOldMeasures(tx: Tx): Promise<number> {
+  const a = await tx.execute(
+    sql`DELETE FROM crawl_latency_hourly WHERE hour < now() - interval '90 days'`,
+  );
+  const b = await tx.execute(
+    sql`DELETE FROM crawl_measures WHERE hour < now() - interval '400 days'`,
+  );
+  return (a.rowCount ?? 0) + (b.rowCount ?? 0);
+}
+
+/**
  * Coverage of the same hour yesterday per hiring system, for the one alarm that compares with it (D5). A system
  * with too few boards or nothing listed then has no entry.
  */

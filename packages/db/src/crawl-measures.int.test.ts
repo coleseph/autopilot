@@ -5,7 +5,7 @@
 import type { TermsFlags } from '@autopilot/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Database } from './client.js';
-import { staleHosts, writeCrawlMeasures } from './crawl-measures.js';
+import { purgeOldMeasures, staleHosts, writeCrawlMeasures } from './crawl-measures.js';
 import { ensureJobSources, upsertDiscoveredJobs, type DiscoveredJob } from './discovery.js';
 import { withSystemTx } from './tx.js';
 import {
@@ -139,5 +139,27 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 the measures pass', () => {
     expect(hosts.filter((h) => h.hostKey === 'jobs.example.com')).toEqual([
       { hostKey: 'jobs.example.com', boards: 5, fresh: 2 },
     ]);
+  });
+
+  it('T-828 AC 5: the register ages (90 days of counts, 400 of measures) are applied by the pass', async () => {
+    await q(
+      `INSERT INTO crawl_latency_hourly (hour, ats, kind, within_n, over_n) VALUES
+         (now() - interval '91 days', 'old', 'searchable', 1, 1), (now() - interval '89 days', 'new', 'searchable', 1, 1)`,
+    );
+    await q(
+      `INSERT INTO crawl_measures (hour, ats) VALUES (now() - interval '401 days', 'old'), (now() - interval '399 days', 'new')`,
+    );
+    const removed = await sys((tx) => purgeOldMeasures(tx));
+    expect(removed).toBe(2);
+    expect(
+      (
+        await q<{ ats: string }>(`SELECT ats FROM crawl_latency_hourly WHERE ats IN ('old','new')`)
+      ).map((r) => r.ats),
+    ).toEqual(['new']);
+    expect(
+      (await q<{ ats: string }>(`SELECT ats FROM crawl_measures WHERE ats IN ('old','new')`)).map(
+        (r) => r.ats,
+      ),
+    ).toEqual(['new']);
   });
 });
