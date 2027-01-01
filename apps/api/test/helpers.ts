@@ -519,11 +519,13 @@ const fakeReplyAddress = {
   choice: null,
   applicationAddress: null,
   forwardingAddress: null,
+  jobsAddress: null,
   waitUntil: null,
 };
 
 export const fakeJobMail: JobMailService = {
   addressGet: () => Promise.resolve(fakeReplyAddress),
+  filters: () => Promise.resolve({ fileName: 'mailFilters.xml' as const, xml: '<feed/>' }),
   addressChoose: (_u, choice) => Promise.resolve({ ...fakeReplyAddress, choice }),
   list: () => Promise.resolve([]),
   correct: () => Promise.resolve({ application: 'none' as const, changed: true }),

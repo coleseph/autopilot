@@ -6890,6 +6890,9 @@
                     "forwardingAddress": {
                       "anyOf": [{ "type": "string", "maxLength": 320 }, { "type": "null" }]
                     },
+                    "jobsAddress": {
+                      "anyOf": [{ "type": "string", "maxLength": 320 }, { "type": "null" }]
+                    },
                     "waitUntil": {
                       "anyOf": [
                         {
@@ -6906,6 +6909,7 @@
                     "choice",
                     "applicationAddress",
                     "forwardingAddress",
+                    "jobsAddress",
                     "waitUntil"
                   ],
                   "additionalProperties": false
@@ -6966,6 +6970,9 @@
                     "forwardingAddress": {
                       "anyOf": [{ "type": "string", "maxLength": 320 }, { "type": "null" }]
                     },
+                    "jobsAddress": {
+                      "anyOf": [{ "type": "string", "maxLength": 320 }, { "type": "null" }]
+                    },
                     "waitUntil": {
                       "anyOf": [
                         {
@@ -6982,8 +6989,40 @@
                     "choice",
                     "applicationAddress",
                     "forwardingAddress",
+                    "jobsAddress",
                     "waitUntil"
                   ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/job-mail/filters": {
+      "get": {
+        "operationId": "jobMail.filters",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fileName": { "type": "string", "const": "mailFilters.xml" },
+                    "xml": { "type": "string", "maxLength": 20000 }
+                  },
+                  "required": ["fileName", "xml"],
                   "additionalProperties": false
                 }
               }

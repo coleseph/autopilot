@@ -25,4 +25,6 @@ export interface JobMailService {
   addressGet(userId: string): Promise<ReplyAddress>;
   /** Makes what the choice needs once, keeps the rule's targets in step, and saves the choice. */
   addressChoose(userId: string, choice: ReplyAddress['choice']): Promise<ReplyAddress>;
+  /** The Gmail filter file for the person's +jobs address (T-501, T-1017). */
+  filters(userId: string): Promise<{ fileName: 'mailFilters.xml'; xml: string }>;
 }

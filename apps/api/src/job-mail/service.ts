@@ -15,13 +15,19 @@ import {
 } from '@autopilot/contracts';
 import {
   findMailCopy,
+  jobsAddressesOf,
   listJobMail,
   readReplyAddressChoice,
   type JobMailRow,
   type Tx,
 } from '@autopilot/db';
 import { mailCopyRef, type MailCopyReader, type UserKey } from '@autopilot/crypto';
-import { chooseReplyAddress, correctJobMail, readReplyAddresses } from '@autopilot/inbox';
+import {
+  chooseReplyAddress,
+  correctJobMail,
+  generateMailFiltersXml,
+  readReplyAddresses,
+} from '@autopilot/inbox';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import type { UserTx } from '../deps';
 import type { JobMailService } from './types';
@@ -100,6 +106,7 @@ const closedAddress: ReplyAddress = {
   choice: null,
   applicationAddress: null,
   forwardingAddress: null,
+  jobsAddress: null,
   waitUntil: null,
 };
 
@@ -109,10 +116,12 @@ const shown = (
     applicationAddress: string | null;
     forwardingAddress: string | null;
   },
+  jobsAddress: string | null,
   waitUntil: Date | null,
 ): ReplyAddress => ({
   available: true,
   ...s,
+  jobsAddress,
   waitUntil: waitUntil === null ? null : waitUntil.toISOString(),
 });
 
@@ -157,7 +166,12 @@ export function createJobMailService(opts: JobMailOptions): JobMailService {
       return opts.db.withUserTx(userId, async (t) => {
         const tx = t as Tx;
         const choice = await readReplyAddressChoice(tx, userId);
-        return shown(await readReplyAddresses(tx, key, userId, choice), null);
+        const who = await jobsAddressesOf(tx, userId);
+        return shown(
+          await readReplyAddresses(tx, key, userId, choice),
+          who?.jobsAddresses[0] ?? null,
+          null,
+        );
       });
     },
     async addressChoose(userId, choice) {
@@ -174,6 +188,7 @@ export function createJobMailService(opts: JobMailOptions): JobMailService {
         if (out.kind === 'wait')
           return shown(
             await readReplyAddresses(tx, user, userId, await readReplyAddressChoice(tx, userId)),
+            (await jobsAddressesOf(tx, userId))?.jobsAddresses[0] ?? null,
             out.nextAt,
           );
         await writeAudit(tx, {
@@ -182,8 +197,18 @@ export function createJobMailService(opts: JobMailOptions): JobMailService {
           action: 'job_mail.address_choose',
           reason: 'user_request',
         });
-        return shown(out.state, null);
+        return shown(
+          out.state,
+          (await jobsAddressesOf(tx, userId))?.jobsAddresses[0] ?? null,
+          null,
+        );
       });
+    },
+    async filters(userId) {
+      const who = await opts.db.withUserTx(userId, (t) => jobsAddressesOf(t as Tx, userId));
+      const plusAddress = who?.jobsAddresses[0];
+      if (plusAddress === undefined) throw notFound();
+      return { fileName: 'mailFilters.xml' as const, xml: generateMailFiltersXml({ plusAddress }) };
     },
     correct: (userId, id, category) => correctMessage(opts.db, userId, id, category),
     async open(userId, id): Promise<JobMailText> {

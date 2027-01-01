@@ -149,10 +149,13 @@ describe('choosing the reply address (T-1017)', () => {
     const audits: unknown[] = [];
     vi.doMock('@autopilot/db', () => ({
       readReplyAddressChoice: () => Promise.resolve(null),
+      jobsAddressesOf: () =>
+        Promise.resolve({ accountEmail: 'a@b.c', legalName: '', jobsAddresses: ['a+jobs@b.c'] }),
       listJobMail: () => Promise.resolve([]),
     }));
     vi.doMock('@autopilot/inbox', () => ({
       correctJobMail: () => Promise.resolve({ kind: 'not_found' }),
+      generateMailFiltersXml: (c: { plusAddress: string }) => `<feed>${c.plusAddress}</feed>`,
       readReplyAddresses: () =>
         Promise.resolve({ choice: null, applicationAddress: null, forwardingAddress: null }),
       chooseReplyAddress: (_tx: unknown, keys: { address: Uint8Array }) => {
@@ -218,5 +221,13 @@ describe('choosing the reply address (T-1017)', () => {
     });
     expect(await svc.addressGet('u1')).toMatchObject({ available: false, choice: null });
     await expect(svc.addressChoose('u1', 'application')).rejects.toThrow('Not found');
+  });
+
+  it('T-1017: the filter file is made for the person’s +jobs address', async () => {
+    const { svc } = await build({ kind: 'wait', nextAt: new Date() });
+    expect(await svc.filters('u1')).toEqual({
+      fileName: 'mailFilters.xml',
+      xml: '<feed>a+jobs@b.c</feed>',
+    });
   });
 });

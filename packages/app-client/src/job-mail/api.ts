@@ -7,6 +7,7 @@ import {
   jobMailAddressChoose,
   jobMailAddressGet,
   jobMailCorrect,
+  jobMailFilters,
   jobMailList,
   jobMailOpen,
   JOB_MAIL_CORRECTIONS,
@@ -54,4 +55,11 @@ export function chooseReplyAddress(
   choice: ReplyAddress['choice'],
 ): Promise<Outcome<ReplyAddress>> {
   return call((opts) => callRoute(jobMailAddressChoose, { body: { choice } }, opts));
+}
+
+/** The Gmail filter file (T-501) for the person's +jobs address. */
+export function loadFilterFile(
+  call: Call,
+): Promise<Outcome<{ fileName: 'mailFilters.xml'; xml: string }>> {
+  return call((opts) => callRoute(jobMailFilters, {}, opts));
 }

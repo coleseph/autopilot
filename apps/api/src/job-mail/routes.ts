@@ -3,6 +3,7 @@ import {
   jobMailAddressChoose,
   jobMailAddressGet,
   jobMailCorrect,
+  jobMailFilters,
   jobMailList,
   jobMailOpen,
 } from '@autopilot/contracts';
@@ -25,6 +26,7 @@ export function registerJobMailRoutes(app: FastifyInstance): void {
   defineRoute(app, jobMailOpen, {
     handler: (c) => svc().open(uid(c), c.params.id),
   });
+  defineRoute(app, jobMailFilters, { handler: (c) => svc().filters(uid(c)) });
   defineRoute(app, jobMailAddressGet, { handler: (c) => svc().addressGet(uid(c)) });
   defineRoute(app, jobMailAddressChoose, {
     handler: (c) => svc().addressChoose(uid(c), c.body.choice),

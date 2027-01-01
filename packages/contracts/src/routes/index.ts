@@ -97,6 +97,7 @@ import {
   jobMailAddressChoose,
   jobMailAddressGet,
   jobMailCorrect,
+  jobMailFilters,
   jobMailList,
   jobMailOpen,
 } from './job-mail';
@@ -266,6 +267,7 @@ export const routes = {
   'jobMail.open': jobMailOpen,
   'jobMail.correct': jobMailCorrect,
   'jobMail.addressGet': jobMailAddressGet,
+  'jobMail.filters': jobMailFilters,
   'jobMail.addressChoose': jobMailAddressChoose,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,

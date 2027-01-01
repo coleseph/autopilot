@@ -118,6 +118,8 @@ export const ReplyAddress = z.object({
   applicationAddress: z.string().max(320).nullable(),
   /** The address their own rule sends to. */
   forwardingAddress: z.string().max(320).nullable(),
+  /** The account's address with the tag `jobs`: the mail a person's own rule sends on. Null when not open. */
+  jobsAddress: z.string().max(320).nullable(),
   /** Set when a new address of that kind cannot be made yet. */
   waitUntil: z.iso.datetime().nullable(),
 });
@@ -138,5 +140,14 @@ export const jobMailAddressChoose = defineContract({
   path: '/v1/job-mail/address',
   body: strict({ choice: z.enum(REPLY_ADDRESS_CHOICES).nullable() }),
   response: ReplyAddress,
+  auth: AUTH,
+});
+
+/** The Gmail filter file of T-501, made for the person's +jobs address. It holds no mail and reads none. */
+export const jobMailFilters = defineContract({
+  id: 'jobMail.filters',
+  method: 'GET',
+  path: '/v1/job-mail/filters',
+  response: z.object({ fileName: z.literal('mailFilters.xml'), xml: z.string().max(20_000) }),
   auth: AUTH,
 });

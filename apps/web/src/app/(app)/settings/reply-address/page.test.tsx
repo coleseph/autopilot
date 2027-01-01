@@ -21,6 +21,7 @@ const value = (over: Record<string, unknown> = {}) => ({
     choice: null,
     applicationAddress: null,
     forwardingAddress: null,
+    jobsAddress: null,
     waitUntil: null,
     ...over,
   },

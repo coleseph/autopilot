@@ -394,7 +394,7 @@ describe('T-1017 the job mail address key', () => {
       loadBootConfig({ ...DEV_ENV, JOB_MAIL_ADDRESS_KEY: PLANTED });
     } catch (err) {
       expect(err).toBeInstanceOf(ConfigError);
-      text = formatConfigError(err);
+      text = formatConfigError(err as ConfigError);
     }
     expect(text).toContain('JOB_MAIL_DOMAIN');
     expect(text).not.toContain(PLANTED);
@@ -409,7 +409,7 @@ describe('T-1017 the job mail address key', () => {
         JOB_MAIL_ADDRESS_KEY: 'planted-short',
       });
     } catch (err) {
-      text = formatConfigError(err);
+      text = formatConfigError(err as ConfigError);
     }
     expect(text).toContain('JOB_MAIL_ADDRESS_KEY');
     expect(text).not.toContain('planted-short');

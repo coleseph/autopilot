@@ -30,3 +30,7 @@ export function chooseReplyAddress(
 ): Promise<Outcome<api.ReplyAddress>> {
   return api.chooseReplyAddress((fn) => call(deps, fn), choice);
 }
+
+export function loadFilterFile(deps: SupportApiDeps) {
+  return api.loadFilterFile((fn) => call(deps, fn));
+}

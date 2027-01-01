@@ -71,6 +71,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'jobMail.list': {},
   'jobMail.open': { params: { id: R1 } },
   'jobMail.addressGet': {},
+  'jobMail.filters': {},
   'jobMail.addressChoose': { body: { choice: 'application' } },
   'jobMail.correct': { params: { id: R1 }, body: { category: 'other' } },
   'needsYou.list': {},
