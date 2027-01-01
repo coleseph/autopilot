@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '../../../ui';
+import { realVoiceController } from '../../../practice/voice-native';
 import { PracticeSessionScreen } from '../../../practice/session-screen';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -12,6 +13,7 @@ export default function SessionRoute() {
   return (
     <PracticeSessionScreen
       sessionId={sessionId}
+      makeVoice={realVoiceController}
       onBack={() => {
         router.back();
       }}
