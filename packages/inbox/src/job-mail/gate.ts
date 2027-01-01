@@ -3,6 +3,7 @@
  * headers, never the body, and runs before SES writes the message to the bucket. The sorter repeats
  * the same check, so the rules live here and not in the Lambda.
  */
+import { GMAIL_CONFIRMATION_SENDER } from './confirmation.js';
 import { canonicalMailbox, jobMailHash, type Way } from './address.js';
 
 export interface GateMail {
@@ -23,6 +24,8 @@ export interface AddressRecord {
   readonly jobsHashes: readonly string[];
   /** Way 2: the hash of the person's own mailbox, without a tag. */
   readonly mailboxHash: string | null;
+  /** Way 2: a set-up of this address is open (T-1017), so Gmail's confirmation may come. */
+  readonly setupOpen?: boolean;
 }
 
 type GateReason =
@@ -103,6 +106,16 @@ const unreadable = (mail: GateMail): boolean =>
 export const namedAddresses = (mail: GateMail): string[] | null =>
   unreadable(mail) ? null : [...valuesOf(mail, 'to'), ...valuesOf(mail, 'cc')].flatMap(addressesIn);
 
+/** Exactly one From, and it is Gmail's confirmation sender. */
+const fromGmailConfirmation = (mail: GateMail): boolean => {
+  const from = valuesOf(mail, 'from');
+  return (
+    from.length === 1 &&
+    addressesIn(from[0] ?? '').length === 1 &&
+    addressesIn(from[0] ?? '')[0]?.toLowerCase() === GMAIL_CONFIRMATION_SENDER
+  );
+};
+
 /** The verdict on one message for one address of ours. `record` is null for an unknown address. */
 export function judge(
   mail: GateMail,
@@ -120,6 +133,10 @@ export function judge(
 
   const named = namedAddresses(mail);
   if (named === null) return stop('headers_unreadable');
+  // Gmail's confirmation names the forwarding address itself, not +jobs: let it through while a set-up is
+  // open, from Google's own sender with SPF passing. The sorter looks again and also wants DMARC.
+  if (record.setupOpen === true && mail.spfPass && fromGmailConfirmation(mail))
+    return pass('active');
   if (named.some((a) => record.jobsHashes.includes(jobMailHash(key, 'mailbox', a))))
     return pass('active');
   const ownMailbox =

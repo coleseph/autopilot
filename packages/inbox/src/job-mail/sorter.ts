@@ -13,6 +13,8 @@ import {
   earlierCopy,
   forwardSeen,
   inboundMessageIdOf,
+  openSetupFor,
+  storeSetupCode,
   setMailCopy,
   findMailRecipient,
   insertInboundMessage,
@@ -44,6 +46,7 @@ import {
   SES_AUTHSERV_ID,
 } from './announcement.js';
 import { mayHaveCopy, readableCopyOf, type CopyMaker } from './copy.js';
+import { GMAIL_CONFIRMATION_SENDER, readGmailConfirmation } from './confirmation.js';
 import { verifyTrip } from './forward/message.js';
 import { judge, namedAddresses } from './gate.js';
 import type { RawMail } from './raw-mail.js';
@@ -83,6 +86,14 @@ export interface JobMailSorterDeps {
   readonly messageKey: Uint8Array;
   /** T-1016 section 7: the key behind the mark on a forward of ours. Without it no mark is looked at. */
   readonly tripKey?: Uint8Array;
+  /** T-1017: seals Gmail's confirmation code under the key of its own. Without it the code is dropped, never kept. */
+  readonly setupSealer?: {
+    seal(
+      userId: string,
+      setupId: string,
+      code: string,
+    ): Promise<{ readonly enc: Uint8Array; readonly wrapped: Uint8Array }>;
+  };
   readonly domain: string;
   /** The classifier's model for one user; null means rules only. */
   readonly model: ((userId: string) => EmailModel) | null;
@@ -101,7 +112,15 @@ export interface JobMailSorterDeps {
 const JOB_MAIL_LIMITS = { day: 200, sender: 20, unknownCodes: 5 } as const;
 
 /** What became of the message for one address. */
-export type SortResult = 'sorted' | 'waiting' | 'held' | 'copy' | 'refused' | 'gone';
+export type SortResult =
+  | 'sorted'
+  | 'waiting'
+  | 'held'
+  | 'copy'
+  | 'refused'
+  | 'gone'
+  /** Gmail's confirmation of a forwarding address: consumed, kept only sealed in an open set-up (T-1017). */
+  | 'setup';
 
 interface Seen {
   readonly a: Announcement;
@@ -317,8 +336,39 @@ async function isOurForward(deps: JobMailSorterDeps, s: Seen): Promise<boolean> 
   );
 }
 
+/**
+ * Gmail's confirmation of a forwarding address (T-1013 section 8, ADR-0043): never sorted, never shown to a
+ * model, never logged. Whatever happens, it is consumed here. Only when every condition holds is the code
+ * sealed into the open set-up of this address, once; otherwise it is dropped.
+ */
+async function isGmailConfirmation(deps: JobMailSorterDeps, s: Seen): Promise<boolean> {
+  if (
+    s.to.way !== 'forwarding' ||
+    s.mail?.from?.address.toLowerCase() !== GMAIL_CONFIRMATION_SENDER
+  )
+    return false;
+  const { userId, addressId, mailboxHash } = s.to;
+  const sealer = deps.setupSealer;
+  const dmarcPass = s.a.receipt.dmarcVerdict.status === 'PASS';
+  if (sealer === undefined || !dmarcPass || mailboxHash === null) return true;
+  const read = readGmailConfirmation({
+    mail: s.mail,
+    dmarcPass,
+    isAccount: (mailbox) => jobMailHash(deps.key, 'mailbox', mailbox) === mailboxHash,
+  });
+  if (read === null) return true;
+  const setup = await asUser(deps, userId, 'job mail setup', (tx) =>
+    openSetupFor(tx, userId, addressId),
+  );
+  if (setup === null) return true;
+  const sealed = await sealer.seal(userId, setup.id, read.code);
+  await asUser(deps, userId, 'job mail setup code', (tx) => storeSetupCode(tx, setup.id, sealed));
+  return true;
+}
+
 async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
   const { userId, addressId, way } = s.to;
+  if (await isGmailConfirmation(deps, s)) return 'setup';
   // Our own forward, come back: the person has it already.
   if (await isOurForward(deps, s)) return 'copy';
   const source: InboundSource = way === 'application' ? 'address' : 'forwarded';

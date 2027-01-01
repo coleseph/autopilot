@@ -2,7 +2,7 @@
  * T-1014 part 3, real Postgres: a message to an address of ours moves the right application, once, and
  * nothing of it stays that the design does not name. The sorter runs as its own login. All mail is made up.
  */
-import { undoEmailOutcome, type DataAccessHandle } from '@autopilot/db';
+import { startMailSetup, undoEmailOutcome, type DataAccessHandle } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -48,6 +48,8 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
   let sorter: ReturnType<typeof createJobMailSorter>;
   let tripping: ReturnType<typeof createJobMailSorter>;
   let copying: ReturnType<typeof createJobMailSorter>;
+  let setting: ReturnType<typeof createJobMailSorter>;
+  const sealed: { userId: string; setupId: string; code: string }[] = [];
   /** A copy maker that keeps what it is given: the real one seals it and writes it to the copy bucket. */
   const copies = new Map<string, { userId: string; messageId: string; subject: string }>();
   let makeFails = false;
@@ -119,6 +121,15 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
     sorter = createJobMailSorter(deps);
     copying = createJobMailSorter({ ...deps, copies: maker });
     tripping = createJobMailSorter({ ...deps, tripKey: TRIP });
+    setting = createJobMailSorter({
+      ...deps,
+      setupSealer: {
+        seal: (userId, setupId, code) => {
+          sealed.push({ userId, setupId, code });
+          return Promise.resolve({ enc: new Uint8Array([1]), wrapped: new Uint8Array([2]) });
+        },
+      },
+    });
   });
   afterAll(async () => {
     await app.close();
@@ -647,5 +658,70 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
 
   it('refuses an announcement it does not know', async () => {
     await expect(sorter.handle({ notificationType: 'Bounce' })).rejects.toThrow();
+  });
+
+  describe('T-1017: Gmail’s confirmation of a forwarding address', () => {
+    const GOOGLE = '"Gmail Team" <forwarding-noreply@google.com>';
+    const confirmation = (p: { id: string }, over: Partial<Letter> = {}): Letter => ({
+      from: GOOGLE,
+      subject: `Gmail Forwarding Confirmation - Receive Mail from ${emailOf(p.id)}`,
+      text: 'Confirmation code: 424242424\n\nTo allow, click the link below: https://mail-settings.google.com/mail/vf-x',
+      spf: 'PASS',
+      ...over,
+    });
+    const open = async (p: { id: string }) => {
+      const a = await tdb.pool.query<{ id: string }>(
+        'SELECT id FROM mail_addresses WHERE user_id = $1 AND way = $2',
+        [p.id, 'forwarding'],
+      );
+      const id = a.rows[0]?.id ?? '';
+      return app.withUserTx(p.id, (tx) => startMailSetup(tx, p.id, id));
+    };
+    const held = async (p: { id: string }) =>
+      (
+        await tdb.pool.query<{ n: string }>(
+          'SELECT count(*) AS n FROM mail_setups WHERE user_id = $1 AND enc_code IS NOT NULL',
+          [p.id],
+        )
+      ).rows[0]?.n;
+    const take = (p: { id: string; address: string }, l: Letter) =>
+      setting.handle(announce([p.address], l));
+
+    it('seals the code into the open set-up, once, and keeps nothing else', async () => {
+      const p = await person('forwarding');
+      const setup = await open(p);
+      const before = store.size;
+      expect(await take(p, confirmation(p))).toEqual(['setup']);
+      expect(sealed).toEqual([{ userId: p.id, setupId: setup, code: '424242424' }]);
+      expect(await held(p)).toBe('1');
+      expect(store.size).toBe(before);
+      expect(await eventsOf(p.id)).toHaveLength(0);
+      expect(await take(p, confirmation(p, { id: '<second@google.com>' }))).toEqual(['setup']);
+      expect(sealed).toHaveLength(1);
+      expect(logged.join('')).not.toContain('424242424');
+    });
+
+    it('shows nothing for a forged sender, a failed DMARC, another account, no set-up or no key', async () => {
+      const p = await person('forwarding');
+      const n = sealed.length;
+      await open(p);
+      await take(
+        p,
+        confirmation(p, { from: '"Gmail Team" <forwarding-noreply@google.com.evil.example>' }),
+      );
+      await take(p, confirmation(p, { dmarc: 'FAIL' }));
+      await take(
+        p,
+        confirmation(p, {
+          subject: 'Gmail Forwarding Confirmation - Receive Mail from other@example.test',
+        }),
+      );
+      const q = await person('forwarding');
+      await take(q, confirmation(q));
+      await sorter.handle(announce([p.address], confirmation(p)));
+      expect(sealed).toHaveLength(n);
+      expect(await held(p)).toBe('0');
+      expect(await held(q)).toBe('0');
+    });
   });
 });

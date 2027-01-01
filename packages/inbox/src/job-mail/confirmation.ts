@@ -23,8 +23,8 @@ export interface ConfirmationInput {
   readonly mail: Pick<RawMail, 'from' | 'subject' | 'text'>;
   /** SES's DMARC verdict is PASS for the domain in From. */
   readonly dmarcPass: boolean;
-  /** The person's own account address. The confirmation must name it, and no other. */
-  readonly accountEmail: string;
+  /** True for the person's own account mailbox (canonical form). The confirmation must name it, and no other. */
+  readonly isAccount: (canonicalMailbox: string) => boolean;
 }
 
 /** The code, or null when the message is not Gmail's confirmation for this person's account. */
@@ -34,7 +34,7 @@ export function readGmailConfirmation(input: ConfirmationInput): { readonly code
   if (mail.from?.address.toLowerCase() !== GMAIL_CONFIRMATION_SENDER) return null;
   const named = SUBJECT.exec(mail.subject.trim())?.[1];
   if (named === undefined) return null;
-  if (canonicalMailbox(named) !== canonicalMailbox(input.accountEmail)) return null;
+  if (!input.isAccount(canonicalMailbox(named))) return null;
   const code = CODE.exec(mail.text)?.[1];
   return code === undefined ? null : { code };
 }

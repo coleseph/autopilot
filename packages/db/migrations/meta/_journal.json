@@ -1296,6 +1296,13 @@
       "when": 1798789738798,
       "tag": "0188_t1017_mail_setups",
       "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1798789739798,
+      "tag": "0189_t1017_gate_setup",
+      "breakpoints": true
     }
   ]
 }

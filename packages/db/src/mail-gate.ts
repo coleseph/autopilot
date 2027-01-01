@@ -12,6 +12,7 @@ const AddressRow = z.object({
   state: z.enum(['active', 'paused', 'forward_only', 'closed']),
   jobs_hashes: z.array(z.string()),
   mailbox_hash: z.string().nullable(),
+  setup_open: z.boolean(),
 });
 
 interface MailGateRecord {
@@ -19,6 +20,7 @@ interface MailGateRecord {
   readonly state: 'active' | 'paused' | 'forward_only' | 'closed';
   readonly jobsHashes: readonly string[];
   readonly mailboxHash: string | null;
+  readonly setupOpen: boolean;
 }
 
 interface MailGateStore {
@@ -40,7 +42,7 @@ export function mailGateStore(db: {
   return {
     async find(addressHash) {
       const { rows } = await db.query(
-        'SELECT way, state, jobs_hashes, mailbox_hash FROM app_mail_gate($1)',
+        'SELECT way, state, jobs_hashes, mailbox_hash, setup_open FROM app_mail_gate($1)',
         [addressHash],
       );
       if (rows.length === 0) return null;
@@ -50,6 +52,7 @@ export function mailGateStore(db: {
         state: row.state,
         jobsHashes: row.jobs_hashes,
         mailboxHash: row.mailbox_hash,
+        setupOpen: row.setup_open,
       };
     },
     async countDrop(addressHash, ownMailbox) {

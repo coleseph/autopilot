@@ -159,3 +159,26 @@ describe('T-1014: the gate, line by line of the table in section 3.1', () => {
     expect(judgeWithoutRecord('forwarding').pass).toBe(false);
   });
 });
+
+describe('T-1017: Gmail’s confirmation', () => {
+  const google = '"Gmail Team" <forwarding-noreply@google.com>';
+  const conf = (over: Partial<GateMail> = {}, from = google) =>
+    mail(
+      [
+        ['From', from],
+        ['To', 'f-abc@in.replies.example'],
+      ],
+      { spfPass: true, ...over },
+    );
+  const open = { ...forwarding, setupOpen: true };
+
+  it('passes only while a set-up is open, from Google, with SPF passing', () => {
+    expect(judge(conf(), 'forwarding', open, KEY).pass).toBe(true);
+    expect(judge(conf(), 'forwarding', forwarding, KEY).pass).toBe(false);
+    expect(judge(conf({ spfPass: false }), 'forwarding', open, KEY).pass).toBe(false);
+    expect(
+      judge(conf({}, '<forwarding-noreply@google.com.evil.example>'), 'forwarding', open, KEY).pass,
+    ).toBe(false);
+    expect(judge(conf({}, `${google}, <x@y.example>`), 'forwarding', open, KEY).pass).toBe(false);
+  });
+});

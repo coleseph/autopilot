@@ -105,6 +105,7 @@ describe.skipIf(DATABASE_URL === undefined)('addresses for replies (T-1014)', ()
       state: 'active',
       jobsHashes: [],
       mailboxHash: null,
+      setupOpen: false,
     });
     expect(await find(`jane.doe.zzzzzzzz@${DOMAIN}`)).toBeNull();
   });

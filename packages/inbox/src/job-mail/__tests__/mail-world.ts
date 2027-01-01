@@ -22,6 +22,7 @@ export interface Letter {
   to?: string;
   id?: string;
   dmarc?: Status;
+  spf?: Status;
   spam?: Status;
   virus?: Status;
   calendar?: string;
@@ -107,7 +108,7 @@ export function announceLetter(
       recipients: [...recipients],
       spamVerdict: status(l.spam, 'PASS'),
       virusVerdict: status(l.virus, 'PASS'),
-      spfVerdict: { status: 'FAIL' },
+      spfVerdict: status(l.spf, 'FAIL'),
       dkimVerdict: { status: 'PASS' },
       dmarcVerdict: status(l.dmarc, 'PASS'),
       action: { type: 'S3', bucketName: 'b', objectKey },

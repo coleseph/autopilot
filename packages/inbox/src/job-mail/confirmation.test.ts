@@ -8,7 +8,7 @@ const good = {
     text: 'jane.doe@gmail.com has requested to automatically forward mail to your email address f-abc@in.mail.example.\n\nConfirmation code: 123456789\n\nTo allow, click the link below: https://mail-settings.google.com/mail/vf-%5BANGjdJ%5D',
   },
   dmarcPass: true,
-  accountEmail: 'jane.doe@gmail.com',
+  isAccount: (c: string) => c === 'jane.doe@gmail.com',
 } as never;
 const change = (over: Record<string, unknown>) => ({ ...(good as object), ...over }) as never;
 const mail = (over: Record<string, unknown>) =>
@@ -32,15 +32,21 @@ describe('reading Gmail’s confirmation (T-1017)', () => {
       readGmailConfirmation(mail({ from: { name: 'Gmail Team', address: 'someone@google.com' } })),
     ).toBeNull();
     expect(readGmailConfirmation(mail({ from: null }))).toBeNull();
-    expect(readGmailConfirmation(change({ accountEmail: 'other@gmail.com' }))).toBeNull();
+    expect(
+      readGmailConfirmation(change({ isAccount: (c: string) => c === 'other@gmail.com' })),
+    ).toBeNull();
     expect(readGmailConfirmation(mail({ text: 'no code here' }))).toBeNull();
     expect(readGmailConfirmation(mail({ subject: 'Your verification code' }))).toBeNull();
   });
 
   it('the person’s +tag does not matter, as for any mailbox', () => {
-    expect(readGmailConfirmation(change({ accountEmail: 'jane.doe+jobs@gmail.com' }))).toEqual({
-      code: '123456789',
-    });
+    expect(
+      readGmailConfirmation(
+        mail({
+          subject: 'Gmail Forwarding Confirmation - Receive Mail from jane.doe+jobs@gmail.com',
+        }),
+      ),
+    ).toEqual({ code: '123456789' });
   });
 
   it('never returns the link', () => {

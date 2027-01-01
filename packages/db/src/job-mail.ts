@@ -20,6 +20,8 @@ export interface MailRecipient {
   readonly replaced: boolean;
   readonly jobsHashes: readonly string[];
   readonly mailboxHash: string | null;
+  /** A set-up of this address is open (T-1017). */
+  readonly setupOpen: boolean;
 }
 
 /** Whose address this is, or null. Under the scope `job_mail_lookup`. */
@@ -35,6 +37,7 @@ export async function findMailRecipient(
     replaced: boolean;
     jobs_hashes: string[];
     mailbox_hash: string | null;
+    setup_open: boolean;
   }>(sql`SELECT * FROM app_mail_recipient(${addressHash})`);
   const r = res.rows[0];
   if (r === undefined) return null;
@@ -46,6 +49,7 @@ export async function findMailRecipient(
     replaced: r.replaced,
     jobsHashes: r.jobs_hashes,
     mailboxHash: r.mailbox_hash,
+    setupOpen: r.setup_open,
   };
 }
 
