@@ -109,7 +109,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TB1 | Internet -> edge (CloudFront/ALB/WAF) | 2 |
 | TB2 | User's browser or extension -> API (all input untrusted) | 19 |
 | TB3 | Extension content script <-> third-party ATS page DOM | 5 |
-| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 22 |
+| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 23 |
 | TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 12 |
 | TB6 | Gateway -> Anthropic / Voyage / speech-to-text (data leaves us; injection comes back) | 10 |
 | TB7 | Inbox worker <-> Gmail API and Google Pub/Sub | 5 |
@@ -213,6 +213,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-RUN-03 | TB5 | T | Runner interacts with a CAPTCHA, bot challenge, email code or login wall, or tries to influence a check's score. | Challenge detectors classify every check (T-954, ADR-0034): passive (a badge, hidden frames, a hidden token field) or interactive (a visible widget or puzzle, an emailed code, a login wall, an unknown vendor); anything uncertain is interactive and aborts to needs-you, before or after the click, with no second click. A passive check is never touched, only passed through SubmitGate when the system's T-959 switch is on (closed by default, a throw counts as closed). The extension fills past a passive check without touching it, with the same input events as on a form without one, and a person presses Submit; any other check stops the fill, also when it appears while filling (T-889). No code reads, sets, waits on or replays a token (Semgrep challenge-token); no solvers, stealth, fingerprint or human-movement packages (Semgrep banned-packages); real User-Agent. | T-405, T-409, T-954, T-889 | Low |
 | TM-RUN-04 | TB5 | I | Traces and screenshots capture self-ID answers in clear. | Playwright mask for S3 fields; 30-day lifecycle on the traces bucket. The runner writes no traces or screenshots today, so the DEK-encrypted trace store is not exercised yet. | T-405, T-109 | Low |
 | TM-RUN-05 | TB4 | T,E | A forged pilot record, a seed or a stale deploy opens automatic sending on a hiring system to everyone. | T-959: send_routes and the pilot evidence tables have no grant to any app, worker or ops role; only migrator-owned definers write them, behind a staff session with ops_switch and a trace id, each pinning the app.send_pilot gate; widening to everyone needs the computed record (census, 20 ok runs of the current owner since the last close with the email confirmation, a review of the deployed commit); a deploy with no DEPLOY_COMMIT_SHA clears the commit; an owner change closes owner routes; a grep test and a fresh-migrate test keep seeds at nobody. | T-959 | Low |
+| TM-RUN-06 | TB4 | D,R | An open send route is held because its daily health check stopped, and nobody learns that automatic sending has silently ended; or the read view of the routes leaks who the pilot owner is or what was sent. | T-959 part 3: the ops snapshot reads one number through app_send_route_hold_hours (scope ops_metrics, migrator-owned, every gate pinned) and the send-route-held alarm fires after a day; a hold writes nothing and no role but the migrator can lift it by hand. support_send_routes is read only, for an active administrator, and returns counts, dates, enums and the deployed commit: whether an owner is set, never a user, attempt or answer; the admin page has no form and gate.ts routes reads an exported file only. | T-959 | Low |
 
 ### INB: Inbox worker (Gmail OAuth, push, classifier) and mail received on our own domain (T-1013)
 
@@ -390,7 +391,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | DSC | · | 1 | 1 | 1 | 1 | 1 |
 | LLM | · | 2 | · | 3 | 1 | 1 |
 | TLR | · | 3 | · | · | · | · |
-| RUN | · | 3 | 1 | 1 | · | 2 |
+| RUN | · | 3 | 2 | 1 | 1 | 2 |
 | INB | 3 | 4 | · | 6 | 3 | 3 |
 | FIL | · | 2 | · | 1 | · | 1 |
 | KEY | · | · | · | 2 | · | 1 |

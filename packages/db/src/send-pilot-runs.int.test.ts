@@ -76,6 +76,45 @@ describe.skipIf(DATABASE_URL === undefined)('T-959 watched runs and the pilot ow
       ).not.toBe('ok');
     });
 
+    it('an extension run counts on the extension route only, with its permit’s check class (T-957)', async () => {
+      for (let i = 0; i < 3; i++)
+        await watched(
+          await settledAttempt(cole, 'boards.greenhouse.io', true, { permit: 'passive' }),
+          // The watcher's word never replaces what the server saw at the permit.
+          'none',
+        );
+      const runs = await w
+        .pool()
+        .query<{ route: string; check_class: string; n: number }>(
+          "SELECT route, check_class, count(*)::int AS n FROM send_pilot_runs WHERE ats = 'greenhouse' AND route = 'extension' GROUP BY 1, 2",
+        );
+      expect(runs.rows).toEqual([{ route: 'extension', check_class: 'passive', n: 3 }]);
+      // A run with no used permit is never ok; a watcher can still call it bad.
+      const bare = await settledAttempt(cole, 'boards.greenhouse.io', true, { permit: null });
+      expect(await code(watched(bare))).toBe('23514');
+    });
+
+    it('twenty extension runs never complete the runner’s record (T-957)', async () => {
+      for (let i = 0; i < 20; i++)
+        await watched(await settledAttempt(cole, 'boards.greenhouse.io', true, { permit: 'none' }));
+      await review();
+      expect(await complete()).toBe(false);
+      await okRuns(20);
+      await review();
+      expect(await complete()).toBe(true);
+    });
+
+    it('the send path flags a bad extension run on the extension route (T-957)', async () => {
+      const id = await settledAttempt(cole, 'boards.greenhouse.io', false, { permit: 'none' });
+      expect(await withUserTx(db, cole, (tx) => flagPilotAttempt(tx, id, 'unclear', trace()))).toBe(
+        true,
+      );
+      const run = await w
+        .pool()
+        .query<{ route: string }>('SELECT route FROM send_pilot_runs WHERE attempt_id = $1', [id]);
+      expect(run.rows).toEqual([{ route: 'extension' }]);
+    });
+
     it('counts only a click made after the last close and after the owner was set', async () => {
       // Clicked before the close: the attempt ran on the code that caused it, so it is never ok.
       const beforeClose = await settledAttempt(cole);
