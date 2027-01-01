@@ -300,6 +300,7 @@ async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
         cls,
         headers: { fromName: s.mail.from?.name ?? '', subject: s.mail.subject },
         interview,
+        words: s.mail,
         invitation,
         live: true,
         trace: currentOrigin(),

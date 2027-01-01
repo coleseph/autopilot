@@ -102,6 +102,7 @@ export const profilePreferences = pgTable(
     locations: jsonb('locations'), // S2
     homeGeo: jsonb('home_geo'), // S2 N
     workModes: text('work_modes').array(), // S1
+    workTypes: text('work_types').array(), // S1
     relocationOk: boolean('relocation_ok'), // S2
     companySizes: text('company_sizes').array(), // S1
     industries: text('industries').array(), // S1

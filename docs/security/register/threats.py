@@ -304,6 +304,8 @@ THREATS = [
  "The S3 screen runs before anything is sent, stored or logged, and a hit is dropped with a fixed reply (T-864); field rules for guest words in the logger; the screen misses some phrasings, measured on a fresh set, so T-866 sends only words it can place (T-863 section 3, D11).", ["T-863", "T-864", "T-866"], "Medium"),
 ("TM-GST-06", "GST", "TB4", "E", "The visitor role becomes a way into the other tables.",
  "autopilot_guest is NOLOGIN, holds no other table, sequence or function that runs as its owner, and has no policy elsewhere; a catalog test pins its grants, the holders of its table and every policy on it (D3).", ["T-863"], "Low"),
+("TM-GST-07", "GST", "TB4", "S,T,I", "What one person said in a browser ends up in the account of the next person who signs in there.",
+ "Sign-in only offers it, to the one session that began with the same visitor's cookie; the person sees every fact and the account it goes to before anything is written, and what changed since is refused; one transaction removes the visitor and writes the profile; eligibility answers need a yes of their own (docs/design/T-869.md D1 to D5).", ["T-869"], "Low"),
 ]
 
 ABUSE = [
@@ -419,8 +421,8 @@ ABUSE = [
 ("AB-23", "A planted cookie",
  "Someone wants to read what another person tells the start chat.",
  "Stores a first fact, puts that cookie into the other person's browser and comes back to read what was added.",
- "A __Host- cookie cannot be set from another site, a subdomain or plain HTTP, so this needs hands on the browser; the panel shows every stored fact, and nothing is saved to an account before the person has seen it (T-869). Accepted residual (T-863 D2).",
- ["T-863", "T-869"], "None on our side: it looks like one visitor."),
+ "Every write of a fact replaces the token and the key, so the planted cookie opens nothing that is saved after it (T-863 D2). A __Host- cookie cannot be set from another site, a subdomain or plain HTTP. Accepted residual: the other person starts with foreign facts; the panel shows them, and nothing is saved to an account before the person has seen it (T-869).",
+ ["T-863", "T-869"], "409 start_busy for a token replaced long ago."),
 ("AB-24", "Copying the job database without an account",
  "A competitor wants our jobs without signing up.",
  "Changes one fact at a time to be shown different jobs, from many cookies.",

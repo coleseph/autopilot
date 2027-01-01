@@ -4,6 +4,7 @@ export * from './challenge.js';
 export * from './connector.js';
 export * from './detail.js';
 export * from './crawl-policy.js';
+export * from './fail-reason.js';
 export * from './fetcher.js';
 export * from './host-budget.js';
 export * from './host-turns.js';

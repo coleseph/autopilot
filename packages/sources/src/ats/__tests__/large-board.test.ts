@@ -198,7 +198,9 @@ describe('an answer that never ends', () => {
       ...rt,
     });
     expect(summary).toMatchObject({ boards: 1, failed: 1 });
-    expect(outcomes).toEqual([{ status: 'failed', error: 'FetchPolicyError:response_too_large' }]);
+    expect(outcomes).toEqual([
+      { status: 'failed', error: 'FetchPolicyError:response_too_large', reason: 'too_large' },
+    ]);
     expect(sunk).toHaveLength(0);
     expect(STREAMED_LIST_MAX_BYTES).toBe(128 * MiB); // the limit the real fetcher runs with
   }, 120_000);

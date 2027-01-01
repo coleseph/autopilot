@@ -53,6 +53,8 @@ export const DEFINER_GATES = [
   'app.job_archive',
   // T-1014: opens the reply addresses to the gate's two functions and to the claim of a new one.
   'app.mail_gate',
+  // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.
+  'app.drafted_recovery',
 ] as const;
 
 /**
@@ -258,12 +260,17 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_claim_check(uuid,text)',
       'employer_claim_create(text,text,bytea,text)',
       'employer_claim_withdraw(uuid,text)',
+      'employer_close_job(uuid,text)',
       'employer_create_org(text,text)',
+      'employer_event_transition(uuid,text,text,text)',
+      'employer_find_places(text)',
       'employer_membership_role(uuid)',
       'employer_orgs_of()',
+      'employer_places(uuid[])',
       'employer_publish_job(uuid,jsonb,text,text,boolean,text)',
       'employer_read_shared(text,uuid,text)',
       'employer_record_audit(text,text,text,text)',
+      'employer_reopen_job(uuid,timestamp with time zone,text)',
       'employer_search_cards(bytea,jsonb,integer,text)',
       'employer_self_id_counts(uuid,text)',
       'employer_sign_in(text,text,text,text)',
