@@ -63,6 +63,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 listed jobs in search', () =>
       open: true,
     });
     expect(await r.publicCopy(id)).toMatchObject({ comp_source: 'employer', comp_period: 'hour' });
+    // T-830: and with the hourly figures as the employer wrote them, also after the rules ran.
+    const written = await r.tdb.pool.query(
+      `SELECT pay_orig_min::float8 AS min, pay_orig_max::float8 AS max FROM jobs WHERE external_id = $1`,
+      [id],
+    );
+    expect(written.rows).toEqual([{ min: 60, max: 75.5 }]);
   });
 
   it('T-968 D12: closing takes the job out of search at once, and reopening brings it back after the checks', async () => {
