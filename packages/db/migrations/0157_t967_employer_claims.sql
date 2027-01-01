@@ -772,6 +772,20 @@ BEGIN
   END LOOP;
 END $$;
 --> statement-breakpoint
+-- The gate app.drafted_recovery (T-956 part 6) may not be on main yet: a function may pin a setting
+-- the server does not list, so this migration pins it on its own functions whichever PR lands first.
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'app_claim_check(uuid, uuid)', 'app_release_claims(uuid, text)', 'app_job_delivery_state(uuid)', 'app_employer_claim_sweep(text)', 'app_restore_claim_cadence(uuid[])',
+    'employer_grant_permission(uuid, text, text, boolean, text)', 'employer_claimable_jobs(uuid, integer, text)',
+    'employer_claim_jobs(uuid, uuid[], text)', 'employer_withdraw_permission(uuid, text)', 'employer_set_delivery_choice(text, text)']
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s SET app.drafted_recovery = ''''', f);
+  END LOOP;
+END $$;
+--> statement-breakpoint
 DO $$
 DECLARE f text;
 BEGIN
