@@ -53,10 +53,10 @@ export const DEFINER_GATES = [
   'app.job_archive',
   // T-1014: opens the reply addresses to the gate's two functions and to the claim of a new one.
   'app.mail_gate',
-  // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.
   'app.drafted_recovery',
-  // T-967: opens the employer claim tables and the verified domain claims to the claim definers only.
   'app.employer_claims',
+  // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.
+  // T-967: opens the employer claim tables and the verified domain claims to the claim definers only.
 ] as const;
 
 /**
