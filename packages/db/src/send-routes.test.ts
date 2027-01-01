@@ -38,6 +38,8 @@ const ALLOWED = new Set([
   'packages/db/src/route-health.int.test.ts',
   'packages/db/src/route-hold.int.test.ts',
   'packages/db/src/__tests__/route-health-world.ts',
+  // T-959 part 3: the one test helper that ages a route for the hold's read views; never opens to everyone.
+  'packages/db/src/__tests__/send-route-hold.ts',
   'apps/workers/src/send/route-health.ts',
   'apps/workers/src/send/route-health.int.test.ts',
   'apps/workers/src/send/route-closed.int.test.ts',

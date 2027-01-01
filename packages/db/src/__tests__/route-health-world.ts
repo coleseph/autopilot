@@ -24,6 +24,7 @@ export function routeHealthWorld() {
   let worker: Database;
   let app: Database;
   let ops: Database;
+  let support: Database;
   const owner = randomUUID();
   const people = Array.from({ length: 10 }, () => randomUUID());
   const unconnected = randomUUID();
@@ -128,6 +129,7 @@ export function routeHealthWorld() {
     worker = await loginDatabase(tdb, 'worker');
     app = await loginDatabase(tdb, 'app');
     ops = await loginDatabase(tdb, 'ops');
+    support = await loginDatabase(tdb, 'support');
     const everyone = [owner, ...people, unconnected];
     for (const [i, id] of everyone.entries()) {
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
@@ -171,6 +173,11 @@ export function routeHealthWorld() {
   const allows = (userId: string) =>
     withUserTx(app, userId, (tx) => sendRouteAllows(tx, 'greenhouse', 'runner'));
   /** The window read under another system scope (it must refuse). */
+  /** Any read under a system scope of the worker login (T-959 part 3). */
+  const underScope = <T>(
+    scope: 'ops_metrics' | 'send_health',
+    fn: Parameters<typeof withSystemTx<T>>[2],
+  ) => withSystemTx(worker, { scope, reason: 't', trace: testTraceOrigin() }, fn);
   const windowUnderScope = (scope: 'ops_metrics') =>
     withSystemTx(worker, { scope, reason: 't', trace: testTraceOrigin() }, (tx) =>
       readRouteWindow(tx, 'greenhouse', 'runner', new Date()),
@@ -178,6 +185,7 @@ export function routeHealthWorld() {
   return {
     allows,
     windowUnderScope,
+    underScope,
     q,
     code,
     sends,
@@ -193,6 +201,10 @@ export function routeHealthWorld() {
     staff,
     get app(): Database {
       return app;
+    },
+    /** The admin console's login (T-959 part 3). */
+    get support(): Database {
+      return support;
     },
     get worker(): Database {
       return worker;
