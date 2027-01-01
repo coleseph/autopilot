@@ -5,6 +5,7 @@
  * outbox and the DBOS system tables never hold S2/S3 values.
  */
 import { z } from 'zod';
+import { visibilityEndingPayload } from './outbox-visibility.js';
 import { AtsKindSchema } from './sources.js';
 
 export const APPLICATION_STATES = [
@@ -513,14 +514,7 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
-  /** T-975 D5: the reminder that visibility to employers ends soon. Step 1 is 7 days, step 2 is 1 day. */
-  'notify.visibility_ending': z
-    .object({
-      userId: UUID,
-      step: z.int().min(1).max(2),
-      trace: TraceCarrierPayloadSchema.optional(),
-    })
-    .strict(),
+  'notify.visibility_ending': visibilityEndingPayload(TraceCarrierPayloadSchema),
   /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
   'gmail.sync': z
     .object({
