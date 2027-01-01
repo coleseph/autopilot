@@ -5,6 +5,7 @@
  * written in the caller's user-scoped transaction, so RLS applies; every query also filters on
  * `user_id`. Job data is global S0. Nothing here calls a model.
  */
+import { statedEmploymentType } from '@autopilot/core';
 import type { FitResult, JobFacts, JobPlace, JobRequirement, KnockoutKind } from '@autopilot/core';
 import type { Lane, TraceOrigin } from '@autopilot/contracts';
 import { sql, type SQL } from 'drizzle-orm';
@@ -71,6 +72,8 @@ async function queryJobFacts(tx: Tx, ids: SQL) {
     title_id: string | null;
     seniority: string | null;
     remote_type: string | null;
+    employment_type: string | null;
+    employment_type_source: string | null;
     comp_min: number | null;
     comp_max: number | null;
     comp_currency: string | null;
@@ -79,7 +82,7 @@ async function queryJobFacts(tx: Tx, ids: SQL) {
     closed_at: string | Date | null;
     ghost_score: number | null;
   }>(sql`
-    SELECT id, company_id, title_id, seniority, remote_type, ${PAY_MIN} AS comp_min,
+    SELECT id, company_id, title_id, seniority, remote_type, employment_type, employment_type_source, ${PAY_MIN} AS comp_min,
            ${PAY_MAX} AS comp_max, comp_currency,
            posted_at, first_seen_at, closed_at, ghost_score
     FROM jobs WHERE id IN (${ids})`);
@@ -133,6 +136,7 @@ export async function loadJobFacts(tx: Tx, jobIds: readonly string[]): Promise<J
     titleId: j.title_id,
     seniority: asSeniority(j.seniority),
     remoteType: mode(j.remote_type),
+    employmentType: statedEmploymentType(j.employment_type, j.employment_type_source),
     locations: (L.get(j.id) ?? []).map((l) => ({
       kind: l.kind,
       city: l.city,
