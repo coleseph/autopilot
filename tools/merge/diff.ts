@@ -1,6 +1,7 @@
 /** Reads what a pull request changes, straight from git (T-809). No GitHub calls here. */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { REASONS, reasonsChange } from './reasons.ts';
 
 export interface FileChange {
   /** Path on the base side. Equal to `path` unless the file was renamed. */
@@ -72,6 +73,11 @@ export function changesBetween(base: string, head: string, cwd?: string): FileCh
   const from = git(['merge-base', base, head], cwd).trim();
   return parseNameStatus(git(['diff', '--name-status', '-z', '-M', from, head], cwd)).map((f) => {
     const paths = f.oldPath === f.path ? [f.path] : [f.oldPath, f.path];
+    if (f.path === REASONS && f.status === 'modified') {
+      const [before, after] = [from, head].map((ref) => fileAt(ref, REASONS, cwd) ?? '');
+      const entries = reasonsChange(before ?? '', after ?? '');
+      if (entries !== undefined) return { ...f, ...entries };
+    }
     const patch = git(['diff', '-U0', '--no-color', '-M', from, head, '--', ...paths], cwd);
     return { ...f, ...parsePatch(patch) };
   });
