@@ -12,7 +12,7 @@
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isRenumberOnly } from './carry.ts';
-import { openGates } from './clash.ts';
+import { openGates, openGatesText } from './clash.ts';
 import { fileAt, git } from './diff.ts';
 import * as github from './github.ts';
 import { overlap, workspaceDeps } from './overlap.ts';
@@ -89,10 +89,7 @@ export function decide(f: Facts): Decision {
   if (!f.fromThisRepo) return { do: 'wait', why: 'comes from a fork' };
   if (f.draft) return { do: 'wait', why: 'is a draft' };
   if (f.openGates !== undefined && f.openGates.length > 0)
-    return {
-      do: 'tell',
-      why: `main has a gate that this does not pin (${f.openGates.join(', ')}). Run \`pnpm merge:prep\`, add \`SET <gate> = ''\` to each function named here, and push. The test is \`packages/db/src/definer-gates.int.test.ts\`.`,
-    };
+    return { do: 'tell', why: openGatesText(f.openGates) };
   if (f.conflict && f.prep !== undefined) {
     // Every push costs a full `ci` run, so an unreviewed one waits.
     if (f.review?.ok === false)

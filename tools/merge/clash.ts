@@ -98,3 +98,8 @@ export function gatesLast<T extends { readonly sha: string }>(
   const last = new Set(cars.filter(addsGate));
   return [...cars.filter((c) => !last.has(c)), ...last];
 }
+
+/** What the queue tells the branch owner about `openGates`. */
+export function openGatesText(open: readonly string[]): string {
+  return `main has a gate that this does not pin (${open.join(', ')}). Run \`pnpm merge:prep\`, add \`SET <gate> = ''\` to each function named here, and push. The test is \`packages/db/src/definer-gates.int.test.ts\`.`;
+}
