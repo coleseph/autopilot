@@ -76,6 +76,13 @@ The others are tested together. The queue merges up to ten of them, in order, on
 1. `build` has a read-only token, because it runs the branches' code. In order, it runs `merge:prep` for each pull request, for main as it will be once the ones ahead of it have landed. So the train has the numbers they land with.
 2. `publish` has the App's token and runs main's code. It reads the train as data and refuses it unless every change is the one its pull request makes, by the rule that also carries a review (`sameWork` in `tools/merge/carry.ts`). The queue checks this again before it lands anything.
 
+`build` also reads what makes two pull requests fail together although each passes alone (`tools/merge/clash.ts`), because finding that out from a failed train takes most of an hour:
+
+- **A new gate.** Every `SECURITY DEFINER` function must pin every gate (`packages/db/src/definer-gates.int.test.ts`). The migration that adds a gate pins it on the functions that exist by then, so a pull request that adds one goes last on the train. Two that each add a gate and a function do not fit: the second stays off, and the job's log names the function and the gate. When the first has landed, the queue tells the second the same in a comment.
+- **The budget of unused exports.** One that puts the count over the budget, with the ones ahead of it, stays off.
+
+One that stays off waits for the next train. The first one always goes, so none waits for ever. A train on which nothing conflicts is not stacked and not checked this way.
+
 When the train passes, the first one lands. The next one does not merge into the new main by itself, so the queue pushes main to its branch, with exactly the files the train tested as the result (`tools/merge/follow.ts`). That commit needs its own `ci-ok` (a short run) and `CodeQL` like any other, and then lands without a new train. So each further one takes minutes. Meanwhile nothing else lands, and no other branch is prepared.
 
 If one of them is pushed to, loses its approval or fails a check, the rest of the train is dropped and `ci` runs on main, which then holds a part of what was tested. Without the App the train takes one migration at a time, as before. The queue stacks at most twice for one state of main; after that it also goes on with what fits. To see what it did, read the newest run of `merge-train`.

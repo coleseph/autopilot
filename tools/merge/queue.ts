@@ -12,6 +12,7 @@
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isRenumberOnly } from './carry.ts';
+import { openGates } from './clash.ts';
 import { fileAt, git } from './diff.ts';
 import * as github from './github.ts';
 import { overlap, workspaceDeps } from './overlap.ts';
@@ -63,6 +64,8 @@ export interface Facts {
   readonly lockIsStale: boolean;
   /** It rewrites journal entries of migrations that main already has. */
   readonly journalRewritten?: boolean;
+  /** Gates on main that a database function of this one does not pin, as `function: gate`. */
+  readonly openGates?: readonly string[];
   /** The tests of slow.yml on this commit. Absent when they are not its own to run (see slowTests). */
   readonly slow?: SlowTests;
   /** This commit already failed on its own on top of main. */
@@ -85,6 +88,11 @@ export type Decision =
 export function decide(f: Facts): Decision {
   if (!f.fromThisRepo) return { do: 'wait', why: 'comes from a fork' };
   if (f.draft) return { do: 'wait', why: 'is a draft' };
+  if (f.openGates !== undefined && f.openGates.length > 0)
+    return {
+      do: 'tell',
+      why: `main has a gate that this does not pin (${f.openGates.join(', ')}). Run \`pnpm merge:prep\`, add \`SET <gate> = ''\` to each function named here, and push. The test is \`packages/db/src/definer-gates.int.test.ts\`.`,
+    };
   if (f.conflict && f.prep !== undefined) {
     // Every push costs a full `ci` run, so an unreviewed one waits.
     if (f.review?.ok === false)
@@ -198,6 +206,7 @@ function factsOf(p: github.Pull, mainResult: string, onTrain: boolean): Facts {
       : { prep: prepStopped(comments, sha) ? ('stopped' as const) : ('auto' as const) }),
     review,
     journalRewritten: rewritesJournal(sha),
+    openGates: openGates(git(['merge-base', 'origin/main', sha]).trim(), sha, 'origin/main'),
     ...(slow === undefined || slow === 'docs' || slow === 'train' ? {} : { slow }),
     lockIsStale:
       held &&

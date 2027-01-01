@@ -16,6 +16,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { sameWork } from './carry.ts';
+import { gatesLast, openGates } from './clash.ts';
 import { git } from './diff.ts';
 import * as github from './github.ts';
 import { ONTO } from './prep.ts';
@@ -54,12 +55,33 @@ function prepared(onto: string, sha: string): string | undefined {
   return made;
 }
 
+/** Whether the unused exports at `ref` are within the budget there. */
+function exportsFit(ref: string): boolean {
+  git(['checkout', '-q', '-f', '--detach', ref]);
+  const check = ['--experimental-strip-types', '--no-warnings', 'tools/ci/unused-exports.ts'];
+  // A tree without the check has nothing to fail.
+  return !existsSync(check[2] ?? '') || spawnSync(process.execPath, check).status === 0;
+}
+
+/**
+ * Why `now` fails although the train without its last car passes, or undefined. Both are cheap to see
+ * here, and cost a train a full round otherwise (clash.ts).
+ */
+function clash(main: string, before: string, now: string): string | undefined {
+  const known = new Set(openGates(main, before, before));
+  const open = openGates(main, now, now).filter((g) => !known.has(g));
+  if (open.length > 0) return `a gate is not pinned with the ones ahead of it: ${open.join(', ')}`;
+  return !exportsFit(now) && exportsFit(before)
+    ? 'the unused exports are over the budget with the ones ahead of it'
+    : undefined;
+}
+
 /** The train's last commit. The cars that do not fit are left off. */
 export function stack(main: string, cars: readonly train.Car[]): string {
   // `landed` is main as the squash merges will make it, `head` is the train, and both hold the same files.
   let landed = main;
   let head = main;
-  for (const c of cars) {
+  for (const c of gatesLast(cars, main)) {
     const tree = train.treeWith(landed, c.sha) ?? prepared(landed, c.sha);
     const next = tree === undefined ? undefined : train.commitTree(tree, [landed], 'rehearsal');
     if (
@@ -68,6 +90,12 @@ export function stack(main: string, cars: readonly train.Car[]): string {
       !sameWork({ base: main, head: c.sha }, { base: landed, head: next })
     ) {
       console.log(`#${c.number} stays off: it conflicts with one ahead of it`);
+      continue;
+    }
+    // The first one always goes, so that there is a train.
+    const why = landed === main ? undefined : clash(main, landed, next);
+    if (why !== undefined) {
+      console.log(`#${c.number} stays off: ${why}`);
       continue;
     }
     head = train.commitTree(tree, [head, c.sha], train.carMessage(c));
