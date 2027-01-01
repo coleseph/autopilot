@@ -163,6 +163,7 @@ import { catalogTitlesSearch } from './catalog';
 import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
+import { visibilityRoutes } from './visibility';
 import { preferencesGet, preferencesPut } from './preferences';
 import {
   savedSearchesCreate,
@@ -273,6 +274,7 @@ export const routes = {
   'insights.list': insightsList,
   'insights.accept': insightsAccept,
   'insights.dismiss': insightsDismiss,
+  ...visibilityRoutes,
   'practice.voiceStatus': practiceVoiceStatus,
   'practice.voiceConsent': practiceVoiceConsent,
   'meta.openapi': openapiDoc,

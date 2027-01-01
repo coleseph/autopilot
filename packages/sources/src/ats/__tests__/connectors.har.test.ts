@@ -201,7 +201,9 @@ describe('Lever', () => {
   it('fails the board when Lever answers HTML instead of JSON', async () => {
     const { outcomes, jobs } = await tick('lever', board('lever', 'htmlsite'));
     expect(jobs).toHaveLength(0);
-    expect(outcomes).toEqual([{ status: 'failed', error: 'ConnectorError:not_json' }]);
+    expect(outcomes).toEqual([
+      { status: 'failed', error: 'ConnectorError:not_json', reason: 'not_json' },
+    ]);
     const { client } = runtime('lever');
     await expect(leverConnector.list(board('lever', 'htmlsite'), client)).rejects.toMatchObject({
       code: 'not_json',
