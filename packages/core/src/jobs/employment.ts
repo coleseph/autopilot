@@ -18,9 +18,12 @@ export type EmploymentTypeSource = 'ats' | 'title';
 const HEAD_END = /\s*[,|:(/]\s*|\s+[-–—]\s+/;
 const TAIL_START = /\s+[-–—]\s+|\s*\(/;
 const TAIL_COMMA = /\s+[-–—]\s+|\s*[(,]\s*/;
-const INTERN_WORD = /^(?:[\w&.+' -]*\s)?(?:interns?|internships?)(?:\s+\(?\d{4}\)?)?$/i;
+const INTERN_WORD = /^(?:[\w&.+' -]*\s)?(?:intern|internship)(?:\s+\(?\d{4}\)?)?$/i;
 const INTERN_TAIL =
-  /^(?:summer\s+|winter\s+|spring\s+|fall\s+)?(?:\d{4}\s+)?(?:interns?|internships?)(?:\s+\d{4})?$/i;
+  /^(?:summer\s+|winter\s+|spring\s+|fall\s+)?(?:\d{4}\s+)?(?:intern|internship)(?:\s+\d{4})?$/i;
+// A role that runs internships ("Recruiting Coordinator - Internship") is not an intern.
+const RUNS_INTERNS =
+  /\b(?:of|for|and|manager|director|recruiter|recruiting|coordinator|head|lead|program|talent|sourcer|partner)\b/i;
 const CONTRACT_TAIL = /^(?:contract|contractor|freelance|contract[- ]to[- ]hire)$/i;
 const CONTRACT =
   /\bcontract[- ]to[- ]hire\b|\bcontract\s+(?:role|position|basis)\b|\b\d+[- ]months?\s+contract\b|\(\s*(?:contract|contractor|freelance)\s*\)/i;
@@ -50,7 +53,8 @@ function parts(title: string): { head: string; tail: string; terms: string } {
  */
 export function employmentTypeFromTitle(title: string): EmploymentType | null {
   const { head, tail, terms } = parts(title);
-  if (INTERN_WORD.test(head) || INTERN_TAIL.test(tail)) return 'internship';
+  if (!RUNS_INTERNS.test(head) && (INTERN_WORD.test(head) || INTERN_TAIL.test(tail)))
+    return 'internship';
   if (CONTRACT.test(title) || CONTRACT_TAIL.test(terms)) return 'contract';
   if (
     TEMPORARY_HEAD.test(title) ||
