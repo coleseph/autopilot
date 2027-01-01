@@ -32,7 +32,7 @@ The cloud runner sends first for Greenhouse, Lever and Ashby: `chooseSendRoute` 
 2. **The four network checks** of [infra.md](infra.md), from a runner task in the deployed environment.
 3. **100 clean fixture runs** (section 1) on the commit that is deployed. Re-soak after any runner or adapter change.
 4. **The T-959 switch for the owner only,** one hiring system at a time.
-5. **20 watched runs per system** (section 2), on cole's own account and by cole's own choice of jobs. The pilot record holds minutes per attempt, image size and the checks met, without personal data; they give the cost per attempt and the share a server can finish.
+5. **20 watched runs per system** (section 2), on cole's own account and by cole's own choice of jobs. After each run, record what it cost with `app_record_pilot_measure` ([zero-click-pilot.md](zero-click-pilot.md), step 4): the pilot record then holds the minutes, the image size and the check met for each attempt, without personal data; they give the cost per attempt and the share a server can finish.
 6. **The reviewer's date** (section 3), after the runs.
 7. **Only then the switch for others,** as under Opening to others, and for a system that opens to everyone, three zones first (Network size below).
 
