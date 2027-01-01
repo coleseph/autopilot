@@ -58,7 +58,7 @@ The runner has a network of its own in each environment. Its range was chosen on
 1. Set the repository variable `AWS_PROD_AUTO_RUNNER_ZONES` to `3` (the CDK setting `prodAutoRunnerZones`) and run `cdk diff`. The diff must only ADD subnets, route tables, NAT gateways and firewall endpoints in zones b and c. If any subnet of zone a is replaced or its block changes, stop: the test `T-759 AC 6` should have caught it.
 2. The network firewall has `subnetChangeProtection` on in prod (`retainData`), so the deploy will probably be refused. Switch it off for this one change and back on straight after.
 3. Deploy, then repeat the four network checks of [infra.md](infra.md) from a task in each new zone.
-4. The fixed cost rises from about $375 to about $1,050 a month (estimates).
+4. The fixed cost of the runner network rises from about $390 to about $1,110 a month (priced from the stack with nothing running: per zone a firewall endpoint 288, a NAT gateway 33 and interface endpoints 37, and once the attempt API's load balancers 33). The environment's monthly budget follows by itself: `monthlyBudgetUsd` is raised by `RUNNER_ZONE_BUDGET_USD` (625) for each runner zone, where the lane is deployed (`infra/src/config.ts`; test `T-759 AC 7` in `infra/test/cost-floor.test.ts`).
 
 With one zone, an outage of that zone pauses automatic sending; nothing is sent wrongly, and attempts wait.
 
