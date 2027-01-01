@@ -29,6 +29,18 @@ export const INTRO_TARGET_SECONDS: Readonly<Record<IntroAnswerKind, number>> = {
   career_change: 45,
 };
 
+/**
+ * The question in the reviewed common pack that the existing practice rubric scores an answer of
+ * this kind against (packages/intents/interview-packs/_common.yaml). A fair-table answer, a gap and
+ * a change of career have no question there, so they get the clock only.
+ */
+export const INTRO_PRACTICE_KEY: Readonly<Partial<Record<IntroAnswerKind, string>>> = {
+  intro_30: 'common:common-iq-01',
+  intro_90: 'common:common-iq-01',
+  why_company: 'common:common-iq-02',
+  why_leaving: 'common:common-iq-03',
+};
+
 /** What a finished request says. One fixed sentence for each reason; none names the person's words. */
 export function introRequestText(r: IntroRequestView): string {
   if (r.status === 'queued') return 'Writing your answer…';

@@ -1,21 +1,23 @@
 import {
   INTRO_KIND_LABEL,
+  INTRO_PRACTICE_KEY,
   INTRO_NEEDS_WORDS,
   introRequestText,
 } from '@autopilot/app-client/introduce';
 import { INTRO_ANSWER_KINDS, INTRO_PROFILE_MAX, type IntroVersionView } from '@autopilot/contracts';
-import { ActionForm, Badge, EmptyState, ErrorState, PageHeader } from '@autopilot/ui';
+import { ActionForm, Badge, Button, EmptyState, ErrorState, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { TurnOnAi } from '../../../../components/turn-on-ai.js';
 import { getIntroduceSource } from '../../../../introduce/source.js';
 import { getSession } from '../../../../lib/session.js';
+import { startPractice } from '../practice/actions.js';
 import { deleteIntro, editIntro, requestIntro } from './actions.js';
 import { IntroTimer } from './intro-timer.js';
 
 export const metadata: Metadata = { title: 'Introduce yourself' };
 export const dynamic = 'force-dynamic';
 
-function Version({ v }: { readonly v: IntroVersionView }) {
+function Version({ v, aiAllowed }: { readonly v: IntroVersionView; readonly aiAllowed: boolean }) {
   return (
     <li data-testid="intro-version">
       <h3>
@@ -25,6 +27,15 @@ function Version({ v }: { readonly v: IntroVersionView }) {
       <p data-testid="intro-text">{v.text}</p>
       <p>{String(v.seconds)} seconds spoken</p>
       <IntroTimer kind={v.kind} />
+      {!aiAllowed || INTRO_PRACTICE_KEY[v.kind] === undefined ? null : (
+        <form action={startPractice}>
+          <input type="hidden" name="questionKey" value={INTRO_PRACTICE_KEY[v.kind]} />
+          <input type="hidden" name="mode" value="text" />
+          <Button type="submit" variant="secondary">
+            Practise with feedback
+          </Button>
+        </form>
+      )}
       <ActionForm action={editIntro} submitLabel="Save my edit" variant="secondary">
         <input type="hidden" name="versionId" value={v.id} />
         <label>
@@ -110,7 +121,7 @@ export default async function IntroducePage() {
       ) : (
         <ul aria-label="Your answers">
           {versions.map((v) => (
-            <Version key={v.id} v={v} />
+            <Version key={v.id} v={v} aiAllowed={aiAllowed} />
           ))}
         </ul>
       )}

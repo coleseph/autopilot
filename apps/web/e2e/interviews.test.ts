@@ -352,6 +352,10 @@ describe('introduce yourself (T-846)', () => {
       .filter({ hasText: /short|long|On time/ })
       .first()
       .waitFor();
+
+    // Practising with feedback starts a session on the existing practice screen (same rubric).
+    await page.getByRole('button', { name: 'Practise with feedback' }).first().click();
+    await page.waitForURL(/\/interviews\/practice\/[^/]+$/u);
     await page.close();
   });
 });
