@@ -32,7 +32,7 @@ describe('runner network', () => {
   it('is its own VPC, outside the main VPC range', () => {
     const vpcs = all.filter(([, r]) => r.Type === 'AWS::EC2::VPC');
     const cidrs = vpcs.map(([, r]) => r.Properties?.CidrBlock);
-    expect(cidrs).toContain('10.30.0.0/23');
+    expect(cidrs).toContain('10.30.0.0/19');
     expect(cidrs).toContain('10.10.0.0/16');
   });
 
@@ -41,8 +41,9 @@ describe('runner network', () => {
     const runnerDefaults = routes.filter((r) =>
       JSON.stringify(r.RouteTableId).includes('RunnerNetworkVpcrunner'),
     );
-    // One default route per vendor subnet per AZ (3 vendors x 2 AZs), nothing else in those tables.
-    expect(runnerDefaults).toHaveLength(AUTO_VENDORS.length * 2);
+    // One default route per vendor subnet per zone built (3 vendors, one zone: T-759), nothing
+    // else in those tables.
+    expect(runnerDefaults).toHaveLength(AUTO_VENDORS.length);
     for (const r of runnerDefaults) {
       expect(r.DestinationCidrBlock).toBe('0.0.0.0/0');
       expect(r.VpcEndpointId).toBeDefined();
@@ -63,7 +64,7 @@ describe('runner network', () => {
     expect(pin.RuleGroup.RulesSource.RulesString).toBe(vendorPinRules());
     const ipSets: Record<string, { Definition: unknown[] }> = pin.RuleGroup.RuleVariables.IPSets;
     expect(Object.keys(ipSets).sort()).toEqual(AUTO_VENDORS.map(vendorNetVar).sort());
-    for (const v of AUTO_VENDORS) expect(ipSets[vendorNetVar(v)]?.Definition).toHaveLength(2);
+    for (const v of AUTO_VENDORS) expect(ipSets[vendorNetVar(v)]?.Definition).toHaveLength(1);
     const policy = props(byType('AWS::NetworkFirewall::FirewallPolicy')[0]).FirewallPolicy;
     expect(policy.StatefulDefaultActions).toEqual([
       'aws:drop_established',
@@ -224,7 +225,7 @@ describe('CO-17 vendor subnet capacity', () => {
     const subnets = byType('AWS::EC2::Subnet').map(props);
     for (const v of AUTO_VENDORS) {
       const mine = subnets.filter((sn) => JSON.stringify(sn.Tags).includes(`runner-${v}`));
-      expect(mine, v).toHaveLength(2);
+      expect(mine, v).toHaveLength(1);
       for (const sn of mine)
         expect(sn.CidrBlock).toMatch(new RegExp(`/${String(VENDOR_SUBNET_MASK)}$`, 'u'));
     }

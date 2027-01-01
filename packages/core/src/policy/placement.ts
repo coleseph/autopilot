@@ -72,6 +72,10 @@ export const PLACEMENT_REASON_CODES = [
   'interactive_check',
   'account_required',
   'certification_question',
+  'employer_unanswered',
+  'employer_never',
+  'employer_uncertain',
+  'company_unconfirmed',
   'company_blocked',
   'org_new',
   'review_chosen',
@@ -146,6 +150,9 @@ const PLACED_REFUSALS: ReadonlySet<CoverRefusal> = new Set<CoverRefusal>([
   'daily_limit_reached',
   'unconfirmed_risky_answer',
   'certification_question',
+  'employer_unanswered',
+  'employer_never',
+  'employer_uncertain',
   'company_blocked',
   'org_new',
   'no_approval',
@@ -319,6 +326,45 @@ const RULES: readonly Rule[] = [
           'click',
           'One click: the form asks you to certify this application.',
           'certification',
+        )
+      : null,
+  // T-998: the current employer. Nothing goes out by itself until the person has answered, and never
+  // to the employer they chose to leave alone. The messages carry no name (the name is never_llm).
+  (i) =>
+    refused(i, 'employer_unanswered')
+      ? reason(
+          'employer_unanswered',
+          'click',
+          'One click: we need to know who you work for now before anything is sent for you. Answer that first.',
+          'user_choice',
+        )
+      : null,
+  (i) =>
+    refused(i, 'employer_never')
+      ? reason(
+          'employer_never',
+          'click',
+          'One click: this is your current employer, and you chose never to apply there automatically.',
+          'user_choice',
+        )
+      : null,
+  (i) =>
+    refused(i, 'employer_uncertain')
+      ? reason(
+          'employer_uncertain',
+          'click',
+          'One click: this company may be your current employer. Confirm before anything is sent for you.',
+          'user_choice',
+        )
+      : null,
+  // T-894 D5: a board somebody added and nobody confirmed. Never automatic; the person may send.
+  (i) =>
+    !i.companyConfirmed
+      ? reason(
+          'company_unconfirmed',
+          'click',
+          'One click: you added this page and we have not confirmed it belongs to this company.',
+          'user_choice',
         )
       : null,
   // T-969 D11: the candidate can still apply to a company they hide from, but only by choosing to.

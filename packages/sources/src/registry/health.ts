@@ -2,7 +2,9 @@
  * Board health probes (T-304). One conditional GET against the ATS's documented public board API,
  * through the shared polite fetcher, so per-host limits hold across all boards and users (AB-04).
  */
+import { assertHostLabel, assertSlug } from '../ats/common.js';
 import type { Fetcher } from '../core/fetcher.js';
+import { FetchPolicyError } from '../core/net-policy.js';
 
 export type HealthOutcome =
   | { readonly kind: 'ok'; readonly etag?: string | undefined }
@@ -15,9 +17,28 @@ export type HealthOutcome =
 export const RETIRE_AFTER_GONE = 3;
 export const RETIRE_AFTER_ERRORS = 20;
 
+/**
+ * The probe address of a board, for every connector (T-829). Recruitee boards are a host of their
+ * own, so a company that does not exist has no DNS answer (read as gone below). SmartRecruiters
+ * answers 200 with no postings for an unknown company, so it can only show that the system is up.
+ */
 export function probeUrl(ats: string, slug: string): string | undefined {
+  try {
+    return probeUrlOf(ats, slug);
+  } catch {
+    return undefined; // a slug the connector would refuse is never put in an address
+  }
+}
+
+function probeUrlOf(ats: string, slug: string): string | undefined {
   const s = encodeURIComponent(slug);
   switch (ats) {
+    case 'recruitee':
+      return `https://${assertHostLabel(slug)}.recruitee.com/api/offers/`;
+    case 'smartrecruiters':
+      return `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(assertSlug(slug))}/postings?limit=1`;
+    case 'workable':
+      return `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(assertSlug(slug))}`;
     case 'greenhouse':
       return `https://boards-api.greenhouse.io/v1/boards/${s}`;
     case 'lever':
@@ -27,6 +48,11 @@ export function probeUrl(ats: string, slug: string): string | undefined {
     default:
       return undefined;
   }
+}
+
+function noSuchHost(err: unknown): boolean {
+  if (err instanceof FetchPolicyError) return err.code === 'dns_no_answer';
+  return err instanceof Error && (err as { code?: unknown }).code === 'ENOTFOUND';
 }
 
 export async function probeBoard(
@@ -46,6 +72,11 @@ export async function probeBoard(
     if (res.status === 404 || res.status === 410) return { kind: 'gone' };
     return { kind: 'error', reason: `status_${String(res.status)}` };
   } catch (err) {
+    // A Recruitee company that does not exist has no host: the same fact as a 404 elsewhere. Only a
+    // definite "no such name" counts: `dns.lookup` (the system resolver) answers ENOTFOUND for a name
+    // or address that does not exist, and a resolver that returns nothing gives `dns_no_answer`. A
+    // temporary failure (EAI_AGAIN, a timeout) is a different code and stays an error.
+    if (board.ats === 'recruitee' && noSuchHost(err)) return { kind: 'gone' };
     return { kind: 'error', reason: err instanceof Error ? err.name : 'error' };
   }
 }

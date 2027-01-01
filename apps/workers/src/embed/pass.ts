@@ -5,6 +5,7 @@
  * a database transaction, and a failed pass leaves everything it did not finish still listed, so the
  * next pass picks it up.
  */
+import { mayLeaveForModel } from '@autopilot/core';
 import {
   claimJobsToEmbed,
   listFactsToEmbed,
@@ -14,6 +15,7 @@ import {
   setFactEmbedding,
   upsertJobEmbeddings,
   type DataAccess,
+  type FactToEmbed,
   type Tx,
 } from '@autopilot/db';
 import { drain, halves } from '../processing/drain.js';
@@ -160,6 +162,28 @@ export async function runEmbedJobsPass(
   return { embedded: s.done, pruned, costUsdMicros, budgetExhausted, skippedStale: 0 };
 }
 
+const MAX_REFUSED_PAGES = 5;
+
+/**
+ * T-741 D11: a fact is embedded only when the screen says clean or the person's mark fits its text
+ * (rows from before the gate have no mark). A refused fact stays without a vector and is skipped
+ * for the rest of the run, so refused facts never fill the page.
+ */
+async function listFactsThatMayLeave(
+  data: DataAccess,
+  userId: string,
+  limit: number,
+): Promise<FactToEmbed[]> {
+  const skip: string[] = [];
+  for (let page = 0; page < MAX_REFUSED_PAGES; page += 1) {
+    const listed = await data.withUserTx(userId, (tx) => listFactsToEmbed(tx, limit, skip));
+    const allowed = listed.filter((f) => mayLeaveForModel([f.text], f.aboutWorkHash));
+    if (allowed.length > 0 || listed.length === 0) return allowed;
+    skip.push(...listed.map((f) => f.id));
+  }
+  return [];
+}
+
 /** Embeds one user's facts that have no vector yet. Runs for the user, inside their RLS scope. */
 export async function runEmbedFactsPass(
   deps: EmbedDeps,
@@ -167,9 +191,7 @@ export async function runEmbedFactsPass(
   options: { readonly limit?: number } = {},
 ): Promise<EmbedSummary> {
   const { data, embedder } = deps;
-  const facts = await data.withUserTx(userId, (tx) =>
-    listFactsToEmbed(tx, options.limit ?? DEFAULT_LIMIT),
-  );
+  const facts = await listFactsThatMayLeave(data, userId, options.limit ?? DEFAULT_LIMIT);
   if (facts.length === 0) {
     return { embedded: 0, pruned: 0, costUsdMicros: 0, budgetExhausted: false, skippedStale: 0 };
   }

@@ -28,6 +28,7 @@ import {
 } from '@autopilot/llm-gateway';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
+import { aboutWorkMark } from '@autopilot/core';
 import { runEmbedFactsPass, runEmbedJobsPass } from './pass.js';
 
 import { testTraceOrigin } from '@autopilot/contracts/testing';
@@ -264,6 +265,35 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
         [never],
       );
       expect(r.rows[0]?.has).toBe(false);
+    });
+
+    it('T-741 D11: embeds an unsure text only with the person’s mark, and refused facts do not fill the page', async () => {
+      const { embedder } = embedderOf();
+      const text = 'a veterans charity';
+      const old = await fact(userB, text, 'h7');
+      const marked = await fact(userB, text, 'h8');
+      await tdb.pool.query('UPDATE experience_facts SET about_work_hash = $2 WHERE id = $1', [
+        marked,
+        aboutWorkMark([text]),
+      ]);
+      // A page of one: the refused row must not hide the marked one behind it.
+      expect((await runEmbedFactsPass({ data, embedder }, userB, { limit: 1 })).embedded).toBe(1);
+      const has = async (id: string) =>
+        (
+          await tdb.pool.query<{ has: boolean }>(
+            'SELECT embedding IS NOT NULL AS has FROM experience_facts WHERE id = $1',
+            [id],
+          )
+        ).rows[0]?.has;
+      expect(await has(marked)).toBe(true);
+      expect(await has(old)).toBe(false);
+      // An edit that leaves the mark behind no longer fits.
+      await tdb.pool.query(
+        "UPDATE experience_facts SET text = 'adults with autism', text_hash = 'h9', embedding = NULL WHERE id = $1",
+        [marked],
+      );
+      expect((await runEmbedFactsPass({ data, embedder }, userB)).embedded).toBe(0);
+      expect(await has(marked)).toBe(false);
     });
 
     it('drops a vector computed from text that changed during the call', async () => {

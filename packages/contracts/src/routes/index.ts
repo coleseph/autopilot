@@ -60,7 +60,17 @@ import {
   experienceItemCreate,
   experienceItemDelete,
   experienceItemUpdate,
+  experienceResumeFile,
+  experienceResumeGet,
+  experienceScreen,
 } from './experience';
+import {
+  experienceNotesAnswer,
+  experienceNotesConfirm,
+  experienceNotesCreate,
+  experienceNotesCurrent,
+  experienceNotesDelete,
+} from './experience-notes';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -82,6 +92,7 @@ import {
 import {
   interviewsDismiss,
   interviewsLink,
+  interviewsKind,
   interviewsList,
   interviewsPrepPack,
   interviewsPrepPackRegenerate,
@@ -153,8 +164,16 @@ import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
+import {
+  savedSearchesCreate,
+  savedSearchesDelete,
+  savedSearchesList,
+  savedSearchesPatch,
+} from './saved-searches';
+import { currentEmployerGet, currentEmployerPatch, currentEmployerPut } from './current-employer';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
+import { startClear, startFacts, startGet } from './start';
 import {
   sendApprovalGet,
   sendApprovalGrant,
@@ -204,6 +223,14 @@ export const routes = {
   'experience.itemCreate': experienceItemCreate,
   'experience.itemUpdate': experienceItemUpdate,
   'experience.itemDelete': experienceItemDelete,
+  'experience.resumeGet': experienceResumeGet,
+  'experience.resumeFile': experienceResumeFile,
+  'experience.screen': experienceScreen,
+  'experience.notesCreate': experienceNotesCreate,
+  'experience.notesCurrent': experienceNotesCurrent,
+  'experience.notesAnswer': experienceNotesAnswer,
+  'experience.notesConfirm': experienceNotesConfirm,
+  'experience.notesDelete': experienceNotesDelete,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
   'files.get': filesGet,
@@ -251,6 +278,7 @@ export const routes = {
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
   'interviews.link': interviewsLink,
+  'interviews.kind': interviewsKind,
   'interviews.list': interviewsList,
   'interviews.schedule': interviewsSchedule,
   'interviews.thankYou': interviewsThankYou,
@@ -282,9 +310,19 @@ export const routes = {
   'notifications.nativePushStatus': notificationsNativePushStatus,
   'companyPages.list': companyPagesList,
   'companyPages.create': companyPagesCreate,
+  'start.get': startGet,
+  'start.facts': startFacts,
+  'start.clear': startClear,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
+  'savedSearches.list': savedSearchesList,
+  'savedSearches.create': savedSearchesCreate,
+  'savedSearches.patch': savedSearchesPatch,
+  'savedSearches.delete': savedSearchesDelete,
+  'currentEmployer.get': currentEmployerGet,
+  'currentEmployer.patch': currentEmployerPatch,
+  'currentEmployer.put': currentEmployerPut,
   'sendApproval.get': sendApprovalGet,
   'sendApproval.grant': sendApprovalGrant,
   'sendApproval.narrow': sendApprovalNarrow,

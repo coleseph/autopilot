@@ -2,7 +2,15 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { decide, type Facts, isCarrier, overlap, REQUIRED_CHECKS, workspaceDeps } from './queue.ts';
+import {
+  decide,
+  type Facts,
+  isCarrier,
+  overlap,
+  REQUIRED_CHECKS,
+  sayOf,
+  workspaceDeps,
+} from './queue.ts';
 
 const good: Facts = {
   labels: ['merge-queue'],
@@ -98,6 +106,17 @@ describe('carriers', () => {
     ])
       expect(isCarrier(p)).toBe(true);
     expect(isCarrier('packages/core/src/index.ts')).toBe(false);
+  });
+});
+
+describe('the log of a queue run', () => {
+  it('T-887: says that a conflict waits for the train, and names the work it does start', () => {
+    const prep = { do: 'prep', why: 'it conflicts with main' } as const;
+    expect(sayOf(prep, false)).toBe('prep: it conflicts with main');
+    expect(sayOf(prep, true)).toBe(
+      'wait: it conflicts with main, and main is taken in once the train has landed',
+    );
+    expect(sayOf({ do: 'merge' }, false)).toBe('ready');
   });
 });
 

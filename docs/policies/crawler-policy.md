@@ -9,6 +9,15 @@
 - One page of an employer's own careers site, only to repair a link (T-822): when a posting's careers link is `http`, we ask the `https` form of that link once per host and refresh, as a crawled page (robots.txt and the `company` limits apply). If it answers, the link is stored as `https`; if not, or if it is refused, the hiring system's own page for the posting is stored instead. Nothing is retried and no page content is kept. One refresh checks at most 5 different hosts this way; past that, the hiring system's own page is stored without asking. LinkedIn, Indeed and Glassdoor are never asked, and a link to one of them on a hiring system's board is replaced by the system's own page.
 - Never LinkedIn, Indeed or Glassdoor (ADR-0011).
 - Never anything behind a login, CAPTCHA, bot challenge or email code.
+- A further hiring system (T-973: Workday, Personio, JazzHR, BambooHR, Teamtailor, iCIMS) only after its terms and robots.txt are read and a note in `packages/sources/src/ats/reading-notes.ts` says it may be read. The note names the terms address and the day it was read. A test refuses a reader without such a note.
+
+### Hiring systems we do not read
+
+| System  | Read on    | Why not                                                                                                                                                                                                                                                             | What would change it                                                            |
+| ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Workday | 2026-12-31 | Workday documents no public listings API. Its Online Terms of Service (last updated 08/13/2026) forbid robots, data gathering and unapproved applications on its sites, and do not say whether employers' careers sites on myworkdayjobs.com are among those sites. | A lawyer's answer on whether the terms reach those sites, or Workday's consent. |
+
+A person can still add a Workday job by its link, and applying there stays with the person (ADR-0003).
 
 ## Per-host limits
 

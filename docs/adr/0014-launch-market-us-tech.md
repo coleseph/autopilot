@@ -1,6 +1,6 @@
 # ADR-0014 — Launch market: US tech and tech-adjacent roles
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by ADR-0041
 - **Date:** 2026-12-19
 - **Deciders:** cole
 - **Source:** D-14

@@ -652,6 +652,46 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
       expect((await rows())[0]?.cancelled_at).not.toBeNull();
     });
 
+    it('AC 3: an unauthenticated cancel, or one from another organizer, changes nothing', async () => {
+      const uid = 't847-evt-forged@cal.example';
+      const forged = (method: string, sequence: number, organizer: string): string =>
+        ics(method, sequence, '20261230T090000')
+          .replace('t847-evt@cal.example', uid)
+          .replace('dana.r@hooli.example', organizer);
+      google.deliver(box, {
+        ...MAIL.interview,
+        calendar: forged('REQUEST', 0, 'dana.r@hooli.example'),
+      });
+      await push(box);
+      await drain();
+      const state = async () =>
+        (
+          await tdb.pool.query<{ cancelled_at: Date | null; sequence: number }>(
+            `SELECT i.cancelled_at, v.sequence FROM interview_items i
+               JOIN interview_invitations v ON v.interview_item_id = i.id
+              WHERE v.ical_uid = $1`,
+            [uid],
+          )
+        ).rows[0];
+      expect(await state()).toMatchObject({ cancelled_at: null, sequence: 0 });
+      // Same organizer but the mail fails authentication.
+      google.deliver(box, {
+        ...MAIL.interview,
+        auth: 'none',
+        calendar: forged('CANCEL', 5, 'dana.r@hooli.example'),
+      });
+      // Authenticated, but a different organizer.
+      google.deliver(box, {
+        from: MAIL.interview.from,
+        subject: 'Canceled: Product Designer',
+        text: 'This event has been canceled.',
+        calendar: forged('CANCEL', 6, 'mallory@phish.example'),
+      });
+      await push(box);
+      await drain();
+      expect(await state()).toMatchObject({ cancelled_at: null, sequence: 0 });
+    });
+
     it('a link from an unauthenticated sender is not kept', async () => {
       google.deliver(box, {
         ...MAIL.interview,

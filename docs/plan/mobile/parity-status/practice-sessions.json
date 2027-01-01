@@ -1,0 +1,5 @@
+{
+  "feature": "Practice sessions",
+  "screen": "apps/mobile/src/app/interviews/practice/[sessionId].tsx",
+  "test": "apps/mobile/src/practice/voice-panel.test.tsx"
+}

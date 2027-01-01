@@ -59,3 +59,13 @@ Criterion 3 is in place now: the `casa-revalidation` job in `.github/workflows/s
 - Google Workspace user data and developer policy (Gmail approved uses, Limited Use, required security measures): https://developers.google.com/workspace/gmail/api/policy
 - Google API Services User Data Policy: https://developers.google.com/terms/api-services-user-data-policy
 - Anthropic Commercial Terms ("Anthropic may not train models on Customer Content from Services"): https://www.anthropic.com/legal/commercial-terms
+
+## Gmail is off until this is recorded (T-1018, ADR-0043)
+
+Google's approval no longer blocks the launch. It blocks one thing: offering the Gmail connection. `status.json`
+has `gmailOffered` (false until all of the following are dated) plus `letterOfValidationOn`,
+`restrictedScopeApprovedOn` and `addendumAnswerRecordedOn` (the answer to question 39 of the lawyer list: whether
+Google's Workspace AI Tools Addendum from 2027-02-01 covers our sorting). Gate G10 fails only when `gmailOffered`
+is true or missing without all three. Prod infra refuses the four `prodGmail*` settings while they are not
+recorded, so no prod page can offer the connection. The limit of 100 counts everyone who ever connected
+(`gmail_connect_ledger`), not only the connections that exist now.

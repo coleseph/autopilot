@@ -40,6 +40,7 @@ export const LANE_REASON_CODES = [
   'profile_one_tap',
   'auto_unavailable',
   'auto_not_confirmed',
+  'company_unconfirmed',
   'ats_not_auto',
   'form_not_checked',
   'mapping_unconfirmed',
@@ -144,6 +145,13 @@ const RULES: readonly Rule[] = [
   (i) =>
     !i.autoConfirmed
       ? oneTap('auto_not_confirmed', 'One-tap: turn on Auto for this profile to skip review.')
+      : null,
+  (i) =>
+    !i.companyConfirmed
+      ? oneTap(
+          'company_unconfirmed',
+          'One-tap: you added this page and we have not confirmed it belongs to this company.',
+        )
       : null,
   (i) =>
     i.ats.kind === null || !AUTO_ATS.has(i.ats.kind)
