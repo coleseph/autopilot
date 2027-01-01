@@ -132,3 +132,25 @@ job. This is accepted: it ends by itself. The contract migration that drops `com
 ## User-added pages before the visibility filters (T-894)
 
 A careers page a person adds stays unconfirmed until an import or staff confirm it, and only that person sees its jobs. Boards written before T-894 have no record of who added them, so run `pnpm ops:backfill-user-boards` once with the worker connection before the first deploy of the filters. It gives each such board a company named from the board, moves its jobs, and records the person who added it. It is safe to run again and does not use the network. It prints `{"fixed":n,"remaining":n}`; `remaining` should be 0.
+
+## Two boards with one source key (T-971)
+
+Every board has one source key in `company_boards.source_key`: `ats:<system>:<slug>` for a board on
+a hiring system, `site:<host>` for a careers page and `feed:<name>:<slug>` for a feed reader. The
+database derives it from `ats`, `slug` and `url` on every insert and change, and a unique index
+refuses a second row for the same source. Nobody writes the column by hand.
+
+The migration that added the key stops when two existing rows share one, for example
+`greenhouse/Acme` and `greenhouse/acme`, or `www.acme.com` and `acme.com` as careers pages. Its
+error lists each key with the ids of its rows. Code never merges them, because jobs, matches and
+people's own boards hang on each row. For each key:
+
+1. Look at both rows and their open jobs:
+   `SELECT id, ats, slug, url, retired_at, confirmed_via, (SELECT count(*) FROM jobs j WHERE j.board_id = b.id AND j.closed_at IS NULL) FROM company_boards b WHERE id IN (...)`.
+2. Keep the row that is confirmed, or else the one with open jobs. Give the other a slug that says
+   what it is, for example `UPDATE company_boards SET slug = slug || '.dup', retired_at = coalesce(retired_at, now()) WHERE id = '<the other id>'`.
+   A retired board is not crawled, and its jobs close with the next sweep.
+3. Run the migration again.
+
+After the migration the same case cannot be created: an import or a person who names a known source
+another way gets the existing board.

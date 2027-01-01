@@ -2,6 +2,7 @@
 import { ID } from './shared.js';
 
 const STATUS = {
+  offered: true,
   connected: true,
   status: 'active',
   mode: 'dry_run',

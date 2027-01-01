@@ -47,12 +47,16 @@ export const employerOrgs = pgTable(
     id: pk(), // S1
     name: text('name').notNull(), // S1
     verificationStatus: text('verification_status').notNull().default('unverified'), // S1
+    kind: text('kind').notNull().default('employer'), // S1: employer | school | student_org (T-837)
     createdBy: uuid('created_by')
       .notNull()
       .references(() => employerUsers.id), // S1
     ...timestamps(),
   },
-  (t) => [index('employer_orgs_created_by_idx').on(t.createdBy)],
+  (t) => [
+    index('employer_orgs_created_by_idx').on(t.createdBy),
+    check('employer_orgs_kind_ck', sql`${t.kind} IN ('employer', 'school', 'student_org')`),
+  ],
 );
 
 /** employer_memberships (employer, T-965). Who belongs to which organisation, with which role (D7). */
