@@ -8,6 +8,8 @@
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { type BrowserDriver } from '@autopilot/ats-core';
 import { startFixtureServer, type FixtureServer } from '@autopilot/fixtures-ats';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { S3_VALUES, TYPED_VALUES } from '@autopilot/ats-adapters/testing';
@@ -171,6 +173,78 @@ describe('T-409 runner (fixture, ENV=test)', () => {
     });
     expect(out.outcome).toBe('failed');
     expect(fake.log.filter((l) => l === 'result')).toHaveLength(1);
+  });
+});
+
+describe('a bot check that could not load (ADR-0034, Security 2027-01-01 finding 1a)', () => {
+  const page = (body: string) =>
+    new Promise<{ url: string; close: () => void }>((resolve) => {
+      const site = createServer((_req, res) => {
+        res.setHeader('content-type', 'text/html');
+        res.end(`<!doctype html><title>form</title><form><input name="email"></form>${body}`);
+      });
+      site.listen(0, '127.0.0.1', () => {
+        const { port } = site.address() as AddressInfo;
+        resolve({ url: `http://127.0.0.1:${String(port)}/`, close: () => site.close() });
+      });
+    });
+
+  it('T-1022 AC 1: a page whose only trace of a check is a script we block is remembered as unclassified, by vendor name only', async () => {
+    const site = await page(
+      '<script src="https://www.google.com/recaptcha/api.js?render=k"></script>' +
+        '<script src="https://js.hcaptcha.com/1/api.js"></script>',
+    );
+    const opened = await opener(browser, { deployment, logger: quiet })(site.url, '127.0.0.1');
+    // The detectors see nothing on this page: without the memory it would read as no check.
+    expect(await greenhouse.verify(opened.driver)).toEqual([]);
+    expect([...opened.blockedChecks()].sort()).toEqual(['hcaptcha', 'recaptcha']);
+    await opened.close();
+    site.close();
+  });
+
+  it('a page that asks for no check, or for another blocked address, is not held back', async () => {
+    const site = await page('<script src="https://www.google.com/maps/embed.js"></script>');
+    const opened = await opener(browser, { deployment, logger: quiet })(site.url, '127.0.0.1');
+    expect(opened.blockedChecks()).toEqual([]);
+    await opened.close();
+    site.close();
+  });
+
+  /** The real page and runner, with the check reported as blocked from the nth time it is asked. */
+  const blockedFrom = (nth: number) => {
+    const c = counting(opener(browser, { deployment, logger: quiet }));
+    let asked = 0;
+    const open = async (url: string, host: string): Promise<OpenedPage> => {
+      const opened = await c.open(url, host);
+      return { ...opened, blockedChecks: () => ((asked += 1) >= nth ? ['recaptcha'] : []) };
+    };
+    return { open, calls: c.calls };
+  };
+
+  it.each([
+    ['when the page opens: no action on the page at all', 1],
+    ['after the fill: nothing is asked of the click gate', 2],
+    ['at the last look before the click: no permission is asked and nothing is clicked', 3],
+  ])('T-1022 AC 1: the run stops %s', async (_when, nth) => {
+    const fake = fakeApi(await bundleFor(server, 'standard'), {
+      allowed: true,
+      policyVersion: 'lane-v1',
+    });
+    const b = blockedFrom(nth);
+    const before = server.store.list().length;
+    const { result: out } = await runAttempt({
+      api: fake.api,
+      adapters,
+      open: b.open,
+      deployment,
+      logger: quiet,
+    });
+    expect(out).toMatchObject({ outcome: 'challenge', challenge: 'captcha' });
+    expect(fake.log).toEqual(['bundle', 'result']);
+    if (nth === 1) expect(b.calls).toEqual([]);
+    expect(server.store.list().length).toBe(before);
+    // The report names no vendor, address or page text: counts and enums only.
+    expect(JSON.stringify(fake.reported())).not.toMatch(/recaptcha|google/u);
   });
 });
 

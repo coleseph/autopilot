@@ -15,6 +15,7 @@ import {
   type AtsAdapter,
   type AtsKind,
   type BrowserDriver,
+  type CheckVendor,
   type Deployment,
   type FillPlan,
   type GuardLogger,
@@ -27,6 +28,11 @@ export interface OpenedPage {
   readonly driver: BrowserDriver;
   /** The page's current URL host, for the end-of-run redirect check. */
   host(): string | null;
+  /**
+   * The bot check vendors a request of this page could not reach (blocked by us or failed), by
+   * name only. Not empty means the page's check may be missing: the page is unclassified.
+   */
+  blockedChecks(): readonly CheckVendor[];
   close(): Promise<void>;
 }
 
@@ -129,6 +135,13 @@ async function attempt(
   const first = await adapter.verify(driver);
   const early = first.find((i) => i.kind === 'challenge');
   if (early) return done('challenge', { challenge: challengeKind(early.detail), endHost: end() });
+  // A check that could not load can leave no trace on the page (ADR-0034): the page is then
+  // unclassified, and the run stops as for a check a person would see. Asked again before the
+  // fill is relied on and at the click, because a check may load late.
+  const unclassified = () => page.blockedChecks().length > 0;
+  const stop = (more: Partial<Result> = {}) =>
+    done('challenge', { ...more, challenge: 'captcha', endHost: end() });
+  if (unclassified()) return stop();
 
   const filled = await adapter.fill(driver, plan, {
     traceId: bundle.traceId,
@@ -145,6 +158,7 @@ async function attempt(
     needsYou: plan.needsYou.length,
     issues: filled.issues.length,
   };
+  if (unclassified()) return stop(counts);
   if (!plan.complete || filled.status !== 'filled')
     return done('aborted', { ...counts, endHost: end() });
 
@@ -157,6 +171,8 @@ async function attempt(
     // The server re-reads the switch inside the click gate and refuses; nothing here can skip it.
     autoKilled: () => Promise.resolve(false),
     approvalCheck: async () => {
+      // The last look before the click: no permission is asked for a page we cannot classify.
+      if (unclassified()) return { covered: false, reason: 'check_not_classified' };
       const decision = await clickGate();
       return decision.allowed || decision.reason !== 'approval_not_covered'
         ? { covered: true }
@@ -176,6 +192,7 @@ async function attempt(
     traceId: bundle.traceId,
   });
   const base = { ...counts, endHost: end() };
+  if (submitted.status !== 'submitted' && unclassified()) return stop(counts);
   switch (submitted.status) {
     case 'submitted':
       return done('submitted', base);

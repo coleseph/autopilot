@@ -36,6 +36,13 @@ The cloud runner sends first for Greenhouse, Lever and Ashby: `chooseSendRoute` 
 6. **The reviewer's date** (section 3), after the runs.
 7. **Only then the switch for others,** as under Opening to others, and for a system that opens to everyone, three zones first (Network size below).
 
+### Bot checks the runner cannot load (ADR-0034, Security's ruling of 2027-01-01)
+
+The runner's browser and firewall reach only the hiring system's own hosts and two asset domains. A bot check served from anywhere else (`www.google.com/recaptcha/`, hCaptcha, Cloudflare Turnstile) is blocked, and a blocked check can leave no trace on the page.
+
+- **No watched run on any system before the blocked-check stop is on main and deployed.** With it, a request to a known check vendor that was blocked or failed makes the page unclassified: the runner stops, fills or clicks nothing more, and the application goes back to the person with the link and the prepared answers (`checkVendorOfUrl` in packages/ats-core, `blockedChecks` in apps/runner). Only the vendor's name is kept. Without it the runner could click a form whose check we blocked, and the pilot record would say the form had none.
+- **A system's invisible-check switch (`passive_checks` on its T-959 row) stays `false` until its check can load as for any visitor.** That needs the hosts seen on that system's forms in the T-958 count added by exact name, per hiring system, never a wildcard, to the browser pin, the firewall and the DNS list alike; on `www.google.com` the browser allows only the path `/recaptcha/`. If the count shows a system needs a host we will not add, its switch stays `false`. The wiring that lets the runner pass such a form is its own item (T-1022) and is not built.
+
 ## Network size (T-759)
 
 The runner has a network of its own in each environment. Its range was chosen on 2026-12-31, before the first production deploy, because changing the range later replaces the whole network (ADR-0042). The numbers are in `infra/src/constructs/runner-network.ts` (`RUNNER_NETWORK`, `RUNNER_NETWORK_CIDR`) and a test pins every block (`infra/test/runner-network-range.test.ts`).
