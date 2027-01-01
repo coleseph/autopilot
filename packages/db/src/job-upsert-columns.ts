@@ -57,7 +57,8 @@ const pay = (column: string): SQL => {
 /** The plain upsert: the record is the whole posting, so the content hash and what hangs on it move. */
 export const WHOLE_POSTING = (boardId: string): SQL => sql`
         ${pay('comp_min')}, ${pay('comp_max')}, ${pay('pay_min')}, ${pay('pay_max')},
-        ${pay('comp_currency')}, description_text = EXCLUDED.description_text,
+        ${pay('comp_currency')}, ${pay('comp_period')}, ${pay('pay_orig_min')}, ${pay('pay_orig_max')},
+        description_text = EXCLUDED.description_text,
         -- T-821: pay the posting states is marked as such, also where it replaces pay read from the text.
         comp_source = CASE WHEN EXCLUDED.pay_min IS NOT NULL OR EXCLUDED.pay_max IS NOT NULL
                            THEN 'ats' ELSE jobs.comp_source END,
@@ -93,7 +94,8 @@ const listed = (column: string): SQL => {
 };
 
 const listPay = sql`${listed('comp_min')}, ${listed('comp_max')}, ${listed('pay_min')},
-  ${listed('pay_max')}, ${listed('comp_currency')},
+  ${listed('pay_max')}, ${listed('comp_currency')}, ${listed('comp_period')},
+  ${listed('pay_orig_min')}, ${listed('pay_orig_max')},
   comp_source = CASE WHEN EXCLUDED.pay_min IS NOT NULL OR EXCLUDED.pay_max IS NOT NULL
                      THEN 'ats' ELSE jobs.comp_source END`;
 

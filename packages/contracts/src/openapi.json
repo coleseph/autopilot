@@ -9824,6 +9824,20 @@
                                       { "type": "string", "enum": ["year", "month", "hour"] },
                                       { "type": "null" }
                                     ]
+                                  },
+                                  "original": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": { "type": "number" },
+                                          "max": { "type": "number" }
+                                        },
+                                        "required": ["min", "max"],
+                                        "additionalProperties": false
+                                      },
+                                      { "type": "null" }
+                                    ]
                                   }
                                 },
                                 "required": ["min", "max", "currency", "period"],
@@ -10204,6 +10218,20 @@
                                   "period": {
                                     "anyOf": [
                                       { "type": "string", "enum": ["year", "month", "hour"] },
+                                      { "type": "null" }
+                                    ]
+                                  },
+                                  "original": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": { "type": "number" },
+                                          "max": { "type": "number" }
+                                        },
+                                        "required": ["min", "max"],
+                                        "additionalProperties": false
+                                      },
                                       { "type": "null" }
                                     ]
                                   }
@@ -16965,9 +16993,31 @@
                                   "min": { "type": ["number", "null"] },
                                   "max": { "type": ["number", "null"] },
                                   "currency": { "type": ["string", "null"] },
-                                  "source": { "type": "string", "enum": ["ats", "text"] }
+                                  "source": { "type": "string", "enum": ["ats", "text"] },
+                                  "period": { "type": "string", "enum": ["year", "month", "hour"] },
+                                  "original": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": { "type": "number" },
+                                          "max": { "type": "number" }
+                                        },
+                                        "required": ["min", "max"],
+                                        "additionalProperties": false
+                                      },
+                                      { "type": "null" }
+                                    ]
+                                  }
                                 },
-                                "required": ["min", "max", "currency", "source"],
+                                "required": [
+                                  "min",
+                                  "max",
+                                  "currency",
+                                  "source",
+                                  "period",
+                                  "original"
+                                ],
                                 "additionalProperties": false
                               },
                               { "type": "null" }
@@ -17361,9 +17411,34 @@
                                     "min": { "type": ["number", "null"] },
                                     "max": { "type": ["number", "null"] },
                                     "currency": { "type": ["string", "null"] },
-                                    "source": { "type": "string", "enum": ["ats", "text"] }
+                                    "source": { "type": "string", "enum": ["ats", "text"] },
+                                    "period": {
+                                      "type": "string",
+                                      "enum": ["year", "month", "hour"]
+                                    },
+                                    "original": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "min": { "type": "number" },
+                                            "max": { "type": "number" }
+                                          },
+                                          "required": ["min", "max"],
+                                          "additionalProperties": false
+                                        },
+                                        { "type": "null" }
+                                      ]
+                                    }
                                   },
-                                  "required": ["min", "max", "currency", "source"],
+                                  "required": [
+                                    "min",
+                                    "max",
+                                    "currency",
+                                    "source",
+                                    "period",
+                                    "original"
+                                  ],
                                   "additionalProperties": false
                                 },
                                 { "type": "null" }

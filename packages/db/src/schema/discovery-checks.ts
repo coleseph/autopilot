@@ -30,6 +30,13 @@ export const employmentTypeChecks = (t: {
   ),
 ];
 
+/** T-830: the original figures come as a pair, the low one not above the high one. */
+export const payOrigCheck = (t: { payOrigMin: AnyPgColumn; payOrigMax: AnyPgColumn }) =>
+  check(
+    'jobs_pay_orig_ck',
+    sql`(${t.payOrigMin} is null) = (${t.payOrigMax} is null) and (${t.payOrigMin} is null or (${t.payOrigMin} >= 0 and ${t.payOrigMin} <= ${t.payOrigMax}))`,
+  );
+
 export const sourceTierCheck = (tier: AnyPgColumn) =>
   check(
     'jobs_source_tier_ck',
