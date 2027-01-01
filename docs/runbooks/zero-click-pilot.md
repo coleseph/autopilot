@@ -144,6 +144,8 @@ and refuses anything the record does not support.
    `SELECT app_set_send_route('<ats>', '<route>', 'owner', false, '<staff>', '<trace>');`
    From now on the daily health check must run for this route (see "Held" below).
 4. **Watch 20 runs.** The owner sends real applications of their own; a staff member watches each.
+   This step is production only, and every send goes through SubmitGate. No test, development or
+   staging environment ever runs it: nothing outside production submits to a real employer.
    After each one: `SELECT app_record_pilot_run('<attempt id>', NULL, '<none|passive|interactive>', '<staff>', '<trace>');`
    With `NULL` the database decides: the run is `ok` only if the page confirmed the send **and** an
    employer confirmation email was matched within 72 hours, so record a run three days after it. The

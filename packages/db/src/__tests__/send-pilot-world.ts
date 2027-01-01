@@ -104,6 +104,17 @@ export function sendPilotWorld() {
     ops((tx) =>
       recordPilotRun(tx, { attemptId, verdict: null, checkClass, actor: staff, traceId: trace() }),
     );
+  /** A watched run of the owner that went wrong: the count of ok runs starts again. */
+  const badRun = async (userId = cole) =>
+    ops(async (tx) =>
+      recordPilotRun(tx, {
+        attemptId: await settledAttempt(userId),
+        verdict: 'wrong_submit',
+        checkClass: null,
+        actor: staff,
+        traceId: trace(),
+      }),
+    );
   async function okRuns(n: number, checkClass: CheckClass = 'none', userId = cole) {
     for (let i = 0; i < n; i++) await watched(await settledAttempt(userId), checkClass);
   }
@@ -131,6 +142,9 @@ export function sendPilotWorld() {
     );
   const complete = (passive = false) =>
     ops((tx) => isRouteRecordComplete(tx, 'greenhouse', 'runner', passive));
+  /** What the deploy step records: the commit now running. A review is of this commit. */
+  const deployed = (commitSha = COMMIT) =>
+    tdb.pool.query('SELECT app_set_deployed_commit($1)', [commitSha]);
   const setOwner = (userId: string) =>
     ops((tx) => setSendPilotOwner(tx, { userId, actor: staff, traceId: trace() }));
 
@@ -164,9 +178,11 @@ export function sendPilotWorld() {
     settledAttempt,
     watched,
     okRuns,
+    badRun,
     census,
     review,
     complete,
+    deployed,
     setOwner,
   };
 }
