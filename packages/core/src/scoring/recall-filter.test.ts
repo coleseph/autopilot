@@ -114,3 +114,33 @@ describe('T-831 what the vector search may leave out for a person', () => {
     expect(recallFilterFor(open)).toEqual({});
   });
 });
+
+describe('T-830 the work types a person chose (AC 5)', () => {
+  const contract = seeker({ workTypes: ['contract'] });
+  const stated = (employmentType: string | null) => job({ employmentType });
+
+  it('T-830 AC 5: a person who chose contract gets no job stated as permanent or an internship', () => {
+    expect(hardFilter(stated('full_time'), contract, NOW)).toBe('work_type');
+    expect(hardFilter(stated('part_time'), contract, NOW)).toBe('work_type');
+    expect(hardFilter(stated('internship'), contract, NOW)).toBe('work_type');
+    expect(hardFilter(stated('contract'), contract, NOW)).toBeNull();
+    expect(hardFilter(stated('temporary'), contract, NOW)).toBeNull();
+  });
+
+  it('T-830 AC 5: a job that states no type stays, and an empty setting changes no match', () => {
+    expect(hardFilter(stated(null), contract, NOW)).toBeNull();
+    for (const t of ['full_time', 'part_time', 'contract', 'internship', 'temporary', null])
+      expect(hardFilter(stated(t), seeker({ workTypes: [] }), NOW)).toBeNull();
+    expect(recallFilterFor(seeker({ workTypes: [] })).employmentTypes).toBeUndefined();
+  });
+
+  it('T-830 AC 5: the search filter carries the allowed types, and the reference rule agrees with the hard filter', () => {
+    const spec = recallFilterFor(seeker({ workTypes: ['contract', 'internship'] }));
+    expect(spec.employmentTypes).toEqual(['contract', 'temporary', 'internship']);
+    const perm = recallFilterFor(seeker({ workTypes: ['permanent'] }));
+    const base = { seniority: null, remoteType: null, companyId: null, locations: [] };
+    expect(recallAdmits(perm, { ...base, employmentType: 'contract' })).toBe(false);
+    expect(recallAdmits(perm, { ...base, employmentType: 'part_time' })).toBe(true);
+    expect(recallAdmits(perm, { ...base, employmentType: null })).toBe(true);
+  });
+});
