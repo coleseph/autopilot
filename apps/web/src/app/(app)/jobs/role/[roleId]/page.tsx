@@ -1,7 +1,7 @@
 /** T-962: one job. Facts, the visa line, and every place it was posted; links only to https sources. */
 import { EmptyState, ErrorState, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
-import { loadRole } from '../../../../../lib/jobs-api.js';
+import { loadRole } from '../../../../../lib/job-search-api.js';
 import {
   FAILURE_TEXT,
   roleAgeText,

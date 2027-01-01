@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   searchJobs: vi.fn(),
   loadRole: vi.fn(),
 }));
+vi.mock('../../../lib/job-search-api.js', () => api);
 vi.mock('../../../lib/jobs-api.js', () => api);
 vi.mock('../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve({}) }));
 

@@ -5,7 +5,6 @@
  */
 import * as api from '@autopilot/app-client/jobs';
 import type {
-  JobSearchQuery,
   PostingReportReason,
   Profile,
   QueueSkipReason,
@@ -57,13 +56,4 @@ export function saveMatch(deps: ApiDeps, matchId: string, saved: boolean) {
 
 export function unskipMatch(deps: ApiDeps, matchId: string) {
   return api.unskipMatch((fn) => call(deps, fn), matchId);
-}
-
-/** T-962: search across every job, and one role with every place it was posted. */
-export function searchJobs(deps: ApiDeps, q: JobSearchQuery) {
-  return api.searchJobs((fn) => call(deps, fn), q);
-}
-
-export function loadRole(deps: ApiDeps, roleId: string) {
-  return api.loadRole((fn) => call(deps, fn), roleId);
 }
