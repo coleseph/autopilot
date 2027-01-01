@@ -51,7 +51,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    const single = 14 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
+    const single = 15 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
     expect(n).toBe(single + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
 
@@ -221,6 +221,13 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       Dimensions: [{ Name: 'outcome', Value: 'pot' }],
       Period: OPS_ALARMS.guestPotMinutes * 60,
       Threshold: 1,
+    });
+    // T-1014: three boards in a day that refuse our mail domain.
+    expect(named('mail-domain-refused')).toMatchObject({
+      MetricName: 'mail.address_refused',
+      Dimensions: [{ Name: 'outcome', Value: 'application' }],
+      Period: 86_400,
+      Threshold: 3,
     });
     expect(named('llm-budget-near-limit')).toMatchObject({
       MetricName: 'llm.budget.near_limit',

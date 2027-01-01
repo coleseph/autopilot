@@ -221,6 +221,8 @@ export interface ApplicationDetailRow extends ApplicationListRow {
   readonly emails: readonly { id: string; category: string | null; receivedAt: Date | null }[];
   /** CO-16: the posting is hidden by the automatic scam score, so the application cannot be filled. */
   readonly postingUnderReview: boolean;
+  /** T-1014: an address whose replies we see was chosen, but this form carries the plain one. */
+  readonly repliesToInbox: boolean;
 }
 
 const COMPONENT_KEYS = [
@@ -253,8 +255,13 @@ export async function getApplicationDetail(
   userId: string,
   applicationId: string,
 ): Promise<ApplicationDetailRow | null> {
-  const found = await tx.execute<Raw & { components: unknown; under_review: boolean }>(sql`
-    SELECT ${COLUMNS}, m.components, NOT (${notAutoFlagged('j')}) AS under_review ${JOINS}
+  const found = await tx.execute<
+    Raw & { components: unknown; under_review: boolean; replies_to_inbox: boolean }
+  >(sql`
+    SELECT ${COLUMNS}, m.components, NOT (${notAutoFlagged('j')}) AS under_review,
+           EXISTS (SELECT 1 FROM application_answers aa JOIN user_settings us ON us.user_id = aa.user_id
+                    WHERE aa.application_id = a.id AND aa.answer_ref = 'account:email'
+                      AND us.reply_address IS NOT NULL) AS replies_to_inbox ${JOINS}
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const row = found.rows[0];
   if (row === undefined) return null;
@@ -283,6 +290,7 @@ export async function getApplicationDetail(
     ...toRow(row),
     strengthParts: strengthPartsOf(row.components),
     postingUnderReview: row.under_review,
+    repliesToInbox: row.replies_to_inbox,
     timeline: events.rows.map((e) => ({
       at: new Date(e.created_at),
       fromState: e.from_state === null ? null : ApplicationStateSchema.parse(e.from_state),

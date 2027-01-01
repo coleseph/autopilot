@@ -6,6 +6,7 @@ import { PipelineUnavailableError, getPipelineSource } from '../../../../pipelin
 import {
   ACTOR_LABEL,
   LANE_LABEL,
+  REPLIES_TO_INBOX_NOTE,
   STATE_LABEL,
   clampScore,
   isApplicationId,
@@ -88,6 +89,7 @@ export default async function ApplicationPage({ params }: Props) {
             </ol>
           </Section>
           <Section id="emails" title="Linked emails">
+            {app.repliesToInbox ? <p>{REPLIES_TO_INBOX_NOTE}</p> : null}
             {app.emails.length === 0 ? (
               <p>No emails are linked to this application.</p>
             ) : (

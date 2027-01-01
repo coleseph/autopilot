@@ -38,12 +38,18 @@ export async function buildBundle(
     if (new URL(app.applyUrl).host.toLowerCase() !== targetHost.toLowerCase()) {
       throw new Refused(['host_changed'], 'Target changed');
     }
-    const { plan, ctx } = await planWithContext(tx, userId, applicationId, app.schema, key);
+    const { plan, ctx, fallbacks } = await planWithContext(
+      tx,
+      userId,
+      applicationId,
+      app.schema,
+      key,
+    );
     const pre = autoPreflight(app.schema, ctx, plan, AUTO_SETTINGS);
     if (!pre.ok) {
       throw new Refused(pre.reasons, 'Auto preflight failed');
     }
-    return { app, plan: pre.plan };
+    return { app, plan: pre.plan, fallbacks };
   });
 
   const files: AutoBundle['files'] = [];
@@ -68,6 +74,7 @@ export async function buildBundle(
     targetHost,
     traceId,
     plan: toFillPlan(FillPlanSchema.parse(built.plan)) as unknown as Record<string, unknown>,
+    ...(built.fallbacks.length > 0 ? { fallbacks: [...built.fallbacks] } : {}),
     files,
   };
 }

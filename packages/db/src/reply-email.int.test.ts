@@ -14,6 +14,7 @@ import { loadRefRows } from './fill-session.js';
 import {
   claimMailAddress,
   mailAddressRef,
+  recordPlainAddressUsed,
   setReplyAddressChoice,
   type MailAddressRow,
 } from './mail-addresses.js';
@@ -21,6 +22,7 @@ import {
   createTestDatabase,
   DATABASE_URL,
   loginDataAccess,
+  TEST_TERMS_FLAGS,
   type TestDatabase,
 } from './__tests__/db.js';
 
@@ -32,6 +34,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the address on a form', () 
   const b = randomUUID();
   const profile = randomUUID();
   const key = new UserKey(a, 1, Buffer.alloc(32, 7));
+  const job = randomUUID();
+  const neighbour = randomUUID();
+  const elsewhere = randomUUID();
   let n = 0;
 
   const give = async (way: MailAddressRow['way'], address: string): Promise<string> => {
@@ -54,9 +59,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the address on a form', () 
   const choose = (choice: 'application' | 'forwarding' | null) =>
     app.withUserTx(a, (tx) => setReplyAddressChoice(tx, a, choice));
   /** As the worker prepares answers: under its own login. */
-  const emailRef = async (ats = 'greenhouse', profileId: string | null = profile) =>
-    (await worker.withUserTx(a, (tx) => loadResolverInputs(tx, a, { ats, profileId }))).get('email')
-      ?.account?.ref;
+  const emailRef = async (
+    ats = 'greenhouse',
+    profileId: string | null = profile,
+    jobId: string = job,
+  ) =>
+    (await worker.withUserTx(a, (tx) => loadResolverInputs(tx, a, { ats, profileId, jobId }))).get(
+      'email',
+    )?.account?.ref;
+  /** One application of the person at `jobId`, whose form carries `ref`. */
+  const applied = async (jobId: string, ref: string) => {
+    const id = randomUUID();
+    await tdb.pool.query(
+      "INSERT INTO applications (id, user_id, profile_id, job_id, state, lane, ats) VALUES ($1, $2, $3, $4, 'queued', 'auto', 'greenhouse')",
+      [id, a, profile, jobId],
+    );
+    await tdb.pool.query(
+      `INSERT INTO application_answers (user_id, application_id, field_signature, intent_key, decision, status, answer_ref)
+       VALUES ($1, $2, 'gh:email', 'email', 'stored', 'ready', $3)`,
+      [a, id, ref],
+    );
+    return id;
+  };
+  const sentPlain = (id: string) => app.withUserTx(a, (tx) => recordPlainAddressUsed(tx, a, id));
   const row = async (ref: string, user = a) =>
     (await app.withUserTx(user, (tx) => loadRefRows(tx, user, [ref])))[0];
 
@@ -80,6 +105,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the address on a form', () 
       profile,
       a,
     ]);
+    const boards = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'acme'), ('greenhouse', 'other') RETURNING id",
+    );
+    for (const [id, board] of [
+      [job, 0],
+      [neighbour, 0],
+      [elsewhere, 1],
+    ] as const)
+      await tdb.pool.query(
+        "INSERT INTO jobs (id, title, board_id, external_id, terms_flags) VALUES ($1, 'Engineer', $2, $1::uuid::text, $3)",
+        [id, boards.rows[board]?.id, JSON.stringify(TEST_TERMS_FLAGS)],
+      );
   });
   afterAll(async () => {
     await app.close();
@@ -149,5 +186,48 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the address on a form', () 
     ]);
     expect((await row(ref))?.value).toBe('jane+backend@example.test');
     expect(await inputs()).not.toBe(before);
+  });
+  it('T-1014: a form that refused our address starts with the plain one next time, at that employer only', async () => {
+    await choose('application');
+    const ref = String(await emailRef());
+    expect(ref).toMatch(/^mail_address:/);
+    const first = await applied(job, ref);
+    expect(await sentPlain(first)).toEqual({ way: 'application', first: true });
+    const stored = await tdb.pool.query(
+      'SELECT answer_ref FROM application_answers WHERE application_id = $1',
+      [first],
+    );
+    expect(stored.rows).toEqual([{ answer_ref: 'account:email' }]);
+    expect(await emailRef('greenhouse', profile, neighbour)).toBe('account:email');
+    expect(await emailRef('greenhouse', profile, elsewhere)).toBe(ref);
+    // A tag is another question, and an address on another domain of ours is too.
+    await choose('forwarding');
+    expect(await emailRef()).toBe(`jobs_email:${profile}`);
+    await choose('application');
+    await tdb.pool.query("UPDATE mail_address_refusals SET domain = 'old.example.test'");
+    expect(await emailRef()).toBe(ref);
+  });
+
+  it('T-1014: a refusal is counted once for a board, and a plain application notes none', async () => {
+    const tagged = `jobs_email:${profile}`;
+    expect(await sentPlain(await applied(elsewhere, tagged))).toEqual({
+      way: 'forwarding',
+      first: true,
+    });
+    expect(await sentPlain(await applied(elsewhere, tagged))).toEqual({
+      way: 'forwarding',
+      first: false,
+    });
+    expect(await sentPlain(await applied(elsewhere, 'account:email'))).toBeNull();
+    const kept = await tdb.pool.query('SELECT way, domain FROM mail_address_refusals ORDER BY way');
+    expect(kept.rows).toEqual([
+      { way: 'application', domain: 'old.example.test' },
+      { way: 'forwarding', domain: '' },
+    ]);
+  });
+
+  it('T-1014: another person cannot note a refusal for this application', async () => {
+    const id = await applied(elsewhere, `jobs_email:${profile}`);
+    expect(await app.withUserTx(b, (tx) => recordPlainAddressUsed(tx, b, id))).toBeNull();
   });
 });

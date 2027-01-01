@@ -7,6 +7,7 @@ import { RefreshControl } from 'react-native';
 import {
   ACTOR_LABEL,
   LANE_LABEL,
+  REPLIES_TO_INBOX_NOTE,
   STATE_LABEL,
   clampScore,
   loadApplication,
@@ -100,6 +101,7 @@ function DetailBody({ app }: { readonly app: PipelineApplication }) {
         </Stack>
       </Section>
       <Section title="Linked emails">
+        {app.repliesToInbox ? <Text>{REPLIES_TO_INBOX_NOTE}</Text> : null}
         {app.emails.length === 0 ? (
           <Text>No emails are linked to this application.</Text>
         ) : (

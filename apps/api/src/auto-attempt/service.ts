@@ -21,6 +21,7 @@ import {
   parseAttemptToken,
   attemptStartedAt,
   flagPilotAttempt,
+  recordPlainAddressUsed,
   recordRunnerTrace,
   peekAttempt,
   settleWithToken,
@@ -28,6 +29,7 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
+import { mailAddressRefused } from '../fill/metrics';
 import { snapshotSubmittedApplication } from '../fill/snapshot';
 import { buildBundle } from './bundle';
 import { decideSend, Refused, startSubmit } from './gate';
@@ -135,7 +137,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         ? await opts.db.withUserTx(token.userId, (t) => peekAttempt(db(t), token, 'submit_intent'))
         : null;
     const key = gate === null ? null : await opts.keys.get(gate.userId);
-    await opts.db.withUserTx(token.userId, async (t) => {
+    const refused = await opts.db.withUserTx(token.userId, async (t) => {
       const tx = db(t);
       // A "submitted" report is believed only after the click gate passed for this attempt.
       const clicked =
@@ -164,11 +166,17 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
           target: { type: 'application', id: settled.applicationId },
         });
       await flagPilotRun(tx, settled, stored.outcome, anomaly);
-      if (stored.outcome !== 'submitted') return;
+      if (stored.outcome !== 'submitted') return null;
       // The gate opened after the pre-check above (a concurrent click): no key was fetched, so
       // the snapshot cannot be written. Roll back and let the runner report again.
       if (key === null) throw new AppError('conflict', 'Try again');
       const app = await loadAutoApplication(tx, settled.userId, settled.applicationId);
+      // Before the snapshot, which keeps what was sent. Only a send that went through proves that the
+      // form takes the plain address, so nothing is noted for any other outcome.
+      const plain =
+        stored.plainAddressUsed === true
+          ? await recordPlainAddressUsed(tx, settled.userId, settled.applicationId)
+          : null;
       await snapshotSubmittedApplication(
         tx,
         settled.userId,
@@ -188,7 +196,9 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         action: 'application.submit.auto',
         target: { type: 'application', id: settled.applicationId },
       });
+      return plain;
     });
+    if (refused?.first === true) mailAddressRefused.add(1, { outcome: refused.way });
   }
 
   return { bundle, submitIntent, result };

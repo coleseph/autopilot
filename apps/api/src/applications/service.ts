@@ -17,6 +17,9 @@ import {
   loadTailoringInputs,
   readSnapshotMeta,
   requestAnswerPrep,
+  isReplyAddressRef,
+  loadRefRows,
+  PLAIN_EMAIL_REF,
   type ReviewAnswerRow,
   type Tx,
 } from '@autopilot/db';
@@ -185,7 +188,11 @@ async function readReview(
   if (target?.jobId == null || draft === null) return null;
   const inputs = await loadTailoringInputs(tx, userId, target.jobId);
   if (inputs === null) return null;
-  const rows = await resolveAnswers(tx, userId, await listReviewAnswers(tx, applicationId), opener);
+  const stored = await listReviewAnswers(tx, applicationId);
+  const rows = await resolveAnswers(tx, userId, stored, opener);
+  const second = stored.some((a) => !needsYou(a) && isReplyAddressRef(a.answerRef))
+    ? (await loadRefRows(tx, userId, [PLAIN_EMAIL_REF]))[0]?.value
+    : null;
   const cover = draft.coverLetter as { text: string; factIds: string[] } | null;
   const approval =
     cover === null || target.profileId === null
@@ -199,6 +206,7 @@ async function readReview(
     atExcludedEmployer: ['never', 'uncertain'].includes(
       await loadApplicationEmployerVerdict(db(tx), userId, applicationId),
     ),
+    secondAddress: second ?? null,
     posting: {
       title: inputs.posting.title,
       company: inputs.posting.company ?? '',

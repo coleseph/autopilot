@@ -200,6 +200,7 @@ function ReviewBody({ view }: { view: ReviewView }) {
             ))}
           </tbody>
         </table>
+        {view.secondAddressNote === null ? null : <p>{view.secondAddressNote}</p>}
       </section>
       <section aria-labelledby="download-h">
         <h2 id="download-h">Download resume</h2>

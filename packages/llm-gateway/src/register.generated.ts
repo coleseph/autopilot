@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'bdf3750b2e042b53a134456297b169eb4c71e5da49dec1b57db27f33f7508744';
+export const REGISTER_HASH = '486f9a14d451dca59e5d010c711df5e6f4aff3c68ff64da7d08dadb3db857fd5';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1110,6 +1110,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_spend_days.updated_at': { cls: 'S0', flags: '' },
   'llm_spend_days.user_id': { cls: 'S1', flags: '' },
   'mail_address_hashes.address_hash': { cls: 'S2', flags: 'H' },
+  'mail_address_refusals.board_id': { cls: 'S0', flags: '' },
+  'mail_address_refusals.domain': { cls: 'S0', flags: '' },
+  'mail_address_refusals.way': { cls: 'S0', flags: '' },
   'mail_addresses.address_hash': { cls: 'S2', flags: 'H' },
   'mail_addresses.closed_at': { cls: 'S1', flags: '' },
   'mail_addresses.created_at': { cls: 'S1', flags: '' },

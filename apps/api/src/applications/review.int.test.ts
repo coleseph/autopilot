@@ -235,7 +235,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
       `UPDATE application_answers SET answer_ref = $2 WHERE application_id = $1 AND field_signature = 'z_email'`,
       [app, `mail_address:${id}`],
     );
-    const shown = (await svc.openReview(a, app))?.answers.filter((x) => x.value === address);
+    const review = await svc.openReview(a, app);
+    const shown = review?.answers.filter((x) => x.value === address);
+    // The approval covers a second address too, so the page has to name it.
+    expect(review?.secondAddress).toBe(
+      (await tdb.pool.query<{ email: string }>('SELECT email FROM users WHERE id = $1', [a]))
+        .rows[0]?.email,
+    );
     expect(shown).toMatchObject([{ source: 'bank', sensitive: false }]);
     expect(keyCalls).toBe(1);
     // A closed address takes no mail, so the form may not carry it: the person is asked again.
