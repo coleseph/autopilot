@@ -48,7 +48,7 @@ export default async function ReplyPage({ params }: Props) {
         .
       </p>
       <p>This is plain text: links and images in the original are not shown or opened.</p>
-      <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.text}</pre>
+      <pre className="ap-plain-text">{m.text}</pre>
     </>
   );
 }

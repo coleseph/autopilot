@@ -8,6 +8,12 @@ export * from './outcomes/index.js';
 export { createJobMailSorter, type JobMailShelf } from './job-mail/sorter.js';
 export { tidyJobMail } from './job-mail/tidy.js';
 export {
+  CORRECTABLE_CATEGORIES,
+  correctJobMail,
+  type CorrectableCategory,
+  type CorrectResult,
+} from './job-mail/correct.js';
+export {
   COPY_READABLE_DAYS,
   COPY_TEXT_BYTES,
   type CopyMaker,

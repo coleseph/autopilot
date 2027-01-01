@@ -6795,6 +6795,77 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
       }
     },
+    "/v1/job-mail/{id}/wrong": {
+      "post": {
+        "operationId": "jobMail.correct",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "interview_scheduling",
+                      "assessment_action",
+                      "rejection",
+                      "auto_ack",
+                      "recruiter_outreach",
+                      "other"
+                    ]
+                  }
+                },
+                "required": ["category"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "application": {
+                      "type": "string",
+                      "enum": ["reverted", "moved", "kept", "none"]
+                    },
+                    "changed": { "type": "boolean" }
+                  },
+                  "required": ["application", "changed"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/needs-you": {
       "get": {
         "operationId": "needsYou.list",

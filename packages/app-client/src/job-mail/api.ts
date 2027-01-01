@@ -4,8 +4,11 @@
  */
 import {
   callRoute,
+  jobMailCorrect,
   jobMailList,
   jobMailOpen,
+  JOB_MAIL_CORRECTIONS,
+  type JobMailCorrection,
   type JobMailItem,
   type JobMailText,
 } from '@autopilot/contracts';
@@ -13,7 +16,8 @@ import type { Call } from '../call.js';
 import type { Outcome } from '../outcome.js';
 import { LIST_PAGE_SIZE } from '../page-size.js';
 
-export type { JobMailItem, JobMailText };
+export type { JobMailCorrection, JobMailItem, JobMailText };
+export { JOB_MAIL_CORRECTIONS };
 
 export function loadJobMail(call: Call): Promise<Outcome<readonly JobMailItem[]>> {
   return call(
@@ -25,4 +29,13 @@ export function loadJobMail(call: Call): Promise<Outcome<readonly JobMailItem[]>
 /** One message as plain text; the API answers 404 when there is no copy to open or its 7 days are over. */
 export function openJobMail(call: Call, id: string): Promise<Outcome<JobMailText>> {
   return call((opts) => callRoute(jobMailOpen, { params: { id } }, opts));
+}
+
+/** "That was wrong": the person picks the right category; the API undoes the old move and applies the new one. */
+export function correctJobMail(
+  call: Call,
+  id: string,
+  category: JobMailCorrection,
+): Promise<Outcome<{ application: 'reverted' | 'moved' | 'kept' | 'none'; changed: boolean }>> {
+  return call((opts) => callRoute(jobMailCorrect, { params: { id }, body: { category } }, opts));
 }

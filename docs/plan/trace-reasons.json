@@ -285,15 +285,5 @@
     "kind": "later-part",
     "reason": "T-1015 is built in parts; the planted-value test comes with the reader in part 2; the list carries no text or link by construction; the part that proves it removes this entry",
     "until": "2027-01-06"
-  },
-  "T-1015 AC 5": {
-    "kind": "later-part",
-    "reason": "T-1015 is built in parts; marking a sorted message as wrong, with undo, is part 3; the part that proves it removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-1015 AC 6": {
-    "kind": "later-part",
-    "reason": "T-1015 is built in parts; parts 1 and 2 have the list and reader pages and their parity rows; the action of part 3 (mark as wrong) adds its own; the part that proves it removes this entry",
-    "until": "2027-01-06"
   }
 }

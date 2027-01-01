@@ -7,13 +7,15 @@
  */
 import {
   AppError,
+  type JobMailCorrection,
   type JobMailGroup,
   type JobMailItem,
   type JobMailText,
 } from '@autopilot/contracts';
 import { findMailCopy, listJobMail, type JobMailRow, type Tx } from '@autopilot/db';
 import { mailCopyRef, type MailCopyReader } from '@autopilot/crypto';
-import { writeAudit } from '@autopilot/observability';
+import { correctJobMail } from '@autopilot/inbox';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import type { UserTx } from '../deps';
 import type { JobMailService } from './types';
 
@@ -50,9 +52,18 @@ export function toItem(r: JobMailRow): JobMailItem {
 }
 
 /** Control and direction characters (they can hide or reorder text) are removed; line breaks and tabs stay. */
-const HIDDEN =
-  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu;
-export const plainText = (s: string): string => s.replace(HIDDEN, '');
+const isHidden = (c: number): boolean =>
+  (c <= 0x1f && c !== 0x09 && c !== 0x0a && c !== 0x0d) ||
+  (c >= 0x7f && c <= 0x9f) ||
+  c === 0x061c ||
+  (c >= 0x200b && c <= 0x200f) ||
+  (c >= 0x202a && c <= 0x202e) ||
+  (c >= 0x2060 && c <= 0x2069) ||
+  c === 0xfeff;
+export const plainText = (s: string): string =>
+  Array.from(s)
+    .filter((ch) => !isHidden(ch.codePointAt(0) ?? 0))
+    .join('');
 
 /** Reads one sealed copy; null when the object is gone. The API's role may read and nothing else. */
 export interface CopyStore {
@@ -69,12 +80,41 @@ export interface JobMailOptions {
 
 const notFound = () => new AppError('not_found', 'Not found');
 
+/** The person's correction of one message's category, audited in the transaction that makes it (T-1015 AC 5). */
+async function correctMessage(
+  db: JobMailOptions['db'],
+  userId: string,
+  id: string,
+  category: JobMailCorrection,
+) {
+  return db.withUserTx(userId, async (t) => {
+    const tx = t as Tx;
+    const out = await correctJobMail(tx, {
+      userId,
+      messageId: id,
+      category,
+      trace: currentOrigin(),
+    });
+    if (out.kind === 'not_found') throw notFound();
+    if (out.kind === 'unchanged') return { application: 'none' as const, changed: false };
+    await writeAudit(tx, {
+      userId,
+      actor: `user:${userId}`,
+      action: 'job_mail.correct',
+      target: { type: 'email_event', id: out.eventId },
+      reason: 'user_request',
+    });
+    return { application: out.application, changed: true };
+  });
+}
+
 export function createJobMailService(opts: JobMailOptions): JobMailService {
   return {
     async list(tx: unknown, userId, page) {
       const rows = await listJobMail(tx as Tx, userId, page.limit + 1, page.offset);
       return rows.map(toItem);
     },
+    correct: (userId, id, category) => correctMessage(opts.db, userId, id, category),
     async open(userId, id): Promise<JobMailText> {
       const copies = opts.copies;
       if (copies === undefined) throw notFound();

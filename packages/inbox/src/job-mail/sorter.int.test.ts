@@ -21,6 +21,7 @@ import {
   type Letter,
 } from './__tests__/mail-world.js';
 import type { CopyMaker } from './copy.js';
+import { correctJobMail } from './correct.js';
 import { readRawMail } from './raw-mail.js';
 import { createJobMailSorter, type JobMailSorterDeps, type SortResult } from './sorter.js';
 
@@ -512,6 +513,73 @@ describe.skipIf(DATABASE_URL === undefined)('sorting employers’ replies (T-101
       const planted = 'plughxyzzy';
       await copying.handle(announce([p.address], reply({ subject: planted, text: planted })));
       expect(logged.join()).not.toContain(planted);
+    });
+  });
+
+  describe('T-1015 AC 5: marking a reply wrong moves the application back or forward, with undo', () => {
+    const messageOf = async (userId: string) =>
+      (
+        await tdb.pool.query<{ id: string; event: string }>(
+          'SELECT id, email_event_id AS event FROM inbound_messages WHERE user_id = $1',
+          [userId],
+        )
+      ).rows[0] as { id: string; event: string };
+    const correct = (
+      userId: string,
+      messageId: string,
+      category: 'other' | 'auto_ack' | 'rejection' | 'interview_scheduling',
+    ) =>
+      app.withUserTx(userId, (tx) =>
+        correctJobMail(tx, { userId, messageId, category, trace: testTraceOrigin() }),
+      );
+
+    it('moves back, then forward again, each with an undo', async () => {
+      const p = await person('application');
+      await send(p.address, reply());
+      const m = await messageOf(p.id);
+      expect(await stateOf(p.application)).toBe('rejected');
+      expect(await correct(p.id, m.id, 'other')).toMatchObject({
+        kind: 'changed',
+        application: 'reverted',
+      });
+      expect(await stateOf(p.application)).toBe('submitted');
+      expect((await eventsOf(p.id))[0]?.category).toBe('other');
+      expect(await correct(p.id, m.id, 'rejection')).toMatchObject({
+        kind: 'changed',
+        application: 'moved',
+      });
+      expect(await stateOf(p.application)).toBe('rejected');
+      const undone = await app.withUserTx(p.id, (tx) =>
+        undoEmailOutcome(tx, { userId: p.id, emailEventId: m.event, trace: testTraceOrigin() }),
+      );
+      expect(undone).toBe('undone');
+      expect(await stateOf(p.application)).toBe('submitted');
+    });
+
+    it('the same category changes nothing, and nobody else can correct the message', async () => {
+      const p = await person('application');
+      const other = await person('application');
+      await send(p.address, reply());
+      const m = await messageOf(p.id);
+      expect(await correct(p.id, m.id, 'rejection')).toEqual({ kind: 'unchanged' });
+      expect(await correct(other.id, m.id, 'other')).toEqual({ kind: 'not_found' });
+      expect(await stateOf(p.application)).toBe('rejected');
+    });
+
+    it('an application that moved since is kept, and only the label changes', async () => {
+      const p = await person('application');
+      await send(p.address, reply());
+      const m = await messageOf(p.id);
+      await tdb.pool.query('UPDATE undo_log SET undone_at = NULL WHERE email_event_id = $1', [
+        m.event,
+      ]);
+      await tdb.pool.query('SET session_replication_role = replica');
+      await tdb.pool.query("UPDATE applications SET state = 'offer' WHERE id = $1", [
+        p.application,
+      ]);
+      await tdb.pool.query('SET session_replication_role = DEFAULT');
+      expect(await correct(p.id, m.id, 'other')).toMatchObject({ kind: 'changed' });
+      expect((await eventsOf(p.id))[0]?.category).toBe('other');
     });
   });
 

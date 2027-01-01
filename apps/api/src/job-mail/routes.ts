@@ -1,4 +1,4 @@
-import { AppError, jobMailList, jobMailOpen } from '@autopilot/contracts';
+import { AppError, jobMailCorrect, jobMailList, jobMailOpen } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
@@ -17,6 +17,9 @@ export function registerJobMailRoutes(app: FastifyInstance): void {
 
   defineRoute(app, jobMailOpen, {
     handler: (c) => svc().open(uid(c), c.params.id),
+  });
+  defineRoute(app, jobMailCorrect, {
+    handler: (c) => svc().correct(uid(c), c.params.id, c.body.category),
   });
   defineRoute(app, jobMailList, {
     handler: async (c) => {

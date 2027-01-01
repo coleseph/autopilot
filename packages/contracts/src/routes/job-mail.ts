@@ -80,3 +80,30 @@ export const jobMailOpen = defineContract({
   response: JobMailText,
   auth: AUTH,
 });
+
+/** What the person may say a reply really was. A sign-in code is never chosen: rules alone own it. */
+export const JOB_MAIL_CORRECTIONS = [
+  'interview_scheduling',
+  'assessment_action',
+  'rejection',
+  'auto_ack',
+  'recruiter_outreach',
+  'other',
+] as const;
+
+/** T-1015 AC 5: "that was wrong". The earlier move of the application is undone, the new category applies. */
+export type JobMailCorrection = (typeof JOB_MAIL_CORRECTIONS)[number];
+
+export const jobMailCorrect = defineContract({
+  id: 'jobMail.correct',
+  method: 'POST',
+  path: '/v1/job-mail/:id/wrong',
+  params: strict({ id: Id }),
+  body: strict({ category: z.enum(JOB_MAIL_CORRECTIONS) }),
+  response: z.object({
+    /** `kept`: the application had moved since, so it was left as it is. */
+    application: z.enum(['reverted', 'moved', 'kept', 'none']),
+    changed: z.boolean(),
+  }),
+  auth: AUTH,
+});

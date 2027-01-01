@@ -516,6 +516,7 @@ export const fakeNeedsYou: NeedsYouService = {
 
 export const fakeJobMail: JobMailService = {
   list: () => Promise.resolve([]),
+  correct: () => Promise.resolve({ application: 'none' as const, changed: true }),
   open: (_userId, id) =>
     Promise.resolve({
       id,

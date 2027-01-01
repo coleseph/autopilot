@@ -93,7 +93,7 @@ import {
   storiesEdit,
   storiesHide,
 } from './interviews';
-import { jobMailList, jobMailOpen } from './job-mail';
+import { jobMailCorrect, jobMailList, jobMailOpen } from './job-mail';
 import { needsYouList, needsYouResolve } from './needs-you';
 import { postingsReport } from './postings';
 import { cspReport } from './csp';
@@ -258,6 +258,7 @@ export const routes = {
   'meta.openapi': openapiDoc,
   'jobMail.list': jobMailList,
   'jobMail.open': jobMailOpen,
+  'jobMail.correct': jobMailCorrect,
   'needsYou.list': needsYouList,
   'needsYou.resolve': needsYouResolve,
   'interviews.link': interviewsLink,

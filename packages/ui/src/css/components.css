@@ -214,3 +214,9 @@
   gap: var(--ap-space-3);
   align-items: center;
 }
+
+/* A message shown as plain text (T-1015): keeps its line breaks, never widens the page. */
+.ap-plain-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

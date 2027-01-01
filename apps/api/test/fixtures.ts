@@ -70,6 +70,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'outreach.startRun': {},
   'jobMail.list': {},
   'jobMail.open': { params: { id: R1 } },
+  'jobMail.correct': { params: { id: R1 }, body: { category: 'other' } },
   'needsYou.list': {},
   'needsYou.resolve': { params: { itemId: R1 }, body: { action: 'done' } },
   'companyPages.list': {},

@@ -398,3 +398,37 @@ export async function clearMailCopy(tx: Tx, copy: DueCopy): Promise<void> {
     UPDATE inbound_messages SET wrapped_key = NULL, copy_object = NULL, copy_at = NULL
      WHERE id = ${copy.id} AND user_id = ${copy.userId} AND copy_object = ${copy.object}`);
 }
+
+/** The message's email event, current category and linked application, for the person's own correction (T-1015). */
+export async function findMailToCorrect(
+  tx: Tx,
+  userId: string,
+  messageId: string,
+): Promise<{ eventId: string; category: string | null; applicationId: string | null } | null> {
+  const res = await tx.execute<{
+    event_id: string;
+    category: string | null;
+    application_id: string | null;
+  }>(sql`
+    SELECT e.id AS event_id, e.category, e.linked_application_id AS application_id
+      FROM inbound_messages m JOIN email_events e ON e.id = m.email_event_id
+     WHERE m.id = ${messageId} AND m.user_id = ${userId} AND e.user_id = ${userId}
+       AND m.state <> 'deleted'
+       FOR UPDATE OF e`);
+  const r = res.rows[0];
+  return r === undefined
+    ? null
+    : { eventId: r.event_id, category: r.category, applicationId: r.application_id };
+}
+
+/** The person says the category was wrong (T-1015). Only their own event; the classifier's method is left as it was. */
+export async function setEmailCategory(
+  tx: Tx,
+  userId: string,
+  eventId: string,
+  category: string,
+): Promise<void> {
+  await tx.execute(
+    sql`UPDATE email_events SET category = ${category} WHERE id = ${eventId} AND user_id = ${userId}`,
+  );
+}

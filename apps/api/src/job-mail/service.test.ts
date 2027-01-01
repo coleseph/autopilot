@@ -77,10 +77,13 @@ describe('opening a readable copy (T-1015)', () => {
         return Promise.resolve();
       },
     }));
+    vi.doMock('@autopilot/inbox', () => ({
+      correctJobMail: () => Promise.resolve({ kind: 'not_found' }),
+    }));
     const { createJobMailService } = await import('./service');
     const opened: unknown[] = [];
     const svc = createJobMailService({
-      db: { withUserTx: (_u, fn) => fn({} as never) },
+      db: { withUserTx: (_u, fn) => fn({}) },
       budget: { take: o.budget ?? (() => Promise.resolve()) },
       copies: {
         store: {

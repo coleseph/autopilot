@@ -9,7 +9,8 @@ vi.mock('../../../../lib/job-mail-api.js', () => ({
 }));
 
 const { default: Page } = await import('./page.js');
-const html = async (): Promise<string> => renderToStaticMarkup(await Page());
+const html = async (q: Record<string, string> = {}): Promise<string> =>
+  renderToStaticMarkup(await Page({ searchParams: Promise.resolve(q) }));
 const item = (over: Record<string, unknown> = {}) => ({
   id: '11111111-1111-4111-8111-111111111111',
   group: 'needs_you',
@@ -62,5 +63,28 @@ describe('replies page (T-1015)', () => {
   it('says why it could not load', async () => {
     loads.res = { ok: false, reason: 'unavailable' };
     expect(await html()).toContain('We could not load your replies');
+  });
+
+  it('T-1015 AC 5: a sorted reply can be marked wrong; a waiting one and a sign-in code cannot', async () => {
+    loads.res = {
+      ok: true,
+      value: [
+        item({ id: '22222222-2222-4222-8222-222222222222', state: 'sorted' }),
+        item({ id: '33333333-3333-4333-8333-333333333333', state: 'waiting' }),
+        item({
+          id: '44444444-4444-4444-8444-444444444444',
+          state: 'sorted',
+          category: 'verification_code',
+        }),
+      ],
+    };
+    const out = await html();
+    expect(out).toContain('22222222-2222-4222-8222-222222222222');
+    expect(out.match(/name="category"/g)).toHaveLength(1);
+  });
+
+  it('says what became of the application after a correction', async () => {
+    expect(await html({ notice: 'kept' })).toContain('left it as it is');
+    expect(await html({ notice: 'nonsense' })).not.toContain('role="status"');
   });
 });

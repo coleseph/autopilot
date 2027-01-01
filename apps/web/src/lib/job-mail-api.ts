@@ -9,3 +9,13 @@ export function loadJobMail(deps: SupportApiDeps): Promise<Outcome<readonly api.
 export function openJobMail(deps: SupportApiDeps, id: string): Promise<Outcome<api.JobMailText>> {
   return api.openJobMail((fn) => call(deps, fn), id);
 }
+
+export function correctJobMail(
+  deps: SupportApiDeps,
+  id: string,
+  category: api.JobMailCorrection,
+): Promise<
+  Outcome<Awaited<ReturnType<typeof api.correctJobMail>> extends Outcome<infer T> ? T : never>
+> {
+  return api.correctJobMail((fn) => call(deps, fn), id, category);
+}

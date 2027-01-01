@@ -1,4 +1,4 @@
-import type { JobMailItem, JobMailText } from '@autopilot/contracts';
+import type { JobMailCorrection, JobMailItem, JobMailText } from '@autopilot/contracts';
 
 /** Employers' replies to an address of ours (T-1015). */
 export interface JobMailService {
@@ -10,4 +10,10 @@ export interface JobMailService {
   ): Promise<JobMailItem[]>;
   /** The text of one message for its owner; 404 when there is none to open. Opens its own transaction (KMS and S3 are I/O). */
   open(userId: string, id: string): Promise<JobMailText>;
+  /** The person says a message's category was wrong; undoes the old move, applies the new one. 404 when it is not theirs. */
+  correct(
+    userId: string,
+    id: string,
+    category: JobMailCorrection,
+  ): Promise<{ application: 'reverted' | 'moved' | 'kept' | 'none'; changed: boolean }>;
 }
