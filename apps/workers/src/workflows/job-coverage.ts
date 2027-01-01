@@ -23,6 +23,8 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runTitleSeed: 'titles.seed_catalog',
   runTermsWatch: 'terms.watch',
   runCardStats: 'visibility.card_stats',
+  runSavedSearchMatch: 'saved_search.match',
+  runSavedSearchNotify: 'saved_search.notify',
   runVisibilityExpire: 'visibility.expire',
   runHealthPass: 'discovery.registry_health',
   runCommonCrawlFinder: 'source_finder.common_crawl',

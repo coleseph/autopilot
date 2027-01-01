@@ -72,6 +72,11 @@ export const ApplicationReview = z.object({
       firstApprovalPending: z.boolean(),
     })
     .nullable(),
+  /**
+   * T-982: the job's saved form was read and has no place for a cover letter, so none was written.
+   * False when a letter was written, when it failed, and when no form is known.
+   */
+  noCoverPlace: z.boolean().default(false),
   /** What the provenance validator needs to re-check an edit. */
   context: z.object({
     facts: z.array(
