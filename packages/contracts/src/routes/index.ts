@@ -174,6 +174,7 @@ import {
 import { currentEmployerGet, currentEmployerPatch, currentEmployerPut } from './current-employer';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
+import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
 import { startClear, startFacts, startGet } from './start';
 import {
   sendApprovalGet,
@@ -315,6 +316,9 @@ export const routes = {
   'start.get': startGet,
   'start.facts': startFacts,
   'start.clear': startClear,
+  'guestOffer.get': guestOfferGet,
+  'guestOffer.claim': guestOfferClaim,
+  'guestOffer.discard': guestOfferDiscard,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
