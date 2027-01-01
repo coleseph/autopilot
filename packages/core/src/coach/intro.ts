@@ -93,9 +93,28 @@ const norm = (s: string): string => s.toLowerCase().replace(/\s+/gu, ' ').trim()
 const blocks = (issues: readonly ProvenanceIssue[]): boolean =>
   issues.some((i) => i.severity === 'block');
 
+/**
+ * What an own piece may be: a whole box the person typed, or one whole sentence of a box. A piece
+ * cut out of the middle of a sentence is refused, because a fragment can say the opposite of the
+ * sentence it came from ("I was not fired, I left" -> "fired").
+ */
+function ownUnitsOf(words: readonly string[]): ReadonlySet<string> {
+  const units = new Set<string>();
+  for (const w of words) {
+    const whole = norm(w);
+    if (whole === '') continue;
+    units.add(whole);
+    for (const sentence of w.split(/(?<=[.!?;])\s+|\n+/u)) {
+      const u = norm(sentence);
+      if (u !== '') units.add(u);
+    }
+  }
+  return units;
+}
+
 export function checkIntro(draft: IntroDraft, ctx: IntroContext): CheckedIntro {
   const facts = new Map(ctx.facts.map((f) => [f.id, f]));
-  const own = ctx.ownWords.map(norm).filter((w) => w !== '');
+  const ownUnits = ownUnitsOf(ctx.ownWords);
   const issues: ProvenanceIssue[] = [];
   const kept: IntroPiece[] = [];
   const reasonKind = REASON_KINDS.includes(draft.kind);
@@ -103,7 +122,7 @@ export function checkIntro(draft: IntroDraft, ctx: IntroContext): CheckedIntro {
     const path = `pieces[${String(i)}]`;
     if (p.own === true) {
       // The person's own words: allowed only when they are what the person typed.
-      if (own.some((w) => norm(p.text) === w || w.includes(norm(p.text))) && norm(p.text) !== '')
+      if (norm(p.text) !== '' && ownUnits.has(norm(p.text)))
         kept.push({ text: p.text.trim(), factIds: [], own: true });
       else issues.push({ code: 'unsupported_claim', severity: 'block', path, detail: 'own' });
       return;

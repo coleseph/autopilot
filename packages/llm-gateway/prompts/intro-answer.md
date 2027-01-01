@@ -17,7 +17,8 @@ Aim for `targetWords` words in all, within 15%. Each piece is one of two things:
 - A claim from the person's work: `own` is false, `text` is one or two sentences, and `factIds` are
   the one to three facts it relies on. Use only what those facts say.
 - The person's own words: `own` is true, `factIds` is empty, and `text` is copied exactly, word for
-  word, from one of `words` (a whole sentence or phrase, not a rewrite).
+  word, from one of `words`: a whole box, or one whole sentence of a box. Never a fragment, never a
+  rewrite; a fragment can say the opposite of the sentence it came from.
 
 Shape by kind:
 
