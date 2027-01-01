@@ -14,7 +14,7 @@ import { claimDueJobs, ensureJobRuns, finishJobRun, readJobRuns } from './job-ru
 import { loadEntitlements } from './billing.js';
 import { readAiConsent, writeAiConsent } from './ai-consent.js';
 import { claimOutbox } from './outbox.js';
-import { releaseBudget, reserveUserBudget, settleBudget } from './llm-budget.js';
+import { llmActiveUsers, releaseBudget, reserveUserBudget, settleBudget } from './llm-budget.js';
 import { withSystemTx, withUserTx } from './tx.js';
 import { acquireWorkerSlot, releaseWorkerSlot, renewWorkerSlot } from './worker-slots.js';
 import {
@@ -73,8 +73,11 @@ const FUNCTIONS = [
   'app_worker_slot_renew(text,integer,uuid,integer)',
   'app_worker_slot_sweep_claim(text,text,integer)',
   'app_worker_slot_sweep_finish(text,integer,uuid)',
+  'llm_active_users()',
   'llm_budget_release(uuid)',
   'llm_budget_reserve(text,bigint,bigint,bigint)',
+  // T-980: the hold with its share and pot, which is the one that the gateway asks for.
+  'llm_budget_reserve_v2(text,bigint,bigint,bigint,text,bigint)',
   'llm_budget_settle(uuid,bigint)',
 ];
 
@@ -247,6 +250,26 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
         'autopilot_gmail',
       );
       expect(plan.planKey).toBe('free');
+    });
+
+    it('holds budget with a share and a pot and counts active people, as the gateway does (T-980)', async () => {
+      const [held, people] = await withUserTx(
+        db,
+        alice,
+        async (tx) => [
+          await reserveUserBudget(tx, {
+            route: 'r',
+            worstMicros: 10,
+            userLimitMicros: 1e6,
+            routeLimitMicros: 1e6,
+            shareOptions: { share: 'people', potLimitMicros: 1e6 },
+          }),
+          await llmActiveUsers(tx),
+        ],
+        'autopilot_gmail',
+      );
+      expect(held).toMatchObject({ ok: true });
+      expect(people).toBeTypeOf('number');
     });
 
     it('a worker slot is leased, renewed and released', async () => {

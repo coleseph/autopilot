@@ -186,6 +186,7 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
           cls,
           headers: outcomeHeaders,
           interview,
+          words: email,
           invitation,
           live,
           trace: currentOrigin(),

@@ -14,6 +14,7 @@ const PROD = {
   JOB_MAIL_ADDRESS_KEY: 'planted'.repeat(8),
   LLM_MODE: 'live',
   LLM_ALLOW_LIVE: '1',
+  LLM_DAILY_CEILING_USD: '25',
   ANTHROPIC_API_KEY: 'planted'.repeat(5),
 };
 const issues = (over: Record<string, string | undefined>): string => {
@@ -36,6 +37,7 @@ describe('the mail service’s settings', () => {
     ['DB_IAM_AUTH', { DB_IAM_AUTH: undefined }],
     ['LLM_MODE', { LLM_MODE: 'replay' }],
     ['LLM_ALLOW_LIVE', { LLM_ALLOW_LIVE: undefined }],
+    ['LLM_DAILY_CEILING_USD', { LLM_DAILY_CEILING_USD: undefined }],
     ['ANTHROPIC_API_KEY', { ANTHROPIC_API_KEY: undefined }],
     ['JOB_MAIL_ADDRESS_KEY', { JOB_MAIL_ADDRESS_KEY: 'planted' }],
     ['JOB_MAIL_DOMAIN', { JOB_MAIL_DOMAIN: 'Replies' }],

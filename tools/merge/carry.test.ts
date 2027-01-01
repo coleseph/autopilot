@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isRenumberOnly } from './carry.ts';
+import { isRenumberOnly, reviewedWork } from './carry.ts';
 
 const M = 'packages/db/migrations';
 let dir: string;
@@ -132,6 +132,38 @@ describe('isRenumberOnly: a review carries across a renumber and nothing else', 
     expect(isRenumberOnly('main', read, rebuilt, dir)).toBe(true);
     put(THREATS, threats('4 rows', 'by hand, but weaker'));
     expect(isRenumberOnly('main', read, save('edited'), dir)).toBe(false);
+  });
+
+  describe('the budget of unused exports (T-887)', { timeout: 30_000 }, () => {
+    const budget = 'tools/ci/unused-exports-budget.json';
+    const file = (exports: number, types: number): string => JSON.stringify({ exports, types });
+    const write = (text: string): string => {
+      put(budget, text);
+      return save();
+    };
+
+    it('carries while it is not above main, and not when a number is', () => {
+      sh('checkout', '-q', 'main');
+      write(file(9, 9));
+      sh('checkout', '-qb', 'other');
+      put('src.ts', 'one\nthree\n');
+      const read = write(file(7, 9));
+      expect(isRenumberOnly('main', read, write(file(9, 9)), dir)).toBe(true);
+      expect(isRenumberOnly('main', read, write(file(6, 10)), dir)).toBe(false);
+    });
+
+    it('does not carry when main does not have the file, or it cannot be read', () => {
+      sh('checkout', '-q', 'pr');
+      const read = write(file(9, 9));
+      expect(isRenumberOnly('main', read, write(file(8, 9)), dir)).toBe(false);
+
+      sh('checkout', '-q', 'main');
+      write(file(9, 9));
+      sh('checkout', '-qb', 'other');
+      write('{ "exports": ');
+      expect(() => reviewedWork('main', 'other', dir)).not.toThrow();
+      expect(reviewedWork('main', 'other', dir)).not.toBe(reviewedWork('main', 'main', dir));
+    });
   });
 
   it('an edit to the migration SQL does not carry', () => {
