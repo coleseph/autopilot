@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '2a5731e763e4079dfd940359ffe7fd6481f995bb2f4667af4339ace63dda03e2';
+export const REGISTER_HASH = '40e4c83475461762a3f16982f69942a26435541ee98e133f2ff14bed34447fd3';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -184,6 +184,10 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'auto_attempts.token_hash': { cls: 'S2', flags: '' },
   'auto_attempts.updated_at': { cls: 'S1', flags: '' },
   'auto_attempts.user_id': { cls: 'S1', flags: '' },
+  'auto_runner_slots.attempt_id': { cls: 'S1', flags: '' },
+  'auto_runner_slots.held_until': { cls: 'S0', flags: '' },
+  'auto_runner_slots.slot': { cls: 'S0', flags: '' },
+  'auto_runner_slots.vendor': { cls: 'S0', flags: '' },
   'billing_card_exceptions.created_at': { cls: 'S0', flags: '' },
   'billing_card_exceptions.fingerprint_hmac': { cls: 'S2', flags: 'H' },
   'billing_card_exceptions.granted_by': { cls: 'S1', flags: '' },
