@@ -1,16 +1,17 @@
 /**
- * T-957 D12 with the T-969 D3 in-app rule: `chooseSendRoute`, the one pure function that says how
- * an application placed as `send` goes out.
+ * T-957 D12 with the T-969 D3 in-app rule and the T-759 order (ADR-0042, the cloud runner first):
+ * `chooseSendRoute`, the one pure function that says how an application placed as `send` goes out.
  */
 import { describe, expect, it } from 'vitest';
 import {
   chooseSendRoute,
+  explainSendRoute,
   EXTENSION_FRESH_MS,
-  RUNNER_QUIET_MS,
+  SEND_WAIT_REASONS,
   type SendRouteInput,
 } from './send-route.js';
 
-describe('chooseSendRoute (T-957 D12, T-969 D3)', () => {
+describe('chooseSendRoute (T-957 D12, T-969 D3, T-759)', () => {
   const now = new Date('2026-12-26T12:00:00Z');
   const ago = (ms: number) => new Date(now.getTime() - ms);
   const input = (patch: Partial<SendRouteInput>): SendRouteInput => ({
@@ -37,42 +38,62 @@ describe('chooseSendRoute (T-957 D12, T-969 D3)', () => {
           expect(chooseSendRoute(input({ formHost, extension, runnerOpen }))).not.toBe('in_app');
   });
 
-  const rows: [string, Partial<SendRouteInput>, string][] = [
-    ['fresh extension', { extension: fresh }, 'extension'],
-    ['fresh extension beats an open runner', { extension: fresh, runnerOpen: true }, 'extension'],
-    ['paused extension', { extension: { ...fresh, paused: true } }, 'wait'],
+  // T-759: the cloud runner goes first; the extension only when the runner may not send.
+  const stale = { lastSeenAt: ago(EXTENSION_FRESH_MS + 1), paused: false };
+  const rows: [string, Partial<SendRouteInput>, string, string | null][] = [
+    ['no extension, runner open', { runnerOpen: true }, 'runner', null],
+    ['fresh extension, runner open', { extension: fresh, runnerOpen: true }, 'runner', null],
     [
-      'extension seen 10 minutes and 1 ms ago',
-      { extension: { lastSeenAt: ago(EXTENSION_FRESH_MS + 1), paused: false } },
+      'paused extension, runner open',
+      { extension: { ...fresh, paused: true }, runnerOpen: true },
+      'runner',
+      null,
+    ],
+    ['extension away, runner open', { extension: stale, runnerOpen: true }, 'runner', null],
+    ['fresh extension, runner closed', { extension: fresh }, 'extension', null],
+    ['no extension, runner closed', {}, 'wait', 'runner_closed'],
+    [
+      'paused extension, runner closed',
+      { extension: { ...fresh, paused: true } },
       'wait',
+      'extension_paused',
     ],
     [
-      'extension seen in the future',
+      'extension seen 10 minutes and 1 ms ago, runner closed',
+      { extension: stale },
+      'wait',
+      'extension_away',
+    ],
+    [
+      'extension seen in the future, runner closed',
       { extension: { lastSeenAt: ago(-1000), paused: false } },
       'wait',
-    ],
-    ['no extension, runner open', { runnerOpen: true }, 'runner'],
-    ['no extension, runner closed', {}, 'wait'],
-    [
-      'extension seen within 24 hours, runner open',
-      { extension: { lastSeenAt: ago(RUNNER_QUIET_MS), paused: false }, runnerOpen: true },
-      'wait',
-    ],
-    [
-      'extension quiet for over 24 hours, runner open',
-      { extension: { lastSeenAt: ago(RUNNER_QUIET_MS + 1), paused: true }, runnerOpen: true },
-      'runner',
+      'extension_away',
     ],
   ];
-  it.each(rows)('%s', (_name, patch, want) => {
-    expect(chooseSendRoute(input(patch))).toBe(want);
+  it.each(rows)('T-759 route table, the cloud runner first: %s', (_name, patch, route, reason) => {
+    expect(chooseSendRoute(input(patch))).toBe(route);
+    expect(explainSendRoute(input(patch))).toEqual({ route, reason });
   });
 
-  it('an extension seen just now is fresh, and the windows are 10 minutes and 24 hours', () => {
+  it('T-759: with the runner closed and no extension able to send, every outside system waits with a reason', () => {
+    for (const formHost of ['greenhouse', 'lever', 'ashby'] as const) {
+      const got = explainSendRoute(input({ formHost }));
+      expect(got).toEqual({ route: 'wait', reason: 'runner_closed' });
+    }
+    expect(SEND_WAIT_REASONS).toEqual([
+      'runner_closed',
+      'extension_paused',
+      'extension_away',
+      'invalid_input',
+    ]);
+  });
+
+  it('an extension seen just now is fresh, and the window is 10 minutes', () => {
     expect(chooseSendRoute(input({ extension: { lastSeenAt: now, paused: false } }))).toBe(
       'extension',
     );
-    expect([EXTENSION_FRESH_MS, RUNNER_QUIET_MS]).toEqual([600_000, 86_400_000]);
+    expect(EXTENSION_FRESH_MS).toBe(600_000);
   });
 
   it('waits on input that does not validate', () => {
@@ -89,7 +110,10 @@ describe('chooseSendRoute (T-957 D12, T-969 D3)', () => {
       { ...ok, extension: { ...fresh, extra: 1 } },
       { ...ok, extension: undefined },
     ])
-      expect(chooseSendRoute(bad), JSON.stringify(bad)).toBe('wait');
+      expect(explainSendRoute(bad), JSON.stringify(bad)).toEqual({
+        route: 'wait',
+        reason: 'invalid_input',
+      });
     // The same input, valid, is sent: so each refusal above is the schema's.
     expect(chooseSendRoute(ok)).toBe('extension');
   });

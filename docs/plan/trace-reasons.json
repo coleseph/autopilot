@@ -102,11 +102,6 @@
     "reason": "T-1011 lands in three parts (docs/design/T-1011.md section 6); part 1 is the stored press. Part 3 writes the snapshot of a pressed send (what was sent and that the person pressed Send) and names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
-  "T-973 AC 2": {
-    "kind": "later-part",
-    "reason": "T-973 lands one pull request a system (part 1 is the note lint and the Workday note, which allows no reader); the first part whose note allows a reader (Personio is read next) runs the shared connector contract tests on recorded responses, names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-969 AC 1": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 3 (the delivery worker's kill-and-rerun integration test, on the part 2 unique copy and receipt) names it in a test title and replaces this entry",
@@ -235,6 +230,16 @@
   "T-981 AC 4": {
     "kind": "manual",
     "reason": "The Security and infrastructure review signed off the endpoint change on the pull request (comment on #975); a review is not a test"
+  },
+  "T-967 AC 1": {
+    "kind": "later-part",
+    "reason": "T-967 is built in four parts; part 1 is the data and definers (PR #976); part 2 (the link worker and routes) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-967 AC 5": {
+    "kind": "later-part",
+    "reason": "T-967 is built in four parts; part 1 is the data and definers (PR #976); part 2 (the link worker) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
   },
   "T-828 AC 2": {
     "kind": "later-part",
@@ -395,5 +400,19 @@
     "kind": "later-part",
     "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). The API already filters unconfirmed user-added boards (T-894); part 2 adds the web test over a fixture result; it names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
+  },
+  "T-853 AC 1": {
+    "kind": "later-part",
+    "reason": "T-853 lands in parts (docs/design/T-853.md section 5); part 1 is the order and the server checks. Part 2 puts the titles and place card and the first jobs on the onboarding page, names this criterion in a browser test title and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-853 AC 3": {
+    "kind": "later-part",
+    "reason": "T-853 part 5 (browser journeys for four people with the time model) names this criterion in a test title and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-853 AC 4": {
+    "kind": "manual",
+    "reason": "The consent, send approval and self-identification tests pass unchanged, in their own files and the named T-924 D6, T-869 AC 1 and T-955 tests of apps/api/src/onboarding/onboarding.int.test.ts; the order in docs/design/T-853.md D1 was chosen so that they do. No test can assert that other tests were not edited"
   }
 }

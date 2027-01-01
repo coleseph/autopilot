@@ -32,6 +32,7 @@
     "G9: board:lever: no terms review",
     "G9: board:recruitee: no terms review",
     "G9: board:smartrecruiters: no terms review",
+    "G9: board:teamtailor: no terms review",
     "G9: board:workable: no terms review",
     "G9: crawler:career_pages: no terms review",
     "G12: CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).",
@@ -112,7 +113,7 @@
       "title": "Threat model and abuse cases re-reviewed"
     },
     "G9": {
-      "blocking": 16,
+      "blocking": 17,
       "excepted": false,
       "ok": false,
       "title": "ATS and aggregator terms reviewed"

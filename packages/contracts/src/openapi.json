@@ -1598,6 +1598,7 @@
                         { "type": "null" }
                       ]
                     },
+                    "noCoverPlace": { "default": false, "type": "boolean" },
                     "context": {
                       "type": "object",
                       "properties": {
@@ -1707,6 +1708,7 @@
                     "posting",
                     "resume",
                     "coverLetter",
+                    "noCoverPlace",
                     "context",
                     "answers"
                   ],
@@ -18551,12 +18553,12 @@
                             "enum": [
                               "titles",
                               "profile",
+                              "targets",
                               "ai_consent",
                               "resume",
                               "fact_review",
                               "standard_questions",
                               "title_pack",
-                              "targets",
                               "autonomy",
                               "send_approval",
                               "inbox",
@@ -18582,12 +18584,12 @@
                           "enum": [
                             "titles",
                             "profile",
+                            "targets",
                             "ai_consent",
                             "resume",
                             "fact_review",
                             "standard_questions",
                             "title_pack",
-                            "targets",
                             "autonomy",
                             "send_approval",
                             "inbox",
@@ -18630,12 +18632,12 @@
               "enum": [
                 "titles",
                 "profile",
+                "targets",
                 "ai_consent",
                 "resume",
                 "fact_review",
                 "standard_questions",
                 "title_pack",
-                "targets",
                 "autonomy",
                 "send_approval",
                 "inbox",
@@ -18676,12 +18678,12 @@
                             "enum": [
                               "titles",
                               "profile",
+                              "targets",
                               "ai_consent",
                               "resume",
                               "fact_review",
                               "standard_questions",
                               "title_pack",
-                              "targets",
                               "autonomy",
                               "send_approval",
                               "inbox",
@@ -18707,12 +18709,12 @@
                           "enum": [
                             "titles",
                             "profile",
+                            "targets",
                             "ai_consent",
                             "resume",
                             "fact_review",
                             "standard_questions",
                             "title_pack",
-                            "targets",
                             "autonomy",
                             "send_approval",
                             "inbox",
