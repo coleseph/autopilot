@@ -29,6 +29,11 @@ export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
 const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 /**
+ * Two branches that each lower it always conflict, and prep takes main's copy. CI counts again and never
+ * lets it rise (T-818), so at worst the budget stays a little above the count until somebody lowers it.
+ */
+export const EXPORTS_BUDGET = 'tools/ci/unused-exports-budget.json';
+/**
  * What the branch is prepared for. The merge train prepares one for main as it will be once the pull
  * requests ahead of it have landed (stack.ts), and names that commit here.
  */
@@ -128,6 +133,7 @@ export const isGenerated = (p: string): boolean =>
   p === JOURNAL ||
   p === TRACE ||
   p === LOCKFILE ||
+  p === EXPORTS_BUDGET ||
   isSnapshot(p) ||
   REGISTER_OUTPUTS.includes(p) ||
   BUILDS.some((b) => b.outputs.includes(p));

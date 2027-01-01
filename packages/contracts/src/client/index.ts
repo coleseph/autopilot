@@ -209,6 +209,14 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['files.download'], a[0], opts),
       get: (...a: ArgsTuple<R['files.get']>) => callRoute(routes['files.get'], a[0], opts),
     },
+    guestOffer: {
+      claim: (...a: ArgsTuple<R['guestOffer.claim']>) =>
+        callRoute(routes['guestOffer.claim'], a[0], opts),
+      discard: (...a: ArgsTuple<R['guestOffer.discard']>) =>
+        callRoute(routes['guestOffer.discard'], a[0], opts),
+      get: (...a: ArgsTuple<R['guestOffer.get']>) =>
+        callRoute(routes['guestOffer.get'], a[0], opts),
+    },
     health: {
       live: (...a: ArgsTuple<R['health.live']>) => callRoute(routes['health.live'], a[0], opts),
       ready: (...a: ArgsTuple<R['health.ready']>) => callRoute(routes['health.ready'], a[0], opts),
