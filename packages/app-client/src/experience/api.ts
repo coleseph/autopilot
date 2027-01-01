@@ -17,6 +17,7 @@ import {
   experienceItemCreate,
   experienceItemDelete,
   experienceItemUpdate,
+  experienceScreen,
   type ExperienceBank,
   type ResumeImport,
 } from '@autopilot/contracts';
@@ -50,6 +51,8 @@ export function loadFactSource(call: Call, factId: string): Promise<Outcome<Fact
 
 export type FactPatch = {
   text?: string;
+  /** T-741 D11: the person said an unsure text is about their work. */
+  aboutWork?: true;
   verified?: boolean;
   neverUse?: boolean;
   isPublic?: boolean;
@@ -73,15 +76,21 @@ export function createFact(
   call: Call,
   itemId: string | null,
   text: string,
+  aboutWork?: true,
 ): Promise<FormOutcome<unknown>> {
   return callForm(call, (opts) =>
-    callRoute(experienceFactCreate, { body: { itemId, text } }, opts),
+    callRoute(
+      experienceFactCreate,
+      { body: { itemId, text, ...(aboutWork === undefined ? {} : { aboutWork }) } },
+      opts,
+    ),
   );
 }
 
 type DatePoint = { date: string; precision: 'year' | 'month' };
 export interface ItemBody {
   title?: string;
+  aboutWork?: true;
   kind?: 'role' | 'education' | 'volunteer' | 'project';
   employer?: string | null;
   location?: string | null;
@@ -160,4 +169,12 @@ export function startImport(
     const imp = await callRoute(experienceImportsCreate, { body: { fileId } }, opts);
     return { status: 'started', importId: imp.id };
   });
+}
+
+/** D11: the text without the part the screen would cut, for a form to offer. Pure on the server. */
+export function screenText(
+  call: Call,
+  text: string,
+): Promise<Outcome<{ result: 'clean' | 'cut' | 'unsure'; text: string }>> {
+  return call((opts) => callRoute(experienceScreen, { body: { text } }, opts));
 }

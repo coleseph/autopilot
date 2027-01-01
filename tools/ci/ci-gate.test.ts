@@ -217,6 +217,17 @@ describe('slow tests (T-809)', () => {
     }
   });
 
+  it('T-887: leaves out for a hand-over only the three jobs that ci-ok lets off', () => {
+    const off = JSON.parse(/jq -c '\. - (\[[^\]]+\])'/u.exec(ci)?.[1] ?? '[]') as string[];
+    expect(off).toEqual(['install', 'typecheck', 'lint']);
+    for (const name of ciOkNeeds().filter((j) => j !== 'tested')) {
+      const job = ci.slice(ci.indexOf(`\n  ${name}:\n`) + 1);
+      const looks =
+        /^ {4}if: (.*)$/mu.exec(job)?.[1]?.includes("outputs.handed != 'true'") === true;
+      expect(looks, name).toBe(off.includes(name));
+    }
+  });
+
   it('decides with the files and the packages of main on a pull request (T-887 AC 4)', () => {
     const job = ci.slice(ci.indexOf('\n  tested:\n'), ci.indexOf('\n  install:\n'));
     expect(job).toContain('git show "HEAD^1:tools/ci/light.sh" > "$RUNNER_TEMP/light.sh"');

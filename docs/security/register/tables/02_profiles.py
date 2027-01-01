@@ -15,7 +15,7 @@ table("profile_preferences", "Profiles", "user", "T-204", KEEP, U(
     ("comp_floor", "S2"), ("comp_target", "S2"), ("comp_currency", "S1"), ("comp_basis", "S1", "", "base | total"),
     ("locations", "S2", "", "jsonb: places + radius"),
     ("home_geo", "S2", "N", "geocoded point; never leaves the matcher"),
-    ("work_modes", "S1"), ("relocation_ok", "S2"), ("company_sizes", "S1"), ("industries", "S1"),
+    ("work_modes", "S1"), ("work_types", "S1", "", "permanent | contract | internship (T-869)"), ("relocation_ok", "S2"), ("company_sizes", "S1"), ("industries", "S1"),
     ("excluded_company_ids", "S1"), ("visa_sponsorship_needed", "S2", "", "risky intent; never composed"),
     ("start_date", "S1")))
 table("profile_resume_variants", "Profiles", "user", "T-202", KEEP, U(

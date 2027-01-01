@@ -19,6 +19,7 @@ import { git } from './diff.ts';
 import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
 import { mergeReasons, REASONS } from './reasons.ts';
+import { byHand, isPartGenerated } from './part-generated.ts';
 import { keepBothRows, MARKER_SIZE, rowName } from './rows.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
@@ -27,6 +28,11 @@ export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
 // committed matrix, and on a conflict prep gives them main's copy.
 const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
+/**
+ * Two branches that each lower it always conflict, and prep takes main's copy. CI counts again and never
+ * lets it rise (T-818), so at worst the budget stays a little above the count until somebody lowers it.
+ */
+export const EXPORTS_BUDGET = 'tools/ci/unused-exports-budget.json';
 /**
  * What the branch is prepared for. The merge train prepares one for main as it will be once the pull
  * requests ahead of it have landed (stack.ts), and names that commit here.
@@ -60,6 +66,8 @@ export const REGISTER_OUTPUTS: readonly string[] = [
   'docs/security/abuse-cases.md',
   'docs/security/threat-model.md',
   'docs/legal/subprocessors.md',
+  'docs/security/launch-gate.md',
+  'docs/security/launch-gate.json',
   'packages/contracts/src/ai-consent.generated.ts',
   'packages/contracts/src/send-approval.generated.ts',
   'packages/core/src/privacy/register.generated.ts',
@@ -72,6 +80,8 @@ export const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
   ['python3', 'packages/llm-gateway/scripts/gen_register.py'],
   ['node', 'tools/observability/gen-classification.mjs'],
   ['python3', 'tools/privacy/gen-register.py'],
+  // After gen.py: it counts the threat rows of the merged register.
+  ['python3', 'docs/security/tools/launch_gate.py'],
 ];
 /** Outputs a generator writes unformatted; prettier runs on them after (as `pnpm gen:privacy` does). */
 export const FORMAT_AFTER: readonly string[] = ['packages/core/src/privacy/register.generated.ts'];
@@ -127,9 +137,13 @@ export const isGenerated = (p: string): boolean =>
   p === JOURNAL ||
   p === TRACE ||
   p === LOCKFILE ||
+  p === EXPORTS_BUDGET ||
   isSnapshot(p) ||
   REGISTER_OUTPUTS.includes(p) ||
   BUILDS.some((b) => b.outputs.includes(p));
+
+/** Files whose conflicts need more than main's copy and a generator. */
+const isSource = (p: string): boolean => !isGenerated(p) || isPartGenerated(p);
 
 const run = (cmd: string, args: readonly string[], env: Build['env'] = {}): void => {
   execFileSync(cmd, [...args], { stdio: 'inherit', env: { ...process.env, ...env } });
@@ -164,20 +178,25 @@ function bothRows(path: string): { text: string; rows: readonly string[] } | und
     const text = mergeReasons(base ?? '', main ?? '', branch ?? '');
     return text === undefined ? undefined : { text, rows: ['merged by criterion'] };
   }
-  if (name === undefined) return undefined;
+  const prose = isPartGenerated(path);
+  if (name === undefined && !prose) return undefined;
   const dir = mkdtempSync(join(tmpdir(), 'merge-prep-'));
   try {
     const [base, branch, main] = [1, 2, 3].map((n) => {
       const file = join(dir, String(n));
-      writeFileSync(file, git(['show', `:${n}:${path}`]));
+      const text = git(['show', `:${n}:${path}`]);
+      writeFileSync(file, prose ? byHand(text) : text);
       return file;
     }) as [string, string, string];
     // `git merge-file` exits with the number of conflicts, so its output is written to main's copy.
     try {
       git(['merge-file', '--diff3', `--marker-size=${MARKER_SIZE}`, main, base, branch]);
     } catch {
-      // The conflicts are what keepBothRows reads.
+      // Two edits of the same prose are for a person. In a list, the conflicts are what keepBothRows reads.
+      if (name === undefined) return undefined;
     }
+    if (name === undefined)
+      return { text: readFileSync(main, 'utf8'), rows: ['the prose; the rest is rebuilt'] };
     return keepBothRows(readFileSync(main, 'utf8'), name);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -189,7 +208,7 @@ function mergeMain(): void {
     git(['merge', '--no-ff', '--no-commit', MAIN]);
   } catch {
     const conflicts = lines(git(['diff', '--name-only', '--diff-filter=U']));
-    const source = conflicts.filter((p) => !isGenerated(p));
+    const source = conflicts.filter(isSource);
     const kept = new Map(source.map((p) => [p, bothRows(p)] as const));
     const manual = source.filter((p) => kept.get(p) === undefined);
     if (conflicts.length === 0 || manual.length > 0) {
@@ -204,7 +223,7 @@ function mergeMain(): void {
       git(['add', '--', p]);
       console.log(`kept the rows of both sides in ${p}: ${both.rows.join(', ')}`);
     }
-    for (const p of conflicts.filter(isGenerated)) {
+    for (const p of conflicts.filter((c) => !isSource(c))) {
       if (git(['ls-tree', '--name-only', MAIN, '--', p]) === '') git(['rm', '-q', '-f', '--', p]);
       else git(['checkout', MAIN, '--', p]);
     }
@@ -229,7 +248,7 @@ function renumber(branch: string, now: number): void {
   git(['add', '--all', '--', MIGRATIONS]);
   if (renames.length > 0) {
     const mine = lines(git(['diff', '--cached', '--name-only', '--diff-filter=d', MAIN]));
-    for (const p of mine.filter((f) => !isGenerated(f) && existsSync(f))) {
+    for (const p of mine.filter((f) => isSource(f) && existsSync(f))) {
       const before = readFileSync(p, 'utf8');
       const after = renameTags(before, renames);
       if (after !== before) {

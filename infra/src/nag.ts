@@ -3,6 +3,7 @@ import type { IConstruct } from 'constructs';
 import type { EnvName } from './config.js';
 import { SHARED_OBJECT_PREFIX, USER_OBJECT_PREFIXES } from './constructs/storage.js';
 import { guestFiles, IAM4, RESOURCE_SCOPED, res, type Ack, type Ctx } from './nag-ack.js';
+import { JOB_MAIL_ACKNOWLEDGEMENTS } from './nag-job-mail.js';
 import { MOBILE_SYMBOLS_PREFIX, mobileSymbolsBucketName } from './names.js';
 
 /**
@@ -11,6 +12,7 @@ import { MOBILE_SYMBOLS_PREFIX, mobileSymbolsBucketName } from './names.js';
  * on IAM, so a new wildcard fails until someone writes down why it is needed.
  */
 export const ACKNOWLEDGEMENTS: readonly Ack[] = [
+  ...JOB_MAIL_ACKNOWLEDGEMENTS,
   {
     path: 'ServiceConnectTlsStack/ServiceConnectTls/InfrastructureRole',
     ids: () => [res('arn:aws:secretsmanager:*:*:secret:ecs-sc!*')],
