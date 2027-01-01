@@ -22,6 +22,7 @@ const act: GmailActivity = {
 };
 const now = new Date('2026-12-20T12:00:00Z');
 const st = (status: 'not_connected' | 'active' | 'revoked' | 'disconnecting' | 'error') => ({
+  offered: true,
   connected: status === 'active',
   status,
   mode: null,
@@ -51,6 +52,10 @@ describe('inbox view (T-723)', () => {
     expect(isGoogleConsentUrl('https://evil.com/accounts.google.com')).toBe(false);
     expect(isGoogleConsentUrl('https://u@accounts.google.com/x')).toBe(false);
     expect(isGoogleConsentUrl('javascript:alert(1)')).toBe(false);
+  });
+  it('T-1018 AC 2: with Gmail off the web page and the phone screen offer no connection, in any state', () => {
+    for (const s of ['not_connected', 'revoked', 'error', 'active', 'disconnecting'] as const)
+      expect(canConnect({ ...st(s), offered: false })).toBe(false);
   });
   it('maps connection state to the buttons offered', () => {
     expect(canConnect(st('not_connected'))).toBe(true);
