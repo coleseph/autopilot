@@ -4,7 +4,11 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { connectSupport, type SupportConnection } from '@autopilot/db/support';
-import { createTestDatabase, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  setSendRouteAgeForTest,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildAdminApp, enrolmentCodeHash } from './app.js';
 import type { SsoIdentity, StaffSso } from './sso.js';
@@ -418,6 +422,9 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     expect(
       (await call('POST', '/crawl/clear', { form: { id: grantId, ticketRef: 'X-1' } })).statusCode,
     ).toBe(403);
+    // T-959 part 3: nor the send routes, as a page or as its export.
+    expect((await call('GET', '/send-routes')).statusCode).toBe(403);
+    expect((await call('GET', '/send-routes.json')).statusCode).toBe(403);
   });
 
   it('ends a session at once when the member is disabled', async () => {
@@ -592,6 +599,25 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       body: { response: { id: await keyId() } },
       csrf: csrf0,
     });
+    // T-959 part 3: the same admin reads the send routes; the page has no form and changes nothing.
+    const held = { ats: 'ashby', route: 'runner' } as const;
+    await setSendRouteAgeForTest(ctx.pool, { ...held, audience: 'owner', changedHoursAgo: 80 });
+    const routes = await call('GET', '/send-routes');
+    expect(routes.statusCode).toBe(200);
+    expect(routes.body).toContain('Record complete: no');
+    expect(routes.body).toContain('Held since');
+    expect(routes.body).not.toContain('action="/send-routes');
+    const exported = JSON.parse((await call('GET', '/send-routes.json')).body) as {
+      routes: { ats: string; route: string; audience: string; heldSince: string | null }[];
+    };
+    expect(exported.routes).toHaveLength(6);
+    expect(exported.routes.filter((r) => r.heldSince !== null).map((r) => r.ats)).toEqual([
+      'ashby',
+    ]);
+    expect(
+      (await call('POST', '/send-routes', { form: { audience: 'everyone' } })).statusCode,
+    ).toBe(404);
+    await setSendRouteAgeForTest(ctx.pool, { ...held, audience: 'nobody', changedHoursAgo: 0 });
     const list = await call('GET', '/crawl');
     expect(list.statusCode).toBe(200);
     expect(list.body).toContain(id);

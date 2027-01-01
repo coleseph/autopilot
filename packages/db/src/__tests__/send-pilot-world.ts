@@ -80,6 +80,8 @@ export function sendPilotWorld() {
     userId: string,
     host = 'boards.greenhouse.io',
     withEmail = true,
+    /** T-957: an extension attempt, with the check class of the permit it used (null: no permit). */
+    extension?: { readonly permit: 'none' | 'passive' | null },
   ): Promise<string> {
     const applicationId = await seedApplication(tdb.pool, {
       userId,
@@ -88,10 +90,24 @@ export function sendPilotWorld() {
     });
     const id = randomUUID();
     await tdb.pool.query(
-      `INSERT INTO auto_attempts (id, user_id, application_id, token_hash, target_host, state, result, settled_at, expires_at, submit_intent_at)
-       VALUES ($1, $2, $3, $4, $5, 'settled', '{"outcome":"submitted"}', now(), now() + interval '15 minutes', now())`,
-      [id, userId, applicationId, 'c'.repeat(64), host],
+      `INSERT INTO auto_attempts (id, user_id, application_id, token_hash, target_host, state, result, settled_at, expires_at, submit_intent_at, channel, pairing_id)
+       VALUES ($1, $2, $3, $4, $5, 'settled', '{"outcome":"submitted"}', now(), now() + interval '15 minutes', now(), $6, $7)`,
+      [
+        id,
+        userId,
+        applicationId,
+        'c'.repeat(64),
+        host,
+        extension === undefined ? 'runner' : 'extension',
+        extension === undefined ? null : randomUUID(),
+      ],
     );
+    if (extension?.permit != null)
+      await tdb.pool.query(
+        `INSERT INTO send_permits (user_id, attempt_id, pairing_id, permit_hash, target_host, path_prefix, env, check_class, state, expires_at, used_at)
+         VALUES ($1, $2, gen_random_uuid(), $3, $4, '/acme/jobs/1', 'prod', $5, 'used', now() + interval '60 seconds', now())`,
+        [userId, id, 'e'.repeat(64), host, extension.permit],
+      );
     if (withEmail)
       await tdb.pool.query(
         `INSERT INTO email_events (user_id, linked_application_id, category, method, received_at)
@@ -103,6 +119,17 @@ export function sendPilotWorld() {
   const watched = (attemptId: string, checkClass: CheckClass | null = 'none') =>
     ops((tx) =>
       recordPilotRun(tx, { attemptId, verdict: null, checkClass, actor: staff, traceId: trace() }),
+    );
+  /** A watched run of the owner that went wrong: the count of ok runs starts again. */
+  const badRun = async (userId = cole) =>
+    ops(async (tx) =>
+      recordPilotRun(tx, {
+        attemptId: await settledAttempt(userId),
+        verdict: 'wrong_submit',
+        checkClass: null,
+        actor: staff,
+        traceId: trace(),
+      }),
     );
   async function okRuns(n: number, checkClass: CheckClass = 'none', userId = cole) {
     for (let i = 0; i < n; i++) await watched(await settledAttempt(userId), checkClass);
@@ -131,6 +158,9 @@ export function sendPilotWorld() {
     );
   const complete = (passive = false) =>
     ops((tx) => isRouteRecordComplete(tx, 'greenhouse', 'runner', passive));
+  /** What the deploy step records: the commit now running. A review is of this commit. */
+  const deployed = (commitSha = COMMIT) =>
+    tdb.pool.query('SELECT app_set_deployed_commit($1)', [commitSha]);
   const setOwner = (userId: string) =>
     ops((tx) => setSendPilotOwner(tx, { userId, actor: staff, traceId: trace() }));
 
@@ -164,9 +194,11 @@ export function sendPilotWorld() {
     settledAttempt,
     watched,
     okRuns,
+    badRun,
     census,
     review,
     complete,
+    deployed,
     setOwner,
   };
 }
