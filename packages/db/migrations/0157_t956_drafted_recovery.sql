@@ -38,7 +38,7 @@ CREATE FUNCTION app_stuck_drafted_applications(p_age_minutes integer, p_limit in
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
-  SET app.crawl_demand = '' SET app.detail_request = '' SET app.invite_redeem = '' SET app.job_archive = '' SET app.drafted_recovery = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.invite_redeem = '' SET app.job_archive = '' SET app.drafted_recovery = '' SET app.employer_claims = ''
 AS $$
 #variable_conflict use_column
 DECLARE
