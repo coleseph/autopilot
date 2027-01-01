@@ -25,6 +25,10 @@ export interface JobMailService {
   addressGet(userId: string): Promise<ReplyAddress>;
   /** Makes what the choice needs once, keeps the rule's targets in step, and saves the choice. */
   addressChoose(userId: string, choice: ReplyAddress['choice']): Promise<ReplyAddress>;
+  /** "Send it to me": held messages go on. 429 past 200 a day. */
+  release(userId: string, ids: readonly string[]): Promise<{ released: number }>;
+  rejections(userId: string, mode: 'forward' | 'summary'): Promise<{ mode: 'forward' | 'summary' }>;
+  resume(userId: string): Promise<{ resumed: true }>;
   /** The Gmail filter file for the person's +jobs address (T-501, T-1017). */
   filters(userId: string): Promise<{ fileName: 'mailFilters.xml'; xml: string }>;
 }

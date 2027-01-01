@@ -155,3 +155,35 @@ export const jobMailFilters = defineContract({
   response: z.object({ fileName: z.literal('mailFilters.xml'), xml: z.string().max(20_000) }),
   auth: AUTH,
 });
+
+/** T-1016 section 6: "send it to me". Held messages go on; at most 200 a day for each person. */
+export const jobMailRelease = defineContract({
+  id: 'jobMail.release',
+  method: 'POST',
+  path: '/v1/job-mail/release',
+  body: strict({ ids: z.array(Id).min(1).max(50) }),
+  response: z.object({ released: z.number().int().min(0).max(50) }),
+  auth: AUTH,
+});
+
+export const REJECTION_MAIL_CHOICES = ['forward', 'summary'] as const;
+
+/** T-1016: rejections that are sure enough go on one by one, or wait for a weekly summary. */
+export const jobMailRejections = defineContract({
+  id: 'jobMail.rejections',
+  method: 'PUT',
+  path: '/v1/job-mail/rejections',
+  body: strict({ mode: z.enum(REJECTION_MAIL_CHOICES) }),
+  response: z.object({ mode: z.enum(REJECTION_MAIL_CHOICES) }),
+  auth: AUTH,
+});
+
+/** T-1016 section 7: the person ends a pause of forwarding (a refusing or complaining mailbox). */
+export const jobMailResume = defineContract({
+  id: 'jobMail.resume',
+  method: 'POST',
+  path: '/v1/job-mail/resume',
+  body: strict({}),
+  response: z.object({ resumed: z.literal(true) }),
+  auth: AUTH,
+});

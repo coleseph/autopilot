@@ -6,6 +6,9 @@ import {
   jobMailFilters,
   jobMailList,
   jobMailOpen,
+  jobMailRejections,
+  jobMailRelease,
+  jobMailResume,
 } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
@@ -34,6 +37,13 @@ export function registerJobMailRoutes(app: FastifyInstance): void {
   defineRoute(app, jobMailCorrect, {
     handler: (c) => svc().correct(uid(c), c.params.id, c.body.category),
   });
+  defineRoute(app, jobMailRelease, {
+    handler: (c) => svc().release(uid(c), c.body.ids),
+  });
+  defineRoute(app, jobMailRejections, {
+    handler: (c) => svc().rejections(uid(c), c.body.mode),
+  });
+  defineRoute(app, jobMailResume, { handler: (c) => svc().resume(uid(c)) });
   defineRoute(app, jobMailList, {
     handler: async (c) => {
       const page = pageRequest(c.query);

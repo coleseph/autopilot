@@ -619,6 +619,9 @@ export const fakeJobMail: JobMailService = {
   filters: () => Promise.resolve({ fileName: 'mailFilters.xml' as const, xml: '<feed/>' }),
   addressChoose: (_u, choice) => Promise.resolve({ ...fakeReplyAddress, choice }),
   list: () => Promise.resolve([]),
+  release: (_u, ids) => Promise.resolve({ released: ids.length }),
+  rejections: (_u, mode) => Promise.resolve({ mode }),
+  resume: () => Promise.resolve({ resumed: true as const }),
   correct: () => Promise.resolve({ application: 'none' as const, changed: true }),
   open: (_userId, id) =>
     Promise.resolve({

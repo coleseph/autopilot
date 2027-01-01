@@ -7,6 +7,7 @@
  */
 import {
   AppError,
+  type AuditAction,
   type JobMailCorrection,
   type JobMailGroup,
   type ReplyAddress,
@@ -18,6 +19,9 @@ import {
   jobsAddressesOf,
   listJobMail,
   readReplyAddressChoice,
+  releaseMail,
+  resumeForwarding,
+  setRejectionMail,
   type JobMailRow,
   type Tx,
 } from '@autopilot/db';
@@ -156,8 +160,46 @@ async function correctMessage(
   });
 }
 
+/** Release, the rejection choice and a restart, each audited in its own transaction (T-1016 section 6). */
+function forwardingActions(db: JobMailOptions['db']) {
+  const audited = (userId: string, action: AuditAction) => (t: unknown) =>
+    writeAudit(t as Tx, {
+      userId,
+      actor: `user:${userId}`,
+      action,
+      target: { type: 'user', id: userId },
+      reason: 'user_request',
+    });
+  return {
+    release: (userId: string, ids: readonly string[]) =>
+      db.withUserTx(userId, async (t) => {
+        const released = await releaseMail(t as Tx, ids).catch((e: unknown) => {
+          const why = (e as { cause?: { message?: string } }).cause?.message ?? '';
+          if (why.includes('release_limit'))
+            throw new AppError('rate_limited', 'Too many messages were sent on today.');
+          throw e;
+        });
+        if (released > 0) await audited(userId, 'job_mail.release')(t);
+        return { released };
+      }),
+    rejections: (userId: string, mode: 'forward' | 'summary') =>
+      db.withUserTx(userId, async (t) => {
+        await setRejectionMail(t as Tx, userId, mode);
+        await audited(userId, 'job_mail.rejection_choice')(t);
+        return { mode };
+      }),
+    resume: (userId: string) =>
+      db.withUserTx(userId, async (t) => {
+        await resumeForwarding(t as Tx, userId);
+        await audited(userId, 'job_mail.resume')(t);
+        return { resumed: true as const };
+      }),
+  };
+}
+
 export function createJobMailService(opts: JobMailOptions): JobMailService {
   return {
+    ...forwardingActions(opts.db),
     async list(tx: unknown, userId, page) {
       const rows = await listJobMail(tx as Tx, userId, page.limit + 1, page.offset);
       return rows.map(toItem);

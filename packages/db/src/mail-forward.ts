@@ -259,3 +259,21 @@ export async function releaseMail(tx: Tx, ids: readonly string[]): Promise<numbe
   );
   return res.rows[0]?.n ?? 0;
 }
+
+/** "Rejections: send each one, or one summary a week" (section 6). */
+export async function setRejectionMail(
+  tx: Tx,
+  userId: string,
+  mode: 'forward' | 'summary',
+): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO user_settings (user_id, rejection_mail) VALUES (${userId}, ${mode})
+    ON CONFLICT (user_id) DO UPDATE SET rejection_mail = excluded.rejection_mail`);
+}
+
+export async function readRejectionMail(tx: Tx, userId: string): Promise<'forward' | 'summary'> {
+  const res = await tx.execute<{ m: 'forward' | 'summary' }>(
+    sql`SELECT rejection_mail AS m FROM user_settings WHERE user_id = ${userId}`,
+  );
+  return res.rows[0]?.m ?? 'forward';
+}

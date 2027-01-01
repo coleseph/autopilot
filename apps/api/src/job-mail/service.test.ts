@@ -173,7 +173,7 @@ describe('choosing the reply address (T-1017)', () => {
     }));
     const { createJobMailService } = await import('./service');
     const svc = createJobMailService({
-      db: { withUserTx: (_u, fn) => fn({} as never) },
+      db: { withUserTx: (_u, fn) => fn({}) },
       budget: { take: () => Promise.resolve() },
       addresses: {
         domain: 'replies.example.test',
@@ -216,7 +216,7 @@ describe('choosing the reply address (T-1017)', () => {
     vi.doMock('@autopilot/observability', () => ({}));
     const { createJobMailService } = await import('./service');
     const svc = createJobMailService({
-      db: { withUserTx: (_u, fn) => fn({} as never) },
+      db: { withUserTx: (_u, fn) => fn({}) },
       budget: { take: () => Promise.resolve() },
     });
     expect(await svc.addressGet('u1')).toMatchObject({ available: false, choice: null });

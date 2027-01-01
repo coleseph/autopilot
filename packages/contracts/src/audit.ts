@@ -147,6 +147,12 @@ export const AUDIT_ACTIONS = [
   'job_mail.correct',
   /** T-1017: the person chose where employers' replies go. The choice is the reason code; never an address. */
   'job_mail.address_choose',
+  /** T-1016: the person asked for held mail to be sent on. The reason is a count; no sender, no text. */
+  'job_mail.release',
+  /** T-1016: the person chose how rejections reach them. The choice is the reason code. */
+  'job_mail.rejection_choice',
+  /** T-1016: the person started forwarding again after a pause. */
+  'job_mail.resume',
   /** T-863: a visitor without an account pressed "Clear everything". No visitor id, address or fact. */
   'guest.cleared',
   /** T-869: a person saved what their browser's visitor had said. Target is the new profile, the reason the names of what was saved, never a value. */
@@ -266,6 +272,9 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'job_mail.open': 'T-1015',
   'job_mail.correct': 'T-1015',
   'job_mail.address_choose': 'T-1017',
+  'job_mail.release': 'T-1016',
+  'job_mail.rejection_choice': 'T-1016',
+  'job_mail.resume': 'T-1016',
   'guest.cleared': 'T-863',
   'guest.claimed': 'T-869',
   'guest.discarded': 'T-869',
