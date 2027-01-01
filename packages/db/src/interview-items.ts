@@ -4,11 +4,10 @@
  * reply-by date); no email text is stored. Reads and updates run in the caller's RLS transaction
  * and name the user, so a guessed id from another account matches nothing.
  */
-import type { TraceOrigin } from '@autopilot/contracts';
+import type { InterviewKind, TraceOrigin } from '@autopilot/contracts';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { enqueuePrepPack } from './prep-packs.js';
 import { interviewItems } from './schema/coach.js';
-import { interviewInvitations } from './schema/interview-invitations.js';
 import { userSettings } from './schema/identity.js';
 import type { Tx } from './tx.js';
 
@@ -26,7 +25,14 @@ export interface InterviewItemRow {
   readonly thankYouSentAt: Date | null;
   readonly status: InterviewStatus;
   readonly createdAt: Date;
+  /** Set when the employer cancelled the calendar event (T-847); the item stays, marked. */
+  readonly cancelledAt: Date | null;
+  /** T-845: the kind of interview, with who set it; both null until one is suggested or chosen. */
+  readonly kind: InterviewKindName | null;
+  readonly kindSource: 'suggested' | 'chosen' | null;
 }
+
+export type InterviewKindName = InterviewKind;
 
 export interface NewInterviewItem {
   readonly userId: string;
@@ -36,6 +42,8 @@ export interface NewInterviewItem {
   readonly provider: InterviewProvider | null;
   readonly senderVerified: boolean;
   readonly replyBy: Date | null;
+  /** The kind suggested from the invitation's words (T-845); null when nothing matched. */
+  readonly kind?: InterviewKindName | null;
   /** Where the item came from (T-805): the prep pack it queues joins this trace. */
   readonly trace: TraceOrigin;
 }
@@ -55,6 +63,8 @@ export async function insertInterviewItem(tx: Tx, i: NewInterviewItem): Promise<
       provider: i.provider,
       senderVerified: i.senderVerified,
       deadlineAt: i.replyBy,
+      kind: i.kind ?? null,
+      kindSource: i.kind == null ? null : 'suggested',
       status: 'to_schedule',
     })
     .onConflictDoNothing()
@@ -87,6 +97,9 @@ const columns = {
   thankYouSentAt: interviewItems.thankYouSentAt,
   status: interviewItems.status,
   createdAt: interviewItems.createdAt,
+  cancelledAt: interviewItems.cancelledAt,
+  kind: interviewItems.kind,
+  kindSource: interviewItems.kindSource,
 };
 
 /** Open items, newest first. Dismissed and finished items are not listed. */
@@ -233,101 +246,26 @@ export async function linkInterviewItem(
   return 'linked';
 }
 
-/** What an invitation's calendar part said, already read and bounded by the inbox package (T-847). */
-export interface InvitationFacts {
-  readonly uid: string;
-  readonly sequence: number;
-  readonly cancelled: boolean;
-  readonly startsAt: Date | null;
-  readonly endsAt: Date | null;
-  readonly timeZone: string | null;
-  readonly location: string | null;
-  readonly meetingUrl: string | null;
-  readonly format: 'video' | 'phone' | 'onsite' | null;
-  readonly interviewers: readonly string[];
-}
+export type KindOutcome = 'set' | 'not_found' | 'closed';
 
-/** The item an earlier invitation for the same calendar event created, if the person has one. */
-export async function findInvitationItem(
+/** T-845: the person says what kind of interview this is. A closed item is left alone. */
+export async function setInterviewKind(
   tx: Tx,
   userId: string,
-  icalUid: string,
-): Promise<{ readonly itemId: string; readonly sequence: number } | null> {
-  const rows = await tx
-    .select({
-      itemId: interviewInvitations.interviewItemId,
-      sequence: interviewInvitations.sequence,
-    })
-    .from(interviewInvitations)
-    .where(and(eq(interviewInvitations.userId, userId), eq(interviewInvitations.icalUid, icalUid)))
-    .limit(1);
-  return rows[0] ?? null;
-}
-
-export type InvitationOutcome = 'recorded' | 'cancelled' | 'stale';
-
-/**
- * T-847 AC 3: one calendar event is one item. A first invitation stores its details for `itemId`; a
- * moved one (same UID, same or higher sequence) replaces them and moves the item's time; a
- * cancellation marks the item cancelled; a lower sequence than stored is stale and changes
- * nothing. An item the person closed (done, dismissed) keeps its status. Never adds an item.
- */
-export async function recordInvitation(
-  tx: Tx,
-  userId: string,
-  itemId: string,
-  inv: InvitationFacts,
-): Promise<InvitationOutcome> {
-  const values = {
-    userId,
-    interviewItemId: itemId,
-    icalUid: inv.uid,
-    sequence: inv.sequence,
-    endsAt: inv.endsAt,
-    timeZone: inv.timeZone,
-    location: inv.location,
-    meetingUrl: inv.meetingUrl,
-    format: inv.format,
-    interviewers: [...inv.interviewers],
-  };
-  const stored = await tx
-    .insert(interviewInvitations)
-    .values(values)
-    .onConflictDoUpdate({
-      target: [interviewInvitations.userId, interviewInvitations.icalUid],
-      set: {
-        sequence: values.sequence,
-        endsAt: values.endsAt,
-        timeZone: values.timeZone,
-        location: values.location,
-        meetingUrl: values.meetingUrl,
-        format: values.format,
-        interviewers: values.interviewers,
-      },
-      setWhere: sql`${interviewInvitations.sequence} <= ${inv.sequence}`,
-    })
-    .returning({ itemId: interviewInvitations.interviewItemId });
-  if (stored.length === 0) return 'stale';
-  const open = sql`${interviewItems.status} in ('to_schedule','scheduled')`;
-  if (inv.cancelled) {
-    await tx
-      .update(interviewItems)
-      .set({ cancelledAt: sql`coalesce(${interviewItems.cancelledAt}, now())` })
-      .where(
-        and(eq(interviewItems.userId, userId), eq(interviewItems.id, stored[0]?.itemId ?? itemId)),
-      );
-    return 'cancelled';
-  }
-  if (inv.startsAt !== null)
-    await tx
-      .update(interviewItems)
-      .set({ scheduledAt: inv.startsAt, status: 'scheduled', cancelledAt: null })
-      .where(
-        and(
-          eq(interviewItems.userId, userId),
-          eq(interviewItems.id, stored[0]?.itemId ?? itemId),
-          open,
-        ),
-      );
-  return 'recorded';
+  id: string,
+  kind: InterviewKindName,
+): Promise<KindOutcome> {
+  const moved = await tx
+    .update(interviewItems)
+    .set({ kind, kindSource: 'chosen' })
+    .where(
+      and(
+        eq(interviewItems.userId, userId),
+        eq(interviewItems.id, id),
+        sql`${interviewItems.status} in ('to_schedule','scheduled')`,
+      ),
+    )
+    .returning({ id: interviewItems.id });
+  if (moved.length > 0) return 'set';
+  return (await interviewItemOwned(tx, userId, id)) ? 'closed' : 'not_found';
 }

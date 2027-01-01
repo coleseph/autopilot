@@ -166,6 +166,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-204 preferences (real Postgres)',
     expect(missing.statusCode).toBe(400);
   });
 
+  it('T-894 AC 2: an excluded name keeps every company with that name, so a typed page of it stays hidden too', async () => {
+    const url = `/v1/profiles/${profileA}/preferences`;
+    const typed = (
+      await tdb.pool.query<{ id: string }>(
+        "INSERT INTO companies (name, normalized_name) VALUES ('Acme', 'acme') RETURNING id",
+      )
+    ).rows[0]?.id as string;
+    const res = await call(A, 'PUT', url, { excludedCompanyNames: ['Acme'] });
+    expect(res.statusCode, res.body).toBe(200);
+    const ids = res
+      .json<{ excludedCompanies: { id: string }[] }>()
+      .excludedCompanies.map((c) => c.id);
+    expect(ids.sort()).toEqual([acme, typed].sort());
+  });
+
   it("another user cannot read or write a profile's preferences", async () => {
     const url = `/v1/profiles/${profileA}/preferences`;
     expect((await call(B, 'GET', url)).statusCode).toBe(404);

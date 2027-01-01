@@ -30,4 +30,13 @@ Option 1.
 
 ## Unblocks
 
-T-954, T-957, T-958, T-959.
+T-954, T-957, T-958, T-959, T-889.
+
+## Amendment (2026-12-31): the extension may fill such a form when the person presses Submit
+
+cole was asked "Let the extension fill forms with an invisible bot check, if you press Submit?" and chose "Yes, fill and leave the check alone".
+
+- When a form's only checks are invisible, the extension fills the fields. The person presses Submit, never the extension.
+- The rest of this decision holds: the check is never touched, read, waited on or influenced, and anything visible or unclassified stops the fill.
+- This filling needs no pilot, because a person sends the form. Sending without a press still waits for T-959's switch.
+- Until T-889 merges, the extension stops on every check, as before.

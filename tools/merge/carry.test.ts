@@ -41,6 +41,9 @@ const reg = (mine?: string, theirs?: string): string =>
     '',
   ].join('\n');
 const OUTPUT = 'docs/security/data-classification.md';
+const THREATS = 'docs/security/threat-model.md';
+const threats = (rows: string, prose = 'by hand'): string =>
+  `# Threats\n\n${prose}\n\n<!-- BEGIN GENERATED: threats -->\n${rows}\n<!-- END GENERATED: threats -->\n`;
 const HASHED = 'packages/llm-gateway/src/register.generated.ts';
 
 /** main and a branch that adds a migration, a column in the register and a code line. */
@@ -114,6 +117,21 @@ describe('isRenumberOnly: a review carries across a renumber and nothing else', 
       put('src.ts', 'one\ntwo\nthree\n');
     });
     expect(isRenumberOnly('main', old, head, dir)).toBe(false);
+  });
+
+  it('of a file generated in part, the rebuilt part carries and an edit to its prose does not (T-887)', () => {
+    sh('checkout', '-q', 'main');
+    put(THREATS, threats('2 rows'));
+    save('threats');
+    sh('checkout', '-q', 'pr');
+    sh('merge', '-q', '--no-edit', '-X', 'theirs', 'main');
+    put(THREATS, threats('3 rows'));
+    const read = save('mine');
+    put(THREATS, threats('4 rows'));
+    const rebuilt = save('rebuilt');
+    expect(isRenumberOnly('main', read, rebuilt, dir)).toBe(true);
+    put(THREATS, threats('4 rows', 'by hand, but weaker'));
+    expect(isRenumberOnly('main', read, save('edited'), dir)).toBe(false);
   });
 
   it('an edit to the migration SQL does not carry', () => {

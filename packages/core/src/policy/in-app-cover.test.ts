@@ -32,6 +32,7 @@ const facts: SendFacts = {
   scamFlag: false,
   duplicate: false,
   companyBlocked: false,
+  employer: 'clear',
   employerOrg: null,
   formBeingRead: false,
 };

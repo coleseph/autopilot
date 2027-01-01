@@ -26,7 +26,9 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
   employer_orgs: { SELECT: ['id', 'name', 'verification_status'], UPDATE: ['verification_status'] },
   employer_audit_events: { INSERT: ['action', 'org_id', 'subject_id', 'subject_kind', 'trace_id'] },
   companies: { SELECT: ['domain', 'id', 'name', 'normalized_name'] },
-  company_boards: { SELECT: ['ats', 'company_id', 'health', 'id', 'retired_at', 'slug', 'url'] },
+  company_boards: {
+    SELECT: ['ats', 'company_id', 'confirmed_via', 'health', 'id', 'retired_at', 'slug', 'url'],
+  },
 };
 
 /** No definer function yet: the outbox definer arrives with part 2. */

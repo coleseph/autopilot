@@ -10,6 +10,11 @@
  *   scope (migration 0003) grant any rows.
  */
 export const SYSTEM_SCOPES = {
+  /** Event life-cycle sweep (T-837): moves events through event_transition only. No user. */
+  event_sweep: {
+    subject: 'none',
+    description: 'Move events through their life cycle: publish, go live, end, report',
+  },
   /** Scheduled retention purge across users (T-210). Policies: <table>_retention_select/delete (migration 0011). */
   retention_purge: {
     subject: 'none',
@@ -139,6 +144,16 @@ export const SYSTEM_SCOPES = {
   job_closure: {
     subject: 'none',
     description: 'Find applications that point at a closed job, and archive jobs nobody uses',
+  },
+  /**
+   * Lists applications (any user) left in `drafted` with no workflow to move them on (T-956 part
+   * 6): the app_stuck_drafted_applications() SECURITY DEFINER function (migration 0136, gate
+   * app.drafted_recovery) returns user and application ids only. The worker then acts per user
+   * under `workflow_step`.
+   */
+  drafted_recovery: {
+    subject: 'none',
+    description: 'Find applications whose preparation stopped before they were placed',
   },
   /**
    * Match fan-out (T-705 section 5): turns requested profiles and profiles with a newly enriched

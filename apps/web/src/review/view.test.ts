@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIXTURE_APPLICATION_ID,
+  FIXTURE_EXCLUDED_EMPLOYER_ID,
   FIXTURE_FIRST_COVER_ID,
   FIXTURE_NEEDS_YOU_ID,
   createFixtureReviewSource,
@@ -73,6 +74,35 @@ describe('first cover letter (T-403 AC 1, T-745)', () => {
     const after = await source.load(FIXTURE_FIRST_COVER_ID);
     expect(after?.state).toBe('approved');
     expect(after?.coverLetter?.firstApprovalPending).toBe(false);
+  });
+});
+
+describe('current employer (T-998 AC 9)', () => {
+  it('names the company in the warning, and refuses approval until it is confirmed', async () => {
+    const source = createFixtureReviewSource();
+    const data = await source.load(FIXTURE_EXCLUDED_EMPLOYER_ID);
+    if (!data) throw new Error('fixture');
+    const view = buildReviewView(data);
+    expect(view.employerWarning).toContain(data.posting.company);
+    expect(buildReviewView({ ...data, atExcludedEmployer: false }).employerWarning).toBeNull();
+    expect(
+      buildReviewView({
+        ...data,
+        atExcludedEmployer: true,
+        posting: { ...data.posting, company: ' ' },
+      }).employerWarning,
+    ).toContain('this company');
+  });
+
+  it('the fixture source refuses an unconfirmed approval and takes a confirmed one', async () => {
+    const source = createFixtureReviewSource();
+    expect(await source.approve(FIXTURE_EXCLUDED_EMPLOYER_ID, 1, 'key')).toEqual({
+      ok: false,
+      kind: 'employer_confirm_needed',
+    });
+    expect(await source.approve(FIXTURE_EXCLUDED_EMPLOYER_ID, 1, 'key', false, true)).toEqual({
+      ok: true,
+    });
   });
 });
 

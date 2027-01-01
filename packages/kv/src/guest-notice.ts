@@ -12,7 +12,7 @@ export const GUEST_IDLE_SECONDS = 86_400;
 type GuestNoticeKind = 'message' | 'resume';
 
 const NoticeRecord = z.strictObject({
-  message: z.number().int().positive(),
+  message: z.number().int().positive().nullable(),
   resume: z.number().int().positive().nullable(),
 });
 
@@ -48,7 +48,7 @@ export function createGuestNotice(deps: {
       const seen = await load(guestId).catch(() => null); // an unreadable record is replaced
       const next =
         kind === 'resume'
-          ? { message: seen?.message ?? version, resume: version }
+          ? { message: seen?.message ?? null, resume: version }
           : { message: version, resume: seen?.resume ?? null };
       await kv.set(key(guestId), JSON.stringify(next), GUEST_IDLE_SECONDS);
     },

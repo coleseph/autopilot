@@ -76,12 +76,20 @@ describe('T-863 visitors in the gateway', () => {
     vi.restoreAllMocks();
   });
 
-  function rig(over: { store?: KvStore; limits?: Partial<GuestLimits>; send?: () => never } = {}) {
+  function rig(
+    over: {
+      store?: KvStore;
+      limits?: Partial<GuestLimits>;
+      send?: () => never;
+      visitorsMicros?: number;
+      answer?: Parameters<typeof reply>[1];
+    } = {},
+  ) {
     const store = over.store ?? kv();
     const pot = memoryPot();
     const reserve = vi.spyOn(pot, 'reserve');
     const notice = createGuestNotice({ kv: store, version: VERSION });
-    const transport = fakeTransport(over.send ?? (() => reply({ title: 'Nurse' })));
+    const transport = fakeTransport(over.send ?? (() => reply({ title: 'Nurse' }, over.answer)));
     const ledger = createMemoryLedger();
     const cache = { get: vi.fn(() => Promise.resolve(undefined)), set: vi.fn() };
     const requestTrace = newTraceId();
@@ -92,6 +100,7 @@ describe('T-863 visitors in the gateway', () => {
         pot,
         notice,
         limits: GuestLimits.parse(over.limits ?? {}),
+        ...(over.visitorsMicros === undefined ? {} : { visitorsMicros: over.visitorsMicros }),
       }),
       transport,
       ledger,
@@ -153,6 +162,22 @@ describe('T-863 visitors in the gateway', () => {
     expect(await code(without.run(messageRoute, visitor(1), words))).toBe('input_invalid');
     expect(r.transport.requests).toHaveLength(0);
     expect(r.reserve).not.toHaveBeenCalled();
+  });
+
+  it('T-980 AC 3: the visitors pot is the smaller of their own limit and their part of the ceiling', async () => {
+    const limitOf = async (over: { limits?: Partial<GuestLimits>; visitorsMicros?: number }) => {
+      const r = rig(over);
+      await r.notice.record('guest-1', 'message');
+      await r.gateway.run(messageRoute, visitor(1), words);
+      return r.reserve.mock.calls[0]?.[1];
+    };
+    // The default $25 is above the $24 part of a $400 ceiling: the part wins.
+    expect(await limitOf({ visitorsMicros: 24_000_000 })).toBe(24_000_000);
+    // A lower limit of their own still wins, and without a ceiling only the own limit counts.
+    expect(await limitOf({ limits: { dailyMicros: 5_000_000 }, visitorsMicros: 24_000_000 })).toBe(
+      5_000_000,
+    );
+    expect(await limitOf({})).toBe(25_000_000);
   });
 
   it('T-863 AC 3: a visitor gets 12 calls, and after that is refused without a ledger row', async () => {
@@ -261,6 +286,28 @@ describe('T-863 visitors in the gateway', () => {
     await notice.drop('g');
     expect(await notice.touch('g')).toBe(false);
     expect(await notice.allows('g', 'message')).toBe(false);
+  });
+
+  it('the resume line alone does not record that the line under the box was shown', async () => {
+    const r = rig();
+    await r.notice.record('guest-1', 'resume');
+    expect(await r.notice.allows('guest-1', 'resume')).toBe(true);
+    expect(await r.notice.allows('guest-1', 'message')).toBe(false);
+    await r.notice.record('guest-1', 'message');
+    expect(await r.notice.allows('guest-1', 'resume')).toBe(true);
+  });
+
+  it('visitors whose calls the model refuses never close the model for users', async () => {
+    const r = rig({ answer: { stopReason: 'refusal' } });
+    for (let i = 0; i < 20; i += 1) {
+      await r.notice.record(`guest-${String(i)}`, 'message');
+      const call = r.gateway.run(messageRoute, visitor(i), words);
+      expect(await code(call)).toBe('refused');
+    }
+    const asUser = r.gateway.run(userRoute, { userId: USER_A }, { question: 'q', facts: [] });
+    // It reached the model, which refuses everybody here: the breaker would have answered instead.
+    expect(await code(asUser)).toBe('refused');
+    expect(r.transport.requests).toHaveLength(21);
   });
 
   it('a message route is built from picked words only, never from a message', async () => {

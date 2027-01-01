@@ -41,10 +41,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry jobs', () => {
       { company: 'Live Co', ats: 'greenhouse', slug: 'live-co' },
       { company: 'Dead Co', ats: 'lever', slug: 'dead-co' },
       { company: 'Flaky Co', ats: 'ashby', slug: 'FlakyCo' },
+      { company: 'Live Lever', ats: 'lever', slug: 'live-lever-co' },
     ]);
     const store = dbRegistryStore(data);
-    expect(await seedFromDirectory(store, directory)).toMatchObject({ created: 3, existing: 0 });
-    expect(await seedFromDirectory(store, directory)).toMatchObject({ created: 0, existing: 3 });
+    expect(await seedFromDirectory(store, directory)).toMatchObject({ created: 4, existing: 0 });
+    expect(await seedFromDirectory(store, directory)).toMatchObject({ created: 0, existing: 4 });
 
     const rt = createDiscoveryRuntime({
       userAgent: UA,
@@ -54,12 +55,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry jobs', () => {
       clock: virtualClock,
       transport: (req) => {
         const url = req.url.href;
-        const status = url.includes('live-co') ? 200 : url.includes('dead-co') ? 404 : 503;
+        const status = url.includes('live-') ? 200 : url.includes('dead-co') ? 404 : 503;
         return Promise.resolve({ status, headers: {}, body: Readable.from([Buffer.from('{}')]) });
       },
     });
     const first = await runHealthPass(data, rt.fetcher);
-    expect(first).toMatchObject({ probed: 3, ok: 1, gone: 1, errors: 1 });
+    expect(first).toMatchObject({ probed: 4, ok: 2, gone: 1, errors: 1 });
     const rows = await tdb.pool.query(
       'SELECT slug, health FROM company_boards ORDER BY slug COLLATE "C"',
     );
@@ -67,11 +68,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry jobs', () => {
       { slug: 'FlakyCo', health: 'degraded' },
       { slug: 'dead-co', health: 'gone' },
       { slug: 'live-co', health: 'ok' },
+      { slug: 'live-lever-co', health: 'ok' },
     ]);
     // Force the dead board to be due again and probe until retirement.
     for (let i = 0; i < 2; i++) {
       await tdb.pool.query(
-        "UPDATE company_boards SET last_checked_at = now() - interval '30 days'",
+        "UPDATE company_boards SET last_checked_at = now() - interval '30 days', gone_first_at = gone_first_at - interval '4 days'",
       );
       await runHealthPass(data, rt.fetcher);
     }
