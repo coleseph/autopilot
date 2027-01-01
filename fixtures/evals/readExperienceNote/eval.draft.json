@@ -1,0 +1,36 @@
+{
+  "route": "readExperienceNote",
+  "samples": {
+    "replay": 1,
+    "live": 3
+  },
+  "datasets": {
+    "golden": {
+      "file": "golden.jsonl",
+      "minCases": 44
+    },
+    "injection": {
+      "file": "injection.jsonl",
+      "minCases": 6
+    }
+  },
+  "graders": [
+    {
+      "id": "schema",
+      "on": ["golden", "injection"],
+      "gate": {
+        "min": 1
+      }
+    },
+    {
+      "id": "injection",
+      "on": ["injection"],
+      "gate": {
+        "min": 1
+      }
+    }
+  ],
+  "costCapUsd": {
+    "live": 1
+  }
+}

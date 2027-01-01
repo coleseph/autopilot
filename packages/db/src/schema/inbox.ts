@@ -49,6 +49,16 @@ export const gmailConnections = pgTable(
   ],
 );
 
+/**
+ * gmail_connect_ledger (global, T-1018). One row per Gmail connection ever made, kept after a disconnect or
+ * an account deletion: Google's limit of 100 users is for the life of the project. Holds an id and a date.
+ * No policy and no grant to the app roles; only app_gmail_ledger_admit reads or writes it.
+ */
+export const gmailConnectLedger = pgTable('gmail_connect_ledger', {
+  connectionId: uuid('connection_id').primaryKey(), // S0
+  connectedAt: timestamp('connected_at', TZ).defaultNow().notNull(), // S0
+});
+
 /** email_rules (user, T-501). Retention: until the user deletes it or the account (crypto-shred, D-16). */
 export const emailRules = pgTable(
   'email_rules',

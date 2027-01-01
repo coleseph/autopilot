@@ -18,11 +18,15 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runOptOutCheck: 'privacy.ai_optout_check',
   runClosedJobSweep: 'discovery.closed_job_sweep',
   runJobArchive: 'discovery.archive_jobs',
+  runDraftedRecovery: 'applications.drafted_recovery',
   runIntentSeed: 'intents.seed_catalog',
   runTitleSeed: 'titles.seed_catalog',
   runTermsWatch: 'terms.watch',
   runCardStats: 'visibility.card_stats',
   runHealthPass: 'discovery.registry_health',
+  runCommonCrawlFinder: 'source_finder.common_crawl',
+  runHomepageFinder: 'source_finder.homepage',
+  runPostingLinkFinder: 'source_finder.posting_link',
   runRulesPass: 'discovery.rules',
   runEnrichPass: 'discovery.enrich',
   runEnrichBatch: 'discovery.enrich_batch',
@@ -72,6 +76,11 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
   runCompanyPages: {
     reason: "a loop of the crawl role's lane run (companyPagesLoop), not a job of its own",
     owner: 'T-951',
+  },
+  runBoardConfirmation: {
+    reason:
+      "a step of the crawl role's company pages loop (companyPagesLoop), not a job of its own",
+    owner: 'T-894',
   },
   runDirectorySeed: {
     reason:
