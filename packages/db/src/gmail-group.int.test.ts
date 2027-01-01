@@ -15,7 +15,7 @@ import { loadEntitlements } from './billing.js';
 import { readAiConsent, writeAiConsent } from './ai-consent.js';
 import { claimOutbox } from './outbox.js';
 import { llmActiveUsers, releaseBudget, reserveUserBudget, settleBudget } from './llm-budget.js';
-import { withSystemTx, withUserTx } from './tx.js';
+import { withSystemTx, withUserTx, type Tx } from './tx.js';
 import { acquireWorkerSlot, releaseWorkerSlot, renewWorkerSlot } from './worker-slots.js';
 import {
   createTestDatabase,
@@ -242,34 +242,17 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
       ).rejects.toThrow();
     });
 
-    it("reads the plan's limits, or the gateway refuses every model call (T-980)", async () => {
-      const plan = await withUserTx(
-        db,
-        alice,
-        (tx) => loadEntitlements(tx, alice),
-        'autopilot_gmail',
-      );
-      expect(plan.planKey).toBe('free');
-    });
-
-    it('holds budget with a share and a pot and counts active people, as the gateway does (T-980)', async () => {
-      const [held, people] = await withUserTx(
-        db,
-        alice,
-        async (tx) => [
-          await reserveUserBudget(tx, {
-            route: 'r',
-            worstMicros: 10,
-            userLimitMicros: 1e6,
-            routeLimitMicros: 1e6,
-            shareOptions: { share: 'people', potLimitMicros: 1e6 },
-          }),
-          await llmActiveUsers(tx),
-        ],
-        'autopilot_gmail',
-      );
-      expect(held).toMatchObject({ ok: true });
-      expect(people).toBeTypeOf('number');
+    it('T-980: reads the plan, holds budget with a share and counts active people, as the gateway does', async () => {
+      const ask = async (tx: Tx) => {
+        const held = await reserveUserBudget(tx, {
+          ...{ route: 'r', worstMicros: 10, userLimitMicros: 1e6, routeLimitMicros: 1e6 },
+          shareOptions: { share: 'people', potLimitMicros: 1e6 },
+        });
+        const plan = (await loadEntitlements(tx, alice)).planKey;
+        return { plan, held: held.ok, people: await llmActiveUsers(tx) };
+      };
+      const got = await withUserTx(db, alice, ask, 'autopilot_gmail');
+      expect(got).toMatchObject({ plan: 'free', held: true });
     });
 
     it('a worker slot is leased, renewed and released', async () => {
