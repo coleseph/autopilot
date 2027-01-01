@@ -61,18 +61,22 @@ async function forgedGo(script: string, url: string) {
   });
   await page.addScriptTag({ path: script, type: 'module' });
   await page.waitForFunction(() => (globalThis as { listeners?: unknown[] }).listeners?.length);
-  const answer = page
-    .evaluate(
-      (msg) =>
+  const say = (msg: object) =>
+    page.evaluate(
+      (m) =>
         new Promise<unknown>((resolve) => {
           const { listeners } = globalThis as unknown as {
             listeners: ((m: object, s: object, r: (v: unknown) => void) => unknown)[];
           };
-          for (const l of listeners) l(msg, { id: 'ext' }, resolve);
+          for (const l of listeners) l(m, { id: 'ext' }, resolve);
         }),
-      { type: 'send.click', url, checkClass: 'none' },
-    )
-    .catch(() => 'the page went away');
+      msg,
+    );
+  // The page has told what it shows, so that only the host can stop the press.
+  expect(await say({ type: 'send.page' })).toMatchObject({ url, issueKinds: [] });
+  const answer = say({ type: 'send.click', url, checkClass: 'none' }).catch(
+    () => 'the page went away',
+  );
   const said = await Promise.race([answer, page.waitForEvent('framenavigated').then(() => 'left')]);
   await page.close();
   return { said, posts: posts.length };
