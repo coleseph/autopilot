@@ -15,6 +15,14 @@ export const WORK_TYPES = [
   ['contract', 'Contract'],
   ['internship', 'Internship'],
 ] as const;
+/** T-854: "Where are you now?" */
+export const CAREER_STAGE_CHOICES = [
+  ['student', 'A student'],
+  ['recent_graduate', 'A recent graduate'],
+  ['working', 'Working'],
+  ['between_jobs', 'Between jobs'],
+  ['changing_field', 'Changing field'],
+] as const;
 export const COMPANY_SIZES = ['1-10', '11-50', '51-200', '201-1000', '1001-5000', '5000+'] as const;
 
 /** What the parser reads from a form: a browser `FormData` fits, and so does any plain map. */
@@ -85,6 +93,8 @@ export interface PreferencesBody {
   workModes: ('remote' | 'hybrid' | 'onsite')[];
   workTypes: (typeof WORK_TYPES)[number][0][];
   relocationOk: Tri;
+  careerStage: (typeof CAREER_STAGE_CHOICES)[number][0] | null;
+  graduation: string | null;
   companySizes: (typeof COMPANY_SIZES)[number][];
   industries: string[];
   excludedCompanyNames: string[];
@@ -115,6 +125,9 @@ export function inputFromForm(
       workModes: WORK_MODES.map(([k]) => k).filter((k) => modes.includes(k)),
       workTypes: WORK_TYPES.map(([k]) => k).filter((k) => types.includes(k)),
       relocationOk: tri(get('relocationOk')),
+      careerStage:
+        CAREER_STAGE_CHOICES.map(([k]) => k).find((k) => k === get('careerStage')) ?? null,
+      graduation: get('graduation').trim() === '' ? null : get('graduation').trim(),
       companySizes: COMPANY_SIZES.filter((s) => sizes.includes(s)),
       industries: lines(get('industries')),
       excludedCompanyNames: lines(get('excludedCompanyNames')),

@@ -24,6 +24,8 @@ const PREFERENCES = {
   locations: [],
   workModes: ['remote'],
   workTypes: [],
+  careerStage: null,
+  graduation: null,
   relocationOk: null,
   companySizes: [],
   industries: [],
