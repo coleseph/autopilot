@@ -72,6 +72,7 @@ CREATE OR REPLACE FUNCTION send_route_record_complete(p_ats text, p_route text, 
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
   SET app.route_views = ''
+  SET app.mail_gate = ''
 AS $$
 DECLARE
   v_owner uuid := (SELECT "pilot_user_id" FROM "send_pilot_owner");
@@ -158,6 +159,7 @@ CREATE FUNCTION app_record_in_app_pilot_run(p_application uuid, p_verdict text, 
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
   SET app.route_views = ''
+  SET app.mail_gate = ''
 AS $$
 DECLARE
   v_owner uuid := (SELECT "pilot_user_id" FROM "send_pilot_owner");
