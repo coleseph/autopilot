@@ -24,6 +24,7 @@ import { lockBetween } from './test-lock.ts';
 import { changedBy, names, rides, slowTests, startSlowTests, type SlowTests } from './slow.ts';
 import { handover, nextCar, turnOf, type Standing } from './follow.ts';
 import { mayStack, STACK_WORKFLOW, stackInputs } from './stack.ts';
+import { nextStepOf, rejections } from './own-test.ts';
 import * as train from './train.ts';
 
 export { overlap, workspaceDeps };
@@ -424,7 +425,7 @@ function runTrain(
     return undefined;
   }
   const heads = new Map(ready.map((p) => [p.number, p.head.sha]));
-  const step = train.nextStep(t, mainSha(), heads, () => train.testTrain(t.head));
+  const step = nextStepOf(t, mainSha(), heads);
   log(`train ${names}: ${step.do}`);
   if (step.do === 'wait') return 0;
   if (step.do === 'land' && !ready.filter((p) => carries(t, p)).every(canRide)) {
@@ -447,13 +448,11 @@ function runTrain(
     log(`train dropped: ${step.why}`);
     return undefined;
   }
-  const p = ready.find((r) => r.number === step.car.number);
-  if (p !== undefined)
-    tell(
-      p,
-      'its own checks passed, but it fails on top of the current main. Run `pnpm merge:prep`, fix it and push.',
-      rejectMark(p.head.sha),
-    );
+  for (const { car, why } of rejections(step, t)) {
+    log(`#${car.number} steps off the train`);
+    const p = ready.find((r) => r.number === car.number);
+    if (p !== undefined) tell(p, why, rejectMark(p.head.sha));
+  }
   return undefined;
 }
 
