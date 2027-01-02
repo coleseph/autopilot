@@ -12407,11 +12407,8 @@
                               "new_matches",
                               "new_sign_in",
                               "send_route_paused",
-<<<<<<< HEAD
+                              "visibility_ending",
                               "employer_unverified"
-=======
-                              "visibility_ending"
->>>>>>> t-968-part4d
                             ]
                           },
                           "email": { "type": "boolean" },
@@ -12462,11 +12459,7 @@
                 "type": "object",
                 "properties": {
                   "kinds": {
-<<<<<<< HEAD
-                    "maxItems": 10,
-=======
-                    "maxItems": 11,
->>>>>>> t-968-part4d
+                    "maxItems": 12,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -12484,11 +12477,8 @@
                             "new_matches",
                             "new_sign_in",
                             "send_route_paused",
-<<<<<<< HEAD
+                            "visibility_ending",
                             "employer_unverified"
-=======
-                            "visibility_ending"
->>>>>>> t-968-part4d
                           ]
                         },
                         "email": { "type": "boolean" },
@@ -12543,11 +12533,8 @@
                               "new_matches",
                               "new_sign_in",
                               "send_route_paused",
-<<<<<<< HEAD
+                              "visibility_ending",
                               "employer_unverified"
-=======
-                              "visibility_ending"
->>>>>>> t-968-part4d
                             ]
                           },
                           "email": { "type": "boolean" },
