@@ -6,3 +6,4 @@ export * from './board-move-candidates.js';
 export * from './source-checker.js';
 export * from './source-confirm.js';
 export * from './source-finder.js';
+export * from './source-report.js';

@@ -45,6 +45,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 employer job roles', () => {
       employer_jobs: {
         SELECT: [
           'checked_register_version',
+          'cleared_codes',
+          'cleared_revision',
           'closing_at',
           'description',
           'id',
@@ -67,7 +69,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 employer job roles', () => {
       },
     };
 
-    it('T-968 test 7: autopilot_listing holds exactly its allowlist, and no write, function or other table', async () => {
+    it('T-968 test 7: autopilot_listing holds exactly its allowlist: no write on any table, and only its own functions', async () => {
       const res = await admin.query<{ t: string; verb: string; col: string | null }>(
         `SELECT table_name AS t, privilege_type AS verb, NULL::text AS col
            FROM information_schema.role_table_grants
@@ -97,7 +99,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 employer job roles', () => {
           WHERE n.nspname = 'public' AND p.prosecdef
             AND has_function_privilege('autopilot_listing', p.oid, 'EXECUTE')`,
       );
-      expect(fns.rows).toEqual([]);
+      expect(fns.rows.map((r) => r.fn).sort()).toEqual([
+        'listing_claim(integer,integer)',
+        'listing_close_due(integer,text)',
+        'listing_context(uuid)',
+        'listing_hold(uuid,integer,uuid,text[],jsonb,text)',
+        'listing_name_in_use(uuid,text)',
+        'listing_pass(uuid,integer,uuid,integer,text,text,text)',
+        'listing_places(uuid)',
+      ]);
       const members = await admin.query<{ member: string; grp: string }>(
         `SELECT m.rolname AS member, g.rolname AS grp FROM pg_auth_members a
            JOIN pg_roles m ON m.oid = a.member JOIN pg_roles g ON g.oid = a.roleid

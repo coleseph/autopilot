@@ -24,6 +24,7 @@ import {
   applicationsReviewEdit,
   applicationsReviewSkip,
   applicationsResumeFile,
+  applicationsMarkSent,
 } from './review';
 import {
   authCallback,
@@ -163,6 +164,7 @@ import {
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { catalogTitlesSearch } from './catalog';
 import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
+import { rolesHide, rolesMarked, rolesSave } from './role-marks';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { visibilityRoutes } from './visibility';
@@ -199,6 +201,7 @@ export const routes = {
   'applications.prepare_answers': applicationsPrepareAnswers,
   'applications.outcome': applicationsOutcome,
   'applications.undo_submit': applicationsUndoSubmit,
+  'applications.markSent': applicationsMarkSent,
   'applications.file': applicationsFile,
   'applications.resumeArtifact': applicationsResumeArtifact,
   'extension.fill_session': extensionFillSession,
@@ -342,6 +345,9 @@ export const routes = {
   'jobs.search': jobsSearch,
   'jobs.searchCounts': jobsSearchCounts,
   'roles.get': rolesGet,
+  'roles.save': rolesSave,
+  'roles.hide': rolesHide,
+  'roles.marked': rolesMarked,
   'onboarding.get': onboardingGet,
   'onboarding.recordStep': onboardingRecordStep,
   'voice.get': voiceGet,

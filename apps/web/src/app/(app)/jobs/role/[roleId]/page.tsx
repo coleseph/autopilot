@@ -10,6 +10,7 @@ import {
   safeLink,
   SPONSORSHIP_TEXT,
 } from '@autopilot/app-client/jobs';
+import { MarkButtons } from '../../role-marks.js';
 import { serverDeps } from '../../../../../lib/server-api.js';
 
 export const metadata: Metadata = { title: 'Job' };
@@ -58,6 +59,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
           <dt>Listed</dt> <dd>{roleAgeText(role.firstListedAt, new Date())}</dd>
         </div>
       </dl>
+      <MarkButtons roleId={role.roleId} />
       <p>{SPONSORSHIP_TEXT[role.sponsorship]}</p>
       <h2>Where it was posted</h2>
       <ul>

@@ -45,6 +45,7 @@ export * from './routes/review';
 export * from './routes/preferences';
 export * from './routes/ai-consent';
 export * from './routes/current-employer';
+export * from './routes/role-marks';
 export * from './routes/saved-searches';
 export * from './routes/company-pages';
 export * from './routes/send-approval';

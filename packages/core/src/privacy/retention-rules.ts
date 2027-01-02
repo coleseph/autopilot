@@ -935,9 +935,29 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'user_role_marks',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'saved_search_alerts',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'mail_addresses',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'mail_rule_targets',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'mail_address_hashes',
+    register: 'for good: an address is never given twice',
+    rule: { kind: 'keep', reason: 'a keyed hash without a person, so that nobody gets it again' },
   },
   {
     table: 'employer_answers',
@@ -1012,6 +1032,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'source_candidates',
     register: 'kept',
     rule: { kind: 'keep', reason: 'the history of the source registry; holds no user data' },
+  },
+  {
+    table: 'source_finder_reports',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'weekly counts of the source finder; holds no user data' },
   },
   {
     table: 'source_finder_runs',

@@ -38,6 +38,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.file'], a[0], opts),
       list: (...a: ArgsTuple<R['applications.list']>) =>
         callRoute(routes['applications.list'], a[0], opts),
+      markSent: (...a: ArgsTuple<R['applications.markSent']>) =>
+        callRoute(routes['applications.markSent'], a[0], opts),
       outcome: (...a: ArgsTuple<R['applications.outcome']>) =>
         callRoute(routes['applications.outcome'], a[0], opts),
       prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>
@@ -440,6 +442,9 @@ export function createClient(opts: ClientOptions) {
     },
     roles: {
       get: (...a: ArgsTuple<R['roles.get']>) => callRoute(routes['roles.get'], a[0], opts),
+      hide: (...a: ArgsTuple<R['roles.hide']>) => callRoute(routes['roles.hide'], a[0], opts),
+      marked: (...a: ArgsTuple<R['roles.marked']>) => callRoute(routes['roles.marked'], a[0], opts),
+      save: (...a: ArgsTuple<R['roles.save']>) => callRoute(routes['roles.save'], a[0], opts),
     },
     savedSearches: {
       create: (...a: ArgsTuple<R['savedSearches.create']>) =>

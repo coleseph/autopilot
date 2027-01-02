@@ -22,6 +22,7 @@ import type { CompanyPagesService } from './company-pages/types';
 import type { GuestOfferService } from './start/offer-types';
 import type { StartService } from './start/types';
 import type { CurrentEmployerService } from './current-employer/types';
+import type { RoleMarkService } from './role-marks/types';
 import type { SavedSearchService } from './saved-searches/types';
 import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
@@ -147,6 +148,8 @@ export interface AppDeps {
   sendApproval: SendApprovalService;
   /** The current-employer answers (T-998). */
   currentEmployer: CurrentEmployerService;
+  /** Saved and hidden job roles (T-962). */
+  roleMarks: RoleMarkService;
   /** Saved searches and their alerts (T-963). */
   savedSearches: SavedSearchService;
   catalog: CatalogService;

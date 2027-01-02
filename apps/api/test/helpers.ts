@@ -34,6 +34,7 @@ import type { CompanyPagesService } from '../src/company-pages/types';
 import type { GuestOfferService } from '../src/start/offer-types';
 import type { StartService } from '../src/start/types';
 import type { CurrentEmployerService } from '../src/current-employer/types';
+import type { RoleMarkService } from '../src/role-marks/types';
 import type { SavedSearchService } from '../src/saved-searches/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
@@ -289,6 +290,10 @@ const FAKE_SAVED_SEARCH = {
   paused: false,
   createdAt: '2026-12-31T00:00:00.000Z',
 };
+export const fakeRoleMarks: RoleMarkService = {
+  set: (_tx, _userId, roleId, _kind, on) => Promise.resolve({ roleId, on }),
+  marked: () => Promise.resolve({ roleIds: [] }),
+};
 export const fakeSavedSearches: SavedSearchService = {
   list: () => Promise.resolve({ items: [] }),
   create: () => Promise.resolve(FAKE_SAVED_SEARCH),
@@ -485,6 +490,7 @@ export const fakeApplications: ApplicationsService = {
     }),
   sendPress: () => Promise.resolve({ state: 'approved', pressedAt: new Date(0).toISOString() }),
   reviewSkip: () => Promise.resolve({ state: 'skipped' }),
+  markSent: () => Promise.resolve({ state: 'submitted' as const }),
   review: (_tx, _userId, applicationId) =>
     Promise.resolve({
       applicationId,
@@ -877,6 +883,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     guestOffer: fakeGuestOffer,
     sendApproval: fakeSendApproval,
     currentEmployer: fakeCurrentEmployer,
+    roleMarks: fakeRoleMarks,
     savedSearches: fakeSavedSearches,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {

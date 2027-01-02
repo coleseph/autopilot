@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { linkOnSourceHost } from './job-link-host.js';
+import { isStatedPay } from './pay.js';
 import { uuidArray } from './sql-arrays.js';
 import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
@@ -137,12 +138,13 @@ function viewOf(h: HeadRow, copies: readonly CopyRow[]): RoleView {
         : null,
     seniority: h.seniority,
     pay:
-      stated && (h.comp_source === 'ats' || h.comp_source === 'text')
+      stated && isStatedPay(h.comp_source)
         ? {
             min: h.pay_min,
             max: h.pay_max,
             currency: h.pay_currency,
-            source: h.comp_source,
+            // 'ats' on the wire means the pay had its own field, which an employer's own job has too.
+            source: h.comp_source === 'text' ? ('text' as const) : ('ats' as const),
             ...payPeriodOf(h),
           }
         : null,
@@ -213,3 +215,4 @@ export async function roleHead(tx: Tx, roleId: string): Promise<RoleHead | null>
   );
   return { roleId, resolvedRoleId: r.merged_into, open: survivor.rows[0]?.open ?? false };
 }
+export * from './role-marks-repo.js';
