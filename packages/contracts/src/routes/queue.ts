@@ -22,8 +22,8 @@ export type WorkStyle = (typeof WORK_STYLES)[number];
 
 /**
  * T-852: what a person decides from, shown on every card before anything else. Each is null when
- * the posting does not say. `workType` (full time, contract, internship) is null until postings
- * store it (T-830).
+ * the posting does not say. `workType` (Full time, Part time, Contract, Internship, Temporary) is
+ * what the posting states, else what its title says (T-830).
  */
 const cardFacts = {
   location: z.string().nullable(),
@@ -34,6 +34,8 @@ const cardFacts = {
       max: z.number().nullable(),
       currency: z.string().nullable(),
       period: z.enum(['year', 'month', 'hour']).nullable(),
+      /** T-830: the figures as the posting wrote them, for an hourly or monthly job; min and max are yearly. */
+      original: z.object({ min: z.number(), max: z.number() }).nullish(),
     })
     .nullable(),
   workType: z.string().nullable(),

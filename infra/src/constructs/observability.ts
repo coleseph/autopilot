@@ -19,6 +19,7 @@ import {
   METRIC_EVENTS,
   OUTBOX_DEAD_ALARM_THRESHOLD,
   QUEUE_STUCK_SECONDS,
+  SEND_ROUTE_HELD_HOURS,
   SECURITY_ALERTS,
   metricFilterPattern,
   SCHEDULER_CHECK_MISSING_MINUTES,
@@ -482,6 +483,22 @@ export class Observability extends Construct {
       'SendRouteClosed',
       { workersOnly: true },
     );
+    // T-971 D6: a source finder's boards of the last 90 days are mostly dead, two weeks running.
+    filter(
+      'SourceFinderDeadShare',
+      metricFilterPattern(METRIC_EVENTS.sourceFinderDeadShare),
+      NS.workers,
+      'SourceFinderDeadShare',
+      { workersOnly: true },
+    );
+    // T-754 D16: filling ("we fill, the person sends") was closed on a hiring system.
+    filter(
+      'FillSwitchClosed',
+      metricFilterPattern(METRIC_EVENTS.fillSwitchClosed),
+      NS.workers,
+      'FillSwitchClosed',
+      { workersOnly: true },
+    );
     filter(
       'LlmBudgetSettleFailed',
       metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
@@ -743,6 +760,22 @@ export class Observability extends Construct {
       },
     );
 
+    // T-971 D6: a ticket, not a page: the finder's rules need a look, nothing is down.
+    alarm(
+      'source-finder-dead-share',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SourceFinderDeadShare',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description:
+          'Over half of the boards a source finder added in the last 90 days are retired or failing, two weeks running (T-971; docs/runbooks/crawl.md)',
+      },
+    );
+
     // T-959 D9: automatic sending was closed on a system; queued sends went back to one click.
     alarm(
       'send-route-closed',
@@ -756,6 +789,22 @@ export class Observability extends Construct {
         threshold: 1,
         description:
           'The route health monitor closed automatic sending on a hiring system (T-959; docs/design/T-959.md D9)',
+      },
+    );
+
+    // T-754 D16: filling was closed on a system; nobody's form is filled there until a person reopens it.
+    alarm(
+      'fill-switch-closed',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'FillSwitchClosed',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description:
+          'Filling was closed on a hiring system after a visible check, a block page or a tool tag (T-754; docs/design/T-754.md D16)',
       },
     );
 
@@ -825,6 +874,20 @@ export class Observability extends Construct {
       description:
         'The oldest due outbox row has waited too long, or the snapshot stopped reporting (queue stuck)',
     });
+
+    // T-959 part 3: an open send route with no health check for 48 hours is held (nobody can send
+    // on it) and nothing else says so. Hours the longest hold has lasted, from the same snapshot;
+    // past a day somebody must look. A stopped snapshot is the queue-stuck alarm's business.
+    alarm(
+      'send-route-held',
+      emfMetric('send_route.held_hours', { statistic: 'Maximum', minutes: 5 }),
+      {
+        threshold: SEND_ROUTE_HELD_HOURS,
+        periods: 2,
+        description:
+          'An open send route has been held for more than a day because its daily health check stopped (T-959; docs/runbooks/zero-click-pilot.md)',
+      },
+    );
 
     const outboxDead = new cw.Metric({
       namespace: NS.workers,

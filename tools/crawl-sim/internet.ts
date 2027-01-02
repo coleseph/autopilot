@@ -15,7 +15,7 @@ import {
   type Transport,
   type TransportResponse,
 } from '../../packages/sources/src/index.js';
-import { ask, detailBody, listBody, type Asked } from './content.js';
+import { ask, detailBody, listBody, teamtailorFeed, type Asked } from './content.js';
 import { HOUR_MS, unit, type SimBoard, type World } from './world.js';
 
 export interface Outage {
@@ -58,6 +58,8 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
   text: JSON.stringify(body),
 });
 type Answer = ReturnType<typeof json>;
+/** Systems where every employer has a host of its own. */
+const OWN_HOST_SYSTEMS = ['recruitee', 'teamtailor'] as const;
 const text = (status: number, body: string, headers: Record<string, string> = {}): Answer => ({
   status,
   headers: { 'content-type': 'text/html; charset=utf-8', ...headers },
@@ -95,11 +97,12 @@ export class Internet {
     this.o = options;
   }
 
-  /** Recruitee has one host per employer; a dead one no longer resolves. */
+  /** Recruitee and Teamtailor have one host per employer; a dead one no longer resolves. */
   readonly resolve: Resolver = (hostname) => {
     const host = hostname.toLowerCase();
-    if (host.endsWith('.recruitee.com')) {
-      const board = this.o.world.board('recruitee', host.slice(0, -'.recruitee.com'.length));
+    for (const ats of OWN_HOST_SYSTEMS) {
+      if (!host.endsWith(`.${ats}.com`)) continue;
+      const board = this.o.world.board(ats, host.slice(0, -`.${ats}.com`.length));
       if (board === undefined || board.dead)
         return Promise.reject(new FetchPolicyError('dns_no_answer', 'no such host'));
     }
@@ -111,7 +114,7 @@ export class Internet {
     const at = this.o.now();
     this.serial += 1;
     this.count(host, at);
-    const api = !host.endsWith('.recruitee.com');
+    const api = !OWN_HOST_SYSTEMS.some((ats) => host.endsWith(`.${ats}.com`));
     const wait = api
       ? latency(400, 1_500, this.o.seed, this.serial)
       : latency(1_200, 4_000, this.o.seed, this.serial);
@@ -210,6 +213,11 @@ export class Internet {
     for (let i = asked.offset; i < end; i += 1) {
       const p = board.postings[i];
       if (p !== undefined) p.servedMs ??= at;
+    }
+    if (board.ats === 'teamtailor') {
+      return text(200, teamtailorFeed(world, board, asked.offset, asked.limit), {
+        'content-type': 'application/rss+xml; charset=utf-8',
+      });
     }
     return json(200, listBody(world, board, asked.offset, asked.limit), sends ? { etag } : {});
   }

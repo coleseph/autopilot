@@ -148,6 +148,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
     expect(r?.resume.sections[0]?.bullets[0]?.factIds).toEqual([fact1]);
     expect(r?.context.facts.map((f) => f.id)).toEqual([fact1]);
     expect(r?.coverLetter).toBeNull();
+    // T-982: no form is saved for this job, so nothing is claimed about a place for a letter.
+    expect(r?.noCoverPlace).toBe(false);
     expect(r?.answers.map((x) => [x.fieldLabel, x.source])).toEqual([
       ['Full name', 'bank'],
       ['Veteran status', 'derived'],
@@ -155,6 +157,43 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
       ['Criminal history', 'derived'],
       ['Something new', 'derived'],
     ]);
+  });
+
+  it('T-982: says there is no place for a letter only when a readable form has none', async () => {
+    const field = (key: string, label: string, family: string) => ({
+      key,
+      signature: `s:${key}`,
+      label,
+      family,
+      answerType: family === 'file' ? 'file' : 'text',
+      options: [],
+      required: false,
+      section: 'standard',
+      sensitivity: 'S1',
+    });
+    const jobOf = async (fields: unknown[], sig: string): Promise<string> => {
+      const form = await one(
+        "INSERT INTO form_schemas (ats, signature, schema, source, version) VALUES ('greenhouse', $1, $2::jsonb, 'api', 1) RETURNING id",
+        [sig, JSON.stringify({ version: 1, ats: 'greenhouse', source: 'api', fields })],
+      );
+      return form;
+    };
+    const original = (
+      await tdb.pool.query<{ form_schema_id: string | null; job_id: string }>(
+        'SELECT j.form_schema_id, j.id AS job_id FROM applications a JOIN jobs j ON j.id = a.job_id WHERE a.id = $1',
+        [app],
+      )
+    ).rows[0];
+    const setForm = (form: string | null) =>
+      tdb.pool.query('UPDATE jobs SET form_schema_id = $2 WHERE id = $1', [original?.job_id, form]);
+    try {
+      await setForm(await jobOf([field('first_name', 'First name', 'text')], 'nop'));
+      expect((await svc.openReview(a, app))?.noCoverPlace).toBe(true);
+      await setForm(await jobOf([field('cover_letter', 'Cover Letter', 'file')], 'yep'));
+      expect((await svc.openReview(a, app))?.noCoverPlace).toBe(false);
+    } finally {
+      await setForm(original?.form_schema_id ?? null);
+    }
   });
 
   it('never returns the value of a sensitive answer or of one that needs the user', async () => {

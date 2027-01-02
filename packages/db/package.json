@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./support": "./src/support.ts",
     "./mail-gate": "./src/mail-gate.ts",
+    "./crawl-measures": "./src/crawl-measures.ts",
     "./testing": "./src/__tests__/db.ts",
     "./seed-hot-paths": "./src/__tests__/seed-hot-paths.ts"
   },
@@ -16,7 +17,8 @@
     "seed:titles": "tsx src/seed/titles/cli.ts",
     "seed:geo": "tsx src/seed/geo/cli.ts",
     "bench": "tsx src/bench/hot-paths.ts",
-    "bench:search": "tsx src/bench/job-search.ts"
+    "bench:search": "tsx src/bench/job-search.ts",
+    "bench:saved-search": "tsx src/__tests__/bench-saved-search.ts"
   },
   "dependencies": {
     "@autopilot/contracts": "workspace:*",

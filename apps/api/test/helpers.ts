@@ -13,6 +13,7 @@ import {
   type RouteContract,
   type StartAnswer,
 } from '@autopilot/contracts';
+import type { EventsService } from '../src/events/types';
 import type { GmailConnectService } from '@autopilot/inbox';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -33,11 +34,13 @@ import type { CompanyPagesService } from '../src/company-pages/types';
 import type { GuestOfferService } from '../src/start/offer-types';
 import type { StartService } from '../src/start/types';
 import type { CurrentEmployerService } from '../src/current-employer/types';
+import type { RoleMarkService } from '../src/role-marks/types';
 import type { SavedSearchService } from '../src/saved-searches/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
 import type { OutreachService } from '../src/outreach/types';
+import type { IntroAnswersService } from '../src/intro-answers/types';
 import type { PracticeService } from '../src/practice/types';
 import type { AgentsApiService } from '../src/agents/types';
 import type { PrivacyService } from '../src/privacy/types';
@@ -49,6 +52,7 @@ import type { ExperienceService } from '../src/experience/types';
 import type { InterviewsService } from '../src/interviews/types';
 import type { NeedsYouService } from '../src/needs-you/types';
 import type { AutoAttemptService } from '../src/auto-attempt/types';
+import type { ExtensionSendService } from '../src/extension-send/types';
 import type { ExtensionService } from '../src/extension/types';
 import type { QueueService } from '../src/queue/types';
 import type { BillingService } from '../src/billing/types';
@@ -168,6 +172,8 @@ const EMPTY_PREFS = {
   locations: [],
   workModes: [],
   workTypes: [],
+  careerStage: null,
+  graduation: null,
   relocationOk: null,
   companySizes: [],
   industries: [],
@@ -219,11 +225,15 @@ const NO_START: StartAnswer = {
   count: { is: 'not_counted' },
   jobs: { is: 'not_counted' },
   rulesOnly: true,
+  choice: null,
+  lines: [],
+  next: null,
 };
 /** Static start service (T-863); the real one is exercised in start.int.test.ts. */
 export const fakeStart: StartService = {
   get: () => Promise.resolve(NO_START),
   change: () => Promise.resolve(NO_START),
+  message: () => Promise.resolve(NO_START),
   clear: () => Promise.resolve(NO_START),
 };
 
@@ -279,6 +289,10 @@ const FAKE_SAVED_SEARCH = {
   byPush: false,
   paused: false,
   createdAt: '2026-12-31T00:00:00.000Z',
+};
+export const fakeRoleMarks: RoleMarkService = {
+  set: (_tx, _userId, roleId, _kind, on) => Promise.resolve({ roleId, on }),
+  marked: () => Promise.resolve({ roleIds: [] }),
 };
 export const fakeSavedSearches: SavedSearchService = {
   list: () => Promise.resolve({ items: [] }),
@@ -346,6 +360,34 @@ export const fakeOutreach: OutreachService = {
 /** Static notify service for route-level tests; the real one is exercised in notify.int.test.ts. */
 export const fakeNotify: NotifyService = {
   unsubscribe: () => Promise.resolve(),
+};
+
+/** Static introduction service for route-level tests; the real one is exercised in intro-answers.int.test.ts. */
+export const fakeIntroAnswers: IntroAnswersService = {
+  owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
+  list: () => Promise.resolve({ versions: [], requests: [] }),
+  request: (_tx, _u, b) =>
+    Promise.resolve({
+      id: R1,
+      kind: b.kind,
+      profileKey: b.profileKey,
+      status: 'queued' as const,
+      refusal: null,
+      versionId: null,
+      createdAt: '2027-01-01T00:00:00.000Z',
+    }),
+  edit: () =>
+    Promise.resolve({
+      id: R1,
+      kind: 'intro_30' as const,
+      profileKey: 'default',
+      pieces: [{ text: 'Mine.', own: true }],
+      text: 'Mine.',
+      seconds: 1,
+      edited: true,
+      createdAt: '2027-01-01T00:00:00.000Z',
+    }),
+  delete: () => Promise.resolve(),
 };
 
 /** Static practice service for route-level tests; the real one is exercised in practice.int.test.ts. */
@@ -436,7 +478,18 @@ export const fakeApplications: ApplicationsService = {
   reviewApproveCover: () => Promise.resolve({ firstApprovalPending: false }),
   reviewApprove: () =>
     Promise.resolve({ state: 'approved', approvedAt: new Date(0).toISOString() }),
+  sendView: () =>
+    Promise.resolve({
+      offered: false,
+      refusal: 'route_closed' as const,
+      draftVersion: 1,
+      statements: [],
+      viewHash: null,
+      press: null,
+    }),
+  sendPress: () => Promise.resolve({ state: 'approved', pressedAt: new Date(0).toISOString() }),
   reviewSkip: () => Promise.resolve({ state: 'skipped' }),
+  markSent: () => Promise.resolve({ state: 'submitted' as const }),
   openReview: (_userId, applicationId) =>
     Promise.resolve({
       applicationId,
@@ -447,6 +500,7 @@ export const fakeApplications: ApplicationsService = {
       posting: { title: 'Engineer', company: 'Example', requirements: [] },
       resume: { summary: null, sections: [], skills: [] },
       coverLetter: null,
+      noCoverPlace: false,
       context: {
         facts: [],
         roles: [],
@@ -532,6 +586,54 @@ const fakeNote = {
   expiresAt: '2027-01-01T00:00:00.000Z',
 };
 /** Static notes service for route-level tests; the real one is exercised in notes.int.test.ts. */
+const EVENT_VIEW = {
+  id: R1,
+  kind: 'info_session' as const,
+  place: 'online' as const,
+  access: 'open' as const,
+  title: 'Talk',
+  text: '',
+  address: null,
+  timeZone: 'America/New_York',
+  viewerTimeZone: null,
+  startsAt: '2027-03-15T17:00:00.000Z',
+  endsAt: '2027-03-15T18:00:00.000Z',
+  capacity: 100,
+  ended: false,
+  registration: null,
+};
+
+/** Static events service for route-level tests; the real one is exercised in events.int.test.ts. */
+export const fakeEvents: EventsService = {
+  list: () => Promise.resolve([EVENT_VIEW]),
+  get: () => Promise.resolve(EVENT_VIEW),
+  register: () =>
+    Promise.resolve({ ...EVENT_VIEW, registration: { id: R1, state: 'registered' as const } }),
+  cancel: () => Promise.resolve(),
+  calendar: () =>
+    Promise.resolve({
+      filename: 'event.ics',
+      ics: 'BEGIN:VCALENDAR',
+      googleUrl: 'https://calendar.google.com/x',
+    }),
+  slots: () =>
+    Promise.resolve([
+      {
+        slotId: R1,
+        startsAt: '2027-03-15T17:10:00.000Z',
+        employer: 'Acme',
+        status: 'open' as const,
+        bookingId: null,
+        entryId: null,
+      },
+    ]),
+  book: () => Promise.resolve(R1),
+  unbook: () => Promise.resolve(),
+  waitlistJoin: () => Promise.resolve(R1),
+  waitlistLeave: () => Promise.resolve(),
+  waitlistTake: () => Promise.resolve(R1),
+};
+
 export const fakeExperienceNotes: NotesService = {
   ownsNote: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   create: () => Promise.resolve(fakeNote),
@@ -665,6 +767,15 @@ export const fakeAutoAttempt: AutoAttemptService = {
   result: () => Promise.reject(new AppError('unauthenticated', 'Authentication required')),
 };
 
+/** T-957: a credential that does not fit is one 401; the real service is in extension-send tests. */
+const noSend = () => Promise.reject(new AppError('unauthenticated', 'Authentication required'));
+export const fakeExtensionSend: ExtensionSendService = {
+  next: () => Promise.resolve({ idle: 'nothing_waiting' }),
+  permit: noSend,
+  redeem: noSend,
+  result: noSend,
+};
+
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
 export const fakeExtension: ExtensionService = {
   fillSession: () =>
@@ -771,6 +882,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     guestOffer: fakeGuestOffer,
     sendApproval: fakeSendApproval,
     currentEmployer: fakeCurrentEmployer,
+    roleMarks: fakeRoleMarks,
     savedSearches: fakeSavedSearches,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {
@@ -790,14 +902,17 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     insights: fakeInsights,
     visibility: fakeVisibility,
     documents: fakeDocuments,
+    events: fakeEvents,
     interviews: fakeInterviews,
     extension: fakeExtension,
     autoAttempt: fakeAutoAttempt,
+    extensionSend: fakeExtensionSend,
     queue: fakeQueue,
     billing: fakeBilling,
     outreach: fakeOutreach,
     notify: fakeNotify,
     practice: fakePractice,
+    introAnswers: fakeIntroAnswers,
     agents: fakeAgents,
     logger: {
       error: (o) => void errors.push(o),

@@ -1,0 +1,60 @@
+// The crawl's part of the public surface of @autopilot/db. index.ts hands it on, and nothing else imports it.
+export {
+  laneBacklog,
+  mostPausedHost,
+  nextDueAt,
+  notifyCrawlDue,
+  type LaneBacklog,
+  type PausedHost,
+} from './crawl-lanes.js';
+export {
+  BOARD_BACKOFF_MAX_SECONDS,
+  BOARD_REFRESH_SECONDS,
+  DETAIL_SWEEP_BUCKETS,
+  ensureJobSources,
+  holdHost,
+  loadListingHashes,
+  markPostingsSeen,
+  upsertDiscoveredJobs,
+  type BoardCadence,
+  type BoardCheck,
+  type DiscoveredJob,
+  type DueBoard,
+  type JobSourceDef,
+  type SeenPosting,
+} from './discovery.js';
+export {
+  countActiveCompanyPages,
+  countPendingCompanyPages,
+  lockCompanyPages,
+  decideCompanyPage,
+  insertCompanyPage,
+  listCompanyPages,
+  claimCompanyPages,
+  type CompanyPageRow,
+} from './company-pages.js';
+export {
+  claimLeasedBoards,
+  fenceBoard,
+  LeaseLost,
+  recordLeasedBoardCheck,
+  releaseBoardLease,
+  renewBoardLease,
+  withBoardLease,
+  type BoardLease,
+  type LeasedBoard,
+  type LeasedClaim,
+} from './crawl-lease.js';
+export {
+  DETAIL_GIVE_UP_AFTER,
+  enqueueDetails,
+  formStateOf,
+  postingFormState,
+  usableFormSchemaId,
+  applicationFormState,
+  type DetailEnqueue,
+  type DetailReason,
+  type DetailRef,
+  type DetailState,
+  type PostingFormState,
+} from './crawl-detail.js';

@@ -20,13 +20,10 @@ import {
   type FormSchema,
 } from '@autopilot/ats-core';
 import { z } from 'zod';
-import { CERTIFICATION_WORDS } from '../certification-words.js';
-import { createLexicon } from '../lexicon.js';
-import { normalizeQuestion } from '../normalize.js';
-import { intentByKey, TAXONOMY } from '../taxonomy/index.js';
 import type { AnswerType } from '../types.js';
 import { EMPLOYER_LIBRARY_VERSION, libraryEntry, type LibraryEntry } from './library.js';
-import { evaluateQuestion, QUESTION_RULES, type QuestionVerdict } from './question-rules.js';
+import { certifying, customText, judgeQuestion, lexiconIntent } from './judge.js';
+import type { QuestionVerdict } from './question-rules.js';
 import { CURRENT_SELF_ID_BLOCK, SELF_ID_BLOCKS, type SelfIdQuestion } from './self-id.js';
 
 /** Caps per form (T-968 D4). The self-ID block counts toward the field cap. */
@@ -174,7 +171,7 @@ function field(input: {
   };
 }
 
-function libraryField(entry: LibraryEntry, required: boolean): FormField {
+export function libraryField(entry: LibraryEntry, required: boolean): FormField {
   return field({
     key: `lib_${entry.intent}`,
     label: entry.wording,
@@ -212,7 +209,7 @@ function customField(q: CustomQuestion): FormField {
   });
 }
 
-function selfIdField(q: SelfIdQuestion): FormField {
+export function selfIdField(q: SelfIdQuestion): FormField {
   const section: FieldSection = q.intent.startsWith('eeo_') ? 'eeoc' : 'demographic';
   return field({
     key: `selfid_${q.intent}`,
@@ -225,30 +222,8 @@ function selfIdField(q: SelfIdQuestion): FormField {
   });
 }
 
-const LEXICON = createLexicon(TAXONOMY);
-
 /** The words the matcher and the register read for a custom question. */
-function questionText(q: CustomQuestion): string {
-  return [q.label, q.help ?? '', ...(q.options ?? [])].filter((t) => t !== '').join('\n');
-}
-
-/** The lexicon's intent for a custom question, or null. The embedding stage runs later (part 4). */
-function lexiconIntent(q: CustomQuestion): string | null {
-  const hit = LEXICON.match(normalizeQuestion(questionText(q)));
-  return hit.kind === 'hit' ? hit.intent : null;
-}
-
-/** Intents the register names a rule for: their consent wording is the register's to judge. */
-const REGISTER_INTENTS: ReadonlySet<string> = new Set(QUESTION_RULES.flatMap((r) => r.intents));
-
-/** The library entry that certifies an in-app form (T-968 condition 3). */
-const ATTESTATION = 'accuracy_attestation';
-
-/** Blocks with `use_library_attestation`, keeping any codes the register already gave. */
-function attestationBlock(result: QuestionVerdict): QuestionVerdict {
-  const codes = result.verdict === 'allow' ? [] : result.codes;
-  return { verdict: 'block', codes: [...codes, 'use_library_attestation'] };
-}
+const questionText = (q: CustomQuestion): string => customText(q.label, q.help, q.options ?? []);
 
 export interface QuestionFinding {
   readonly id: string;
@@ -269,28 +244,7 @@ export function checkNativeForm(
   const out: QuestionFinding[] = [];
   for (const q of draft.questions) {
     if (q.kind === 'library') continue;
-    const intent = lexiconIntent(q);
-    const text = questionText(q);
-    // cole's rule: only the library attestation certifies an in-app form. A custom question that
-    // certifies is blocked and pointed at the library: by its intent, or by the shared certification
-    // words, whatever intent the lexicon guessed. Only a question the lexicon maps to an intent the
-    // register itself rules on (a background-check consent) is left to the register's place rules.
-    if (
-      certifying(intent) ||
-      (!REGISTER_INTENTS.has(intent ?? '') && CERTIFICATION_WORDS.test(normalizeQuestion(text)))
-    ) {
-      out.push({
-        id: q.id,
-        result: attestationBlock(evaluateQuestion({ text, intent, places })),
-        useLibrary: ATTESTATION,
-      });
-      continue;
-    }
-    const result = evaluateQuestion({ text, intent, places });
-    const useLibrary =
-      result.verdict === 'allow' && intent !== null && libraryEntry(intent) !== undefined
-        ? intent
-        : undefined;
+    const { result, useLibrary } = judgeQuestion(questionText(q), places);
     if (result.verdict !== 'allow' || useLibrary !== undefined)
       out.push({ id: q.id, result, ...(useLibrary !== undefined ? { useLibrary } : {}) });
   }
@@ -311,7 +265,7 @@ export interface CompiledNativeForm {
   readonly contentHash: string;
 }
 
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
@@ -322,9 +276,9 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function certifying(intent: string | null): boolean {
-  return intent !== null && intentByKey(intent)?.certifies === 'application';
-}
+/** SHA-256 of the canonical schema JSON: the same questions always give the same hash (D8). */
+export const nativeFormHash = (schema: FormSchema): string =>
+  createHash('sha256').update(canonical(schema)).digest('hex');
 
 /** Compiles a parsed draft. Throws on a draft that does not parse: callers parse at the boundary. */
 export function compileNativeForm(input: NativeFormDraft): CompiledNativeForm {
@@ -339,7 +293,7 @@ export function compileNativeForm(input: NativeFormDraft): CompiledNativeForm {
       certifies ||= certifying(entry.intent);
     } else {
       fields.push(customField(q));
-      certifies ||= certifying(lexiconIntent(q));
+      certifies ||= certifying(lexiconIntent(questionText(q)));
     }
   }
   const block = draft.selfId ? SELF_ID_BLOCKS[CURRENT_SELF_ID_BLOCK] : undefined;
@@ -350,6 +304,11 @@ export function compileNativeForm(input: NativeFormDraft): CompiledNativeForm {
     selfIdKeys.push(f.key);
   }
   const schema = FormSchemaSchema.parse({ version: 1, ats: 'autopilot', source: 'native', fields });
-  const contentHash = createHash('sha256').update(canonical(schema)).digest('hex');
-  return { schema, certifies, selfIdBlock: block?.key ?? null, selfIdKeys, contentHash };
+  return {
+    schema,
+    certifies,
+    selfIdBlock: block?.key ?? null,
+    selfIdKeys,
+    contentHash: nativeFormHash(schema),
+  };
 }

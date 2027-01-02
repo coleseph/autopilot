@@ -10,7 +10,7 @@
  * lands meanwhile stops it (`moved`). It is safe to call again: one draft per application, the
  * latest run wins.
  */
-import { FormSchemaSchema } from '@autopilot/ats-core';
+import { coverSlotOf, FormSchemaSchema, type CoverSlot } from '@autopilot/ats-core';
 import {
   type DataAccess,
   loadApplicationTarget,
@@ -19,6 +19,7 @@ import {
 } from '@autopilot/db';
 import { currentOrigin, withSpan } from '@autopilot/observability';
 import type { QuestionMatcher } from '../apply/fields.js';
+import { coverDrafts } from './metrics.js';
 import type { PlaceDeps } from './place.js';
 import {
   composeCoverLetterForJob,
@@ -42,6 +43,8 @@ export interface DraftDeps extends TailorDeps, CoverDeps, PlaceDeps {
     deps: TailorDeps,
     req: { readonly userId: string; readonly jobId: string },
   ) => Promise<TailorOutcome>;
+  /** T-982: where a letter could go on a form; `coverSlotOf` unless a test sets it. */
+  readonly coverSlot?: (schema: unknown) => CoverSlot;
   readonly cover?: (deps: CoverDeps, req: CoverRequest) => Promise<CoverOutcome>;
   /** T-821: the wait between two looks at a form that is still being read; `DBOS.sleepms` unless a test sets it. */
   readonly formWaitSleep?: (ms: number) => Promise<void>;
@@ -79,6 +82,11 @@ export function draftApplication(deps: DraftDeps, req: DraftRequest): Promise<Dr
   return withSpan('draft.application', () => run(deps, req), { applicationId: req.applicationId });
 }
 
+function atsOf(schema: unknown): 'greenhouse' | 'lever' | 'ashby' | 'autopilot' | 'unknown' {
+  const form = FormSchemaSchema.safeParse(schema);
+  return form.success ? form.data.ats : 'unknown';
+}
+
 /** Form field signature to the employer's label, from the job's stored form (the one answers use). */
 export function fieldLabelsOf(schema: unknown): Record<string, string> {
   const form = FormSchemaSchema.safeParse(schema);
@@ -99,8 +107,10 @@ async function run(deps: DraftDeps, req: DraftRequest): Promise<DraftOutcome> {
   const resume = await tailor(deps, { userId: req.userId, jobId: target.jobId });
   if (resume.kind !== 'ok') return { kind: 'needs_you', reason: resume.reason };
 
+  // T-982: the letter is written only when the form can carry one (or nothing is known about the form).
+  const slot = (deps.coverSlot ?? coverSlotOf)(schema);
   let letter: CoverOutcome | null = null;
-  if (target.profileId !== null) {
+  if (target.profileId !== null && slot.kind !== 'none') {
     const cover = deps.cover ?? composeCoverLetterForJob;
     letter = await cover(deps, {
       userId: req.userId,
@@ -110,6 +120,11 @@ async function run(deps: DraftDeps, req: DraftRequest): Promise<DraftOutcome> {
     });
   }
   const written = letter?.kind === 'ok' ? letter : null;
+  if (target.profileId !== null)
+    coverDrafts.add(1, {
+      ats: atsOf(schema),
+      outcome: slot.kind === 'none' ? 'no_place' : written === null ? 'not_written' : 'written',
+    });
 
   const saved = await deps.data.withUserTx(req.userId, (tx) =>
     saveDraftWhileDrafting(tx, {

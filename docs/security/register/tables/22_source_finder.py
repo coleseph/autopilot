@@ -3,7 +3,7 @@ table("source_candidates", "Discovery", "global", "T-971", "kept", [
     ("id", "S0", "", "uuid v7"),
     ("source_key", "S0", "", "the one key of the source: ats:<system>:<slug> or site:<host>"),
     ("url", "S0", "", "the address the key is stored with, built from the key"),
-    ("finder", "S0", "", "common_crawl, homepage, posting_link, user, employer or directory"),
+    ("finder", "S0", "", "common_crawl, homepage, posting_link, user, employer, directory or board_move"),
     ("found_at", "S0"),
     ("evidence_url", "S0", "U", "where it was first seen; for a person's submission only the address built from the key, never what they typed"),
     ("company_hint", "S0", "U", "a name or domain from the place where it was found"),
@@ -12,6 +12,7 @@ table("source_candidates", "Discovery", "global", "T-971", "kept", [
     ("reason", "S0", "", "why it was rejected, or same_jobs_as:<board id> for a duplicate"),
     ("attempts", "S0"), ("next_check_at", "S0"), ("decided_at", "S0"),
     ("board_id", "S0", "", "the board it became when accepted"),
+    ("moved_from_board_id", "S0", "", "the retired or failing board whose employer moved here"),
     ("seen_count", "S0"), ("last_seen_at", "S0")],
     note="Holds no user id and nothing a person typed. The registry's history, so it is kept.")
 table("source_finder_runs", "Discovery", "global", "T-971", "90 days", [
@@ -22,3 +23,9 @@ table("source_finder_runs", "Discovery", "global", "T-971", "90 days", [
     ("stop_reason", "S0", "", "done, requests, bytes, time, lease_lost or error"),
     ("leased_by", "S0", "", "worker id holding the run"), ("lease_until", "S0")],
     note="One row per finder run. Holds no user data.")
+table("source_finder_reports", "Discovery", "global", "T-971", "kept", [
+    ("id", "S0", "", "uuid v7"),
+    ("week_start", "S0", "", "the Monday (UTC) the week starts"),
+    ("figures", "S0", "", "counts by finder and reason, dead share, budget use; no address, company or user"),
+    ("created_at", "S0")],
+    note="One row per week. Counts only. Kept, so one week can be compared with the last.")

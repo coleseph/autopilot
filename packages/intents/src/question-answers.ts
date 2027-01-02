@@ -16,6 +16,14 @@ import { normalizeQuestion } from './normalize.js';
 import { CERTIFICATION_WORDS } from './certification-words.js';
 import { TAXONOMY } from './taxonomy/index.js';
 
+/**
+ * True when a question's words read like a certification or a consent. Used where no intent was
+ * matched: such a question is never treated as an ordinary one (T-1011: no press covers it).
+ */
+export function hasCertificationWords(label: string): boolean {
+  return CERTIFICATION_WORDS.test(normalizeQuestion(label));
+}
+
 export const QUESTION_ANSWER_FAMILIES = [
   'text',
   'long_text',

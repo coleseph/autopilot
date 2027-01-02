@@ -49,13 +49,22 @@ const CAP_MESSAGE = {
 
 type Clock = () => Date;
 
+/** T-830: how each stored employment type reads on a card. */
+const WORK_TYPE_LABEL: Readonly<Record<string, string>> = {
+  full_time: 'Full time',
+  part_time: 'Part time',
+  contract: 'Contract',
+  internship: 'Internship',
+  temporary: 'Temporary',
+};
+
 /** T-852: the card's facts, from the posting's columns and the stored fit components. */
 function cardFacts(facts: PostingFacts, components: unknown, savedAt: Date | null) {
+  const { employmentType, ...shown } = facts;
   return {
-    ...facts,
+    ...shown,
     pay: facts.pay === null ? null : { ...facts.pay },
-    // Postings do not store a work type yet (T-830).
-    workType: null,
+    workType: employmentType === null ? null : (WORK_TYPE_LABEL[employmentType] ?? null),
     ...fitSummary(components),
     savedAt: savedAt?.toISOString() ?? null,
   };

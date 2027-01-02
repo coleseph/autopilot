@@ -257,6 +257,15 @@ function ladderTitles(): OverlayTitle[] {
         synonyms: aliases.map((a) => `${prefix} ${a}`),
       });
     }
+    // T-854: a student who searches "intern" finds the title; roles with a ladder of their own (architects, DBAs) have none.
+    if (b.ladder === undefined) {
+      out.push({
+        title: `${b.title} Intern`,
+        familyKey: b.family,
+        source: 'overlay',
+        synonyms: aliases.map((a) => `${a} Intern`),
+      });
+    }
   }
   return out;
 }
