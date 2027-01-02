@@ -470,6 +470,7 @@ export const fakeApplications: ApplicationsService = {
             timeline: [],
             emails: [],
             postingUnderReview: false,
+            repliesToInbox: false,
           }
         : null,
     ),
@@ -500,6 +501,7 @@ export const fakeApplications: ApplicationsService = {
       draftVersion: 1,
       placementReasons: [],
       atExcludedEmployer: false,
+      secondAddress: null,
       posting: { title: 'Engineer', company: 'Example', requirements: [] },
       resume: { summary: null, sections: [], skills: [] },
       coverLetter: null,

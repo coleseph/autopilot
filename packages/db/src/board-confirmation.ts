@@ -67,7 +67,7 @@ export async function addUserBoardRow(
     readonly slug: string;
     readonly url?: string | undefined;
   },
-): Promise<{ created: boolean; confirmed: boolean }> {
+): Promise<{ created: boolean; confirmed: boolean; retired?: true }> {
   let created = false;
   let board = await boardFor(tx, input);
   if (board === undefined) {
@@ -76,6 +76,10 @@ export async function addUserBoardRow(
     board = id !== undefined ? { id, confirmed: false } : await boardFor(tx, input);
   }
   if (board === undefined) return { created: false, confirmed: false };
+  // T-828 D7: a board an operator retired is not read, so nobody gets a row that would bring it back.
+  const retired = await tx.execute(sql`
+    SELECT 1 FROM company_boards WHERE id = ${board.id} AND retired_at IS NOT NULL AND retired_by = 'operator'`);
+  if (retired.rows.length > 0) return { created: false, confirmed: false, retired: true };
   // D6: a board the weekly check retired because nobody had it comes back when somebody adds it.
   await tx.execute(sql`
     UPDATE company_boards SET retired_at = NULL, retired_reason = NULL, confirm_checked_at = NULL

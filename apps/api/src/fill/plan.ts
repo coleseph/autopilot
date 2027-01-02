@@ -19,10 +19,12 @@ import {
 import type { UserKey } from '@autopilot/crypto';
 import {
   decryptField,
+  isReplyAddressRef,
   loadFileRows,
   loadReadyAnswers,
   loadRefRows,
   lookupFieldMappings,
+  PLAIN_EMAIL_REF,
   type ReadyAnswer,
   type RefRow,
   type Tx,
@@ -119,6 +121,13 @@ export interface PlanOptions {
   readonly resume?: FileHandle | null;
 }
 
+export interface PlanWithContext {
+  readonly plan: FillPlan;
+  readonly ctx: FillContext;
+  /** The plain address for each field that carries another one: used once, when the form refuses it. */
+  readonly fallbacks: readonly { readonly signature: string; readonly value: string }[];
+}
+
 /** Everything the plan reads, in one RLS transaction, returning the context too (the Auto preflight reads its trust levels). */
 export async function planWithContext(
   tx: Tx,
@@ -127,7 +136,7 @@ export async function planWithContext(
   formSchema: FormSchema,
   key: UserKey,
   opts: PlanOptions = {},
-): Promise<{ plan: FillPlan; ctx: FillContext }> {
+): Promise<PlanWithContext> {
   const answers = await loadReadyAnswers(tx, applicationId);
   const mappings = mappingMap(
     await lookupFieldMappings(
@@ -135,7 +144,9 @@ export async function planWithContext(
       formSchema.fields.map((f) => f.signature),
     ),
   );
+  const ours = answers.filter((a) => isReplyAddressRef(a.answerRef));
   const refList = answers.flatMap((a) => (a.answerRef === null ? [] : [a.answerRef]));
+  if (ours.length > 0) refList.push(PLAIN_EMAIL_REF);
   const rows = await loadRefRows(tx, userId, refList);
   const fileRows = await loadFileRows(tx, userId, refList);
   const refs = await decryptRefs(tx, userId, key, rows, exactRefs(formSchema, answers, mappings));
@@ -150,5 +161,14 @@ export async function planWithContext(
     ),
   );
   const ctx = fillContextFromAnswers(formSchema, answers, { mappings, refs, files, isS3Intent });
-  return { plan: buildFillPlan(formSchema, ctx), ctx };
+  const plan = buildFillPlan(formSchema, ctx);
+  const plain = refs.get(PLAIN_EMAIL_REF)?.value;
+  const typed = new Set(plan.ops.flatMap((o) => (o.kind === 'type' ? [o.signature] : [])));
+  const fallbacks =
+    typeof plain === 'string'
+      ? ours.flatMap(({ fieldSignature: signature }) =>
+          typed.has(signature) ? [{ signature, value: plain }] : [],
+        )
+      : [];
+  return { plan, ctx, fallbacks };
 }

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '0a3e3cdb1d1452b1212907f6d3264c7095ed293fec5733ae6be2e14f3f343e06';
+export const REGISTER_HASH = 'eb7a98573a8b7c91cb4a2257c5bad12fcb3975cabacc7efdd3d0ef5c85ed34c2';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -665,6 +665,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'event_registrations.device_check': { cls: 'S1', flags: '' },
   'event_registrations.event_id': { cls: 'S1', flags: '' },
   'event_registrations.id': { cls: 'S1', flags: '' },
+  'event_registrations.reminders_sent': { cls: 'S1', flags: '' },
   'event_registrations.state': { cls: 'S1', flags: '' },
   'event_registrations.updated_at': { cls: 'S1', flags: '' },
   'event_registrations.user_id': { cls: 'S1', flags: '' },
@@ -1218,6 +1219,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_spend_days.updated_at': { cls: 'S0', flags: '' },
   'llm_spend_days.user_id': { cls: 'S1', flags: '' },
   'mail_address_hashes.address_hash': { cls: 'S2', flags: 'H' },
+  'mail_address_refusals.board_id': { cls: 'S0', flags: '' },
+  'mail_address_refusals.domain': { cls: 'S0', flags: '' },
+  'mail_address_refusals.way': { cls: 'S0', flags: '' },
   'mail_addresses.address_hash': { cls: 'S2', flags: 'H' },
   'mail_addresses.closed_at': { cls: 'S1', flags: '' },
   'mail_addresses.created_at': { cls: 'S1', flags: '' },
@@ -1627,6 +1631,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'saved_search_alerts.role_id': { cls: 'S0', flags: '' },
   'saved_search_alerts.search_id': { cls: 'S1', flags: '' },
   'saved_search_alerts.user_id': { cls: 'S1', flags: '' },
+  'saved_search_boards.board_id': { cls: 'S0', flags: '' },
+  'saved_search_boards.roles': { cls: 'S1', flags: '' },
+  'saved_search_boards.search_id': { cls: 'S1', flags: '' },
+  'saved_search_boards.user_id': { cls: 'S1', flags: '' },
+  'saved_searches.boards_checked_at': { cls: 'S1', flags: '' },
   'saved_searches.by_email': { cls: 'S1', flags: '' },
   'saved_searches.by_push': { cls: 'S1', flags: '' },
   'saved_searches.cadence': { cls: 'S1', flags: '' },

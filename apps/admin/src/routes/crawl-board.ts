@@ -224,10 +224,12 @@ async function act<S extends z.ZodType<{ id: string; ats: string; lookup: string
   try {
     result = await env.supportTx(ctx, (tx) => run(tx, body.data));
   } catch (err) {
-    // 23514: the typed slug does not match; 42501: over the hourly limit.
-    const code = (err as { cause?: { code?: string } }).cause?.code;
-    if (code === '23514') return env.deny(reply, 400);
-    if (code === '42501') return env.deny(reply, 429);
+    // 23514: the typed slug does not match; 42501: over the hourly limit (429) or the person is no
+    // longer an active administrator (403, so a disabled admin is not told to wait).
+    const cause = (err as { cause?: { code?: string; message?: string } }).cause;
+    if (cause?.code === '23514') return env.deny(reply, 400);
+    if (cause?.code === '42501')
+      return env.deny(reply, /too many/i.test(cause.message ?? '') ? 429 : 403);
     throw err;
   }
   if (result === 'missing') return env.deny(reply, 404);

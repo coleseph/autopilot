@@ -17,7 +17,8 @@ describe('T-950 lanes', () => {
     const feeds = ['greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable'];
     const hosts = feeds.map((ats) => hostKeyOf({ ats, slug: 'acme' }));
     expect(feeds.map(laneOf)).toEqual(feeds.map(() => 'ats_feed'));
-    expect([...hosts].sort()).toEqual([...CRAWL_POLICY.atsApiHosts].sort());
+    // T-830 AC 4: Lever's EU host is the one API host a plain lever board does not reach.
+    expect([...hosts, 'api.eu.lever.co'].sort()).toEqual([...CRAWL_POLICY.atsApiHosts].sort());
     expect(hosts.map((h) => hostClass(h))).toEqual(hosts.map(() => 'ats_api'));
   });
 

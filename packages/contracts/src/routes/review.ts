@@ -59,6 +59,11 @@ export const ApplicationReview = z.object({
    * needs `confirmEmployer` on the approve call.
    */
   atExcludedEmployer: z.boolean().default(false),
+  /**
+   * T-1014: the person's plain address when the form gets another one. It goes on the form only if
+   * that one is refused, so the approval covers both and the page says so.
+   */
+  secondAddress: z.string().max(320).nullable().default(null),
   posting: z.object({
     title: z.string(),
     company: z.string(),

@@ -24,7 +24,8 @@
  *
  * T-1014: a form may carry the account's address with the tag of the profile. A new tag puts another
  * address on the form, so it voids the approval. Without a tag the part is NULL and left out, so an
- * approval from before stays as it was. An address of ours is named by its row and never changes.
+ * approval from before stays as it was. The account's own address counts for such a form as well: the
+ * tag is added to it at fill time. An address of ours is named by its row and never changes.
  *
  * The fragment is correlated: the caller supplies `applications a` in its FROM clause.
  */
@@ -77,6 +78,10 @@ export const APPROVAL_INPUTS: SQL = sql`sha256(convert_to(concat_ws('|',
   ${part('files', rowsOf(sql`files`, sql`f`, sql`f.user_id = a.user_id AND f.purpose = 'resume'`))},
   'account_name:' || md5(coalesce((SELECT u.legal_name FROM users u WHERE u.id = a.user_id), '')),
   'contact_email:' || (SELECT md5(p.contact_email_override) FROM profiles p WHERE p.id = a.profile_id),
+  'jobs_email:' || (SELECT md5(u.email) FROM users u
+                     WHERE u.id = a.user_id
+                       AND EXISTS (SELECT 1 FROM application_answers t
+                                    WHERE t.application_id = a.id AND t.answer_ref LIKE 'jobs_email:%')),
   'cited:' || coalesce((SELECT array_to_string(d.cited_fact_ids, ',')
                           FROM application_drafts d WHERE d.application_id = a.id), ''),
   ${part('experience_facts', citedFacts)}

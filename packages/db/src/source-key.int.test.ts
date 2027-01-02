@@ -110,6 +110,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-971 source key of a board', () =>
     ]);
   });
 
+  it('T-830 AC 4: a Lever board on the EU instance has its own source key and host key', async () => {
+    await tdb.pool.query(
+      `INSERT INTO company_boards (ats, slug, url) VALUES
+         ('lever', 'usco', 'https://jobs.lever.co/usco'),
+         ('lever', 'euco', 'https://jobs.eu.lever.co/EUco'),
+         ('lever', 'noaddr', NULL)`,
+    );
+    const rows = (
+      await tdb.pool.query<{ slug: string; source_key: string; host_key: string }>(
+        'SELECT slug, source_key, host_key FROM company_boards ORDER BY slug',
+      )
+    ).rows;
+    expect(rows).toEqual([
+      { slug: 'euco', source_key: 'ats:lever:eu:euco', host_key: 'api.eu.lever.co' },
+      { slug: 'noaddr', source_key: 'ats:lever:noaddr', host_key: 'api.lever.co' },
+      { slug: 'usco', source_key: 'ats:lever:usco', host_key: 'api.lever.co' },
+    ]);
+  });
+
   it('refuses a second row for the same source, whatever (ats, slug) says', async () => {
     await tdb.pool.query("INSERT INTO company_boards (ats, slug) VALUES ('lever', 'acme')");
     expect(

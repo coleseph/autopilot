@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '5432d2fe885cee757771a1dd512261da8aefbcf05847d37e4738244e8c3bd386';
+export const REGISTER_HASH = 'd2c7b8f9235c874ebc62bb5ce8b9358980a77cfdb53b5bf2413090ac38b56a6b';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -10625,6 +10625,28 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'mail_address_refusals',
+    owner: 'global',
+    retention: 'with the board',
+    columns: [
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'way',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'domain',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'user_role_marks',
     owner: 'user',
     retention: 'until the user deletes it or the account (crypto-shred, D-16)',
@@ -10707,6 +10729,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'boards_checked_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -10760,6 +10787,33 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'pushed_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_search_boards',
+    owner: 'system',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'search_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'roles',
         cls: 'S1',
         flags: '',
       },
@@ -11679,6 +11733,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'device_check',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reminders_sent',
         cls: 'S1',
         flags: '',
       },

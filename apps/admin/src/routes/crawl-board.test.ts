@@ -132,11 +132,24 @@ describe('the four actions', () => {
     expect((await run('POST /crawl/board/retire', 'done', form({ slug: 'acme' }))).status).toBe(
       200,
     );
-    const err = (code: string) => Object.assign(new Error('x'), { cause: { code } });
+    const err = (code: string, message = 'x') =>
+      Object.assign(new Error('x'), { cause: { code, message } });
     expect((await run('POST /crawl/board/retire', err('23514'), form({ slug: 'z' }))).status).toBe(
       400,
     );
-    expect((await run('POST /crawl/board/recheck', err('42501'))).status).toBe(429);
+    expect(
+      (
+        await run(
+          'POST /crawl/board/recheck',
+          err('42501', 'too many crawl.recheck decisions this hour'),
+        )
+      ).status,
+    ).toBe(429);
+    // A disabled administrator is refused, not told to wait.
+    expect(
+      (await run('POST /crawl/board/recheck', err('42501', 'an active administrator is required')))
+        .status,
+    ).toBe(403);
     await expect(run('POST /crawl/board/recheck', err('XX000'))).rejects.toThrow('x');
   });
 });

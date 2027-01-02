@@ -33,9 +33,12 @@ export interface RegistryStore {
   countAddedBy(userId: string): Promise<number>;
   /**
    * Adds the board with a company of its own and a row for the person. `confirmed` is true when
-   * everybody already sees its jobs, which is the only time the request ends as `exists`.
+   * everybody already sees its jobs, which is the only time the request ends as `exists`. `retired` is
+   * set when an operator retired the board: nothing is added and the request is refused.
    */
-  addUserBoard(input: UserBoardInput): Promise<{ created: boolean; confirmed: boolean }>;
+  addUserBoard(
+    input: UserBoardInput,
+  ): Promise<{ created: boolean; confirmed: boolean; retired?: true }>;
 }
 
 /** Slug rule shared with the URL resolver. */
