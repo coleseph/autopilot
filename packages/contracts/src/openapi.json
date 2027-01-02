@@ -493,6 +493,7 @@
                       }
                     },
                     "postingUnderReview": { "type": "boolean" },
+                    "repliesToInbox": { "default": false, "type": "boolean" },
                     "emails": {
                       "type": "array",
                       "items": {
@@ -534,6 +535,7 @@
                     "strengthParts",
                     "timeline",
                     "postingUnderReview",
+                    "repliesToInbox",
                     "emails"
                   ],
                   "additionalProperties": false
@@ -1096,6 +1098,19 @@
                               "type": "object",
                               "propertyNames": { "type": "string" },
                               "additionalProperties": {}
+                            },
+                            "fallbacks": {
+                              "maxItems": 10,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "signature": { "type": "string", "maxLength": 200 },
+                                  "value": { "type": "string", "maxLength": 320 }
+                                },
+                                "required": ["signature", "value"],
+                                "additionalProperties": false
+                              }
                             },
                             "files": {
                               "maxItems": 10,
@@ -2087,6 +2102,10 @@
                       "items": { "type": "string", "maxLength": 64 }
                     },
                     "atExcludedEmployer": { "default": false, "type": "boolean" },
+                    "secondAddress": {
+                      "default": null,
+                      "anyOf": [{ "type": "string", "maxLength": 320 }, { "type": "null" }]
+                    },
                     "posting": {
                       "type": "object",
                       "properties": {
@@ -2319,6 +2338,7 @@
                     "draftVersion",
                     "placementReasons",
                     "atExcludedEmployer",
+                    "secondAddress",
                     "posting",
                     "resume",
                     "coverLetter",
@@ -6465,6 +6485,19 @@
                       "propertyNames": { "type": "string" },
                       "additionalProperties": {}
                     },
+                    "fallbacks": {
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "signature": { "type": "string", "maxLength": 200 },
+                          "value": { "type": "string", "maxLength": 320 }
+                        },
+                        "required": ["signature", "value"],
+                        "additionalProperties": false
+                      }
+                    },
                     "files": {
                       "maxItems": 10,
                       "type": "array",
@@ -6605,6 +6638,7 @@
                   "filled": { "type": "integer", "minimum": 0, "maximum": 1000 },
                   "needsYou": { "type": "integer", "minimum": 0, "maximum": 1000 },
                   "issues": { "type": "integer", "minimum": 0, "maximum": 1000 },
+                  "plainAddressUsed": { "type": "boolean", "const": true },
                   "reasons": {
                     "maxItems": 20,
                     "type": "array",

@@ -102,7 +102,13 @@ function world(blockedFrom: Moment | null, after: After = 'submitted', opts: Wor
       ),
     fill: () => {
       now = 'filled';
-      return Promise.resolve({ status: 'filled', filled: [{}], issues: [], challenges: [] });
+      return Promise.resolve({
+        status: 'filled',
+        filled: [{}],
+        issues: [],
+        fellBack: [],
+        challenges: [],
+      });
     },
     submit: async (
       _driver: BrowserDriver,

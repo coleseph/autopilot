@@ -142,12 +142,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-754 step-fill email (real Postgre
     });
     expect(await emailNow()).toBe(OURS);
     expect(keyCalls).toBe(1);
+    // A board whose form refused our addresses gets the plain one (T-1014 part 2c).
+    const refusal = `mail_address_refusals WHERE board_id = (
+      SELECT j.board_id FROM applications a JOIN jobs j ON j.id = a.job_id WHERE a.id = $1)`;
+    await tdb.pool.query(
+      `INSERT INTO mail_address_refusals (board_id, way, domain)
+       SELECT j.board_id, 'application', 'replies.example.test'
+         FROM applications a JOIN jobs j ON j.id = a.job_id WHERE a.id = $1`,
+      [application],
+    );
+    expect(await emailNow()).toBe('a@x.test');
+    await tdb.pool.query(`DELETE FROM ${refusal}`, [application]);
+    expect(await emailNow()).toBe(OURS);
+    expect(keyCalls).toBe(2);
     // A closed address takes no mail: the choice falls back to the plain address.
     await tdb.pool.query(
       `UPDATE mail_addresses SET state = 'closed', closed_at = now() WHERE id = $1`,
       [id],
     );
     expect(await emailNow()).toBe('a@x.test');
-    expect(keyCalls).toBe(1);
+    expect(keyCalls).toBe(2);
   });
 });

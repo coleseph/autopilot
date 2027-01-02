@@ -147,6 +147,116 @@ describe('executeFillPlan', () => {
   });
 });
 
+describe('T-1014: the second address when a form refuses the first', () => {
+  const OURS = 'jane.k7m2q9xa@replies.example.test';
+  const PLAIN = 'jane@example.test';
+  const both = new Map([
+    ['email', PLAIN],
+    ['email_again', PLAIN],
+  ]);
+  const page = (invalid: boolean, more: Partial<DomSnapshot> = {}) =>
+    snapshot({ controls: [control({ name: 'email', invalid }), control({ name: 'a' })], ...more });
+  const typed = (calls: readonly { method: string; args: readonly unknown[] }[]) =>
+    calls.filter((c) => c.method === 'typeText').map((c) => c.args[1]);
+
+  it('puts the second address in once, and says so without naming it', async () => {
+    const { driver, calls } = fakeDriver(
+      [page(false), page(true), page(true), page(false)],
+      ['typeText'],
+    );
+    const r = await executeFillPlan(driver, plan(op('email', OURS), op('a')), spec, {
+      ...deps,
+      fallbacks: both,
+    });
+    expect(typed(calls)).toEqual([OURS, 'v', PLAIN]);
+    expect(r).toMatchObject({ status: 'filled', fellBack: ['email'] });
+    expect(r.trace.events.at(-1)).toMatchObject({ signature: 'email', outcome: 'fell_back' });
+    expect(JSON.stringify(r)).not.toMatch(/jane/);
+  });
+
+  it('leaves a form alone that takes the first address', async () => {
+    const { driver, calls } = fakeDriver([page(false)]);
+    const r = await executeFillPlan(driver, plan(op('email', OURS)), spec, {
+      ...deps,
+      fallbacks: both,
+    });
+    expect(typed(calls)).toEqual([OURS]);
+    expect(r).toMatchObject({ status: 'filled', fellBack: [] });
+  });
+
+  it('never tries a third time when the second address is refused too', async () => {
+    const { driver, calls } = fakeDriver([page(true)]);
+    await executeFillPlan(driver, plan(op('email', OURS)), spec, { ...deps, fallbacks: both });
+    expect(typed(calls)).toEqual([OURS, PLAIN]);
+  });
+
+  it('does not answer for another field that is refused, or without a second address', async () => {
+    const other = snapshot({
+      controls: [control({ name: 'email' }), control({ name: 'a', invalid: true })],
+    });
+    const a = fakeDriver([other]);
+    await executeFillPlan(a.driver, plan(op('email', OURS), op('a')), spec, {
+      ...deps,
+      fallbacks: both,
+    });
+    expect(typed(a.calls)).toEqual([OURS, 'v']);
+    const b = fakeDriver([page(true)]);
+    await executeFillPlan(b.driver, plan(op('email', OURS)), spec, deps);
+    expect(typed(b.calls)).toEqual([OURS]);
+  });
+
+  it('changes the repeated address too, and the one on a later step', async () => {
+    const two = snapshot({
+      controls: [control({ name: 'email', invalid: true }), control({ name: 'email_again' })],
+    });
+    const a = fakeDriver([two]);
+    const r = await executeFillPlan(
+      a.driver,
+      plan(op('email', OURS), op('email_again', OURS)),
+      spec,
+      { ...deps, fallbacks: both },
+    );
+    expect(typed(a.calls)).toEqual([OURS, OURS, PLAIN, PLAIN]);
+    expect(r).toMatchObject({ fellBack: ['email', 'email_again'] });
+
+    const next = {
+      selector: '#next',
+      text: 'Next',
+      type: 'button',
+      visible: true,
+      markers: ['data-step-next'],
+    };
+    const first = snapshot({
+      controls: [
+        control({ name: 'email', invalid: true }),
+        control({ name: 'email_again', visible: false }),
+      ],
+      buttons: [next],
+    });
+    const second = snapshot({
+      controls: [control({ name: 'email', visible: false }), control({ name: 'email_again' })],
+    });
+    const b = fakeDriver([first, second]);
+    await executeFillPlan(b.driver, plan(op('email', OURS), op('email_again', OURS)), spec, {
+      ...deps,
+      fallbacks: both,
+    });
+    expect(typed(b.calls)).toEqual([OURS, PLAIN, PLAIN]);
+  });
+
+  it('stops at a check that appears after the second address', async () => {
+    const { driver } = fakeDriver(
+      [page(false), page(true), page(true, { challengeMarkers: ['cf-turnstile'] })],
+      ['typeText'],
+    );
+    const r = await executeFillPlan(driver, plan(op('email', OURS)), spec, {
+      ...deps,
+      fallbacks: both,
+    });
+    expect(r.status).toBe('needs_you');
+  });
+});
+
 describe('submitForm', () => {
   const quiet = { info: () => undefined, warn: () => undefined };
   const gateFor = (lane: 'auto' | 'one_tap') =>

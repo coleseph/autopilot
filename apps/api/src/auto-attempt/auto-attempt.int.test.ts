@@ -499,6 +499,44 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     ]);
   });
 
+  it('T-1014: the plain address goes along as the second one, and a used one is on record', async () => {
+    const { appId, token } = await setup();
+    await q('UPDATE application_answers SET answer_ref = $2 WHERE application_id = $1', [
+      appId,
+      `jobs_email:${profileId}`,
+    ]);
+    const body = (await post('bundle', token)).json<{ plan: unknown; fallbacks: unknown }>();
+    expect(FillPlanSchema.parse(body.plan).ops).toMatchObject([{ value: 'a+jobs@x.test' }]);
+    expect(body.fallbacks).toEqual([{ signature: 'gh:email', value: 'a@x.test' }]);
+    await post('submit-intent', token);
+    const res = await post('result', token, { ...RESULT, plainAddressUsed: true });
+    expect(res.statusCode).toBe(200);
+    expect(await stateOf(appId)).toBe('submitted');
+    expect(
+      await q('SELECT answer_ref FROM application_answers WHERE application_id = $1', [appId]),
+    ).toEqual([{ answer_ref: 'account:email' }]);
+    expect(await q('SELECT way, domain FROM mail_address_refusals')).toEqual([
+      { way: 'forwarding', domain: '' },
+    ]);
+  });
+
+  it('T-1014: a send that did not go through notes no refusal, and a plain form gets no second address', async () => {
+    const plain = await setup();
+    expect((await post('bundle', plain.token)).json()).not.toHaveProperty('fallbacks');
+    const { appId, token } = await setup();
+    await q('UPDATE application_answers SET answer_ref = $2 WHERE application_id = $1', [
+      appId,
+      `jobs_email:${profileId}`,
+    ]);
+    await q('DELETE FROM mail_address_refusals');
+    await post('bundle', token);
+    await post('result', token, { ...RESULT, outcome: 'aborted', plainAddressUsed: true });
+    expect(await q('SELECT 1 FROM mail_address_refusals')).toEqual([]);
+    expect(
+      await q('SELECT answer_ref FROM application_answers WHERE application_id = $1', [appId]),
+    ).toEqual([{ answer_ref: `jobs_email:${profileId}` }]);
+  });
+
   it('does not believe a submit that never passed the click gate', async () => {
     const { appId, token, attemptId } = await setup();
     await post('bundle', token);

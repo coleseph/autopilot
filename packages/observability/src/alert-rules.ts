@@ -296,6 +296,9 @@ export const OPS_ALARMS = {
   llmBudgetRefusalsMinutes: 60,
   /** T-863: one refusal for the visitors' pot means rules only for every visitor until midnight UTC. */
   guestPotMinutes: 5,
+  /** T-1014: three boards in a day refuse our mail domain on their form. */
+  mailDomainRefused: 3,
+  mailDomainRefusedMinutes: 24 * 60,
   /** T-980 D6: a route or pot is at 70% of its day: one count in 5 minutes opens a ticket before anyone is refused. */
   llmBudgetNearLimit: 1,
   llmBudgetNearLimitMinutes: 5,
@@ -397,6 +400,7 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'workflow.runs': [['outcome', 'workflow'], ['outcome']],
   'llm.calls': [['model', 'outcome'], ['outcome']],
   'start.model_refused': [['outcome']],
+  'mail.address_refused': [['outcome']],
   'llm.budget.near_limit': [['scope'], []],
   'files.scans': [['outcome']],
   'scanner.signature_age_seconds': [[]],
