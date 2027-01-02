@@ -27,7 +27,7 @@ row("Needs you: answer an item", [], a("", "resolveNeedsYouAction"), "needsYou.r
 row("Jobs feed by profile and lane", ["jobs"], a("jobs", "acceptAction skipAction reportAction saveAction unskipAction"),
     "profiles.list queue.list queue.accept queue.skip queue.shelf queue.save queue.unskip postings.report",
     "T-917")
-row("Search all jobs", ["jobs/role/[roleId]"], a("jobs/role", "markRoleAction"), "jobs.search jobs.searchCounts roles.get roles.apply roles.save roles.hide roles.marked", "T-917",
+row("Search all jobs", ["jobs/role/[roleId]"], a("jobs/role", "markRoleAction applyRoleAction"), "jobs.search jobs.searchCounts roles.get roles.apply roles.save roles.hide roles.marked", "T-917",
     "The phone searches and opens a role with its jobs feed; the web screens are T-962 (T-961 part 3 is the API)")
 row("Add a company careers page", ["jobs/companies"], a("jobs/companies", "addCompanyPageAction"), "", "web-only",
     "Adding a page stays on web for now; the phone shows the jobs it brings (T-951)")
@@ -71,7 +71,7 @@ row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
     "selfId.status selfId.get selfId.put", "T-923")
 row("Voice profile: samples and banned phrases", ["answers/voice"], a("answers", "saveBannedAction saveSamplesAction deleteSamplesAction"),
     "voice.get voice.putBannedPhrases voice.putSamples voice.deleteSamples", "T-923")
-row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction saveStartAction"), "onboarding.get onboarding.recordStep", "T-925")
+row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction saveStartAction onboardingImportAction onboardingFactAction"), "onboarding.get onboarding.recordStep", "T-925")
 row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "modeAction undoAction disconnectAction"),
     "inbox.gmail_status inbox.gmail_mode_put inbox.gmail_activity inbox.gmail_undo inbox.gmail_disconnect", "T-926")
 row("Connect Gmail", [], a("inbox", "connectAction") + a("inbox/callback", "GET"),

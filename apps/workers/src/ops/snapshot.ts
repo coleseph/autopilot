@@ -7,9 +7,12 @@
  */
 import { OUTBOX_TOPICS, SCHEDULED_JOBS } from '@autopilot/contracts';
 import {
+  dueSoonKinds,
+  overdueKinds,
   PROCESSING_STAGES,
   readOpsSnapshot,
   readSendRouteHoldHours,
+  readStaffQueueAges,
   readStageLag,
   type DataAccess,
   type OpsSnapshot,
@@ -89,6 +92,23 @@ const processingOldestWaiting = defineGauge({
   ttlMs: SNAPSHOT_TTL_MS,
 });
 
+/** T-860: how many staff task kinds hold an item past its promised time; 0 when none. */
+const staffQueueOverdue = defineGauge({
+  name: 'staff.queue_overdue_kinds',
+  description: 'Staff work queue kinds with an item past its promised time',
+  unit: '1',
+  attributes: [],
+  ttlMs: SNAPSHOT_TTL_MS,
+});
+
+const staffQueueDueSoon = defineGauge({
+  name: 'staff.queue_due_soon_kinds',
+  description: 'Staff work queue kinds with an item due within a day, or already past its promise',
+  unit: '1',
+  attributes: [],
+  ttlMs: SNAPSHOT_TTL_MS,
+});
+
 const isJob = (name: string): name is keyof typeof SCHEDULED_JOBS =>
   Object.prototype.hasOwnProperty.call(SCHEDULED_JOBS, name);
 
@@ -130,5 +150,11 @@ export async function runOpsSnapshot(deps: OpsSnapshotDeps): Promise<OpsSnapshot
     (tx) => readStageLag(tx, EMBEDDING_MODEL),
   );
   for (const stage of PROCESSING_STAGES) processingOldestWaiting.set(lag[stage], { stage });
+  const ages = await deps.data.withSystemTx(
+    { scope: 'ops_metrics', reason: 'read staff queue ages', trace: currentOrigin() },
+    (tx) => readStaffQueueAges(tx),
+  );
+  staffQueueOverdue.set(overdueKinds(ages).length, {});
+  staffQueueDueSoon.set(dueSoonKinds(ages).length, {});
   return snapshot;
 }

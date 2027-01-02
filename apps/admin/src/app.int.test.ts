@@ -423,6 +423,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     ).toBe(403);
     // T-950: support staff cannot see or lift a crawl pause either.
     expect((await call('GET', '/crawl')).statusCode).toBe(403);
+    // T-860 AC 2: the work queue opens for them but lists none of the admin-only kinds, no row
+    // and no count of one.
+    const agentQueue = await call('GET', '/queue');
+    expect(agentQueue.statusCode).toBe(200);
+    expect(agentQueue.body).toContain('Nothing is waiting');
+    expect(agentQueue.body).not.toContain('<code>');
     expect((await call('GET', '/boards')).statusCode).toBe(403);
     expect((await call('GET', '/crawl/board?ats=greenhouse&slug=x')).statusCode).toBe(403);
     // T-971: nor the source finder's report.
@@ -560,6 +566,13 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       body: { response: { id: await keyId() } },
       csrf: csrf0,
     });
+    // T-860 AC 1: the dead task is in the one work queue, with its summary row, and names no person.
+    const queue = await call('GET', '/queue');
+    expect(queue.statusCode).toBe(200);
+    expect(queue.body).toContain('Work queue');
+    expect(queue.body).toContain(id);
+    expect(queue.body).toContain('Due within 24 hours');
+    expect(queue.body).not.toContain(consumer);
     const list = await call('GET', '/outbox');
     expect(list.statusCode).toBe(200);
     expect(list.body).toContain(id);

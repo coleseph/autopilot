@@ -34,7 +34,7 @@ export interface Run {
   conclusion: string | null;
 }
 interface State {
-  pulls: { number: number; open: boolean; comments: string[] }[];
+  pulls: { number: number; open: boolean; comments: string[]; first?: boolean }[];
   runs: Run[];
   /** The commits whose own checks passed. Those of any other have not finished. */
   passed: string[];

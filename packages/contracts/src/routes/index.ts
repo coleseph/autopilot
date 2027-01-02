@@ -17,6 +17,7 @@ import {
 } from './extension';
 import { extensionSendRoutes } from './extension-send';
 import { autoAttemptRoutes } from './auto-attempt';
+import { stepFillRoutes } from './step-fill';
 import {
   applicationsReview,
   applicationsReviewApprove,
@@ -206,6 +207,7 @@ export const routes = {
   'applications.resumeArtifact': applicationsResumeArtifact,
   'extension.fill_session': extensionFillSession,
   ...extensionSendRoutes,
+  ...stepFillRoutes,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
   'applications.reviewEdit': applicationsReviewEdit,

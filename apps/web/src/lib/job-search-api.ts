@@ -24,6 +24,18 @@ export function loadLoosenOptions(deps: SupportApiDeps, q: JobSearchQuery) {
   return api.loosenOptions((fn) => call(deps, fn), q);
 }
 
+/** The profile Apply adds to: the default active one, else the first; null when none or unreadable. */
+export async function loadApplyProfileId(deps: SupportApiDeps): Promise<string | null> {
+  const res = await api.loadProfiles((fn) => call(deps, fn));
+  if (!res.ok) return null;
+  const active = res.value.filter((p) => p.archivedAt === null);
+  return (active.find((p) => p.isDefault) ?? active[0])?.id ?? null;
+}
+
+export function applyToRole(deps: SupportApiDeps, profileId: string, roleId: string) {
+  return api.applyToRole((fn) => call(deps, fn), profileId, roleId);
+}
+
 export function loadSavedRoleIds(deps: SupportApiDeps) {
   return api.loadSavedRoleIds((fn) => call(deps, fn));
 }
