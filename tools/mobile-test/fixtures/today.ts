@@ -45,6 +45,7 @@ function app(
     updatedAt: s.iso(ago),
     strength: 80,
     ready: false,
+    sentReported: false,
   };
 }
 
