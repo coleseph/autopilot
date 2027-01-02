@@ -1,4 +1,5 @@
 import { START_NOTICE } from '@autopilot/contracts';
+import { eventFixtures } from './fixtures-events';
 import { R1 } from './helpers';
 import { accessFixtures } from './fixtures-access';
 import type { RouteFixture } from './authz-matrix';
@@ -38,6 +39,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'support.grants_list': {},
   'support.grants_revoke': { params: { grantId: R1 } },
   'support.activity': {},
+  ...eventFixtures,
   'interviews.list': {},
   'interviews.schedule': {
     params: { itemId: R1 },

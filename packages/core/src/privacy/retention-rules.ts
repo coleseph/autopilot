@@ -882,6 +882,17 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'event_waitlist',
+    register: '90 days after the event ends',
+    rule: {
+      kind: 'after_parent',
+      parent: 'events',
+      via: 'event_id',
+      column: 'ends_at',
+      duration: { amount: 90, unit: 'days' },
+    },
+  },
+  {
     table: 'employer_jobs',
     register: 'with the organisation; removed with it, by hand',
     rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
