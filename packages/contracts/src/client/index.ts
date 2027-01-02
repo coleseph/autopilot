@@ -231,6 +231,20 @@ export function createClient(opts: ClientOptions) {
     extension: {
       fill_session: (...a: ArgsTuple<R['extension.fill_session']>) =>
         callRoute(routes['extension.fill_session'], a[0], opts),
+      step_fill_confirmed: (...a: ArgsTuple<R['extension.step_fill_confirmed']>) =>
+        callRoute(routes['extension.step_fill_confirmed'], a[0], opts),
+      step_fill_ended: (...a: ArgsTuple<R['extension.step_fill_ended']>) =>
+        callRoute(routes['extension.step_fill_ended'], a[0], opts),
+      step_fill_notice: (...a: ArgsTuple<R['extension.step_fill_notice']>) =>
+        callRoute(routes['extension.step_fill_notice'], a[0], opts),
+      step_fill_open: (...a: ArgsTuple<R['extension.step_fill_open']>) =>
+        callRoute(routes['extension.step_fill_open'], a[0], opts),
+      step_fill_permission: (...a: ArgsTuple<R['extension.step_fill_permission']>) =>
+        callRoute(routes['extension.step_fill_permission'], a[0], opts),
+      step_fill_result: (...a: ArgsTuple<R['extension.step_fill_result']>) =>
+        callRoute(routes['extension.step_fill_result'], a[0], opts),
+      step_fill_values: (...a: ArgsTuple<R['extension.step_fill_values']>) =>
+        callRoute(routes['extension.step_fill_values'], a[0], opts),
     },
     extension_send: {
       next: (...a: ArgsTuple<R['extension_send.next']>) =>
@@ -319,6 +333,8 @@ export function createClient(opts: ClientOptions) {
     introAnswers: {
       delete: (...a: ArgsTuple<R['introAnswers.delete']>) =>
         callRoute(routes['introAnswers.delete'], a[0], opts),
+      dismiss: (...a: ArgsTuple<R['introAnswers.dismiss']>) =>
+        callRoute(routes['introAnswers.dismiss'], a[0], opts),
       edit: (...a: ArgsTuple<R['introAnswers.edit']>) =>
         callRoute(routes['introAnswers.edit'], a[0], opts),
       list: (...a: ArgsTuple<R['introAnswers.list']>) =>
@@ -445,6 +461,7 @@ export function createClient(opts: ClientOptions) {
       unskip: (...a: ArgsTuple<R['queue.unskip']>) => callRoute(routes['queue.unskip'], a[0], opts),
     },
     roles: {
+      apply: (...a: ArgsTuple<R['roles.apply']>) => callRoute(routes['roles.apply'], a[0], opts),
       get: (...a: ArgsTuple<R['roles.get']>) => callRoute(routes['roles.get'], a[0], opts),
       hide: (...a: ArgsTuple<R['roles.hide']>) => callRoute(routes['roles.hide'], a[0], opts),
       marked: (...a: ArgsTuple<R['roles.marked']>) => callRoute(routes['roles.marked'], a[0], opts),

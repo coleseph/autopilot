@@ -6,11 +6,13 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
   index,
   integer,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -73,6 +75,22 @@ export const sendPilotRuns = pgTable('send_pilot_runs', {
   checkClass: text('check_class'), // S0
   confirmedOnPage: boolean('confirmed_on_page').notNull(), // S0
   confirmedByEmail: boolean('confirmed_by_email').notNull(), // S0
+  recordedBy: text('recorded_by').notNull(), // S1
+  traceId: text('trace_id').notNull(), // S1
+  recordedAt: timestamp('recorded_at', TZ)
+    .default(sql`clock_timestamp()`)
+    .notNull(), // S0
+});
+
+/** send_pilot_run_measures (system, T-759 AC 8). Retention: kept. */
+export const sendPilotRunMeasures = pgTable('send_pilot_run_measures', {
+  id: pk(), // S0
+  ats: text('ats').notNull(), // S0
+  route: text('route').notNull(), // S0
+  attemptId: uuid('attempt_id').notNull(), // S1
+  runnerMinutes: numeric('runner_minutes', { precision: 6, scale: 2 }).notNull(), // S0
+  imageBytes: bigint('image_bytes', { mode: 'number' }).notNull(), // S0
+  checkMet: text('check_met').notNull(), // S0
   recordedBy: text('recorded_by').notNull(), // S1
   traceId: text('trace_id').notNull(), // S1
   recordedAt: timestamp('recorded_at', TZ)

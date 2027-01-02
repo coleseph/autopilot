@@ -7,6 +7,7 @@ import { AppError } from '@autopilot/contracts';
 import type { UserKey } from '@autopilot/crypto';
 import {
   ApplicationNotFoundError,
+  endOpenStepFillSession,
   markSentByPerson,
   SelfSentRefusedError,
   usableFormSchemaId,
@@ -46,6 +47,8 @@ export async function markSent(
       const formSchemaId = row.jobId === null ? null : await usableFormSchemaId(tx, row.jobId);
       await snapshotSubmittedApplication(tx, userId, applicationId, formSchemaId, key);
       await markSentByPerson(tx, { userId, applicationId, trace: currentOrigin() });
+      // T-754: the person's open fill session for this application, if any, is over.
+      await endOpenStepFillSession(tx, applicationId, 'user_reported');
       await writeAudit(tx, {
         userId,
         actor: `user:${userId}`,

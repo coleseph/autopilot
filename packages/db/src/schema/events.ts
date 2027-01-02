@@ -169,6 +169,10 @@ export const eventRegistrations = pgTable(
     checkedInAt: timestamp('checked_in_at', TZ), // S1
     codeRef: text('code_ref').notNull(), // S1
     deviceCheck: jsonb('device_check'), // S1
+    remindersSent: text('reminders_sent')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // S1
     ...timestamps(),
   },
   (t) => [

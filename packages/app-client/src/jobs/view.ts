@@ -11,6 +11,7 @@ import {
   type PostingReportReason,
   type QueueItem,
   type QueueSkipReason,
+  type SendHow,
 } from '@autopilot/contracts';
 
 export const LANES = ['auto', 'one_tap', 'manual'] as const;
@@ -31,6 +32,7 @@ export const LANE_BLURB: Record<FeedLane, string> = {
 export const REASON_TEXT: Record<string, string> = {
   policy_input_invalid: 'We could not check this application safely.',
   account_required: 'The site needs you to create an account or sign in.',
+  person_sends: 'On this site you send the application yourself.',
   ats_manual_only: 'This kind of application is done by hand.',
   ats_unsupported: 'We cannot fill this application form yet.',
   assessment_required: 'The application includes an assessment.',
@@ -88,6 +90,22 @@ export function companyLine(job: Pick<QueueItem, 'company' | 'companyConfirmed'>
   if (job.companyConfirmed) return null;
   return `You added this page. We have not confirmed that it belongs to ${job.company ?? 'this company'}.`;
 }
+
+/**
+ * How a job gets sent, in one sentence (T-962 AC 3). The server reads it now from lane policy v2 for
+ * this person and hiring system (`sendHow`); this only words it. "I can send this one for you" is
+ * shown only when the server says a send is what would happen now.
+ */
+export const SEND_SENTENCE: Record<SendHow, string> = {
+  send_for_you: 'I can send this one for you.',
+  fill_you_submit: 'I fill it in, you press Submit.',
+  fill_steps:
+    'I fill in each step on the employer’s site, you send it. It may ask you to make an account.',
+  cannot_fill: 'I cannot fill in this site. You type it, with your answers ready to copy.',
+};
+
+export const sendSentence = (item: Pick<QueueItem, 'sendHow'>): string =>
+  SEND_SENTENCE[item.sendHow];
 
 /** Why Auto is not offered, for the lane line on the card. Auto items carry no reasons. */
 export function laneLine(item: Pick<QueueItem, 'lane' | 'laneReasons'>): string {

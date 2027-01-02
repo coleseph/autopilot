@@ -3,6 +3,7 @@ import { eventFixtures } from './fixtures-events';
 import { R1 } from './helpers';
 import { accessFixtures } from './fixtures-access';
 import type { RouteFixture } from './authz-matrix';
+import { STEP_FILL_FIXTURES } from './step-fill-fixtures';
 
 /** A fixture per non-public route. The matrix test fails when a new route has none. */
 const P = { profileId: R1 };
@@ -61,6 +62,7 @@ export const fixtures: Record<string, RouteFixture> = {
   },
   'introAnswers.edit': { params: { versionId: R1 }, body: { text: 'My own wording.' } },
   'introAnswers.delete': { params: { versionId: R1 } },
+  'introAnswers.dismiss': { params: { requestId: R1 } },
   'practice.create': { body: { questionKey: 'common:q1', mode: 'text' } },
   'practice.answer': { params: { sessionId: R1 }, body: { text: 'My answer.' } },
   'practice.get': { params: { sessionId: R1 } },
@@ -167,6 +169,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'applications.file': { params: { applicationId: R1 }, body: { fileId: R1 } },
   'applications.resumeArtifact': { params: { applicationId: R1 }, body: { fileId: R1 } },
   'extension.fill_session': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1' } },
+  ...STEP_FILL_FIXTURES,
   'jobs.save': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1', title: 'Engineer' } },
   'applications.review': { params: { applicationId: R1 } },
   'applications.reviewEdit': {
@@ -272,6 +275,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'billing.portal': { passStatusFor: { mobile: 400, mobile_other: 400 } },
   'queue.list': { params: P },
   'queue.accept': { params: { matchId: R1 } },
+  'roles.apply': { params: { profileId: R1, roleId: R1 } },
   'queue.skip': { params: { matchId: R1 }, body: { reason: 'not_interested' } },
   'queue.shelf': { params: P, query: { kind: 'saved' } },
   'queue.save': { params: { matchId: R1 }, body: { saved: true } },

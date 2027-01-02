@@ -15,12 +15,19 @@
  * v1 (`classifyLane`) stays in use until the callers move over (design section 10, part 4).
  */
 import {
+  isPersonSendsSystem,
   LanePolicyInputV2Schema,
   type CoverRefusal,
   type Lane,
   type LanePolicyInputV2,
 } from '@autopilot/contracts';
-import { AUTO_ATS, AUTO_MIN_CONFIDENCE, CHALLENGE_COOLDOWN_DAYS, MANUAL_ONLY_ATS } from './lane.js';
+import {
+  AUTO_ATS,
+  AUTO_MIN_CONFIDENCE,
+  CHALLENGE_COOLDOWN_DAYS,
+  MANUAL_ONLY_ATS,
+  PERSON_SENDS_MESSAGE,
+} from './lane.js';
 
 /** Stored on every placement made by this function. */
 export const LANE_POLICY_V2_VERSION = 'lane-v2';
@@ -46,6 +53,7 @@ export const LEGAL_CLICK_CATEGORIES: readonly ClickCategory[] = CLICK_CATEGORIES
 export const PLACEMENT_REASON_CODES = [
   // Manual
   'policy_input_invalid',
+  'person_sends',
   'ats_manual_only',
   'ats_unsupported',
   'assessment_required',
@@ -172,6 +180,9 @@ type Rule = (i: LanePolicyInputV2) => PlacementReason | null;
 
 /** Rules in evaluation order (design sections 1 to 4). */
 const RULES: readonly Rule[] = [
+  // ---- T-754 D2, ADR-0040: on these systems the person sends, whatever every other input says.
+  (i) =>
+    isPersonSendsSystem(i.ats.kind) ? reason('person_sends', 'manual', PERSON_SENDS_MESSAGE) : null,
   // ---- Manual: we cannot fill this form, or the person or the site wants it done by hand.
   (i) =>
     MANUAL_ONLY_ATS.has(atsName(i))

@@ -1,4 +1,3 @@
-import { AppError } from '@autopilot/contracts';
 import type {
   ApplicationDetailView,
   ApplicationReview,
@@ -19,6 +18,10 @@ import {
   loadTailoringInputs,
   readSnapshotMeta,
   requestAnswerPrep,
+  isReplyAddressRef,
+  loadRefRows,
+  PLAIN_EMAIL_REF,
+  type ReviewAnswerRow,
   type Tx,
 } from '@autopilot/db';
 import { assertPostingNotFlagged } from './posting-flagged';
@@ -26,8 +29,16 @@ import { coverSlotOf } from '@autopilot/ats-core';
 import { postingTermsFrom, resumeVoiceRules } from '@autopilot/core';
 import { currentOrigin } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
-import { needsYou, resolveAnswers } from '../answers/resolved-answer';
-import type { UserTx } from '../deps';
+import { AppError } from '@autopilot/contracts';
+import {
+  needsYou,
+  openingAddresses,
+  resolveAnswers,
+  type AddressOpener,
+  type ResolvedAnswer,
+} from '../answers/resolved-answer';
+import type { KeyProvider } from '../answers/types';
+import type { Database, UserTx } from '../deps';
 import { checkApplyUrl, type ReadyUrlOptions } from './ready';
 import { loadInAppReview } from '@autopilot/sending';
 import { approveOutside, outsideOnly, receiptView, withdrawInApp } from './in-app';
@@ -51,6 +62,8 @@ export function createApplicationsService(
     adapters: [],
     allowFixtureHosts: false,
   },
+  /** Opens the person's address for replies on the review page; without it the page answers 503. */
+  owner?: { readonly db: Database; readonly keys: KeyProvider },
 ): ApplicationsService {
   // Without wiring, Send is never offered: the switch reads closed and sending reads stopped.
   const press: SendPressDeps = opts.sendPress ?? {
@@ -128,89 +141,11 @@ export function createApplicationsService(
       await assertPostingNotFlagged(db(tx), applicationId);
       return requestAnswerPrep(db(tx), userId, applicationId, currentOrigin());
     },
-    async review(tx, userId, applicationId): Promise<ApplicationReview | null> {
-      const target = await loadApplicationTarget(db(tx), applicationId);
-      const draft = await loadApplicationDraft(db(tx), applicationId);
-      if (target?.jobId == null || draft === null) return null;
-      const inputs = await loadTailoringInputs(db(tx), userId, target.jobId);
-      if (inputs === null) return null;
-      const rows = await resolveAnswers(
-        db(tx),
-        userId,
-        await listReviewAnswers(db(tx), applicationId),
+    openReview: (userId, applicationId) => {
+      if (owner === undefined) throw new AppError('unavailable', 'the review is not configured');
+      return openingAddresses(owner, userId, (tx, opener) =>
+        readReview(tx, userId, applicationId, opener),
       );
-      const cover = draft.coverLetter as { text: string; factIds: string[] } | null;
-      const form = await loadPrepApplication(db(tx), userId, applicationId);
-      const approval =
-        cover === null || target.profileId === null
-          ? 'approved'
-          : await getCoverApproval(db(tx), target.profileId);
-      return {
-        applicationId,
-        state: target.state as ApplicationReview['state'],
-        draftVersion: draft.version,
-        placementReasons: target.placementReasons,
-        atExcludedEmployer: ['never', 'uncertain'].includes(
-          await loadApplicationEmployerVerdict(db(tx), userId, applicationId),
-        ),
-        posting: {
-          title: inputs.posting.title,
-          company: inputs.posting.company ?? '',
-          requirements: inputs.posting.requirements.map((r) => r.text),
-        },
-        inApp: await loadInAppReview(db(tx), userId, applicationId),
-        resume: draft.resume as ApplicationReview['resume'],
-        coverLetter:
-          cover === null
-            ? null
-            : {
-                text: cover.text,
-                factIds: cover.factIds,
-                firstApprovalPending: approval === 'needed',
-              },
-        noCoverPlace: cover === null && coverSlotOf(form?.schema ?? null).kind === 'none',
-        context: {
-          facts: inputs.facts
-            .filter((f) => citedIn(draft.resume, f.id))
-            .map((f) => ({
-              ...f,
-              metricValue: f.metricValue ?? null,
-              tools: [...(f.tools ?? [])],
-            })),
-          roles: inputs.roles,
-          userSkills: inputs.skills,
-          postingTerms: postingTermsFrom(inputs.posting.requirements),
-          bannedPhrases: inputs.voice.bannedPhrases,
-          voice: resumeVoiceRules(inputs.voice.styleFeatures),
-        },
-        answers: rows.map(({ row: r, shown }) => {
-          // Self-ID and other sensitive answers: the value never leaves the server. A row that is
-          // waiting for the user says so even when it is sensitive.
-          const sensitive = shown.kind === 'hidden';
-          const needs = needsYou(r);
-          return {
-            fieldLabel: draft.fieldLabels[r.fieldSignature] ?? 'Question',
-            source: needs
-              ? ('needs_you' as const)
-              : r.decision === 'compose_text'
-                ? ('composed' as const)
-                : r.decision === 'derive'
-                  ? ('derived' as const)
-                  : r.answerRef?.startsWith('pack:') === true
-                    ? ('pack' as const)
-                    : ('bank' as const),
-            value: needs
-              ? null
-              : shown.kind === 'text'
-                ? shown.value
-                : shown.kind === 'file'
-                  ? shown.name
-                  : null,
-            sensitive,
-            factIds: [...r.factIds],
-          };
-        }),
-      };
     },
     async snapshot(tx, _userId, applicationId): Promise<ApplicationSnapshotView> {
       const meta = await readSnapshotMeta(db(tx), applicationId);
@@ -238,6 +173,115 @@ export function createApplicationsService(
         })),
       };
     },
+  };
+}
+
+/** One answer as the review screen shows it. */
+function reviewAnswer(
+  r: ReviewAnswerRow,
+  shown: ResolvedAnswer,
+  fieldLabel: string,
+): ApplicationReview['answers'][number] {
+  // Self-ID and other sensitive answers: the value never leaves the server. A row that is
+  // waiting for the user says so even when it is sensitive.
+  const sensitive = shown.kind === 'hidden';
+  const needs = needsYou(r);
+  return {
+    fieldLabel,
+    source: needs
+      ? ('needs_you' as const)
+      : r.decision === 'compose_text'
+        ? ('composed' as const)
+        : r.decision === 'derive'
+          ? ('derived' as const)
+          : r.answerRef?.startsWith('pack:') === true
+            ? ('pack' as const)
+            : ('bank' as const),
+    value: needs
+      ? null
+      : shown.kind === 'text'
+        ? shown.value
+        : shown.kind === 'file'
+          ? shown.name
+          : null,
+    sensitive,
+    factIds: [...r.factIds],
+  };
+}
+
+/** What the page needs to check an edit: the cited facts, the roles and the voice rules. */
+function reviewContext(
+  inputs: NonNullable<Awaited<ReturnType<typeof loadTailoringInputs>>>,
+  resume: unknown,
+): ApplicationReview['context'] {
+  return {
+    facts: inputs.facts
+      .filter((f) => citedIn(resume, f.id))
+      .map((f) => ({
+        ...f,
+        metricValue: f.metricValue ?? null,
+        tools: [...(f.tools ?? [])],
+      })),
+    roles: inputs.roles,
+    userSkills: inputs.skills,
+    postingTerms: postingTermsFrom(inputs.posting.requirements),
+    bannedPhrases: inputs.voice.bannedPhrases,
+    voice: resumeVoiceRules(inputs.voice.styleFeatures),
+  };
+}
+
+/** The review screen's data, read in one transaction of the owner. */
+async function readReview(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+  opener: AddressOpener,
+): Promise<ApplicationReview | null> {
+  const target = await loadApplicationTarget(tx, applicationId);
+  const draft = await loadApplicationDraft(tx, applicationId);
+  if (target?.jobId == null || draft === null) return null;
+  const inputs = await loadTailoringInputs(tx, userId, target.jobId);
+  if (inputs === null) return null;
+  const stored = await listReviewAnswers(tx, applicationId);
+  const rows = await resolveAnswers(tx, userId, stored, opener);
+  const second = stored.some((a) => !needsYou(a) && isReplyAddressRef(a.answerRef))
+    ? (await loadRefRows(tx, userId, [PLAIN_EMAIL_REF]))[0]?.value
+    : null;
+  const cover = draft.coverLetter as { text: string; factIds: string[] } | null;
+  const form = await loadPrepApplication(db(tx), userId, applicationId);
+  const approval =
+    cover === null || target.profileId === null
+      ? 'approved'
+      : await getCoverApproval(tx, target.profileId);
+  return {
+    applicationId,
+    state: target.state as ApplicationReview['state'],
+    draftVersion: draft.version,
+    placementReasons: target.placementReasons,
+    atExcludedEmployer: ['never', 'uncertain'].includes(
+      await loadApplicationEmployerVerdict(db(tx), userId, applicationId),
+    ),
+    secondAddress: second ?? null,
+    posting: {
+      title: inputs.posting.title,
+      company: inputs.posting.company ?? '',
+      requirements: inputs.posting.requirements.map((r) => r.text),
+    },
+    inApp: await loadInAppReview(tx, userId, applicationId),
+    resume: draft.resume as ApplicationReview['resume'],
+    coverLetter:
+      cover === null
+        ? null
+        : {
+            text: cover.text,
+            factIds: cover.factIds,
+            firstApprovalPending: approval === 'needed',
+          },
+    noCoverPlace: cover === null && coverSlotOf(form?.schema ?? null).kind === 'none',
+    context: reviewContext(inputs, draft.resume),
+    answers: rows.map(({ row, shown }) =>
+      reviewAnswer(row, shown, draft.fieldLabels[row.fieldSignature] ?? 'Question'),
+    ),
   };
 }
 

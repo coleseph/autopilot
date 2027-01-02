@@ -60,7 +60,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 a person sends in the app', (
   let org = '';
   const compiled = compileNativeForm(FORM);
   const stored = new Map<string, Uint8Array>();
-  const svc = createApplicationsService();
+  const svc = createApplicationsService(undefined, {
+    db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
+    keys: { get: (id) => Promise.resolve(new UserKey(id, 1, randomBytes(32))) },
+  });
   let send: (who: SeededReview, over?: Partial<InAppSendRequest>) => Promise<{ sentAt: string }>;
 
   const as = <T>(who: SeededReview, fn: (tx: never) => Promise<T>): Promise<T> =>
@@ -270,7 +273,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 a person sends in the app', (
     await set('lapsed');
     try {
       expect(await codeOf(send(who))).toBe('org_not_verified');
-      const view = await as(who, (tx) => svc.review(tx, who.user, who.application));
+      const view = await svc.openReview(who.user, who.application);
       expect(view?.inApp).toMatchObject({ takingApplications: false });
     } finally {
       await set('verified');
@@ -280,7 +283,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 a person sends in the app', (
 
   it('T-969: the review names the form and shows its certifying statement, and Approve refuses', async () => {
     const who = await inReview();
-    const view = await as(who, (tx) => svc.review(tx, who.user, who.application));
+    const view = await svc.openReview(who.user, who.application);
     const statement = compiled.schema.fields.find((f) => f.knownIntent === 'accuracy_attestation');
     expect(view?.inApp).toEqual({
       formVersionId,

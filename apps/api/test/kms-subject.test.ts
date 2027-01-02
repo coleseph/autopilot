@@ -58,6 +58,10 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'bound',
     'as putServerObject: the user key is the requester’s own',
   ),
+  'apps/api/src/answers/resolved-answer.ts::openingAddresses>key::KeyProvider.get': R(
+    'principal',
+    'the review and copy sheet routes pass the principal’s user id (T-1014)',
+  ),
   'apps/api/src/copy-sheet/service.ts::createCopySheetService>field>key::KeyProvider.get': R(
     'principal',
     'route passes the principal’s user id',
@@ -117,6 +121,14 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'route passes uid(c)',
   ),
   'apps/api/src/extension/service.ts::createExtensionService>outcome>key::KeyProvider.get': R(
+    'principal',
+    'route passes uid(c)',
+  ),
+  'apps/api/src/step-fill/service.ts::createStepFillService>values>key::KeyProvider.get': R(
+    'principal',
+    'route passes uid(c)',
+  ),
+  'apps/api/src/step-fill/service.ts::createStepFillService>confirmed>key::KeyProvider.get': R(
     'principal',
     'route passes uid(c)',
   ),

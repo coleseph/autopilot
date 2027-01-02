@@ -82,5 +82,7 @@ export async function addUserBoard(
     slug,
     url,
   });
+  // An operator-retired board is not read (T-828 D7); the answer is the existing closed code.
+  if (r.retired === true) return { status: 'rejected', reason: 'unsupported' };
   return { status: r.created || !r.confirmed ? 'added' : 'exists', ats, slug };
 }

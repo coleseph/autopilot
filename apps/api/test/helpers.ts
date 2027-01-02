@@ -54,6 +54,7 @@ import type { NeedsYouService } from '../src/needs-you/types';
 import type { AutoAttemptService } from '../src/auto-attempt/types';
 import type { ExtensionSendService } from '../src/extension-send/types';
 import type { ExtensionService } from '../src/extension/types';
+import type { StepFillService } from '../src/step-fill/types';
 import type { QueueService } from '../src/queue/types';
 import type { BillingService } from '../src/billing/types';
 import { defineRoute } from '../src/routing/defineRoute';
@@ -388,6 +389,7 @@ export const fakeIntroAnswers: IntroAnswersService = {
       createdAt: '2027-01-01T00:00:00.000Z',
     }),
   delete: () => Promise.resolve(),
+  dismiss: () => Promise.resolve(),
 };
 
 /** Static practice service for route-level tests; the real one is exercised in practice.int.test.ts. */
@@ -436,7 +438,7 @@ export const fakeAgents: AgentsApiService = {
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
 export const fakeCopySheet: CopySheetService = {
-  sheet: (_tx, _userId, applicationId) =>
+  sheet: (_userId, applicationId) =>
     Promise.resolve({
       applicationId,
       title: 'Engineer',
@@ -463,10 +465,12 @@ export const fakeApplications: ApplicationsService = {
             updatedAt: new Date(0).toISOString(),
             strength: null,
             ready: false,
+            sentReported: false,
             strengthParts: [],
             timeline: [],
             emails: [],
             postingUnderReview: false,
+            repliesToInbox: false,
           }
         : null,
     ),
@@ -501,13 +505,14 @@ export const fakeApplications: ApplicationsService = {
       withdrawnAt: null,
     }),
   withdraw: () => Promise.resolve({ state: 'withdrawn', withdrawnAt: new Date(0).toISOString() }),
-  review: (_tx, _userId, applicationId) =>
+  openReview: (_userId, applicationId) =>
     Promise.resolve({
       applicationId,
       state: 'awaiting_review',
       draftVersion: 1,
       placementReasons: [],
       atExcludedEmployer: false,
+      secondAddress: null,
       posting: { title: 'Engineer', company: 'Example', requirements: [] },
       resume: { summary: null, sections: [], skills: [] },
       coverLetter: null,
@@ -787,6 +792,17 @@ export const fakeExtensionSend: ExtensionSendService = {
   result: noSend,
 };
 
+/** Static step-fill service for route-level tests; the real one is exercised in step-fill.int.test.ts. */
+export const fakeStepFill: StepFillService = {
+  open: () => Promise.resolve({ allowed: false, reason: 'switch_off' }),
+  noticeSeen: () => Promise.resolve({ seen: true }),
+  permission: () => Promise.resolve({ recorded: true }),
+  values: () => Promise.resolve({ allowed: false, reason: 'switch_off' }),
+  result: () => Promise.resolve({ stepNo: 1 }),
+  ended: () => Promise.resolve({ ended: true }),
+  confirmed: () => Promise.resolve({ state: 'manual_prep', changed: false }),
+};
+
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
 export const fakeExtension: ExtensionService = {
   fillSession: () =>
@@ -826,6 +842,13 @@ export const fakeQueue: QueueService = {
   ownsMatch: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   list: () => Promise.resolve({ items: [], remaining: { day: 10, week: 50 }, held: [] }),
   accept: () =>
+    Promise.resolve({
+      applicationId: R2,
+      lane: 'one_tap',
+      created: true,
+      remaining: { day: 9, week: 49 },
+    }),
+  acceptRole: () =>
     Promise.resolve({
       applicationId: R2,
       lane: 'one_tap',
@@ -919,6 +942,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     },
     interviews: fakeInterviews,
     extension: fakeExtension,
+    stepFill: fakeStepFill,
     autoAttempt: fakeAutoAttempt,
     extensionSend: fakeExtensionSend,
     queue: fakeQueue,

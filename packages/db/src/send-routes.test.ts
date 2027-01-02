@@ -44,6 +44,8 @@ const ALLOWED = new Set([
   'packages/db/src/migrate.ts',
   'packages/db/src/send-pilot-runs.int.test.ts',
   'packages/db/src/__tests__/send-pilot-world.ts',
+  // T-754 part 3, test databases only: names the pilot owner on the way to a fill switch.
+  'packages/db/src/__tests__/fill.ts',
   // The privacy register's notes name the writers; it is data for the generator, not code.
   'docs/security/register/tables/16_send_routes.py',
   // T-959 part 2: the health monitor may close a route, never open one.

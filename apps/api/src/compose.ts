@@ -10,6 +10,7 @@
 import { createIntroAnswersService } from './intro-answers/service';
 import { createEventsService } from './events/service';
 import { withFixtureNetwork } from '@autopilot/config';
+import { FILL_READY_SYSTEMS } from '@autopilot/core';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { createContactSuppression, createTxKillSwitch, type KillSwitch } from '@autopilot/agents';
 import {
@@ -31,12 +32,11 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
-import { sendPressDeps } from './applications/send-press-wiring.js';
-import { createApplicationsService } from './applications/service.js';
 import { createRevealBudget } from './answers/reveal-budget.js';
 import { createCopySheetService } from './copy-sheet/service.js';
 import {
   autoKillReader,
+  buildApplications,
   buildAutoSends,
   buildBilling,
   buildGmail,
@@ -68,6 +68,7 @@ import type { AppDeps, Database, Logger, UserTx } from './deps.js';
 import { notesDeps } from './experience/notes.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
+import { createStepFillService } from './step-fill/service.js';
 import { createDocumentsService } from './applications/documents.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
@@ -392,16 +393,14 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     voice: createVoiceService(),
     events: createEventsService(),
     interviews: createInterviewsService(),
-    applications: createApplicationsService({
-      adapters: [greenhouse, lever, ashby],
-      allowFixtureHosts: isLocal(cfg.ENV),
-      sendPress: sendPressDeps(switches.autoKilled, isLocal(cfg.ENV)),
-      selfSent: { db, keys: keyring },
-    }),
+    applications: buildApplications(ctx, { db, keys: keyring }, switches.autoKilled),
     documents,
     ...inAppSend(data, keys, store),
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
-    queue: createQueueService(),
+    // The hiring systems we can fill in (lane policy v2 reads this for the sentence on each job).
+    queue: createQueueService({
+      readyAdapters: FILL_READY_SYSTEMS,
+    }),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
     visibility: createVisibilityService(),
@@ -429,6 +428,8 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       files,
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
+    // T-754: no system has a tenant rule yet (parts 5 and 6 add them), so every address is refused.
+    stepFill: createStepFillService({ db, keys: keyring, tenants: [] }),
     ...buildAutoSends(ctx, {
       ...{ db, keyring, filesRepo, store, files, flags },
       autoKilled: switches.autoKilled,

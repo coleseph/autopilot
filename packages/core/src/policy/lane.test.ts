@@ -73,7 +73,9 @@ describe('lane policy: table (AC 1)', () => {
     ['profile_one_tap', 'one_tap', { ...AUTO, autonomy: 'one_tap' }],
     ['auto_unavailable', 'one_tap', { ...AUTO, autoAvailable: false }],
     ['auto_not_confirmed', 'one_tap', { ...AUTO, autoConfirmed: false }],
-    ['ats_not_auto', 'one_tap', { ...AUTO, ats: { kind: 'smartrecruiters', adapterReady: true } }],
+    ['ats_not_auto', 'one_tap', { ...AUTO, ats: { kind: 'bamboohr', adapterReady: true } }],
+    // T-754 D2: the person sends on these systems, even with a ready adapter.
+    ['person_sends', 'manual', { ...AUTO, ats: { kind: 'smartrecruiters', adapterReady: true } }],
     [
       'mapping_unconfirmed',
       'one_tap',
@@ -101,8 +103,10 @@ describe('lane policy: table (AC 1)', () => {
     const d = classifyLane(input);
     expect(d.lane).toBe(lane);
     // A Manual-only ATS is, necessarily, also not an Auto ATS.
-    const also = code === 'ats_manual_only' ? ['ats_not_auto'] : [];
-    expect(d.reasons.map((r) => r.code)).toEqual([code, ...also]);
+    const also = code === 'ats_manual_only' || code === 'person_sends' ? ['ats_not_auto'] : [];
+    // T-754: the three manual-only systems are person-sends systems too, and that rule is first.
+    const first = code === 'ats_manual_only' ? ['person_sends'] : [];
+    expect(d.reasons.map((r) => r.code)).toEqual([...first, code, ...also]);
     expect(d.reasons[0]?.message).toMatch(lane === 'manual' ? /^Manual/ : /^One-tap/);
   });
 
@@ -361,15 +365,19 @@ describe('exact reasons and messages (T-816 mutants)', () => {
   const msg = (i: LanePolicyInput, code: LaneReasonCode) =>
     classifyLane(i).reasons.find((r) => r.code === code)?.message;
 
-  it.each(['workday', 'icims', 'taleo'])('%s is manual only, and only that reason', (kind) => {
-    expect(codes({ ...AUTO, ats: { kind, adapterReady: false } })).toEqual([
-      'ats_manual_only',
-      'ats_not_auto',
-    ]);
-    expect(msg({ ...AUTO, ats: { kind, adapterReady: false } }, 'ats_manual_only')).toBe(
-      `Manual: ${kind} applications are done by hand.`,
-    );
-  });
+  it.each(['workday', 'icims', 'taleo'])(
+    '%s is manual only, and the person sends there',
+    (kind) => {
+      expect(codes({ ...AUTO, ats: { kind, adapterReady: false } })).toEqual([
+        'person_sends',
+        'ats_manual_only',
+        'ats_not_auto',
+      ]);
+      expect(msg({ ...AUTO, ats: { kind, adapterReady: false } }, 'ats_manual_only')).toBe(
+        `Manual: ${kind} applications are done by hand.`,
+      );
+    },
+  );
 
   it('spells counts in the singular and the plural', () => {
     const f = (n: number) => ({ ...AUTO, form: { ...AUTO.form, unknownRequiredFields: n } });

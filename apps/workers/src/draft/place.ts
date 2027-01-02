@@ -16,6 +16,7 @@ import type { Lane, SystemSkipReason, TraceOrigin } from '@autopilot/contracts';
 import {
   draftStageMove,
   draftStagePlacementInput,
+  FILL_READY_SYSTEMS,
   InvalidTransitionError,
   placeApplication,
   sendsLeftToday,
@@ -67,8 +68,6 @@ export type PlaceOutcome =
   | { readonly kind: 'skipped'; readonly reason: SystemSkipReason }
   | { readonly kind: 'waiting' };
 
-const DEFAULT_ADAPTERS: ReadonlySet<string> = new Set(['greenhouse']);
-
 /** The T-959 switches, read in the placing transaction. */
 export async function sendRouteOpen(tx: Tx, ats: string, userId: string): Promise<boolean> {
   return anySendRouteOpen(tx, userId, ats);
@@ -98,7 +97,7 @@ async function place(
   const lane = await loadLaneContext(tx, req.userId, facts.profileId, [facts.jobId], {
     now: at,
     autoAvailable: true,
-    readyAdapters: deps.readyAdapters ?? DEFAULT_ADAPTERS,
+    readyAdapters: deps.readyAdapters ?? FILL_READY_SYSTEMS,
   });
   const more = await loadPlacementFacts(tx, req.userId, req.applicationId, utcDayStart(at));
   const head = await loadAutoApplication(tx, req.userId, req.applicationId);

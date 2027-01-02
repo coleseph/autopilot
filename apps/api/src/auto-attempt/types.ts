@@ -1,4 +1,4 @@
-import type { AutoAttemptResultBody, AutoBundle } from '@autopilot/contracts';
+import type { AutoAttemptResultBody, AutoBundle, AutoCheckClass } from '@autopilot/contracts';
 import type { AtsAdapter } from '@autopilot/ats-core';
 import type { KeyProvider } from '../answers/types';
 
@@ -9,7 +9,12 @@ export type IntentDecision =
   | { readonly allowed: true; readonly policyVersion: string }
   | {
       readonly allowed: false;
-      readonly reason: 'kill_switch' | 'lane_not_auto' | 'approval_not_covered' | 'not_ready';
+      readonly reason:
+        | 'kill_switch'
+        | 'lane_not_auto'
+        | 'approval_not_covered'
+        | 'not_ready'
+        | 'passive_check_closed';
     };
 
 /**
@@ -19,7 +24,11 @@ export type IntentDecision =
  */
 export interface AutoAttemptService {
   bundle(authorization: string | undefined, traceId: string): Promise<AutoBundle>;
-  submitIntent(authorization: string | undefined): Promise<IntentDecision>;
+  /** `checkClass` is the kind of check the runner sees on the page it asks to click (T-1022). */
+  submitIntent(
+    authorization: string | undefined,
+    checkClass: AutoCheckClass,
+  ): Promise<IntentDecision>;
   result(authorization: string | undefined, body: AutoAttemptResultBody): Promise<void>;
 }
 
@@ -39,6 +48,13 @@ export interface SendGateOptions {
    * `allowFixtureHosts` gates). A live target never reads it: see `sendRouteAllows`.
    */
   autoAvailable(userId: string): Promise<boolean>;
+  /**
+   * T-1022: the invisible-check answer for a loopback fixture target, which has no T-959 row.
+   * Read only on the fixture branch of `sendRoute`, which `allowFixtureHosts` gates and production
+   * refuses; a live target's answer comes from `sendRouteAllows` and nowhere else. Absent, a
+   * throw, or anything but `true` is closed.
+   */
+  fixturePassiveChecks?(userId: string): Promise<boolean>;
   /**
    * T-959: whether the signed-in user of `tx` may send automatically on this hiring system by this
    * channel's route, read fresh from the database switch. Required; a throw counts as closed.

@@ -59,6 +59,11 @@ export const ApplicationReview = z.object({
    * needs `confirmEmployer` on the approve call.
    */
   atExcludedEmployer: z.boolean().default(false),
+  /**
+   * T-1014: the person's plain address when the form gets another one. It goes on the form only if
+   * that one is refused, so the approval covers both and the page says so.
+   */
+  secondAddress: z.string().max(320).nullable().default(null),
   posting: z.object({
     title: z.string(),
     company: z.string(),
@@ -146,6 +151,8 @@ export const applicationsReview = defineContract({
   params: strict({ applicationId: Id }),
   response: ApplicationReview,
   auth: withMobile(applicationOwner),
+  // T-1014: the person's address for replies is sealed with their key, and KMS is I/O.
+  externalIo: true,
 });
 
 /**
@@ -235,6 +242,7 @@ export const SendPressRefusal = z.enum([
   'terms',
   'form_not_ready',
   'answers_open',
+  'employer_confirm_needed',
   'needs_own_browser',
 ]);
 export type SendPressRefusal = z.infer<typeof SendPressRefusal>;
@@ -317,6 +325,9 @@ export const applicationsMarkSent = defineContract({
   params: strict({ applicationId: Id }),
   response: z.object({ state: z.literal('submitted') }),
   auth: withMobile(applicationOwner),
+  // The person's key is fetched first and the service opens its own transaction: without this the
+  // route's transaction is already open and every request ends in a nested-transaction error.
+  externalIo: true,
 });
 
 /** Largest rendered resume the API returns (the renderer refuses above this, T-704 part 2). */

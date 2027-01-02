@@ -87,7 +87,7 @@ export const introRequests = pgTable(
     ),
     check(
       'intro_requests_status_ck',
-      sql`${t.status} in ('queued', 'ready', 'off_length', 'refused')`,
+      sql`${t.status} in ('queued', 'ready', 'off_length', 'refused', 'failed')`,
     ),
     check('intro_requests_profile_ck', sql`char_length(${t.profileKey}) between 1 and 40`),
     check('intro_requests_words_ck', sql`cardinality(${t.ownWords}) <= 4`),

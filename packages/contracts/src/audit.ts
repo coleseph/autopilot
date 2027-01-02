@@ -83,6 +83,13 @@ export const AUDIT_ACTIONS = [
   'application.submit.undo',
   'extension.file_read',
   'extension.fill_embedded',
+  // T-754: filling a step on a system where the person sends (ids, keys and counts only).
+  'fill.permission_granted',
+  'fill.permission_removed',
+  'fill.session_opened',
+  'fill.step_filled',
+  'fill.check_seen',
+  'application.submit.site_confirmed',
   'contact.add',
   'contact.mark_suppressed',
   'outreach.optout',
@@ -233,6 +240,12 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.submit.undo': 'T-408',
   'extension.file_read': 'T-408',
   'extension.fill_embedded': 'T-726',
+  'fill.permission_granted': 'T-754',
+  'fill.permission_removed': 'T-754',
+  'fill.session_opened': 'T-754',
+  'fill.step_filled': 'T-754',
+  'fill.check_seen': 'T-754',
+  'application.submit.site_confirmed': 'T-754',
   'contact.add': 'T-604',
   'contact.mark_suppressed': 'T-604',
   'outreach.optout': 'T-604',
@@ -330,6 +343,8 @@ export const AUDIT_TARGET_TYPES = [
   'employer_answers',
   /** T-951: the company page request's own id; never the address. */
   'company_page',
+  /** T-754: the hiring system's name from the closed list; never a tenant, an address or a job. */
+  'fill_system',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

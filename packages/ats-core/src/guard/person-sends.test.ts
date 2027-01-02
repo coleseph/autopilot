@@ -58,6 +58,46 @@ describe('T-754 AC 1: SubmitGate never sends to a person-sends system', () => {
       targetUrl: url,
       challengePresent: false,
     });
-    expect(decision.allowed).toBe(false);
+    expect(decision).toEqual({ allowed: false, reason: 'person_sends_system', detail: _system });
+  });
+
+  it.each(rows)('%s: %s is refused by name outside production too', async (system, url) => {
+    for (const env of ['dev', 'staging']) {
+      const gate = createSubmitGate({
+        approvalCheck: () => Promise.resolve({ covered: true }),
+        deployment: resolveDeployment({ buildTarget: 'dev', env: { AUTOPILOT_ENV: env } }),
+        laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'lp-1' }),
+        autoKilled: () => Promise.resolve(false),
+        logger: quiet,
+      });
+      const decision = await gate.check({
+        applicationId: 'app-1',
+        traceId: 'trace-1',
+        targetUrl: url,
+        challengePresent: false,
+      });
+      expect(decision).toMatchObject({
+        allowed: false,
+        reason: 'person_sends_system',
+        detail: system,
+      });
+    }
+  });
+
+  it('a look-alike host is not taken for the vendor, and is still refused', async () => {
+    const gate = createSubmitGate({
+      approvalCheck: () => Promise.resolve({ covered: true }),
+      deployment: PROD,
+      laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'lp-1' }),
+      autoKilled: () => Promise.resolve(false),
+      logger: quiet,
+    });
+    const decision = await gate.check({
+      applicationId: 'app-1',
+      traceId: 'trace-1',
+      targetUrl: 'https://notworkable.com/exampleco/j/ABC/apply',
+      challengePresent: false,
+    });
+    expect(decision).toMatchObject({ allowed: false, reason: 'ats_not_allowlisted' });
   });
 });
