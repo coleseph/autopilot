@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
+import { LaneSchema } from '../applications';
 import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
@@ -47,5 +48,31 @@ export const rolesMarked = defineContract({
   params: strict({ kind: z.enum(['saved', 'hidden']) }),
   response: RoleMarkList,
   auth: withMobile(AUTH),
+  rateLimit: 'job_search',
+});
+
+/**
+ * Apply from a search result (T-962). Only a role the matcher has already scored for this profile can
+ * be applied to: the call finds that match and takes the same path as accepting it from the queue
+ * (`reserveFromMatch`: caps, duplicates, cooldown), so it is never a new way to send. A role with no
+ * match answers 409 `not_scored` until the scoring request part lands.
+ */
+export const rolesApply = defineContract({
+  id: 'roles.apply',
+  method: 'POST',
+  path: '/v1/profiles/:profileId/roles/:roleId/apply',
+  params: strict({ profileId: Id, roleId: Id }),
+  response: z.object({
+    applicationId: Id,
+    lane: LaneSchema,
+    created: z.boolean(),
+    remaining: z.object({ day: z.number().int(), week: z.number().int() }),
+  }),
+  auth: withMobile({
+    kind: 'owner',
+    audiences: ['web'],
+    resource: 'profile',
+    idParam: 'profileId',
+  }),
   rateLimit: 'job_search',
 });

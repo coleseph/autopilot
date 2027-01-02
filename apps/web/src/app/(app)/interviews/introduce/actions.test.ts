@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFixtureIntroduceSource } from '../../../../introduce/fixture.js';
 import { registerIntroduceSource } from '../../../../introduce/source.js';
-import { deleteIntro, editIntro, requestIntro } from './actions.js';
+import { deleteIntro, dismissIntro, editIntro, requestIntro } from './actions.js';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../lib/session.js', () => ({
@@ -73,5 +73,15 @@ describe('introduction actions', () => {
     expect((await deleteIntro(prev, form({ versionId: ID }))).message).toBe(
       'Something went wrong. Nothing was changed. Try again.',
     );
+  });
+
+  it('dismisses a finished request, refuses a bad id, and is calm about one that is gone', async () => {
+    registerIntroduceSource(createFixtureIntroduceSource());
+    // A reason kind with no words is refused by the fixture at once, so it is a finished request.
+    await requestIntro(prev, form({ kind: 'gap', profileKey: 'default' }));
+    const refused = '018f0000-0000-7000-8000-000000000001';
+    expect((await dismissIntro(prev, form({ requestId: 'nope' }))).ok).toBe(false);
+    expect((await dismissIntro(prev, form({ requestId: refused }))).ok).toBe(true);
+    expect((await dismissIntro(prev, form({ requestId: refused }))).ok).toBe(false);
   });
 });

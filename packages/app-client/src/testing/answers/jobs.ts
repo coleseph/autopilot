@@ -16,4 +16,5 @@ export const fakeAnswers: readonly [RegExp, unknown][] = [
   [/^GET \/v1\/profiles\/[^/]+\/queue\/shelf$/u, { items: [] }],
   [/^POST \/v1\/queue\/[^/]+\/save$/u, { matchId: ID, saved: true }],
   [/^POST \/v1\/queue\/[^/]+\/unskip$/u, { matchId: ID, restored: true }],
+  [/^GET \/v1\/roles\/marked\/saved$/u, { roleIds: [ID] }],
 ];

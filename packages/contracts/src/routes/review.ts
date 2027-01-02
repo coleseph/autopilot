@@ -222,6 +222,7 @@ export const SendPressRefusal = z.enum([
   'terms',
   'form_not_ready',
   'answers_open',
+  'employer_confirm_needed',
   'needs_own_browser',
 ]);
 export type SendPressRefusal = z.infer<typeof SendPressRefusal>;

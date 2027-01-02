@@ -170,7 +170,7 @@ export async function deleteIntroVersion(tx: Tx, userId: string, id: string): Pr
   return r.rows.length > 0;
 }
 
-export type IntroRequestStatus = 'queued' | 'ready' | 'off_length' | 'refused';
+export type IntroRequestStatus = 'queued' | 'ready' | 'off_length' | 'refused' | 'failed';
 
 export interface IntroRequestRow {
   readonly id: string;
@@ -288,6 +288,25 @@ export async function completeIntroRequest(
      WHERE id = ${requestId} AND user_id = ${userId} AND status = 'queued'`);
 }
 
+/**
+ * Closes a request whose workflow gave up (the model was down, or the run kept failing): the words
+ * are cleared and the person is told it did not come out. Nothing says why, and no text is kept.
+ */
+export const failIntroRequest = (tx: Tx, userId: string, requestId: string): Promise<void> =>
+  completeIntroRequest(tx, userId, requestId, { status: 'failed', refusal: null, versionId: null });
+
+/** Removes a finished request from the person's list; a request still being written stays. */
+export async function dismissIntroRequest(
+  tx: Tx,
+  userId: string,
+  requestId: string,
+): Promise<boolean> {
+  const r = await tx.execute<{ id: string }>(sql`
+    DELETE FROM intro_requests
+     WHERE id = ${requestId} AND user_id = ${userId} AND status <> 'queued' RETURNING id`);
+  return r.rows.length > 0;
+}
+
 /** The person's recent requests, newest first, without their words. */
 export async function listIntroRequests(tx: Tx, userId: string): Promise<IntroRequestRow[]> {
   const r = await tx.execute<RawRequest>(sql`
@@ -300,7 +319,7 @@ export async function listIntroRequests(tx: Tx, userId: string): Promise<IntroRe
 export async function auditIntroAction(
   tx: Tx,
   userId: string,
-  action: 'intro.requested' | 'intro.edited' | 'intro.deleted',
+  action: 'intro.requested' | 'intro.edited' | 'intro.deleted' | 'intro.dismissed',
   targetType: 'intro_request' | 'intro_version',
   targetId: string,
   traceId: string,

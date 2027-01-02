@@ -38,6 +38,7 @@ import {
   employerSetMemberRole,
 } from '@autopilot/db';
 import { EMPLOYER_AUTH_HANDLERS } from './auth-routes';
+import { AFFILIATION_HANDLERS } from './affiliation-routes';
 import { JOB_HANDLERS } from './job-routes';
 import { claimDomain, claimInstructions, claimToken, claimTokenHash } from './claims';
 import type { FastifyInstance } from 'fastify';
@@ -262,6 +263,7 @@ export function registerEmployerRoutes(
     const register =
       HANDLERS[c.id] ??
       CLAIM_HANDLERS[c.id] ??
+      AFFILIATION_HANDLERS[c.id] ??
       JOB_HANDLERS[c.id] ??
       EMPLOYER_AUTH_HANDLERS[c.id] ??
       extra[c.id];

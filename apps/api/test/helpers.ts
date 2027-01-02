@@ -388,6 +388,7 @@ export const fakeIntroAnswers: IntroAnswersService = {
       createdAt: '2027-01-01T00:00:00.000Z',
     }),
   delete: () => Promise.resolve(),
+  dismiss: () => Promise.resolve(),
 };
 
 /** Static practice service for route-level tests; the real one is exercised in practice.int.test.ts. */
@@ -815,6 +816,13 @@ export const fakeQueue: QueueService = {
   ownsMatch: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   list: () => Promise.resolve({ items: [], remaining: { day: 10, week: 50 }, held: [] }),
   accept: () =>
+    Promise.resolve({
+      applicationId: R2,
+      lane: 'one_tap',
+      created: true,
+      remaining: { day: 9, week: 49 },
+    }),
+  acceptRole: () =>
     Promise.resolve({
       applicationId: R2,
       lane: 'one_tap',
