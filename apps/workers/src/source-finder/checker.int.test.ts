@@ -392,6 +392,32 @@ describe.skipIf(DATABASE_URL === undefined)('the source checker (T-971, real Pos
     expect(await count('companies')).toBe(0);
   });
 
+  it('a run that breaks while deciding gives its unfinished candidates back at once', async () => {
+    await gh('good-co');
+    await gh('nope-co');
+    let broke = false;
+    const breaking: DataAccess = {
+      ...data,
+      withSystemTx: (ctx, fn) => {
+        if (!broke && /^(accept|reject) a source candidate/u.test(ctx.reason)) {
+          broke = true;
+          return Promise.reject(new Error('the database went away'));
+        }
+        return data.withSystemTx(ctx, fn);
+      },
+    };
+    await expect(
+      runSourceChecker({ data: breaking, fetcher: runtime().fetcher, registry }),
+    ).rejects.toThrow('the database went away');
+    const waiting = await tdb.pool.query(
+      `SELECT 1 FROM source_candidates WHERE status = 'proposed' AND next_check_at <= now()`,
+    );
+    expect(waiting.rows).toHaveLength(2);
+    // The next run finishes both.
+    const again = await runSourceChecker({ data, fetcher: runtime().fetcher, registry });
+    expect(again).toMatchObject({ checked: 2, accepted: 1, rejected: 1 });
+  });
+
   it('two checkers never decide one candidate twice, and a lost claim writes nothing', async () => {
     await gh('good-co');
     const rt = runtime();
