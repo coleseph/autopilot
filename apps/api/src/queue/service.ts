@@ -197,7 +197,8 @@ export function createQueueService(
       (await loadProfileSettings(db(tx), userId, profileId)) !== null,
     ownsMatch: (tx, userId, matchId) => matchExists(db(tx), userId, matchId),
 
-    list: (tx, userId, profileId, limit) => listQueue(db(tx), userId, profileId, limit, now, { readyAdapters }),
+    list: (tx, userId, profileId, limit) =>
+      listQueue(db(tx), userId, profileId, limit, now, { readyAdapters }),
 
     async accept(tx, userId, matchId) {
       // The checks live in @autopilot/db `reserveFromMatch`, shared with the automatic placer

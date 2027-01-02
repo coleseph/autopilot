@@ -16,7 +16,12 @@ import {
 } from '@autopilot/app-client/jobs';
 import { JOB_SEARCH_SORTS, REMOTE_TYPES, type RoleSummary } from '@autopilot/contracts';
 import { EmptyState, ErrorState, Field, FilterBar, Input, Pagination, Select } from '@autopilot/ui';
-import { loadApplyProfileId, loadLoosenOptions, loadSavedRoleIds, searchJobs } from '../../../lib/job-search-api.js';
+import {
+  loadApplyProfileId,
+  loadLoosenOptions,
+  loadSavedRoleIds,
+  searchJobs,
+} from '../../../lib/job-search-api.js';
 import { MarkButtons } from './role-marks.js';
 import type { serverDeps } from '../../../lib/server-api.js';
 
@@ -189,12 +194,7 @@ export async function AllJobs({
         <>
           <ul>
             {found.value.results.map((r) => (
-              <RoleCard
-                key={r.roleId}
-                role={r}
-                saved={saved.has(r.roleId)}
-                profileId={profileId}
-              />
+              <RoleCard key={r.roleId} role={r} saved={saved.has(r.roleId)} profileId={profileId} />
             ))}
           </ul>
           {found.value.next === null ? null : (

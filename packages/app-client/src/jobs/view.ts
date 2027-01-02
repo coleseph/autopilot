@@ -103,7 +103,8 @@ export const SEND_SENTENCE: Record<SendHow, string> = {
   cannot_fill: 'I cannot fill in this site. You type it, with your answers ready to copy.',
 };
 
-export const sendSentence = (item: Pick<QueueItem, 'sendHow'>): string => SEND_SENTENCE[item.sendHow];
+export const sendSentence = (item: Pick<QueueItem, 'sendHow'>): string =>
+  SEND_SENTENCE[item.sendHow];
 
 /** Why Auto is not offered, for the lane line on the card. Auto items carry no reasons. */
 export function laneLine(item: Pick<QueueItem, 'lane' | 'laneReasons'>): string {
