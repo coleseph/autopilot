@@ -193,7 +193,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`saved_search_boards`](#saved_search_boards) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`saved_search_boards`](#saved_search_boards) | Job search | system | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
 | [`source_finder_reports`](#source_finder_reports) | Discovery | global | no | S0 | T-971 | kept |
@@ -3570,7 +3570,7 @@ T-963: one row per person and role, so a job found by three searches, or posted 
 
 #### saved_search_boards
 
-Owner **user** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+Owner **system** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
 
 T-963: at most 20 boards a search; read only by app_crawl_board_demand, so a live search makes its boards count as in demand. No name or text of a search.
 

@@ -14,7 +14,7 @@ table("saved_search_alerts", "Job search", "user", "T-963", KEEP, [
     ("found_at", "S1"), ("read_at", "S1"), ("emailed_at", "S1"), ("pushed_at", "S1")],
     rls=True, analytics=False,
     note="T-963: one row per person and role, so a job found by three searches, or posted again, alerts once.")
-table("saved_search_boards", "Job search", "user", "T-963", KEEP, [
+table("saved_search_boards", "Job search", "system", "T-963", KEEP, [
     ("search_id", "S1", "", "the live search; the row goes with it"), ("board_id", "S0", "", "a board with open jobs the search covers"),
     ("user_id", "S1", "", "RLS key"), ("roles", "S1", "", "how many of its open roles the search covers")],
     rls=True, analytics=False,
