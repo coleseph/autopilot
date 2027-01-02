@@ -54,6 +54,8 @@ describe('decide', () => {
   it('lands only the repair while main is red', () => {
     expect(outcome({ mainResult: 'failure' })).toBe('wait');
     expect(outcome({ mainResult: 'failure', labels: ['merge-queue', 'fixes-main'] })).toBe('merge');
+    // T-887: going first is no way past a red main.
+    expect(outcome({ mainResult: 'failure', labels: ['merge-queue', 'goes-first'] })).toBe('wait');
   });
   it('re-runs a test lock that failed before the approval', () => {
     const checks = { 'ci-ok': 'failure', CodeQL: 'success' };

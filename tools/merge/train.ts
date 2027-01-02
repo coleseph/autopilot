@@ -240,13 +240,6 @@ function landedOn(onto: string, sha: string): string | undefined {
   return tree === undefined ? undefined : commitTree(tree, [onto], 'rehearsal');
 }
 
-/** Whether they all land one after the other as they are. */
-export function landTogether(cars: readonly Car[], main: string): boolean {
-  let on: string | undefined = main;
-  for (const c of cars.slice(0, MAX_CARS)) on = on === undefined ? on : landedOn(on, c.sha);
-  return on !== undefined;
-}
-
 /** Puts `cars` on a new train and starts its tests. Returns those that fit together. */
 export function buildTrain(cars: readonly Car[], main: string, log: (l: string) => void): Car[] {
   github.createBranch(TRAIN, main);

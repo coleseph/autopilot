@@ -15,6 +15,7 @@ import { isRenumberOnly } from './carry.ts';
 import { openGates, openGatesText } from './clash.ts';
 import { fileAt, git } from './diff.ts';
 import * as github from './github.ts';
+import { goesFirst, inOrder, REPAIR_LABEL } from './order.ts';
 import { overlap, workspaceDeps } from './overlap.ts';
 import { JOURNAL } from './prep.ts';
 import { prepStopped } from './publish.ts';
@@ -28,8 +29,6 @@ import * as train from './train.ts';
 
 export { overlap, workspaceDeps };
 export const QUEUE_LABEL = 'merge-queue';
-/** Lets the pull request that repairs a red main through. */
-export const REPAIR_LABEL = 'fixes-main';
 /**
  * Two checks are called CodeQL: the job, which passes when the analysis ran, and the code-scanning
  * result, which fails on a new alert. Both must pass.
@@ -231,7 +230,6 @@ const log = (line: string): void => {
 };
 
 const mainSha = (): string => git(['rev-parse', 'origin/main']).trim();
-const isRepair = (p: github.Pull): boolean => p.labels.includes(REPAIR_LABEL);
 
 /**
  * Puts an approved pull request in the queue when its author did not. Only once: a label that someone
@@ -266,9 +264,7 @@ interface Queued {
 function queued(dryRun: boolean, coming: readonly train.Car[]): Queued[] {
   const pulls = github.openPulls().filter((p) => github.fromThisRepo(p));
   const joined = inActions && !dryRun ? enqueueApproved(pulls) : [];
-  const queue = [...pulls.filter((p) => p.labels.includes(QUEUE_LABEL)), ...joined].sort(
-    (a, b) => Number(isRepair(b)) - Number(isRepair(a)) || a.number - b.number,
-  );
+  const queue = [...pulls.filter((p) => p.labels.includes(QUEUE_LABEL)), ...joined].sort(inOrder);
   if (queue.length > 0) git(['fetch', '-q', 'origin', ...queue.map((p) => p.head.sha)]);
   const mainResult = github.mainResult();
   return queue.map((p) => {
@@ -342,14 +338,14 @@ const stackRuns = (): github.Run[] =>
   inActions && github.mergeToken() !== undefined ? github.runsOn(STACK_WORKFLOW, mainSha()) : [];
 
 /**
- * Pull requests that conflict only in generated files need their own code run to go on one train, so a
- * job without a token stacks them. After `mayStack` says no, the train takes what fits.
+ * A job without a token stacks the train, because that needs the pull requests' own code: some conflict only
+ * in generated files, and some break a budget only together. After `mayStack` says no, the train takes what fits.
  */
 function start(ready: readonly train.Car[]): void {
   if (
     inActions &&
     github.mergeToken() !== undefined &&
-    !train.landTogether(ready, mainSha()) &&
+    ready.length > 1 &&
     mayStack(stackRuns(), ready)
   ) {
     log(`train: stacking ${ready.map((c) => `#${c.number}`).join(', ')}`);
@@ -466,7 +462,7 @@ function round(dryRun: boolean): number {
   // A landing would throw away the train that is being put together.
   const stacking = t === undefined && stackRuns().some(isRunning);
   const now = untouched(ready);
-  const next = t === undefined && !stacking ? now : now.filter(isRepair);
+  const next = t === undefined && !stacking ? now : now.filter(goesFirst);
   if (dryRun) {
     log(`would land now: ${next.map((p) => `#${p.number}`).join(', ') || 'none'}`);
     return 0;

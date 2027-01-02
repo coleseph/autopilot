@@ -41,6 +41,8 @@ A labelled pull request from this repository lands when:
 - neither reviewer's last verdict asks for changes. One reviewer's approval does not lift the other's request;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
 
+**What makes every train fail goes first (T-887).** When main is green and the trains fail for a reason that no single pull request can repair, such as two lists that together pass the line budget, the pull request that removes the reason may carry `goes-first`. The watchdog agrees to the label in its review, and its author writes the reason in the body. The label changes the order only: the same checks and reviews apply, and a red main still holds it. It lands as soon as it is ready and drops the train that is being tested.
+
 ## Short runs of `ci`
 
 `ci` keeps only `install`, `typecheck`, `lint`, `test-lock`, `gitleaks` and `security-docs`, and leaves the other jobs out, in two cases (T-887). The job `tested` decides (`tools/ci/light.sh`), and on any doubt everything runs:
@@ -73,7 +75,7 @@ The others are tested together. The queue merges up to ten of them, in order, on
 - Main moves, or a pull request on the train is pushed to, unlabelled or loses its approval: it drops the train and builds a new one.
 - One whose own lines conflict with another ahead of it stays off until that one landed. Then it gets the comment about the conflict.
 
-**Several migrations on one train (T-887).** Two pull requests that each add a migration always conflict, on the journal and the snapshot, and so do two that move another generated file. The queue then starts the `merge-train` workflow (`tools/merge/stack.ts`), which builds the train:
+**Several migrations on one train (T-887).** Two pull requests that each add a migration always conflict, on the journal and the snapshot, and so do two that move another generated file. So the `merge-train` workflow (`tools/merge/stack.ts`) builds the train. It builds every train of two or more, because two that do not conflict can still break the line budget or the unused-exports budget together:
 
 1. `build` has a read-only token, because it runs the branches' code. In order, it runs `merge:prep` for each pull request, for main as it will be once the ones ahead of it have landed. So the train has the numbers they land with.
 2. `publish` has the App's token and runs main's code. It reads the train as data and refuses it unless every change is the one its pull request makes, by the rule that also carries a review (`sameWork` in `tools/merge/carry.ts`). The queue checks this again before it lands anything.
