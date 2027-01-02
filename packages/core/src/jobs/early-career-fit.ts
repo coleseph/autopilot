@@ -43,6 +43,15 @@ function preferred(a: StageAnswer, now: Date): readonly EarlyCareerKind[] {
   return [];
 }
 
+/**
+ * The kinds search puts first for a person who chose this stage, best first, and nothing else: no
+ * graduation date, no year, no guess (T-854, Opus condition 3). The same lists as `orderForStage`
+ * uses for an answer without a graduation month; other stages prefer none.
+ */
+export function stagePreferredKinds(stage: CareerStage): readonly EarlyCareerKind[] {
+  return preferred({ stage }, new Date(0));
+}
+
 function rank(a: StageAnswer, r: RoleForStage, now: Date): number {
   const order = preferred(a, now);
   const i = r.read.kind === null ? -1 : order.indexOf(r.read.kind);

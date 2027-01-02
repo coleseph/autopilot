@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { EarlyCareerRead } from './early-career.js';
-import { monthsSinceGraduation, orderForStage, type RoleForStage } from './early-career-fit.js';
+import {
+  monthsSinceGraduation,
+  orderForStage,
+  stagePreferredKinds,
+  type RoleForStage,
+} from './early-career-fit.js';
 
 const NOW = new Date('2027-01-15T00:00:00Z');
 const read = (
@@ -65,5 +70,15 @@ describe('what the answer does to the order (T-854 part 2)', () => {
   it('counts months from the graduation month, negative while still studying', () => {
     expect(monthsSinceGraduation({ year: 2027, month: 5 }, NOW)).toBe(-4);
     expect(monthsSinceGraduation({ year: 2026, month: 1 }, NOW)).toBe(12);
+  });
+});
+
+describe('stagePreferredKinds (T-854 part 3b)', () => {
+  it('T-854 AC 1: lists the kinds a chosen stage puts first, from the stage alone', () => {
+    expect(stagePreferredKinds('student')).toEqual(['internship', 'co_op', 'entry_level']);
+    expect(stagePreferredKinds('recent_graduate')).toEqual(['graduate_program', 'entry_level']);
+    for (const s of ['working', 'between_jobs', 'changing_field'] as const) {
+      expect(stagePreferredKinds(s)).toEqual([]);
+    }
   });
 });

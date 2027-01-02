@@ -8,6 +8,7 @@ import {
   JOB_SEARCH_PAGE,
   RADIUS_KM,
   JobSearchCounts as JobSearchCountsSchema,
+  type CareerStage,
   type JobSearchCaller,
   type JobSearchCounts,
   type JobSearchFilterInput,
@@ -16,7 +17,9 @@ import {
   type JobSearchResult,
   type RoleDetail,
 } from '@autopilot/contracts';
+import { stagePreferredKinds } from '@autopilot/core';
 import {
+  chosenCareerStage,
   countFacets,
   currentSearchSeq,
   hydrateRoles,
@@ -41,7 +44,7 @@ const sorted = <T extends string>(xs: readonly T[] | undefined): T[] | undefined
   xs === undefined || xs.length === 0 ? undefined : [...new Set(xs)].sort();
 
 /** The search with its filters in one fixed shape: same search, same hash. */
-function canonical(q: JobSearchFilterInput, sort: SearchSort) {
+function canonical(q: JobSearchFilterInput, sort: SearchSort, stageKinds: readonly string[] = []) {
   return {
     q: q.q ?? null,
     sort,
@@ -58,6 +61,8 @@ function canonical(q: JobSearchFilterInput, sort: SearchSort) {
     postedWithin: q.postedWithin ?? null,
     sponsorship: q.sponsorship ?? null,
     hideGhost: q.hideGhost === true,
+    // Only when the order depends on the stage, so other searches keep their cursors.
+    ...(stageKinds.length === 0 ? {} : { stage: stageKinds }),
   };
 }
 
@@ -83,6 +88,7 @@ function toInput(
     now: Date;
     limit: number;
     asOf: number | undefined;
+    stageKinds?: readonly string[];
     placeIds: string[] | undefined;
     after: RoleSearchInput['after'];
   },
@@ -106,6 +112,9 @@ function toInput(
     ...(q.sponsorship === undefined ? {} : { sponsorship: q.sponsorship }),
     ...(q.hideGhost === true ? { hideGhost: true } : {}),
     ...(at.sort === 'for_me' ? { userId: at.userId } : {}),
+    ...(at.stageKinds === undefined || at.stageKinds.length === 0
+      ? {}
+      : { stageKinds: at.stageKinds }),
     ...(at.hiddenBy === undefined ? {} : { hiddenBy: at.hiddenBy }),
     ...(at.after === undefined ? {} : { after: at.after }),
   };
@@ -136,6 +145,21 @@ async function radiusPlaces(q: JobSearchFilterInput, caller: JobSearchCaller) {
   return within.ids;
 }
 
+/**
+ * T-854 (Opus condition 3): browsing with no sort and no words is newest first, except that a person
+ * who chose a stage sees the roles of the kinds that stage prefers first. Only their own choice counts:
+ * nothing is inferred from a graduation year, and a person who asked for a sort gets that sort.
+ */
+async function stageOrder(
+  q: JobSearchQuery,
+  sort: SearchSort,
+  caller: JobSearchCaller,
+): Promise<readonly string[]> {
+  if (sort !== 'newest' || q.sort !== undefined || q.q !== undefined) return [];
+  const stage = await chosenCareerStage(db(caller), caller.userId);
+  return stage === null ? [] : stagePreferredKinds(stage as CareerStage);
+}
+
 async function runSearch(
   keys: JobSearchKeys,
   now: Date,
@@ -146,7 +170,8 @@ async function runSearch(
   // Relevance needs a text query; browsing is newest first.
   const asked = q.sort ?? (q.q === undefined ? 'newest' : 'relevant');
   const sort: SearchSort = asked === 'relevant' && q.q === undefined ? 'newest' : asked;
-  const fh = filterHash(canonical(q, sort), keys.filter);
+  const stageKinds = await stageOrder(q, sort, caller);
+  const fh = filterHash(canonical(q, sort, stageKinds), keys.filter);
   const at =
     q.cursor === undefined
       ? { after: undefined, asOf: await currentSearchSeq(db(caller)), depth: 0 }
@@ -164,6 +189,7 @@ async function runSearch(
       now,
       limit: limit + 1,
       asOf: at.asOf,
+      stageKinds,
       placeIds,
       after: at.after,
     }),

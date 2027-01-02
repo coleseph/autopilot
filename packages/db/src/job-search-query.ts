@@ -40,6 +40,12 @@ export interface RoleSearchInput {
   readonly sponsorship?: 'stated_yes' | 'not_ruled_out';
   readonly hideGhost?: boolean;
   readonly sort: SearchSort;
+  /**
+   * T-854: the kinds (best first) that a person's chosen stage puts first. Only the `newest` sort reads it, and
+   * only when it is not empty: roles of those kinds come first (an "asked too much" entry-level role behind
+   * them), each group newest first. Nothing about the person but the stage they chose reaches SQL.
+   */
+  readonly stageKinds?: readonly string[];
   /** Required for `for_me`; the only sort that reads anything about the caller. */
   readonly userId?: string;
   /** T-962: leave out the roles this person hid. Their own choice, so it never reorders anything else. */
@@ -86,6 +92,20 @@ function sortSpec(input: RoleSearchInput): SortSpec {
     case 'for_me':
       return { expr: sql`fit.score`, cast: 'float8', nullable: true };
     case 'newest':
+      if (input.stageKinds !== undefined && input.stageKinds.length > 0) {
+        // One scalar key (the keyset needs one): a lower rank is better, then newer is better.
+        const kinds = textArray(input.stageKinds);
+        const n = input.stageKinds.length;
+        return {
+          expr: sql`((10 - (CASE
+              WHEN s.early_career_kind IS NULL OR array_position(${kinds}, s.early_career_kind) IS NULL THEN ${sql.raw(String(n + 1))}
+              WHEN s.early_career_asked_too_much THEN ${sql.raw(String(n))}
+              ELSE array_position(${kinds}, s.early_career_kind) - 1 END)) * 1e10
+            + extract(epoch from s.first_listed_at))::float8`,
+          cast: 'float8',
+          nullable: false,
+        };
+      }
       return { expr: sql`s.first_listed_at`, cast: 'timestamptz', nullable: false };
   }
 }
@@ -200,6 +220,18 @@ export async function searchRoles(tx: Tx, input: RoleSearchInput): Promise<RoleS
     buildSearchSql(input),
   );
   return res.rows.map((r) => ({ roleId: r.role_id, key: r.k, indexedSeq: Number(r.seq) }));
+}
+
+/**
+ * T-854: the stage the person chose on their default profile, or null when they chose none. It is
+ * the only thing search reads of their preferences: the graduation month is never read here.
+ */
+export async function chosenCareerStage(tx: Tx, userId: string): Promise<string | null> {
+  const res = await tx.execute<{ career_stage: string | null }>(
+    sql`SELECT pp.career_stage FROM profile_preferences pp JOIN profiles p ON p.id = pp.profile_id
+         WHERE p.user_id = ${userId} AND p.is_default AND p.archived_at IS NULL LIMIT 1`,
+  );
+  return res.rows[0]?.career_stage ?? null;
 }
 
 /**

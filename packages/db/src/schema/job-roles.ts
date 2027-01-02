@@ -98,6 +98,8 @@ export const jobSearch = pgTable(
     lastSeenAt: timestamp('last_seen_at', TZ), // S0
     sponsorship: text('sponsorship').notNull(), // S0
     ghostScore: doublePrecision('ghost_score'), // S0
+    earlyCareerKind: text('early_career_kind'), // S0
+    earlyCareerAskedTooMuch: boolean('early_career_asked_too_much'), // S0
     contentHash: text('content_hash').notNull(), // S0
     refreshedAt: timestamp('refreshed_at', TZ).defaultNow().notNull(), // S0
     indexedSeq: bigint('indexed_seq', { mode: 'number' })
@@ -113,6 +115,14 @@ export const jobSearch = pgTable(
     check(
       'job_search_sponsorship_ck',
       sql`${t.sponsorship} in ('stated_yes', 'stated_no', 'unknown')`,
+    ),
+    check(
+      'job_search_early_career_kind_ck',
+      sql`${t.earlyCareerKind} is null or ${t.earlyCareerKind} in ('internship', 'co_op', 'graduate_program', 'entry_level')`,
+    ),
+    check(
+      'job_search_early_career_pair_ck',
+      sql`(${t.earlyCareerKind} is null) = (${t.earlyCareerAskedTooMuch} is null)`,
     ),
     index('job_search_doc_idx').using('gin', t.doc),
     index('job_search_place_ids_idx').using('gin', t.placeIds),
