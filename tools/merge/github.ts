@@ -102,6 +102,7 @@ const Runs = z.object({
       name: z.string(),
       status: z.string(),
       conclusion: z.string().nullable(),
+      started_at: z.string().nullish(),
       app: z.object({ slug: z.string() }).nullable(),
       details_url: z.string().nullable(),
     }),
@@ -130,14 +131,18 @@ export function checkResult(sha: string, name: string, app = 'github-actions'): 
   return last.status === 'completed' ? (last.conclusion ?? 'missing') : 'pending';
 }
 
-/** Runs the failed jobs of a check's workflow run again, at most three times. False when it did not. */
-export function rerunFailed(sha: string, name: string): boolean {
-  const id = /\/actions\/runs\/(\d+)/u.exec(
-    newest(sha, name, 'github-actions')?.details_url ?? '',
-  )?.[1];
+/**
+ * Runs the failed jobs of a check's workflow run again. False when it did not: after three times, unless
+ * `approvedAt` is later than the start of the last one, which then may not have read that approval.
+ */
+export function rerunFailed(sha: string, name: string, approvedAt?: string): boolean {
+  const last = newest(sha, name, 'github-actions');
+  const id = /\/actions\/runs\/(\d+)/u.exec(last?.details_url ?? '')?.[1];
   if (id === undefined) return false;
   const run = api(z.object({ run_attempt: z.number() }), `actions/runs/${id}`);
-  if (run.run_attempt > 3) return false;
+  // NaN, when either time is unknown, is not later.
+  const unread = Date.parse(approvedAt ?? '') > Date.parse(last?.started_at ?? '');
+  if (run.run_attempt > 3 && !unread) return false;
   rerun(Number(id));
   return true;
 }
