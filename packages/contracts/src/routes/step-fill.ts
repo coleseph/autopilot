@@ -134,6 +134,8 @@ export const extensionStepFillValues = defineContract({
     refused,
   ]),
   auth: EXTENSION_ONLY,
+  // A sealed address for replies is opened with the person's key after the transaction closes.
+  externalIo: true,
 });
 
 export const extensionStepFillResult = defineContract({

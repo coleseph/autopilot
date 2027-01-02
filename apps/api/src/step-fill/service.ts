@@ -11,7 +11,8 @@
  *   for good, the notice, and that the session is open and pinned to this tenant and job.
  * - A sensitive answer is never handed out: cole decided on 2027-01-01 that questions on race,
  *   gender, disability, veteran status, criminal record and birth date are the person's to answer
- *   on these systems (D10). This service does not decrypt at all. An answer of a never-fill class (an ID number, a signature, a certification, a
+ *   on these systems (D10). The only value opened here is the person's own address for employers'
+ *   replies (T-1014, S2), after the transaction has closed. An answer of a never-fill class (an ID number, a signature, a certification, a
  *   consent) has no path out either: the intent's own rule and words are checked here, whatever the
  *   browser asked for.
  * - No model is called and nothing here can send, press or navigate: it answers and records.
@@ -27,6 +28,7 @@ import {
   applicationPostingFlagged,
   applications,
   applyTransition,
+  decryptField,
   approvalIsCurrent,
   endStepFillSession,
   fillAnswerOrClosed,
@@ -37,16 +39,19 @@ import {
   findStepFillApplication,
   loadAccountContact,
   loadLibraryAnswers,
+  loadRefRows,
   loadStepFillSession,
   markFillNoticeSeen,
   markTrustedPress,
   openStepFillSession,
   recordFillCheck,
   recordStepFill,
+  replyEmailRef,
   roleSentElsewhere,
   stepFillCount,
   STEP_FILL_SESSION_MINUTES,
   touchStepFillPress,
+  type RefRow,
   type StepFillSession,
   type Tx,
 } from '@autopilot/db';
@@ -61,9 +66,10 @@ import type { Refused, StepFillService, StepFillServiceOptions } from './types';
 type UserTx = object;
 const db = (tx: UserTx): Tx => tx as Tx;
 const FILLABLE: readonly string[] = ['approved', 'manual_prep'];
-const ACCOUNT_KEYS = ['email', 'legal_name', 'phone'] as const;
+const ACCOUNT_KEYS = ['legal_name', 'phone'] as const;
 
-const no = (reason: StepFillRefusal): Refused => ({ allowed: false, reason });
+const refuse = (reason: StepFillRefusal): Refused => ({ allowed: false, reason });
+const no = refuse;
 
 const auditOf = (userId: string) => ({ userId, actor: `user:${userId}` });
 
@@ -221,11 +227,42 @@ async function permissionImpl(
   return { recorded: true };
 }
 
-async function valuesImpl(
+type Values = Awaited<ReturnType<StepFillService['values']>>;
+/** The sealed address for replies, when that is the form's email: opened after the transaction. */
+type SealedEmail = NonNullable<RefRow['enc']> | null;
+
+/**
+ * The email a form of this application gets (T-1014): the one place that decides is
+ * `applicationEmail`, through `replyEmailRef`; null is the person's plain address. The value comes
+ * from the reference's own row, never from a second read of the account here.
+ */
+async function formEmail(
+  tx: Tx,
+  userId: string,
+  system: string,
+  applicationId: string,
+): Promise<{ value: string | null; sealed: SealedEmail }> {
+  const [app] = await tx
+    .select({ profileId: applications.profileId })
+    .from(applications)
+    .where(and(eq(applications.id, applicationId), eq(applications.userId, userId)));
+  const ref =
+    (await replyEmailRef(tx, userId, { ats: system, profileId: app?.profileId ?? null })) ??
+    'account:email';
+  const [row] = await loadRefRows(tx, userId, [ref]);
+  // A reference whose row is gone (an address that was closed) fills nothing.
+  if (row === undefined) return { value: null, sealed: null };
+  return { value: row.value, sealed: row.enc };
+}
+
+async function valuesIn(
   opts: StepFillServiceOptions,
-  ...[t, userId, input]: Parameters<StepFillService['values']>
-): ReturnType<StepFillService['values']> {
+  t: UserTx,
+  userId: string,
+  input: Parameters<StepFillService['values']>[1],
+): Promise<{ result: Values; sealed: SealedEmail }> {
   const place = placeOf(input.url, opts.tenants);
+  const no = (reason: StepFillRefusal) => ({ result: refuse(reason), sealed: null });
   if (place === null) return no('not_a_form');
   return run(t, async (tx) => {
     const g = await gate(opts, tx, userId, place);
@@ -245,6 +282,9 @@ async function valuesImpl(
     }
     const library = new Map((await loadLibraryAnswers(tx, userId, wanted)).map((a) => [a.key, a]));
     const account = await loadAccountContact(tx, userId);
+    const email = wanted.includes('email')
+      ? await formEmail(tx, userId, place.system, g.id)
+      : { value: null, sealed: null };
     const answers: { key: string; value: string | string[] }[] = [];
     for (const key of wanted) {
       const row = library.get(key);
@@ -252,8 +292,13 @@ async function valuesImpl(
         withheld.push({ key, why: 'sensitive' });
         continue;
       }
+      // The email is the address chosen for this application; a sealed one is added by `values`.
+      if (key === 'email' && email.sealed !== null) continue;
       const fromAccount = ACCOUNT_KEYS.find((k) => k === key);
-      const value = row?.value ?? (fromAccount === undefined ? null : account[fromAccount]);
+      const value =
+        key === 'email'
+          ? email.value
+          : (row?.value ?? (fromAccount === undefined ? null : account[fromAccount]));
       if (value === null || value === '') withheld.push({ key, why: 'no_answer' });
       else answers.push({ key, value });
     }
@@ -267,7 +312,7 @@ async function valuesImpl(
       else questions.push({ key, value });
     }
     await touchStepFillPress(tx, input.sessionId);
-    return { allowed: true, answers, questions, withheld };
+    return { result: { allowed: true, answers, questions, withheld }, sealed: email.sealed };
   });
 }
 
@@ -368,7 +413,16 @@ export function createStepFillService(opts: StepFillServiceOptions): StepFillSer
     open: (...a) => openImpl(opts, ...a),
     noticeSeen: (...a) => noticeSeenImpl(opts, ...a),
     permission: (...a) => permissionImpl(opts, ...a),
-    values: (...a) => valuesImpl(opts, ...a),
+    // The transaction closes first; only then is the key read, and only for a sealed address.
+    async values(userId, input) {
+      const { result, sealed } = await opts.db.withUserTx(userId, (u) =>
+        valuesIn(opts, u, userId, input),
+      );
+      if (sealed === null || !result.allowed) return result;
+      const key = await opts.keys.get(userId);
+      const value = decryptField<string>(key, sealed.at, sealed.ciphertext);
+      return { ...result, answers: [...result.answers, { key: 'email', value }] };
+    },
     result: (...a) => resultImpl(opts, ...a),
     ended: (...a) => endedImpl(opts, ...a),
     // The person's key is read before the transaction opens (no I/O inside one); `userId` is the

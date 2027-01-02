@@ -35,7 +35,7 @@ export function registerStepFillRoutes(app: FastifyInstance): void {
     handler: (c) => svc().permission(tx(c), uid(c), c.body.system, c.body.granted),
   });
   defineRoute(app, extensionStepFillValues, {
-    handler: (c) => svc().values(tx(c), uid(c), c.body),
+    handler: (c) => svc().values(uid(c), c.body),
   });
   defineRoute(app, extensionStepFillResult, {
     handler: (c) => svc().result(tx(c), uid(c), c.body),

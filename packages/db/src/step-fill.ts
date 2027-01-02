@@ -363,17 +363,18 @@ export async function loadLibraryAnswers(
   });
 }
 
-/** The account's own contact fields, which answer the matching intent keys when no answer is stored. */
+/**
+ * The account's own name and phone, which answer the matching intent keys when no answer is stored.
+ * The email is not read here: a form's email is chosen per application (T-1014, `replyEmailRef`).
+ */
 export async function loadAccountContact(
   tx: Tx,
   userId: string,
-): Promise<{ email: string | null; legal_name: string | null; phone: string | null }> {
-  const res = await tx.execute<{
-    email: string | null;
-    legal_name: string | null;
-    phone: string | null;
-  }>(sql`SELECT u.email, u.legal_name, u.phone FROM users u WHERE u.id = ${userId}`);
-  return res.rows[0] ?? { email: null, legal_name: null, phone: null };
+): Promise<{ legal_name: string | null; phone: string | null }> {
+  const res = await tx.execute<{ legal_name: string | null; phone: string | null }>(
+    sql`SELECT u.legal_name, u.phone FROM users u WHERE u.id = ${userId}`,
+  );
+  return res.rows[0] ?? { legal_name: null, phone: null };
 }
 
 /** Ends the person's open session for this application, if there is one. */

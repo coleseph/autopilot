@@ -79,8 +79,8 @@ export interface StepFillService {
     system: PersonSendsSystem,
     granted: boolean,
   ): Promise<{ recorded: true }>;
+  /** Opens its own transaction: a sealed address for replies is opened after it closes. */
   values(
-    tx: UserTx,
     userId: string,
     input: { sessionId: string; url: string; answerKeys: string[]; questionKeys: string[] },
   ): Promise<ValuesResult>;

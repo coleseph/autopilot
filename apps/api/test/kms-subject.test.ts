@@ -115,6 +115,10 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'principal',
     'route passes uid(c)',
   ),
+  'apps/api/src/step-fill/service.ts::createStepFillService>values>key::KeyProvider.get': R(
+    'principal',
+    'route passes uid(c)',
+  ),
   'apps/api/src/step-fill/service.ts::createStepFillService>confirmed>key::KeyProvider.get': R(
     'principal',
     'route passes uid(c)',
