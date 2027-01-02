@@ -4,7 +4,7 @@
  * T-957, by the person's own browser. KMS and file reads are I/O, so they happen outside
  * transactions (T-102). Anything that fails throws `Refused` before a value leaves.
  */
-import { autoPreflight, FillPlanSchema, toFillPlan } from '@autopilot/ats-core';
+import { autoPreflight, FillPlanSchema, toFillPlan, type FillOp } from '@autopilot/ats-core';
 import type { AutoBundle } from '@autopilot/contracts';
 import type { Tx } from '@autopilot/db';
 import { planWithContext } from '../fill/plan';
@@ -13,6 +13,29 @@ import type { AutoAttemptOptions } from './types';
 
 const db = (tx: object): Tx => tx as Tx;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** The files the plan attaches. Read outside a transaction (T-102). */
+async function readFiles(
+  opts: AutoAttemptOptions,
+  userId: string,
+  ops: readonly FillOp[],
+): Promise<AutoBundle['files']> {
+  const files: AutoBundle['files'] = [];
+  for (const op of ops) {
+    if (op.kind !== 'attach') continue;
+    const file = await opts.readFile(userId, op.file.fileId);
+    if (file === null || file.bytes.byteLength > MAX_FILE_BYTES) {
+      throw new Refused(['file_unavailable'], 'A file is not available');
+    }
+    files.push({
+      ref: op.signature,
+      name: file.name,
+      mimeType: file.mimeType,
+      contentBase64: Buffer.from(file.bytes).toString('base64'),
+    });
+  }
+  return files;
+}
 
 export async function buildBundle(
   opts: AutoAttemptOptions,
@@ -52,20 +75,7 @@ export async function buildBundle(
     return { app, plan: pre.plan, fallbacks };
   });
 
-  const files: AutoBundle['files'] = [];
-  for (const op of built.plan.ops) {
-    if (op.kind !== 'attach') continue;
-    const file = await opts.readFile(userId, op.file.fileId);
-    if (file === null || file.bytes.byteLength > MAX_FILE_BYTES) {
-      throw new Refused(['file_unavailable'], 'A file is not available');
-    }
-    files.push({
-      ref: op.signature,
-      name: file.name,
-      mimeType: file.mimeType,
-      contentBase64: Buffer.from(file.bytes).toString('base64'),
-    });
-  }
+  const files = await readFiles(opts, userId, built.plan.ops);
   return {
     attemptId,
     applicationId,
