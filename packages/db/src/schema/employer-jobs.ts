@@ -73,12 +73,27 @@ export const employerJobs = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'`), // S1
+    /** When the listing worker last took the job up (part 4). */
+    checkTriedAt: timestamp('check_tried_at', TZ), // S0
+    /** What the checks matched: `{ code, rule?, field? }`, never the employer's words. */
+    holdFindings: jsonb('hold_findings')
+      .notNull()
+      .default(sql`'[]'::jsonb`), // S1
+    /** The hold codes staff cleared, for this revision only. */
+    clearedCodes: text('cleared_codes')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // S1
+    clearedRevision: integer('cleared_revision'), // S0
     createdBy: uuid('created_by')
       .notNull()
       .references(() => employerUsers.id), // S1
     ...timestamps(),
   },
   (t): PgTableExtraConfigValue[] => [
+    index('employer_jobs_closing_idx')
+      .on(t.closingAt)
+      .where(sql`${t.closingAt} IS NOT NULL AND ${t.status} IN ('checking', 'listed')`),
     unique('employer_jobs_id_org_key').on(t.id, t.orgId),
     check(
       'employer_jobs_pay_listed_ck',
