@@ -67,10 +67,14 @@ export function mayBook(
 }
 
 /**
- * How long a waitlist offer lasts: 12 hours when the start is over 48 hours away, 2 hours when it
- * is nearer, and 10 minutes on the day of the event (the calendar day in the event's own zone).
+ * How long a waitlist offer lasts, measured from the slot's own start: 12 hours when it is over 48
+ * hours away, 2 hours when it is nearer, and 10 minutes when it is on the calendar day of the slot
+ * (in the event's own zone) or less than 4 hours away. No offer runs past the slot's start, so an
+ * offer made at 11:50 PM for a slot at 12:30 AM lasts 40 minutes and the next person is asked then.
  */
-export function offerWindowMs(startsAt: Date, now: Date, eventZone: string): number {
-  if (dayInZone(now, eventZone) === dayInZone(startsAt, eventZone)) return 10 * 60_000;
-  return startsAt.getTime() - now.getTime() > 48 * HOUR ? 12 * HOUR : 2 * HOUR;
+export function offerWindowMs(slotStartsAt: Date, now: Date, eventZone: string): number {
+  const away = slotStartsAt.getTime() - now.getTime();
+  const near = dayInZone(now, eventZone) === dayInZone(slotStartsAt, eventZone) || away < 4 * HOUR;
+  const window = near ? 10 * 60_000 : away > 48 * HOUR ? 12 * HOUR : 2 * HOUR;
+  return Math.max(0, Math.min(window, away));
 }
