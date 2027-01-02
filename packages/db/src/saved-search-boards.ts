@@ -1,7 +1,7 @@
 /**
  * The boards a live saved search depends on (T-963, W2's open condition on T-823). `refreshSearchBoards`
  * lists, for one search, the boards of the open jobs it covers, by the same filters as the search
- * page, and stores at most BOARDS_PER_SEARCH of them; `app_crawl_board_demand` (migration 0209) then
+ * page, and stores at most BOARDS_PER_SEARCH of them; `app_crawl_board_demand` (migration 0211) then
  * counts those boards as in demand for as long as the search is live. The cap keeps a broad search
  * from putting most boards in demand, which would crowd out the boards people have matches or
  * applications on; the roles read are the newest ROLES_READ indexed, which bounds the work of a
