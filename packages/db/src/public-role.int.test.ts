@@ -3,7 +3,7 @@
  * and nothing else, those views read only system-side tables, and a login of that role is refused
  * every user table.
  */
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 import { TABLE_OWNERS } from './table-owners.js';
