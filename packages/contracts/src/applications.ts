@@ -154,6 +154,11 @@ export const TRANSITION_REASONS = [
   'job_closed',
   /** The extension saw the user submit (T-408): a page could fake it, so the user can undo it. */
   'extension_observed',
+  /**
+   * T-1021: the person says they sent it themselves, from the app. Shown as "sent, you told me",
+   * never as confirmed by the site, and never counted in how well a way of sending works (T-959).
+   */
+  'user_reported',
   /** The Auto runner may have clicked submit but never reported back (T-409 section 11). */
   'outcome_unknown',
   /** The Auto runner clicked submit and then met a challenge: it may already have been submitted. */
