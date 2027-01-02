@@ -61,4 +61,6 @@ export const NOT_A_QUEUE: readonly string[] = [
   'support_boards_unconfirmed',
   // T-959: the per-system send switches and pilot record, a setting to read, not work that waits.
   'support_send_routes',
+  // T-971: the weekly source-finder report, a report to read, not work that waits.
+  'support_source_finder_reports',
 ];
