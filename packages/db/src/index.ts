@@ -233,6 +233,7 @@ export { writePublicRoles } from './public-roles.js';
 export * from './job-search-query.js';
 export * from './job-search-view.js';
 export * from './saved-search-repo.js';
+export * from './saved-search-boards.js';
 export * from './job-closure.js';
 export * from './job-archive.js';
 export { clearBoardListed } from './last-seen.js';
