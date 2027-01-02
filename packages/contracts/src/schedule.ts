@@ -189,6 +189,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-975',
   },
   /**
+   * T-837 part 3c (W2's condition): moves every waitlist offer that ran out to the next person in
+   * its queue, or opens the slot again. Offers last at least ten minutes, so two minutes is prompt.
+   */
+  'events.offer_sweep': {
+    role: 'general',
+    everyMs: 2 * MINUTE_MS,
+    timeoutMs: 90_000,
+    item: 'T-837',
+  },
+  /**
    * T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. T-829: every
    * hour, 200 boards, so a board nobody crawls has a result at most a week old; a retired board is
    * probed once a month.

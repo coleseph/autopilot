@@ -1,5 +1,5 @@
 {
-  "id": "189bc7b0-1883-4996-8602-222693ac9518",
+  "id": "bcf0c8e1-a015-4686-88ed-f5c7eecd7491",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -23537,6 +23537,13 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "reminders_sent": {
+          "name": "reminders_sent",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "created_at": {
           "name": "created_at",

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '6419e460165cadce71fa960df27d43453194797a72f739162c321bfaefec6aed';
+export const REGISTER_HASH = '0320a4b7df846ae53a97705a833da8ab70000c94e01f9a0956a95a842c24dbb1';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -665,6 +665,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'event_registrations.device_check': { cls: 'S1', flags: '' },
   'event_registrations.event_id': { cls: 'S1', flags: '' },
   'event_registrations.id': { cls: 'S1', flags: '' },
+  'event_registrations.reminders_sent': { cls: 'S1', flags: '' },
   'event_registrations.state': { cls: 'S1', flags: '' },
   'event_registrations.updated_at': { cls: 'S1', flags: '' },
   'event_registrations.user_id': { cls: 'S1', flags: '' },
