@@ -67,6 +67,7 @@ import type { AppDeps, Database, Logger, UserTx } from './deps.js';
 import { notesDeps } from './experience/notes.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
+import { createStepFillService } from './step-fill/service.js';
 import { createDocumentsService } from './applications/documents.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
@@ -390,7 +391,10 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     applications: buildApplications(ctx, { db, keys: keyring }, switches.autoKilled),
     documents,
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
-    queue: createQueueService(),
+    // The hiring systems we can fill in (lane policy v2 reads this for the sentence on each job).
+    queue: createQueueService({
+      readyAdapters: new Set([greenhouse, lever, ashby].map((a) => a.ats)),
+    }),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
     visibility: createVisibilityService(),
@@ -418,6 +422,8 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       files,
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
+    // T-754: no system has a tenant rule yet (parts 5 and 6 add them), so every address is refused.
+    stepFill: createStepFillService({ db, keys: keyring, tenants: [] }),
     ...buildAutoSends(ctx, {
       ...{ db, keyring, filesRepo, store, files, flags },
       autoKilled: switches.autoKilled,

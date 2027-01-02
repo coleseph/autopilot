@@ -39,6 +39,7 @@ import type { NeedsYouService } from './needs-you/types';
 import type { AutoAttemptService } from './auto-attempt/types';
 import type { ExtensionSendService } from './extension-send/types';
 import type { ExtensionService } from './extension/types';
+import type { StepFillService } from './step-fill/types';
 import type { QueueService } from './queue/types';
 import type { BillingService } from './billing/types';
 import type { DocumentsService } from './applications/documents-types';
@@ -172,6 +173,8 @@ export interface AppDeps {
   interviews: InterviewsService;
   /** Browser-extension fill sessions, outcomes and saved jobs (T-408). */
   extension: ExtensionService;
+  /** Filling a step where the person sends (T-754): answers and records, never sends. */
+  stepFill: StepFillService;
   /** The Auto runner's one-time-token attempt API (T-409). */
   autoAttempt: AutoAttemptService;
   /** The paired browser's own send steps (T-957). */

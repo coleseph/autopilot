@@ -9,6 +9,7 @@ import {
   FILL_TERMS_REASONS,
   FILL_TERMS_REASON_TEXT,
   FillTermsEntrySchema,
+  PERSON_SENDS_S3_KEYS,
   PERSON_SENDS_SYSTEMS,
   type FillTermsEntry,
   type PersonSendsSystem,
@@ -306,8 +307,9 @@ describe('the fill register lint (T-754 D15)', () => {
     return problems;
   };
 
-  it('early saving is not decided in this part, so no switch may leave nobody', () => {
-    expect(FILL_EARLY_SAVING_DECIDED).toBe(false);
+  it('early saving is decided (cole, 2027-01-01): fill, but never the sensitive answers', () => {
+    expect(FILL_EARLY_SAVING_DECIDED).toBe(true);
+    expect(PERSON_SENDS_S3_KEYS).toEqual([]);
   });
 
   it('the shipped register is clean', () => {

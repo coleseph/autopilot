@@ -277,7 +277,8 @@
                               { "type": "null" }
                             ]
                           },
-                          "ready": { "default": false, "type": "boolean" }
+                          "ready": { "default": false, "type": "boolean" },
+                          "sentReported": { "default": false, "type": "boolean" }
                         },
                         "required": [
                           "id",
@@ -288,7 +289,8 @@
                           "lane",
                           "updatedAt",
                           "strength",
-                          "ready"
+                          "ready",
+                          "sentReported"
                         ],
                         "additionalProperties": false
                       }
@@ -390,6 +392,7 @@
                       ]
                     },
                     "ready": { "default": false, "type": "boolean" },
+                    "sentReported": { "default": false, "type": "boolean" },
                     "strengthParts": {
                       "type": "array",
                       "items": {
@@ -527,6 +530,7 @@
                     "updatedAt",
                     "strength",
                     "ready",
+                    "sentReported",
                     "strengthParts",
                     "timeline",
                     "postingUnderReview",
@@ -1383,6 +1387,571 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/step-fill/open": {
+      "post": {
+        "operationId": "extension.step_fill_open",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "url": { "type": "string", "maxLength": 2048 } },
+                "required": ["url"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "allowed": { "type": "boolean", "const": true },
+                        "sessionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "applicationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "system": {
+                          "type": "string",
+                          "enum": [
+                            "smartrecruiters",
+                            "workable",
+                            "paylocity",
+                            "workday",
+                            "taleo",
+                            "oracle_recruiting",
+                            "icims"
+                          ]
+                        },
+                        "tenant": { "type": "string", "minLength": 1, "maxLength": 100 },
+                        "jobRef": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "notice": {
+                          "type": "object",
+                          "properties": {
+                            "version": { "type": "string", "pattern": "^fill-notice-v[0-9]{1,4}$" },
+                            "seen": { "type": "boolean" }
+                          },
+                          "required": ["version", "seen"],
+                          "additionalProperties": false
+                        },
+                        "savedQuestionKeys": {
+                          "maxItems": 2000,
+                          "type": "array",
+                          "items": { "type": "string", "maxLength": 300, "pattern": "^q1:[a-z_]+:" }
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "sessionId",
+                        "applicationId",
+                        "system",
+                        "tenant",
+                        "jobRef",
+                        "notice",
+                        "savedQuestionKeys"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "allowed": { "type": "boolean", "const": false },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "not_a_form",
+                            "switch_off",
+                            "no_application",
+                            "not_ready",
+                            "duplicate_applied",
+                            "check_seen",
+                            "session_ended",
+                            "notice_unread"
+                          ]
+                        }
+                      },
+                      "required": ["allowed", "reason"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/step-fill/notice": {
+      "post": {
+        "operationId": "extension.step_fill_notice",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "system": {
+                    "type": "string",
+                    "enum": [
+                      "smartrecruiters",
+                      "workable",
+                      "paylocity",
+                      "workday",
+                      "taleo",
+                      "oracle_recruiting",
+                      "icims"
+                    ]
+                  },
+                  "version": { "type": "string", "pattern": "^fill-notice-v[0-9]{1,4}$" }
+                },
+                "required": ["system", "version"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "seen": { "type": "boolean", "const": true } },
+                  "required": ["seen"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/step-fill/permission": {
+      "post": {
+        "operationId": "extension.step_fill_permission",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "system": {
+                    "type": "string",
+                    "enum": [
+                      "smartrecruiters",
+                      "workable",
+                      "paylocity",
+                      "workday",
+                      "taleo",
+                      "oracle_recruiting",
+                      "icims"
+                    ]
+                  },
+                  "granted": { "type": "boolean" }
+                },
+                "required": ["system", "granted"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "recorded": { "type": "boolean", "const": true } },
+                  "required": ["recorded"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/step-fill/values": {
+      "post": {
+        "operationId": "extension.step_fill_values",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "url": { "type": "string", "maxLength": 2048 },
+                  "answerKeys": {
+                    "maxItems": 300,
+                    "type": "array",
+                    "items": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{0,79}$" }
+                  },
+                  "questionKeys": {
+                    "maxItems": 300,
+                    "type": "array",
+                    "items": { "type": "string", "maxLength": 300, "pattern": "^q1:[a-z_]+:" }
+                  }
+                },
+                "required": ["sessionId", "url", "answerKeys", "questionKeys"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "allowed": { "type": "boolean", "const": true },
+                        "answers": {
+                          "maxItems": 300,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{0,79}$" },
+                              "value": {
+                                "anyOf": [
+                                  { "type": "string", "maxLength": 10000 },
+                                  {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": { "type": "string", "maxLength": 1000 }
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["key", "value"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "questions": {
+                          "maxItems": 300,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "maxLength": 300,
+                                "pattern": "^q1:[a-z_]+:"
+                              },
+                              "value": { "type": "string", "maxLength": 10000 }
+                            },
+                            "required": ["key", "value"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "withheld": {
+                          "maxItems": 600,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": { "type": "string", "maxLength": 300 },
+                              "why": {
+                                "type": "string",
+                                "enum": ["sensitive", "never_filled", "no_answer"]
+                              }
+                            },
+                            "required": ["key", "why"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["allowed", "answers", "questions", "withheld"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "allowed": { "type": "boolean", "const": false },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "not_a_form",
+                            "switch_off",
+                            "no_application",
+                            "not_ready",
+                            "duplicate_applied",
+                            "check_seen",
+                            "session_ended",
+                            "notice_unread"
+                          ]
+                        }
+                      },
+                      "required": ["allowed", "reason"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/step-fill/result": {
+      "post": {
+        "operationId": "extension.step_fill_result",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "filled": { "type": "integer", "minimum": 0, "maximum": 1000 },
+                  "hadValue": { "type": "integer", "minimum": 0, "maximum": 1000 },
+                  "yours": { "type": "integer", "minimum": 0, "maximum": 1000 },
+                  "neverFilled": { "type": "integer", "minimum": 0, "maximum": 1000 },
+                  "s3Keys": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{0,79}$" }
+                  }
+                },
+                "required": ["sessionId", "filled", "hadValue", "yours", "neverFilled", "s3Keys"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stepNo": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["stepNo"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/step-fill/ended": {
+      "post": {
+        "operationId": "extension.step_fill_ended",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "check",
+                      "blocked",
+                      "closed_tab",
+                      "off_tenant",
+                      "permission_removed",
+                      "timeout",
+                      "stopped"
+                    ]
+                  }
+                },
+                "required": ["sessionId", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ended": { "type": "boolean" } },
+                  "required": ["ended"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["extension"] }
+      }
+    },
+    "/v1/extension/step-fill/confirmed": {
+      "post": {
+        "operationId": "extension.step_fill_confirmed",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "url": { "type": "string", "maxLength": 2048 },
+                  "trustedPress": { "type": "boolean" }
+                },
+                "required": ["sessionId", "url", "trustedPress"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "discovered",
+                        "matched",
+                        "skipped",
+                        "queued",
+                        "drafting",
+                        "drafted",
+                        "awaiting_review",
+                        "approved",
+                        "auto_ready",
+                        "manual_prep",
+                        "needs_you",
+                        "submitting",
+                        "submitted",
+                        "failed_retryable",
+                        "failed_final",
+                        "acknowledged",
+                        "assessment",
+                        "interview_requested",
+                        "interviewing",
+                        "rejected",
+                        "offer",
+                        "ghosted",
+                        "withdrawn"
+                      ]
+                    },
+                    "changed": { "type": "boolean" }
+                  },
+                  "required": ["state", "changed"],
                   "additionalProperties": false
                 }
               }
@@ -5910,7 +6479,8 @@
                         "required": ["ref", "name", "mimeType", "contentBase64"],
                         "additionalProperties": false
                       }
-                    }
+                    },
+                    "passiveChecks": { "type": "boolean" }
                   },
                   "required": [
                     "attemptId",
@@ -5920,7 +6490,8 @@
                     "targetHost",
                     "traceId",
                     "plan",
-                    "files"
+                    "files",
+                    "passiveChecks"
                   ],
                   "additionalProperties": false
                 }
@@ -5941,6 +6512,19 @@
     "/v1/internal/auto-attempt/submit-intent": {
       "post": {
         "operationId": "auto_attempt.submit_intent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "checkClass": { "type": "string", "enum": ["none", "passive"] } },
+                "required": ["checkClass"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -5968,7 +6552,8 @@
                             "lane_not_auto",
                             "approval_not_covered",
                             "not_ready",
-                            "unavailable"
+                            "unavailable",
+                            "passive_check_closed"
                           ]
                         }
                       },
@@ -11539,6 +12124,10 @@
                             "additionalProperties": false
                           },
                           "lane": { "type": "string", "enum": ["auto", "one_tap", "manual"] },
+                          "sendHow": {
+                            "type": "string",
+                            "enum": ["send_for_you", "fill_you_submit", "fill_steps", "cannot_fill"]
+                          },
                           "laneReasons": {
                             "type": "array",
                             "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,40}$" }
@@ -11603,6 +12192,7 @@
                           "fit",
                           "strength",
                           "lane",
+                          "sendHow",
                           "laneReasons",
                           "ageDays",
                           "ghostScore",
