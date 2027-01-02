@@ -230,12 +230,30 @@ export const SYSTEM_SCOPES = {
     description: 'Version the question intent catalog and review exemplar candidates',
   },
   /**
+   * The 15-minute sweep of employer claims on crawled jobs (T-967): calls only
+   * app_employer_claim_sweep (SECURITY DEFINER), which releases a claim whose evidence went stale.
+   */
+  employer_claim_sweep: {
+    subject: 'none',
+    description: 'End employer claims whose domain, board or job no longer supports them',
+  },
+  /**
    * The 15-minute refresh of shared_candidate_card_stats (T-975): calls only
    * app_visibility_refresh_stats (SECURITY DEFINER). It reads no candidate row and no card.
    */
   visibility_stats: {
     subject: 'none',
     description: 'Refresh the counts of shared candidate cards',
+  },
+  /**
+   * Saved-search matching (T-963 part 2): reads every live saved search, records the alerts found
+   * and moves each search's `seen_seq`, in one transaction with one audit row. Scope policies on
+   * saved_searches (select, update of seen_seq only) and saved_search_alerts (select, insert); the
+   * names and the text of a search are never read.
+   */
+  saved_search_match: {
+    subject: 'none',
+    description: 'Match new jobs to saved searches and record the alerts',
   },
   /**
    * The every-minute expiry sweep and the reminder finder (T-975 part 3): calls only

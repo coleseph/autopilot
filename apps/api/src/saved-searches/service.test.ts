@@ -97,6 +97,7 @@ describe('saved search service (T-963)', () => {
   it('patch and delete audit as update and delete', async () => {
     state.changed = row({ paused: true });
     state.deleted = true;
+    state.audits = [];
     await svc.patch({}, 'u', 'id1', { paused: true });
     await svc.remove({}, 'u', 'id2');
     expect(state.audits.map((a) => [a.action, a.target.id])).toEqual([

@@ -100,7 +100,7 @@ export const applicationsUndoSubmit = defineContract({
   response: z.object({ state: ApplicationStateSchema }),
   auth: {
     kind: 'owner',
-    audiences: ['web', 'extension'],
+    audiences: ['web', 'mobile', 'extension'],
     resource: 'application',
     idParam: 'applicationId',
   },

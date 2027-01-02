@@ -2,6 +2,7 @@
 import type { KeyManagementService, SharedCopyKeyService, UserKeyring } from '@autopilot/crypto';
 import type { DataAccessHandle } from '@autopilot/db';
 import type { Fetch } from '@autopilot/inbox';
+import type { Gateway } from '@autopilot/llm-gateway';
 import type { Logger as ObsLogger } from '@autopilot/observability';
 import type { S3Client } from '@aws-sdk/client-s3';
 import type { KmsSignClient } from './auth/kms-signer.js';
@@ -23,6 +24,11 @@ export interface ApiClients {
   readonly tokenKms?: KmsSignClient;
   readonly s3?: { readonly client: S3Client };
   readonly fetch?: Fetch;
+  /**
+   * The model gateway for visitors without an account (T-866). Production builds none until its
+   * transport, guest budget and IAM are set up; then every typed message is read by rules only.
+   */
+  readonly startGateway?: Pick<Gateway, 'run'>;
 }
 
 /** Shared inputs of the builders below. */

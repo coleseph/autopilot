@@ -13,8 +13,8 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965, T-822, T-824, T-833, T-989, T-990, T-991, T-998, T-835, T-844, T-845, T-847, T-852, T-857, T-861, T-862, T-890, T-891, T-892, T-893, T-979, T-980, T-981, T-982, T-864 | 16 | 13 | 35 | D-21, D-23, D-24, D-25, D-26, D-27, D-28, D-29 |
 | 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817, T-956, T-958, T-961, T-966, T-975, T-821, T-823, T-831, T-740, T-741, T-742, T-837, T-846, T-848, T-849, T-850, T-851, T-853, T-855, T-856, T-887, T-894, T-863 | 12 | 11 | 23 | D-25, D-26, D-27, D-28, D-31 |
 | 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718, T-957, T-959, T-962, T-963, T-964, T-967, T-968, T-971, T-973, T-825, T-826, T-828, T-829, T-830, T-886, T-1010, T-832, T-836, T-838, T-840, T-865, T-866, T-869 | 8 | 11 | 13 | D-25, D-26, D-27, D-29, D-31, D-32, D-36 |
-| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-969, T-972, T-827, T-984, T-759, T-834, T-992, T-745, T-753, T-842, T-854, T-860, T-867, T-868 | 7 | 4 | 12 | D-25, D-27, D-31, D-36 |
-| 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607, T-960, T-970, T-974, T-1011, T-1019, T-743, T-752, T-758, T-870, T-872 | 4 | 6 | 11 | D-27, D-35, D-36 |
+| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-969, T-972, T-827, T-984, T-759, T-1021, T-834, T-992, T-745, T-753, T-842, T-854, T-860, T-867, T-868 | 7 | 4 | 13 | D-25, D-27, D-31, D-36 |
+| 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607, T-960, T-970, T-974, T-1011, T-1019, T-1022, T-743, T-752, T-758, T-870, T-872 | 5 | 6 | 11 | D-26, D-27, D-35, D-36 |
 | 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606, T-976, T-977, T-978, T-1012, T-858, T-871, T-873, T-874 | 4 | 3 | 10 | D-28, D-36 |
 | 7 | T-208, T-306, T-503, T-504, T-605, T-1013, T-747, T-744, T-839, T-841, T-843 | 2 | 4 | 5 | D-37 |
 | 8 | T-307, T-308, T-401, T-513, T-983, T-1014, T-994, T-859 | 4 | 2 | 2 | D-37 |
@@ -205,6 +205,7 @@ Peak parallelism is round 1 with 64 items. Sizing the runner pool at 6–8 concu
 | T-827 | Keep the job table small: archive closed jobs | Opus 5.5 | M | T-826 | `packages/db/jobs` | — |
 | T-984 | Tell people when a company that rejected them opens a better fit | Sonnet 5.5 (Opus review) | M | T-963 | `packages/db/saved-search` | — |
 | T-759 | Our cloud sends first, and nobody has to install anything | Opus 5.5 | L | T-956, T-959 | `packages/core/policy` | D-36 |
+| T-1021 | Say 'I sent it myself' on web and phone | Sonnet 5.5 (Opus review) | S | T-1010 | `apps/web/applications` | — |
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | T-951, T-824, T-828 | `tools/ops` | — |
 | T-992 | Find civilian job titles from a military job | Sonnet 5.5 (Opus review) | S | T-201 | `apps/web/profiles` | — |
 | T-745 | One approval for the resume, the letter and the answers | Sonnet 5.5 (Opus review) | S | T-708 | `apps/web/applications` | — |
@@ -235,6 +236,7 @@ Peak parallelism is round 1 with 64 items. Sizing the runner pool at 6–8 concu
 | T-974 | Deliver applications into an employer's own hiring system | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-967, T-969 | `packages/ats-connect` | D-27 |
 | T-1011 | Press Send in our app, and the cloud sends it | Opus 5.5 | M | T-759 | `apps/api/auto-attempt` | D-36 |
 | T-1019 | Send my own resume file, unchanged | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-745, T-955 | `apps/web/profiles` | — |
+| T-1022 | The cloud runner and forms with only an invisible bot check | Opus 5.5 | M | T-759, T-954, T-959 | `apps/runner` | D-26 |
 | T-743 | Phone: email me the link to finish on a computer | Sonnet 5.5 (Opus review) | S | T-732 | `apps/web/applications` | — |
 | T-752 | Start without knowing which job to look for | Sonnet 5.5 (Opus review) | L | T-854, T-856, T-961 | `packages/core/start-titles` | — |
 | T-758 | Sales in any field: titles, track record, questions and a page | Sonnet 5.5 (Opus review) | L | T-753, T-857 | `packages/db/seed/titles` | D-35 |
@@ -411,6 +413,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/extension` | T-408, T-726, T-957, T-889, T-754 |
 | `apps/mobile/events` | T-842 |
 | `apps/mobile/onboarding` | T-873 |
+| `apps/runner` | T-1022 |
 | `apps/web/agents` | T-750 |
 | `apps/web/answers` | T-206 |
 | `apps/web/app` | T-720 |
@@ -419,7 +422,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/web/app/applications` | T-732 |
 | `apps/web/app/profiles` | T-721 |
 | `apps/web/app/settings` | T-723 |
-| `apps/web/applications` | T-505, T-960, T-1020, T-743, T-745 |
+| `apps/web/applications` | T-505, T-960, T-1020, T-1021, T-743, T-745 |
 | `apps/web/apply` | T-744 |
 | `apps/web/coach` | T-602 |
 | `apps/web/e2e` | T-730, T-813 |

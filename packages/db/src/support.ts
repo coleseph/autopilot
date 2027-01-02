@@ -10,6 +10,7 @@ import { createDatabase, createPool, type Database } from './client.js';
 import type { PoolAuth } from './pool-auth.js';
 import { crawlSupportTx, type CrawlSupportTx } from './support-crawl.js';
 import { heldJobsStaffTx, type HeldJobsStaffTx } from './support-held-jobs.js';
+export type { WeeklyFigures } from './source-report.js';
 import { deriveInviteKey, inviteHash, newInviteCode } from './invites.js';
 import { inviteStaffTx, type InviteStaffTx } from './support-invites.js';
 import { sendRoutesSupportTx, type SendRoutesSupportTx } from './support-send-routes.js';
@@ -462,6 +463,7 @@ export function connectSupport(
 export { poolAuthFromEnv } from './pool-auth.js';
 export type { HeldJobRow } from './support-held-jobs.js';
 export type { TermsConfirmInput, TermsConfirmationRow, TermsTaskRow } from './support-terms.js';
+export type { FillSwitchRow } from './fill-switches.js';
 export type { Database as SupportDatabase };
 
 // T-991: the console makes codes with the same key and hash as sign-up.

@@ -49,6 +49,8 @@ export interface ReviewCoverLetter {
 export interface ReviewData {
   readonly applicationId: string;
   readonly coverLetter?: ReviewCoverLetter | null;
+  /** T-982: the form has no place for a cover letter. */
+  readonly noCoverPlace?: boolean;
   readonly posting: ReviewPosting;
   readonly resume: TailoredResume;
   /** What the validator needs, including the facts shown in the source popovers. */
@@ -147,6 +149,8 @@ export interface ReviewView {
     readonly sources: readonly { readonly id: string; readonly text: string }[];
     readonly firstApprovalPending: boolean;
   } | null;
+  /** T-982: true when no letter was written because the form has no place for one. */
+  readonly noCoverPlace: boolean;
   /** True once the user has approved this draft (state `approved`): the screen shows that instead of the approve button. */
   readonly approved: boolean;
   /** The draft version this view shows; a decision names it so the server can tell if the draft moved on. */
@@ -305,6 +309,7 @@ export function buildReviewView(data: ReviewData): ReviewView {
           firstApprovalPending: data.coverLetter.firstApprovalPending,
         }
       : null,
+    noCoverPlace: data.coverLetter == null && data.noCoverPlace === true,
     approved: data.state === 'approved',
     draftVersion: data.draftVersion ?? 0,
     canApprove: approveBlocker === null,

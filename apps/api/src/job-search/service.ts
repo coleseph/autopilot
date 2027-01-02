@@ -79,6 +79,7 @@ function toInput(
   at: {
     sort: SearchSort;
     userId: string;
+    hiddenBy?: string;
     now: Date;
     limit: number;
     asOf: number | undefined;
@@ -105,6 +106,7 @@ function toInput(
     ...(q.sponsorship === undefined ? {} : { sponsorship: q.sponsorship }),
     ...(q.hideGhost === true ? { hideGhost: true } : {}),
     ...(at.sort === 'for_me' ? { userId: at.userId } : {}),
+    ...(at.hiddenBy === undefined ? {} : { hiddenBy: at.hiddenBy }),
     ...(at.after === undefined ? {} : { after: at.after }),
   };
 }
@@ -158,6 +160,7 @@ async function runSearch(
     toInput(q, {
       sort,
       userId: caller.userId,
+      hiddenBy: caller.userId,
       now,
       limit: limit + 1,
       asOf: at.asOf,

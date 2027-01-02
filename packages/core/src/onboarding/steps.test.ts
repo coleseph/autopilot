@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   ONBOARDING_STEPS,
+  START_STEPS,
+  startProgress,
+  wentPast,
   STEP_SPECS,
   StepNotAllowedError,
   assertCanRecord,
@@ -29,13 +32,19 @@ describe('onboarding stepper (T-208)', () => {
     const outcomes = new Map([
       ['titles', 'done'],
       ['profile', 'done'],
+      ['targets', 'done'],
       ['ai_consent', 'done'],
       ['resume', 'done'],
     ] as const);
     expect(buildView(outcomes).currentStep).toBe('fact_review');
     expect(
-      buildView({ titles: 'done', profile: 'done', ai_consent: 'done', resume: 'done' })
-        .currentStep,
+      buildView({
+        titles: 'done',
+        profile: 'done',
+        targets: 'done',
+        ai_consent: 'done',
+        resume: 'done',
+      }).currentStep,
     ).toBe('fact_review');
   });
 
@@ -63,6 +72,7 @@ describe('onboarding stepper (T-208)', () => {
     const upToQuestions = {
       titles: 'done',
       profile: 'done',
+      targets: 'done',
       ai_consent: 'done',
       resume: 'done',
       fact_review: 'done',
@@ -88,5 +98,73 @@ describe('onboarding stepper (T-208)', () => {
   it('inbox and extension may be declined, fact review may not', () => {
     const skippable = STEP_SPECS.filter((s) => s.skippable).map((s) => s.id);
     expect(skippable).toEqual(['title_pack', 'inbox', 'extension']);
+  });
+});
+
+describe('onboarding that shows jobs first (T-853)', () => {
+  it('asks titles and place before the AI question and the resume, and keeps the three legal steps (D1)', () => {
+    expect([...ONBOARDING_STEPS]).toEqual([
+      'titles',
+      'profile',
+      'targets',
+      'ai_consent',
+      'resume',
+      'fact_review',
+      'standard_questions',
+      'title_pack',
+      'autonomy',
+      'send_approval',
+      'inbox',
+      'extension',
+      'first_results',
+    ]);
+    expect(START_STEPS).toEqual([
+      'titles',
+      'profile',
+      'targets',
+      'ai_consent',
+      'resume',
+      'fact_review',
+    ]);
+    // Every later step says what it waits for, and every step says why it is asked.
+    for (const s of STEP_SPECS) {
+      expect(s.why.length, s.id).toBeGreaterThan(20);
+      expect(s.why, s.id).not.toMatch(/\u2014/);
+    }
+    expect(STEP_SPECS.filter((s) => s.when === 'first_prepared').map((s) => s.id)).toEqual([
+      'standard_questions',
+      'title_pack',
+      'autonomy',
+    ]);
+    expect(STEP_SPECS.filter((s) => s.when === 'first_sent').map((s) => s.id)).toEqual([
+      'send_approval',
+      'inbox',
+    ]);
+    expect(STEP_SPECS.find((s) => s.id === 'extension')?.when).toBe('own_browser');
+    expect(STEP_SPECS.find((s) => s.id === 'first_results')?.when).toBe('shown');
+  });
+
+  it('counts the start and the minutes left, and is done after the fact review', () => {
+    const fresh = startProgress(buildView({}));
+    expect(fresh).toEqual({ done: false, step: 1, of: 6, minutesLeft: 7 });
+    const placed = startProgress(buildView({ titles: 'done', profile: 'done', targets: 'done' }));
+    expect(placed).toEqual({ done: false, step: 4, of: 6, minutesLeft: 5 });
+    const started = startProgress(
+      buildView({
+        titles: 'done',
+        profile: 'done',
+        targets: 'done',
+        ai_consent: 'done',
+        resume: 'done',
+        fact_review: 'done',
+      }),
+    );
+    expect(started).toEqual({ done: true, step: 6, of: 6, minutesLeft: 0 });
+  });
+
+  it('a step the sign-up ticked is never proof of passing a later one (T-869 D6)', () => {
+    expect(wentPast(['titles', 'profile', 'targets'], 'ai_consent')).toBe(false);
+    expect(wentPast(['titles', 'resume'], 'targets')).toBe(true);
+    expect(wentPast(['titles', 'profile'], 'targets')).toBe(false);
   });
 });

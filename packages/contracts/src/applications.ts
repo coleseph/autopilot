@@ -5,6 +5,7 @@
  * outbox and the DBOS system tables never hold S2/S3 values.
  */
 import { z } from 'zod';
+import { visibilityEndingPayload } from './outbox-visibility.js';
 import { DeviceBrowserSchema, DeviceOsSchema } from './devices.js';
 import { SendSystemSchema } from './sources.js';
 import { EmployerStageSchema, PrepStageSchema } from './stages.js';
@@ -136,6 +137,11 @@ export const TRANSITION_REASONS = [
   'job_closed',
   /** The extension saw the user submit (T-408): a page could fake it, so the user can undo it. */
   'extension_observed',
+  /**
+   * T-1021: the person says they sent it themselves, from the app. Shown as "sent, you told me",
+   * never as confirmed by the site, and never counted in how well a way of sending works (T-959).
+   */
+  'user_reported',
   /** The Auto runner may have clicked submit but never reported back (T-409 section 11). */
   'outcome_unknown',
   /** The Auto runner clicked submit and then met a challenge: it may already have been submitted. */
@@ -242,6 +248,9 @@ export const TraceCarrierPayloadSchema = z
 export const DecimalIdSchema = z.string().regex(/^[0-9]{1,20}$/);
 /** A Stripe event id (`evt_` plus alphanumerics): an opaque provider id, never text. */
 export const StripeEventIdSchema = z.string().regex(/^evt_[A-Za-z0-9]{1,250}$/);
+
+/** Ids only: the user and a trace (notices and cascades that carry nothing else). */
+const USER_ONLY = z.object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() }).strict();
 
 export const OUTBOX_PAYLOADS = {
   'workflow.draft': z
@@ -426,9 +435,10 @@ export const OUTBOX_PAYLOADS = {
    * worker counts them when it delivers, and the message carries the count, never a job or answer.
    * One per user per UTC day (idempotency key `ready_on_computer:<user>:<day>`).
    */
-  'notify.ready_on_computer': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'notify.ready_on_computer': USER_ONLY,
+  /** T-963: new jobs matched saved searches: one message per person and channel, the count only. */
+  // prettier-ignore
+  'notify.new_matches': z.object({ userId: UUID, channel: z.enum(['email', 'push']), count: z.int().min(1).max(100_000), trace: TraceCarrierPayloadSchema.optional() }).strict(),
   /**
    * T-510 CO-21: a sign-in from a browser this account has not used before
    * (docs/design/T-510-new-device.md D4). Enums and ints only: no IP, user agent, session id or
@@ -448,9 +458,7 @@ export const OUTBOX_PAYLOADS = {
    * T-510 CO-21 D6: queued, delayed, when the hourly cap holds a notice back. At delivery the worker
    * counts and marks the held devices, and sends nothing if a later notice already reported them.
    */
-  'notify.new_sign_in_summary': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'notify.new_sign_in_summary': USER_ONLY,
   /**
    * T-901 part 3: a phone was paired to the account (docs/design/T-901.md section 2.2). Queued in
    * the pairing's own transaction, for every pairing. No device label, install id, key or IP.
@@ -462,9 +470,7 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
-  'notify.billing_blocked': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'notify.billing_blocked': USER_ONLY,
   'notify.status_change': z
     .object({
       applicationId: UUID,
@@ -479,9 +485,7 @@ export const OUTBOX_PAYLOADS = {
    * T-955 D9: the person withdrew their send approval. The worker moves every `auto_ready` application of
    * this user back to review with `demote_lane` through `transition()`. Ids only.
    */
-  'send_approval.withdrawn': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'send_approval.withdrawn': USER_ONLY,
   /**
    * T-959 D9: automatic sending on this hiring system was closed. Queued by the close definer, one
    * row per user with a queued automatic send there. The worker moves those applications to one
@@ -499,6 +503,7 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  'notify.visibility_ending': visibilityEndingPayload(TraceCarrierPayloadSchema),
   /**
    * T-969 AC 7: an organisation lost its verification while this user has open applications there.
    * Queued by the database trigger that follows the status change, one row per user and lapse. An id

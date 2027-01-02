@@ -23,6 +23,8 @@ import {
   badMinutesAt,
 } from '@autopilot/observability/alert-rules';
 
+import { crawlAlarms } from './crawl-alarms.js';
+
 export interface SloAlarmsProps {
   readonly envName: string;
   readonly topic: sns.ITopic;
@@ -71,6 +73,8 @@ export class SloAlarms extends Construct {
         missing?: cw.TreatMissingData;
         /** Child alarms of a composite do not notify on their own. */
         notify?: boolean;
+        /** T-828: a new alarm ships switched off and is turned on two days after the part that feeds it is live. */
+        actionsEnabled?: boolean;
       },
     ): cw.Alarm => {
       const a = new cw.Alarm(this.stack, alarmId, {
@@ -82,6 +86,7 @@ export class SloAlarms extends Construct {
         ...(p.datapoints === undefined ? {} : { datapointsToAlarm: p.datapoints }),
         comparisonOperator: p.operator ?? cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
         treatMissingData: p.missing ?? cw.TreatMissingData.NOT_BREACHING,
+        ...(p.actionsEnabled === undefined ? {} : { actionsEnabled: p.actionsEnabled }),
       });
       if (p.notify !== false) {
         a.addAlarmAction(action);
@@ -151,6 +156,7 @@ export class SloAlarms extends Construct {
         },
       );
     }
+    crawlAlarms(alarm, emfMetric);
     alarm(
       'workflow-failures',
       emfMetric('workflow.runs', {

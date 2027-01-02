@@ -98,6 +98,19 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 intro request', () => {
     ).toBe('skipped');
   });
 
+  it('two runs for one request save one version only (a redelivered or doubled row)', async () => {
+    const before = (await data.withUserTx(A, (tx) => listIntroVersions(tx, A))).length;
+    const r = await ask('intro_30', []);
+    const deps = { data, gateway: gatewayOf(pieces(7)) };
+    const outs = await Promise.all([
+      buildIntroRequest(deps, { userId: A, requestId: r?.id ?? '' }),
+      buildIntroRequest(deps, { userId: A, requestId: r?.id ?? '' }),
+    ]);
+    expect([...outs].sort()).toEqual(['ready', 'skipped']);
+    const after = (await data.withUserTx(A, (tx) => listIntroVersions(tx, A))).length;
+    expect(after - before).toBe(1);
+  });
+
   it('refuses a reason kind with no words without calling the model', async () => {
     seen.length = 0;
     const r = await ask('gap', []);

@@ -9,6 +9,7 @@ import type {
   SeekerFacts,
   SeniorityKey,
   WorkMode,
+  WorkTypeChoice,
 } from '@autopilot/core';
 import { cleanWords, SENIORITY_KEYS } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
@@ -18,6 +19,7 @@ import type { Tx } from './tx.js';
 const SENIORITY = new Set<string>(SENIORITY_KEYS);
 export const asSeniority = (k: string | null): SeniorityKey | null =>
   k !== null && SENIORITY.has(k) ? (k as SeniorityKey) : null;
+const WORK_TYPE_CHOICES = new Set<string>(['permanent', 'contract', 'internship']);
 export const WORK_MODES = new Set<string>(['remote', 'hybrid', 'onsite']);
 
 export interface SeekerLoad {
@@ -142,11 +144,12 @@ export async function loadSeekerFacts(
     comp_currency: string | null;
     locations: PreferredLocation[] | null;
     work_modes: string[] | null;
+    work_types: string[] | null;
     relocation_ok: boolean | null;
     excluded_company_ids: string[] | null;
     visa_sponsorship_needed: boolean | null;
   }>(sql`
-    SELECT comp_floor, comp_target, comp_currency, locations, work_modes, relocation_ok,
+    SELECT comp_floor, comp_target, comp_currency, locations, work_modes, work_types, relocation_ok,
            excluded_company_ids, visa_sponsorship_needed
     FROM profile_preferences WHERE profile_id = ${profileId} AND user_id = ${userId}`);
   const p = prefs.rows[0];
@@ -161,6 +164,7 @@ export async function loadSeekerFacts(
     compCurrency: p?.comp_currency ?? 'USD',
     locations: p?.locations ?? [],
     workModes: (p?.work_modes ?? []).filter((m): m is WorkMode => WORK_MODES.has(m)),
+    workTypes: (p?.work_types ?? []).filter((t): t is WorkTypeChoice => WORK_TYPE_CHOICES.has(t)),
     relocationOk: p?.relocation_ok ?? null,
     excludedCompanyIds: await widenCompanyIds(tx, p?.excluded_company_ids ?? []),
     eligibility: eligibilityFrom(answers, p?.visa_sponsorship_needed ?? null),

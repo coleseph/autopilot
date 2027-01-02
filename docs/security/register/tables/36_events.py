@@ -49,3 +49,9 @@ table("event_bookings", "Events", "user", "T-837", "90 days after the event ends
     ("intro", "S2", "U", "typed by the student for a mentor chat only"),
     ("created_at", "S1"), ("updated_at", "S1")],
     analytics=False, note="Writes only through the booking definer (T-837 part 3); the employer role holds no grant.")
+table("event_waitlist", "Events", "user", "T-837", "90 days after the event ends", [
+    ("id", "S1"), ("event_id", "S1"), ("target_kind", "S1", "", "event | slot | mentor_slot | seat"),
+    ("target_id", "S1"), ("user_id", "S1", "", "RLS key"), ("seq", "S1", "", "the order places are offered in"),
+    ("state", "S1", "", "waiting | offered | taken | passed | left | expired"),
+    ("offer_ends_at", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
+    analytics=False, note="Writes only through the waitlist definers (T-837 part 3b); the employer role holds no grant.")

@@ -22,6 +22,7 @@ import { isBannedTermsHost } from '../../packages/contracts/src/submission-terms
 import { createLexicon } from '../../packages/intents/src/lexicon.js';
 import { normalizeQuestion } from '../../packages/intents/src/normalize.js';
 import { TAXONOMY } from '../../packages/intents/src/taxonomy/index.js';
+import { readingRefuses } from './reading.js';
 
 export const SYSTEMS = ['greenhouse', 'lever', 'ashby'] as const;
 export type CensusSystem = (typeof SYSTEMS)[number];
@@ -61,7 +62,10 @@ export const systemPolicy: CensusPolicy = {
   allows: (system, url) => {
     const host = url.hostname.toLowerCase();
     return (
-      url.protocol === 'https:' && !isBannedTermsHost(host) && FORM_HOSTS[system].includes(host)
+      url.protocol === 'https:' &&
+      !isBannedTermsHost(host) &&
+      readingRefuses(host) === null &&
+      FORM_HOSTS[system].includes(host)
     );
   },
 };
@@ -76,7 +80,9 @@ const DATA_HOSTS: Readonly<Record<CensusSystem, readonly string[]>> = Object.fre
 
 export const postingDataPolicy: CensusPolicy = {
   allows: (system, url) =>
-    url.protocol === 'https:' && DATA_HOSTS[system].includes(url.hostname.toLowerCase()),
+    url.protocol === 'https:' &&
+    readingRefuses(url.hostname) === null &&
+    DATA_HOSTS[system].includes(url.hostname.toLowerCase()),
 };
 
 export interface ReadOnlyPage {
@@ -344,7 +350,8 @@ async function readOne(
     return 'failed';
   }
   // Before robots.txt, before any request: a URL off the system's own domains is never contacted.
-  if (!deps.policy.allows(system, url)) {
+  // The reading note comes before the caller's policy, so no policy can allow what a note refuses.
+  if (readingRefuses(url.hostname) !== null || !deps.policy.allows(system, url)) {
     t.refusedHost += 1;
     return 'refused_host';
   }
