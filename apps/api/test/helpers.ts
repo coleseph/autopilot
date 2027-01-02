@@ -437,7 +437,7 @@ export const fakeAgents: AgentsApiService = {
 
 /** Static applications service for route-level tests; the real one is exercised in applications.int.test.ts. */
 export const fakeCopySheet: CopySheetService = {
-  sheet: (_tx, _userId, applicationId) =>
+  sheet: (_userId, applicationId) =>
     Promise.resolve({
       applicationId,
       title: 'Engineer',
@@ -491,7 +491,7 @@ export const fakeApplications: ApplicationsService = {
   sendPress: () => Promise.resolve({ state: 'approved', pressedAt: new Date(0).toISOString() }),
   reviewSkip: () => Promise.resolve({ state: 'skipped' }),
   markSent: () => Promise.resolve({ state: 'submitted' as const }),
-  review: (_tx, _userId, applicationId) =>
+  openReview: (_userId, applicationId) =>
     Promise.resolve({
       applicationId,
       state: 'awaiting_review',
