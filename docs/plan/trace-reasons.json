@@ -309,5 +309,9 @@
     "kind": "later-part",
     "reason": "T-1022 is built in parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check and part 3a the two reads of the switch; part 3b, with the T-978 journey on the fixtures delivers this and removes this entry",
     "until": "2027-01-08"
+  },
+  "T-848 AC 1": {
+    "kind": "manual",
+    "reason": "Resuming a lost session is the open-interview route and the saved draft of part 2 (the next PR); its test names this criterion there and this entry goes with it"
   }
 }

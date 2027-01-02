@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { withCapacityTable } from '../../packages/sources/src/core/capacity.js';
 import { withRehearsal } from '../crawl-sim/capacity-doc.js';
 import type { RunRecord } from '../crawl-sim/record.js';
+import { withMockCosts } from './mock-cost-doc.js';
 import * as prettier from 'prettier';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -18,7 +19,10 @@ const recorded = { full: await run('recorded.json'), week: await run('recorded-w
 
 const documents: readonly { readonly file: string; readonly write: (doc: string) => string }[] = [
   { file: 'docs/policies/crawler-policy.md', write: (doc) => withCapacityTable(doc) },
-  { file: 'docs/runbooks/capacity.md', write: (doc) => withRehearsal(doc, recorded) },
+  {
+    file: 'docs/runbooks/capacity.md',
+    write: (doc) => withMockCosts(withRehearsal(doc, recorded)),
+  },
 ];
 
 let stale = false;
