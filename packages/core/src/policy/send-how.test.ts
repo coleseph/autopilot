@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LanePolicyInputV2 } from '@autopilot/contracts';
 import { placeApplication, PLACEMENT_REASON_CODES, type PlacementReasonCode } from './placement.js';
+import { FILL_READY_SYSTEMS } from './hiring-systems.js';
 import { sendHowOf } from './send-how.js';
 import { not, SENDABLE, with_ } from './test-helpers.js';
 
@@ -74,5 +75,11 @@ describe('sendHowOf (T-962 AC 3)', () => {
     expect(placed('manual', code)).toBe('cannot_fill');
     // The same code on a placement that is not manual never says so.
     expect(placed('click', code)).toBe('fill_you_submit');
+  });
+});
+
+describe('FILL_READY_SYSTEMS (T-962)', () => {
+  it('is the one list the matcher, the placer and the job card read, and today it is greenhouse', () => {
+    expect([...FILL_READY_SYSTEMS]).toEqual(['greenhouse']);
   });
 });

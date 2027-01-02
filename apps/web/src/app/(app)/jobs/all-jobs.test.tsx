@@ -259,7 +259,7 @@ describe('T-962 Apply from a result', () => {
     expect(out).toContain('Apply');
   });
 
-  it('says what happened: added, already added, not scored yet, not offered, or a bad form', async () => {
+  it('T-962 AC 5: says what happened: added, already added or applied to a copy, not scored yet, not offered, or a bad form', async () => {
     api.applyToRole.mockResolvedValue({ ok: true, value: { applied: true, created: true } });
     const done = await applyRoleAction(prev, form({ roleId: ID, profileId: ID }));
     expect(done).toEqual({ ok: true, message: 'Added to your applications.' });
@@ -276,6 +276,10 @@ describe('T-962 Apply from a result', () => {
     expect((await applyRoleAction(prev, form({ roleId: ID, profileId: ID }))).message).toContain(
       'cannot be added from here',
     );
+    api.applyToRole.mockResolvedValue({ ok: true, value: { applied: false, why: 'role_exists' } });
+    const dup = await applyRoleAction(prev, form({ roleId: ID, profileId: ID }));
+    expect(dup.ok).toBe(false);
+    expect(dup.message).toContain('already have an application for this job');
     api.applyToRole.mockResolvedValue({ ok: false, reason: 'unavailable' });
     expect((await applyRoleAction(prev, form({ roleId: ID, profileId: ID }))).ok).toBe(false);
     api.applyToRole.mockClear();
