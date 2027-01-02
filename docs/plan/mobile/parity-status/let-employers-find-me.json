@@ -1,0 +1,5 @@
+{
+  "feature": "Let employers find me",
+  "screen": "apps/mobile/src/app/(tabs)/more/settings/visibility.tsx",
+  "test": "apps/mobile/src/settings/visibility.test.tsx"
+}

@@ -124,7 +124,7 @@ row("Send approval: status and stop", ["settings/sending"],
 row("Let employers find me", ["settings/visibility"],
     a("settings/visibility", "saveVisibilityAction renewVisibilityAction stopVisibilityAction"),
     "visibility.get visibility.put visibility.renew visibility.withdraw visibility.blockSuggestions", "T-931",
-    "Web first (T-975 part 4a). The phone needs the visibility routes opened to the phone audience, then the same screen")
+    "Off until turned on; an anonymous card; ends after 60 days; stop removes it at once. The phone uses the same five routes (T-975 part 4b)")
 row("AI consent", ["settings/privacy"], [], "aiConsent.get aiConsent.put aiConsent.withdraw", "T-924",
     "The phone's Privacy and AI screen: the answer, the disclosure, Allow AI or Not now, and Turn AI off. Its first-run step is T-925")
 row("Saved searches", ["jobs/saved"],
