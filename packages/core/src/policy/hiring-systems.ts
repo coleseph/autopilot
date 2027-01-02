@@ -20,3 +20,11 @@ export {
   type NeverFillClass,
   type PersonSendsSystem,
 } from '@autopilot/contracts';
+
+/**
+ * The hiring systems whose form we fill and send on our own account today. The matcher, the draft
+ * placer and the job card's "how it gets sent" sentence all read this one list, so a card never
+ * promises a fill for a job the matcher placed as Manual. Widening it changes stored lanes and what
+ * people are offered, so that is a plan decision (T-962).
+ */
+export const FILL_READY_SYSTEMS: ReadonlySet<string> = new Set(['greenhouse']);

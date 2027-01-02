@@ -85,7 +85,9 @@ When the train passes, the first one lands. The next one does not merge into the
 
 What this leaves open: the train checks its last state, not the ones in between. Until the last car has landed, main may lack something that a car further back brings, for the types as for the tests. When the train stops halfway, `ci` runs on main and says so.
 
-If one of them is pushed to, loses its approval or fails a check, the rest of the train is dropped and `ci` runs on main, which then holds a part of what was tested. Without the App the train takes one migration at a time, as before. For one state of main the queue stacks the same commits at most twice, and eight trains in all; after that it goes on with what fits. So a push to one of them costs the others that train, and not their place on the next one. To see what it did, read the newest run of `merge-train`.
+While a train lands, the ones still on it conflict with main, and the log says `wait: the train that is landing gives it main when its turn comes`. Leave such a branch alone. If someone runs `merge:prep` on it all the same, the queue goes on: that push changes nothing of its own, so the branch gets the train's files on top of it (T-887).
+
+If one of them gets a push that changes its own work, loses its approval or fails a check, the rest of the train is dropped and `ci` runs on main, which then holds a part of what was tested. Without the App the train takes one migration at a time, as before. For one state of main the queue stacks the same commits at most twice, and eight trains in all; after that it goes on with what fits. So a push to one of them costs the others that train, and not their place on the next one. To see what it did, read the newest run of `merge-train`.
 
 **Two that clash (T-887).** `build` also reads what makes two pull requests fail together although each passes alone (`tools/merge/clash.ts`), because finding that out from a failed train takes most of an hour:
 
