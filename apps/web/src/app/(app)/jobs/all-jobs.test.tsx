@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   loadMarkedRoles: vi.fn(),
   markRole: vi.fn(),
   loadSavedRoleIds: vi.fn(),
+  loadLoosenOptions: vi.fn(),
 }));
 vi.mock('../../../lib/session.js', () => ({ requireSession: () => Promise.resolve() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -58,6 +59,7 @@ beforeEach(() => {
   api.searchJobs.mockReset();
   api.searchJobs.mockResolvedValue({ ok: true, value: { results: [role()], next: null } });
   api.loadSavedRoleIds.mockResolvedValue(new Set());
+  api.loadLoosenOptions.mockResolvedValue([]);
   api.loadProfiles.mockResolvedValue({ ok: true, value: [] });
 });
 
@@ -88,6 +90,19 @@ describe('T-962 AC 1 the All jobs tab', () => {
     expect(await page({ view: 'all', minPay: '100000' })).toContain('Try a lower pay');
     api.searchJobs.mockResolvedValue({ ok: false, reason: 'unavailable' });
     expect(await page({ view: 'all' })).toContain('Search is not working right now');
+  });
+
+  it('names each filter to loosen with its real count, "at least" when capped, and no number when unknown', async () => {
+    api.searchJobs.mockResolvedValue({ ok: true, value: { results: [], next: null } });
+    api.loadLoosenOptions.mockResolvedValue([
+      { key: 'minPay', label: 'Lowest pay', count: 12, more: false, query: { q: 'data' } },
+      { key: 'remote', label: 'Work style', count: 50, more: true, query: { minPay: 1 } },
+      { key: 'sponsorship', label: 'Visa help', count: null, more: false, query: {} },
+    ]);
+    const out = await page({ view: 'all', minPay: '100000', remote: 'remote' });
+    expect(out).toContain('to see 12 jobs');
+    expect(out).toContain('to see at least 50 jobs');
+    expect(out).toContain('Loosen “Visa help”</a>');
   });
 });
 

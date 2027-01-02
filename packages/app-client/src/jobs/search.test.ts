@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  loosenCountText,
   loosenHint,
+  loosenOptions,
   parseSearch,
   roleAgeText,
   rolePayText,
@@ -120,5 +122,37 @@ describe('safeLink', () => {
       null,
     ])
       expect(safeLink(bad)).toBeNull();
+  });
+});
+
+describe('T-962 loosen options', () => {
+  const ok = (results: number, next: string | null) => ({
+    ok: true as const,
+    value: { results: Array.from({ length: results }, () => ({})), next },
+  });
+
+  it('counts each filter that is on with a real search without it, and drops one that would give nothing', async () => {
+    const call = (() => Promise.resolve(ok(0, null))) as never;
+    expect(await loosenOptions(call, { q: 'data' })).toEqual([]);
+    const counts = [ok(7, null), ok(50, 'c'), ok(0, null)];
+    let i = 0;
+    const call2 = (() => Promise.resolve(counts[i++])) as never;
+    const out = await loosenOptions(call2, { minPay: 100000, remote: ['remote'], postedWithin: 7 });
+    expect(out.map((o) => [o.count, o.more])).toEqual([
+      [7, false],
+      [50, true],
+    ]);
+    expect(out.map((o) => o.key)).toEqual(['minPay', 'postedWithin']);
+    expect(out[0]?.query).toEqual({ remote: ["remote"], postedWithin: 7 });
+  });
+
+  it('shows no number when the count could not be read', async () => {
+    const call = (() => Promise.resolve({ ok: false, reason: 'unavailable' })) as never;
+    const out = await loosenOptions(call, { sponsorship: 'stated_yes' });
+    expect(out).toHaveLength(1);
+    expect(out[0]?.count).toBeNull();
+    expect(loosenCountText({ count: null, more: false })).toBe('');
+    expect(loosenCountText({ count: 1, more: false })).toBe('1 job');
+    expect(loosenCountText({ count: 50, more: true })).toBe('at least 50 jobs');
   });
 });

@@ -183,6 +183,59 @@ export function loosenHint(q: JobSearchQuery): string {
   return 'Try fewer or different words.';
 }
 
+const LOOSEN_KEYS = ['minPay', 'postedWithin', 'sponsorship', 'remote', 'seniority'] as const;
+export const LOOSEN_LABEL: Record<(typeof LOOSEN_KEYS)[number], string> = {
+  minPay: 'Lowest pay',
+  postedWithin: 'Posted within',
+  sponsorship: 'Visa help',
+  remote: 'Work style',
+  seniority: 'Level',
+};
+/** A loosening counts up to this many jobs; more than that reads "at least". */
+export const LOOSEN_COUNT_LIMIT = 50;
+
+export interface LoosenOption {
+  readonly key: (typeof LOOSEN_KEYS)[number];
+  readonly label: string;
+  /** Jobs that match once this filter is off; null when the count could not be read (no number is shown). */
+  readonly count: number | null;
+  /** True when there are more than `count`: shown as "at least N". */
+  readonly more: boolean;
+  /** The search with this filter off. */
+  readonly query: JobSearchQuery;
+}
+
+/**
+ * For an empty result: each filter that is on, with the number of jobs you would see without it. A
+ * number is a real search with that filter removed, never an estimate; a search that fails gives the
+ * option without a number, and a filter that would still give nothing is left out.
+ */
+export async function loosenOptions(call: Call, q: JobSearchQuery): Promise<LoosenOption[]> {
+  const active = LOOSEN_KEYS.filter((k) => q[k] !== undefined);
+  const found = await Promise.all(
+    active.map(async (key): Promise<LoosenOption> => {
+      const query = Object.fromEntries(
+        Object.entries(q).filter(([k]) => k !== key && k !== 'cursor'),
+      ) as JobSearchQuery;
+      const res = await call((opts) =>
+        callRoute(jobsSearch, { query: { ...query, limit: LOOSEN_COUNT_LIMIT } }, opts),
+      );
+      const base = { key, label: LOOSEN_LABEL[key], query };
+      return res.ok
+        ? { ...base, count: res.value.results.length, more: res.value.next !== null }
+        : { ...base, count: null, more: false };
+    }),
+  );
+  return found.filter((o) => o.count !== 0);
+}
+
+/** "12 jobs", "at least 50 jobs", or nothing when the count is unknown. */
+export function loosenCountText(o: Pick<LoosenOption, 'count' | 'more'>): string {
+  if (o.count === null) return '';
+  const n = o.count === 1 ? '1 job' : `${String(o.count)} jobs`;
+  return o.more ? `at least ${n}` : n;
+}
+
 /**
  * The address to put in an href: an https address, or null (T-962, watchdog condition). The API
  * already sends only https; this keeps a later API change from putting `javascript:` or `http:` in

@@ -1,5 +1,6 @@
 /** T-962: the All jobs tab. Search box and filters in the address; one result per role. */
 import {
+  loosenCountText,
   loosenHint,
   parseSearch,
   roleAgeText,
@@ -15,7 +16,7 @@ import {
 } from '@autopilot/app-client/jobs';
 import { JOB_SEARCH_SORTS, REMOTE_TYPES, type RoleSummary } from '@autopilot/contracts';
 import { EmptyState, ErrorState, Field, FilterBar, Input, Pagination, Select } from '@autopilot/ui';
-import { loadSavedRoleIds, searchJobs } from '../../../lib/job-search-api.js';
+import { loadLoosenOptions, loadSavedRoleIds, searchJobs } from '../../../lib/job-search-api.js';
 import { MarkButtons } from './role-marks.js';
 import type { serverDeps } from '../../../lib/server-api.js';
 
@@ -99,6 +100,36 @@ function Filters({ q }: { q: ReturnType<typeof parseSearch> }) {
   );
 }
 
+/** Nothing matched: the filters to loosen, each with the real number of jobs it would show. */
+async function NothingMatches({
+  q,
+  deps,
+}: {
+  q: ReturnType<typeof parseSearch>;
+  deps: Awaited<ReturnType<typeof serverDeps>>;
+}) {
+  const options = await loadLoosenOptions(deps, q);
+  return (
+    <EmptyState
+      title="No jobs match"
+      description={loosenHint(q)}
+      action={
+        options.length === 0 ? undefined : (
+          <ul>
+            {options.map((o) => (
+              <li key={o.key}>
+                <a href={searchHref(BASE, o.query)}>
+                  {`Loosen “${o.label}”${o.count === null ? '' : ` to see ${loosenCountText(o)}`}`}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    />
+  );
+}
+
 /** Works before onboarding: it needs no profile. */
 export async function AllJobs({
   raw,
@@ -124,7 +155,7 @@ export async function AllJobs({
           description={FAILURE_TEXT[found.reason]}
         />
       ) : found.value.results.length === 0 ? (
-        <EmptyState title="No jobs match" description={loosenHint(q)} />
+        <NothingMatches q={q} deps={deps} />
       ) : (
         <>
           <ul>
