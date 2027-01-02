@@ -226,6 +226,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 booking and the waitlist', ()
 
   it('gives the 10-minute window on the day, skips someone who cancelled their registration, and hides the queue of others', async () => {
     await setTimes('2 hours', null, null, null);
+    // "The day" is a date at the place of the event. In a zone where it is about noon now, an event in
+    // two hours is today whatever the hour this test runs.
+    await admin.query(
+      `UPDATE events SET time_zone = 'Etc/GMT' || to_char(extract(hour FROM now() AT TIME ZONE 'UTC')::int - 12, 'FMSG00') WHERE id = $1`,
+      [EV],
+    );
     const s = await slot(booths[0], 30);
     const bk = await book(users[0], s);
     await call(users[1], 'event_waitlist_join($1)', [s]);
