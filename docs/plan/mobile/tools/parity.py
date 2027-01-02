@@ -27,7 +27,7 @@ row("Needs you: answer an item", [], a("", "resolveNeedsYouAction"), "needsYou.r
 row("Jobs feed by profile and lane", ["jobs"], a("jobs", "acceptAction skipAction reportAction saveAction unskipAction"),
     "profiles.list queue.list queue.accept queue.skip queue.shelf queue.save queue.unskip postings.report",
     "T-917")
-row("Search all jobs", ["jobs/role/[roleId]"], a("jobs/role", "markRoleAction"), "jobs.search jobs.searchCounts roles.get roles.save roles.hide roles.marked", "T-917",
+row("Search all jobs", ["jobs/role/[roleId]"], a("jobs/role", "markRoleAction"), "jobs.search jobs.searchCounts roles.get roles.apply roles.save roles.hide roles.marked", "T-917",
     "The phone searches and opens a role with its jobs feed; the web screens are T-962 (T-961 part 3 is the API)")
 row("Add a company careers page", ["jobs/companies"], a("jobs/companies", "addCompanyPageAction"), "", "web-only",
     "Adding a page stays on web for now; the phone shows the jobs it brings (T-951)")
@@ -80,8 +80,8 @@ row("Interview queue", ["interviews"], a("interviews", "interviewAction"),
     "interviews.list interviews.schedule interviews.link interviews.kind interviews.thankYou interviews.dismiss", "T-927")
 row("Prep pack and stories", ["interviews/[itemId]", "interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
     "interviews.prepPack interviews.prepPackRegenerate stories.edit stories.hide", "T-927")
-row("Introduce yourself", ["interviews/introduce"], a("interviews/introduce", "requestIntro editIntro deleteIntro"),
-    "introAnswers.list introAnswers.request introAnswers.edit introAnswers.delete", "web-only",
+row("Introduce yourself", ["interviews/introduce"], a("interviews/introduce", "requestIntro editIntro deleteIntro dismissIntro"),
+    "introAnswers.list introAnswers.request introAnswers.edit introAnswers.delete introAnswers.dismiss", "web-only",
     "Web first (T-846); the phone gets it with the mock interview (T-848)")
 row("Events: list, page, register, book, waitlist, cancel, calendar file", ["events", "events/[eventId]"],
     a("events", "registerAction cancelAction slotAction") + a("events/[eventId]/calendar.ics", "GET"),

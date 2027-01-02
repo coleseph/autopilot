@@ -192,4 +192,27 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 introduction routes (real Pos
     expect((await call(B, 'DELETE', `/v1/intro-answers/${version}`)).statusCode).toBe(404);
     expect((await call(A, 'DELETE', `/v1/intro-answers/${version}`)).statusCode).toBe(200);
   });
+
+  it('dismisses a finished request for its owner only, never one still being written, and audits by id', async () => {
+    const made = await call(A, 'POST', '/v1/intro-answers/requests', {
+      kind: 'intro_30',
+      profileKey: 'dismiss-me',
+      ownWords: [],
+    });
+    const id = made.json<{ id: string }>().id;
+    expect((await call(A, 'DELETE', `/v1/intro-answers/requests/${id}`)).statusCode).toBe(404);
+    await tdb.pool.query(
+      "UPDATE intro_requests SET status = 'failed', own_words = '{}' WHERE id = $1",
+      [id],
+    );
+    expect((await call(B, 'DELETE', `/v1/intro-answers/requests/${id}`)).statusCode).toBe(404);
+    expect((await call(A, 'DELETE', `/v1/intro-answers/requests/${id}`)).statusCode).toBe(200);
+    const list = await call(A, 'GET', '/v1/intro-answers');
+    expect(list.json<{ requests: { id: string }[] }>().requests.map((r) => r.id)).not.toContain(id);
+    const audit = await tdb.pool.query<{ reason: string }>(
+      "SELECT reason FROM audit_events WHERE action = 'intro.dismissed' AND target_id = $1",
+      [id],
+    );
+    expect(audit.rows).toEqual([{ reason: 'user_request' }]);
+  });
 });

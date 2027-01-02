@@ -11,6 +11,7 @@ import {
   knockoutLines,
   companyLine,
   laneLine,
+  sendSentence,
   parseLane,
   parseReportNote,
   parseReportReason,
@@ -162,5 +163,26 @@ describe('report this posting (CO-16)', () => {
     // Counted the way the API counts (UTF-16 units), so the two never disagree.
     expect(parseReportNote('😀'.repeat(250))).not.toBeNull();
     expect(parseReportNote('😀'.repeat(251))).toBeNull();
+  });
+});
+
+describe('T-962 how a job gets sent, one sentence per job', () => {
+  const lanes = ['auto', 'one_tap', 'manual'] as const;
+  it.each(
+    lanes.flatMap(
+      (lane) =>
+        [
+          [lane, []],
+          [lane, ['fit_unscored']],
+        ] as const,
+    ),
+  )('says only what is true for %s with reasons %j, and never promises a send', (lane, reasons) => {
+    const text = sendSentence(item({ lane, laneReasons: [...reasons] }));
+    expect(text).toBe(
+      lane === 'manual'
+        ? 'You send this one yourself, with your answers ready to copy.'
+        : 'I fill it in, you press Submit.',
+    );
+    expect(text).not.toContain('send this one for you');
   });
 });
