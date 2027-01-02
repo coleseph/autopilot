@@ -6,7 +6,7 @@
 import { greenhouse } from '@autopilot/ats-adapters';
 import { contextFor, PDF_BYTES } from '@autopilot/ats-adapters/testing';
 import type { FormSchema } from '@autopilot/ats-core';
-import type { AutoAttemptResultBody, AutoBundle } from '@autopilot/contracts';
+import type { AutoAttemptResultBody, AutoBundle, AutoCheckClass } from '@autopilot/contracts';
 import type { FixtureServer } from '@autopilot/fixtures-ats';
 import type { AttemptApi, IntentDecision } from '../api.js';
 
@@ -47,20 +47,28 @@ export async function bundleFor(
     traceId: 'trace-fixture',
     plan: plan as unknown as Record<string, unknown>,
     files,
+    // Closed, as every system's switch is until an operator opens it (T-1022).
+    passiveChecks: false,
   };
 }
 
-export function fakeApi(bundle: AutoBundle, intent: IntentDecision) {
+/** `intent` may answer by the class the runner reports (T-1022), as the server does. */
+export function fakeApi(
+  bundle: AutoBundle,
+  intent: IntentDecision | ((checkClass: AutoCheckClass) => IntentDecision),
+) {
   const log: string[] = [];
+  const classes: AutoCheckClass[] = [];
   let reported: AutoAttemptResultBody | null = null;
   const api: AttemptApi = {
     bundle: () => {
       log.push('bundle');
       return Promise.resolve(bundle);
     },
-    submitIntent: () => {
+    submitIntent: (checkClass) => {
       log.push('intent');
-      return Promise.resolve(intent);
+      classes.push(checkClass);
+      return Promise.resolve(typeof intent === 'function' ? intent(checkClass) : intent);
     },
     result: (body) => {
       log.push('result');
@@ -68,5 +76,5 @@ export function fakeApi(bundle: AutoBundle, intent: IntentDecision) {
       return Promise.resolve();
     },
   };
-  return { api, log, reported: () => reported };
+  return { api, log, classes, reported: () => reported };
 }

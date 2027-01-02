@@ -143,6 +143,19 @@ and refuses anything the record does not support.
    sending, whatever the route says. Then:
    `SELECT app_set_send_route('<ats>', '<route>', 'owner', false, '<staff>', '<trace>');`
    From now on the daily health check must run for this route (see "Held" below).
+   **Invisible bot checks on the route `runner` (T-1022).** The fourth argument is the system's
+   invisible-check switch. It starts `false`: the runner then hands every form with a check back
+   to the person, and only forms without one are sent. **On the route `runner` it stays `false`
+   until part 3b of T-1022 (the kind of check stored by the server and used by the pilot record)
+   is on main and deployed,** whatever else this step says. Set it to `true` for the owner
+   (`app_set_send_route('<ats>', 'runner', 'owner', true, ...)`) after three watched runs without
+   a check that the page confirmed; this step does not wait the 72 hours. If the T-958 count shows
+   that fewer than 1 in 10 of the system's forms have no check, start with `true` instead, one run
+   at a time, the next only after the page confirmed the last. Not before the system's check can
+   load in the runner (docs/runbooks/auto-runner-gate.md, "Bot checks the runner cannot load").
+   The server reads the switch when the attempt starts and again at the click, and the click is
+   refused when it is not exactly `true` for a page with an invisible check. Nothing about the
+   browser is ever changed in order to pass more checks.
 4. **Watch 20 runs.** The owner sends real applications of their own; a staff member watches each.
    This step is production only, and every send goes through SubmitGate. No test, development or
    staging environment ever runs it: nothing outside production submits to a real employer.
@@ -154,6 +167,15 @@ and refuses anything the record does not support.
    A run that was sent and whose report also names a check (result `submitted` with `challenge`
    set: a bot check was asked for after the runner's last look and could not load, T-1022) is
    recorded by the watcher as `check_mishandled`, never left to count as `ok`.
+   **For a runner attempt, also record what it cost** (T-759), once it has ended:
+   `SELECT app_record_pilot_measure('<attempt id>', <runner image size in bytes>, '<staff>', '<trace>');`
+   The image size is the deployed runner image's `imageSizeInBytes`
+   (`aws ecr describe-images --repository-name <runner repository> --image-ids imageTag=<deployed tag>`).
+   The database works out the minutes from the attempt's own start and end and copies the check the
+   runner reported (`none`, `captcha`, `email_code`, `login_wall` or `other`). The row holds no
+   person, employer or answer, is written once per attempt, and does not count toward opening a
+   route. To read the pilot's cost:
+   `SELECT ats, count(*), avg(runner_minutes), max(image_bytes), count(*) FILTER (WHERE check_met <> 'none') AS stopped FROM send_pilot_run_measures GROUP BY ats;`
 5. **Review.** A reviewer reads the deployed commit's send path and the 20 runs, then:
    `SELECT app_record_pilot_review('<ats>', '<route>', '<deployed commit sha>', '<YYYY-MM-DD>', '<staff>', '<trace>');`
    It counts only if it names the commit that is deployed now (the deploy passes

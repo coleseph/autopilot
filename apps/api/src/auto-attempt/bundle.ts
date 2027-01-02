@@ -28,7 +28,8 @@ export async function buildBundle(
       throw new Refused(['kill_switch'], 'Auto is not available');
     }
     const app = await loadApplication(tx, userId, applicationId, opts);
-    if (!(await sendRoute(opts, tx, app, userId)).allowed) {
+    const route = await sendRoute(opts, tx, app, userId);
+    if (!route.allowed) {
       throw new Refused(['auto_off'], 'Auto is not available');
     }
     // T-956: a deferred send stays put until its day comes; an attempt queued earlier gets nothing.
@@ -43,7 +44,9 @@ export async function buildBundle(
     if (!pre.ok) {
       throw new Refused(pre.reasons, 'Auto preflight failed');
     }
-    return { app, plan: pre.plan };
+    // T-1022: the early answer. It lets the run fill past an invisible check and nothing more.
+    // Only an exact `true` opens, whatever a store might hand back (hence `unknown`).
+    return { app, plan: pre.plan, passiveChecks: (route.passiveChecks as unknown) === true };
   });
 
   const files: AutoBundle['files'] = [];
@@ -69,5 +72,6 @@ export async function buildBundle(
     traceId,
     plan: toFillPlan(FillPlanSchema.parse(built.plan)) as unknown as Record<string, unknown>,
     files,
+    passiveChecks: built.passiveChecks,
   };
 }

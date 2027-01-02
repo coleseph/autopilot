@@ -176,6 +176,21 @@ describe('ecs launcher', () => {
     expect(f.s3Calls.some((c) => c instanceof DeleteObjectCommand)).toBe(true);
   });
 
+  it.each([
+    ['a missing cluster', 'ClusterNotFoundException', 'Cluster not found.'],
+    ['another refused parameter', 'InvalidParameterException', 'taskId length should be one of'],
+    ['a missing resource of another kind', 'ResourceNotFoundException', 'not found'],
+    ['a task reported MISSING', 'ServerException', 'MISSING'],
+  ])('T-759: release does not take %s for a task that is gone', async (_what, name, message) => {
+    const f = fakes();
+    f.ecs.send = (cmd: unknown) =>
+      cmd instanceof StopTaskCommand
+        ? Promise.reject(Object.assign(new Error(message), { name }))
+        : Promise.resolve({});
+    const l = createEcsLauncher({ ...f, config });
+    await expect(l.release({ attemptId: ATTEMPT, taskArn: 'arn:task/1' })).rejects.toThrow();
+  });
+
   it('status reports stopped for a stopped or unknown task', async () => {
     const f = fakes();
     const l = createEcsLauncher({ ...f, config });

@@ -169,6 +169,28 @@
       }
     });
   });
+  // Held employer jobs (T-968): the reason lists differ, so each decision has its own button and list.
+  document.querySelectorAll('.held-decide').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const box = btn.closest('.held-form');
+      try {
+        await stepUp('/job-checks/decide', {
+          jobId: box.dataset.job,
+          revision: Number(box.dataset.revision),
+          decision: box.dataset.decision,
+          reason: box.querySelector('select').value,
+        });
+        go('/job-checks');
+      } catch (e) {
+        say(
+          e.message === '409'
+            ? 'This job changed since you opened the page. Reload it and read it again.'
+            : 'That decision was refused.',
+          true,
+        );
+      }
+    });
+  });
   // T-754: the same key touch for an entry of the fill register ("we fill, the person sends").
   document.querySelectorAll('.fill-terms-confirm').forEach((btn) => {
     btn.addEventListener('click', async () => {

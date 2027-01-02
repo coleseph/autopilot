@@ -3,6 +3,7 @@
  * bundle is served once, and the click gate re-checks the kill switch, the lane and the preflight
  * before it moves the application to `submitting`. Skipped when DATABASE_URL is unset.
  */
+/* eslint-disable max-lines -- one Postgres fixture and one setup shared by every attempt API case, the T-1022 table included; a split would copy it */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { greenhouse } from '@autopilot/ats-adapters';
@@ -26,7 +27,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { confirmTermsForTest } from '../../test/terms';
 import { buildApp } from '../app';
@@ -68,7 +69,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
   let jobId = '';
   let profileId = '';
   let matchId = '';
-  const state = { killed: false, killThrows: false, available: true, routeThrows: false };
+  const state = {
+    killed: false,
+    killThrows: false,
+    available: true,
+    routeThrows: false,
+    /** What the T-959 row answers for invisible checks (T-1022); anything a store might hold. */
+    passive: false as unknown,
+  };
   const key = new UserKey(A, 1, randomBytes(32));
   /** Every user id the service asked the key store (so KMS) for. */
   const keyCalls: string[] = [];
@@ -163,7 +171,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
       method: 'POST',
       url: `/v1/internal/auto-attempt/${path}`,
       headers: token === null ? {} : { authorization: `Attempt ${token}` },
-      payload: body,
+      // The click request names the kind of check on the page (T-1022); these pages have none.
+      payload:
+        path === 'submit-intent' && Object.keys(body).length === 0 ? { checkClass: 'none' } : body,
     });
   const stateOf = async (id: string) =>
     (await q<{ state: string }>('SELECT state FROM applications WHERE id = $1', [id]))[0]?.state;
@@ -265,7 +275,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
       sendRouteAllows: () =>
         state.routeThrows
           ? Promise.reject(new Error('route unreadable'))
-          : Promise.resolve({ allowed: state.available, passiveChecks: false }),
+          : Promise.resolve({ allowed: state.available, passiveChecks: state.passive as boolean }),
       autoKilled: () =>
         state.killThrows ? Promise.reject(new Error('db down')) : Promise.resolve(state.killed),
     });
@@ -508,6 +518,134 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
       [appId],
     );
     expect(audit).toEqual([{ action: 'application.submit.anomaly' }]);
+  });
+
+  // Before the test that reports a challenge: that one starts the board's cooldown, after which
+  // nothing on this board is sent automatically.
+  describe('T-1022: the invisible-check switch at the attempt and at the click', () => {
+    const lastMove = async (id: string) =>
+      (
+        await q<{ event: string; reason: string | null }>(
+          'SELECT event, reason FROM application_events WHERE application_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1',
+          [id],
+        )
+      )[0];
+    const click = (token: string, checkClass?: string) =>
+      post('submit-intent', token, checkClass === undefined ? { none: true } : { checkClass });
+    // The table sends more in one day than the profile's limit of five; the limit is not its
+    // subject, so the profile and the approval get the most they may have (25 and 20), and the table stays under it.
+    beforeAll(async () => {
+      await q('UPDATE profiles SET daily_cap = 25, weekly_cap = 100 WHERE user_id = $1', [A]);
+      await grant({ dailyLimit: 20 });
+    });
+    afterAll(async () => {
+      await q('UPDATE profiles SET daily_cap = 5, weekly_cap = 25 WHERE user_id = $1', [A]);
+      await grant();
+    });
+    afterEach(() => {
+      state.passive = false;
+    });
+
+    it.each([
+      [true, true],
+      [false, false],
+      ['true', false],
+      [1, false],
+      [null, false],
+      [undefined, false],
+    ])(
+      'T-1022 AC 2: the early answer with the attempt is open only for exactly true (%j)',
+      async (stored, open) => {
+        const { token } = await setup();
+        state.passive = stored;
+        const bundle = (await post('bundle', token)).json<{ passiveChecks: boolean }>();
+        expect(bundle.passiveChecks).toBe(open);
+      },
+    );
+
+    // Early answer x answer at the click x class. The early answer never decides the click.
+    const ANSWERS = [true, false, 'true', 1, null] as const;
+    // An invisible check: every pair of answers. No check: it does not depend on them, so six
+    // pairs stand for the rest (each allowed row is a send that counts toward the day).
+    const rows = [
+      ...ANSWERS.flatMap((early) =>
+        ANSWERS.map((atClick) => ({ cls: 'passive' as const, early, atClick })),
+      ),
+      ...(
+        [
+          [true, true],
+          [false, false],
+          [true, false],
+          [false, true],
+          [null, null],
+          [1, 'true'],
+        ] as const
+      ).map(([early, atClick]) => ({ cls: 'none' as const, early, atClick })),
+    ];
+    it.each(rows)('T-1022 AC 2: class %j', async ({ early, atClick, cls }) => {
+      const { appId, token, attemptId } = await setup();
+      state.passive = early;
+      await post('bundle', token);
+      state.passive = atClick;
+      const res = (await click(token, cls)).json<{ allowed: boolean; reason?: string }>();
+      const sent = cls === 'none' || atClick === true;
+      if (sent) {
+        expect(res).toMatchObject({ allowed: true });
+        expect(await attemptState(attemptId)).toBe('submit_intent');
+        expect(await stateOf(appId)).toBe('submitting');
+      } else {
+        expect(res).toEqual({ allowed: false, reason: 'passive_check_closed' });
+        // Refused before the intent: the attempt is as it was, and the person sends this one.
+        expect(await attemptState(attemptId)).toBe('bundle_served');
+        expect(await stateOf(appId)).toBe('awaiting_review');
+        expect(await lastMove(appId)).toEqual({
+          event: 'demote_lane',
+          reason: 'captcha_or_login_wall',
+        });
+      }
+    });
+
+    it('T-1022 AC 3: the switch closed between the start and the click: no intent, and the application is not submitting', async () => {
+      const { appId, token, attemptId } = await setup();
+      state.passive = true;
+      expect((await post('bundle', token)).json<{ passiveChecks: boolean }>().passiveChecks).toBe(
+        true,
+      );
+      state.passive = false;
+      expect((await click(token, 'passive')).json()).toEqual({
+        allowed: false,
+        reason: 'passive_check_closed',
+      });
+      const row = await q<{ state: string; submit_intent_at: Date | null }>(
+        'SELECT state, submit_intent_at FROM auto_attempts WHERE id = $1',
+        [attemptId],
+      );
+      expect(row).toEqual([{ state: 'bundle_served', submit_intent_at: null }]);
+      expect(await stateOf(appId)).not.toBe('submitting');
+    });
+
+    it('T-1022 AC 2: a click request with no class, or with any other class, is refused and changes nothing', async () => {
+      const { appId, token, attemptId } = await setup();
+      state.passive = true;
+      await post('bundle', token);
+      for (const body of [undefined, 'interactive', 'unclassified', '']) {
+        expect((await click(token, body)).statusCode).toBe(400);
+      }
+      expect(await attemptState(attemptId)).toBe('bundle_served');
+      expect(await stateOf(appId)).toBe('auto_ready');
+    });
+
+    it('T-1022 AC 2: an unreadable switch at the click is closed for a page with an invisible check', async () => {
+      const { appId, token, attemptId } = await setup();
+      state.passive = true;
+      await post('bundle', token);
+      state.routeThrows = true;
+      const res = (await click(token, 'passive')).json<{ allowed: boolean }>();
+      state.routeThrows = false;
+      expect(res.allowed).toBe(false);
+      expect(await attemptState(attemptId)).toBe('bundle_served');
+      expect(await stateOf(appId)).toBe('awaiting_review');
+    });
   });
 
   it('flags a challenge on the trace so the board cooldown applies', async () => {

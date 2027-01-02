@@ -1118,6 +1118,15 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'send_pilot_run_measures',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason:
+        'append-only operator evidence of what a watched runner attempt cost (T-759): minutes, image size and the check met, no user data',
+    },
+  },
+  {
     table: 'send_pilot_runs',
     register: 'kept',
     rule: {

@@ -309,5 +309,6 @@ export {
   seedListingPlacesForTest,
   type ListingReads,
 } from './listing-seed.js';
+export { seedStaffForTest, staffAuditsForTest } from './staff-seed.js';
 export { inOrder } from './in-order.js';
 export { addRouteHealthRowForTest, setSendRouteAgeForTest } from './send-route-hold.js';
