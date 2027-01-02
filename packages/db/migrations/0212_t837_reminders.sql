@@ -10,7 +10,8 @@ CREATE POLICY "event_registrations_definer_sweep_mark" ON "event_registrations" 
   WITH CHECK (app_current_user_id() IS NULL AND app_current_system_scope() = 'event_sweep');--> statement-breakpoint
 -- One row per registration with a reminder due. When several are due at once (a late run) only the
 -- most imminent goes out, and all of them are marked. A reminder whose time passed before the
--- person registered is skipped, and an event that has started has none.
+-- person registered is skipped, and an event that has started has none. Only registrations with a
+-- reminder due are taken before the limit, so a long list of people with nothing due cannot starve the rest.
 CREATE FUNCTION event_due_reminders(p_limit integer)
   RETURNS TABLE (user_id uuid, event_id uuid, kind text)
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
@@ -35,19 +36,21 @@ BEGIN
   v_cap := LEAST(GREATEST(COALESCE(p_limit, 100), 1), 1000);
   RETURN QUERY
   WITH due AS (
-    SELECT r.id AS rid, r.user_id AS uid, r.event_id AS eid,
-      ARRAY(SELECT k.kind FROM (VALUES ('week', interval '7 days'), ('day', interval '1 day'), ('hour', interval '1 hour')) AS k(kind, before)
+    SELECT r.id AS rid, r.user_id AS uid, r.event_id AS eid, x.kinds
+    FROM event_registrations r JOIN events e ON e.id = r.event_id
+    CROSS JOIN LATERAL (
+      SELECT ARRAY(SELECT k.kind FROM (VALUES ('week', interval '7 days'), ('day', interval '1 day'), ('hour', interval '1 hour')) AS k(kind, before)
         WHERE e.starts_at - k.before > r.created_at AND e.starts_at - k.before <= now()
           AND NOT (k.kind = ANY (r.reminders_sent))
         ORDER BY k.before) AS kinds
-    FROM event_registrations r JOIN events e ON e.id = r.event_id
+    ) x
     WHERE r.state = 'registered' AND e.status IN ('published', 'live') AND NOT e.is_test
-      AND e.starts_at > now()
+      AND e.starts_at > now() AND cardinality(x.kinds) > 0
     ORDER BY r.id LIMIT v_cap
     FOR UPDATE OF r SKIP LOCKED
   ), marked AS (
     UPDATE event_registrations r SET reminders_sent = r.reminders_sent || d.kinds
-      FROM due d WHERE r.id = d.rid AND cardinality(d.kinds) > 0
+      FROM due d WHERE r.id = d.rid
       RETURNING r.user_id AS uid, r.event_id AS eid, d.kinds AS kinds
   )
   SELECT m.uid, m.eid, m.kinds[1] FROM marked m;
