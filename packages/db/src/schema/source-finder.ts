@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -40,6 +41,8 @@ export const sourceCandidates = pgTable(
     boardId: uuid('board_id').references(() => companyBoards.id), // S0
     seenCount: integer('seen_count').default(1).notNull(), // S0
     lastSeenAt: timestamp('last_seen_at', TZ).defaultNow().notNull(), // S0
+    /** T-971 D4 step 5: the retired or failing board whose employer this accepted board is. */
+    movedFromBoardId: uuid('moved_from_board_id').references(() => companyBoards.id), // S0
   },
   (t) => [
     uniqueIndex('source_candidates_source_key_key').on(t.sourceKey),
@@ -47,13 +50,18 @@ export const sourceCandidates = pgTable(
       .on(t.nextCheckAt)
       .where(sql`${t.status} = 'proposed'`),
     index('source_candidates_board_idx').on(t.boardId),
+    index('source_candidates_moved_from_idx').on(t.movedFromBoardId),
+    check(
+      'source_candidates_moved_only_accepted',
+      sql`${t.movedFromBoardId} IS NULL OR ${t.status} = 'accepted'`,
+    ),
     check(
       'source_candidates_key_shape',
       sql`${t.sourceKey} ~ '^(ats|site):[^[:space:]]+$' AND length(${t.sourceKey}) <= 300`,
     ),
     check(
       'source_candidates_finder_known',
-      sql`${t.finder} IN ('common_crawl', 'homepage', 'posting_link', 'user', 'employer', 'directory')`,
+      sql`${t.finder} IN ('common_crawl', 'homepage', 'posting_link', 'user', 'employer', 'directory', 'board_move')`,
     ),
     check(
       'source_candidates_status_known',
@@ -112,5 +120,24 @@ export const sourceFinderRuns = pgTable(
       sql`(${t.stoppedAt} IS NULL) = (${t.stopReason} IS NULL)`,
     ),
     check('source_finder_runs_counts', sql`${t.requests} >= 0 AND ${t.bytes} >= 0`),
+  ],
+);
+
+/**
+ * source_finder_reports (global, T-971 D6): one row a week with the finder's figures. Counts only.
+ * Retention: kept (the registry's history).
+ */
+export const sourceFinderReports = pgTable(
+  'source_finder_reports',
+  {
+    id: pk(), // S0
+    weekStart: date('week_start').notNull(), // S0
+    figures: jsonb('figures').notNull(), // S0
+    createdAt: timestamp('created_at', TZ).defaultNow().notNull(), // S0
+  },
+  (t) => [
+    uniqueIndex('source_finder_reports_week_key').on(t.weekStart),
+    check('source_finder_reports_figures_object', sql`jsonb_typeof(${t.figures}) = 'object'`),
+    check('source_finder_reports_week_is_monday', sql`extract(isodow FROM ${t.weekStart}) = 1`),
   ],
 );

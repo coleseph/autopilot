@@ -43,7 +43,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-959 send routes and the pilot rec
         audience: string;
         passive_checks: boolean;
       }>('SELECT ats, route, audience, passive_checks FROM send_routes ORDER BY ats, route');
-      expect(routes.rows).toHaveLength(7);
+      // A later release may add a route (T-969 adds one), and this test runs on its database too.
+      for (const ats of ['ashby', 'greenhouse', 'lever'])
+        for (const route of ['extension', 'runner'])
+          expect(routes.rows).toContainEqual(expect.objectContaining({ ats, route }));
       expect(routes.rows.every((r) => r.audience === 'nobody' && !r.passive_checks)).toBe(true);
       for (const t of TABLES.slice(1)) {
         const n = await w.pool().query<{ n: number }>(`SELECT count(*)::int AS n FROM ${t}`);

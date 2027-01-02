@@ -64,7 +64,10 @@ export const SendFacts = z.strictObject({
   /** The profile's own limits, which only ever tighten the approval. */
   profileDailyCap: z.number().int().min(0).nullable(),
   profileFitThreshold: z.number().min(0).max(100).nullable(),
-  /** Sends today (UTC) that carry an approval id, across all profiles. */
+  /**
+   * Other applications that took one of today's places (UTC), across all profiles: sent today by any
+   * way, the person's own included, or an automatic send past its click (T-1010).
+   */
   coveredToday: z.number().int().min(0),
   fields: z.array(FieldFact),
   provenancePassed: z.boolean(),

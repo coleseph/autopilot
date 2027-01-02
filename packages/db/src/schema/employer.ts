@@ -160,7 +160,8 @@ export const employerDomainClaims = pgTable(
       .notNull()
       .references(() => employerOrgs.id, { onDelete: 'cascade' }), // S1
     domain: text('domain').notNull(), // S1, registrable domain, lower case, A-labels
-    method: text('method').notNull(), // S1: dns | file
+    method: text('method').notNull(), // S1: dns | file | school_contact
+    side: text('side').notNull().default('hiring'), // S1: hiring | campus (T-836)
     tokenHash: tokenHash('token_hash').notNull(), // S2
     status: text('status').notNull().default('pending'), // S1
     flags: text('flags')
@@ -179,8 +180,8 @@ export const employerDomainClaims = pgTable(
   (t) => [
     index('employer_domain_claims_org_idx').on(t.orgId),
     index('employer_domain_claims_domain_idx').on(t.domain),
-    uniqueIndex('employer_domain_claims_verified_key')
-      .on(t.domain)
+    uniqueIndex('employer_domain_claims_verified_side_key')
+      .on(t.domain, t.side)
       .where(sql`status = 'verified'`),
     uniqueIndex('employer_domain_claims_live_key')
       .on(t.orgId, t.domain)
@@ -204,6 +205,7 @@ export const employerVerificationDisputes = pgTable(
     claimantOrgId: uuid('claimant_org_id')
       .notNull()
       .references(() => employerOrgs.id, { onDelete: 'cascade' }), // S1
+    side: text('side').notNull().default('hiring'), // S1: hiring | campus (T-836)
     status: text('status').notNull().default('open'), // S1: open | resolved
     resolvedBy: uuid('resolved_by'), // S1, a staff user id; no foreign key (staff is the system side)
     reason: text('reason'), // S1, a code from a closed list
@@ -213,8 +215,61 @@ export const employerVerificationDisputes = pgTable(
   (t) => [
     index('employer_verification_disputes_holder_idx').on(t.holderOrgId),
     index('employer_verification_disputes_claimant_idx').on(t.claimantOrgId),
-    uniqueIndex('employer_verification_disputes_open_key')
-      .on(t.domain)
+    uniqueIndex('employer_verification_disputes_open_side_key')
+      .on(t.domain, t.side)
       .where(sql`status = 'open'`),
+  ],
+);
+
+/**
+ * org_affiliations (employer side, T-836 part 1c): a student organisation is verified by an
+ * affiliation to a verified school organisation (T-835 3.2). Written only by the three affiliation
+ * definers; either organisation of the pair reads it.
+ */
+export const orgAffiliations = pgTable(
+  'org_affiliations',
+  {
+    id: pk(), // S1
+    studentOrgId: uuid('student_org_id')
+      .notNull()
+      .references(() => employerOrgs.id, { onDelete: 'cascade' }), // S1
+    schoolOrgId: uuid('school_org_id').references(() => employerOrgs.id, { onDelete: 'cascade' }), // S1
+    schoolName: text('school_name'), // S1, a public school name, confirmed by staff
+    state: text('state').notNull().default('requested'), // S1: requested | confirmed | ended
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => employerUsers.id), // S1
+    confirmedBy: uuid('confirmed_by').references(() => employerUsers.id), // S1
+    confirmedAt: timestamp('confirmed_at', TZ), // S1
+    endsAt: timestamp('ends_at', TZ), // S1, 12 months after confirmation
+    endedAt: timestamp('ended_at', TZ), // S1
+    endReason: text('end_reason'), // S1, a code
+    ...timestamps(),
+  },
+  (t) => [
+    check('org_affiliations_state_ck', sql`${t.state} IN ('requested', 'confirmed', 'ended')`),
+    check(
+      'org_affiliations_school_ck',
+      sql`(${t.schoolOrgId} IS NOT NULL) <> (${t.schoolName} IS NOT NULL)`,
+    ),
+    check(
+      'org_affiliations_name_ck',
+      sql`${t.schoolName} IS NULL OR length(btrim(${t.schoolName})) BETWEEN 1 AND 200`,
+    ),
+    check(
+      'org_affiliations_reason_ck',
+      sql`${t.endReason} IS NULL OR ${t.endReason} ~ '^[a-z_]{1,40}$'`,
+    ),
+    check(
+      'org_affiliations_self_ck',
+      sql`${t.schoolOrgId} IS NULL OR ${t.schoolOrgId} <> ${t.studentOrgId}`,
+    ),
+    uniqueIndex('org_affiliations_live_key')
+      .on(t.studentOrgId)
+      .where(sql`state IN ('requested', 'confirmed')`),
+    index('org_affiliations_student_idx').on(t.studentOrgId),
+    index('org_affiliations_school_idx').on(t.schoolOrgId, t.state),
+    index('org_affiliations_requested_by_idx').on(t.requestedBy),
+    index('org_affiliations_confirmed_by_idx').on(t.confirmedBy),
   ],
 );

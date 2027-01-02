@@ -9,6 +9,7 @@ import {
   boolean,
   date,
   doublePrecision,
+  index,
   integer,
   pgTable,
   primaryKey,
@@ -134,3 +135,35 @@ export const sendRouteHealth = pgTable('send_route_health', {
     .default(sql`clock_timestamp()`)
     .notNull(), // S0
 });
+
+/**
+ * fill_switches (system, T-754 D14). Retention: kept. Who may be filled for on a hiring system where
+ * the person sends. Never a row of send_routes: no fill switch is permission to send.
+ */
+export const fillSwitches = pgTable('fill_switches', {
+  system: text('system').primaryKey(), // S0
+  audience: text('audience').default('nobody').notNull(), // S0
+  entryHash: text('entry_hash'), // S0
+  pilotUserId: uuid('pilot_user_id'), // S1
+  closedReason: text('closed_reason'), // S0
+  closedAt: timestamp('closed_at', TZ), // S0
+  changedAt: timestamp('changed_at', TZ).defaultNow().notNull(), // S0
+  changedBy: text('changed_by').default('migration').notNull(), // S1
+  traceId: text('trace_id'), // S1
+});
+
+/** fill_pilot_results (system, T-754 section 9). Retention: kept. Append-only. */
+export const fillPilotResults = pgTable(
+  'fill_pilot_results',
+  {
+    id: pk(), // S0
+    system: text('system').notNull(), // S0
+    result: text('result').notNull(), // S0
+    recordedBy: text('recorded_by').notNull(), // S1
+    traceId: text('trace_id').notNull(), // S1
+    recordedAt: timestamp('recorded_at', TZ)
+      .default(sql`clock_timestamp()`)
+      .notNull(), // S0
+  },
+  (t) => [index('fill_pilot_results_system_idx').on(t.system, t.recordedAt)],
+);

@@ -181,3 +181,6 @@ export async function revokeSendPermits(
     .returning({ id: sendPermits.id });
   return rows.length;
 }
+
+/** T-759: the runner's places ride on this entry point; index.ts is at its line limit. */
+export * from './runner-slots.js';
