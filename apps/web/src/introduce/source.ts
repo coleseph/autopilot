@@ -6,6 +6,7 @@
 import type { IntroAnswersView, IntroRequestView, IntroVersionView } from '@autopilot/contracts';
 import {
   deleteIntroAnswer,
+  dismissIntroRequest,
   editIntroAnswer,
   loadIntroAnswers,
   requestIntroAnswer,
@@ -24,6 +25,8 @@ export interface IntroduceSource {
   request(input: IntroRequestInput): Promise<Outcome<IntroRequestView>>;
   edit(versionId: string, text: string): Promise<Outcome<IntroVersionView>>;
   remove(versionId: string): Promise<Outcome<true>>;
+  /** Removes a finished request from the list. */
+  dismiss(requestId: string): Promise<Outcome<true>>;
 }
 
 const KEY = Symbol.for('autopilot.web.introduceSource');
@@ -38,6 +41,7 @@ const apiSource: IntroduceSource = {
   request: async (input) => requestIntroAnswer(await serverDeps(), input),
   edit: async (id, text) => editIntroAnswer(await serverDeps(), id, text),
   remove: async (id) => deleteIntroAnswer(await serverDeps(), id),
+  dismiss: async (id) => dismissIntroRequest(await serverDeps(), id),
 };
 
 export function getIntroduceSource(): IntroduceSource {

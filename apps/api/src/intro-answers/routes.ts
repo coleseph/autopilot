@@ -1,6 +1,7 @@
 import {
   AppError,
   introAnswersDelete,
+  introAnswersDismiss,
   introAnswersEdit,
   introAnswersList,
   introAnswersRequest,
@@ -34,6 +35,12 @@ export function registerIntroAnswersRoutes(app: FastifyInstance): void {
     ownership,
     handler: async (c) => {
       await svc().delete(tx(c), uid(c), c.params.versionId);
+      return { ok: true as const };
+    },
+  });
+  defineRoute(app, introAnswersDismiss, {
+    handler: async (c) => {
+      await svc().dismiss(tx(c), uid(c), c.params.requestId);
       return { ok: true as const };
     },
   });
