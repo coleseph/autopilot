@@ -18,4 +18,5 @@ ALTER TABLE "job_search" VALIDATE CONSTRAINT "job_search_early_career_kind_ck";
 ALTER TABLE "job_search" VALIDATE CONSTRAINT "job_search_early_career_pair_ck";
 --> statement-breakpoint
 COMMENT ON COLUMN "job_search"."early_career_kind" IS 'class=S0 flags=';--> statement-breakpoint
-COMMENT ON COLUMN "job_search"."early_career_asked_too_much" IS 'class=S0 flags=';
+COMMENT ON COLUMN "job_search"."early_career_asked_too_much" IS 'class=S0 flags=';--> statement-breakpoint
+GRANT SELECT ("early_career_kind", "early_career_asked_too_much") ON "job_search" TO autopilot_analytics;
