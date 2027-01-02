@@ -246,6 +246,40 @@ function recruiteeList(world: World, board: SimBoard): unknown {
   };
 }
 
+const xml = (s: string): string =>
+  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+/**
+ * One page of a Teamtailor job feed (RSS, T-973). The feed has no seniority, pay or id beyond the
+ * guid, and a job's link is on the employer's own Teamtailor host.
+ */
+export function teamtailorFeed(
+  world: World,
+  board: SimBoard,
+  offset: number,
+  limit: number,
+): string {
+  const items = board.postings.slice(offset, offset + limit).map((p) => {
+    const w = wordsOf(world, board, p);
+    const scheme = p.flaw === 'http_link' ? 'http' : 'https';
+    return (
+      `<item><title>${xml(w.title)}</title>` +
+      `<description><![CDATA[${w.html}]]></description>` +
+      `<pubDate>${new Date(w.publishedMs).toUTCString()}</pubDate>` +
+      `<link>${scheme}://${board.host}/jobs/${w.id}-role-${String(p.rev)}</link>` +
+      `<remoteStatus>${w.remote ? 'fully' : 'none'}</remoteStatus><guid>${w.id}</guid>` +
+      `<tt:locations><tt:location><tt:city>${xml(w.city)}</tt:city>` +
+      `<tt:country>${xml(w.country)}</tt:country></tt:location></tt:locations></item>`
+    );
+  });
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<rss version="2.0" xmlns:tt="https://teamtailor.com/locations"><channel>' +
+    `<title>${xml(board.slug)}</title><link>https://${board.host}/jobs</link>` +
+    `${items.join('')}</channel></rss>`
+  );
+}
+
 /** What a request asks for, read from the address the real connector built. */
 export type Asked =
   | { readonly kind: 'robots' }
@@ -288,6 +322,17 @@ export function ask(world: World, url: URL): Asked {
     if (board === undefined) return { kind: 'unknown_board' };
     return url.pathname === '/api/offers/' ? { kind: 'list', board, ...all } : { kind: 'other' };
   }
+  if (host.endsWith('.teamtailor.com')) {
+    const board = world.board('teamtailor', host.slice(0, -'.teamtailor.com'.length));
+    if (board === undefined) return { kind: 'unknown_board' };
+    if (url.pathname !== '/jobs.rss') return { kind: 'other' };
+    return {
+      kind: 'list',
+      board,
+      offset: Number(url.searchParams.get('offset') ?? '0'),
+      limit: Number(url.searchParams.get('per_page') ?? '100'),
+    };
+  }
   const route = ROUTES.find((r) => r.host === host);
   const m = route?.path.exec(url.pathname);
   if (route === undefined || m === null || m === undefined) return { kind: 'other' };
@@ -317,6 +362,9 @@ export function listBody(world: World, board: SimBoard, offset: number, limit: n
       return workableList(world, board);
     case 'recruitee':
       return recruiteeList(world, board);
+    case 'teamtailor':
+      // A feed, not JSON: the fake internet sends `teamtailorFeed` as text.
+      return null;
   }
 }
 
