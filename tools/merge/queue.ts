@@ -293,7 +293,9 @@ function act(p: github.Pull, d: Decision): void {
   if (d.do === 'tell') tell(p, d.why);
   if (d.do === 'slow') startSlowTests(p);
   if (d.do === 'prep') github.dispatch('merge-prep.yml', 'main', { pull: String(p.number) });
-  if (d.do === 'rerun' && !github.rerunFailed(p.head.sha, 'test-lock'))
+  if (d.do !== 'rerun') return;
+  const approval = github.verdicts(p.number).findLast((v) => v.by === 'watchdog' && v.testChanges);
+  if (!github.rerunFailed(p.head.sha, 'test-lock', approval?.at))
     tell(p, 'the test lock still fails after three re-runs. Read its log.');
 }
 

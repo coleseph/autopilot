@@ -158,7 +158,7 @@ table("staff_audit_events", "Platform", "system", "T-512", "3 years", G(
 table("submission_terms_confirmations", "Platform", "system", "T-953", "kept (proof of what allowed a send)", G(
     ("system", "S0", "", "hiring system, closed list"), ("employer", "S0", "", "board token or null"),
     ("entry_hash", "S0", "", "sha256 of the register entry that was confirmed"), ("register_version", "S0"),
-    ("capacity", "S0", "", "owner | counsel"), ("confirmed_by", "S0", "", "staff id taken from the staff session, never from a request body"),
+    ("capacity", "S0", "", "owner | counsel"), ("subject", "S0", "", "send | fill: a fill row never counts for sending (T-754)"), ("confirmed_by", "S0", "", "staff id taken from the staff session, never from a request body"),
     ("evidence", "S1", "", "a sentence or a counsel memo reference, at most 500 characters; no personal data"),
     ("withdrawn_at", "S0"), ("withdrawn_by", "S0")),
     note="T-953 D4. Written only by staff_terms_confirm for a staff member who holds terms_confirmer; no migration, seed or fixture inserts a row. Read by the API and workers only through terms_active_confirmations().")

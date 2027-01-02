@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
 import { defineContract, withMobile, type AuthPolicy } from '../route';
+import { CAREER_STAGES, GRADUATION_MONTH } from '../career';
 import { WORK_TYPES } from '../start';
 
 /** Job preferences per profile (T-204). One row per profile; PUT replaces the whole set. */
@@ -29,6 +30,9 @@ export const PreferencesInput = strict({
   /** Unlike the other fields, absent leaves what is stored: older clients do not send it (T-869). */
   workTypes: z.array(z.enum(WORK_TYPES)).max(3).optional(),
   relocationOk: z.boolean().nullable().optional(),
+  /** Like workTypes, absent leaves what is stored; null clears it (T-854). */
+  careerStage: z.enum(CAREER_STAGES).nullable().optional(),
+  graduation: z.string().regex(GRADUATION_MONTH).nullable().optional(),
   companySizes: z.array(CompanySize).max(6).optional(),
   industries: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
   excludedCompanyIds: z.array(Id).max(200).optional(),
@@ -58,6 +62,8 @@ export const Preferences = z.object({
   workModes: z.array(WorkMode),
   workTypes: z.array(z.enum(WORK_TYPES)).default([]),
   relocationOk: z.boolean().nullable(),
+  careerStage: z.enum(CAREER_STAGES).nullable().default(null),
+  graduation: z.string().regex(GRADUATION_MONTH).nullable().default(null),
   companySizes: z.array(CompanySize),
   industries: z.array(z.string()),
   excludedCompanies: z.array(z.object({ id: Id, name: z.string() })),

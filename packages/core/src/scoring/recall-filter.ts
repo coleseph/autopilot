@@ -13,6 +13,7 @@
 import { SENIORITY_KEYS, type SeniorityKey } from '../jobs/seniority.js';
 import { seniorityDistanceValue } from './components.js';
 import type { SeekerFacts } from './types.js';
+import { employmentTypesFor } from './work-types.js';
 
 export interface RecallAreaSpec {
   readonly region: string;
@@ -28,6 +29,8 @@ export interface RecallAreaSpec {
 export interface RecallFilterSpec {
   readonly levels?: readonly SeniorityKey[];
   readonly workModes?: readonly string[];
+  /** Employment types the person's chosen work types allow (work-types.ts); absent for none chosen. */
+  readonly employmentTypes?: readonly string[];
   readonly countries?: readonly string[];
   readonly areas?: readonly RecallAreaSpec[];
   readonly excludedCompanyIds?: readonly string[];
@@ -81,11 +84,13 @@ function areasOf(seeker: SeekerFacts): readonly RecallAreaSpec[] | undefined {
 
 export function recallFilterFor(seeker: SeekerFacts): RecallFilterSpec {
   const levels = levelBand(seeker);
+  const employmentTypes = employmentTypesFor(seeker.workTypes);
   const named = seeker.locations.filter((l) => l.kind !== 'remote');
   const areas = seeker.relocationOk === true ? undefined : areasOf(seeker);
   return {
     ...(levels === undefined ? {} : { levels }),
     ...(seeker.workModes.length === 0 ? {} : { workModes: seeker.workModes }),
+    ...(employmentTypes === undefined ? {} : { employmentTypes }),
     ...(named.length === 0 ? {} : { countries: [...new Set(named.map((l) => l.country))] }),
     ...(areas === undefined ? {} : { areas }),
     ...(seeker.excludedCompanyIds.length === 0
@@ -97,6 +102,8 @@ export function recallFilterFor(seeker: SeekerFacts): RecallFilterSpec {
 /** A job as the search sees it. */
 export interface RecallJob {
   readonly seniority: string | null;
+  /** The type the posting states (source `ats`); a type only read from the title is not passed. */
+  readonly employmentType?: string | null;
   readonly remoteType: string | null;
   readonly companyId: string | null;
   readonly locations: readonly {
@@ -146,6 +153,7 @@ function placeAdmits(spec: RecallFilterSpec, job: RecallJob): boolean {
  */
 export function recallAdmits(spec: RecallFilterSpec, job: RecallJob): boolean {
   if (!allows(spec.levels, job.seniority) || !allows(spec.workModes, job.remoteType)) return false;
+  if (!allows(spec.employmentTypes, job.employmentType ?? null)) return false;
   const excluded = spec.excludedCompanyIds ?? [];
   if (job.companyId !== null && excluded.includes(job.companyId)) return false;
   return placeAdmits(spec, job);
