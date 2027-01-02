@@ -151,6 +151,9 @@ and refuses anything the record does not support.
    employer confirmation email was matched within 72 hours, so record a run three days after it. The
    watcher can pass only a bad verdict (`wrong_submit`, `unclear`, `check_mishandled`). Any bad run
    sets the count back to zero. The record needs the last 20 to be `ok`.
+   A run that was sent and whose report also names a check (result `submitted` with `challenge`
+   set: a bot check was asked for after the runner's last look and could not load, T-1022) is
+   recorded by the watcher as `check_mishandled`, never left to count as `ok`.
 5. **Review.** A reviewer reads the deployed commit's send path and the 20 runs, then:
    `SELECT app_record_pilot_review('<ats>', '<route>', '<deployed commit sha>', '<YYYY-MM-DD>', '<staff>', '<trace>');`
    It counts only if it names the commit that is deployed now (the deploy passes
