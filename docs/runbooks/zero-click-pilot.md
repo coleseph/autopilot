@@ -167,6 +167,15 @@ and refuses anything the record does not support.
    A run that was sent and whose report also names a check (result `submitted` with `challenge`
    set: a bot check was asked for after the runner's last look and could not load, T-1022) is
    recorded by the watcher as `check_mishandled`, never left to count as `ok`.
+   **For a runner attempt, also record what it cost** (T-759), once it has ended:
+   `SELECT app_record_pilot_measure('<attempt id>', <runner image size in bytes>, '<staff>', '<trace>');`
+   The image size is the deployed runner image's `imageSizeInBytes`
+   (`aws ecr describe-images --repository-name <runner repository> --image-ids imageTag=<deployed tag>`).
+   The database works out the minutes from the attempt's own start and end and copies the check the
+   runner reported (`none`, `captcha`, `email_code`, `login_wall` or `other`). The row holds no
+   person, employer or answer, is written once per attempt, and does not count toward opening a
+   route. To read the pilot's cost:
+   `SELECT ats, count(*), avg(runner_minutes), max(image_bytes), count(*) FILTER (WHERE check_met <> 'none') AS stopped FROM send_pilot_run_measures GROUP BY ats;`
 5. **Review.** A reviewer reads the deployed commit's send path and the 20 runs, then:
    `SELECT app_record_pilot_review('<ats>', '<route>', '<deployed commit sha>', '<YYYY-MM-DD>', '<staff>', '<trace>');`
    It counts only if it names the commit that is deployed now (the deploy passes

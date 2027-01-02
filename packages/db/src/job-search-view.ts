@@ -9,6 +9,7 @@ import { linkOnSourceHost } from './job-link-host.js';
 import { isStatedPay } from './pay.js';
 import { uuidArray } from './sql-arrays.js';
 import { lastSeenJ } from './last-seen.js';
+import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
 // The facet counts (part 4) ride on this barrel line: db/src/index.ts is at the max-lines limit.
@@ -187,7 +188,8 @@ export async function hydrateRoles(
     FROM jobs j LEFT JOIN job_sources so ON so.id = j.source_id
     LEFT JOIN company_boards b ON b.id = j.board_id
     WHERE j.role_id = ANY(${uuidArray(roleIds)}) AND j.closed_at IS NULL
-      AND (j.board_id IS NULL OR b.confirmed_via IS NOT NULL)`);
+      AND (j.board_id IS NULL OR b.confirmed_via IS NOT NULL)
+      AND ${notAutoFlagged('j')}`);
   const byRole = new Map<string, CopyRow[]>();
   for (const c of copies.rows) byRole.set(c.role_id, [...(byRole.get(c.role_id) ?? []), c]);
   for (const h of heads.rows) out.set(h.role_id, viewOf(h, byRole.get(h.role_id) ?? []));

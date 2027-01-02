@@ -204,8 +204,8 @@ export const applicationsDetail = defineContract({
 
 /**
  * The Manual-lane copy sheet (T-732 §3, §4): the posting link and the prepared answers as text,
- * for a user who submits on the employer's site by hand. Only in `manual_prep`; anything else is
- * a 409. S3 answers come back hidden, with no value: the only way to read one is
+ * for a user who submits on the employer's site by hand. Only in `manual_prep`, or in review after
+ * an automatic attempt was handed back to the person (T-759 AC 4); anything else is a 409. S3 answers come back hidden, with no value: the only way to read one is
  * `applications.copySheetField`, one field per request, behind step-up.
  */
 const CopySheetRow = z.discriminatedUnion('kind', [

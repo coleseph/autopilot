@@ -59,6 +59,11 @@ export interface Unscheduled {
 
 /** Function name → why no schedule runs it. */
 export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Object.freeze({
+  runBootstrap: {
+    reason:
+      'the operator command pnpm ops:bootstrap-jobs, run by hand for the first load of the job database',
+    owner: 'T-834',
+  },
   runVisibilityReminders: {
     reason:
       'called by the visibility.expire job right after runVisibilityExpire, so the two share one schedule',

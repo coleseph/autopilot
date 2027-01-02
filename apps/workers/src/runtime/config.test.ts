@@ -1,7 +1,13 @@
 /** T-701 part 1b worker boot config: role requirements, groups, prod refusal, value-free errors. */
 import { ConfigError, formatConfigError } from '@autopilot/config';
 import { describe, expect, it } from 'vitest';
-import { devEnv, fakeStripeKey, GMAIL_ENV, stagingEnv } from './__fixtures__/env.js';
+import {
+  AUTO_RUNNER_ENV,
+  devEnv,
+  fakeStripeKey,
+  GMAIL_ENV,
+  stagingEnv,
+} from './__fixtures__/env.js';
 import { loadWorkerConfig, ROLE_REQUIRED_OUTSIDE_DEV, WORKER_GROUPS } from './config.js';
 
 const issuesOf = (env: Record<string, string | undefined>) => {
@@ -87,6 +93,30 @@ describe('worker boot config (T-701 AC 3)', () => {
       const out = paths({ ...devEnv(role), AWS_REGION: 'us-east-1', [first]: value });
       for (const k of rest) expect(out).toContain(k);
     }
+  });
+
+  it('T-759: the runner launcher is for the general role, with subnets for every hiring system and no other', () => {
+    expect(paths(stagingEnv('general'))).toEqual([]);
+    expect(paths({ ...stagingEnv('privacy'), ...AUTO_RUNNER_ENV }).sort()).toEqual(
+      Object.keys(AUTO_RUNNER_ENV).sort(),
+    );
+    const subnets = (v: unknown) =>
+      paths({ ...stagingEnv('general'), AUTO_RUNNER_SUBNETS: JSON.stringify(v) });
+    const ok = {
+      greenhouse: ['subnet-0a1b2c3d'],
+      lever: ['subnet-0a1b2c3e'],
+      ashby: ['subnet-0a1b2c3f'],
+    };
+    expect(subnets(ok)).toEqual([]);
+    expect(subnets({ greenhouse: ok.greenhouse, lever: ok.lever })).toEqual([
+      'AUTO_RUNNER_SUBNETS',
+    ]);
+    expect(subnets({ ...ok, ashby: [] })).toEqual(['AUTO_RUNNER_SUBNETS']);
+    expect(subnets({ ...ok, workday: ['subnet-0a1b2c40'] })).toEqual(['AUTO_RUNNER_SUBNETS']);
+    expect(subnets({ ...ok, lever: ['10.31.1.0/24'] })).toEqual(['AUTO_RUNNER_SUBNETS']);
+    expect(paths({ ...stagingEnv('general'), AUTO_RUNNER_SUBNETS: 'not json' })).toEqual([
+      'AUTO_RUNNER_SUBNETS',
+    ]);
   });
 
   it('the crawl store is IAM over TLS outside dev and test (T-703 part 2b)', () => {

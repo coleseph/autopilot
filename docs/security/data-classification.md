@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-193 tables, 2093 columns: 5 S3, 111 S2, 1130 S1, 847 S0.
+194 tables, 2103 columns: 5 S3, 111 S2, 1133 S1, 854 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -164,6 +164,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_runs`](#send_pilot_runs) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_run_measures`](#send_pilot_run_measures) | Platform | system | yes | S1 | T-759 | kept |
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
@@ -2990,6 +2991,25 @@ Watched pilot runs (T-959): ids and verdicts only, no answers. Append-only.
 | `check_class` | S0 |  |  |
 | `confirmed_on_page` | S0 |  |  |
 | `confirmed_by_email` | S0 |  |  |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
+
+#### send_pilot_run_measures
+
+Owner **system** · RLS **yes** · item T-759 · retention: kept
+
+What a watched runner attempt cost (T-759 AC 8): numbers and closed words only, no person and no answer. Append-only; written only by app_record_pilot_measure.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `attempt_id` | S1 |  |  |
+| `runner_minutes` | S0 |  | from the attempt's start to its end, computed by the definer |
+| `image_bytes` | S0 |  | size of the runner image, given by the operator |
+| `check_met` | S0 |  | none \| captcha \| email_code \| login_wall \| other |
 | `recorded_by` | S1 |  |  |
 | `trace_id` | S1 |  |  |
 | `recorded_at` | S0 |  |  |

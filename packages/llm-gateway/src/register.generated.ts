@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '85887ce528d352b6082e90af6b3abb4076afd46004faa52eabcb0642983f720e';
+export const REGISTER_HASH = '33e3113bf281026d2a7932345b57603b8441276307d302396f3d1818b3523105';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1695,6 +1695,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'send_pilot_reviews.reviewed_on': { cls: 'S0', flags: '' },
   'send_pilot_reviews.route': { cls: 'S0', flags: '' },
   'send_pilot_reviews.trace_id': { cls: 'S1', flags: '' },
+  'send_pilot_run_measures.ats': { cls: 'S0', flags: '' },
+  'send_pilot_run_measures.attempt_id': { cls: 'S1', flags: '' },
+  'send_pilot_run_measures.check_met': { cls: 'S0', flags: '' },
+  'send_pilot_run_measures.id': { cls: 'S0', flags: '' },
+  'send_pilot_run_measures.image_bytes': { cls: 'S0', flags: '' },
+  'send_pilot_run_measures.recorded_at': { cls: 'S0', flags: '' },
+  'send_pilot_run_measures.recorded_by': { cls: 'S1', flags: '' },
+  'send_pilot_run_measures.route': { cls: 'S0', flags: '' },
+  'send_pilot_run_measures.runner_minutes': { cls: 'S0', flags: '' },
+  'send_pilot_run_measures.trace_id': { cls: 'S1', flags: '' },
   'send_pilot_runs.ats': { cls: 'S0', flags: '' },
   'send_pilot_runs.attempt_id': { cls: 'S1', flags: '' },
   'send_pilot_runs.check_class': { cls: 'S0', flags: '' },
