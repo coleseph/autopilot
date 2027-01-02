@@ -88,6 +88,8 @@ describe('onboarding start card (T-853 D3)', () => {
       unresolvedCompanyNames: [],
       visaSponsorshipNeeded: true,
       startDate: null,
+      careerStage: 'student',
+      graduation: '2027-05',
     };
     const body = startPreferences(
       { titleIds: [T1], firstTitle: 'x', place: 'Denver, CO', modes: ['remote'] },
@@ -98,6 +100,8 @@ describe('onboarding start card (T-853 D3)', () => {
       workTypes: ['permanent'],
       visaSponsorshipNeeded: true,
       excludedCompanyNames: ['Acme'],
+      careerStage: 'student',
+      graduation: '2027-05',
       locations: [{ text: 'Denver, CO' }],
       workModes: ['remote'],
     });

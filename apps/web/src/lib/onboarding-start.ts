@@ -85,6 +85,9 @@ export function startPreferences(input: StartInput, current: Preferences): Prefe
     relocationOk: current.relocationOk,
     companySizes: [...current.companySizes],
     industries: [...current.industries],
+    // T-854: the career stage and graduation month are kept as saved.
+    careerStage: current.careerStage,
+    graduation: current.graduation,
     // As the preferences page sends them: by name, resolved again by the server.
     excludedCompanyNames: [
       ...current.excludedCompanies.map((c) => c.name),
