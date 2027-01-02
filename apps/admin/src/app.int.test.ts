@@ -97,7 +97,7 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     }
   };
   // The app limits each address to 120 requests a minute; this file sends more than that, so the caller's
-  // address changes every 100 requests (the limit itself is tested in its own place).
+  // address changes every 100 requests (the limit itself is tested below).
   let sent = 0;
   const call = async (
     method: 'GET' | 'POST',
@@ -215,6 +215,23 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     await app.close();
     await conn.close();
     await ctx.drop();
+  });
+
+  it('answers 429 once one address has sent more than 120 requests in a minute (T-828 follow-up)', async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 125; i += 1) {
+      codes.push(
+        (await app.inject({ method: 'GET', url: '/auth/login', remoteAddress: '10.9.9.9' }))
+          .statusCode,
+      );
+    }
+    expect(codes.slice(0, 120).every((c) => c !== 429)).toBe(true);
+    expect(codes.slice(120)).toContain(429);
+    // Another address is not held back by it.
+    expect(
+      (await app.inject({ method: 'GET', url: '/auth/login', remoteAddress: '10.9.9.10' }))
+        .statusCode,
+    ).not.toBe(429);
   });
 
   it('sends the browser to the identity provider with a sealed state cookie and refuses a replayed or forged state', async () => {

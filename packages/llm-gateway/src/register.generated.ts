@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '81455c330b0004b2a53f3484a38e1a5db46532d1ba72d637401da67e5284b006';
+export const REGISTER_HASH = '01cc2bf8a3f965715e4c6205568e09ac550f808fa5e175801e0545bd15d4f8ec';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -667,6 +667,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'event_registrations.device_check': { cls: 'S1', flags: '' },
   'event_registrations.event_id': { cls: 'S1', flags: '' },
   'event_registrations.id': { cls: 'S1', flags: '' },
+  'event_registrations.reminders_sent': { cls: 'S1', flags: '' },
   'event_registrations.state': { cls: 'S1', flags: '' },
   'event_registrations.updated_at': { cls: 'S1', flags: '' },
   'event_registrations.user_id': { cls: 'S1', flags: '' },
@@ -1641,6 +1642,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'saved_search_alerts.role_id': { cls: 'S0', flags: '' },
   'saved_search_alerts.search_id': { cls: 'S1', flags: '' },
   'saved_search_alerts.user_id': { cls: 'S1', flags: '' },
+  'saved_search_boards.board_id': { cls: 'S0', flags: '' },
+  'saved_search_boards.roles': { cls: 'S1', flags: '' },
+  'saved_search_boards.search_id': { cls: 'S1', flags: '' },
+  'saved_search_boards.user_id': { cls: 'S1', flags: '' },
+  'saved_searches.boards_checked_at': { cls: 'S1', flags: '' },
   'saved_searches.by_email': { cls: 'S1', flags: '' },
   'saved_searches.by_push': { cls: 'S1', flags: '' },
   'saved_searches.cadence': { cls: 'S1', flags: '' },

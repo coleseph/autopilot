@@ -16,12 +16,15 @@ function isKnownRoute(route: string): boolean {
   return m !== null && MOBILE_SCREENS.includes('applications/[applicationId]');
 }
 
+/** Pages with no phone screen (web-only parity rows): the phone opens them in the browser. */
+const WEB_ONLY_LINKS: readonly string[] = ['/events/'];
+
 function kindLinks(): string[] {
   const file = path.resolve(__dirname, '../../../workers/src/notify/kinds.ts');
   const text = readFileSync(file, 'utf8');
-  return [...text.matchAll(/^\s*link: [`'](\/[^`']*)[`'],/gmu)].map((m) =>
-    (m[1] ?? '').replace('${applicationId}', ID),
-  );
+  return [...text.matchAll(/^\s*link: [`'](\/[^`']*)[`'],/gmu)]
+    .map((m) => (m[1] ?? '').replace('${applicationId}', ID))
+    .filter((link) => !WEB_ONLY_LINKS.some((p) => link.startsWith(p)));
 }
 
 describe('links from email and the web (T-915)', () => {

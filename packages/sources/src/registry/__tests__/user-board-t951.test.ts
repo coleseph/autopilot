@@ -109,6 +109,16 @@ describe('a page a user adds is refused when it is private or forbidden (T-951)'
   });
 });
 
+describe('a board an operator retired is not added again (T-828 D7)', () => {
+  it('T-828 D7: the request is refused with the closed code the page already has', async () => {
+    const { rt } = runtime();
+    const store = new MemoryStore();
+    store.addUserBoard = () => Promise.resolve({ created: false, confirmed: false, retired: true });
+    const r = await addUserBoard({ ...rt, store }, input('https://boards.greenhouse.io/gone-co'));
+    expect(r).toEqual({ status: 'rejected', reason: 'unsupported' });
+  });
+});
+
 describe('what a user adds cannot lead the crawler to a forbidden site or to nothing (T-951)', () => {
   it('T-951 AC 3: a page that redirects to LinkedIn, Indeed or Glassdoor is refused and never followed', async () => {
     for (const target of [

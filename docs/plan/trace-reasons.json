@@ -201,11 +201,6 @@
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 3 (the last-day opening in the simulated fair) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-830 AC 4": {
-    "kind": "later-part",
-    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 4 is Lever EU boards and their own budget (part 3); that part names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-854 AC 1": {
     "kind": "later-part",
     "reason": "T-854 lands in parts (part 1 is the reader of internships, co-ops, graduate programmes and entry level jobs, the intern titles, and the three-years label); AC 1 is the student's first ten results: the ordering rule is built and tested (early-career-fit.ts, part 2a); the profile question is built (part 2b); part 3 stores the kind on each job at the rules step (a jobs column) and orders search by orderForStage, and replaces this entry",
