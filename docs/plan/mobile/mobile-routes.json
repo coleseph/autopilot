@@ -116,6 +116,7 @@
   "roles.get",
   "roles.hide",
   "roles.marked",
+  "roles.apply",
   "roles.save",
   "selfId.get",
   "selfId.put",

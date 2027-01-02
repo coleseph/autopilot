@@ -5,6 +5,7 @@
 import {
   callRoute,
   introAnswersDelete,
+  introAnswersDismiss,
   introAnswersEdit,
   introAnswersList,
   introAnswersRequest,
@@ -47,6 +48,14 @@ export function editIntroAnswer(
 export function deleteIntroAnswer(call: Call, versionId: string): Promise<Outcome<true>> {
   return call(async (opts) => {
     await callRoute(introAnswersDelete, { params: { versionId } }, opts);
+    return true as const;
+  });
+}
+
+/** Removes a finished request (one that did not come out) from the list. */
+export function dismissIntroRequest(call: Call, requestId: string): Promise<Outcome<true>> {
+  return call(async (opts) => {
+    await callRoute(introAnswersDismiss, { params: { requestId } }, opts);
     return true as const;
   });
 }

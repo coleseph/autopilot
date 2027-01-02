@@ -6,6 +6,8 @@ const state = {
   due: [] as { searches: { id: string }[]; skipped: number }[],
   matched: [] as string[],
   ceiling: 100,
+  boardDue: [] as string[][],
+  boardsListed: [] as string[],
 };
 vi.mock('@autopilot/db', () => ({
   indexCeiling: () => Promise.resolve(state.ceiling),
@@ -14,9 +16,14 @@ vi.mock('@autopilot/db', () => ({
     state.matched.push(s.id);
     return Promise.resolve(2);
   },
+  dueBoardSearches: () => Promise.resolve((state.boardDue.shift() ?? []).map((id) => ({ id }))),
+  refreshSearchBoards: (_tx: unknown, s: { id: string }) => {
+    state.boardsListed.push(s.id);
+    return Promise.resolve();
+  },
 }));
 
-const { runSavedSearchMatch } = await import('./match.js');
+const { runSavedSearchBoards, runSavedSearchMatch } = await import('./match.js');
 const it = originIt(vitestIt);
 
 function data() {
@@ -70,5 +77,31 @@ describe('saved-search.match job (T-963 part 2)', () => {
     ];
     const out = await runSavedSearchMatch({ data: data().data, batch: 1, maxBatches: 2 });
     expect(out.batches).toBe(2);
+  });
+});
+
+describe('saved-search boards pass (T-963 board demand)', () => {
+  it('lists the boards of every due search in the saved_search_match scope, a batch at a time', async () => {
+    state.boardDue = [['a', 'b'], ['c']];
+    state.boardsListed = [];
+    const d = data();
+    expect(await runSavedSearchBoards({ data: d.data, batch: 2 })).toBe(3);
+    expect(state.boardsListed).toEqual(['a', 'b', 'c']);
+    expect(new Set(d.scopes)).toEqual(new Set(['saved_search_match']));
+    expect(d.scopes).toHaveLength(2);
+  });
+
+  it('does nothing when no search is due, and stops when the signal aborts or the batch cap is met', async () => {
+    state.boardDue = [];
+    state.boardsListed = [];
+    expect(await runSavedSearchBoards({ data: data().data })).toBe(0);
+    state.boardDue = [['a']];
+    const ctl = new AbortController();
+    ctl.abort();
+    expect(await runSavedSearchBoards({ data: data().data }, { signal: ctl.signal })).toBe(0);
+    expect(state.boardsListed).toEqual([]);
+    state.boardDue = [['a'], ['b'], ['c']];
+    expect(await runSavedSearchBoards({ data: data().data, batch: 1, maxBatches: 2 })).toBe(2);
+    expect(state.boardsListed).toEqual(['a', 'b']);
   });
 });

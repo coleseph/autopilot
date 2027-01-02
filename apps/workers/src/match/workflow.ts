@@ -16,6 +16,7 @@
  *   profile's `last_matched_at`, and `saveMatches` drops the profile's matches on closed jobs.
  */
 import {
+  FILL_READY_SYSTEMS,
   LANE_POLICY_V2_VERSION,
   recallFilterFor,
   scoreFit,
@@ -72,7 +73,7 @@ const STALE_LANE_RECALL = 500;
 const WITHOUT_MODEL = ['over_budget', 'budget_unavailable', 'consent_required'] as const;
 
 export const DEFAULT_LANE_SETTINGS: LaneSettings = {
-  readyAdapters: new Set(['greenhouse']),
+  readyAdapters: FILL_READY_SYSTEMS,
   routeOpen: sendRouteOpen,
 };
 

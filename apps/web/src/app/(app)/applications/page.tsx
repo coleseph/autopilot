@@ -23,7 +23,7 @@ import {
 import {
   LANE_LABEL,
   PIPELINE_COLUMNS,
-  STATE_LABEL,
+  stateLabelOf,
   applyFilter,
   buildBoard,
   buildTable,
@@ -169,7 +169,7 @@ export default async function ApplicationsPage({ searchParams }: Props) {
       header: 'Status',
       cell: (a) => (
         <Badge tone={tone(a)}>
-          {STATE_LABEL[a.state]} ({columnOf(a.state).label})
+          {stateLabelOf(a)} ({columnOf(a.state).label})
         </Badge>
       ),
     },
@@ -249,7 +249,7 @@ export default async function ApplicationsPage({ searchParams }: Props) {
                     key={a.id}
                     href={`/applications/${a.id}`}
                     title={`${a.title}, ${a.company}`}
-                    status={<Badge tone={tone(a)}>{STATE_LABEL[a.state]}</Badge>}
+                    status={<Badge tone={tone(a)}>{stateLabelOf(a)}</Badge>}
                     meta={<Meta a={a} />}
                   />
                 ))

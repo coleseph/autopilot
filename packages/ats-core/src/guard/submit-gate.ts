@@ -12,7 +12,10 @@
  *   application. The switch is closed by default and a throw counts as closed.
  * - Every decision is logged with its trace id. There is no bypass.
  */
-import type { RegisteredHiringSystem as RegisteredSystem } from '@autopilot/core';
+import {
+  personSendsSystemOfHost,
+  type RegisteredHiringSystem as RegisteredSystem,
+} from '@autopilot/core';
 import { currentDeployment, type Deployment } from './deployment.js';
 import type { ChallengeClass } from '../dom/challenges.js';
 import { consoleGuardLogger, type GuardLogger } from './log.js';
@@ -82,6 +85,8 @@ export interface SubmitRequest {
 
 export type RefusalReason =
   | 'invalid_target'
+  // T-754 D2: a system where the person sends. Refused by name, before every other rule.
+  | 'person_sends_system'
   | 'non_prod_environment'
   | 'fixture_target_in_prod'
   | 'insecure_target'
@@ -129,6 +134,8 @@ function refuse(reason: RefusalReason, detail: string): SubmitDecision {
 export function checkTarget(deployment: Deployment, request: SubmitRequest): SubmitDecision | null {
   const host = normalizedHost(request.targetUrl);
   if (host === null) return refuse('invalid_target', 'target URL does not parse');
+  const personSends = personSendsSystemOfHost(host);
+  if (personSends !== null) return refuse('person_sends_system', personSends);
   const fixture = isFixtureHost(request.targetUrl);
   if (!deployment.isProd && !fixture) {
     return refuse('non_prod_environment', `not prod (${deployment.reasons.join('; ')})`);

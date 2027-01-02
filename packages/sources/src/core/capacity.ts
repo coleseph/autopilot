@@ -47,6 +47,15 @@ export const SEEDED_REGISTRY: readonly RegistryMixRow[] = [
     perCompanyHost: false,
   },
   {
+    ats: 'Lever EU',
+    host: 'api.eu.lever.co',
+    boards: 150,
+    meanPostings: 25,
+    pagesPerList: 1,
+    needsDetail: false,
+    perCompanyHost: false,
+  },
+  {
     ats: 'Ashby',
     host: 'api.ashbyhq.com',
     boards: 1_200,

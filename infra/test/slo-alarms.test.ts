@@ -22,6 +22,7 @@ import {
   T718_ALARM_IDS,
   badMinutesAt,
 } from '@autopilot/observability/alert-rules';
+import { STAFF_TASK_KINDS } from '@autopilot/contracts';
 import type { Stack } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
@@ -46,6 +47,30 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       return n.includes(`autopilot-dev-${id}"`) || n.includes(`-${id}"`);
     });
   const named = (id: string) => alarms.find((a) => a['AlarmName'] === `autopilot-dev-${id}`);
+
+  it('T-860 AC 4: the due-within-24-hours alarm clears by itself, and neither queue alarm names a kind, count, company or person', () => {
+    const overdue = named('staff-queue-overdue');
+    const dueSoon = named('staff-queue-due-soon');
+    expect(overdue).toMatchObject({ MetricName: 'staff.queue_overdue_kinds', Threshold: 1 });
+    expect(dueSoon).toMatchObject({
+      MetricName: 'staff.queue_due_soon_kinds',
+      Threshold: 1,
+      ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+      TreatMissingData: 'notBreaching',
+    });
+    expect(String(dueSoon?.['AlarmDescription'])).toContain('(ticket)');
+    expect(dueSoon?.['Dimensions']).toBeUndefined();
+    expect(overdue?.['Dimensions']).toBeUndefined();
+    for (const a of [overdue, dueSoon]) {
+      const text = String(a?.['AlarmDescription']);
+      expect(text).toContain('/queue');
+      for (const k of STAFF_TASK_KINDS) expect(text).not.toContain(k.kind);
+      // The only numbers are the minutes it held and the 24 hours of the promise window.
+      const numbers = text.match(/\d+/g) ?? [];
+      for (const n of numbers)
+        expect([String(OPS_ALARMS.staffQueueOverdueMinutes), '24']).toContain(n);
+    }
+  });
 
   it('T-828 AC 3: every crawl alarm is deployed switched off, with the numbers of CRAWL_MEASURES', () => {
     const m = CRAWL_MEASURES;
@@ -83,7 +108,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    const single = 14 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
+    const single = 17 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
     expect(n).toBe(single + CRAWL_ALARM_IDS.length + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
 
@@ -253,6 +278,13 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       Dimensions: [{ Name: 'outcome', Value: 'pot' }],
       Period: OPS_ALARMS.guestPotMinutes * 60,
       Threshold: 1,
+    });
+    // T-1014: three boards in a day that refuse our mail domain.
+    expect(named('mail-domain-refused')).toMatchObject({
+      MetricName: 'mail.address_refused',
+      Dimensions: [{ Name: 'outcome', Value: 'application' }],
+      Period: 86_400,
+      Threshold: 3,
     });
     expect(named('llm-budget-near-limit')).toMatchObject({
       MetricName: 'llm.budget.near_limit',

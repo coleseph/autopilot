@@ -55,6 +55,20 @@ describe('decide', () => {
     expect(outcome({ mainResult: 'failure' })).toBe('wait');
     expect(outcome({ mainResult: 'failure', labels: ['merge-queue', 'fixes-main'] })).toBe('merge');
   });
+  it('T-887: lets nothing past a red main, a missing review or a failed check because it goes first', () => {
+    const labels = ['merge-queue', 'goes-first'];
+    const failed = { 'ci-ok': 'failure', CodeQL: 'success' };
+    for (const f of [
+      { mainResult: 'failure' },
+      { review: { ok: false, why: 'no watchdog review yet' } as const },
+      { checks: failed, lockIsStale: true },
+      { checks: failed },
+      { slow: 'pending' } as const,
+    ]) {
+      expect(outcome({ ...f, labels })).not.toBe('merge');
+      expect(outcome({ ...f, labels })).toBe(outcome(f));
+    }
+  });
   it('re-runs a test lock that failed before the approval', () => {
     const checks = { 'ci-ok': 'failure', CodeQL: 'success' };
     expect(outcome({ checks, lockIsStale: true })).toBe('rerun');
@@ -116,6 +130,8 @@ describe('the log of a queue run', () => {
     expect(sayOf(prep, true)).toBe(
       'wait: it conflicts with main, and main is taken in once the train has landed',
     );
+    // A car of that train: it conflicts with main until its turn comes, and that is nobody's work.
+    expect(sayOf(prep, true, true)).toMatch(/^wait: the train that is landing gives it main/u);
     expect(sayOf({ do: 'merge' }, false)).toBe('ready');
   });
 });

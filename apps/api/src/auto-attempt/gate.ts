@@ -122,6 +122,20 @@ async function coverSend(
   }
 }
 
+/**
+ * T-1022: a page with an invisible check and a closed switch goes to the person's own send, with
+ * the reason they read for any check. Called in the transaction that read the switch.
+ */
+export async function checkToReview(tx: Tx, applicationId: string): Promise<void> {
+  await applyTransition(tx, {
+    applicationId,
+    event: 'demote_lane',
+    actor: 'worker:auto_runner',
+    reason: 'captcha_or_login_wall',
+    trace: currentOrigin(),
+  });
+}
+
 /** Applies `start_submit` through the state machine, stamping the approval that covered the send (D2). */
 export async function startSubmit(
   tx: Tx,
@@ -158,8 +172,12 @@ export async function sendRoute(
   userId: string,
 ): Promise<{ readonly allowed: boolean; readonly passiveChecks: boolean }> {
   try {
-    if (isFixtureHost(new URL(app.applyUrl)))
-      return { allowed: await opts.autoAvailable(userId), passiveChecks: false };
+    if (isFixtureHost(new URL(app.applyUrl))) {
+      const allowed = await opts.autoAvailable(userId);
+      // Only an exact `true` opens, and only with the route itself open (T-1022).
+      const passive = allowed && (await opts.fixturePassiveChecks?.(userId)) === true;
+      return { allowed, passiveChecks: passive };
+    }
     return await opts.sendRouteAllows(tx, app.ats);
   } catch {
     return { allowed: false, passiveChecks: false };

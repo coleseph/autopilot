@@ -10,6 +10,7 @@ const it = originIt(vitestIt);
 const db = vi.hoisted(() => ({
   createIntroRequest: vi.fn(),
   deleteIntroVersion: vi.fn(),
+  dismissIntroRequest: vi.fn(),
   enqueueIntroAnswer: vi.fn(),
   introVersionOwned: vi.fn(),
   listIntroRequests: vi.fn(),
@@ -149,5 +150,19 @@ describe('introduction service', () => {
     );
     db.deleteIntroVersion.mockResolvedValueOnce(false);
     expect(await code(svc.delete(tx, U, 'gone'))).toBe('not_found:Not found');
+  });
+
+  it('dismisses a finished request and audits it, and says not found when there was none', async () => {
+    db.dismissIntroRequest.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await svc.dismiss(tx, U, 'r1');
+    expect(db.auditIntroAction).toHaveBeenCalledWith(
+      expect.anything(),
+      U,
+      'intro.dismissed',
+      'intro_request',
+      'r1',
+      expect.any(String),
+    );
+    expect(await code(svc.dismiss(tx, U, 'r1'))).toBe('not_found:Not found');
   });
 });

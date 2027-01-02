@@ -3,6 +3,7 @@ export * from './employer.js';
 export * from './employer-verifier.js';
 export * from './employer-listing.js';
 export * from './in-app-delivery.js';
+export * from './employer-affiliations.js';
 export * from './employer-claims.js';
 export * from './employer-search.js';
 export * from './shared-copy-care.js';

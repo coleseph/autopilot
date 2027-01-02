@@ -51,6 +51,12 @@ export function laneOf(ats: string): CrawlLane {
 /** The T-714 host the board is fetched from, lower case; `unknown` when nothing names one. */
 export function hostKeyOf(board: BoardKeyInput): string {
   const { ats } = board;
+  // T-830 AC 4: a Lever board on the EU host has its own host, so its own budget.
+  if (
+    ats === 'lever' &&
+    /^https?:\/\/(?:jobs|api)\.eu\.lever\.co(?:[/:?#]|$)/i.test(board.url ?? '')
+  )
+    return 'api.eu.lever.co';
   const fixed = Object.hasOwn(FIXED_HOSTS, ats) ? FIXED_HOSTS[ats] : undefined;
   if (fixed !== undefined) return fixed;
   if (ats === 'recruitee') return `${board.slug.toLowerCase()}.recruitee.com`;

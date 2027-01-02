@@ -6,9 +6,27 @@
  * either. A cache that is down is a miss; the meter has charged the permit before this is asked.
  */
 import { createHash } from 'node:crypto';
-import { RADII_KM, type StartFacts, type Widening } from '@autopilot/contracts';
-import { countStart, possibleWidenings, similarTitles, type StartClass } from '@autopilot/core';
-import { countStartClasses, placesWithin, type DataAccessHandle } from '@autopilot/db';
+import {
+  MAX_SAMPLE_JOBS,
+  RADII_KM,
+  type StartFacts,
+  type StartJob,
+  type Widening,
+} from '@autopilot/contracts';
+import {
+  countStart,
+  fitsNow,
+  possibleWidenings,
+  similarTitles,
+  type StartClass,
+} from '@autopilot/core';
+import {
+  countStartClasses,
+  placesWithin,
+  startCandidates,
+  startCards,
+  type DataAccessHandle,
+} from '@autopilot/db';
 import { yearlyPay } from '@autopilot/contracts';
 import type { KvStore } from '@autopilot/kv';
 import { errorClassOf } from '@autopilot/observability';
@@ -45,8 +63,60 @@ async function circles(
   return [...out].map(([id, inside]) => ({ id, inside }));
 }
 
+/** The newest roles looked at for the samples, and how many when fewer than five of them fit (D6). */
+const FIRST_LOOK = 200;
+const SECOND_LOOK = 1_000;
+
+type CountQuery = Parameters<typeof countStartClasses>[1];
+type Cards = Awaited<ReturnType<typeof startCards>>;
+
+/** Up to five cards, one for each company, newest first; `ids` are in that order already. */
+function distinctCompanies(cards: Cards): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const c of cards) {
+    const company = c.company.trim().toLowerCase();
+    if (seen.has(company)) continue;
+    seen.add(company);
+    out.push(c.id);
+    if (out.length === MAX_SAMPLE_JOBS) break;
+  }
+  return out;
+}
+
+const toJob = (c: Cards[number]): StartJob => ({
+  id: c.id,
+  title: c.title,
+  company: c.company,
+  place: c.place,
+  pay:
+    c.payMin === null && c.payMax === null
+      ? null
+      : { min: c.payMin, max: c.payMax, period: 'year' },
+  postedAt: c.postedAt,
+});
+
 const keyOf = (q: object): string =>
   `start-count:${createHash('sha256').update(JSON.stringify(q)).digest('hex')}`;
+
+/** The ids of up to five jobs that fit, from different companies, newest first (D6). */
+async function samples(
+  data: Pick<DataAccessHandle, 'withStartCountTx'>,
+  query: CountQuery,
+  facts: StartFacts,
+  widenings: readonly Widening[],
+): Promise<string[]> {
+  return data.withStartCountTx(async (tx) => {
+    let picked: string[] = [];
+    for (const look of [FIRST_LOOK, SECOND_LOOK]) {
+      const found = await startCandidates(tx, query, look);
+      const ids = found.filter((c) => fitsNow(c.role, facts, widenings)).map((c) => c.roleId);
+      picked = distinctCompanies(await startCards(tx, ids));
+      if (picked.length === MAX_SAMPLE_JOBS || found.length < look) break;
+    }
+    return picked;
+  });
+}
 
 function createStartSearch(deps: {
   readonly data: Pick<DataAccessHandle, 'withGlobalReadTx' | 'withStartCountTx'>;
@@ -85,17 +155,20 @@ function createStartSearch(deps: {
       const places = (await circles(data, facts, widenings)).sort((a, b) =>
         a.id.localeCompare(b.id),
       );
-      const classes = await classesOf({
+      const query: CountQuery = {
         titles: [...new Set([...mine, ...offered])].sort(),
         places,
         states: [...(facts.where?.value.states ?? [])].sort(),
         wish: facts.lowestPay ? yearlyPay(facts.lowestPay.value) : null,
         lowered: lower?.kind === 'lower_pay' ? yearlyPay(lower.pay) : null,
-      });
-      // The samples are part 3 (D6); until then there are none.
-      return { ...countStart(classes, facts, widenings), sample: [] };
+      };
+      const counts = countStart(await classesOf(query), facts, widenings);
+      const sample = counts.fits > 0 ? await samples(data, query, facts, widenings) : [];
+      return { ...counts, sample };
     },
-    jobs: () => Promise.resolve([]),
+    async jobs(permit): Promise<readonly StartJob[]> {
+      return (await data.withStartCountTx((tx) => startCards(tx, permit.ids))).map(toJob);
+    },
   };
 }
 
