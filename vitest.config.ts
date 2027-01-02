@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { EvenShards } from './tools/test/even-shards.ts';
 
 // Coverage instrumentation slows the compiler-based tests several times over (T-808).
 const coverageRun = process.argv.includes('--coverage');
@@ -15,6 +16,7 @@ const exclude = [
 
 export default defineConfig({
   test: {
+    sequence: { sequencer: EvenShards },
     // T-808: `pnpm test:coverage` and `pnpm test:integration:coverage` write coverage-final.json per
     // project; tools/ci/coverage.ts merges them and enforces the floors in coverage-floors.json.
     coverage: {
