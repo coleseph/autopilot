@@ -82,6 +82,22 @@ describe('serializeError', () => {
     expect(out.code).toBe('22P02');
   });
 
+  it('T-105: a failed query keeps its statement and loses every bound value', () => {
+    // The shape of DrizzleQueryError (drizzle-orm 0.45): no code of its own, values in the message.
+    const err = new Error(
+      'Failed query: insert into t (a, b) values ($1, $2)\nparams: Plantedco,187654,two\nlines',
+      { cause: Object.assign(new Error('value "Plantedco"'), { code: '22008' }) },
+    );
+    for (const env of ['prod', 'dev']) {
+      const out = serializeError(err, { env });
+      expect(out.message).toBe(
+        'Failed query: insert into t (a, b) values ($1, $2)\nparams: [SCRUBBED:params]',
+      );
+      expect(out.cause?.code).toBe('22008');
+      expect(JSON.stringify(out)).not.toMatch(/Plantedco|187654|two/);
+    }
+  });
+
   it('omits the stack when the logger env is prod, even without NODE_ENV', () => {
     expect(serializeError(new Error('x'), { env: 'prod' }).stack).toBeUndefined();
     expect(serializeError(new Error('x'), { env: 'dev' }).stack).toBeDefined();
