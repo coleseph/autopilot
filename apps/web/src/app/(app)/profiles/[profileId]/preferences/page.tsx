@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { loadPreferences } from '../../../../../lib/profiles-api.js';
 import {
+  CAREER_STAGE_CHOICES,
   COMPANY_SIZES,
   WORK_MODES,
   WORK_TYPES,
@@ -171,6 +172,10 @@ export default async function PreferencesPage({ params, searchParams }: Props) {
             ))}
           </fieldset>
           <Tri id="relocationOk" label="Open to relocating" value={p.relocationOk} />
+          <p className="note">
+            We look anywhere in the countries of the places you list, and at remote jobs. To look in
+            another country, add a place there.
+          </p>
         </fieldset>
         <fieldset>
           <legend>Companies</legend>
@@ -223,6 +228,35 @@ export default async function PreferencesPage({ params, searchParams }: Props) {
               {p.unresolvedCompanyNames.join(', ')}.
             </p>
           )}
+        </fieldset>
+        <fieldset>
+          <legend>Where you are now</legend>
+          {[['', 'Not said'], ...CAREER_STAGE_CHOICES].map(([key, label]) => (
+            <label key={key}>
+              <input
+                type="radio"
+                name="careerStage"
+                value={key}
+                defaultChecked={(p.careerStage ?? '') === key}
+              />{' '}
+              {label}
+            </label>
+          ))}
+          <Field
+            id="graduation"
+            label="Month you finish or finished studying"
+            hint="Leave empty if it does not apply."
+            error={errors.graduation}
+          >
+            <input
+              id="graduation"
+              name="graduation"
+              type="month"
+              defaultValue={p.graduation ?? ''}
+              aria-invalid={errors.graduation === undefined ? undefined : true}
+              aria-describedby={describedBy('graduation', true, errors.graduation)}
+            />
+          </Field>
         </fieldset>
         <fieldset>
           <legend>Work authorization and timing</legend>

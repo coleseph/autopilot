@@ -6,6 +6,7 @@
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
 import {
   FIRST_COVER_NOTE,
+  NO_COVER_PLACE_NOTE,
   PLACEMENT_REASONS_HEADING,
   REVIEW_DONE_TEXT,
 } from '@autopilot/app-client/review';
@@ -160,5 +161,19 @@ describe('client key (T-919)', () => {
     expect(clientKeyOf('0123456789abcdef0123456789abcdef')).toBe(
       '01234567-89ab-4def-8123-456789abcdef',
     );
+  });
+});
+
+describe('no place for a cover letter (T-982)', () => {
+  it('T-982 AC 5: says why there is no letter, and Approve still works', async () => {
+    const { calls } = await rig({
+      [`GET ${BASE}`]: ok(review({ coverLetter: null, noCoverPlace: true })),
+      [`POST ${BASE}/approve`]: APPROVED,
+    });
+    expect(await screen.findByText(NO_COVER_PLACE_NOTE)).toBeOnTheScreen();
+    await userEvent.press(await screen.findByRole('button', { name: 'Approve' }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `POST ${BASE}/approve`)).toBe(true);
+    });
   });
 });

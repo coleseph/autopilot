@@ -59,7 +59,15 @@ describe('T-822 AC 4: a shape change is reported per hiring system', () => {
 
 describe('T-822: the alarm list names every board connector', () => {
   it('has one vendor for each hiring system the crawl reads', () => {
-    const systems = ['greenhouse', 'lever', 'ashby', 'smartrecruiters', 'recruitee', 'workable'];
+    const systems = [
+      'greenhouse',
+      'lever',
+      'ashby',
+      'smartrecruiters',
+      'recruitee',
+      'workable',
+      'teamtailor',
+    ];
     const registry = boardConnectors();
     expect(systems.filter((ats) => registry.forAts(ats) !== undefined)).toEqual(systems);
     expect(registry.sources()).toHaveLength(systems.length);

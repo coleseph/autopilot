@@ -104,6 +104,39 @@ describe.skipIf(DATABASE_URL === undefined)('T-507 outcome analytics', () => {
     expect(stage.rows[0]?.stage_reached).toBe('submitted');
   });
 
+  it('T-982: an application whose form has no place for a letter counts neither way', async () => {
+    const u = randomUUID();
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
+      u,
+      `w_nop${u.slice(0, 4)}`,
+      'nop@example.test',
+    ]);
+    const form = (
+      await tdb.pool.query<{ id: string }>(
+        "INSERT INTO form_schemas (ats, signature, schema, source, version) VALUES ('lever', 'nop', $1::jsonb, 'api', 1) RETURNING id",
+        [JSON.stringify({ version: 1, ats: 'lever', source: 'api', fields: [] })],
+      )
+    ).rows[0]?.id as string;
+    const job = (
+      await tdb.pool.query<{ id: string }>(
+        "INSERT INTO jobs (title, terms_flags, content_hash, form_schema_id) VALUES ('No letter', $1::jsonb, 'nop1', $2) RETURNING id",
+        [JSON.stringify(TEST_TERMS_FLAGS), form],
+      )
+    ).rows[0]?.id as string;
+    const id = await seedApplication(tdb.pool, {
+      userId: u,
+      state: 'interviewing',
+      submittedAt: new Date(),
+    });
+    await tdb.pool.query('UPDATE applications SET job_id = $2 WHERE id = $1', [id, job]);
+    await withUserTx(db, u, (tx) => refreshOutcomeFacts(tx, u));
+    expect((await facts(u))[0]?.coverLetter).toBe(false);
+    await withUserTx(db, u, (tx) =>
+      refreshOutcomeFacts(tx, u, { formHasNoCoverPlace: () => true }),
+    );
+    expect((await facts(u))[0]?.coverLetter).toBeNull();
+  });
+
   it('is repeatable and isolated per user', async () => {
     await withUserTx(db, a, (tx) => refreshOutcomeFacts(tx, a));
     expect(await facts(a)).toHaveLength(4);

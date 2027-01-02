@@ -7,8 +7,11 @@ import {
   applicationsReview,
   applicationsReviewApprove,
   applicationsReviewApproveCover,
+  applicationsMarkSent,
   applicationsReviewEdit,
   applicationsReviewSkip,
+  applicationsSendPress,
+  applicationsPressOffer,
   applicationsResumeFile,
   applicationsSnapshot,
 } from '@autopilot/contracts';
@@ -109,6 +112,10 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
       return { result };
     },
   });
+  defineRoute(app, applicationsMarkSent, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: (c) => svc.markSent(need(c.principal, 'principal').userId, c.params.applicationId),
+  });
   defineRoute(app, applicationsReviewEdit, {
     ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
     handler: (c) =>
@@ -142,6 +149,29 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
         c.params.applicationId,
         c.body,
       ),
+  });
+  defineRoute(app, applicationsPressOffer, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: async (c) => {
+      const view = await svc.sendView(
+        need(c.tx, 'transaction'),
+        need(c.principal, 'principal').userId,
+        c.params.applicationId,
+      );
+      if (view === null) throw new AppError('not_found', 'application not found');
+      return view;
+    },
+  });
+  defineRoute(app, applicationsSendPress, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: (c) => {
+      const principal = need(c.principal, 'principal');
+      // Where the person pressed comes from the session's audience, never from the request.
+      return svc.sendPress(need(c.tx, 'transaction'), principal.userId, c.params.applicationId, {
+        ...c.body,
+        client: principal.audience === 'mobile' ? 'mobile' : 'web',
+      });
+    },
   });
   defineRoute(app, applicationsReviewSkip, {
     ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),

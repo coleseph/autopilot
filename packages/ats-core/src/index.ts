@@ -1,6 +1,7 @@
 export * from './guard/index.js';
 export * from './form/schema.js';
 export * from './form/host.js';
+export * from './form/cover-slot.js';
 export * from './form/signature.js';
 export * from './dom/snapshot.js';
 export * from './dom/challenges.js';
@@ -13,6 +14,7 @@ export * from './driver/playwright.js';
 export * from './driver/dom.js';
 export * from './run/trace.js';
 export * from './run/execute.js';
+export * from './run/issues.js';
 export * from './run/submit.js';
 export * from './adapter.js';
 export * from './plan/wire.js';

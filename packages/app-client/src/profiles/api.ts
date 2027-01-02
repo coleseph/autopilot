@@ -134,10 +134,19 @@ export function searchTitles(call: Call, q: string): Promise<Outcome<TitleSearch
 
 export function loadPreferences(call: Call, profileId: string): Promise<Outcome<Preferences>> {
   return call(async (opts) => {
-    const p: Omit<Preferences, 'workTypes'> & Partial<Pick<Preferences, 'workTypes'>> =
-      await callRoute(preferencesGet, { params: { profileId } }, opts);
-    // T-869: an API from before the work types does not send them, and responses are not parsed.
-    return { ...p, workTypes: p.workTypes ?? [] };
+    const p: Omit<Preferences, 'workTypes' | 'careerStage' | 'graduation'> &
+      Partial<Pick<Preferences, 'workTypes' | 'careerStage' | 'graduation'>> = await callRoute(
+      preferencesGet,
+      { params: { profileId } },
+      opts,
+    );
+    // T-869, T-854: an API from before these fields does not send them, and responses are not parsed.
+    return {
+      ...p,
+      workTypes: p.workTypes ?? [],
+      careerStage: p.careerStage ?? null,
+      graduation: p.graduation ?? null,
+    };
   });
 }
 

@@ -24,6 +24,7 @@ import {
   SCHEDULED_JOBS,
 } from '@autopilot/contracts';
 import { metrics, type Attributes, type Meter } from '@opentelemetry/api';
+import { CRAWL_SHAPE_VENDORS } from './alert-rules.js';
 
 type Domain =
   | { readonly kind: 'enum'; readonly values: ReadonlySet<string>; readonly fallback?: string }
@@ -57,6 +58,8 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   model: oneOf(['sonnet', 'opus']),
   error_code: oneOf([...ERROR_CODES, 'timeout', 'unknown', 'none'], 'other'),
   host_class: oneOf(['ats_api', 'company']),
+  /** T-828: the hiring system a crawl measure is about (the connector catalogue and the career-page reader). */
+  vendor: oneOf([...CRAWL_SHAPE_VENDORS, 'jsonld']),
   role: oneOf(['api', 'general', 'privacy', 'gmail', 'admin']),
   lane: oneOf(['review', 'auto']),
   /** CO-16 part 2: the closed scam signal codes of the automatic posting score. */
@@ -80,6 +83,8 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   latency_class: oneOf(['standard', 'llm']),
   /** T-817: what the web server was doing when a request failed. */
   web_kind: oneOf(['render', 'action', 'route', 'proxy'], 'other'),
+  /** T-982: the hiring system of a saved form (`unknown` when none is saved or it does not parse). */
+  ats: oneOf(['greenhouse', 'lever', 'ashby', 'autopilot', 'unknown'], 'unknown'),
   /** T-824: a step a stored job goes through (PROCESSING_STAGES in packages/db). */
   stage: oneOf(['rules', 'roles', 'embed', 'model']),
   /** T-936: the phone's platform, release, screen and crash kind (closed lists; other releases are `other`). */
