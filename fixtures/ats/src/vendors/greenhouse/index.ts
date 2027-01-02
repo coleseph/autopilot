@@ -51,6 +51,10 @@ const chrome: Chrome = {
     '<h1>Sign in to continue</h1><form id="login-form" action="#" method="post"><label for="login-email">Email</label><input id="login-email" type="email" name="email"><label for="login-password">Password</label><input id="login-password" type="password" name="password"><button type="submit">Sign in</button></form>',
   confirmation: () =>
     '<div id="application_confirmation" class="flash-pending"><h1>Thank you for applying.</h1><p>Your application has been submitted.</p></div>',
+  accountBar: (signedIn) =>
+    signedIn
+      ? '<header><a href="#profile" aria-label="MyGreenhouse profile of Ada Lovelace">Ada L.</a><button type="button">Sign out</button></header>'
+      : '<header><a href="#sign-in">Sign in to MyGreenhouse</a><button type="button">Autofill with MyGreenhouse</button></header>',
   closed: () => '<h1>The job you are looking for is no longer open.</h1>',
 };
 

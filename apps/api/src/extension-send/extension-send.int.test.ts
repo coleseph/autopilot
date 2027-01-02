@@ -4,15 +4,10 @@
  * answers as it would live; nothing here opens a page or sends a request to one.
  */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { randomBytes, randomUUID } from 'node:crypto';
 import type { ExtensionPageFacts } from '@autopilot/contracts';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { UserKey } from '@autopilot/crypto';
-import {
-  applyTransition,
-  recordFormSchema,
-  type DataAccess,
-  type DataAccessHandle,
-} from '@autopilot/db';
+import { recordFormSchema, type DataAccess, type DataAccessHandle } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -27,7 +22,15 @@ import {
 import { installTestTracer, originIt } from '@autopilot/observability/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
-import { browserApp, grantSends, PROD, queueSend, STAGING } from '../../test/extension-send-app';
+import {
+  browserApp,
+  grantSends,
+  leaveToPerson,
+  PROD,
+  queueSend,
+  STAGING,
+} from '../../test/extension-send-app';
+import { browserCalls, JOB_URL, type Attempt } from '../../test/extension-send-calls';
 import { confirmTermsForTest, EMAIL_ONLY_FORM } from '../../test/terms';
 import type { Database } from '../deps';
 import { createSendApprovalService } from '../send-approval/service';
@@ -36,18 +39,6 @@ const it = originIt(vitestIt);
 const A = randomUUID();
 const B = randomUUID();
 const [LAPTOP, DESKTOP] = [randomUUID(), randomUUID()];
-const JOB_URL = 'https://boards.greenhouse.io/acme/jobs/123';
-const PAGE: ExtensionPageFacts = {
-  url: JOB_URL,
-  checkClass: 'none',
-  signedIn: false,
-  issueKinds: [],
-};
-interface Attempt {
-  readonly token: string;
-  readonly attemptId: string;
-  readonly applicationId: string;
-}
 
 describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an application', () => {
   let tdb: TestDatabase;
@@ -69,30 +60,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
   const waiting = () => queueSend(tdb.pool, data, { userId: A, jobId: baseJob, profileId });
   const grant = () => grantSends(data, A, profileId);
 
-  const call = (step: string, body?: object, who: { user?: string; pid?: string } = {}) =>
-    app.inject({
-      method: 'POST',
-      url: `/v1/extension/send/${step}`,
-      headers: { 'x-test-user': who.user ?? A, 'x-test-pid': who.pid ?? LAPTOP },
-      ...(body === undefined ? {} : { payload: body }),
-    });
-  const next = async (pid = LAPTOP) =>
-    (await call('next', undefined, { pid })).json<{ attempt?: Attempt; idle?: string }>();
-  const claim = async (): Promise<Attempt> => {
-    const { attempt } = await next();
-    if (attempt === undefined) throw new Error('nothing was handed out');
-    return attempt;
-  };
-  const permit = async (a: Attempt, page: Partial<ExtensionPageFacts> = {}) =>
-    (await call('permit', { token: a.token, page: { ...PAGE, ...page } })).json<{
-      permit?: string;
-      refused?: string;
-      env?: string;
-    }>();
-  const redeem = (a: Attempt, p: string, page: Partial<ExtensionPageFacts> = {}, who = {}) =>
-    call('redeem', { token: a.token, permit: p, page: { ...PAGE, ...page } }, who);
-  const report = async (a: Attempt, outcome: string) =>
-    (await call('result', { token: a.token, outcome })).statusCode;
+  const { next, claim, permit, redeem, report } = browserCalls(() => app, A, LAPTOP);
   /** An application that waits, claimed and permitted. */
   const permitted = async () => {
     const id = await waiting();
@@ -111,16 +79,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-957 the browser sends an applicat
   /** Nothing waits any more: what is left goes to the person. */
   const clear = async () => {
     const left = await q<{ id: string }>("SELECT id FROM applications WHERE state = 'auto_ready'");
-    await data.withUserTx(A, async (tx) => {
-      for (const { id } of left)
-        await applyTransition(tx, {
-          applicationId: id,
-          event: 'demote_lane',
-          actor: 'system',
-          reason: 'lane_policy',
-          trace: testTraceOrigin(),
-        });
-    });
+    await leaveToPerson(data, A, left);
   };
 
   const head = (id: string) =>

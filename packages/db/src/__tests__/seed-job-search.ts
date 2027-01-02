@@ -22,6 +22,8 @@ const WORDS = 60;
 
 export async function seedJobSearch(pool: pg.Pool, seed: JobSearchSeed): Promise<JobSearchSeeded> {
   const q = (text: string, values: unknown[] = []) => pool.query(text, values);
+  // A second seeding on the same pool (new arrivals after a first batch) starts clean.
+  await q('DROP TABLE IF EXISTS pg_temp.seed_roles');
   await q(`INSERT INTO companies (name) SELECT 'Bench Co ' || g FROM generate_series(1, $1) g`, [
     seed.companies,
   ]);

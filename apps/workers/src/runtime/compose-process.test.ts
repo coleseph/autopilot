@@ -89,6 +89,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'audit.export_reconcile',
       'billing.meter_report',
       'billing.reconcile',
+      'crawl.measures',
       'discovery.archive_jobs',
       'discovery.closed_job_sweep',
       'discovery.dedupe',
@@ -101,6 +102,8 @@ describe('worker composition (T-701 AC 2)', () => {
       'match.fanout',
       'notify.ses_events',
       'ops.metrics_snapshot',
+      'saved_search.match',
+      'saved_search.notify',
       'send.extension_sweep',
       'send.route_health',
       'terms.watch',
@@ -146,9 +149,11 @@ describe('worker composition (T-701 AC 2)', () => {
       'discovery.enrich_batch',
       'discovery.registry_health',
       // T-971: the source finders stay off until SOURCE_FINDERS is set.
+      'source_finder.check',
       'source_finder.common_crawl',
       'source_finder.homepage',
       'source_finder.posting_link',
+      'source_finder.weekly_report',
     ]);
     expect(privacy.composed.disabled).toEqual([]);
   });

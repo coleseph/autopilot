@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'd7fda7f849729d91ccdbbfc3c5b67bcbe66c1e0536c4688b7d2f39e2f4d0419c';
+export const REGISTER_HASH = 'a7b58764a3d9dfc520beb9a2e450b205187516e90688115e962d05650532b624';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -605,6 +605,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'relocation_ok',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'career_stage',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'graduation_month',
         cls: 'S2',
         flags: '',
       },
@@ -2003,6 +2013,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'claim_previous_interval_s',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'listing_hash',
         cls: 'S0',
         flags: '',
@@ -2398,6 +2413,175 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'crawl_latency_hourly',
+    owner: 'global',
+    retention: '90 days',
+    columns: [
+      {
+        name: 'hour',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'within_n',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'over_n',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'crawl_measures',
+    owner: 'global',
+    retention: '400 days',
+    columns: [
+      {
+        name: 'hour',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_active',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_never_read',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_fresh',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_paused',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_failing',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'boards_cut_off',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listed',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'elsewhere',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stored',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'covered',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'leftover',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'jobs_open',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'jobs_unconfirmed',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'quarantined',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'details_waiting',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'searchable_within',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'searchable_over',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'searchable_waiting',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_within',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_over',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_waiting',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listed_now_cohort',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listed_then_cohort',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'measured_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'job_sources',
     owner: 'global',
     retention: 'kept',
@@ -2632,6 +2816,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'employment_type_source',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_orig_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_orig_max',
         cls: 'S0',
         flags: '',
       },
@@ -7658,6 +7852,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'subject',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'confirmed_by',
         cls: 'S0',
         flags: '',
@@ -8369,6 +8568,26 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'check_tried_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'hold_findings',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cleared_codes',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cleared_revision',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_by',
         cls: 'S1',
         flags: '',
@@ -9022,6 +9241,33 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'auto_runner_slots',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'vendor',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'slot',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'held_until',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'employer_domain_claims',
     owner: 'system',
     retention: 'until the organisation is removed',
@@ -9043,6 +9289,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'method',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'side',
         cls: 'S1',
         flags: '',
       },
@@ -9124,6 +9375,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'side',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'status',
         cls: 'S1',
         flags: '',
@@ -9140,6 +9396,78 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'resolved_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'org_affiliations',
+    owner: 'system',
+    retention: 'until the organisation is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'student_org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'school_org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'school_name',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'requested_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'confirmed_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ends_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ended_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'end_reason',
         cls: 'S1',
         flags: '',
       },
@@ -9923,6 +10251,192 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'employer_permissions',
+    owner: 'system',
+    retention: 'kept as proof after withdrawal, removed with the organisation, by hand',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'granted_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'text_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'consent_text',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'shows_description',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'granted_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_claimed_jobs',
+    owner: 'system',
+    retention: 'kept with the organisation, removed with it, by hand',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'permission_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'claimed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'released_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'release_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'delivery_choice',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_link_requests',
+    owner: 'system',
+    retention: '90 days after it ends, then removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'url',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'code',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'job_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'terminal_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'mail_addresses',
     owner: 'user',
     retention: 'until the user deletes it or the account (crypto-shred, D-16)',
@@ -10066,6 +10580,38 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'domain',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'user_role_marks',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
         flags: '',
       },
     ],
@@ -10255,6 +10801,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'moved_from_board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'seen_count',
         cls: 'S0',
         flags: '',
@@ -10319,6 +10870,214 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'lease_until',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'source_finder_reports',
+    owner: 'global',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'week_start',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'figures',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'fill_switches',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'system',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'audience',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'entry_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pilot_user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'closed_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'changed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'changed_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'fill_pilot_results',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'system',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'result',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_presses',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'client',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'draft_version',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'form_schema_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'inputs_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'view_hash',
+        cls: 'S1',
+        flags: 'H',
+      },
+      {
+        name: 'statements',
+        cls: 'S1',
+        flags: 'UF',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'void_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'pressed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'settled_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
         flags: '',
       },
     ],
@@ -10761,6 +11520,63 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'intro',
         cls: 'S2',
         flags: 'U',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'event_waitlist',
+    owner: 'user',
+    retention: '90 days after the event ends',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'event_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'target_kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'target_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'seq',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'offer_ends_at',
+        cls: 'S1',
+        flags: '',
       },
       {
         name: 'created_at',

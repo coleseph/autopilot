@@ -13,9 +13,9 @@ export const DATABASE_URL = process.env['DATABASE_URL'];
  * autopilot_gmail_login (all members of autopilot_worker; CO-18 added the gmail one), `ops` is autopilot_ops_login and `support` is autopilot_support_login. CI's DATABASE_URL is a superuser, which may SET ROLE to anything and bypasses
  * RLS, so a suite that only uses it cannot see a role or policy bug that RDS would hit (T-702).
  */
-/** `employer` is autopilot_employer_login (T-965), a member of autopilot_employer only; `verifier` is autopilot_verifier_login (T-966), a member of autopilot_verifier only. */
+/** `employer` is autopilot_employer_login (T-965), a member of autopilot_employer only; `verifier` is autopilot_verifier_login (T-966), a member of autopilot_verifier only; `listing` is autopilot_listing_login (T-968), a member of autopilot_listing only. */
 export type LoginKind =
-  'app' | 'worker' | 'privacy' | 'gmail' | 'ops' | 'support' | 'employer' | 'verifier';
+  'app' | 'worker' | 'privacy' | 'gmail' | 'ops' | 'support' | 'employer' | 'verifier' | 'listing';
 
 const LOGIN_GROUP: Record<
   LoginKind,
@@ -25,6 +25,7 @@ const LOGIN_GROUP: Record<
   | 'autopilot_support'
   | 'autopilot_employer'
   | 'autopilot_verifier'
+  | 'autopilot_listing'
 > = {
   app: 'autopilot_app',
   worker: 'autopilot_worker',
@@ -34,6 +35,7 @@ const LOGIN_GROUP: Record<
   support: 'autopilot_support',
   employer: 'autopilot_employer',
   verifier: 'autopilot_verifier',
+  listing: 'autopilot_listing',
 };
 
 export interface TestDatabase {
@@ -62,7 +64,7 @@ export async function loginDataAccess(
   kind: LoginKind,
   options: Omit<PoolOptions, 'connectionString'> = {},
 ): Promise<DataAccessHandle> {
-  if (kind === 'employer' || kind === 'verifier')
+  if (kind === 'employer' || kind === 'verifier' || kind === 'listing')
     throw new Error(`the ${kind} login has no data facade; use loginDatabase`);
   return createDataAccess({
     ...options,
@@ -128,6 +130,8 @@ export async function createTestDatabase(
           await pool.query(`GRANT autopilot_api_system TO ${role} WITH INHERIT FALSE, SET TRUE`);
           // T-863: and for visitors without an account.
           await pool.query(`GRANT autopilot_guest TO ${role} WITH INHERIT FALSE, SET TRUE`);
+          // T-865: and for the count of open roles that a visitor may ask for.
+          await pool.query(`GRANT autopilot_start_count TO ${role} WITH INHERIT FALSE, SET TRUE`);
           await pool.query(`ALTER ROLE ${role} SET statement_timeout = '30s'`);
           await pool.query(`ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '60s'`);
         }
@@ -297,5 +301,12 @@ export {
   seedEmployerOrgForTest,
   seedPlacesForTest,
 } from './employer-seed.js';
+export {
+  lapseEmployerOrgsForTest,
+  listingReadsForTest,
+  seedListingOrgForTest,
+  seedListingPlacesForTest,
+  type ListingReads,
+} from './listing-seed.js';
 export { inOrder } from './in-order.js';
 export { addRouteHealthRowForTest, setSendRouteAgeForTest } from './send-route-hold.js';

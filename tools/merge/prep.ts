@@ -24,9 +24,6 @@ import { keepBothRows, MARKER_SIZE, rowName } from './rows.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
 export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
-// Not generated any more (the matrix is built in CI), but still listed: open branches carry the old
-// committed matrix, and on a conflict prep gives them main's copy.
-const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 /**
  * Two branches that each lower it always conflict, and prep takes main's copy. CI counts again and never
@@ -135,7 +132,6 @@ export const BUILDS: readonly Build[] = [
 
 export const isGenerated = (p: string): boolean =>
   p === JOURNAL ||
-  p === TRACE ||
   p === LOCKFILE ||
   p === EXPORTS_BUDGET ||
   isSnapshot(p) ||

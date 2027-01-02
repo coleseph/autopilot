@@ -17,6 +17,7 @@ import {
   withGlobalReadTx,
   withClaimTx,
   withGuestTx,
+  withStartCountTx,
   withOpsTx,
   type OpsTxRequest,
   type SystemTxRequest,
@@ -77,6 +78,8 @@ export interface DataAccessHandle extends DataAccess {
     take: (tx: Tx) => Promise<S | null>,
     write: (tx: Tx, taken: S) => Promise<T>,
   ): Promise<T | null>;
+  /** Read-only, as `autopilot_start_count`: counts of open roles for the start page (T-865). */
+  withStartCountTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
   /** Loads the curated job title list (T-989); the tables are global and hold no user data. */
   loadTitleCatalog(): Promise<ImportResult>;
   /** `select 1` on a pooled connection; rejects when the database is unreachable. */
@@ -111,6 +114,7 @@ export function createDataAccess(options: DataAccessOptions): DataAccessHandle {
     withGlobalReadTx: (fn) => withGlobalReadTx(db, fn, userRole),
     withGuestTx: (guestId, fn) => withGuestTx(db, guestId, fn),
     withClaimTx: (ids, take, write) => withClaimTx(db, ids, take, write),
+    withStartCountTx: (fn) => withStartCountTx(db, fn),
     listenOutbox: (options) => listenOutboxOn(pool, options),
     listenCrawlDue: (options) => listenOutboxOn(pool, { ...options, channel: CRAWL_CHANNEL }),
     close: () => pool.end(),

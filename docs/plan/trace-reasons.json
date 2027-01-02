@@ -47,11 +47,6 @@
     "kind": "manual",
     "reason": "Web e2e passes unchanged: proved by the existing web e2e suite in CI (the e2e job), which this change leaves as it was; no web e2e file is edited"
   },
-  "T-968 AC 5": {
-    "kind": "later-part",
-    "reason": "T-968 lands in parts; part 4 (the listing worker runs the scam score of packages/core and the embedding pass before a job is listed) names it in a test title and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-759 AC 1": {
     "kind": "later-part",
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the route order (the runner first, with or without a paired extension) and the fixture sends on the three systems, names this criterion in a test title and removes this entry",
@@ -92,9 +87,14 @@
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the browser journey from sign-up to the first send without the extension, names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
-  "T-973 AC 2": {
+  "T-1011 AC 1": {
     "kind": "later-part",
-    "reason": "T-973 lands one pull request a system (part 1 is the note lint and the Workday note, which allows no reader); the first part whose note allows a reader (Personio is read next) runs the shared connector contract tests on recorded responses, names it in a test title and replaces this entry",
+    "reason": "T-1011 lands in three parts (docs/design/T-1011.md section 6); part 1 is the stored press. Part 2 builds the Send screens and part 3 the runner taking a pressed application; the journey from the review screen to sent, on web and phone, names this criterion in a test title and removes this entry",
+    "until": "2027-01-07"
+  },
+  "T-1011 AC 6": {
+    "kind": "later-part",
+    "reason": "T-1011 lands in three parts (docs/design/T-1011.md section 6); part 1 is the stored press. Part 3 writes the snapshot of a pressed send (what was sent and that the person pressed Send) and names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
   "T-969 AC 1": {
@@ -124,16 +124,6 @@
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
   },
-  "T-971 AC 2": {
-    "kind": "later-part",
-    "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 3 (the checker, with the integration test from finder to first crawl) names this criterion in a test title and removes this entry",
-    "until": "2027-01-07"
-  },
-  "T-971 AC 4": {
-    "kind": "later-part",
-    "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 4 (the weekly report and its alarm) names this criterion in a test title and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-894 AC 3": {
     "kind": "later-part",
     "reason": "T-894 lands in parts. Part 2 filters the match, the queue, the vectors and the model upgrade (tests name this criterion already); the part after it filters the search rows, the public pages and the landing page counts, and removes this entry",
@@ -161,21 +151,6 @@
   "T-886 AC 4": {
     "kind": "manual",
     "reason": "A record, not a behaviour: docs/runbooks/match-recall.md, section 'What T-886 cost', gives the table and index sizes, the build and migration times and the time and log volume of 2,000 vector writes before and after, measured on 2026-12-31 at 500,000 jobs; the alternatives measured beside it are in the same section"
-  },
-  "T-963 AC 1": {
-    "kind": "later-part",
-    "reason": "T-963 lands in parts (part 1 is the saved-search tables with RLS, the API and its audit); part 2 (matching new jobs as they arrive, one alert per person and role) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
-  "T-963 AC 2": {
-    "kind": "later-part",
-    "reason": "T-963 lands in parts (part 1 is the saved-search tables with RLS, the API and its audit); part 2 (the matcher and its benchmark) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
-  "T-963 AC 3": {
-    "kind": "later-part",
-    "reason": "T-963 lands in parts (part 1 is the saved-search tables with RLS, the API and its audit); part 3 (alert email with one-click unsubscribe) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
   },
   "T-865 AC 1": {
     "kind": "later-part",
@@ -231,14 +206,19 @@
     "kind": "manual",
     "reason": "The Security and infrastructure review signed off the endpoint change on the pull request (comment on #975); a review is not a test"
   },
+  "T-967 AC 1": {
+    "kind": "later-part",
+    "reason": "T-967 is built in four parts; part 1 is the data and definers (PR #976); part 2 (the link worker and routes) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-967 AC 5": {
+    "kind": "later-part",
+    "reason": "T-967 is built in four parts; part 1 is the data and definers (PR #976); part 2 (the link worker) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
   "T-828 AC 2": {
     "kind": "later-part",
     "reason": "T-828 lands in three parts; the page's totals and the seeded comparison are part 3 (the crawler page), and part 3 replaces this entry by naming it in a test title",
-    "until": "2027-01-06"
-  },
-  "T-828 AC 3": {
-    "kind": "later-part",
-    "reason": "T-828 lands in three parts; the measures, the planted-fault alarms and the stale host are part 2 (measures and alarms); part 1b only writes the ledger and the second-look cadence they read, and part 2 replaces this entry by naming it in a test title",
     "until": "2027-01-06"
   },
   "T-828 AC 4": {
@@ -266,20 +246,15 @@
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 3 (the last-day opening in the simulated fair) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-830 AC 2": {
-    "kind": "later-part",
-    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 2 is hourly pay and the yearly conversion (part 2); that part names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-830 AC 4": {
     "kind": "later-part",
     "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 4 is Lever EU boards and their own budget (part 3); that part names it in a test title and replaces this entry",
     "until": "2027-01-07"
   },
-  "T-830 AC 5": {
+  "T-854 AC 1": {
     "kind": "later-part",
-    "reason": "T-830 lands in parts (part 1 is every location and the employment type); AC 5 is matching by work type; it waits for T-869's profile setting (part 4); that part names it in a test title and replaces this entry",
-    "until": "2027-01-07"
+    "reason": "T-854 lands in parts (part 1 is the reader of internships, co-ops, graduate programmes and entry level jobs, the intern titles, and the three-years label); AC 1 is the student's first ten results: the ordering rule is built and tested (early-career-fit.ts, part 2a); the profile question is built (part 2b); part 3 stores the kind on each job at the rules step (a jobs column) and orders search by orderForStage, and replaces this entry",
+    "until": "2027-01-08"
   },
   "T-1014 AC 1": {
     "kind": "later-part",
@@ -366,24 +341,33 @@
     "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); parts 5 and 6 (the SmartRecruiters and Workable adapters on saved fixtures) name this criterion in a test title and remove this entry",
     "until": "2027-01-08"
   },
-  "T-957 AC 1": {
+  "T-962 AC 3": {
     "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b and part 2 add the routes and the send module; the extension e2e names this criterion, and removes this entry",
-    "until": "2027-01-07"
+    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds the four tabs, the old lane addresses and the sentence table; it names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
   },
-  "T-957 AC 2": {
+  "T-962 AC 5": {
     "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b adds the server rule and part 2 the per-build guard, and removes this entry",
-    "until": "2027-01-07"
+    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds Apply from a search result with the duplicate check; it names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
   },
-  "T-957 AC 6": {
+  "T-962 AC 6": {
     "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 2 replaces the three guards, and removes this entry",
-    "until": "2027-01-07"
+    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 adds the 390px and axe browser test; the parity row for the job page is in part 1; it names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
   },
-  "T-957 AC 7": {
+  "T-962 AC 7": {
     "kind": "later-part",
-    "reason": "T-957 is built in parts (docs/design/T-957.md); part 1a is the database half; part 1b refuses a signed-in page and part 2 detects it, and removes this entry",
-    "until": "2027-01-07"
+    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). The API already filters unconfirmed user-added boards (T-894); part 2 adds the web test over a fixture result; it names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-853 AC 3": {
+    "kind": "later-part",
+    "reason": "T-853 part 5 (browser journeys for four people with the time model) names this criterion in a test title and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-853 AC 4": {
+    "kind": "manual",
+    "reason": "The consent, send approval and self-identification tests pass unchanged, in their own files and the named T-924 D6, T-869 AC 1 and T-955 tests of apps/api/src/onboarding/onboarding.int.test.ts; the order in docs/design/T-853.md D1 was chosen so that they do. No test can assert that other tests were not edited"
   }
 }

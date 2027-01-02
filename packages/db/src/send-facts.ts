@@ -5,11 +5,12 @@
  * form with no live answer row, or a form that cannot be read, adds one unmapped field, which is never covered.
  * It logs nothing.
  *
- * `coveredToday` is counted here, so the caller must hold the approval row lock (lockSendApproval) when it
+ * `coveredToday` (every application sent today, by any way, T-1010) is counted here, so the caller must hold the approval row lock (lockSendApproval) when it
  * calls this: the count and the `submit_intent` write are then one atomic step (condition 2).
  */
 import { sql } from 'drizzle-orm';
 import { FORM_USABLE_J } from './crawl-detail.js';
+import { placesTakenToday } from './daily-places.js';
 import { loadEmployerVerdict } from './employer-facts.js';
 import type { Tx } from './tx.js';
 
@@ -95,15 +96,6 @@ async function unmappedFields(
   return total === 0 || unanswered > 0 ? [{ intent: null, risky: true, confirmed: false }] : [];
 }
 
-/** Sends already past their click today under any approval, counted under the approval row lock. */
-async function coveredToday(tx: Tx, userId: string, utcDayStart: Date): Promise<number> {
-  const today = await tx.execute<{ n: string }>(sql`
-    SELECT count(*) AS n FROM application_events
-     WHERE user_id = ${userId} AND event = 'start_submit' AND approval_id IS NOT NULL
-       AND created_at >= ${utcDayStart.toISOString()}`);
-  return Number(today.rows[0]?.n ?? 0);
-}
-
 /** One fact per stored answer row of the application: its intent, risk and whether it is confirmed. */
 async function answerFacts(
   tx: Tx,
@@ -171,7 +163,7 @@ export async function loadSendFacts(
     fit: h.score ?? 0,
     profileDailyCap: h.daily_cap,
     profileFitThreshold: h.fit_threshold,
-    coveredToday: await coveredToday(tx, userId, utcDayStart),
+    coveredToday: await placesTakenToday(tx, userId, applicationId, utcDayStart),
     fields: [...answers, ...unmapped],
     provenancePassed: h.provenance,
     scamFlag: h.scam,
