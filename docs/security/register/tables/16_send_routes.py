@@ -16,6 +16,13 @@ table("send_pilot_runs", "Platform", "system", "T-959", "kept", [
     ("verdict", "S0", "", "ok is computed by the definer, never asserted"), ("check_class", "S0"),
     ("confirmed_on_page", "S0"), ("confirmed_by_email", "S0"), ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
     rls=True, note="Watched pilot runs (T-959): ids and verdicts only, no answers. Append-only.")
+table("send_pilot_run_measures", "Platform", "system", "T-759", "kept", [
+    ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("route", "S0"), ("attempt_id", "S1"),
+    ("runner_minutes", "S0", "", "from the attempt's start to its end, computed by the definer"),
+    ("image_bytes", "S0", "", "size of the runner image, given by the operator"),
+    ("check_met", "S0", "", "none | captcha | email_code | login_wall | other"),
+    ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
+    rls=True, note="What a watched runner attempt cost (T-759 AC 8): numbers and closed words only, no person and no answer. Append-only; written only by app_record_pilot_measure.")
 table("send_pilot_reviews", "Platform", "system", "T-959", "kept", [
     ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("route", "S0"), ("commit_sha", "S0"), ("reviewed_on", "S0"),
     ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
@@ -31,3 +38,7 @@ table("send_route_health", "Platform", "system", "T-959", "kept", [
     ("fit_hand_p25", "S0"), ("fit_hand_p50", "S0"), ("fit_hand_p75", "S0"),
     ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
     rls=True, note="Daily send health per system and route (T-959 part 2): aggregate counts only. Append-only.")
+table("auto_runner_slots", "Platform", "system", "T-759", "kept", [
+    ("vendor", "S0"), ("slot", "S0"), ("attempt_id", "S1", "", "the attempt holding the place, or null"),
+    ("held_until", "S0", "", "the place frees itself at this time")],
+    rls=True, note="Places for runner attempts at once per hiring system (T-759): 25 seeded rows a system, never inserted or deleted. Worker only.")

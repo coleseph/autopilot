@@ -5,11 +5,12 @@ import {
   SEND_CLOSED,
   SEND_MOVED_ON,
   SEND_UNKNOWN,
+  SEND_TEXT,
   SENT,
 } from '@autopilot/app-client/review';
 import { UNKNOWN_OUTCOME } from '../data';
 import { SEND_CHANGED_PHONE } from './copy';
-import { BASE, conflict, ok, review, rig } from './testing/rig';
+import { BASE, SEND as PRESS_SEND, conflict, ok, review, rig } from './testing/rig';
 
 const FORM = '01a2aca6-545a-74db-862b-0000000000f1';
 const NEWER = '01a2aca6-545a-74db-862b-0000000000f2';
@@ -44,6 +45,20 @@ describe('Send in the app (T-969)', () => {
     const sent = calls.filter((c) => c.key === SEND);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.body).toMatchObject({ draftVersion: 3, formVersionId: FORM });
+  });
+
+  it('shows one Send only, whatever the other way of sending offers (T-1011)', async () => {
+    const offer = {
+      offered: true,
+      refusal: null,
+      draftVersion: 3,
+      statements: [],
+      viewHash: 'c'.repeat(64),
+      press: null,
+    };
+    await rig({ [`GET ${BASE}`]: ok(inApp()), [`GET ${PRESS_SEND}`]: ok(offer) });
+    expect(await screen.findAllByRole('button', { name: /^Send/u })).toHaveLength(1);
+    expect(screen.queryByText(SEND_TEXT.heading)).toBeNull();
   });
 
   it('when the form changed, shows the new one and names it only after another press', async () => {

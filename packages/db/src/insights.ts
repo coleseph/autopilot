@@ -61,6 +61,7 @@ type Row = {
   posted_at: Date | string | null;
   family_id: string | null;
   cover: boolean;
+  form_schema: unknown;
   first_response_at: Date | string | null;
 };
 
@@ -85,7 +86,7 @@ async function loadSubmitted(tx: Tx, userId: string): Promise<Row[]> {
              coalesce(a.submitted_at, (SELECT min(e.created_at) FROM application_events e
                 WHERE e.application_id = a.id AND e.to_state = 'submitted')) AS submitted_at,
              m.score, js.key AS source, coalesce(j.posted_at, j.first_seen_at) AS posted_at,
-             tc.family_id,
+             tc.family_id, fs.schema AS form_schema,
              EXISTS (SELECT 1 FROM artifacts r WHERE r.application_id = a.id AND r.kind = 'cover_letter') AS cover,
              (SELECT min(e.created_at) FROM application_events e
                 WHERE e.application_id = a.id AND e.to_state IN (${responded})) AS first_response_at
@@ -94,6 +95,7 @@ async function loadSubmitted(tx: Tx, userId: string): Promise<Row[]> {
       LEFT JOIN jobs j ON j.id = a.job_id
       LEFT JOIN job_sources js ON js.id = j.source_id
       LEFT JOIN title_catalog tc ON tc.id = j.title_id
+      LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id
       WHERE a.user_id = ${userId} AND a.state IN (${states})`)
   ).rows;
 }
@@ -126,7 +128,20 @@ async function furthestStages(
   return reached;
 }
 
-export async function refreshOutcomeFacts(tx: Tx, userId: string): Promise<number> {
+/**
+ * T-982: a form with no place for a cover letter says nothing about whether a letter helps, so its
+ * fact has `coverLetter: null` and the cover letter rule never counts it. The db package cannot read
+ * a form schema (the rule lives in ats-core), so the caller passes it in.
+ */
+export interface OutcomeFactOptions {
+  readonly formHasNoCoverPlace?: (schema: unknown) => boolean;
+}
+
+export async function refreshOutcomeFacts(
+  tx: Tx,
+  userId: string,
+  opts: OutcomeFactOptions = {},
+): Promise<number> {
   const rows = await loadSubmitted(tx, userId);
   const reached = await furthestStages(
     tx,
@@ -152,7 +167,10 @@ export async function refreshOutcomeFacts(tx: Tx, userId: string): Promise<numbe
         source: r.source,
         postingAgeDays: ageMs === null ? null : Math.max(0, Math.floor(ageMs / (24 * HOUR))),
         resumeVariantId: null,
-        coverLetter: r.cover,
+        coverLetter:
+          !r.cover && r.form_schema != null && opts.formHasNoCoverPlace?.(r.form_schema) === true
+            ? null
+            : r.cover,
         response,
         timeToResponseH:
           at !== null && firstResponse !== null
@@ -241,8 +259,9 @@ export async function saveRecommendations(
 export async function refreshInsights(
   tx: Tx,
   userId: string,
+  opts: OutcomeFactOptions = {},
 ): Promise<{ facts: number; stats: StatsPayload; narrative: string }> {
-  const facts = await refreshOutcomeFacts(tx, userId);
+  const facts = await refreshOutcomeFacts(tx, userId, opts);
   const loaded = await loadOutcomeFacts(tx, userId);
   const { stats, narrative } = buildValidatedNarrative(loaded);
   await saveRecommendations(tx, userId, [...stats.recommendations], stats, narrative);

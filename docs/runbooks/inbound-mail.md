@@ -9,7 +9,12 @@ Two kinds of address, on two hosts, so that SES keeps them apart before any code
 | `<domain>`    | employers (way 1). Ours is the **only** copy      | `application/` | 21 days  |
 | `in.<domain>` | the person's own rule, which sends a copy (way 2) | `forwarding/`  | 7 days   |
 
-**What is not there yet.** The gate's database login and its two functions come with T-1014 part 2, the sorter and the test message with part 3, limits and the pause with part 4, forwarding with T-1016. Do not do step 4 before part 3 is deployed: nothing would read the queue.
+**What is not there yet.** The gate's database login and its two functions come with T-1014 part 2, the sorter and the test message with part 3, limits and the pause with part 4, forwarding with T-1016. Do not do step 4 before part 3 is deployed: nothing would read the queue. Before step 4 in production these must be there too (Security, on #995), and T-1014 part 5 brings them:
+
+- time for the gate's first message after a quiet hour, which has to join the network, read the key and log in;
+- pages for a changed receipt rule, subscription, bucket policy or record of the zone, the MX above all;
+- an alarm for an event the gate cannot read;
+- a mail domain that cannot sign mail.
 
 ## 1. The domain
 
@@ -74,4 +79,5 @@ AWS does not document these, and the code must not rest on a guess. Write the da
 - **`autopilot-<env>-job-mail-gate-errors`**: the gate failed or found no free instance. What SES did with the mail stands in section 5.
 - **`autopilot-<env>-job-mail-gate-slow`** and **`-gate-blind`**: the database is slow or away. Application mail goes through, forwarded copies are stopped, and the people have the originals. Fix the database.
 - **`autopilot-<env>-job-mail-unknown`** (over 2,000 in an hour): someone may be trying out addresses. SES can block a server by IP (`create-receipt-filter`). We never answer such mail.
+- **`autopilot-<env>-mail-domain-refused`** (in the platform stack): three employers in a day refused our mail domain on their form for the first time. Those people were sent with their own address, so nothing was lost, but we see no replies there. Check the domain on the usual block lists and look at `SELECT b.ats, b.slug FROM mail_address_refusals r JOIN company_boards b ON b.id = r.board_id WHERE r.way = 'application'`. Once the cause is gone, a migration deletes the rows; until then those boards get the plain address at once.
 - **`autopilot-<env>-JobMailKeyUsedByOther`**: something other than the two mail services opened mail or tried to. Treat it as an incident (incident-response.md). Reading a person's mail by hand is not allowed, also not to help them.

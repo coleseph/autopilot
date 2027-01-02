@@ -3,7 +3,13 @@
  * it went, never a value. Screenshots mask every S2/S3 field and every file input.
  */
 export type TraceOutcome =
-  'filled' | 'hidden_field' | 'field_missing' | 'ambiguous_field' | 'option_missing' | 'error';
+  | 'filled'
+  | 'fell_back'
+  | 'hidden_field'
+  | 'field_missing'
+  | 'ambiguous_field'
+  | 'option_missing'
+  | 'error';
 
 export interface TraceEvent {
   readonly at: number;

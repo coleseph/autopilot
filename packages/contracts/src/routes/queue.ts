@@ -22,8 +22,8 @@ export type WorkStyle = (typeof WORK_STYLES)[number];
 
 /**
  * T-852: what a person decides from, shown on every card before anything else. Each is null when
- * the posting does not say. `workType` (full time, contract, internship) is null until postings
- * store it (T-830).
+ * the posting does not say. `workType` (Full time, Part time, Contract, Internship, Temporary) is
+ * what the posting states, else what its title says (T-830).
  */
 const cardFacts = {
   location: z.string().nullable(),
@@ -34,6 +34,8 @@ const cardFacts = {
       max: z.number().nullable(),
       currency: z.string().nullable(),
       period: z.enum(['year', 'month', 'hour']).nullable(),
+      /** T-830: the figures as the posting wrote them, for an hourly or monthly job; min and max are yearly. */
+      original: z.object({ min: z.number(), max: z.number() }).nullish(),
     })
     .nullable(),
   workType: z.string().nullable(),
@@ -46,6 +48,14 @@ const cardFacts = {
   /** False for a job on a page somebody added that we have not confirmed belongs to the company. */
   companyConfirmed: z.boolean(),
 };
+
+/**
+ * T-962 AC 3: how a job gets sent, read now from lane policy v2 for this person and hiring system.
+ * The four sentences: sent for you; I fill it in, you press Submit; I fill in each step on the
+ * employer's site, you send it (it may ask for an account); I cannot fill in this site.
+ */
+export const SEND_HOW = ['send_for_you', 'fill_you_submit', 'fill_steps', 'cannot_fill'] as const;
+export type SendHow = (typeof SEND_HOW)[number];
 
 export const QueueItem = z.object({
   matchId: Id,
@@ -64,6 +74,7 @@ export const QueueItem = z.object({
     }),
   }),
   lane: LaneSchema,
+  sendHow: z.enum(SEND_HOW),
   /** T-310 reason codes, in rule order; empty only for Auto. */
   laneReasons: z.array(Code),
   /** Days since the posting appeared; null when unknown. */

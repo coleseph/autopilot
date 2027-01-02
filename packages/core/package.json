@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./scrub": "./src/text/scrub.ts"
+    "./scrub": "./src/text/scrub.ts",
+    "./sha256": "./src/policy/sha256.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

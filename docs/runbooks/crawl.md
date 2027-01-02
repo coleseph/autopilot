@@ -154,3 +154,70 @@ people's own boards hang on each row. For each key:
 
 After the migration the same case cannot be created: an import or a person who names a known source
 another way gets the existing board.
+
+## The source finder's weekly report and its ticket (T-971)
+
+The job `source_finder.weekly_report` counts the week that just ended (Monday to Monday, UTC) and stores one row in `source_finder_reports`. It runs daily and rewrites the same week, so a missed Monday is caught up. An administrator reads the last 12 weeks in the console under **New job sources** (`/crawl/sources`): sources added by finder, rejections by finder and reason, duplicates, employers found at a new address, each finder's budget use, and the dead share.
+
+**The dead share** of a finder is the part of the boards it added in the last 90 days that are now retired or failing (3 or more failed reads in a row). The alarm `source-finder-dead-share` is a ticket, not a page: it fires when a finder with at least 10 such boards is above 50% two weeks running.
+
+What to do with the ticket:
+
+1. Open the report and find the finder. Compare its rejections by reason with earlier weeks: a rise in `not_live` or `no_jobs` on the way in usually comes before a rise in dead boards.
+2. Look at a sample of its dead boards (`source_candidates` joined to `company_boards` on `board_id`, by `finder`). A pattern in the addresses (one hiring system, one kind of page) points at the rule to tighten in `packages/sources/src/finders`.
+3. If no rule can be fixed quickly, leave `SOURCE_FINDERS` unset for the workers until one is. The finders and the checker stop; boards already added keep their normal crawl and retire by the usual rules.
+
+Nothing is deleted by the report or by turning the finders off. Candidates are the registry's history and are kept.
+
+## Crawl measures and their alarms (T-828)
+
+The scheduled job `crawl.measures` (general role, every 10 minutes, scope `discovery`) writes the hour's row of
+`crawl_measures` for each hiring system and sets the gauges below. Ratios are never stored: `crawlRatios`
+(`packages/db/src/crawl-measures.ts`) divides, and a system with fewer than 20 active boards, or nothing to divide
+by, publishes nothing ("no data", never 0% or 100%). Targets and thresholds live in `CRAWL_MEASURES`
+(`packages/observability/src/alert-rules.ts`); the pass, the alarms and this page read them from there.
+`crawl_latency_hourly` (kept 90 days) holds the counts of measures 3 and 4, added to by the role step and the
+closing step in their own transaction; `crawl_measures` is kept 400 days.
+
+**All of these alarms are tickets, not pages, and ship with actions switched off.** Turn them on two days after
+part 1 (the ledger and the reasons) is live everywhere: until then a board is "never read" until a new worker has
+read it, which takes up to one cadence (26.4 hours). The first load of many boards also sets off
+`crawl-searchable-<system>`; a stalled step is caught sooner by `processing-lag-*` (T-824).
+
+| Alarm                          | Fires when                                                                                  | What to look at                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `crawl-coverage-<system>`      | under 95% of the listed postings are stored (target 98%)                                    | `listed` against `stored` in `crawl_measures`; `leftover` is "open here, not on the site"        |
+| `crawl-coverage-drop-<system>` | coverage is 3 points under the same hour yesterday                                          | a bug that drops postings on the way in; compare `crawl_board_runs.written` and `quarantined`    |
+| `crawl-listed-drop-<system>`   | the same boards list 20% fewer postings than a day ago                                      | the site changed (a shape change shows in `fail_reason`) or it lists less; coverage stays fine   |
+| `crawl-freshness-<system>`     | under 90% of active boards read well inside twice their cadence, 2 hours (75% for `jsonld`) | paused and failing boards (`fail_reason`), a stale host                                          |
+| `crawl-searchable-<system>`    | under 80% of new postings are searchable within an hour, 2 hours                            | the role step: `processing-lag-roles`; jobs without `role_id` older than an hour count as misses |
+| `crawl-closed-<system>`        | under 80% of removed postings are closed within 36 hours, 6 hours                           | second listings: a board with open jobs at `missing_count >= 1` that is not read again           |
+| `crawl-stale-host`             | one host with 5 or more active boards has fewer than half of them fresh                     | the host's pause (`crawl_host_holds`), its robots.txt or a bot check; the page names the hosts   |
+
+Release order: the migration only adds. `app_ops_snapshot` keeps today's definition of a fresh board until part 4
+(it then reads `read_ok_at`, not before part 1 has been live for two days).
+
+## Crawl board actions (T-828 part 3)
+
+`/crawl` lists paused boards; "Find a board" (`/crawl/board`) opens one board by system and slug. Admin role only; every action needs a ticket reference, is recorded as a board event and as an audit row (`crawl.recheck`, `crawl.pause`, `crawl.retire`, `crawl.restore`, actor `support:<staff>`), and is limited to 20 an hour per person (60 for recheck).
+
+| Action  | Effect                                                                                                                                                                                                                   | Refused when               |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| Recheck | The board is due now (host budget and holds still apply).                                                                                                                                                                | paused, retired            |
+| Pause   | 7, 30 or 90 days, reason `operator`. A refresh already running writes nothing (the lease number is raised).                                                                                                              | paused, retired            |
+| Retire  | You type the slug again. The board stops being read; other boards of the same system that share the company, or list postings stored under another board, are read in full at once and take over the postings they list. | retired                    |
+| Restore | Only for a retirement by an operator. The next listing is read in full.                                                                                                                                                  | not retired by an operator |
+
+A board an operator retired is brought back by nothing else: not a good health probe, not the feed pass. The jobs nobody took over are closed (reason `board_retired`, 500 a transaction) by the `crawl.measures` job once every sibling board has read since the retirement, or after 24 hours; they are not counted in the closed-within-36-hours measure. A restore before that closes nothing.
+
+Before the first real retirement in production, count how many boards a retirement would wake. Retire makes every board of the same system with `elsewhere_count > 0` due at once (on Greenhouse that can be thousands), so read the number first and retire at a quiet hour if it is large:
+
+```sql
+SELECT ats, count(*) FROM company_boards WHERE elsewhere_count > 0 AND retired_at IS NULL GROUP BY ats ORDER BY 2 DESC;
+```
+
+A person who adds a board an operator retired is told "We cannot read that kind of page yet" (the closed code `unsupported`) and gets no row, so the retirement cannot be undone by adding the page again. Only Restore brings it back.
+
+## The crawler page (T-828 part 3)
+
+`/crawl` (admin role) shows, from `crawl_measures` (so opening it costs nothing): totals, the four measures per system with the counts behind each percentage and the state in words, and the last hour of each of the last 30 days. It reads live: failing boards by reason with a sentence for each code, the 50 worst boards by open jobs affected (a link opens the board), and the backlogs (due boards by lane, details waiting). The page says when the numbers were measured and warns when they are older than the job's schedule allows. A system with fewer than 20 active boards shows "no data", never 0% or 100%. The age of the oldest job at each step after the crawl is not on the page yet.

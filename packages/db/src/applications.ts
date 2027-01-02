@@ -31,6 +31,7 @@ import { enqueueOutbox } from './outbox.js';
 import { applicationEvents, applications } from './schema/applying.js';
 import { auditEvents } from './schema/platform.js';
 import { sentTimeOf } from './sent-time.js';
+import { reopenMarkedItems, undoable, wasAuto } from './self-sent-undo.js';
 import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
 import { closeSharedCopy as closeCopy } from './in-app-delivery.js';
 import { reviewReadyObserver, type ReviewReadyLane } from './review-ready.js';
@@ -157,9 +158,8 @@ async function revertStateOf(tx: Tx, applicationId: string): Promise<Application
 }
 
 /**
- * The state an observed submit can be undone to (T-408): only when the latest event of the
- * application is `mark_submitted_manually` with reason `extension_observed`, by the same user
- * who now asks. Any later event (an email signal, an acknowledgement) closes the window.
+ * The state an observed or self-reported submit can be undone to (T-408, T-1021): only while the
+ * latest event is that `mark_submitted_manually`, by the same user. Any later event closes it.
  */
 async function undoStateOf(
   tx: Tx,
@@ -177,11 +177,7 @@ async function undoStateOf(
     .where(eq(applicationEvents.applicationId, applicationId))
     .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
     .limit(1);
-  if (
-    last?.event !== 'mark_submitted_manually' ||
-    last.reason !== 'extension_observed' ||
-    last.actor !== actor
-  ) {
+  if (last?.event !== 'mark_submitted_manually' || !undoable(last.reason) || last.actor !== actor) {
     return undefined;
   }
   return (last.fromState ?? undefined) as ApplicationState | undefined;
@@ -215,6 +211,8 @@ async function systemSkipReasonOf(
   const reason = TransitionReasonSchema.safeParse(last.reason);
   return reason.success ? reason.data : undefined;
 }
+
+const ONE_TAP_EVENTS = new Set(['demote_lane', 'undo_system_skip', 'submit_interrupted']);
 
 /**
  * Validate and apply one transition inside `tx` (withUserTx, or withSystemTx
@@ -283,7 +281,9 @@ export async function applyTransition(
   // A demoted Auto application is One-tap from now on (T-409): the lane moves with the state, so
   // entering auto_ready again can never start another runner attempt.
   // A taken-back system skip (T-956) is the person's own One-tap review, never automatic again.
-  const oneTap = event === 'demote_lane' || event === 'undo_system_skip';
+  // An attempt interrupted after the click (T-409, T-759 AC 4) is finished by the person: it comes
+  // back from needs_you to review as One-tap, so the lane says so too.
+  const oneTap = ONE_TAP_EVENTS.has(event) || wasAuto(event, undoTo);
   await tx
     .update(applications)
     .set({ state: result.to, ...(oneTap ? { lane: 'one_tap' } : {}), ...sentTimeOf(event) })
@@ -358,6 +358,7 @@ export async function applyTransition(
       });
     }
   }
+  await reopenMarkedItems(tx, row.id, result); // T-1021
   // T-969 AC 4: the employer's copy closes in the same transaction as the withdrawal, whoever calls.
   if (result.event === 'withdraw') await closeCopy(tx, row, result.actor, input.trace.traceId);
   if (result.event === 'undo_observed_submit') {

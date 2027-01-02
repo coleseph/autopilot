@@ -50,6 +50,8 @@ export interface ReviewCoverLetter {
 export interface ReviewData {
   readonly applicationId: string;
   readonly coverLetter?: ReviewCoverLetter | null;
+  /** T-982: the form has no place for a cover letter. */
+  readonly noCoverPlace?: boolean;
   readonly posting: ReviewPosting;
   readonly resume: TailoredResume;
   /** What the validator needs, including the facts shown in the source popovers. */
@@ -64,6 +66,8 @@ export interface ReviewData {
   readonly inApp?: InAppJob | null | undefined;
   /** T-998 AC 9: the job is at the employer the person excluded; approving by hand needs a confirmation. */
   readonly atExcludedEmployer?: boolean;
+  /** T-1014: the person's plain address, used if the form refuses the one in the answers. */
+  readonly secondAddress?: string | null;
 }
 
 export const MAX_BULLET_CHARS = 400;
@@ -151,6 +155,8 @@ export interface ReviewView {
     readonly sources: readonly { readonly id: string; readonly text: string }[];
     readonly firstApprovalPending: boolean;
   } | null;
+  /** T-982: true when no letter was written because the form has no place for one. */
+  readonly noCoverPlace: boolean;
   /** True once the user has approved this draft (state `approved`): the screen shows that instead of the approve button. */
   readonly approved: boolean;
   /** The draft version this view shows; a decision names it so the server can tell if the draft moved on. */
@@ -164,6 +170,8 @@ export interface ReviewView {
   readonly send: InAppSendView | null;
   /** T-998 AC 9: the warning that names the employer, or null; approving needs the confirmation then. */
   readonly employerWarning: string | null;
+  /** T-1014: when the person's plain address goes on the form instead, or null. */
+  readonly secondAddressNote: string | null;
 }
 
 export const SOURCE_LABEL: Readonly<Record<AnswerSource, string>> = {
@@ -254,6 +262,12 @@ export function employerWarningText(
   return `This job is at ${name}, which may be your current employer. You chose not to apply there automatically. You can still ${press} it yourself, but only after you confirm below.`;
 }
 
+/** The approval covers both addresses, so the page names the second one and says when it is used. */
+const secondAddressText = (address: string | null): string | null =>
+  address === null
+    ? null
+    : `If we send this for you and the form refuses the email address above, we use your own address, ${address}, instead. Replies then go straight to your inbox.`;
+
 export const EMPLOYER_CONFIRM_LABEL = 'I know. Approve it anyway.';
 export const EMPLOYER_CONFIRM_SEND_LABEL = 'I know. Send it anyway.';
 
@@ -316,6 +330,7 @@ export function buildReviewView(data: ReviewData): ReviewView {
           firstApprovalPending: data.coverLetter.firstApprovalPending,
         }
       : null,
+    noCoverPlace: data.coverLetter == null && data.noCoverPlace === true,
     approved: data.state === 'approved',
     draftVersion: data.draftVersion ?? 0,
     canApprove: approveBlocker === null,
@@ -326,6 +341,8 @@ export function buildReviewView(data: ReviewData): ReviewView {
       data.atExcludedEmployer === true
         ? employerWarningText(data.posting.company, data.inApp == null ? 'approve' : 'send')
         : null,
+    // A form in the app refuses no address, so there is no second one to speak of.
+    secondAddressNote: data.inApp == null ? secondAddressText(data.secondAddress ?? null) : null,
   };
 }
 

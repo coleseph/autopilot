@@ -19,6 +19,7 @@ export const NotificationPrefsSchema = z
         status_change: ChannelFlags,
         digest: ChannelFlags,
         ready_on_computer: ChannelFlags,
+        new_matches: ChannelFlags,
       })
       .partial()
       .strict()
@@ -41,9 +42,12 @@ export const DEFAULT_CHANNELS: Record<Kind, Record<Channel, boolean>> = {
   export_ready: { email: true, push: false },
   billing_blocked: { email: true, push: false },
   ready_on_computer: { email: false, push: true },
+  new_matches: { email: true, push: true },
   new_sign_in: { email: true, push: false },
   send_route_paused: { email: true, push: false },
+  visibility_ending: { email: true, push: false },
   employer_unverified: { email: true, push: false },
+  event_reminder: { email: true, push: true },
 };
 export const DEFAULT_QUIET: QuietHours = { enabled: true, start: '22:00', end: '07:00' };
 export const DEFAULT_TIMEZONE = 'UTC';

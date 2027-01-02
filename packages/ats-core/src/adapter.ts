@@ -11,10 +11,10 @@ import type { SubmitGate } from './guard/submit-gate.js';
 import { buildFillPlan } from './plan/build.js';
 import type { FillContext, FillPlan } from './plan/types.js';
 import { executeFillPlan, type ExecuteDeps, type FillResult } from './run/execute.js';
+import type { Issue } from './run/issues.js';
 import {
   submitForm,
   verifyPage,
-  type Issue,
   type SubmitRequestInput,
   type SubmitResult,
   type SubmitSpec,
@@ -38,7 +38,11 @@ export interface AtsAdapter {
   /** Deterministic; unknowns become needs-you. */
   plan(schema: FormSchema, ctx: FillContext): FillPlan;
   fill(driver: BrowserDriver, plan: FillPlan, deps: ExecuteDeps): Promise<FillResult>;
-  verify(driver: BrowserDriver): Promise<Issue[]>;
+  /**
+   * `passiveChecksOpen` (T-1022): the page may carry an invisible check and still be gone on with.
+   * Default closed: every check is an issue.
+   */
+  verify(driver: BrowserDriver, opts?: { readonly passiveChecksOpen?: boolean }): Promise<Issue[]>;
   submit(driver: BrowserDriver, gate: SubmitGate, req: SubmitRequestInput): Promise<SubmitResult>;
 }
 
@@ -64,7 +68,8 @@ export function createAdapter(spec: AdapterSpec): AtsAdapter {
       adapterKindOf(plan.ats);
       return executeFillPlan(driver, plan, spec, deps);
     },
-    verify: (driver: BrowserDriver) => verifyPage(driver, spec),
+    verify: (driver: BrowserDriver, opts?: { readonly passiveChecksOpen?: boolean }) =>
+      verifyPage(driver, spec, opts?.passiveChecksOpen === true),
     submit: (driver: BrowserDriver, gate: SubmitGate, req: SubmitRequestInput) =>
       submitForm(driver, gate, spec, req),
   });

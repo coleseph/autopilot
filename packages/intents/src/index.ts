@@ -63,6 +63,7 @@ export {
 } from './packs.js';
 export { interviewPacksFor, InterviewPackSchema, loadInterviewPacks } from './interview-packs.js';
 export {
+  hasCertificationWords,
   answerReach,
   isQuestionAnswerFamily,
   mayReuseAt,
@@ -86,5 +87,6 @@ export {
   saveQuestionAnswer,
   type AskedField,
   type SaveAnswerInput,
+  savedAnswersUsableAt,
 } from './question-answer-store.js';
 export * from './employer/index.js';

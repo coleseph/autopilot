@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
 import { defineContract } from '../route';
-import { FACT_KEYS, FactKey, StartFacts, StartState, WideningKind, COUNT_STOP } from '../start';
+import {
+  FACT_KEYS,
+  FactKey,
+  QUESTION_FACTS,
+  StartFacts,
+  StartState,
+  Widening,
+  WideningKind,
+  COUNT_STOP,
+} from '../start';
 
 /**
  * The start page's API for visitors without an account (T-863 D9). Every answer has the same shape. A
@@ -23,7 +32,15 @@ export const StartFactValues = strict({
 });
 export type StartFactValues = z.infer<typeof StartFactValues>;
 
+/**
+ * What the page shows as the count of jobs that fit, sent back so that "up from 533" can be said (T-865 D8).
+ * It is used for one sentence only, so a made-up number fools nobody else.
+ */
+export const StartShown = strict({ fits: z.number().int().min(0).max(COUNT_STOP) });
+export type StartShown = z.infer<typeof StartShown>;
+
 export const StartFactsInput = strict({
+  shown: StartShown.optional(),
   /** The version of START_NOTICE that the page showed. Another one is 409 `notice_outdated`. */
   noticeVersion: z.number().int().positive(),
   /** Removals and skips come first, then `set`. All empty: count again and change nothing. */
@@ -75,6 +92,28 @@ export const StartChoice = z.object({
 });
 export type StartChoice = z.infer<typeof StartChoice>;
 
+/** One sentence of the reply, with the id of its template (T-864 `reply`). The page renders it as text. */
+export const StartLine = z.object({ id: z.string().max(40), text: z.string().max(400) });
+export type StartLine = z.infer<typeof StartLine>;
+
+/** The value a tapped answer sets: the same shapes as `StartFactValues`, which the API checks again. */
+const answerValue = z.union([z.boolean(), z.string(), z.array(z.string()).max(3)]);
+
+/** A question the picker put, with its tappable answers. Pay has none: it is typed. */
+export const StartQuestion = z.object({
+  fact: z.enum(QUESTION_FACTS),
+  line: StartLine,
+  answers: z.array(z.object({ label: z.string().max(60), value: answerValue })).max(6),
+});
+export type StartQuestion = z.infer<typeof StartQuestion>;
+
+/** What the picker chose next (T-864 `pickNext`), worked out on the server from the same counts. */
+export const StartNext = z.discriminatedUnion('is', [
+  z.object({ is: z.literal('ask'), questions: z.array(StartQuestion).min(1).max(2) }),
+  z.object({ is: z.literal('widen'), offer: Widening, line: StartLine }),
+]);
+export type StartNext = z.infer<typeof StartNext>;
+
 const counted = z.number().int().min(0).max(COUNT_STOP);
 export const StartAnswer = z.object({
   state: StartState,
@@ -92,6 +131,10 @@ export const StartAnswer = z.object({
   rulesOnly: z.boolean(),
   /** At most one, titles first. Null when nothing is unclear. */
   choice: StartChoice.nullable(),
+  /** What the page says, in order. Every word is from a template; model text is never in it. */
+  lines: z.array(StartLine).max(8),
+  /** A question or a widening to offer; null when nothing is left to ask. */
+  next: StartNext.nullable(),
 });
 export type StartAnswer = z.infer<typeof StartAnswer>;
 
@@ -118,6 +161,7 @@ export const startFacts = defineContract({
 
 /** What the visitor typed (T-866 D1). The text goes through the S3 screen first and is never stored. */
 export const StartMessageInput = strict({
+  shown: StartShown.optional(),
   noticeVersion: z.number().int().positive(),
   text: z.string().min(1).max(MAX_START_MESSAGE_CHARS),
 });

@@ -20,6 +20,7 @@ const PRICE = {
   secretMonth: 0.4,
   wafWebAclMonth: 5,
   serverlessCacheMonth: 6, // 100 MB minimum of Valkey serverless
+  networkFirewallEndpointHour: 0.395, // one endpoint in one zone
 } as const;
 /** On-demand hour, single zone, PostgreSQL, us-east-1. */
 const RDS_HOUR: Record<string, number> = {
@@ -105,6 +106,10 @@ export function costFloor(stacks: readonly Stack[]): { total: number; lines: Lin
     if (hour === undefined) throw new Error(`no price for ${String(p(r)['InstanceType'])}`);
     add('bastion', hour * H);
   }
+  let firewallZones = 0;
+  for (const [, r] of byType('AWS::NetworkFirewall::Firewall'))
+    firewallZones += ((p(r)['SubnetMappings'] as unknown[] | undefined) ?? []).length;
+  add('runner network firewall (per zone)', firewallZones * PRICE.networkFirewallEndpointHour * H);
   add('KMS keys', byType('AWS::KMS::Key').length * PRICE.kmsKeyMonth);
   add('secrets', byType('AWS::SecretsManager::Secret').length * PRICE.secretMonth);
   add('WAF web ACLs', byType('AWS::WAFv2::WebACL').length * PRICE.wafWebAclMonth);

@@ -30,6 +30,13 @@ export const employmentTypeChecks = (t: {
   ),
 ];
 
+/** T-830: the original figures come as a pair, the low one not above the high one. */
+export const payOrigCheck = (t: { payOrigMin: AnyPgColumn; payOrigMax: AnyPgColumn }) =>
+  check(
+    'jobs_pay_orig_ck',
+    sql`(${t.payOrigMin} is null) = (${t.payOrigMax} is null) and (${t.payOrigMin} is null or (${t.payOrigMin} >= 0 and ${t.payOrigMin} <= ${t.payOrigMax}))`,
+  );
+
 export const sourceTierCheck = (tier: AnyPgColumn) =>
   check(
     'jobs_source_tier_ck',
@@ -55,4 +62,31 @@ export const processingQueueIndexes = (
   index('jobs_archive_due_idx')
     .on(t.closedAt, t.id)
     .where(sql`closed_at IS NOT NULL AND content_hash IS NOT NULL`),
+];
+
+/** The ranges of a board's reason, confirmation, cadence and lane columns (T-967 moved them here to keep discovery.ts under its limit). */
+export const boardChecks = (t: {
+  retiredReason: AnyPgColumn;
+  retiredBy: AnyPgColumn;
+  confirmedVia: AnyPgColumn;
+  refreshIntervalS: AnyPgColumn;
+  crawlLane: AnyPgColumn;
+}) => [
+  check(
+    'company_boards_retired_reason_ck',
+    sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors', 'unclaimed')`,
+  ),
+  check(
+    'company_boards_retired_by_ck',
+    sql`${t.retiredBy} IS NULL OR ${t.retiredBy} IN ('health', 'feed_off', 'operator')`,
+  ),
+  check(
+    'company_boards_confirmed_via_ck',
+    sql`${t.confirmedVia} IS NULL OR ${t.confirmedVia} IN ('import', 'domain_link', 'staff')`,
+  ),
+  check('company_boards_refresh_interval_range', sql`${t.refreshIntervalS} BETWEEN 3600 AND 86400`),
+  check(
+    'company_boards_crawl_lane_known',
+    sql`${t.crawlLane} IN ('ats_feed', 'company_site', 'job_board', 'source_finding')`,
+  ),
 ];

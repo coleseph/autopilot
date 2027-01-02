@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   M,
-  change,
+  amend,
   entries,
   finish,
   git,
@@ -16,20 +16,6 @@ import {
   waiting,
 } from './stack-rig.ts';
 
-/** Pushes another commit to an approved pull request, and approves that. */
-function amend(number: number, files: Readonly<Record<string, string>>): void {
-  git('checkout', '-qB', `pr${number}`, `origin/pr${number}`);
-  for (const [path, text] of Object.entries(files)) put(path, text);
-  const head = save();
-  git('push', '-q', 'origin', `pr${number}`);
-  git('checkout', '-q', 'main');
-  change((s) => {
-    const pull = s.pulls.find((p) => p.number === number);
-    if (pull)
-      pull.comments = [`Watchdog Opus review: APPROVED at ${head}\n\nTest changes: approved`];
-  });
-  passChecks(number);
-}
 const GATES = 'packages/db/src/definer-gates.int.test.ts';
 const list = (...gates: string[]): string =>
   `export const DEFINER_GATES = [\n${gates.map((g) => `  '${g}',\n`).join('')}] as const;\n`;
@@ -77,9 +63,12 @@ describe('pull requests that pass alone and fail together', { timeout: 240_000 }
     expect(said).toContain('train: #6, #2');
   });
 
-  it('leave off the one that puts the unused exports over the budget', () => {
+  it.each([
+    ['unused-exports.ts', 'the unused exports are over the budget'],
+    ['lint-size.ts', 'the long files and functions are over the budget'],
+  ])('leave off the one that breaks the budget of %s', (script, why) => {
     put(
-      'tools/ci/unused-exports.ts',
+      `tools/ci/${script}`,
       "import { existsSync } from 'node:fs';\nprocess.exit(existsSync('a') && existsSync('b') ? 1 : 0);\n",
     );
     save();
@@ -89,7 +78,7 @@ describe('pull requests that pass alone and fail together', { timeout: 240_000 }
     amend(2, { a: 'a\n' });
     amend(4, { b: 'b\n' });
     next();
-    expect(stack()).toContain('#4 stays off: the unused exports are over the budget');
+    expect(stack()).toContain(`#4 stays off: ${why}`);
   });
 });
 

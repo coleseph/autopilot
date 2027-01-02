@@ -59,6 +59,11 @@ export const ApplicationReview = z.object({
    * needs `confirmEmployer` on the approve call.
    */
   atExcludedEmployer: z.boolean().default(false),
+  /**
+   * T-1014: the person's plain address when the form gets another one. It goes on the form only if
+   * that one is refused, so the approval covers both and the page says so.
+   */
+  secondAddress: z.string().max(320).nullable().default(null),
   posting: z.object({
     title: z.string(),
     company: z.string(),
@@ -87,6 +92,11 @@ export const ApplicationReview = z.object({
       firstApprovalPending: z.boolean(),
     })
     .nullable(),
+  /**
+   * T-982: the job's saved form was read and has no place for a cover letter, so none was written.
+   * False when a letter was written, when it failed, and when no form is known.
+   */
+  noCoverPlace: z.boolean().default(false),
   /** What the provenance validator needs to re-check an edit. */
   context: z.object({
     facts: z.array(
@@ -141,6 +151,8 @@ export const applicationsReview = defineContract({
   params: strict({ applicationId: Id }),
   response: ApplicationReview,
   auth: withMobile(applicationOwner),
+  // T-1014: the person's address for replies is sealed with their key, and KMS is I/O.
+  externalIo: true,
 });
 
 /**
@@ -211,6 +223,85 @@ export const applicationsReviewApprove = defineContract({
   auth: withMobile(applicationOwner),
 });
 
+/**
+ * Press Send in our app (T-1011, ADR-0042). The view says whether a press is offered for this
+ * application now, and shows what a press would cover: the draft version, the statements to certify
+ * word for word, and `viewHash`, which names exactly that screen. The press sends the hash back;
+ * when anything on the screen changed in between, it is refused with `view_changed` and nothing is
+ * stored. A statement is agreed to only by `agreed: true` from the person for its own key and
+ * hash; the server never fills one in. Refusals of the press are 409 with a stable code: the
+ * `SendPressRefusal` values, `view_changed`, `statement_not_agreed`, `already_sent`, and the codes
+ * of `applications.reviewApprove`.
+ */
+export const SendPressRefusal = z.enum([
+  'invalid',
+  'not_in_review',
+  'system_not_covered',
+  'sending_stopped',
+  'route_closed',
+  'terms',
+  'form_not_ready',
+  'answers_open',
+  'employer_confirm_needed',
+  'needs_own_browser',
+]);
+export type SendPressRefusal = z.infer<typeof SendPressRefusal>;
+
+const Sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const SendStatement = z.object({
+  /** Names the statement on this form; not shown. */
+  key: Sha256Hex,
+  /** The employer's words, exactly as the form has them. */
+  text: z.string().max(3000),
+  options: z.array(z.string().max(500)).max(20),
+  hash: Sha256Hex,
+});
+export type SendStatement = z.infer<typeof SendStatement>;
+
+export const SendView = z.object({
+  offered: z.boolean(),
+  /** Why Send is not offered; null when it is. Never a label or a value. */
+  refusal: SendPressRefusal.nullable(),
+  draftVersion: z.number().int().positive().nullable(),
+  statements: z.array(SendStatement).max(20),
+  /** null when Send is not offered. */
+  viewHash: Sha256Hex.nullable(),
+  /** The press that stands for this application, if the person has pressed. */
+  press: z
+    .object({ status: z.enum(['pending', 'consumed']), pressedAt: z.iso.datetime() })
+    .nullable(),
+});
+export type SendView = z.infer<typeof SendView>;
+
+export const applicationsPressOffer = defineContract({
+  id: 'applications.pressOffer',
+  method: 'GET',
+  path: '/v1/applications/:applicationId/send',
+  params: strict({ applicationId: Id }),
+  response: SendView,
+  auth: withMobile(applicationOwner),
+});
+
+export const applicationsSendPress = defineContract({
+  id: 'applications.sendPress',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/send',
+  params: strict({ applicationId: Id }),
+  body: strict({
+    clientKey: ClientKey,
+    draftVersion: z.number().int().positive(),
+    viewHash: Sha256Hex,
+    /** One entry per statement on the screen, each agreed to by the person. Never defaulted. */
+    statements: z
+      .array(strict({ key: Sha256Hex, hash: Sha256Hex, agreed: z.literal(true) }))
+      .max(20),
+    approveCoverTemplate: z.boolean().optional(),
+  }),
+  response: z.object({ state: z.literal('approved'), pressedAt: z.iso.datetime() }),
+  auth: withMobile(applicationOwner),
+});
+
 export const applicationsReviewSkip = defineContract({
   id: 'applications.reviewSkip',
   method: 'POST',
@@ -219,6 +310,24 @@ export const applicationsReviewSkip = defineContract({
   body: strict({ clientKey: ClientKey, reason: SkipReasonSchema }),
   response: z.object({ state: z.literal('skipped') }),
   auth: withMobile(applicationOwner),
+});
+
+/**
+ * T-1021: "I sent it myself". From the application page and the copy sheet, on web and phone. The
+ * answer says `submitted`; the record shows it as "sent, you told me" and never as confirmed by the
+ * site. Refused (409 `conflict`, detail `{ path: "state", code }`) while the application is being sent,
+ * and while a question that a running step waits for is still open. Undo is `applications.undo_submit`.
+ */
+export const applicationsMarkSent = defineContract({
+  id: 'applications.markSent',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/mark-sent',
+  params: strict({ applicationId: Id }),
+  response: z.object({ state: z.literal('submitted') }),
+  auth: withMobile(applicationOwner),
+  // The person's key is fetched first and the service opens its own transaction: without this the
+  // route's transaction is already open and every request ends in a nested-transaction error.
+  externalIo: true,
 });
 
 /** Largest rendered resume the API returns (the renderer refuses above this, T-704 part 2). */

@@ -1,4 +1,6 @@
+import type { SendPressInput } from './send-press';
 import type {
+  SendView,
   ApplicationDetailView,
   ApplicationReceiptView,
   ReviewDraftSaved,
@@ -36,7 +38,7 @@ export interface ApplicationsService {
   /** The submitted snapshot (or null before submit) and the draft history. Never returns answers. */
   snapshot(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationSnapshotView>;
   /** The review screen's data (T-412), or null until the application workflow has written a draft. */
-  review(tx: UserTx, userId: string, applicationId: string): Promise<ApplicationReview | null>;
+  openReview(userId: string, applicationId: string): Promise<ApplicationReview | null>;
   /** T-708: replace the draft with an edit that passed the provenance check; revises an approval. */
   reviewEdit(
     tx: UserTx,
@@ -62,6 +64,20 @@ export interface ApplicationsService {
       confirmEmployer?: boolean | undefined;
     },
   ): Promise<{ state: 'approved'; approvedAt: string }>;
+  /**
+   * T-1021: the person says they sent it themselves. Opens its own transaction (the snapshot of what
+   * was sent needs the person's key first). Throws AppError `conflict` when the state does not allow it.
+   */
+  markSent(userId: string, applicationId: string): Promise<{ state: 'submitted' }>;
+  /** T-1011: what a press of Send would cover, and whether it is offered. */
+  sendView(tx: UserTx, userId: string, applicationId: string): Promise<SendView | null>;
+  /** T-1011: the person's press of Send for exactly the screen `viewHash` names. */
+  sendPress(
+    tx: UserTx,
+    userId: string,
+    applicationId: string,
+    input: SendPressInput,
+  ): Promise<{ state: 'approved'; pressedAt: string }>;
   /** T-708: leave the pipeline, with a closed reason. */
   reviewSkip(
     tx: UserTx,

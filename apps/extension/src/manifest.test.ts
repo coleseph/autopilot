@@ -24,9 +24,10 @@ const GH = [
 const FRAMES = { all_frames: true, match_origin_as_fallback: false, match_about_blank: false };
 
 describe('extension manifest (T-408 §3)', () => {
-  it('prod permissions are exactly storage, sidePanel, activeTab and identity', () => {
-    expect(prod.permissions).toEqual(['storage', 'sidePanel', 'activeTab', 'identity']);
-    expect(PERMISSIONS).toHaveLength(4);
+  it('prod permissions are exactly these six: alarms and tabGroups came with sending (T-957)', () => {
+    const exactly = ['storage', 'sidePanel', 'activeTab', 'identity', 'alarms', 'tabGroups'];
+    expect(prod.permissions).toEqual(exactly);
+    expect(PERMISSIONS).toHaveLength(6);
   });
 
   it.each(BUILD_TARGETS)('%s has no dangerous permission', (target) => {
@@ -36,15 +37,9 @@ describe('extension manifest (T-408 §3)', () => {
       filesOrigin: 'https://files.autopilot.example',
       version: '1',
     });
-    for (const p of [
-      'scripting',
-      'tabs',
-      'webRequest',
-      'cookies',
-      '<all_urls>',
-      'debugger',
-      'management',
-    ]) {
+    // `scripting` is pinned on its own below (T-754 D13): only with a step script to inject.
+    if (target === 'prod') expect(m.permissions).not.toContain('scripting');
+    for (const p of ['tabs', 'webRequest', 'cookies', '<all_urls>', 'debugger', 'management']) {
       expect(m.permissions).not.toContain(p);
       expect(m.host_permissions).not.toContain(p);
     }
@@ -163,5 +158,25 @@ describe('extension manifest (T-408 §3)', () => {
         version: '1.x',
       }),
     ).toThrow();
+  });
+});
+
+describe('T-754 D13: the step script permission', () => {
+  const test = manifestFor({
+    target: 'test',
+    apiOrigin: 'http://127.0.0.1:4000',
+    filesOrigin: 'http://127.0.0.1:4566',
+    version: '0.0.1',
+  });
+
+  it('production asks for nothing new while no system has a step spec', () => {
+    expect(prod.permissions).not.toContain('scripting');
+    expect(prod.optional_host_permissions).toBeUndefined();
+  });
+
+  it("a build with the fixture's step script has scripting and no content script for it", () => {
+    expect(test.permissions).toEqual([...PERMISSIONS, 'scripting']);
+    expect(test.optional_host_permissions).toBeUndefined();
+    for (const c of test.content_scripts) expect(c.js.join()).not.toContain('step/');
   });
 });

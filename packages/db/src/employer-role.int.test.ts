@@ -49,6 +49,9 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
     UPDATE: ['revoked_at'],
   },
   employer_audit_events: { SELECT: 'table' },
+  employer_claimed_jobs: { SELECT: 'table' },
+  employer_link_requests: { SELECT: 'table' },
+  employer_permissions: { SELECT: 'table' },
   // T-968: jobs, their form drafts and versions. Status, the live form and the listed job id are
   // written only by employer_publish_job (and, in part 4, the listing definers).
   employer_jobs: {
@@ -92,6 +95,8 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
   event_booths: { SELECT: 'table' },
   event_booth_jobs: { SELECT: 'table' },
   event_sessions: { SELECT: 'table' },
+  // T-836: either organisation of an affiliation reads it; the definers write it.
+  org_affiliations: { SELECT: 'table' },
   // T-969: written only by employer_set_stage.
   employer_application_stages: { SELECT: 'table' },
   // T-966: the non-secret columns of its own organisation's claims; never token_hash.
@@ -107,6 +112,7 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
       'last_checked_at',
       'method',
       'org_id',
+      'side',
       'status',
       'updated_at',
       'verified_at',
@@ -123,14 +129,20 @@ const FUNCTION_ALLOWLIST = [
   'app_current_employer_user()',
   'employer_accept_invitation(bytea,text)',
   'employer_accept_terms(integer,text)',
+  'employer_affiliation_confirm(uuid,text)',
+  'employer_affiliation_end(uuid,text,text)',
+  'employer_affiliation_request(uuid,text,text)',
+  'employer_claimable_jobs(uuid,integer,text)',
   'employer_claim_check(uuid,text)',
   'employer_claim_create(text,text,bytea,text)',
+  'employer_claim_jobs(uuid,uuid[],text)',
   'employer_claim_withdraw(uuid,text)',
   'employer_close_job(uuid,text)',
   'employer_create_org(text,text)',
   'employer_create_org(text,text,text)',
   'employer_event_transition(uuid,text,text,text)',
   'employer_find_places(text)',
+  'employer_grant_permission(uuid,text,text,boolean,text)',
   'employer_list_applications(uuid,date,uuid,integer,text)',
   'employer_membership_role(uuid)',
   'employer_orgs_of()',
@@ -142,8 +154,10 @@ const FUNCTION_ALLOWLIST = [
   'employer_reopen_job(uuid,timestamp with time zone,text)',
   'employer_search_cards(bytea,jsonb,integer,text)',
   'employer_self_id_counts(uuid,text)',
+  'employer_set_delivery_choice(text,text)',
   'employer_set_stage(uuid,text,text)',
   'employer_sign_in(text,text,text,text)',
+  'employer_withdraw_permission(uuid,text)',
 ];
 
 describe.skipIf(DATABASE_URL === undefined)('T-965 employer role catalogue', () => {
@@ -288,9 +302,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer role catalogue', () 
       await conn.query('BEGIN');
       await conn.query("SELECT set_config('role', 'autopilot_employer', true)");
       const open: string[] = [];
+      // A view that cannot be written answers "cannot delete from view" before any grant is asked (T-865's card view).
+      const views = new Set(
+        (
+          await db.pool.query<{ t: string }>(
+            "SELECT c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'v'",
+          )
+        ).rows.map((r) => r.t),
+      );
       for (const t of closed()) {
         if ((await state(`SELECT 1 FROM "${t}" LIMIT 1`)) !== PERMISSION_DENIED) open.push(t);
-        if ((await state(`DELETE FROM "${t}"`)) !== PERMISSION_DENIED) open.push(`${t} (delete)`);
+        if (!views.has(t) && (await state(`DELETE FROM "${t}"`)) !== PERMISSION_DENIED)
+          open.push(`${t} (delete)`);
       }
       expect(open).toEqual([]);
       for (const other of [

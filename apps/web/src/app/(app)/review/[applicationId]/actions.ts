@@ -12,6 +12,9 @@ import {
   REVIEW_DONE_TEXT,
   REVIEW_NOT_FOUND as NOT_FOUND,
   REVIEW_OUTCOME_TEXT as OUTCOME_TEXT,
+  SEND_OUTCOME_TEXT,
+  SEND_TEXT,
+  sendModel,
   SEND_CLOSED,
   SEND_UNKNOWN,
   SENT,
@@ -109,6 +112,38 @@ export async function approveAction(
   if (refused) return refused;
   // The where-to-submit copy is the page's width-only success note (T-732 §5).
   return done(id, REVIEW_DONE_TEXT.approve);
+}
+
+/**
+ * T-1011: the person's press of Send. The statements agreed to are the boxes ticked in this form
+ * and nothing else; the server gate below is the control, not the disabled button. The press names
+ * the screen by its hash, so anything that changed since the page was rendered sends nothing.
+ */
+export async function sendAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  await requireSession();
+  const id = idOf(form);
+  if (id === null) return fail(NOT_FOUND);
+  const source = getReviewSource();
+  const data = await source.load(id);
+  if (!data) return fail(NOT_FOUND);
+  const offer = await source.sendOffer(id);
+  if (offer === null) return fail(SEND_OUTCOME_TEXT.unavailable);
+  const agreed = form.getAll('agree').filter((v): v is string => typeof v === 'string');
+  const model = sendModel(offer, agreed, buildReviewView(data).canApprove);
+  if (!model.offered) return fail(SEND_OUTCOME_TEXT.not_offered);
+  // The page the person saw, by the hidden fields: another screen than the one now current is refused here.
+  if (field(form, 'viewHash') !== offer.viewHash || seenVersion(form) !== offer.draftVersion)
+    return fail(SEND_OUTCOME_TEXT.view_changed);
+  if (!model.canSend) return fail(model.blocker ?? SEND_OUTCOME_TEXT.statement_not_agreed);
+  const out = await source.send(
+    id,
+    offer,
+    agreed,
+    clientKeyOf(form),
+    data.coverLetter?.firstApprovalPending === true,
+  );
+  if (!out.ok) return fail(SEND_OUTCOME_TEXT[out.kind]);
+  return done(id, SEND_TEXT.done);
 }
 
 /** Approves and sends to an employer in the app: one press, on exactly what was on screen (T-969). */

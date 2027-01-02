@@ -15,7 +15,7 @@ import {
 } from '@autopilot/db/testing';
 import { createGateway, createMemoryLedger, type TransportResponse } from '@autopilot/llm-gateway';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
-import { buildIntroRequest } from './intro.js';
+import { buildIntroRequest, closeFailedIntroRequest } from './intro.js';
 
 const it = originIt(vitestIt);
 const A = randomUUID();
@@ -45,6 +45,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 intro request', () => {
       },
       ledger: createMemoryLedger(),
     });
+  const listIntroRequestsFor = async (id: string) =>
+    (
+      await tdb.pool.query<{ status: string }>('SELECT status FROM intro_requests WHERE id = $1', [
+        id,
+      ])
+    ).rows[0] ?? { status: '' };
   const ask = (kind: 'intro_30' | 'gap', words: string[]) =>
     data.withUserTx(A, (tx) =>
       createIntroRequest(tx, A, { kind, profileKey: 'default', jobId: null, ownWords: words }),
@@ -98,6 +104,19 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 intro request', () => {
     ).toBe('skipped');
   });
 
+  it('two runs for one request save one version only (a redelivered or doubled row)', async () => {
+    const before = (await data.withUserTx(A, (tx) => listIntroVersions(tx, A))).length;
+    const r = await ask('intro_30', []);
+    const deps = { data, gateway: gatewayOf(pieces(7)) };
+    const outs = await Promise.all([
+      buildIntroRequest(deps, { userId: A, requestId: r?.id ?? '' }),
+      buildIntroRequest(deps, { userId: A, requestId: r?.id ?? '' }),
+    ]);
+    expect([...outs].sort()).toEqual(['ready', 'skipped']);
+    const after = (await data.withUserTx(A, (tx) => listIntroVersions(tx, A))).length;
+    expect(after - before).toBe(1);
+  });
+
   it('refuses a reason kind with no words without calling the model', async () => {
     seen.length = 0;
     const r = await ask('gap', []);
@@ -138,5 +157,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-846 intro request', () => {
         { userId: B, requestId: r?.id ?? '' },
       ),
     ).toBe('skipped');
+  });
+
+  it('closes a request the workflow gave up on as failed, clears the words, and does nothing twice (W3)', async () => {
+    const r = await ask('gap', ['I took a year out to care for family.']);
+    const req = { userId: A, requestId: r?.id ?? '' };
+    expect(await closeFailedIntroRequest({ data, gateway: gatewayOf([]) }, req)).toBe('failed');
+    const row = await tdb.pool.query<{
+      status: string;
+      own_words: string[];
+      refusal: string | null;
+    }>('SELECT status, own_words, refusal FROM intro_requests WHERE id = $1', [r?.id]);
+    expect(row.rows[0]).toEqual({ status: 'failed', own_words: [], refusal: null });
+    // A later run of the same request finds it closed, and a second close changes nothing.
+    expect(await buildIntroRequest({ data, gateway: gatewayOf([]) }, req)).toBe('skipped');
+    await closeFailedIntroRequest({ data, gateway: gatewayOf([]) }, req);
+    expect((await listIntroRequestsFor(r?.id ?? '')).status).toBe('failed');
   });
 });

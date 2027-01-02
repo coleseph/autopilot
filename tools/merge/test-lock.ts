@@ -10,6 +10,7 @@
  * request cannot loosen the rules that judge it.
  */
 import { fileURLToPath } from 'node:url';
+import { isRenumberOnly } from './carry.ts';
 import { changesBetween, fileAt, fingerprint, git, type FileChange } from './diff.ts';
 import { pullRequest, verdicts } from './github.ts';
 import { REASONS } from './reasons.ts';
@@ -205,6 +206,18 @@ export function lockBetween(base: string, head: string, cwd?: string): Lock {
   return { held, print: fingerprint(changes.filter((c) => paths.has(c.path))) };
 }
 
+/**
+ * Whether an approval given at `approved` covers `head`. Either the held changes are the same, or the whole
+ * change is by the queue's own rule (carry.ts), which leaves out files that are built from others: a train
+ * rebuilds those for the main it was tested on, and CI compares each with what its generator writes.
+ */
+export function covers(base: string, approved: string, head: string, cwd?: string): boolean {
+  return (
+    lockBetween(base, approved, cwd).print === lockBetween(base, head, cwd).print ||
+    isRenumberOnly(base, approved, head, cwd)
+  );
+}
+
 function main(argv: readonly string[]): number {
   const arg = (name: string): string | undefined => {
     const i = argv.indexOf(name);
@@ -227,11 +240,7 @@ function main(argv: readonly string[]): number {
   const problems: string[] = [];
   if (testChangesReason(pullRequest(Number(number)).body) === undefined)
     problems.push('Fill in the "## Test changes" section of the PR body: what changed and why.');
-  const approval = approvalFor(
-    verdicts(Number(number)),
-    (sha) => lockBetween(base, sha).print === lock.print,
-    true,
-  );
+  const approval = approvalFor(verdicts(Number(number)), (sha) => covers(base, sha, head), true);
   if (!approval.ok) problems.push(approval.why);
   for (const p of problems) console.log(`::error::test lock: ${p}`);
   if (problems.length > 0) console.log('Then re-run this job; it reads the PR again.');

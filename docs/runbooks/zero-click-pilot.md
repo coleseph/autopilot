@@ -154,6 +154,19 @@ and refuses anything the record does not support.
    sending, whatever the route says. Then:
    `SELECT app_set_send_route('<ats>', '<route>', 'owner', false, '<staff>', '<trace>');`
    From now on the daily health check must run for this route (see "Held" below).
+   **Invisible bot checks on the route `runner` (T-1022).** The fourth argument is the system's
+   invisible-check switch. It starts `false`: the runner then hands every form with a check back
+   to the person, and only forms without one are sent. **On the route `runner` it stays `false`
+   until part 3b of T-1022 (the kind of check stored by the server and used by the pilot record)
+   is on main and deployed,** whatever else this step says. Set it to `true` for the owner
+   (`app_set_send_route('<ats>', 'runner', 'owner', true, ...)`) after three watched runs without
+   a check that the page confirmed; this step does not wait the 72 hours. If the T-958 count shows
+   that fewer than 1 in 10 of the system's forms have no check, start with `true` instead, one run
+   at a time, the next only after the page confirmed the last. Not before the system's check can
+   load in the runner (docs/runbooks/auto-runner-gate.md, "Bot checks the runner cannot load").
+   The server reads the switch when the attempt starts and again at the click, and the click is
+   refused when it is not exactly `true` for a page with an invisible check. Nothing about the
+   browser is ever changed in order to pass more checks.
 4. **Watch 20 runs.** The owner sends real applications of their own; a staff member watches each.
    This step is production only, and every send goes through SubmitGate. No test, development or
    staging environment ever runs it: nothing outside production submits to a real employer.
@@ -162,6 +175,18 @@ and refuses anything the record does not support.
    employer confirmation email was matched within 72 hours, so record a run three days after it. The
    watcher can pass only a bad verdict (`wrong_submit`, `unclear`, `check_mishandled`). Any bad run
    sets the count back to zero. The record needs the last 20 to be `ok`.
+   A run that was sent and whose report also names a check (result `submitted` with `challenge`
+   set: a bot check was asked for after the runner's last look and could not load, T-1022) is
+   recorded by the watcher as `check_mishandled`, never left to count as `ok`.
+   **For a runner attempt, also record what it cost** (T-759), once it has ended:
+   `SELECT app_record_pilot_measure('<attempt id>', <runner image size in bytes>, '<staff>', '<trace>');`
+   The image size is the deployed runner image's `imageSizeInBytes`
+   (`aws ecr describe-images --repository-name <runner repository> --image-ids imageTag=<deployed tag>`).
+   The database works out the minutes from the attempt's own start and end and copies the check the
+   runner reported (`none`, `captcha`, `email_code`, `login_wall` or `other`). The row holds no
+   person, employer or answer, is written once per attempt, and does not count toward opening a
+   route. To read the pilot's cost:
+   `SELECT ats, count(*), avg(runner_minutes), max(image_bytes), count(*) FILTER (WHERE check_met <> 'none') AS stopped FROM send_pilot_run_measures GROUP BY ats;`
 5. **Review.** A reviewer reads the deployed commit's send path and the 20 runs, then:
    `SELECT app_record_pilot_review('<ats>', '<route>', '<deployed commit sha>', '<YYYY-MM-DD>', '<staff>', '<trace>');`
    It counts only if it names the commit that is deployed now (the deploy passes
@@ -209,3 +234,32 @@ routes shows `Held since`, and the alarm fires when a hold has lasted more than 
    queues and the record all say the same thing.
 3. Do not lift a hold by touching `send_routes`: no role but the migrator can, and a route with no
    working health check must stay shut.
+
+## Before the browser route opens (T-957)
+
+The extension's send route (`extension` in `send_routes`) opens per hiring system with its own record,
+measured from its own runs. Runs of the cloud runner do not count for it, and the other way round.
+Before step 3 above for this route, on the build that will run it:
+
+1. **Extension version.** The published build is the one with the send module, and the API's minimum
+   extension version is not below it.
+2. **Greenhouse only: the MyGreenhouse markers.** Open a real application page twice, signed out and
+   signed in to a real person's own MyGreenhouse account (cole's), never one made for this check. Only
+   open and read the page: fill nothing and press nothing. Read the page's facts (`send.page`) with the extension's
+   developer tools. Signed out must say `signedIn: false`, signed in `true`. If either is wrong, the
+   Greenhouse route stays closed and `isGreenhouseSignedIn` is fixed first.
+3. **The pages after the press.** The extension calls an application sent when it sees the system's
+   confirmation page, and rejected when it sees an error there. Both were read from fixtures only.
+   Compare the confirmation page in the first watched real send. Compare the error page only when a
+   real send happens to meet one, or on a board of our own with that system. **Nobody provokes an
+   error on an employer's form**: a press that is not a real application of a real person is a test,
+   and tests never reach an employer. Until an error page has been seen on a system, treat "rejected"
+   from the extension there as "check this one".
+4. **Watch the tab.** The form opens in the background, in the group named Autopilot. It is filled,
+   sent and closed without taking focus.
+5. **The first real send is watched** with the same steps as the runner's first one
+   (docs/runbooks/auto-runner-gate.md). There is no shorter path for the extension.
+
+A run counts only with a used permit. "Check this one" in the person's list means that the browser
+pressed Submit and saw neither a confirmation nor an error. Look for the employer's email before
+marking such a run.

@@ -33,15 +33,23 @@ const stateRefusal = (state: string | null): AppError =>
 const notInApp = (): AppError =>
   conflict('This application was not sent in the app', 'application', 'not_in_app');
 
-/** The review's Approve, for a job on another system. A job in the app has one press: Send. */
+/**
+ * A job in the app has one press, Send. Approve, the stored press for the runner (T-1011) and "I sent it
+ * myself" (T-1021) are for jobs on another system.
+ */
+export async function outsideOnly(tx: Tx, applicationId: string): Promise<void> {
+  if ((await inAppRecipient(tx, applicationId)) !== null)
+    throw conflict('Applications to this job are sent in the app', 'application', 'send_in_app');
+}
+
+/** The review's Approve, for a job on another system. */
 export async function approveOutside(
   tx: Tx,
   userId: string,
   applicationId: string,
   input: Parameters<typeof reviewApprove>[3],
 ): ReturnType<typeof reviewApprove> {
-  if ((await inAppRecipient(tx, applicationId)) !== null)
-    throw conflict('Applications to this job are sent in the app', 'application', 'send_in_app');
+  await outsideOnly(tx, applicationId);
   return reviewApprove(tx, userId, applicationId, input);
 }
 

@@ -1,20 +1,13 @@
 import {
-  CERTIFY_HEADING,
-  EMPLOYER_CONFIRM_LABEL,
-  EMPLOYER_CONFIRM_SEND_LABEL,
-  HANDOFF_DESKTOP,
-  HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
   FIRST_COVER_NOTE,
-  SEND_MOVED_ON,
-  sendNote,
-  type InAppSendView,
+  NO_COVER_PLACE_NOTE,
   UNSAVED_EDIT_BLOCK,
   UNSAVED_EDIT_WARNING,
+  sendModel,
 } from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { UnsavedEditGuard } from '../../../../components/unsaved-edit-guard.js';
 import { TurnOnAi } from '../../../../components/turn-on-ai.js';
@@ -26,13 +19,8 @@ import {
   type BulletView,
   type ReviewView,
 } from '../../../../review/view.js';
-import {
-  approveAction,
-  downloadResumeAction,
-  editBulletAction,
-  sendInAppAction,
-  skipAction,
-} from './actions.js';
+import { downloadResumeAction, editBulletAction } from './actions.js';
+import { Decide, PressSend, type PressSendModel } from './decide.js';
 
 export const metadata: Metadata = { title: 'Review application' };
 export const dynamic = 'force-dynamic';
@@ -103,118 +91,7 @@ function Bullet({
   );
 }
 
-/** Approve for a job on another system; where to submit it once approved (T-732 section 5). */
-function ApproveOutside({ view }: { view: ReviewView }) {
-  if (view.approved)
-    return (
-      <>
-        <p role="status">Approved, ready to submit. Editing a line sends it back for review.</p>
-        {/* Where to submit, by screen width only, never the user agent (T-732 §5). */}
-        <p className="ap-phone-only">{HANDOFF_PHONE}</p>
-        <p className="ap-desktop-only">{HANDOFF_DESKTOP}</p>
-      </>
-    );
-  return (
-    <>
-      {view.approveBlocker !== null ? <p>{view.approveBlocker}</p> : null}
-      <ActionForm
-        action={approveAction}
-        submitLabel="Approve and open in extension"
-        pendingText="Approving…"
-        disabled={!view.canApprove}
-      >
-        <DecisionFields view={view} />
-        <EmployerConfirm warning={view.employerWarning} label={EMPLOYER_CONFIRM_LABEL} />
-      </ActionForm>
-    </>
-  );
-}
-
-/** T-998 AC 9: the warning at the employer the person excluded; the press needs the tick then. */
-function EmployerConfirm({ warning, label }: { warning: string | null; label: string }) {
-  if (warning === null) return null;
-  return (
-    <p role="alert">
-      {warning}
-      <br />
-      <label>
-        <input type="checkbox" name="confirmEmployer" value="yes" /> {label}
-      </label>
-    </p>
-  );
-}
-
-/** Send for a job an employer wrote in the app, with what the person certifies in full (T-969 D5). */
-function SendInApp({ view, send }: { view: ReviewView; send: InAppSendView }) {
-  return (
-    <>
-      <p>{sendNote(view.company)}</p>
-      {send.certifications.length > 0 ? (
-        <>
-          <h3 id="certify-h">{CERTIFY_HEADING}</h3>
-          <ul aria-labelledby="certify-h">
-            {send.certifications.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {send.blocker !== null ? <p>{send.blocker}</p> : null}
-      <ActionForm
-        action={sendInAppAction}
-        submitLabel="Send"
-        pendingText="Sending…"
-        disabled={send.blocker !== null}
-      >
-        <DecisionFields view={view} />
-        <input type="hidden" name="formVersionId" value={send.formVersionId ?? ''} />
-        <EmployerConfirm warning={view.employerWarning} label={EMPLOYER_CONFIRM_SEND_LABEL} />
-      </ActionForm>
-    </>
-  );
-}
-
-/** One client key per rendered form, so a retry of the same press is the same decision. */
-function DecisionFields({ view }: { view: ReviewView }) {
-  return (
-    <>
-      <input type="hidden" name="applicationId" value={view.applicationId} />
-      <input type="hidden" name="clientKey" value={crypto.randomUUID()} />
-      <input type="hidden" name="draftVersion" value={view.draftVersion} />
-    </>
-  );
-}
-
-function Decide({ view }: { view: ReviewView }) {
-  const { send } = view;
-  if (send !== null && !send.waiting)
-    return (
-      <section aria-labelledby="decide-h">
-        <h2 id="decide-h">Decide</h2>
-        <p role="status">{SEND_MOVED_ON}</p>
-        <p>
-          <Link href={`/applications/${view.applicationId}`}>See where it is</Link>
-        </p>
-      </section>
-    );
-  return (
-    <section aria-labelledby="decide-h">
-      <h2 id="decide-h">Decide</h2>
-      {send === null ? <ApproveOutside view={view} /> : <SendInApp view={view} send={send} />}
-      <ActionForm
-        action={skipAction}
-        submitLabel="Skip"
-        variant="secondary"
-        pendingText="Skipping…"
-      >
-        <DecisionFields view={view} />
-        <input type="hidden" name="reason" value="skip_other" />
-      </ActionForm>
-    </section>
-  );
-}
-
-function ReviewBody({ view }: { view: ReviewView }) {
+function ReviewBody({ view, send }: { view: ReviewView; send: PressSendModel | null }) {
   const editKey = crypto.randomUUID();
   return (
     <>
@@ -297,6 +174,11 @@ function ReviewBody({ view }: { view: ReviewView }) {
             </p>
           )}
         </section>
+      ) : view.noCoverPlace ? (
+        <section aria-labelledby="cover-h">
+          <h2 id="cover-h">Cover letter</h2>
+          <p>{NO_COVER_PLACE_NOTE}</p>
+        </section>
       ) : null}
       <section aria-labelledby="answers-h">
         <h2 id="answers-h">Application answers</h2>
@@ -321,6 +203,7 @@ function ReviewBody({ view }: { view: ReviewView }) {
             ))}
           </tbody>
         </table>
+        {view.secondAddressNote === null ? null : <p>{view.secondAddressNote}</p>}
       </section>
       <section aria-labelledby="download-h">
         <h2 id="download-h">Download resume</h2>
@@ -343,7 +226,8 @@ function ReviewBody({ view }: { view: ReviewView }) {
           </ActionForm>
         ))}
       </section>
-      <Decide view={view} />
+      {send === null ? null : <PressSend view={view} send={send} />}
+      <Decide view={view} pressed={send?.pressed === true} />
     </>
   );
 }
@@ -355,12 +239,20 @@ export default async function ReviewPage({ params }: Props) {
     const data = await getReviewSource().load(applicationId);
     if (!data) notFound();
     const aiAllowed = (await getSession())?.aiAllowed === true;
+    const view = buildReviewView(data);
+    // T-1011: no boxes are ticked on a fresh page, so the model starts with no agreement.
+    // A job an employer wrote in the app has its own Send (T-969), so this one is not read.
+    const offer = view.send === null ? await getReviewSource().sendOffer(applicationId) : null;
+    const send =
+      offer === null
+        ? null
+        : { ...sendModel(offer, [], view.canApprove), hash: offer.viewHash ?? '' };
     return (
       <>
         {aiAllowed ? null : (
           <TurnOnAi what="New tailored resumes and cover letters are not written while AI is off. This draft can still be reviewed." />
         )}
-        <ReviewBody view={buildReviewView(data)} />
+        <ReviewBody view={view} send={send} />
       </>
     );
   } catch (err) {

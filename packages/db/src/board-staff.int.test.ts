@@ -170,7 +170,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 staff confirm and withdraw a 
     );
     expect(row?.people).toBe(2);
     expect(Object.keys(row ?? {}).sort()).toEqual(
-      ['ats', 'blocked', 'boardId', 'companyName', 'pending', 'people', 'slug', 'url'].sort(),
+      [
+        'addedAt',
+        'ats',
+        'blocked',
+        'boardId',
+        'companyName',
+        'pending',
+        'people',
+        'slug',
+        'url',
+      ].sort(),
     );
     await expect(as(agent, (tx) => tx.listUnconfirmedBoards(10))).rejects.toSatisfy(
       (e) => pgCode(e) === '42501',

@@ -87,6 +87,7 @@ export function Answers({ view }: { readonly view: ReviewView }) {
         {view.answers.map((a) => (
           <AnswerRow key={a.fieldLabel} answer={a} />
         ))}
+        {view.secondAddressNote === null ? null : <Text>{view.secondAddressNote}</Text>}
       </Stack>
     </Section>
   );

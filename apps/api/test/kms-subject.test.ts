@@ -58,12 +58,28 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'bound',
     'as putServerObject: the user key is the requester’s own',
   ),
+  'apps/api/src/answers/resolved-answer.ts::openingAddresses>key::KeyProvider.get': R(
+    'principal',
+    'the review and copy sheet routes pass the principal’s user id (T-1014)',
+  ),
   'apps/api/src/copy-sheet/service.ts::createCopySheetService>field>key::KeyProvider.get': R(
     'principal',
     'route passes the principal’s user id',
   ),
-  'apps/api/src/auto-attempt/service.ts::createAutoAttemptService>buildBundle>key::KeyProvider.get':
-    R('verified', 'userId comes from claimBundle, which matched the token hash to the attempt row'),
+  'apps/api/src/auto-attempt/bundle.ts::buildBundle>key::KeyProvider.get': R(
+    'verified',
+    'userId comes from claimBundle, which matched the token hash to the attempt row',
+  ),
+  'apps/api/src/extension-send/service.ts::permit>key::KeyProvider.get': R(
+    'verified',
+    'PairedBrowser: browserOf(c) takes the user from the checked access token, never the request',
+  ),
+  'apps/api/src/extension-send/service.ts::redeem>key::KeyProvider.get': R('verified', 'as permit'),
+  'apps/api/src/extension-send/service.ts::result>key::KeyProvider.get': R('verified', 'as permit'),
+  'apps/api/src/applications/self-sent.ts::markSent>key::?.get': R(
+    'principal',
+    'the owner route (applicationOwner) passes the session user, who also owns the application (T-1021)',
+  ),
   'apps/api/src/auto-attempt/service.ts::createAutoAttemptService>submitIntent>key::KeyProvider.get':
     R(
       'verified',
@@ -105,6 +121,14 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'route passes uid(c)',
   ),
   'apps/api/src/extension/service.ts::createExtensionService>outcome>key::KeyProvider.get': R(
+    'principal',
+    'route passes uid(c)',
+  ),
+  'apps/api/src/step-fill/service.ts::createStepFillService>values>key::KeyProvider.get': R(
+    'principal',
+    'route passes uid(c)',
+  ),
+  'apps/api/src/step-fill/service.ts::createStepFillService>confirmed>key::KeyProvider.get': R(
     'principal',
     'route passes uid(c)',
   ),

@@ -1,5 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Each test runs dependency-cruiser, which passes the 5 s default on a busy runner.
+vi.setConfig({ testTimeout: 60_000 });
 
 function cruise(fixture: string) {
   const r = spawnSync(
@@ -103,8 +106,16 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('good').status).toBe(0);
   });
 
-  it('fails when the extension reaches the submit step or server packages (T-408)', () => {
-    expect(cruise('bad').out).toContain('extension-never-submits');
+  it('fails when the extension reaches the submit step of the runner or server packages (T-408)', () => {
+    expect(cruise('bad').out).toContain('extension-never-reaches-the-submit-step');
+  });
+
+  it('T-957 AC 6: fails when another file loads the clicker or the step that asks for the press', () => {
+    const { out } = cruise('bad');
+    expect(out).toContain('extension-submits-only-from-send-click');
+    expect(out).toContain('extension-asks-for-a-press-only-after-go');
+    // The content script entry and the send worker may, and the good tree has both.
+    expect(cruise('good').status).toBe(0);
   });
 
   it('fails when the step filler reaches code that can press Next or Submit (T-754 AC 1)', () => {

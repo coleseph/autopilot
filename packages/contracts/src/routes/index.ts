@@ -15,7 +15,9 @@ import {
   extensionFillSession,
   jobsSave,
 } from './extension';
-import { autoAttemptBundle, autoAttemptResult, autoAttemptSubmitIntent } from './auto-attempt';
+import { extensionSendRoutes } from './extension-send';
+import { autoAttemptRoutes } from './auto-attempt';
+import { stepFillRoutes } from './step-fill';
 import {
   applicationsReview,
   applicationsReviewApprove,
@@ -23,6 +25,7 @@ import {
   applicationsReviewEdit,
   applicationsReviewSkip,
   applicationsResumeFile,
+  applicationsMarkSent,
 } from './review';
 import { inAppSendRoutes } from './in-app';
 import {
@@ -72,6 +75,7 @@ import {
   experienceNotesCurrent,
   experienceNotesDelete,
 } from './experience-notes';
+import { groupedRoutes } from './grouped';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
 import { authJwks } from './jwks';
@@ -107,7 +111,7 @@ import { postingsReport } from './postings';
 import { cspReport } from './csp';
 import { clientEvents } from './client-events';
 import { queueAccept, queueList, queueSave, queueShelf, queueSkip, queueUnskip } from './queue';
-import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
+import { billingRoutes } from './billing';
 import { openapiDoc } from './openapi';
 import {
   practiceAnswer,
@@ -162,6 +166,7 @@ import {
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { catalogTitlesSearch } from './catalog';
 import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
+import { rolesApply, rolesHide, rolesMarked, rolesSave } from './role-marks';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { visibilityRoutes } from './visibility';
@@ -177,12 +182,7 @@ import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
 import { guestOfferClaim, guestOfferDiscard, guestOfferGet } from './guest-offer';
 import { startClear, startFacts, startGet, startMessages } from './start';
-import {
-  sendApprovalGet,
-  sendApprovalGrant,
-  sendApprovalNarrow,
-  sendApprovalWithdraw,
-} from './send-approval';
+import { sendRoutes } from './send-routes';
 import {
   notificationsGetPrefs,
   notificationsSetPrefs,
@@ -203,9 +203,12 @@ export const routes = {
   'applications.prepare_answers': applicationsPrepareAnswers,
   'applications.outcome': applicationsOutcome,
   'applications.undo_submit': applicationsUndoSubmit,
+  'applications.markSent': applicationsMarkSent,
   'applications.file': applicationsFile,
   'applications.resumeArtifact': applicationsResumeArtifact,
   'extension.fill_session': extensionFillSession,
+  ...extensionSendRoutes,
+  ...stepFillRoutes,
   'jobs.save': jobsSave,
   'applications.review': applicationsReview,
   'applications.reviewEdit': applicationsReviewEdit,
@@ -255,15 +258,14 @@ export const routes = {
   'inbox.gmail_undo': gmailUndo,
   'inbox.gmail_disconnect': gmailDisconnect,
   'inbox.gmail_push': gmailPush,
-  'auto_attempt.bundle': autoAttemptBundle,
-  'auto_attempt.submit_intent': autoAttemptSubmitIntent,
-  'auto_attempt.result': autoAttemptResult,
+  ...autoAttemptRoutes,
   'contacts.list': contactsList,
   'contacts.add': contactsAdd,
   'contacts.markSuppressed': contactsMarkSuppressed,
   'outreach.optOut': optOut,
   'notify.unsubscribe': notifyUnsubscribe,
   'outreach.startRun': outreachRunsStart,
+  ...groupedRoutes,
   'practice.create': practiceCreate,
   'practice.answer': practiceAnswer,
   'practice.get': practiceGet,
@@ -301,10 +303,7 @@ export const routes = {
   'queue.shelf': queueShelf,
   'queue.save': queueSave,
   'queue.unskip': queueUnskip,
-  'billing.get': billingGet,
-  'billing.stripe_webhook': billingStripeWebhook,
-  'billing.checkout': billingCheckout,
-  'billing.portal': billingPortal,
+  ...billingRoutes,
   'notifications.subscribePush': notificationsSubscribePush,
   'notifications.unsubscribePush': notificationsUnsubscribePush,
   'notifications.getPrefs': notificationsGetPrefs,
@@ -332,10 +331,7 @@ export const routes = {
   'currentEmployer.get': currentEmployerGet,
   'currentEmployer.patch': currentEmployerPatch,
   'currentEmployer.put': currentEmployerPut,
-  'sendApproval.get': sendApprovalGet,
-  'sendApproval.grant': sendApprovalGrant,
-  'sendApproval.narrow': sendApprovalNarrow,
-  'sendApproval.withdraw': sendApprovalWithdraw,
+  ...sendRoutes,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,
@@ -353,6 +349,10 @@ export const routes = {
   'jobs.search': jobsSearch,
   'jobs.searchCounts': jobsSearchCounts,
   'roles.get': rolesGet,
+  'roles.apply': rolesApply,
+  'roles.save': rolesSave,
+  'roles.hide': rolesHide,
+  'roles.marked': rolesMarked,
   'onboarding.get': onboardingGet,
   'onboarding.recordStep': onboardingRecordStep,
   'voice.get': voiceGet,

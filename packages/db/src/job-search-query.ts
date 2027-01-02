@@ -42,6 +42,8 @@ export interface RoleSearchInput {
   readonly sort: SearchSort;
   /** Required for `for_me`; the only sort that reads anything about the caller. */
   readonly userId?: string;
+  /** T-962: leave out the roles this person hid. Their own choice, so it never reorders anything else. */
+  readonly hiddenBy?: string;
   readonly now: Date;
   /** The last row of the previous page. `key` is the sort key as `searchRoles` returned it. */
   readonly after?: { readonly key: string | null; readonly roleId: string };
@@ -127,6 +129,13 @@ export function searchFilters(input: RoleSearchInput, omit?: CountFacet): SQL[] 
   }
   if (input.hideGhost === true) {
     w.push(sql`(s.ghost_score IS NULL OR s.ghost_score < ${GHOST_CUTOFF})`);
+  }
+  if (input.hiddenBy !== undefined) {
+    w.push(
+      sql`NOT EXISTS (SELECT 1 FROM user_role_marks h JOIN job_roles hr ON hr.id = h.role_id
+            WHERE h.user_id = ${input.hiddenBy} AND h.kind = 'hidden'
+              AND coalesce(hr.merged_into, hr.id) = s.role_id)`,
+    );
   }
   if (input.asOf !== undefined) w.push(sql`s.indexed_seq <= ${input.asOf}`);
   return w;

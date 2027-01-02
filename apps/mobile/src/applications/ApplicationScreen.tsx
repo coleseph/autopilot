@@ -7,16 +7,21 @@ import { RefreshControl } from 'react-native';
 import {
   ACTOR_LABEL,
   LANE_LABEL,
+  OWN_SEND_LABEL,
+  REPLIES_TO_INBOX_NOTE,
   STATE_LABEL,
   clampScore,
   loadApplication,
   nextStepOf,
+  ownSendLead,
+  ownSendOffered,
   stateTone,
   type NextStep,
   type PipelineApplication,
 } from '@autopilot/app-client/applications';
 import { MOBILE_SCREENS, applicationsDetail } from '@autopilot/contracts';
 import { keyOf, useQuery } from '../data';
+import { SelfSent } from './SelfSent';
 import { OldDataBanner } from '../shell/notes';
 import { StateView, stateKindFor } from '../shell/state-view';
 import { ReceiptSection } from './receipt';
@@ -87,6 +92,7 @@ function DetailBody({
         </Card>
       ) : null}
       <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
+      <SelfSent app={app} reload={reload} />
       {app.hasReceipt ? <ReceiptSection app={app} reload={reload} /> : null}
       <Section title="Strength">
         {app.strength === null ? (
@@ -108,6 +114,7 @@ function DetailBody({
         </Stack>
       </Section>
       <Section title="Linked emails">
+        {app.repliesToInbox ? <Text>{REPLIES_TO_INBOX_NOTE}</Text> : null}
         {app.emails.length === 0 ? (
           <Text>No emails are linked to this application.</Text>
         ) : (
@@ -119,6 +126,27 @@ function DetailBody({
         )}
       </Section>
     </>
+  );
+}
+
+/** T-759 AC 4: after the runner stopped, the link and the prepared answers, with nothing installed. */
+function OwnSend({
+  app,
+  onOpen,
+}: {
+  readonly app: PipelineApplication;
+  readonly onOpen: () => void;
+}) {
+  if (!ownSendOffered(app) || !SCREENS.has(NEXT_STEP_SCREEN.copy)) return null;
+  return (
+    <Card>
+      <Stack gap="2">
+        <Text>{ownSendLead(app)}</Text>
+        <Button variant="secondary" onPress={onOpen}>
+          {OWN_SEND_LABEL}
+        </Button>
+      </Stack>
+    </Card>
   );
 }
 
@@ -169,6 +197,12 @@ function Detail({
             </Button>
           )
         }
+      />
+      <OwnSend
+        app={app}
+        onOpen={() => {
+          onNextStep('copy', app.id);
+        }}
       />
       <DetailBody app={app} reload={q.refresh} />
     </Page>

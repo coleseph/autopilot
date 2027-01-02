@@ -5,27 +5,27 @@
  * `merge:prep` would make, so the approvals carry, and its own `ci-ok` and `CodeQL` must pass before it
  * lands. The train is not run again, because it tested those very files.
  */
-import { git } from './diff.ts';
+import { isRenumberOnly } from './carry.ts';
 import * as github from './github.ts';
 import * as train from './train.ts';
 
-/** The commit that a branch gets when its turn comes. */
-export const handover = (car: train.Car, main: string, tree: string): string =>
-  train.commitTree(
-    tree,
-    [car.sha, main],
-    'merge-train: take main, with the files the train tested',
-  );
+/** The commit that a branch, now at `head`, gets when its turn comes. */
+export const handover = (head: string, main: string, tree: string): string =>
+  train.commitTree(tree, [head, main], 'merge-train: take main, with the files the train tested');
 
 export type Turn = 'land' | 'hand over' | 'handed over' | 'changed';
 
-/** Where the next car stands: `head` is its branch now, `tree` the files the train had after it. */
+/**
+ * Where the next car stands: `head` is its branch now, `tree` the files the train had after it. A branch
+ * that gives main those very files lands, whoever pushed it: that is what was tested. One that only took
+ * main since the train left, as `merge:prep` does, changes the same as its car, so it is handed the train's
+ * files like the car itself. A passed train of nine was dropped for such a push (T-887).
+ */
 export function turnOf(car: train.Car, head: string, main: string, tree: string): Turn {
-  if (head === car.sha) return train.treeWith(main, head) === tree ? 'land' : 'hand over';
-  const parents = git(['log', '-1', '--format=%P', head]).trim();
-  return parents === `${car.sha} ${main}` && train.treeOf(head) === tree
-    ? 'handed over'
-    : 'changed';
+  const fits = train.treeWith(main, head) === tree;
+  if (head === car.sha) return fits ? 'land' : 'hand over';
+  if (fits) return 'handed over';
+  return isRenumberOnly(main, car.sha, head) ? 'hand over' : 'changed';
 }
 
 /** What the queue says about the next car. `checks` means that only its own checks are not done yet. */

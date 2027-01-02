@@ -127,6 +127,20 @@ describe('buildReviewView (T-905 AC 3)', () => {
     expect(pending.coverLetter?.sources.map((s) => s.id)).toEqual(['fact-1']);
     expect(buildReviewView(withCover(data, false)).canApprove).toBe(true);
   });
+
+  it('T-982 AC 5: a form with no place for a letter says so, and approval does not wait for one', async () => {
+    const data = await load();
+    const none = buildReviewView({ ...data, coverLetter: null, noCoverPlace: true });
+    expect(none.noCoverPlace).toBe(true);
+    expect(none.coverLetter).toBeNull();
+    expect(none.canApprove).toBe(true);
+    // A letter that failed to write is not "no place": nothing is claimed about the form.
+    expect(buildReviewView({ ...data, coverLetter: null }).noCoverPlace).toBe(false);
+    // A written letter wins over the flag.
+    expect(buildReviewView({ ...withCover(data, false), noCoverPlace: true }).noCoverPlace).toBe(
+      false,
+    );
+  });
 });
 
 describe('why the application is with the person (T-956 D1)', () => {

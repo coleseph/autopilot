@@ -8,6 +8,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
@@ -168,6 +169,10 @@ export const eventRegistrations = pgTable(
     checkedInAt: timestamp('checked_in_at', TZ), // S1
     codeRef: text('code_ref').notNull(), // S1
     deviceCheck: jsonb('device_check'), // S1
+    remindersSent: text('reminders_sent')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // S1
     ...timestamps(),
   },
   (t) => [
@@ -256,6 +261,51 @@ export const eventBookings = pgTable(
       sql`${t.firstName} is null or length(${t.firstName}) <= 80`,
     ),
     check('event_bookings_intro_ck', sql`${t.intro} is null or length(${t.intro}) <= 500`),
+  ],
+);
+
+/**
+ * event_waitlist: a person waiting for a place (T-835 4.2). `target_id` is the event, slot, mentor
+ * slot or session seat that is full; `seq` is the order places are offered in. An offer lasts until
+ * `offer_ends_at`. Writes only through the waitlist definers (T-837 part 3b); no foreign key to the
+ * host side, across the T-965 wall.
+ */
+export const eventWaitlist = pgTable(
+  'event_waitlist',
+  {
+    id: pk(), // S1
+    eventId: uuid('event_id').notNull(), // S1; no foreign key across the T-965 wall
+    targetKind: text('target_kind').notNull(), // S1
+    targetId: uuid('target_id').notNull(), // S1; likewise
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity().notNull(), // S1
+    state: text('state').notNull().default('waiting'), // S1
+    offerEndsAt: timestamp('offer_ends_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('event_waitlist_live_key')
+      .on(t.userId, t.targetId)
+      .where(sql`state in ('waiting', 'offered')`),
+    index('event_waitlist_queue_idx')
+      .on(t.targetId, t.seq)
+      .where(sql`state = 'waiting'`),
+    index('event_waitlist_event_idx').on(t.eventId),
+    index('event_waitlist_user_idx').on(t.userId),
+    check(
+      'event_waitlist_target_ck',
+      sql`${t.targetKind} in ('event', 'slot', 'mentor_slot', 'seat')`,
+    ),
+    check(
+      'event_waitlist_state_ck',
+      sql`${t.state} in ('waiting', 'offered', 'taken', 'passed', 'left', 'expired')`,
+    ),
+    check(
+      'event_waitlist_offer_ck',
+      sql`(${t.state} = 'offered') = (${t.offerEndsAt} is not null)`,
+    ),
   ],
 );
 

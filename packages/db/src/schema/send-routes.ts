@@ -6,10 +6,13 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
+  index,
   integer,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -79,6 +82,22 @@ export const sendPilotRuns = pgTable('send_pilot_runs', {
     .notNull(), // S0
 });
 
+/** send_pilot_run_measures (system, T-759 AC 8). Retention: kept. */
+export const sendPilotRunMeasures = pgTable('send_pilot_run_measures', {
+  id: pk(), // S0
+  ats: text('ats').notNull(), // S0
+  route: text('route').notNull(), // S0
+  attemptId: uuid('attempt_id').notNull(), // S1
+  runnerMinutes: numeric('runner_minutes', { precision: 6, scale: 2 }).notNull(), // S0
+  imageBytes: bigint('image_bytes', { mode: 'number' }).notNull(), // S0
+  checkMet: text('check_met').notNull(), // S0
+  recordedBy: text('recorded_by').notNull(), // S1
+  traceId: text('trace_id').notNull(), // S1
+  recordedAt: timestamp('recorded_at', TZ)
+    .default(sql`clock_timestamp()`)
+    .notNull(), // S0
+});
+
 /** send_pilot_reviews (system, T-959). Retention: kept. */
 export const sendPilotReviews = pgTable('send_pilot_reviews', {
   id: pk(), // S0
@@ -138,3 +157,35 @@ export const sendRouteHealth = pgTable('send_route_health', {
     .default(sql`clock_timestamp()`)
     .notNull(), // S0
 });
+
+/**
+ * fill_switches (system, T-754 D14). Retention: kept. Who may be filled for on a hiring system where
+ * the person sends. Never a row of send_routes: no fill switch is permission to send.
+ */
+export const fillSwitches = pgTable('fill_switches', {
+  system: text('system').primaryKey(), // S0
+  audience: text('audience').default('nobody').notNull(), // S0
+  entryHash: text('entry_hash'), // S0
+  pilotUserId: uuid('pilot_user_id'), // S1
+  closedReason: text('closed_reason'), // S0
+  closedAt: timestamp('closed_at', TZ), // S0
+  changedAt: timestamp('changed_at', TZ).defaultNow().notNull(), // S0
+  changedBy: text('changed_by').default('migration').notNull(), // S1
+  traceId: text('trace_id'), // S1
+});
+
+/** fill_pilot_results (system, T-754 section 9). Retention: kept. Append-only. */
+export const fillPilotResults = pgTable(
+  'fill_pilot_results',
+  {
+    id: pk(), // S0
+    system: text('system').notNull(), // S0
+    result: text('result').notNull(), // S0
+    recordedBy: text('recorded_by').notNull(), // S1
+    traceId: text('trace_id').notNull(), // S1
+    recordedAt: timestamp('recorded_at', TZ)
+      .default(sql`clock_timestamp()`)
+      .notNull(), // S0
+  },
+  (t) => [index('fill_pilot_results_system_idx').on(t.system, t.recordedAt)],
+);

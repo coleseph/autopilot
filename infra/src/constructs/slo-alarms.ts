@@ -23,6 +23,8 @@ import {
   badMinutesAt,
 } from '@autopilot/observability/alert-rules';
 
+import { crawlAlarms } from './crawl-alarms.js';
+
 export interface SloAlarmsProps {
   readonly envName: string;
   readonly topic: sns.ITopic;
@@ -71,6 +73,8 @@ export class SloAlarms extends Construct {
         missing?: cw.TreatMissingData;
         /** Child alarms of a composite do not notify on their own. */
         notify?: boolean;
+        /** T-828: a new alarm ships switched off and is turned on two days after the part that feeds it is live. */
+        actionsEnabled?: boolean;
       },
     ): cw.Alarm => {
       const a = new cw.Alarm(this.stack, alarmId, {
@@ -82,6 +86,7 @@ export class SloAlarms extends Construct {
         ...(p.datapoints === undefined ? {} : { datapointsToAlarm: p.datapoints }),
         comparisonOperator: p.operator ?? cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
         treatMissingData: p.missing ?? cw.TreatMissingData.NOT_BREACHING,
+        ...(p.actionsEnabled === undefined ? {} : { actionsEnabled: p.actionsEnabled }),
       });
       if (p.notify !== false) {
         a.addAlarmAction(action);
@@ -132,6 +137,27 @@ export class SloAlarms extends Construct {
         description: `An application has waited in queued or drafting for ${String(OPS_ALARMS.reviewBacklogSeconds / 60)} minutes or more, for ${String(OPS_ALARMS.reviewBacklogMinutes)} minutes`,
       },
     );
+    alarm(
+      'staff-queue-overdue',
+      emfMetric('staff.queue_overdue_kinds', { statistic: 'Minimum', minutes: 5 }),
+      {
+        threshold: 1,
+        periods: OPS_ALARMS.staffQueueOverdueMinutes / 5,
+        datapoints: OPS_ALARMS.staffQueueOverdueMinutes / 5,
+        description: `A staff work queue item has waited past its promised time, for ${String(OPS_ALARMS.staffQueueOverdueMinutes)} minutes. Open /queue in the admin console`,
+      },
+    );
+    // A ticket, not a page: something is due within a day, so it is heard of before a promise is missed.
+    alarm(
+      'staff-queue-due-soon',
+      emfMetric('staff.queue_due_soon_kinds', { statistic: 'Minimum', minutes: 5 }),
+      {
+        threshold: 1,
+        periods: OPS_ALARMS.staffQueueOverdueMinutes / 5,
+        datapoints: OPS_ALARMS.staffQueueOverdueMinutes / 5,
+        description: `A staff work queue item is due within 24 hours (ticket), for ${String(OPS_ALARMS.staffQueueOverdueMinutes)} minutes. Open /queue in the admin console`,
+      },
+    );
     // T-824: one per step after the crawl. The gauge reads 0 when nothing waits.
     for (const stage of PROCESSING_LAG_STAGES) {
       const { seconds, minutes } = PROCESSING_LAG[stage];
@@ -151,6 +177,7 @@ export class SloAlarms extends Construct {
         },
       );
     }
+    crawlAlarms(alarm, emfMetric);
     alarm(
       'workflow-failures',
       emfMetric('workflow.runs', {

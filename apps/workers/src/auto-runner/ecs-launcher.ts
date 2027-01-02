@@ -150,6 +150,10 @@ export function createEcsLauncher(deps: EcsLauncherDeps): RunnerLauncher {
     },
 
     async release({ attemptId, taskArn }) {
+      // T-759 AC 3: a stop that failed for a reason other than "no such task" is thrown, after the
+      // env file is deleted, so the caller keeps the attempt's place until it lapses. A place is
+      // given back only when the task is known to be stopped.
+      let stopError: unknown;
       if (taskArn !== 'none') {
         await deps.ecs
           .send(
@@ -159,10 +163,27 @@ export function createEcsLauncher(deps: EcsLauncherDeps): RunnerLauncher {
               reason: 'attempt finished',
             }),
           )
-          // Already stopped is fine; the env file is deleted either way.
-          .catch(() => undefined);
+          .catch((err: unknown) => {
+            if (!isNoSuchTask(err)) stopError = err;
+          });
       }
       await deleteEnvFile(deps, attemptId);
+      if (stopError !== undefined) throw new Error('the runner task could not be stopped');
     },
   };
+}
+
+/**
+ * ECS answers StopTask for a task it no longer knows with an InvalidParameterException whose
+ * message is "The referenced task was not found."; that task is already gone. Nothing else counts:
+ * a missing cluster, a malformed task id or any other refused parameter means the task may still
+ * run, so the release fails and the attempt keeps its place until it lapses.
+ */
+function isNoSuchTask(err: unknown): boolean {
+  const e = err as { name?: unknown; message?: unknown } | null;
+  return (
+    e?.name === 'InvalidParameterException' &&
+    typeof e.message === 'string' &&
+    /^the referenced task was not found\.?$/iu.test(e.message.trim())
+  );
 }
