@@ -10,3 +10,16 @@ export function searchJobs(deps: SupportApiDeps, q: JobSearchQuery) {
 export function loadRole(deps: SupportApiDeps, roleId: string) {
   return api.loadRole((fn) => call(deps, fn), roleId);
 }
+
+export function markRole(
+  deps: SupportApiDeps,
+  roleId: string,
+  kind: api.RoleMarkKind,
+  on: boolean,
+) {
+  return api.markRole((fn) => call(deps, fn), roleId, kind, on);
+}
+
+export function loadMarkedRoles(deps: SupportApiDeps, kind: api.RoleMarkKind) {
+  return api.loadMarkedRoles((fn) => call(deps, fn), kind);
+}

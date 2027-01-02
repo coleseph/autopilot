@@ -4,6 +4,7 @@ import { greenhouseConnector } from './greenhouse.js';
 import { leverConnector } from './lever.js';
 import { recruiteeConnector } from './recruitee.js';
 import { smartrecruitersConnector } from './smartrecruiters.js';
+import { teamtailorConnector } from './teamtailor.js';
 import { workableConnector } from './workable.js';
 
 export * from './ashby.js';
@@ -19,8 +20,8 @@ export * from './teamtailor.js';
 export * from './workable.js';
 
 /**
- * The six supported ATS connectors. A further system's reader (T-973, `teamtailor.ts`) joins this
- * list in its own part, with its alarm, crawl lane host and rehearsal world.
+ * The supported ATS connectors: the first six, and Teamtailor (T-973), whose reader joined after
+ * its terms were read. A further system joins with its alarm, crawl lane host and rehearsal world.
  */
 export const BOARD_CONNECTORS: readonly SourceConnector[] = [
   greenhouseConnector,
@@ -29,9 +30,10 @@ export const BOARD_CONNECTORS: readonly SourceConnector[] = [
   smartrecruitersConnector,
   recruiteeConnector,
   workableConnector,
+  teamtailorConnector,
 ];
 
-/** The registry of the six supported ATSs. */
+/** The registry of the supported ATSs. */
 export function boardConnectors(): ConnectorRegistry {
   return new ConnectorRegistry(BOARD_CONNECTORS);
 }

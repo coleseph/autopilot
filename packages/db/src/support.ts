@@ -9,6 +9,7 @@ import type { StaffRole, SupportScope } from '@autopilot/contracts';
 import { createDatabase, createPool, type Database } from './client.js';
 import type { PoolAuth } from './pool-auth.js';
 import { crawlSupportTx, type CrawlSupportTx } from './support-crawl.js';
+export type { WeeklyFigures } from './source-report.js';
 import { deriveInviteKey, inviteHash, newInviteCode } from './invites.js';
 import { inviteStaffTx, type InviteStaffTx } from './support-invites.js';
 import { sendRoutesSupportTx, type SendRoutesSupportTx } from './support-send-routes.js';

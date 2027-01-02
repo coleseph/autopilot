@@ -5,6 +5,8 @@
  */
 import { createFixtureIntroduceSource } from './introduce/fixture.js';
 import { registerIntroduceSource } from './introduce/source.js';
+import { createFixtureEventsSource } from './events/fixture.js';
+import { registerEventsSource } from './events/source.js';
 import { createFixtureInterviewSource } from './interviews/fixture.js';
 import { registerInterviewSource } from './interviews/source.js';
 import { createFixturePipelineSource } from './pipeline/fixture.js';
@@ -23,6 +25,7 @@ export function registerE2eSources(): void {
   );
   registerReviewSource(createFixtureReviewSource());
   registerPipelineSource(createFixturePipelineSource());
+  registerEventsSource(createFixtureEventsSource());
   registerInterviewSource(createFixtureInterviewSource());
   registerPracticeSource(createFixturePracticeSource());
   registerIntroduceSource(createFixtureIntroduceSource());

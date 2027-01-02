@@ -67,6 +67,10 @@ export const companies = pgTable(
   (t) => [
     index('companies_added_by_user_id_idx').on(t.addedByUserId),
     index('companies_normalized_name_idx').on(t.normalizedName),
+    // What the source checker's registryCompaniesNamed compares (T-971).
+    index('companies_squashed_name_idx').on(
+      sql`regexp_replace(lower(${t.normalizedName}), '[^[:alnum:]]', '', 'g')`,
+    ),
   ],
 );
 

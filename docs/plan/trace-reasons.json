@@ -47,11 +47,6 @@
     "kind": "manual",
     "reason": "Web e2e passes unchanged: proved by the existing web e2e suite in CI (the e2e job), which this change leaves as it was; no web e2e file is edited"
   },
-  "T-968 AC 5": {
-    "kind": "later-part",
-    "reason": "T-968 lands in parts; part 4 (the listing worker runs the scam score of packages/core and the embedding pass before a job is listed) names it in a test title and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-759 AC 1": {
     "kind": "later-part",
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the route order (the runner first, with or without a paired extension) and the fixture sends on the three systems, names this criterion in a test title and removes this entry",
@@ -128,11 +123,6 @@
   "T-835 AC 3": {
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
-  },
-  "T-971 AC 4": {
-    "kind": "later-part",
-    "reason": "T-971 is built in four parts (part 1 is the identity of a source, the tables and the backfill); part 4 (the weekly report and its alarm) names this criterion in a test title and removes this entry",
-    "until": "2027-01-07"
   },
   "T-894 AC 3": {
     "kind": "later-part",
@@ -351,11 +341,6 @@
     "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds the four tabs, the old lane addresses and the sentence table; it names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-962 AC 4": {
-    "kind": "later-part",
-    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds Hide and its way back; it names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-962 AC 5": {
     "kind": "later-part",
     "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds Apply from a search result with the duplicate check; it names this criterion in a test title and removes this entry",
@@ -370,11 +355,6 @@
     "kind": "later-part",
     "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). The API already filters unconfirmed user-added boards (T-894); part 2 adds the web test over a fixture result; it names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
-  },
-  "T-853 AC 1": {
-    "kind": "later-part",
-    "reason": "T-853 lands in parts (docs/design/T-853.md section 5); part 1 is the order and the server checks. Part 2 puts the titles and place card and the first jobs on the onboarding page, names this criterion in a browser test title and removes this entry",
-    "until": "2027-01-08"
   },
   "T-853 AC 3": {
     "kind": "later-part",

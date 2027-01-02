@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { html, raw, type Raw } from '../html.js';
 import type { AdminEnv, Ctx } from './env.js';
 import { crawlMeasuresView } from './crawl-measures-view.js';
+import { registerSourceFinder } from './source-finder.js';
 import { layout } from './views.js';
 
 function liftForm(ctx: Ctx, boardId: string): Raw {
@@ -86,6 +87,7 @@ const ClearBody = z.object({
 export function registerCrawl(app: FastifyInstance, env: AdminEnv): void {
   app.get('/crawl', (req, reply) => getCrawl(env, req, reply));
   app.post('/crawl/clear', (req, reply) => postCrawlClear(env, req, reply));
+  registerSourceFinder(app, env);
 }
 
 async function getCrawl(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) {

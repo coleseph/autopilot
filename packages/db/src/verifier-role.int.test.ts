@@ -23,7 +23,10 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
     SELECT: 'table',
     UPDATE: ['evidence', 'fail_count', 'flags', 'last_checked_at', 'status', 'verified_at'],
   },
-  employer_orgs: { SELECT: ['id', 'name', 'verification_status'], UPDATE: ['verification_status'] },
+  employer_orgs: {
+    SELECT: ['id', 'kind', 'name', 'verification_status'],
+    UPDATE: ['verification_status'],
+  },
   employer_audit_events: { INSERT: ['action', 'org_id', 'subject_id', 'subject_kind', 'trace_id'] },
   companies: { SELECT: ['domain', 'id', 'name', 'normalized_name'] },
   company_boards: {

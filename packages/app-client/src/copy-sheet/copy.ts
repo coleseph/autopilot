@@ -15,7 +15,7 @@ export const COPY_SHEET_COPY = {
   copied: 'Copied. It clears from the clipboard in 2 minutes.',
   copyFailed: 'Could not copy.',
   afterSending:
-    'When you have sent it, mark it as submitted from the browser extension or the application page.',
+    'When you have sent it, tap “I sent it myself” on the application page, or mark it from the browser extension.',
   back: 'Back to the application',
   backToSheet: 'Back to the copy sheet',
   reveal: {

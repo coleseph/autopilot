@@ -7,13 +7,19 @@ const api = vi.hoisted(() => ({
   loadProfiles: vi.fn(),
   searchJobs: vi.fn(),
   loadRole: vi.fn(),
+  loadShelf: vi.fn(),
+  loadMarkedRoles: vi.fn(),
+  markRole: vi.fn(),
 }));
+vi.mock('../../../lib/session.js', () => ({ requireSession: () => Promise.resolve() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../lib/job-search-api.js', () => api);
 vi.mock('../../../lib/jobs-api.js', () => api);
 vi.mock('../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve({}) }));
 
 const { default: JobsPage } = await import('./page.js');
 const { default: RolePage } = await import('./role/[roleId]/page.js');
+const { markRoleAction } = await import('./role/actions.js');
 
 const ID = '0190a8f2-0000-7000-8000-000000000001';
 const role = (over: object = {}) => ({
@@ -100,5 +106,68 @@ describe('T-962 the job page', () => {
     expect(await show('nope')).toContain('No such job');
     api.loadRole.mockResolvedValue({ ok: false, reason: 'unavailable' });
     expect(await show(ID)).toContain('Could not load this job');
+  });
+});
+
+describe('T-962 AC 4 save, hide and the way back', () => {
+  const form = (fields: Record<string, string>): FormData => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(fields)) f.set(k, v);
+    return f;
+  };
+  const prev = { ok: true, message: '' };
+
+  it('shows Save and Hide on a result and on the job page', async () => {
+    const out = await page({ view: 'all' });
+    expect(out).toContain('name="kind" value="saved"');
+    expect(out).toContain('name="kind" value="hidden"');
+    api.loadRole.mockResolvedValue({ ok: true, value: { open: true, role: role() } });
+    const one = await html(await RolePage({ params: Promise.resolve({ roleId: ID }) }));
+    expect(one).toContain('Hide');
+  });
+
+  it('lists the hidden and saved roles with the way back, and says when there are none', async () => {
+    api.loadProfiles.mockResolvedValue({
+      ok: true,
+      value: [{ id: ID, name: 'Main', isDefault: true, archivedAt: null }],
+    });
+    api.loadShelf.mockResolvedValue({ ok: true, value: [] });
+    api.loadMarkedRoles.mockResolvedValue({ ok: true, value: { roles: [role()], more: 3 } });
+    const hidden = await page({ view: 'skipped' });
+    expect(hidden).toContain('Hidden from search');
+    expect(hidden).toContain('Bring back');
+    expect(hidden).toMatch(/And (<!-- -->)?3(<!-- -->)? more/);
+    const saved = await page({ view: 'saved' });
+    expect(saved).toContain('Remove from saved');
+    api.loadMarkedRoles.mockResolvedValue({ ok: true, value: { roles: [], more: 0 } });
+    expect(await page({ view: 'saved' })).toContain('No saved search results');
+    expect(await page({ view: 'skipped' })).toContain('Nothing hidden from search');
+    api.loadMarkedRoles.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect(await page({ view: 'saved' })).toContain('Could not load your search results');
+  });
+
+  it('sets a mark, says how to get it back, and refuses a bad form', async () => {
+    api.markRole.mockResolvedValue({ ok: true });
+    const hid = await markRoleAction(prev, form({ roleId: ID, kind: 'hidden', on: 'true' }));
+    expect(hid.ok).toBe(true);
+    expect(hid.message).toContain('Hidden tab');
+    expect(api.markRole).toHaveBeenCalledWith({}, ID, 'hidden', true);
+    const back = await markRoleAction(prev, form({ roleId: ID, kind: 'hidden', on: 'false' }));
+    expect(back.message).toContain('Back in your search results');
+    expect(
+      (await markRoleAction(prev, form({ roleId: ID, kind: 'saved', on: 'true' }))).message,
+    ).toContain('Saved');
+    api.markRole.mockClear();
+    expect((await markRoleAction(prev, form({ roleId: 'x', kind: 'saved', on: 'true' }))).ok).toBe(
+      false,
+    );
+    expect((await markRoleAction(prev, form({ roleId: ID, kind: 'other', on: 'true' }))).ok).toBe(
+      false,
+    );
+    expect(api.markRole).not.toHaveBeenCalled();
+    api.markRole.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect((await markRoleAction(prev, form({ roleId: ID, kind: 'saved', on: 'true' }))).ok).toBe(
+      false,
+    );
   });
 });
