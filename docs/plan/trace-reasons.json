@@ -286,21 +286,6 @@
     "reason": "T-754 is built in six parts (part 1 is the step filler, its guards and the bundle check); parts 5 and 6 (the SmartRecruiters and Workable adapters on saved fixtures) name this criterion in a test title and remove this entry",
     "until": "2027-01-08"
   },
-  "T-962 AC 5": {
-    "kind": "later-part",
-    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 builds Apply from a search result with the duplicate check; it names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-962 AC 6": {
-    "kind": "later-part",
-    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). Part 2 adds the 390px and axe browser test; the parity row for the job page is in part 1; it names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-962 AC 7": {
-    "kind": "later-part",
-    "reason": "T-962 lands in parts; part 1 is the web All jobs tab and job page (AC 1 and AC 2). The API already filters unconfirmed user-added boards (T-894); part 2 adds the web test over a fixture result; it names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-853 AC 3": {
     "kind": "later-part",
     "reason": "T-853 part 5 (browser journeys for four people with the time model) names this criterion in a test title and removes this entry",
