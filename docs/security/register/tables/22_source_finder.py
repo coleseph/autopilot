@@ -23,3 +23,9 @@ table("source_finder_runs", "Discovery", "global", "T-971", "90 days", [
     ("stop_reason", "S0", "", "done, requests, bytes, time, lease_lost or error"),
     ("leased_by", "S0", "", "worker id holding the run"), ("lease_until", "S0")],
     note="One row per finder run. Holds no user data.")
+table("source_finder_reports", "Discovery", "global", "T-971", "kept", [
+    ("id", "S0", "", "uuid v7"),
+    ("week_start", "S0", "", "the Monday (UTC) the week starts"),
+    ("figures", "S0", "", "counts by finder and reason, dead share, budget use; no address, company or user"),
+    ("created_at", "S0")],
+    note="One row per week. Counts only. Kept, so one week can be compared with the last.")

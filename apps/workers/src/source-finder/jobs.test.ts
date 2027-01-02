@@ -16,6 +16,7 @@ describe('the source finder jobs (T-971 D3)', () => {
     expect(SOURCE_FINDER_JOBS).toEqual([
       ...FINDER_NAMES.map((f) => `source_finder.${f}`),
       'source_finder.check',
+      'source_finder.weekly_report',
     ]);
     for (const finder of FINDER_NAMES) {
       const job = SCHEDULED_JOBS[`source_finder.${finder}`];
@@ -31,7 +32,7 @@ describe('the source finder jobs (T-971 D3)', () => {
           data: {} as never,
           fetcher: vi.fn(),
           registry: boardConnectors(),
-          log: { info: vi.fn() },
+          log: { info: vi.fn(), warn: vi.fn() },
           index: true,
         }),
       ),
@@ -43,7 +44,7 @@ describe('the source finder jobs (T-971 D3)', () => {
       data: {} as never,
       fetcher: vi.fn(),
       registry: boardConnectors(),
-      log: { info: vi.fn() },
+      log: { info: vi.fn(), warn: vi.fn() },
     });
     expect(Object.keys(jobs)).toEqual(
       SOURCE_FINDER_JOBS.filter((j) => j !== 'source_finder.common_crawl'),

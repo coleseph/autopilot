@@ -145,7 +145,8 @@ export async function verifierAudit(
  * Set the organisation's status from its claims: `verified` while it holds a verified claim,
  * `lapsed` when it was verified and now holds none. `unverified`, `pending` and `rejected`
  * organisations are left to the claim and admin routes. Called in the same transaction as the
- * claim change, so an organisation is never verified without a verified claim (D6).
+ * claim change, so an organisation is never verified without a verified claim (D6). A student
+ * organisation is left alone: a school's affiliation verifies it, never a claim (T-836, design 3.2).
  */
 async function syncOrgStatus(tx: Tx, orgId: string): Promise<void> {
   await tx.execute(sql`
@@ -153,6 +154,7 @@ async function syncOrgStatus(tx: Tx, orgId: string): Promise<void> {
         WHEN EXISTS (SELECT 1 FROM employer_domain_claims c WHERE c.org_id = o.id AND c.status = 'verified')
           THEN 'verified' ELSE 'lapsed' END
      WHERE o.id = ${orgId}::uuid
+       AND o.kind <> 'student_org'
        AND o.verification_status IN ('verified', 'lapsed', 'pending', 'unverified')
        AND (EXISTS (SELECT 1 FROM employer_domain_claims c WHERE c.org_id = o.id AND c.status = 'verified')
             OR o.verification_status IN ('verified', 'lapsed'))`);
