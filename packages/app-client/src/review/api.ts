@@ -38,6 +38,7 @@ export type ReviewOutcome =
         | 'no_cover_letter'
         | 'state'
         | 'client_key_reused'
+        | 'send_in_app'
         | 'employer_confirm_needed'
         | 'unavailable';
     }
@@ -86,6 +87,7 @@ export function outcomeOf(err: unknown): ReviewOutcome {
     first === 'cover_template_pending' ||
     first === 'no_cover_letter' ||
     first === 'client_key_reused' ||
+    first === 'send_in_app' ||
     first === 'employer_confirm_needed'
   )
     return { ok: false, kind: first };

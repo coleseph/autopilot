@@ -13,6 +13,16 @@ const ITEM = {
   ready: false,
 };
 
+export const RECEIPT_ANSWER = {
+  orgName: 'Acme',
+  jobTitle: 'Engineer',
+  sentAt: '2026-12-31T10:00:00.000Z',
+  sentBy: 'you',
+  sharedFields: ['Full name', 'resume.pdf'],
+  openedOn: [],
+  withdrawnAt: null,
+};
+
 export const fakeAnswers: readonly [RegExp, unknown][] = [
   [/^POST \/v1\/applications\/[^/]+\/mark-sent$/u, { state: 'submitted' }],
   [/^POST \/v1\/applications\/[^/]+\/undo-submit$/u, { state: 'awaiting_review' }],
@@ -39,5 +49,10 @@ export const fakeAnswers: readonly [RegExp, unknown][] = [
       emails: [{ id: ID, category: 'rejection', receivedAt: null }],
       postingUnderReview: false,
     },
+  ],
+  [/^GET \/v1\/applications\/[^/]+\/receipt$/u, RECEIPT_ANSWER],
+  [
+    /^POST \/v1\/applications\/[^/]+\/withdraw$/u,
+    { state: 'withdrawn', withdrawnAt: '2026-12-31T11:00:00.000Z' },
   ],
 ];

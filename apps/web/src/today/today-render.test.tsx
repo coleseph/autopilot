@@ -46,6 +46,8 @@ const settle = async (rounds = 20) => {
 const NOTHING_ELSE = {
   ready: () => Promise.resolve([]),
   get: () => Promise.resolve(null),
+  receipt: () => Promise.resolve(null),
+  withdraw: () => Promise.resolve(null),
   markSent: () => Promise.resolve({ ok: true as const }),
   undoMarkSent: () => Promise.resolve({ ok: true as const }),
 };

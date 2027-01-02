@@ -43,6 +43,10 @@ row("Review, edit, approve, skip", ["review/[applicationId]"],
     "T-919", "Source facts open on tap instead of hover")
 row("Press Send in our app", [], a("review/[applicationId]", "sendAction"), "applications.pressOffer applications.sendPress", "T-919",
     "On the review screen: the statements to certify, word for word, and one Send press. Offered only where the cloud's switch is open for the person")
+row("Send to an employer in the app, what you shared, withdraw", [],
+    a("review/[applicationId]", "sendInAppAction") + a("applications/[applicationId]", "withdrawAction"),
+    "applications.send applications.receipt applications.withdraw", "web-only",
+    "Web first; the phone gets the same three in the next part of T-969, and these routes open to it then")
 row("Copy sheet for manual jobs", ["applications/[applicationId]/copy", "applications/[applicationId]/copy/[fieldId]"],
     a("applications/[applicationId]/copy", "requestFieldCodeAction verifyFieldCodeAction revealFieldAction"),
     "applications.copySheet applications.copySheetField", "T-920")

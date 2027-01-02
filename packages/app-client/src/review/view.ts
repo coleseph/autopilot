@@ -17,6 +17,7 @@ import {
   type TailoredSection,
 } from '@autopilot/core';
 import { REASON_TEXT } from '../jobs/view.js';
+import { inAppSendView, type InAppJob, type InAppSendView } from './in-app-send.js';
 
 export type AnswerSource = 'bank' | 'pack' | 'derived' | 'composed' | 'needs_you';
 
@@ -61,6 +62,8 @@ export interface ReviewData {
   readonly draftVersion?: number;
   /** The lane policy's reason codes for where the application was placed (T-956); absent in fixtures. */
   readonly placementReasons?: readonly string[];
+  /** Set for a job an employer wrote in the app (T-969): Send in place of Approve. */
+  readonly inApp?: InAppJob | null | undefined;
   /** T-998 AC 9: the job is at the employer the person excluded; approving by hand needs a confirmation. */
   readonly atExcludedEmployer?: boolean;
 }
@@ -137,6 +140,7 @@ export interface AnswerView {
 export interface ReviewView {
   readonly applicationId: string;
   readonly heading: string;
+  readonly company: string;
   readonly requirements: readonly RequirementView[];
   readonly summary: BulletView | null;
   readonly sections: readonly SectionView[];
@@ -160,6 +164,8 @@ export interface ReviewView {
   readonly approveBlocker: string | null;
   /** Why this application is with the person and was not sent for them, one sentence a reason (T-956). */
   readonly placementReasons: readonly string[];
+  /** Set for a job in the app: the screen offers Send in place of Approve (T-969). */
+  readonly send: InAppSendView | null;
   /** T-998 AC 9: the warning that names the employer, or null; approving needs the confirmation then. */
   readonly employerWarning: string | null;
 }
@@ -244,12 +250,16 @@ function approveBlockerFor(blocking: number, needsYou: number): string | null {
  * T-998 AC 9: the warning for a job at the employer the person excluded. It names the company from
  * the job (public), not the name the person typed. Approving by hand is allowed after the confirmation.
  */
-export function employerWarningText(company: string): string {
+export function employerWarningText(
+  company: string,
+  press: 'approve' | 'send' = 'approve',
+): string {
   const name = company.trim() === '' ? 'this company' : company.trim();
-  return `This job is at ${name}, which may be your current employer. You chose not to apply there automatically. You can still approve it yourself, but only after you confirm below.`;
+  return `This job is at ${name}, which may be your current employer. You chose not to apply there automatically. You can still ${press} it yourself, but only after you confirm below.`;
 }
 
 export const EMPLOYER_CONFIRM_LABEL = 'I know. Approve it anyway.';
+export const EMPLOYER_CONFIRM_SEND_LABEL = 'I know. Send it anyway.';
 
 /** The heading both review screens put over the placement reasons. */
 export const PLACEMENT_REASONS_HEADING = 'Why this is with you';
@@ -287,6 +297,7 @@ export function buildReviewView(data: ReviewData): ReviewView {
   return {
     applicationId: data.applicationId,
     heading: `${data.posting.title} at ${data.posting.company}`,
+    company: data.posting.company,
     requirements: data.posting.requirements.map((text) => ({
       text,
       covered: mentions(hay, text),
@@ -315,8 +326,11 @@ export function buildReviewView(data: ReviewData): ReviewView {
     canApprove: approveBlocker === null,
     approveBlocker,
     placementReasons: placementReasonLines(data.placementReasons ?? []),
+    send: inAppSendView(data, approveBlocker),
     employerWarning:
-      data.atExcludedEmployer === true ? employerWarningText(data.posting.company) : null,
+      data.atExcludedEmployer === true
+        ? employerWarningText(data.posting.company, data.inApp == null ? 'approve' : 'send')
+        : null,
   };
 }
 

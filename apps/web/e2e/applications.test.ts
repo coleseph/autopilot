@@ -104,4 +104,22 @@ describe('applications pipeline (T-505)', () => {
     expect(await page.locator('main').innerText()).toContain('Page not found');
     await page.close();
   });
+
+  it('an application sent in the app shows what was shared and can be taken back (T-969)', async () => {
+    const page = await (await browser.newContext()).newPage();
+    const sent = FIXTURE_PIPELINE.find((a) => a.hasReceipt);
+    await page.goto(`${base}/applications/${sent?.id ?? ''}`);
+    const receipt = page.locator('section[aria-labelledby="receipt"]');
+    await receipt.getByText('The company opened it on 2026-12-20, 2026-12-21.').waitFor();
+    expect(await receipt.getByRole('listitem').allInnerTexts()).toContain('resume.pdf');
+    await receipt.locator('summary').click();
+    await receipt
+      .getByText('A copy they already downloaded is theirs.', { exact: false })
+      .waitFor();
+    expect(await axe(page)).toEqual([]);
+    await receipt.getByRole('button', { name: 'Withdraw application' }).click();
+    await receipt.getByText('You took it back on 2026-12-31.', { exact: false }).waitFor();
+    expect(await receipt.getByRole('button').count()).toBe(0);
+    await page.close();
+  });
 });

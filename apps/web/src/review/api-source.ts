@@ -68,6 +68,11 @@ export function createApiReviewSource(): ReviewSource {
       // A press that got no usable answer may still have been stored: never "nothing was sent".
       return res.ok ? res.value : { ok: false, kind: 'unconfirmed' };
     },
+    async sendInApp(press) {
+      const d = await deps();
+      const res = await api.sendReview((fn) => call(d, fn), press);
+      return res.ok ? res.value : null;
+    },
     skip: (applicationId, reason, clientKey) =>
       decide((c) => api.skipReview(c, applicationId, reason, clientKey)),
     async resumeFile(applicationId, format) {

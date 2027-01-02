@@ -48,5 +48,15 @@ export function createApiPipelineSource(): PipelineSource {
       if (!res.ok) throw new PipelineUnavailableError();
       return res.value;
     },
+    async receipt(applicationId) {
+      const d = await deps();
+      const res = await api.loadReceipt((fn) => call(d, fn), applicationId);
+      return res.ok ? res.value : null;
+    },
+    async withdraw(applicationId) {
+      const d = await deps();
+      const res = await api.withdrawApplication((fn) => call(d, fn), applicationId);
+      return res.ok ? res.value : null;
+    },
   };
 }

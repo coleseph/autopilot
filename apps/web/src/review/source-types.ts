@@ -6,6 +6,8 @@ import type {
   ReviewOutcome,
   SendOutcome,
   SendView,
+  InAppSendOutcome,
+  InAppSendPress,
 } from '@autopilot/app-client/review';
 
 export {
@@ -32,6 +34,8 @@ export interface ReviewSource {
     /** T-998 AC 9: the person confirmed approving a job at their excluded employer. */
     confirmEmployer?: boolean,
   ): Promise<ReviewOutcome>;
+  /** Approves and sends to an employer in the app (T-969). Null: no answer, so it may have gone out. */
+  sendInApp(press: InAppSendPress): Promise<InAppSendOutcome | null>;
   skip(applicationId: string, reason: string, clientKey: string): Promise<ReviewOutcome>;
   /**
    * T-1011: whether Send is offered for this application and what a press would cover. null when

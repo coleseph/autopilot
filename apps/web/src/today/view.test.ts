@@ -23,6 +23,7 @@ function app(
     timeline: [],
     emails: [],
     postingUnderReview: false,
+    hasReceipt: false,
   };
 }
 

@@ -1,15 +1,10 @@
 import {
-  EMPLOYER_CONFIRM_LABEL,
-  HANDOFF_DESKTOP,
-  HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
   FIRST_COVER_NOTE,
   NO_COVER_PLACE_NOTE,
   UNSAVED_EDIT_BLOCK,
   UNSAVED_EDIT_WARNING,
-  SEND_TEXT,
   sendModel,
-  type SendModel,
 } from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
@@ -24,13 +19,8 @@ import {
   type BulletView,
   type ReviewView,
 } from '../../../../review/view.js';
-import {
-  approveAction,
-  downloadResumeAction,
-  editBulletAction,
-  sendAction,
-  skipAction,
-} from './actions.js';
+import { downloadResumeAction, editBulletAction } from './actions.js';
+import { Decide, PressSend, type PressSendModel } from './decide.js';
 
 export const metadata: Metadata = { title: 'Review application' };
 export const dynamic = 'force-dynamic';
@@ -101,57 +91,8 @@ function Bullet({
   );
 }
 
-/**
- * T-1011: Send from here. Shown only when the server offers it. Each statement is the employer's
- * own words with an empty box: nothing is ticked for the person.
- */
-function SendSection({ view, send }: { view: ReviewView; send: SendModel & { hash: string } }) {
-  const sendKey = crypto.randomUUID();
-  return (
-    <section aria-labelledby="send-h">
-      <h2 id="send-h">{SEND_TEXT.heading}</h2>
-      <p>{SEND_TEXT.lead}</p>
-      <ActionForm
-        action={sendAction}
-        submitLabel={SEND_TEXT.button}
-        pendingText="Sending…"
-        disabled={!view.canApprove}
-      >
-        <input type="hidden" name="applicationId" value={view.applicationId} />
-        <input type="hidden" name="clientKey" value={sendKey} />
-        <input type="hidden" name="draftVersion" value={view.draftVersion} />
-        <input type="hidden" name="viewHash" value={send.hash} />
-        {send.statements.length > 0 ? <p>{SEND_TEXT.statementsLead}</p> : null}
-        {send.statements.map((s) => (
-          <fieldset key={s.key}>
-            <legend className="ap-visually-hidden">Statement to agree to</legend>
-            <blockquote>
-              {s.text.split(/\n{2,}/u).map((part, i) => (
-                <p key={i}>{part}</p>
-              ))}
-            </blockquote>
-            {s.options.length > 0 ? <p>Choices on the form: {s.options.join(', ')}</p> : null}
-            <label>
-              <input type="checkbox" name="agree" value={s.key} required />
-              {SEND_TEXT.agree}
-            </label>
-          </fieldset>
-        ))}
-      </ActionForm>
-    </section>
-  );
-}
-
-function ReviewBody({
-  view,
-  send,
-}: {
-  view: ReviewView;
-  send: (SendModel & { hash: string }) | null;
-}) {
+function ReviewBody({ view, send }: { view: ReviewView; send: PressSendModel | null }) {
   const editKey = crypto.randomUUID();
-  const approveKey = crypto.randomUUID();
-  const skipKey = crypto.randomUUID();
   return (
     <>
       <PageHeader title={view.heading} />
@@ -284,61 +225,8 @@ function ReviewBody({
           </ActionForm>
         ))}
       </section>
-      {send !== null && send.offered && !view.approved ? (
-        <SendSection view={view} send={send} />
-      ) : send?.notice != null && !view.approved ? (
-        <section aria-labelledby="send-h">
-          <h2 id="send-h">{SEND_TEXT.heading}</h2>
-          <p>{send.notice}</p>
-        </section>
-      ) : null}
-      <section aria-labelledby="decide-h">
-        <h2 id="decide-h">Decide</h2>
-        {send?.pressed === true ? (
-          <p role="status">{SEND_TEXT.pressed}</p>
-        ) : view.approved ? (
-          <>
-            <p role="status">Approved, ready to submit. Editing a line sends it back for review.</p>
-            {/* Where to submit, by screen width only, never the user agent (T-732 §5). */}
-            <p className="ap-phone-only">{HANDOFF_PHONE}</p>
-            <p className="ap-desktop-only">{HANDOFF_DESKTOP}</p>
-          </>
-        ) : (
-          <>
-            {view.approveBlocker !== null ? <p>{view.approveBlocker}</p> : null}
-            <ActionForm
-              action={approveAction}
-              submitLabel="Approve and open in extension"
-              pendingText="Approving…"
-              disabled={!view.canApprove}
-            >
-              <input type="hidden" name="applicationId" value={view.applicationId} />
-              <input type="hidden" name="clientKey" value={approveKey} />
-              <input type="hidden" name="draftVersion" value={view.draftVersion} />
-              {view.employerWarning === null ? null : (
-                <p role="alert">
-                  {view.employerWarning}
-                  <br />
-                  <label>
-                    <input type="checkbox" name="confirmEmployer" value="yes" />{' '}
-                    {EMPLOYER_CONFIRM_LABEL}
-                  </label>
-                </p>
-              )}
-            </ActionForm>
-          </>
-        )}
-        <ActionForm
-          action={skipAction}
-          submitLabel="Skip"
-          variant="secondary"
-          pendingText="Skipping…"
-        >
-          <input type="hidden" name="applicationId" value={view.applicationId} />
-          <input type="hidden" name="clientKey" value={skipKey} />
-          <input type="hidden" name="reason" value="skip_other" />
-        </ActionForm>
-      </section>
+      {send === null ? null : <PressSend view={view} send={send} />}
+      <Decide view={view} pressed={send?.pressed === true} />
     </>
   );
 }
@@ -352,7 +240,8 @@ export default async function ReviewPage({ params }: Props) {
     const aiAllowed = (await getSession())?.aiAllowed === true;
     const view = buildReviewView(data);
     // T-1011: no boxes are ticked on a fresh page, so the model starts with no agreement.
-    const offer = await getReviewSource().sendOffer(applicationId);
+    // A job an employer wrote in the app has its own Send (T-969), so this one is not read.
+    const offer = view.send === null ? await getReviewSource().sendOffer(applicationId) : null;
     const send =
       offer === null
         ? null

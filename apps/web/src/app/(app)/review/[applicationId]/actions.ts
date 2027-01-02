@@ -15,8 +15,12 @@ import {
   SEND_OUTCOME_TEXT,
   SEND_TEXT,
   sendModel,
+  SEND_CLOSED,
+  SEND_UNKNOWN,
+  SENT,
   matchesDigest,
   refusalText,
+  sendRefusalText,
 } from '@autopilot/app-client/review';
 import type { ResumeFormat, ReviewOutcome } from '../../../../review/source-types.js';
 import { applyEdit, buildReviewView } from '../../../../review/view.js';
@@ -140,6 +144,42 @@ export async function sendAction(_previous: ActionResult, form: FormData): Promi
   );
   if (!out.ok) return fail(SEND_OUTCOME_TEXT[out.kind]);
   return done(id, SEND_TEXT.done);
+}
+
+/** Approves and sends to an employer in the app: one press, on exactly what was on screen (T-969). */
+export async function sendInAppAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
+  await requireSession();
+  const id = idOf(form);
+  if (id === null) return fail(NOT_FOUND);
+  const source = getReviewSource();
+  const data = await source.load(id);
+  if (!data) return fail(NOT_FOUND);
+  const { send } = buildReviewView(data);
+  if (send === null) return fail(SEND_CLOSED);
+  // A repeat of a press that went through reaches the API, which answers it with the first send.
+  if (send.waiting && send.blocker !== null) return fail(send.blocker);
+  const seen = seenVersion(form);
+  const formVersionId = field(form, 'formVersionId');
+  if (seen === null || !UUID.test(formVersionId)) return fail(OUTCOME_TEXT.draft_changed);
+  const confirmEmployer = field(form, 'confirmEmployer') === 'yes';
+  // T-998 AC 9, as for Approve: a job at the excluded employer goes out only after the confirmation.
+  if (data.atExcludedEmployer === true && !confirmEmployer)
+    return fail(sendRefusalText('employer_confirm_needed'));
+  const out = await source.sendInApp({
+    applicationId: id,
+    draftVersion: seen,
+    formVersionId,
+    clientKey: clientKeyOf(form),
+    withCoverTemplate: data.coverLetter?.firstApprovalPending === true,
+    confirmEmployer,
+  });
+  if (out === null) return fail(SEND_UNKNOWN);
+  if (!out.ok) return fail(sendRefusalText(out.kind));
+  revalidatePath(`/applications/${id}`);
+  return done(id, SENT);
 }
 
 export async function skipAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {

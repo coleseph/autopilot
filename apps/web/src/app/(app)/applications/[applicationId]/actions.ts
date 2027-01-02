@@ -2,7 +2,12 @@
 
 import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
-import { SELF_SENT_TEXT, selfSentRefusalText } from '@autopilot/app-client/applications';
+import {
+  SELF_SENT_TEXT,
+  WITHDRAW_TEXT,
+  WITHDRAWN,
+  selfSentRefusalText,
+} from '@autopilot/app-client/applications';
 import { PipelineUnavailableError, getPipelineSource } from '../../../../pipeline/source.js';
 import { requireSession } from '../../../../lib/session.js';
 
@@ -46,4 +51,19 @@ async function change(form: FormData, which: 'mark' | 'undo'): Promise<ActionRes
   }
   revalidatePath(`/applications/${id}`);
   return { ok: true, message: which === 'mark' ? SELF_SENT_TEXT.marked : SELF_SENT_TEXT.undone };
+}
+
+/** Takes back an application sent in the app: the employer's copy closes with it (T-969). */
+export async function withdrawAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
+  await requireSession();
+  const id = idOf(form);
+  if (id === null) return fail(WITHDRAW_TEXT.state);
+  const out = await getPipelineSource().withdraw(id);
+  if (out === null) return fail(WITHDRAW_TEXT.unavailable);
+  if (!out.ok) return fail(WITHDRAW_TEXT.state);
+  revalidatePath(`/applications/${id}`);
+  return { ok: true, message: WITHDRAWN };
 }

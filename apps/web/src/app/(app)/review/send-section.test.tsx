@@ -24,7 +24,7 @@ vi.mock('../../../review/source.js', async () => {
 const { default: ReviewPage } = await import('./[applicationId]/page.js');
 const { sendAction } = await import('./[applicationId]/actions.js');
 const { getReviewSource } = await import('../../../review/source.js');
-const { FIXTURE_APPLICATION_ID, FIXTURE_SEND_ID, FIXTURE_SEND_VIEW } =
+const { FIXTURE_APPLICATION_ID, FIXTURE_IN_APP_ID, FIXTURE_SEND_ID, FIXTURE_SEND_VIEW } =
   await import('../../../review/fixture.js');
 
 const html = async (applicationId: string) =>
@@ -56,6 +56,16 @@ describe('Send on the web review page (T-1011)', () => {
     expect(page).not.toContain(SEND_TEXT.heading);
     expect(page).not.toContain('name="agree"');
     expect(page).toContain('Approve and open in extension');
+  });
+
+  it('T-969: a job in the app shows its own Send and never asks for this one', async () => {
+    const offer = vi.spyOn(getReviewSource(), 'sendOffer');
+    const page = await html(FIXTURE_IN_APP_ID);
+    expect(offer).not.toHaveBeenCalled();
+    offer.mockRestore();
+    expect(page).not.toContain(SEND_TEXT.heading);
+    expect(page).not.toContain('Approve and open in extension');
+    expect(page.match(/>Send</gu)).toHaveLength(1);
   });
 
   it('T-1011 AC 4: the statement is shown word for word with a box that is not ticked', async () => {
