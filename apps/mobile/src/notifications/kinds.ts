@@ -80,6 +80,7 @@ export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
     title: 'Employers can find you for a few more days',
     body: 'Renew in settings to stay visible.',
     web: '/settings',
+    channel: 'account',
   },
   employer_unverified: {
     title: 'News about an application you sent',
