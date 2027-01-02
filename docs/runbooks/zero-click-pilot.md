@@ -151,6 +151,9 @@ and refuses anything the record does not support.
    employer confirmation email was matched within 72 hours, so record a run three days after it. The
    watcher can pass only a bad verdict (`wrong_submit`, `unclear`, `check_mishandled`). Any bad run
    sets the count back to zero. The record needs the last 20 to be `ok`.
+   A run that was sent and whose report also names a check (result `submitted` with `challenge`
+   set: a bot check was asked for after the runner's last look and could not load, T-1022) is
+   recorded by the watcher as `check_mishandled`, never left to count as `ok`.
    **For a runner attempt, also record what it cost** (T-759), once it has ended:
    `SELECT app_record_pilot_measure('<attempt id>', <runner image size in bytes>, '<staff>', '<trace>');`
    The image size is the deployed runner image's `imageSizeInBytes`

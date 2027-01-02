@@ -41,6 +41,8 @@ const orgB = randomUUID();
 /** A valid body for each route that does not take the member or invitation one. */
 const BODIES: Readonly<Record<string, unknown>> = {
   'employer.claims.create': { domain: 'x.example', method: 'dns' },
+  'employer.affiliations.create': { schoolName: 'State U' },
+  'employer.affiliations.end': { reason: 'school_ended' },
   'employer.jobs.create': { title: 'A job' },
   'employer.jobs.update': { title: 'A job' },
   'employer.jobs.form': { libraryVersion: 1, questions: [], voluntaryBlock: false },
@@ -145,7 +147,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
           .replace(':orgId', org)
           .replace(':memberId', people.other)
           .replace(':invitationId', randomUUID())
-          .replace(/:(claimId|jobId|versionId)/g, randomUUID());
+          .replace(/:(claimId|jobId|versionId|affiliationId)/g, randomUUID());
         const body =
           BODIES[c.id] ??
           (c.method === 'PATCH'

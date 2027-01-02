@@ -235,6 +235,8 @@ export const applicationsCopySheet = defineContract({
   params: strict({ applicationId: Id }),
   response: CopySheetView,
   auth: withMobile(applicationOwner),
+  // T-1014: the person's address for replies is sealed with their key, and KMS is I/O.
+  externalIo: true,
 });
 
 /**

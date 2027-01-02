@@ -16,9 +16,9 @@ function field(form: FormData, name: string): string {
 }
 
 const WORDS = {
-  saved: { on: 'Saved. It waits on your Saved tab.', off: 'Removed from saved.' },
+  saved: { on: 'Saved. It waits in your Saved list.', off: 'Removed from saved.' },
   hidden: {
-    on: 'Hidden. You can bring it back from your Hidden tab.',
+    on: 'Hidden from search. You can bring it back from your Hidden tab. It can still come up in For you.',
     off: 'Back in your search results.',
   },
 } as const;
