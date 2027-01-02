@@ -19,7 +19,7 @@
     "@autopilot/intents": "workspace:*",
     "@autopilot/observability": "workspace:*",
     "@aws-sdk/client-lambda": "^3.1194.0",
-    "@fastify/formbody": "^8.0.2",
+    "@fastify/formbody": "^9.0.2",
     "@fastify/rate-limit": "^11.3.0",
     "@simplewebauthn/server": "^14.2.1",
     "drizzle-orm": "0.45.4",
