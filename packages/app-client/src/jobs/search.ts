@@ -8,11 +8,13 @@ import {
   JOB_SEARCH_SORTS,
   POSTED_WITHIN_DAYS,
   jobsSearch,
+  rolesApply,
   rolesGet,
   rolesHide,
   rolesMarked,
   rolesSave,
   callRoute,
+  ApiError,
   type JobSearchQuery,
   type RoleSummary,
 } from '@autopilot/contracts';
@@ -104,6 +106,32 @@ export function markRole(call: Call, roleId: string, kind: RoleMarkKind, on: boo
   return call((opts) =>
     callRoute(kind === 'saved' ? rolesSave : rolesHide, { params: { roleId }, body: { on } }, opts),
   );
+}
+
+/** Why Apply could not start from a search result, when the answer is about the job and not a failure. */
+export type ApplyRefusal = 'not_scored' | 'not_offered';
+
+/**
+ * Apply from a search result (T-962). It takes the same path as adding a job from For you, so it
+ * only works for a job we already scored for this profile. A job we have not scored, or one the queue
+ * would not offer, comes back as a refusal the screen can word, never as a failure.
+ */
+export function applyToRole(call: Call, profileId: string, roleId: string) {
+  return call(async (opts) => {
+    try {
+      const done = await callRoute(rolesApply, { params: { profileId, roleId } }, opts);
+      return { applied: true as const, created: done.created };
+    } catch (err) {
+      const why: ApplyRefusal | undefined =
+        err instanceof ApiError && err.body.error.code === 'conflict'
+          ? (['not_scored', 'not_offered'] as const).find((c) =>
+              err.body.error.details?.some((d) => d.code === c),
+            )
+          : undefined;
+      if (why !== undefined) return { applied: false as const, why };
+      throw err;
+    }
+  });
 }
 
 /** The roles a person saved or hid, newest first, each read as a summary; a closed one is left out. */

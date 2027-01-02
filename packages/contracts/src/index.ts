@@ -35,6 +35,7 @@ export * from './routes/client-events';
 export * from './routes/queue';
 export * from './routes/billing';
 export * from './support';
+export * from './staff-queue';
 export * from './notifications';
 export * from './routes/notifications';
 export * from './routes/voice';
