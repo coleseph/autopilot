@@ -26,7 +26,7 @@ const claim = (text: string) => ({ text, factIds: [FACT] });
 const api = useWebHarness({
   applications: {
     ...fakeApplications,
-    review: (_tx: unknown, _user: string, applicationId: string) =>
+    openReview: (_user: string, applicationId: string) =>
       Promise.resolve({
         applicationId,
         state: 'awaiting_review' as const,

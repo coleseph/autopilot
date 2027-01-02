@@ -15,6 +15,13 @@ export function isAccountPlusAddress(accountEmail: string, candidate: string): b
   return TAG.test(rest[0] ?? '');
 }
 
+/** The account's address with the tag `jobs`, the start setting of ADR-0005. A tag it has goes. */
+export function jobsAddress(accountEmail: string): string {
+  const at = accountEmail.lastIndexOf('@');
+  const local = accountEmail.slice(0, at).split('+')[0] ?? '';
+  return `${local}+jobs${accountEmail.slice(at)}`;
+}
+
 function splitEmail(email: string): { local: string; domain: string } | null {
   const at = email.lastIndexOf('@');
   if (at < 1 || at === email.length - 1) return null;

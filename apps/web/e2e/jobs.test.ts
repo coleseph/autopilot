@@ -212,7 +212,7 @@ describe('jobs feed (T-852)', () => {
     await first.getByRole('button', { name: 'Remove from saved' }).waitFor();
     await first.getByRole('button', { name: 'Skip', exact: true }).click();
     await first.waitFor({ state: 'detached' });
-    await page.getByRole('link', { name: 'Skipped' }).click();
+    await page.getByRole('link', { name: 'Hidden' }).click();
     await page.getByRole('button', { name: 'Bring back' }).click();
     await page.getByText('Nothing skipped lately').waitFor();
     expect(await axe(page)).toEqual([]);

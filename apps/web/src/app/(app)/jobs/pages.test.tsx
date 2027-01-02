@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('../../../lib/jobs-api.js', () => api);
 vi.mock('../../../lib/job-search-api.js', () => ({
+  loadSavedRoleIds: () => Promise.resolve(new Set<string>()),
   loadMarkedRoles: () => Promise.resolve({ ok: true, value: { roles: [], more: 0 } }),
 }));
 vi.mock('../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve({}) }));
