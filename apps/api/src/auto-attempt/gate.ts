@@ -27,6 +27,8 @@ import type { SendGateOptions } from './types';
 
 /** The settings the Auto preflight reads. Both default off and nothing here turns them on yet. */
 export const AUTO_SETTINGS = { useDraftedAnswers: false, schemaConfirmed: false } as const;
+/** Both channels place a send by the same rules and under the same name. */
+const ACTOR = 'worker:auto_runner';
 const TO_REVIEW = { kind: 'move', event: 'demote_lane', reason: 'lane_policy' } as const;
 
 export interface LoadedApplication {
@@ -213,7 +215,7 @@ export async function decideSend<P extends string = never>(
   if (await killed(opts, tx)) return no('kill_switch');
   const notPlaced = () => no(cover.covered ? 'lane_not_auto' : 'approval_not_covered');
   const review = async () => {
-    await applySendMove(tx, applicationId, TO_REVIEW);
+    await applySendMove(tx, applicationId, ACTOR, TO_REVIEW);
     return notPlaced();
   };
   const app = await loadApplication(tx, userId, applicationId, opts, true).catch((err: unknown) => {
@@ -245,7 +247,7 @@ export async function decideSend<P extends string = never>(
   const move = sendStageMove(placement);
   if (move.kind !== 'send') {
     const codes = placement.reasons.map((r) => r.code);
-    await applySendMove(tx, applicationId, move, codes);
+    await applySendMove(tx, applicationId, ACTOR, move, codes);
     return notPlaced();
   }
   // A plan that no longer passes the preflight is for the person to look at. `send` is never
