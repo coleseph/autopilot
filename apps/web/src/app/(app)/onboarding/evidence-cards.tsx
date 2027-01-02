@@ -4,7 +4,7 @@
  * of the person's own; every resume fact confirmed or set aside).
  */
 import type { ExperienceFact } from '@autopilot/contracts';
-import { Button } from '@autopilot/ui';
+import { ActionForm, Button } from '@autopilot/ui';
 import Link from 'next/link';
 import { TurnOnAi } from '../../../components/turn-on-ai.js';
 import { loadBank, loadImport } from '../../../lib/experience-api.js';
@@ -13,7 +13,7 @@ import { importErrorText, isInProgress } from '../../../lib/resume-import-view.j
 import { isId } from '../../../lib/profiles-view.js';
 import { serverDeps } from '../../../lib/server-api.js';
 import { getSession } from '../../../lib/session.js';
-import { onboardingFactAction, onboardingImportAction } from './actions.js';
+import { onboardingFactAction, onboardingImportAction, onboardingPaceAction } from './actions.js';
 
 type Query = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined): string => (typeof v === 'string' ? v : '');
@@ -137,6 +137,33 @@ export async function FactReviewCard({ q }: { q: Query }) {
           </p>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * How applications are prepared (T-853 part 4): two equal choices, saved on the default profile.
+ * Automatic sending is not one of them; it needs its own approval and a step-up (T-955).
+ */
+export function PaceCard() {
+  return (
+    <div id="pace">
+      {(
+        [
+          ['one_tap', 'We prepare each one, you approve it'],
+          ['manual', 'I prepare each one myself'],
+        ] as const
+      ).map(([value, label]) => (
+        <ActionForm
+          key={value}
+          action={onboardingPaceAction}
+          submitLabel={label}
+          variant="secondary"
+          pendingText="Saving…"
+        >
+          <input type="hidden" name="autonomy" value={value} />
+        </ActionForm>
+      ))}
     </div>
   );
 }

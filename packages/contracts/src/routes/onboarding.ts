@@ -33,8 +33,11 @@ export const OnboardingView = z.object({
   ),
   currentStep: OnboardingStepId.nullable(),
   complete: z.boolean(),
+  /** Later steps whose moment has come (an application was prepared or is about to go), T-853 D4. */
+  due: z.array(OnboardingStepId).default([]),
 });
-export type OnboardingView = z.infer<typeof OnboardingView>;
+/** The input shape, so a view without `due` (older servers, fakes) is still one; read it as `due ?? []`. */
+export type OnboardingView = z.input<typeof OnboardingView>;
 
 export const onboardingGet = defineContract({
   id: 'onboarding.get',

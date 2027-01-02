@@ -4,6 +4,7 @@ import {
   StepNotAllowedError,
   assertCanRecord,
   buildView,
+  dueSteps,
   isOnboardingStep,
   wentPast,
   type OnboardingStep,
@@ -14,10 +15,17 @@ import { eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import type { AiConsentService } from '../ai-consent/types';
 import type { AnswersService } from '../answers/types';
-import { firstRunDone, stepChecks, type StepCheck } from './checks';
+import { firstRunDone, reachedMoments, stepChecks, type StepCheck } from './checks';
 
 /** Steps whose card is the work itself: the server ticks them once their check holds. */
-const SERVER_TICKED = ['resume', 'fact_review'] as const satisfies readonly OnboardingStep[];
+const SERVER_TICKED = [
+  'resume',
+  'fact_review',
+  'standard_questions',
+  'autonomy',
+  'inbox',
+  'extension',
+] as const satisfies readonly OnboardingStep[];
 import type { OnboardingService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
@@ -69,8 +77,10 @@ export function createOnboardingService(deps: {
   aiConsent: Pick<AiConsentService, 'status'>;
 }): OnboardingService {
   const checks = stepChecks(deps.answers);
-  const view = async (tx: Tx, userId: string): Promise<OnboardingView> =>
-    buildView(await outcomes(tx, userId, deps.aiConsent, checks));
+  const view = async (tx: Tx, userId: string): Promise<OnboardingView> => {
+    const v = buildView(await outcomes(tx, userId, deps.aiConsent, checks));
+    return { ...v, due: dueSteps(v, await reachedMoments(tx, userId)) };
+  };
 
   return {
     get: (tx, userId) => view(db(tx), userId),

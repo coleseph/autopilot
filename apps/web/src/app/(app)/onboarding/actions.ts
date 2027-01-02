@@ -11,6 +11,7 @@ import {
   loadProfiles,
   saveTitles,
   savePreferences,
+  updateProfile,
 } from '../../../lib/profiles-api.js';
 import { FAILURE_TEXT, parseStep, stepFailureText } from '../../../lib/onboarding-view.js';
 import { patchFact, startImport } from '../../../lib/experience-api.js';
@@ -144,4 +145,31 @@ export async function onboardingFactAction(form: FormData): Promise<void> {
   const res = await patchFact(await deps(), id, { [flag]: true });
   if (!res.ok) toCard('facts', `facts=${res.reason}`);
   toCard('facts', `facts=${flag === 'verified' ? 'verified' : 'never'}`);
+}
+
+/** The pace card: saves One-tap or Manual on the default profile; the server then ticks the step. */
+export async function onboardingPaceAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
+  await requireSession();
+  const autonomy = form.get('autonomy');
+  if (autonomy !== 'one_tap' && autonomy !== 'manual') return failed('invalid');
+  const d = await deps();
+  const list = await loadProfiles(d, false);
+  if (!list.ok) return failed(list.reason);
+  const active = list.value.filter((p) => p.archivedAt === null);
+  const p = active.find((x) => x.isDefault) ?? active[0];
+  if (p === undefined) return failed('not_found');
+  const res = await updateProfile(d, p.id, {
+    name: p.name,
+    autonomy,
+    dailyCap: p.dailyCap,
+    weeklyCap: p.weeklyCap,
+    fitThreshold: p.fitThreshold,
+    contactEmailOverride: p.contactEmailOverride,
+  });
+  if (!res.ok) return failed(res.reason);
+  revalidatePath('/onboarding');
+  return { ok: true, message: 'Saved. You can change your pace on your profile any time.' };
 }

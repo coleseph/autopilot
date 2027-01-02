@@ -300,3 +300,17 @@ export function startProgress(view: OnboardingView): StartProgress {
     minutesLeft: Math.ceil(minutes),
   };
 }
+
+/**
+ * The later steps whose moment has come and that still have no outcome (T-853 D4), in order: asked
+ * again on Today until they are done. `reached` holds the moments the person's applications show.
+ */
+export function dueSteps(view: OnboardingView, reached: ReadonlySet<StepWhen>): OnboardingStep[] {
+  return view.steps
+    .filter(
+      (s) =>
+        (s.status === 'current' || s.status === 'upcoming') && reached.has(stepSpec(s.id).when),
+    )
+    .filter((s) => stepSpec(s.id).when !== 'start' && stepSpec(s.id).when !== 'shown')
+    .map((s) => s.id);
+}

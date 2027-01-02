@@ -252,4 +252,16 @@ describe('buildFillPlan', () => {
     );
     expect(plan.needsYou[0]?.reason).toBe('unsupported_field');
   });
+
+  it('T-853 D4: a self-ID question with no saved answer is never filled, whatever onboarding left open', () => {
+    // Onboarding may leave the standard questions for later; the fill never guesses one.
+    const optional = { ...GENDER, signature: 'sig:gender_optional' };
+    const plan = buildFillPlan(schema({ ...GENDER, required: true }, optional), ctx([]));
+    expect(plan.ops).toEqual([]);
+    expect(plan.needsYou).toEqual([
+      expect.objectContaining({ signature: GENDER.signature, reason: 'no_answer', required: true }),
+    ]);
+    expect(plan.skipped).toEqual([{ signature: 'sig:gender_optional', reason: 'no_answer' }]);
+    expect(plan.complete).toBe(false);
+  });
 });

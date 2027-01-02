@@ -4,7 +4,7 @@
  * transaction, never a value. Autonomy is a choice that its card saves before it records the step.
  * The sending choice (T-955 D14) and the AI question (T-924, never recorded here) have no check.
  */
-import type { OnboardingStep } from '@autopilot/core';
+import type { OnboardingStep, StepWhen } from '@autopilot/core';
 import type { Tx } from '@autopilot/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type { AnswersService } from '../answers/types';
@@ -77,4 +77,38 @@ export function stepChecks(
     // The first match run has finished for a profile (T-705): the first jobs are there.
     first_results: firstRunDone,
   };
+}
+
+const PREPARED = [
+  'drafted',
+  'awaiting_review',
+  'approved',
+  'auto_ready',
+  'manual_prep',
+  'needs_you',
+  'submitting',
+  'submitted',
+] as const;
+const SENDING = ['approved', 'auto_ready', 'submitting', 'submitted'] as const;
+const list = (xs: readonly string[]) =>
+  sql.join(
+    xs.map((x) => sql`${x}`),
+    sql`, `,
+  );
+
+/**
+ * Which moments the person's applications have reached (T-853 D4): one was prepared, or one was
+ * approved to go. Whether a site needs the person's own browser is not known here yet, so that
+ * moment is never reached and the extension is only asked where the send route says so (T-957).
+ */
+export async function reachedMoments(tx: Tx, userId: string): Promise<Set<StepWhen>> {
+  const r = await tx.execute<{ prepared: boolean | null; sending: boolean | null }>(sql`
+    SELECT bool_or(state IN (${list(PREPARED)})) AS prepared,
+           bool_or(state IN (${list(SENDING)})) AS sending
+    FROM applications WHERE user_id = ${userId}`);
+  const row = r.rows[0];
+  const out = new Set<StepWhen>();
+  if (row?.prepared === true) out.add('first_prepared');
+  if (row?.sending === true) out.add('first_sent');
+  return out;
 }
