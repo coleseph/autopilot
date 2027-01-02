@@ -1,5 +1,5 @@
 {
-  "id": "ee28d78c-5798-4672-8450-c33c832689bb",
+  "id": "64f145d5-1bd9-424f-8d42-9c7ecaef656b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -27491,6 +27491,112 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.saved_search_boards": {
+      "name": "saved_search_boards",
+      "schema": "",
+      "columns": {
+        "search_id": {
+          "name": "search_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "board_id": {
+          "name": "board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "roles": {
+          "name": "roles",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "saved_search_boards_board_idx": {
+          "name": "saved_search_boards_board_idx",
+          "columns": [
+            {
+              "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "saved_search_boards_search_id_saved_searches_id_fk": {
+          "name": "saved_search_boards_search_id_saved_searches_id_fk",
+          "tableFrom": "saved_search_boards",
+          "tableTo": "saved_searches",
+          "columnsFrom": [
+            "search_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "saved_search_boards_board_id_company_boards_id_fk": {
+          "name": "saved_search_boards_board_id_company_boards_id_fk",
+          "tableFrom": "saved_search_boards",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "saved_search_boards_user_id_users_id_fk": {
+          "name": "saved_search_boards_user_id_users_id_fk",
+          "tableFrom": "saved_search_boards",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "saved_search_boards_pk": {
+          "name": "saved_search_boards_pk",
+          "columns": [
+            "search_id",
+            "board_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "saved_search_boards_roles_ck": {
+          "name": "saved_search_boards_roles_ck",
+          "value": "\"saved_search_boards\".\"roles\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.saved_searches": {
       "name": "saved_searches",
       "schema": "",
@@ -27555,6 +27661,12 @@
           "notNull": true,
           "default": 0
         },
+        "boards_checked_at": {
+          "name": "boards_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -27593,6 +27705,22 @@
               "expression": "seen_seq",
               "isExpression": false,
               "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "not paused",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "saved_searches_boards_due_idx": {
+          "name": "saved_searches_boards_due_idx",
+          "columns": [
+            {
+              "expression": "\"boards_checked_at\" nulls first",
+              "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],

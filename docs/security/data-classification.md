@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-192 tables, 2090 columns: 5 S3, 111 S2, 1130 S1, 844 S0.
+193 tables, 2095 columns: 5 S3, 111 S2, 1134 S1, 845 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -193,6 +193,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`saved_search_boards`](#saved_search_boards) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
 | [`source_finder_reports`](#source_finder_reports) | Discovery | global | no | S0 | T-971 | kept |
@@ -3546,6 +3547,7 @@ T-963: matched as jobs arrive, never by re-running every search. At most 25 per 
 | `by_push` | S1 |  |  |
 | `paused` | S1 |  |  |
 | `seen_seq` | S1 |  | how far through the job index this search has been matched |
+| `boards_checked_at` | S1 |  | when the boards this search covers were last listed (T-963 demand) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -3565,6 +3567,19 @@ T-963: one row per person and role, so a job found by three searches, or posted 
 | `read_at` | S1 |  |  |
 | `emailed_at` | S1 |  |  |
 | `pushed_at` | S1 |  |  |
+
+#### saved_search_boards
+
+Owner **user** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-963: at most 20 boards a search; read only by app_crawl_board_demand, so a live search makes its boards count as in demand. No name or text of a search.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `search_id` | S1 |  | the live search; the row goes with it |
+| `board_id` | S0 |  | a board with open jobs the search covers |
+| `user_id` | S1 |  | RLS key |
+| `roles` | S1 |  | how many of its open roles the search covers |
 
 ### Discovery
 
