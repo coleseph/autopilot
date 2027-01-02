@@ -27,7 +27,7 @@ const CHUNK = 200;
  * that read as a name are kept (a requirement can be a sentence copied from the description, and
  * that must never reach a public page). Sorted and distinct, at most 12.
  */
-export function skillNames(texts: readonly (string | null)[]): string[] {
+function skillNames(texts: readonly (string | null)[]): string[] {
   const kept = texts
     .map((t) => (t ?? '').replace(/\s+/gu, ' ').trim())
     .filter(
