@@ -1,3 +1,5 @@
+import { MORE_TABLE_OWNERS, type TableSide } from './table-owners-more.js';
+
 /**
  * Which side of the T-965 wall every table in `public` is on (AC 1). employer-role.int.test.ts
  * fails on a table missing here, so a new table cannot ship without this decision.
@@ -10,7 +12,7 @@
  *
  * The employer role must hold no privilege on a candidate, system or shared table.
  */
-export type TableSide = 'candidate' | 'system' | 'employer' | 'shared';
+export type { TableSide };
 
 export const TABLE_OWNERS: Readonly<
   Record<string, { readonly side: TableSide; readonly why: string }>
@@ -56,6 +58,11 @@ export const TABLE_OWNERS: Readonly<
   contact_suppressions: { side: 'system', why: 'Coach/agents: platform-internal (T-604)' },
   contacts: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },
   crawl_board_runs: { side: 'system', why: 'Discovery: the crawl ledger, one row per run (T-828)' },
+  crawl_latency_hourly: {
+    side: 'system',
+    why: 'Discovery: counts behind the crawl measures (T-828)',
+  },
+  crawl_measures: { side: 'system', why: 'Discovery: the hourly crawl measures (T-828)' },
   crawl_board_events: { side: 'system', why: 'Discovery: platform-internal crawl log (T-950)' },
   crawl_host_holds: { side: 'system', why: 'Discovery: platform-internal crawl state (T-950)' },
   deletion_requests: { side: 'system', why: 'Platform: platform-internal (T-210)' },
@@ -93,6 +100,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
   },
+  event_waitlist: {
+    side: 'candidate',
+    why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
+  },
   event_orgs: {
     side: 'employer',
     why: 'employer side, scoped by organisation: who takes part in an event (T-837)',
@@ -113,6 +124,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped to the host and the organisations taking part; status only through event_transition (T-837)',
   },
+  org_affiliations: {
+    side: 'employer',
+    why: 'employer side, scoped to either organisation of the pair; written only by the affiliation definers (T-836)',
+  },
   employer_domain_claims: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-966 D1)',
@@ -120,6 +135,18 @@ export const TABLE_OWNERS: Readonly<
   employer_invitations: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
+  },
+  employer_permissions: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: the recorded permission to show crawled jobs (T-967)',
+  },
+  employer_claimed_jobs: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: which crawled jobs it claimed (T-967)',
+  },
+  employer_link_requests: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: links it pasted, read by the link worker (T-967)',
   },
   employer_jobs: {
     side: 'employer',
@@ -225,6 +252,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Discovery: sources the finders proposed, platform-internal (T-971)',
   },
+  source_finder_reports: {
+    side: 'system',
+    why: 'Discovery: weekly figures of the source finder, counts only (T-971)',
+  },
   source_finder_runs: {
     side: 'system',
     why: 'Discovery: finder run log, platform-internal (T-971)',
@@ -242,6 +273,12 @@ export const TABLE_OWNERS: Readonly<
   llm_reservations: { side: 'system', why: 'Platform: platform-internal (T-712)' },
   llm_response_cache: { side: 'system', why: 'Platform: platform-internal (T-712)' },
   llm_spend_days: { side: 'system', why: 'Platform: platform-internal (T-712)' },
+  mail_address_hashes: {
+    side: 'system',
+    why: 'Inbox: hashes of every address ever given; no role reads it (T-1014)',
+  },
+  mail_addresses: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
+  mail_rule_targets: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
   matches: { side: 'candidate', why: 'Matching: the candidate’s own rows (T-309)' },
   needs_you_items: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-410)' },
   notification_unsubscribe_tokens: { side: 'system', why: 'Platform: platform-internal (T-717)' },
@@ -292,10 +329,22 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Platform: pilot evidence, platform-internal (T-959)',
   },
+  auto_runner_slots: {
+    side: 'system',
+    why: 'Platform: places for runner attempts per hiring system, platform-internal (T-759)',
+  },
   send_pilot_runs: { side: 'system', why: 'Platform: pilot evidence, platform-internal (T-959)' },
   send_route_health: {
     side: 'system',
     why: 'Platform: daily send health counts, platform-internal (T-959)',
+  },
+  fill_switches: {
+    side: 'system',
+    why: 'Platform: the per-system fill switch, platform-internal (T-754)',
+  },
+  fill_pilot_results: {
+    side: 'system',
+    why: 'Platform: own-account fill results, platform-internal (T-754)',
   },
   send_routes: {
     side: 'system',
@@ -305,6 +354,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Job search: the person’s own saved searches (T-963)',
   },
+  user_role_marks: {
+    side: 'candidate',
+    why: 'Job search: the person’s own saved and hidden roles (T-962)',
+  },
   saved_search_alerts: {
     side: 'candidate',
     why: 'Job search: the person’s own new-match alerts (T-963)',
@@ -313,68 +366,9 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Apply engine: the person’s own current employer and whether to apply there (T-998)',
   },
-  candidate_visibility: {
+  send_presses: {
     side: 'candidate',
-    why: 'Visibility: the candidate’s own opt-in row (T-975)',
+    why: 'Apply engine: the person’s own press of Send for one application (T-1011)',
   },
-  candidate_visibility_blocks: {
-    side: 'candidate',
-    why: 'Visibility: the candidate’s own block list (T-975)',
-  },
-  shared_applications: {
-    side: 'shared',
-    why: 'the copy of an application its organisation received, read only through employer_* functions (T-969)',
-  },
-  shared_candidate_cards: {
-    side: 'shared',
-    why: 'Visibility: the card a candidate chose to share, no user id; read only through definer functions (T-975)',
-  },
-  shared_candidate_card_stats: {
-    side: 'system',
-    why: 'Visibility: counts only, platform-internal (T-975)',
-  },
-  seniority_levels: {
-    side: 'candidate',
-    why: 'Catalog: reference data the candidate product reads (T-201)',
-  },
-  shared_test_copies: {
-    side: 'shared',
-    why: 'test stand-in for a candidate-shared copy, read only through employer_read_shared; T-969 replaces it',
-  },
-  skills: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
-  staff_audit_events: { side: 'system', why: 'Platform: platform-internal (T-512)' },
-  staff_enrolments: { side: 'system', why: 'Platform: platform-internal (T-512)' },
-  staff_security_keys: { side: 'system', why: 'Platform: platform-internal (T-512)' },
-  staff_users: { side: 'system', why: 'Platform: platform-internal (T-512)' },
-  story_bank: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-601)' },
-  stripe_webhook_events: { side: 'system', why: 'Platform: platform-internal (T-508)' },
-  submission_terms_confirmations: { side: 'system', why: 'Platform: platform-internal (T-953)' },
-  subscriptions: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
-  support_access_grants: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-512)' },
-  system_checks: {
-    side: 'candidate',
-    why: 'Platform: reference data the candidate product reads (T-602)',
-  },
-  terms_page_snapshots: { side: 'system', why: 'Platform: platform-internal (T-953)' },
-  terms_review_tasks: { side: 'system', why: 'Platform: platform-internal (T-953)' },
-  title_catalog: {
-    side: 'candidate',
-    why: 'Catalog: reference data the candidate product reads (T-201)',
-  },
-  title_families: {
-    side: 'candidate',
-    why: 'Catalog: reference data the candidate product reads (T-201)',
-  },
-  title_family_question_packs: {
-    side: 'candidate',
-    why: 'Catalog: reference data the candidate product reads (T-207)',
-  },
-  undo_log: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
-  usage_ledger: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
-  user_audit_salts: { side: 'system', why: 'Platform: platform-internal (T-112)' },
-  user_boards: { side: 'candidate', why: 'Discovery: the boards the candidate added (T-894)' },
-  user_settings: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-101)' },
-  users: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-101)' },
-  voice_profile: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-209)' },
-  worker_slots: { side: 'system', why: 'Platform: platform-internal (T-702)' },
+  ...MORE_TABLE_OWNERS,
 };

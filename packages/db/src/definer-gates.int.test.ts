@@ -52,16 +52,20 @@ export const DEFINER_GATES = [
   // T-968 part 4: opens employer jobs, organisations and their domains to the listing worker's
   // functions (migration 0148), which belong to no organisation.
   'app.employer_listing',
+  // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
+  'app.job_archive',
+  // T-1014: opens the reply addresses to the gate's two functions and to the claim of a new one.
+  'app.mail_gate',
+  'app.drafted_recovery',
+  'app.employer_claims',
+  // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.
+  // T-967: opens the employer claim tables and the verified domain claims to the claim definers only.
   // T-969: opens the employer copies, the receipts and what the delivery checks to app_deliver_in_app,
   // app_withdraw_shared, candidate_copy_reads and app_set_org_test.
   'app.in_app_delivery',
   // T-969 AC 7: opens receipts, copies and the notice's outbox rows to app_employer_org_unverified, which
   // runs for no user.
   'app.org_unverified',
-  // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
-  'app.job_archive',
-  // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.
-  'app.drafted_recovery',
 ] as const;
 
 /**
@@ -265,14 +269,20 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'app_current_employer_role()',
       'employer_accept_invitation(bytea,text)',
       'employer_accept_terms(integer,text)',
+      'employer_affiliation_confirm(uuid,text)',
+      'employer_affiliation_end(uuid,text,text)',
+      'employer_affiliation_request(uuid,text,text)',
       'employer_claim_check(uuid,text)',
       'employer_claim_create(text,text,bytea,text)',
+      'employer_claim_jobs(uuid,uuid[],text)',
       'employer_claim_withdraw(uuid,text)',
+      'employer_claimable_jobs(uuid,integer,text)',
       'employer_close_job(uuid,text)',
       'employer_create_org(text,text)',
       'employer_create_org(text,text,text)',
       'employer_event_transition(uuid,text,text,text)',
       'employer_find_places(text)',
+      'employer_grant_permission(uuid,text,text,boolean,text)',
       'employer_list_applications(uuid,date,uuid,integer,text)',
       'employer_membership_role(uuid)',
       'employer_orgs_of()',
@@ -284,7 +294,9 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_reopen_job(uuid,timestamp with time zone,text)',
       'employer_search_cards(bytea,jsonb,integer,text)',
       'employer_self_id_counts(uuid,text)',
+      'employer_set_delivery_choice(text,text)',
       'employer_sign_in(text,text,text,text)',
+      'employer_withdraw_permission(uuid,text)',
     ]);
     const missing = employer.flatMap((r) =>
       CANDIDATE_GUCS.filter((g) => !(r.config ?? []).includes(`${g}=`)).map((g) => `${r.fn}: ${g}`),

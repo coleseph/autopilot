@@ -6,6 +6,8 @@
  */
 import { sql } from 'drizzle-orm';
 import { spokenSeconds, type IntroKind } from '@autopilot/core';
+import type { TraceOrigin } from '@autopilot/contracts';
+import { enqueueOutbox } from './outbox.js';
 import { textArray, uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
@@ -252,6 +254,22 @@ export async function loadQueuedIntroRequest(
   return row === undefined ? null : { ...toRequest(row), ownWords: row.own_words };
 }
 
+/**
+ * Locks the request row while it is still queued; false when it is gone or already closed. The
+ * worker takes this first in its save transaction, so two runs for one request never both save a
+ * version: the second one waits here, then finds the request closed and stops.
+ */
+export async function lockQueuedIntroRequest(
+  tx: Tx,
+  userId: string,
+  requestId: string,
+): Promise<boolean> {
+  const r = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM intro_requests
+     WHERE id = ${requestId} AND user_id = ${userId} AND status = 'queued' FOR UPDATE`);
+  return r.rows.length > 0;
+}
+
 /** Closes a request and clears the person's words from it. */
 export async function completeIntroRequest(
   tx: Tx,
@@ -276,4 +294,43 @@ export async function listIntroRequests(tx: Tx, userId: string): Promise<IntroRe
     SELECT ${REQUEST_COLS} FROM intro_requests
      WHERE user_id = ${userId} ORDER BY created_at DESC, id DESC LIMIT 20`);
   return r.rows.map(toRequest);
+}
+
+/** Audit row for a request, an edit or a delete. Ids and a fixed reason only, never any text. */
+export async function auditIntroAction(
+  tx: Tx,
+  userId: string,
+  action: 'intro.requested' | 'intro.edited' | 'intro.deleted',
+  targetType: 'intro_request' | 'intro_version',
+  targetId: string,
+  traceId: string,
+): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
+    VALUES (${userId}, ${`user:${userId}`}, ${action}, ${targetType}, ${targetId}, 'user_request',
+            ${traceId})`);
+}
+
+/** Whether the version is the person's own (for the route ownership check). */
+export async function introVersionOwned(tx: Tx, userId: string, id: string): Promise<boolean> {
+  const r = await tx.execute<{ id: string }>(
+    sql`SELECT id FROM intro_versions WHERE id = ${id} AND user_id = ${userId}`,
+  );
+  return r.rows.length > 0;
+}
+
+/** Queues the worker run for a request. The key makes a re-delivered row harmless. */
+export function enqueueIntroAnswer(
+  tx: Tx,
+  userId: string,
+  requestId: string,
+  trace: TraceOrigin,
+): Promise<boolean> {
+  return enqueueOutbox(tx, {
+    userId,
+    topic: 'workflow.intro_answer',
+    payload: { userId, requestId },
+    trace,
+    idempotencyKey: `intro_answer:${requestId}`,
+  });
 }

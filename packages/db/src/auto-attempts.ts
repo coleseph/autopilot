@@ -178,16 +178,8 @@ export async function claimBundle(
   return rows[0] ?? null;
 }
 
-/**
- * The attempt, if the token matches and it is in `expect` and unexpired. Read-only: used before
- * the click gate to open the user's scope and lock the application.
- */
-export async function peekAttempt(
-  tx: Tx,
-  token: ParsedAttemptToken,
-  expect: AttemptState,
-): Promise<AttemptIdentity | null> {
-  const rows = await tx
+const live = (tx: Tx, token: ParsedAttemptToken, expect: AttemptState) =>
+  tx
     .select(IDENTITY)
     .from(autoAttempts)
     .where(
@@ -197,7 +189,26 @@ export async function peekAttempt(
         gt(autoAttempts.expiresAt, sql`now()`),
       ),
     );
-  return rows[0] ?? null;
+
+/**
+ * The attempt, if the token matches and it is in `expect` and unexpired. Read-only: used before
+ * the click gate to open the user's scope and lock the application.
+ */
+export async function peekAttempt(
+  tx: Tx,
+  token: ParsedAttemptToken,
+  expect: AttemptState,
+): Promise<AttemptIdentity | null> {
+  return (await live(tx, token, expect))[0] ?? null;
+}
+
+/** The same, and nobody else moves the attempt until the transaction ends. */
+export async function lockAttempt(
+  tx: Tx,
+  token: ParsedAttemptToken,
+  expect: AttemptState,
+): Promise<AttemptIdentity | null> {
+  return (await live(tx, token, expect).for('update'))[0] ?? null;
 }
 
 /**
@@ -284,22 +295,30 @@ export async function recordTask(tx: Tx, attemptId: string, taskArn: string): Pr
  * Worker: closes an attempt nobody reported on. Before the click (`issued`, `bundle_served` or
  * `permit_issued`) it expires; after the click (`submit_intent`) it settles with `result`, which
  * the caller marks as an unknown outcome. Returns the state it ended in, or null if it was
- * already final.
+ * already final. `result` may depend on that state: a caller that read the attempt before may be
+ * late, so the row is locked here and only the answer says what happened.
  */
 export async function closeAttempt(
   tx: Tx,
   attemptId: string,
-  result: unknown,
+  result: object | ((to: 'expired' | 'settled') => object),
 ): Promise<'expired' | 'settled' | null> {
-  const row = await getAttempt(tx, attemptId);
-  if (row === null || row.state === 'settled' || row.state === 'expired') return null;
+  const [row] = await tx
+    .select({ state: autoAttempts.state })
+    .from(autoAttempts)
+    .where(eq(autoAttempts.id, attemptId))
+    .for('update');
+  if (row === undefined || row.state === 'settled' || row.state === 'expired') return null;
   const to = row.state === 'submit_intent' ? 'settled' : 'expired';
-  const rows = await tx
+  await tx
     .update(autoAttempts)
-    .set({ state: to, result, settledAt: sql`now()` })
-    .where(and(eq(autoAttempts.id, attemptId), eq(autoAttempts.state, row.state)))
-    .returning({ id: autoAttempts.id });
-  return rows.length === 0 ? null : to;
+    .set({
+      state: to,
+      result: typeof result === 'function' ? result(to) : result,
+      settledAt: sql`now()`,
+    })
+    .where(eq(autoAttempts.id, attemptId));
+  return to;
 }
 
 export interface ActiveAttempt {

@@ -14,6 +14,8 @@ const ITEM = {
 };
 
 export const fakeAnswers: readonly [RegExp, unknown][] = [
+  [/^POST \/v1\/applications\/[^/]+\/mark-sent$/u, { state: 'submitted' }],
+  [/^POST \/v1\/applications\/[^/]+\/undo-submit$/u, { state: 'awaiting_review' }],
   [/^GET \/v1\/applications$/u, { items: [ITEM], nextCursor: null }],
   [
     /^GET \/v1\/applications\/ready$/u,

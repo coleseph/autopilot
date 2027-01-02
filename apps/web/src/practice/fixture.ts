@@ -14,6 +14,13 @@ const QUESTIONS = [
   { key: 'common:failure', text: 'Describe a project that did not go as planned.' },
 ] as const;
 
+// Not listed: the questions the introduction page practises against (T-846), _common.yaml keys.
+const INTRO_QUESTIONS = [
+  { key: 'common:common-iq-01', text: 'Tell me about yourself.' },
+  { key: 'common:common-iq-02', text: 'Why do you want to work here?' },
+  { key: 'common:common-iq-03', text: 'Why are you leaving your current role?' },
+] as const;
+
 const REASONS = ['due', 'new_pack', 'common'] as const;
 
 const ok = <T>(value: T): Outcome<T> => ({ ok: true, value });
@@ -62,7 +69,7 @@ export function createFixturePracticeSource(): PracticeSource {
     create: (key, mode = 'text') => {
       if (mode === 'voice' && !consented)
         return Promise.resolve({ ok: false, reason: 'not_found' });
-      const q = QUESTIONS.find((x) => x.key === key);
+      const q = [...QUESTIONS, ...INTRO_QUESTIONS].find((x) => x.key === key);
       if (!q) return Promise.resolve({ ok: false, reason: 'invalid' });
       const s: PracticeSessionView = {
         id: nextId(),

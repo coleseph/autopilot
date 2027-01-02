@@ -15,6 +15,7 @@ import type { Actor, TraceOrigin, TransitionReason } from '@autopilot/contracts'
 import { sql } from 'drizzle-orm';
 import { APPROVAL_INPUTS } from './approval-inputs.js';
 import { applyTransition } from './applications.js';
+import { voidPendingPress } from './send-press.js';
 import type { Tx } from './tx.js';
 
 /**
@@ -73,5 +74,7 @@ export async function reviseIfApproved(tx: Tx, input: ReviseInput): Promise<bool
     reason: input.reason,
     trace: input.trace,
   });
+  // T-1011: a press covered what was on the screen; what is revised was not on it.
+  await voidPendingPress(tx, input.applicationId, 'revised');
   return true;
 }

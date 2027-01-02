@@ -22,6 +22,8 @@ export const NON_RLS = new Set([
   'crawl_board_events',
   'crawl_board_runs',
   'source_finder_runs',
+  'crawl_latency_hourly',
+  'crawl_measures',
 ]);
 
 function policiesFor(spec: PurgeSpec): string[] {

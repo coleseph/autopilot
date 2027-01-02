@@ -31,6 +31,7 @@ import {
   completeIntroRequest,
   loadIntroInputs,
   loadQueuedIntroRequest,
+  lockQueuedIntroRequest,
   saveIntroDraft,
   type DataAccess,
   type IntroInputs,
@@ -254,39 +255,45 @@ export async function buildIntroRequest(
     jobId: queued.jobId,
     ownWords: queued.ownWords,
   });
-  const savedOk = await deps.data.withUserTx(req.userId, async (tx): Promise<boolean> => {
-    if (out.status === 'refused') {
+  const saved = await deps.data.withUserTx(
+    req.userId,
+    async (tx): Promise<'saved' | 'failed' | 'stale'> => {
+      // A second run for the same request waits here, then finds it closed: one version only.
+      if (!(await lockQueuedIntroRequest(tx, req.userId, req.requestId))) return 'stale';
+      if (out.status === 'refused') {
+        await completeIntroRequest(tx, req.userId, req.requestId, {
+          status: 'refused',
+          refusal: out.reason,
+          versionId: null,
+        });
+        return 'saved';
+      }
+      let draft;
+      try {
+        draft = await saveIntroDraft(tx, req.userId, {
+          kind: queued.kind,
+          profileKey: queued.profileKey,
+          pieces: out.intro.pieces,
+          promptVersion: out.promptVersion,
+        });
+      } catch (err) {
+        if (!(err instanceof IntroSaveError)) throw err;
+        await completeIntroRequest(tx, req.userId, req.requestId, {
+          status: 'refused',
+          refusal: `save_${err.reason}`,
+          versionId: null,
+        });
+        return 'failed';
+      }
       await completeIntroRequest(tx, req.userId, req.requestId, {
-        status: 'refused',
-        refusal: out.reason,
-        versionId: null,
+        status: out.status,
+        refusal: null,
+        versionId: draft.id,
       });
-      return true;
-    }
-    let saved;
-    try {
-      saved = await saveIntroDraft(tx, req.userId, {
-        kind: queued.kind,
-        profileKey: queued.profileKey,
-        pieces: out.intro.pieces,
-        promptVersion: out.promptVersion,
-      });
-    } catch (err) {
-      if (!(err instanceof IntroSaveError)) throw err;
-      await completeIntroRequest(tx, req.userId, req.requestId, {
-        status: 'refused',
-        refusal: `save_${err.reason}`,
-        versionId: null,
-      });
-      return false;
-    }
-    await completeIntroRequest(tx, req.userId, req.requestId, {
-      status: out.status,
-      refusal: null,
-      versionId: saved.id,
-    });
-    return true;
-  });
-  if (!savedOk) return 'failed';
+      return 'saved';
+    },
+  );
+  if (saved === 'stale') return 'skipped';
+  if (saved === 'failed') return 'failed';
   return out.status === 'refused' ? out.reason : out.status;
 }

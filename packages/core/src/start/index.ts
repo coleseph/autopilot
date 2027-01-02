@@ -29,3 +29,4 @@ export {
   type ModelTitle,
 } from './read.model.js';
 export { buildWordLists, type WordLists } from './read.words.js';
+export { countStart, similarTitles, type PayBucket, type StartClass } from './count.js';
