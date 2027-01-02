@@ -34,6 +34,7 @@ export const CRAWL_POLICY: CrawlPolicy = Object.freeze({
   atsApiHosts: Object.freeze([
     'boards-api.greenhouse.io',
     'api.lever.co',
+    'api.eu.lever.co',
     'api.ashbyhq.com',
     'api.smartrecruiters.com',
     'apply.workable.com',
