@@ -94,7 +94,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 waitlist offer window', () =>
 
   it('gives 10 minutes for a slot just after local midnight, freed before it', async () => {
     // Local time is 23:xx, the slot starts 61 minutes later: the next calendar day, 61 minutes away.
-    expect(await offerSeconds(zoneAtHour(23), '2 hours', '61 minutes')).toBe(600);
+    // The whole seconds are read by a later statement: allow a loaded machine a few seconds.
+    const s = await offerSeconds(zoneAtHour(23), '2 hours', '61 minutes');
+    expect(s).toBeGreaterThanOrEqual(595);
+    expect(s).toBeLessThanOrEqual(600);
   });
 
   it('never runs past the start of the slot', async () => {
