@@ -10804,6 +10804,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsstaffqueueoverdue594DFC62Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsstaffqueueduesoon5FDBDF41Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsprocessinglagrulesFE20932BArn",
                 ],
               },
@@ -11425,7 +11439,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/fdb8ca35ebcd5aaf900a34626f395843385861e7b8fbbd066eabc98876d14645.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/d6cd97a42d144e3ea6de4db8f1cb034908509aa60dc6e7ba423d144cc28108ad.json",
             ],
           ],
         },
@@ -28180,6 +28194,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsstaffqueueoverdue27F6530FArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsstaffqueueduesoon0C1FAA1EArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsprocessinglagrules0134DB54Arn",
                 ],
               },
@@ -28801,7 +28829,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/82878c9118a37017100dd82136a8bf80047b26c89b9d7fb1cc6e1306de6db98f.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/8e57806eb2eec64e25ad634a2c3797e7dc96d9515180a2875d52338ad5c1ce22.json",
             ],
           ],
         },

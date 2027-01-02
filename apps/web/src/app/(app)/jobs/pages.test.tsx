@@ -58,6 +58,7 @@ const queueItem = (over: Partial<QueueItem> = {}): QueueItem =>
     fit: 81,
     strength: { score: 70, parts: [] },
     lane: 'one_tap',
+    sendHow: 'fill_you_submit',
     laneReasons: [],
     knockouts: [{ kind: 'clearance', detail: null }],
     ghostScore: 0.9,

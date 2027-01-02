@@ -66,6 +66,12 @@ export const AutoBundle = z.object({
     .max(10)
     .optional(),
   files: z.array(AutoBundleFile).max(10),
+  /**
+   * T-1022: the early answer of the hiring system's T-959 switch for this person and the route
+   * `runner`. Only exactly `true` lets the run go on past an invisible check and fill. It decides
+   * nothing about the click: the server reads the switch again when the click is asked for.
+   */
+  passiveChecks: z.boolean(),
 });
 export type AutoBundle = z.infer<typeof AutoBundle>;
 
@@ -86,12 +92,23 @@ export const AUTO_INTENT_REFUSALS = [
   'approval_not_covered',
   'not_ready',
   'unavailable',
+  /** T-1022: the page has an invisible check and the system's switch is closed at the click. */
+  'passive_check_closed',
 ] as const;
+
+/**
+ * T-1022: the kind of bot check the runner sees on the page when it asks for the click. A page
+ * with a visible check, or one it cannot classify, never gets this far: the run has stopped.
+ */
+export const AUTO_CHECK_CLASSES = ['none', 'passive'] as const;
+export type AutoCheckClass = (typeof AUTO_CHECK_CLASSES)[number];
+export const AutoSubmitIntentBody = strict({ checkClass: z.enum(AUTO_CHECK_CLASSES) });
 
 export const autoAttemptSubmitIntent = defineContract({
   id: 'auto_attempt.submit_intent',
   method: 'POST',
   path: '/v1/internal/auto-attempt/submit-intent',
+  body: AutoSubmitIntentBody,
   response: z.discriminatedUnion('allowed', [
     z.object({ allowed: z.literal(true), policyVersion: z.string().max(40) }),
     z.object({ allowed: z.literal(false), reason: z.enum(AUTO_INTENT_REFUSALS) }),

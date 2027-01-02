@@ -1,6 +1,13 @@
 // T-759: the wait for a place. Each try has its own step names; the wait ends as a failed launch.
 import { describe, expect, it } from 'vitest';
-import { CAP_WAIT_LIMIT_MS, CAP_WAIT_MS, launchInTurn } from './cap.js';
+import {
+  CAP_QUICK_WAITS,
+  CAP_SLOW_WAIT_MS,
+  CAP_WAIT_LIMIT_MS,
+  CAP_WAIT_MS,
+  capWaitsMs,
+  launchInTurn,
+} from './cap.js';
 
 describe('launchInTurn (T-759)', () => {
   it('returns the first answer that is not "at the cap", naming each try differently', async () => {
@@ -45,6 +52,14 @@ describe('launchInTurn (T-759)', () => {
     );
     expect(out).toEqual({ kind: 'launch_failed' });
     expect(slept).toBe(CAP_WAIT_LIMIT_MS);
-    expect(tries).toBe(CAP_WAIT_LIMIT_MS / CAP_WAIT_MS + 1);
+    expect(tries).toBe(capWaitsMs().length + 1);
+  });
+
+  it('asks every 30 seconds at first and every two minutes after, so six hours stay under 200 tries', () => {
+    const waits = capWaitsMs();
+    expect(waits.slice(0, CAP_QUICK_WAITS)).toEqual(Array(CAP_QUICK_WAITS).fill(CAP_WAIT_MS));
+    expect(waits.slice(CAP_QUICK_WAITS, -1).every((ms) => ms === CAP_SLOW_WAIT_MS)).toBe(true);
+    expect(waits.reduce((a, b) => a + b, 0)).toBe(CAP_WAIT_LIMIT_MS);
+    expect(waits.length).toBeLessThan(200);
   });
 });

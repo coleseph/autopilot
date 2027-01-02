@@ -108,8 +108,23 @@ export interface EnvInputs {
   readonly vapidPublicKey?: string;
   /** Google federation settings for Android push (T-934); none is a secret. */
   readonly fcm?: { projectId: string; audience: string; serviceAccount: string };
+  /**
+   * T-759: what the general workers' launcher needs to start a runner task, present only where the
+   * Auto lane is deployed. All or nothing in the worker's boot config. It opens no send route.
+   */
+  readonly autoRunner?: AutoRunnerInputs;
   /** Short build identity (the image digest prefix) logged with every line. */
   readonly version: string;
+}
+
+export interface AutoRunnerInputs {
+  readonly cluster: string;
+  readonly taskFamily: string;
+  /** JSON: each hiring system's runner subnet ids (`Stack.toJsonString`, the ids are tokens). */
+  readonly subnetsJson: string;
+  readonly securityGroup: string;
+  readonly handoffBucket: string;
+  readonly kmsKeyArn: string;
 }
 
 /** `ENV` is `prod` or `staging`; dev is the first deployed environment and runs as staging. */
@@ -205,6 +220,16 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         CRAWL_KV_URL: `rediss://${i.kv.endpoint}`,
         CRAWL_KV_USER: i.kv.workersUser,
         CRAWL_KV_CACHE_NAME: i.kv.cacheName,
+        ...(i.autoRunner === undefined
+          ? {}
+          : {
+              AUTO_RUNNER_CLUSTER: i.autoRunner.cluster,
+              AUTO_RUNNER_TASK_DEFINITION: i.autoRunner.taskFamily,
+              AUTO_RUNNER_SUBNETS: i.autoRunner.subnetsJson,
+              AUTO_RUNNER_SECURITY_GROUP: i.autoRunner.securityGroup,
+              AUTO_RUNNER_HANDOFF_BUCKET: i.autoRunner.handoffBucket,
+              AUTO_RUNNER_KMS_KEY_ID: i.autoRunner.kmsKeyArn,
+            }),
         ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn, ...i.notify }),
         ...(i.notify === undefined || i.fcm === undefined
           ? {}

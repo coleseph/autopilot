@@ -29,6 +29,7 @@ import {
   plainEnvironment,
   serviceHosts,
   type AppService,
+  type AutoRunnerInputs,
   type EnvInputs,
 } from '../constructs/service-env.js';
 import type { JobMailStack } from './job-mail-stack.js';
@@ -121,6 +122,7 @@ export class ServicesStack extends Stack {
       objectsKeyArn: platform.keys.objects.keyArn,
       importKeyArn: platform.keys.importKey.keyArn,
       resumeExtractFunction: platform.resumeSandbox.fn.functionName,
+      ...(platform.autoRunner === undefined ? {} : { autoRunner: this.autoRunnerInputs(platform) }),
       documentsBucket: platform.storage.documents.bucketName,
       quarantineBucket: platform.storage.quarantine.bucketName,
       tracesBucket: platform.storage.traces.bucketName,
@@ -217,6 +219,26 @@ export class ServicesStack extends Stack {
         image: images.workers,
         version: this.inputs.version,
       });
+  }
+
+  /** T-759: the runner launcher's settings for the general workers. Opens no send route. */
+  private autoRunnerInputs(platform: PlatformStack): AutoRunnerInputs {
+    const lane = platform.autoRunner;
+    if (lane === undefined) throw new Error('the Auto lane is not deployed');
+    const subnets = Object.fromEntries(
+      Object.entries(lane.network.vendorSubnets).map(([vendor, list]) => [
+        vendor,
+        list.map((subnet) => subnet.subnetId),
+      ]),
+    );
+    return {
+      cluster: platform.compute.cluster.clusterName,
+      taskFamily: lane.runner.family,
+      subnetsJson: this.toJsonString(subnets),
+      securityGroup: lane.runner.securityGroup.securityGroupId,
+      handoffBucket: lane.runner.handoff.bucketName,
+      kmsKeyArn: platform.keys.secrets.keyArn,
+    };
   }
 
   private get prod(): boolean {

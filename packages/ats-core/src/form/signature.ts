@@ -6,7 +6,8 @@
  * that name instead of the label, so the API schema and the hosted page always agree on them.
  * Pure and synchronous: it runs in the extension content script as well as on the server.
  */
-import { sha256Hex } from '@autopilot/core';
+// The hash alone, not the core barrel: the step script imports this file and ships to pages (T-754).
+import { sha256Hex } from '@autopilot/core/sha256';
 import type { FieldFamily, FormHost } from './schema.js';
 
 export const SIGNATURE_VERSION = 'v1';

@@ -69,6 +69,7 @@ import {
   type NotifyDeps,
   type QueueLike,
 } from '../notify/index.js';
+import { buildAutoAttempt } from './boot-auto-runner.js';
 import { buildDiscovery } from './boot-discovery.js';
 import { SOURCE_FINDER_JOBS } from '../source-finder/jobs.js';
 import { createS3AuditSink } from '../audit/s3-sink.js';
@@ -450,7 +451,8 @@ function buildAuditExport(ctx: WorkerCtx): WorkerWiring['auditExport'] {
 }
 
 export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
-  // workflow.submit is in UNCONSUMED_TOPICS (T-409): no ECS runner launcher or autoAvailable yet.
+  // T-759: the cloud runner's submit workflow, where its launcher is configured.
+  const autoAttempt = buildAutoAttempt(ctx);
   const { gateway, embedder } = buildModels(ctx);
   const { data } = ctx;
   // Batch enrichment is off unless ENRICH_BATCH=1; off means disabled by name, not left unwired.
@@ -516,6 +518,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       ghostTimer: registerGhostTimer(data),
       readyReminder: registerReadyReminder(data),
       ...(filesScan ? { filesScan } : {}),
+      ...(autoAttempt ? { autoAttempt } : {}),
       ...(billing ? { billingSync: billing.sync } : {}),
     },
     ...(built ? { notify: built.notify } : {}),
@@ -588,6 +591,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     routeHealth: { data, log: ctx.log },
     // T-957: browser sends nobody reported on.
     extensionSweep: { data, log: ctx.log },
+    fillHealth: { data, log: ctx.log },
     ...(auditExport ? { auditExport } : {}),
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };

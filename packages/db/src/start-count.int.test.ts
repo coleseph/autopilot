@@ -97,7 +97,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-865 the count role and its query'
     expect(n((c) => c.refusesSponsor)).toBe(1);
   });
 
-  it('T-865 AC 2: the role reads start_roles and nothing else, and cannot write', async () => {
+  it('T-865 AC 2: the role reads start_roles and the card view and nothing else, and cannot write', async () => {
     const as = (sql: string) => codeOf(api.withStartCountTx((tx) => tx.execute(sql as never)));
     expect(await as('SELECT count(*) FROM start_roles')).toBe('no error');
     for (const table of ['guest_starts', 'users', 'jobs', 'job_search', 'applications'])
@@ -108,7 +108,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-865 the count role and its query'
       `SELECT table_name, privilege_type FROM information_schema.role_table_grants
         WHERE grantee = 'autopilot_start_count' ORDER BY 1, 2`,
     );
-    expect(grants).toEqual([{ table_name: 'start_roles', privilege_type: 'SELECT' }]);
+    expect(grants).toEqual([
+      { table_name: 'start_role_cards', privilege_type: 'SELECT' },
+      { table_name: 'start_roles', privilege_type: 'SELECT' },
+    ]);
     const routines = await q(
       `SELECT routine_name FROM information_schema.role_routine_grants WHERE grantee = 'autopilot_start_count'`,
     );

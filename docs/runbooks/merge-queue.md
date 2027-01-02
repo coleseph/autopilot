@@ -41,6 +41,8 @@ A labelled pull request from this repository lands when:
 - neither reviewer's last verdict asks for changes. One reviewer's approval does not lift the other's request;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
 
+**What makes every train fail goes first (T-887).** When main is green and the trains fail for a reason that no single pull request can repair, such as two lists that together pass the line budget, the pull request that removes the reason may carry `goes-first`. The watchdog agrees to the label in its review, and its author writes the reason in the body. The label changes the order only: the same checks and reviews apply, and a red main still holds it. It lands as soon as it is ready and drops the train that is being tested.
+
 ## Short runs of `ci`
 
 `ci` keeps only `install`, `typecheck`, `lint`, `test-lock`, `gitleaks` and `security-docs`, and leaves the other jobs out, in two cases (T-887). The job `tested` decides (`tools/ci/light.sh`), and on any doubt everything runs:
@@ -70,10 +72,11 @@ The others are tested together. The queue merges up to ten of them, in order, on
 
 - Both pass: it lands them all, one squash commit each, and checks that main now holds exactly the files the train tested. The `ci` run on main then sees that too (`tested`, tools/ci/already-tested.sh) and passes without running them again.
 - One fails: its failed jobs run once more. If they fail again, it tries the first half, and so on. When `lint` or `typecheck` finds something wrong, it tries the first half at once: a second run would say the same, and the slow jobs tell nothing new. A pull request that fails alone on top of main gets a comment and waits for a push; the rest carry on.
+- The test that failed is one that main does not have and only one pull request on the train brings: that one steps off at once, gets a comment that names the test, and waits for a push. The others start again without it, whole instead of halved, because they cannot fail on a test they do not have (T-887, `tools/merge/own-test.ts`). A test that main has too, even one that a pull request changed, says nothing about who broke it, so that train is halved.
 - Main moves, or a pull request on the train is pushed to, unlabelled or loses its approval: it drops the train and builds a new one.
 - One whose own lines conflict with another ahead of it stays off until that one landed. Then it gets the comment about the conflict.
 
-**Several migrations on one train (T-887).** Two pull requests that each add a migration always conflict, on the journal and the snapshot, and so do two that move another generated file. The queue then starts the `merge-train` workflow (`tools/merge/stack.ts`), which builds the train:
+**Several migrations on one train (T-887).** Two pull requests that each add a migration always conflict, on the journal and the snapshot, and so do two that move another generated file. So the `merge-train` workflow (`tools/merge/stack.ts`) builds the train. It builds every train of two or more, because two that do not conflict can still break the line budget or the unused-exports budget together:
 
 1. `build` has a read-only token, because it runs the branches' code. In order, it runs `merge:prep` for each pull request, for main as it will be once the ones ahead of it have landed. So the train has the numbers they land with.
 2. `publish` has the App's token and runs main's code. It reads the train as data and refuses it unless every change is the one its pull request makes, by the rule that also carries a review (`sameWork` in `tools/merge/carry.ts`). The queue checks this again before it lands anything.
@@ -82,7 +85,9 @@ When the train passes, the first one lands. The next one does not merge into the
 
 What this leaves open: the train checks its last state, not the ones in between. Until the last car has landed, main may lack something that a car further back brings, for the types as for the tests. When the train stops halfway, `ci` runs on main and says so.
 
-If one of them is pushed to, loses its approval or fails a check, the rest of the train is dropped and `ci` runs on main, which then holds a part of what was tested. Without the App the train takes one migration at a time, as before. For one state of main the queue stacks the same commits at most twice, and eight trains in all; after that it goes on with what fits. So a push to one of them costs the others that train, and not their place on the next one. To see what it did, read the newest run of `merge-train`.
+While a train lands, the ones still on it conflict with main, and the log says `wait: the train that is landing gives it main when its turn comes`. Leave such a branch alone. If someone runs `merge:prep` on it all the same, the queue goes on: that push changes nothing of its own, so the branch gets the train's files on top of it (T-887).
+
+If one of them gets a push that changes its own work, loses its approval or fails a check, the rest of the train is dropped and `ci` runs on main, which then holds a part of what was tested. Without the App the train takes one migration at a time, as before. For one state of main the queue stacks the same commits at most twice, and eight trains in all; after that it goes on with what fits. So a push to one of them costs the others that train, and not their place on the next one. To see what it did, read the newest run of `merge-train`.
 
 **Two that clash (T-887).** `build` also reads what makes two pull requests fail together although each passes alone (`tools/merge/clash.ts`), because finding that out from a failed train takes most of an hour:
 

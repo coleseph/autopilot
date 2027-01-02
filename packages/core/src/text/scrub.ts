@@ -17,9 +17,17 @@ const PATTERNS: readonly (readonly [string, RegExp])[] = [
   ['secret', /\b(?=[A-Za-z0-9+/_-]*\d)(?=[A-Za-z0-9+/_-]*[A-Za-z])[A-Za-z0-9+/_-]{40,}={0,2}/g],
 ];
 
+/**
+ * Drizzle puts every bound value of a failed query in the error's own message, after `params:`.
+ * Those are row values of any class and have no shape to match, so all of them go. The statement
+ * before them holds placeholders only and stays, for whoever reads the log.
+ */
+const QUERY_PARAMS = /(Failed query:[\s\S]*?params:)[\s\S]*/;
+
 /** Masks common sensitive shapes in any emitted string and truncates it to MAX_STRING. */
 export function scrubString(input: string): string {
   let out = input.length > MAX_STRING ? `${input.slice(0, MAX_STRING)}[truncated]` : input;
+  out = out.replace(QUERY_PARAMS, '$1 [SCRUBBED:params]');
   for (const [kind, re] of PATTERNS) out = out.replace(re, `[SCRUBBED:${kind}]`);
   return out;
 }

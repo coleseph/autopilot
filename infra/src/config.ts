@@ -7,6 +7,16 @@ import { gmailMayBeOffered } from './gmail-offer.js';
  */
 import { jobMailDomainOf } from './job-mail-domain.js';
 
+/**
+ * T-759 AC 7: what the monthly budget of an environment is raised by for each zone of the runner
+ * network it builds, and only where the lane is deployed. One zone with nothing running is priced
+ * at about $390 a month from the synthesized stack (firewall endpoint 288, NAT gateway 33,
+ * interface endpoints 37, the attempt API's load balancers 33; infra/test/cost-floor.ts). The
+ * budget rule of T-981 wants the 80% warning a quarter above the priced floor, which gives 610;
+ * rounded up. The plan's first estimate was $375 without the load balancers.
+ */
+export const RUNNER_ZONE_BUDGET_USD = 625;
+
 export type EnvName = 'dev' | 'staging' | 'prod';
 
 /** Promotion order (T-702 4c): an image reaches each environment only after the one before it. */
@@ -233,6 +243,11 @@ export function loadConfig(
   const zones = (available: number) => ({
     autoRunnerZones: runnerZonesOf(lookup(`${name}AutoRunnerZones`), name, available),
   });
+  /** T-759 AC 7: the budget of an environment counts the runner network where it is deployed. */
+  const budget = (withoutRunner: number, available: number): number =>
+    base.autoRunnerApiUrl === undefined
+      ? withoutRunner
+      : withoutRunner + RUNNER_ZONE_BUDGET_USD * zones(available).autoRunnerZones;
   if (name === 'prod') {
     return {
       ...base,
@@ -250,7 +265,7 @@ export function loadConfig(
         deletionProtection: true,
       },
       cache: { maxDataGiB: 5, maxEcpuPerSecond: 50_000 },
-      monthlyBudgetUsd: 1150,
+      monthlyBudgetUsd: budget(1150, 3),
       llmMonthlyBudgetUsd: 1000,
       llmDailyCeilingUsd: 400,
       logLock: { mode: 'compliance', days: 365 },
@@ -276,7 +291,7 @@ export function loadConfig(
         deletionProtection: true,
       },
       cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
-      monthlyBudgetUsd: 850,
+      monthlyBudgetUsd: budget(850, 2),
       llmMonthlyBudgetUsd: 300,
       llmDailyCeilingUsd: 25,
       logLock: { mode: 'governance', days: 30 },
@@ -299,7 +314,7 @@ export function loadConfig(
       deletionProtection: true,
     },
     cache: { maxDataGiB: 1, maxEcpuPerSecond: 5_000 },
-    monthlyBudgetUsd: 550,
+    monthlyBudgetUsd: budget(550, 2),
     llmMonthlyBudgetUsd: 150,
     llmDailyCeilingUsd: 10,
     logLock: { mode: 'governance', days: 30 },

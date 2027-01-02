@@ -7,11 +7,14 @@ import { PipelineUnavailableError, getPipelineSource } from '../../../../pipelin
 import {
   ACTOR_LABEL,
   LANE_LABEL,
+  OWN_SEND_LABEL,
   REPLIES_TO_INBOX_NOTE,
   STATE_LABEL,
   clampScore,
   isApplicationId,
   nextStepOf,
+  ownSendLead,
+  ownSendOffered,
   stateTone,
 } from '../../../../pipeline/view.js';
 
@@ -64,6 +67,14 @@ export default async function ApplicationPage({ params }: Props) {
             <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
           </p>
           <SelfSentSection app={app} />
+          {ownSendOffered(app) ? (
+            <Card>
+              <p>{ownSendLead(app)}</p>
+              <p>
+                <Link href={`/applications/${app.id}/copy`}>{OWN_SEND_LABEL}</Link>
+              </p>
+            </Card>
+          ) : null}
           <Section id="strength" title="Strength">
             {app.strength === null ? (
               <p>Not scored yet.</p>
