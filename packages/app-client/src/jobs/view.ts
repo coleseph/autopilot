@@ -31,6 +31,7 @@ export const LANE_BLURB: Record<FeedLane, string> = {
 export const REASON_TEXT: Record<string, string> = {
   policy_input_invalid: 'We could not check this application safely.',
   account_required: 'The site needs you to create an account or sign in.',
+  person_sends: 'On this site you send the application yourself.',
   ats_manual_only: 'This kind of application is done by hand.',
   ats_unsupported: 'We cannot fill this application form yet.',
   assessment_required: 'The application includes an assessment.',

@@ -149,7 +149,9 @@ export async function FirstJobs({ view }: { view: OnboardingView }) {
         <>
           <p role="status">Finding jobs that fit you. This takes about a minute.</p>
           <p>
-            <Link href="/onboarding#first-jobs">Check again</Link>
+            <Link href={`/onboarding?at=${String(Date.now())}#first-jobs`}>
+              Look for jobs again
+            </Link>
           </p>
         </>
       ) : (

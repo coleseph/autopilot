@@ -5,10 +5,11 @@
  */
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
-import { loadRegister, NOT_IN_DRIZZLE } from '../__tests__/register.js';
+import { loadRegister, NOT_IN_DRIZZLE, VIEWS } from '../__tests__/register.js';
 import * as schema from './index.js';
 
-const register = loadRegister();
+// Views are in the register and in the database checks, but Drizzle does not model them.
+const register = loadRegister().filter((t) => !VIEWS.has(t.name));
 const drizzleTables = new Map(
   (Object.values(schema) as unknown[])
     .filter((v): v is PgTable => v instanceof PgTable)
