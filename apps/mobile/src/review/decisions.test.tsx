@@ -11,6 +11,13 @@ import { UNKNOWN_OUTCOME } from '../data';
 import { DRAFT_CHANGED_PHONE } from './copy';
 import { APPROVED, BASE, conflict, ok, review, rig } from './testing/rig';
 
+describe('a second address (T-1014)', () => {
+  it('names the second address the approval covers', async () => {
+    await rig({ [`GET ${BASE}`]: [ok(review({ secondAddress: 'jane@example.test' }))] });
+    expect(await screen.findByText(/use your own address, jane@example\.test/u)).toBeOnTheScreen();
+  });
+});
+
 describe('approve (T-919 AC 1)', () => {
   it('sends the draft version that was on screen, then says where to submit', async () => {
     const { calls } = await rig({

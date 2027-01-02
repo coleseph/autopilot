@@ -42,9 +42,14 @@ import {
 } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
-import { runCrawlMeasures, type CrawlMeasuresDeps } from '../crawl/measures.js';
+import {
+  runCrawlMeasures,
+  runRetiredBoardClose,
+  type CrawlMeasuresDeps,
+} from '../crawl/measures.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
 import { runExtensionSweep, type ExtensionSweepDeps } from '../send/extension-sweep.js';
+import { runFillHealth, type FillHealthDeps } from '../send/fill-health.js';
 import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
@@ -76,8 +81,10 @@ import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
-import { runSavedSearchMatch } from '../saved-search/match.js';
+import { runSavedSearchBoards, runSavedSearchMatch } from '../saved-search/match.js';
 import { runSavedSearchNotify } from '../saved-search/notify.js';
+import { runEventOfferSweep } from '../events/offer-sweep.js';
+import { runEventReminders } from '../events/reminders.js';
 import { runVisibilityExpire } from '../visibility/expire.js';
 import { runVisibilityReminders } from '../visibility/remind.js';
 import { runCardStats } from '../visibility/stats.js';
@@ -124,10 +131,7 @@ type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
 type ReadyReminderInput = z.infer<typeof ReadyReminderSchema>;
 
 /** Topics with no consumer yet, each with the item that adds one. */
-export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
-  'workflow.submit':
-    'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
-});
+export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({});
 
 type Def<I> = WorkflowDefinition<I>;
 
@@ -153,6 +157,7 @@ function savedSearchJob(w: Pick<WorkerWiring, 'data' | 'savedSearchMatch'>): Sch
     'saved_search.match': {
       run: async (signal) => {
         await runSavedSearchMatch({ data: w.data }, { signal });
+        await runSavedSearchBoards({ data: w.data }, { signal });
       },
     },
     'saved_search.notify': {
@@ -211,6 +216,8 @@ export interface WorkerWiring {
   readonly savedSearchMatch?: boolean;
   /** T-975 part 3: the every-minute sweep of expired candidate cards (general role). */
   readonly visibilityExpire?: boolean;
+  /** Turns on the sweep of overdue event waitlist offers (T-837). */
+  readonly eventOfferSweep?: boolean;
   /** Turns on the daily archive of closed jobs (T-827). */
   readonly jobArchive?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
@@ -301,6 +308,8 @@ export interface WorkerWiring {
   /** T-959 part 2: the daily send route health measure. */
   readonly routeHealth?: RouteHealthDeps;
   readonly extensionSweep?: ExtensionSweepDeps;
+  /** T-754 D16: the monitor that closes a fill switch; never opens one. */
+  readonly fillHealth?: FillHealthDeps;
   /** Copy of the audit trail to the Object Lock store (CO-20); present only with the bucket and key. */
   readonly auditExport?: AuditExportDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
@@ -408,6 +417,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.send_route_paused': 'alarm_only',
     'notify.visibility_ending': 'alarm_only',
     'notify.employer_unverified': 'alarm_only',
+    'notify.event_reminder': 'alarm_only',
     'notify.new_sign_in_summary': 'alarm_only',
     'notify.billing_blocked': 'alarm_only',
     'notify.status_change': 'alarm_only',
@@ -527,6 +537,16 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
             run: async () => {
               await runVisibilityExpire({ data: w.data });
               await runVisibilityReminders({ data: w.data });
+            },
+          },
+        }
+      : {}),
+    ...(w.eventOfferSweep === true
+      ? {
+          'events.offer_sweep': {
+            run: async () => {
+              await runEventOfferSweep({ data: w.data });
+              await runEventReminders({ data: w.data });
             },
           },
         }
@@ -671,7 +691,11 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
       ? {
           'crawl.measures': {
             run: async () => {
-              await runCrawlMeasures(w.crawlMeasures as CrawlMeasuresDeps);
+              try {
+                await runCrawlMeasures(w.crawlMeasures as CrawlMeasuresDeps);
+              } finally {
+                await runRetiredBoardClose(w.crawlMeasures as CrawlMeasuresDeps);
+              }
             },
           },
         }
@@ -699,6 +723,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'send.extension_sweep': {
             run: async () => {
               await runExtensionSweep(w.extensionSweep as ExtensionSweepDeps);
+            },
+          },
+        }
+      : {}),
+    ...(w.fillHealth
+      ? {
+          'send.fill_health': {
+            run: async () => {
+              await runFillHealth(w.fillHealth as FillHealthDeps);
             },
           },
         }

@@ -83,6 +83,24 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 board confirmation', () => {
     expect(await sys((tx) => countUnconfirmedBoardsOf(tx, uid))).toBe(1);
   });
 
+  it('T-828 D7: a person adding a board the operator retired gets no row, and the board stays retired', async () => {
+    const uid = await newUser('r');
+    await sys((tx) => addUserBoardRow(tx, userBoard(uid, 'retired-co')));
+    await tdb.pool.query(
+      "UPDATE company_boards SET retired_at = now(), retired_reason = 'gone', retired_by = 'operator' WHERE slug = 'retired-co'",
+    );
+    await tdb.pool.query('DELETE FROM user_boards');
+    const r = await sys((tx) => addUserBoardRow(tx, userBoard(uid, 'retired-co')));
+    expect(r).toEqual({ created: false, confirmed: false, retired: true });
+    expect((await tdb.pool.query('SELECT count(*)::int AS n FROM user_boards')).rows[0]).toEqual({
+      n: 0,
+    });
+    const b = await tdb.pool.query(
+      "SELECT retired_by FROM company_boards WHERE slug = 'retired-co'",
+    );
+    expect(b.rows[0]).toEqual({ retired_by: 'operator' });
+  });
+
   it('T-894 AC 1: the company row never holds a typed name, and no added_by_user_id is written', async () => {
     const uid = await newUser('b');
     await sys((tx) => addUserBoardRow(tx, userBoard(uid, 'acme-robotics')));

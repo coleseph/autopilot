@@ -79,8 +79,8 @@ prod lever auto: {"allowed":true,"mode":"live","policyVersion":"lp-1"}
     info submit_gate.allowed {"traceId":"trace-1","applicationId":"app-1","targetHost":"jobs.lever.co","env":"prod","allowed":true,"mode":"live","policyVersion":"lp-1"}
 prod ashby auto: {"allowed":true,"mode":"live","policyVersion":"lp-1"}
     info submit_gate.allowed {"traceId":"trace-1","applicationId":"app-1","targetHost":"jobs.ashbyhq.com","env":"prod","allowed":true,"mode":"live","policyVersion":"lp-1"}
-prod workday: {"allowed":false,"reason":"ats_not_allowlisted","detail":"acme.wd5.myworkdayjobs.com"}
-    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"acme.wd5.myworkdayjobs.com","env":"prod","allowed":false,"reason":"ats_not_allowlisted","detail":"acme.wd5.myworkdayjobs.com"}
+prod workday: {"allowed":false,"reason":"person_sends_system","detail":"workday"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"acme.wd5.myworkdayjobs.com","env":"prod","allowed":false,"reason":"person_sends_system","detail":"workday"}
 prod http: {"allowed":false,"reason":"insecure_target","detail":"live submits require https"}
     warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"insecure_target","detail":"live submits require https"}
 prod HTTPS upper: {"allowed":true,"mode":"live","policyVersion":"lp-1"}

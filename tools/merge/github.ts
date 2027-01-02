@@ -102,6 +102,7 @@ const Runs = z.object({
       name: z.string(),
       status: z.string(),
       conclusion: z.string().nullable(),
+      started_at: z.string().nullish(),
       app: z.object({ slug: z.string() }).nullable(),
       details_url: z.string().nullable(),
     }),
@@ -130,14 +131,18 @@ export function checkResult(sha: string, name: string, app = 'github-actions'): 
   return last.status === 'completed' ? (last.conclusion ?? 'missing') : 'pending';
 }
 
-/** Runs the failed jobs of a check's workflow run again, at most three times. False when it did not. */
-export function rerunFailed(sha: string, name: string): boolean {
-  const id = /\/actions\/runs\/(\d+)/u.exec(
-    newest(sha, name, 'github-actions')?.details_url ?? '',
-  )?.[1];
+/**
+ * Runs the failed jobs of a check's workflow run again. False when it did not: after three times, unless
+ * `approvedAt` is later than the start of the last one, which then may not have read that approval.
+ */
+export function rerunFailed(sha: string, name: string, approvedAt?: string): boolean {
+  const last = newest(sha, name, 'github-actions');
+  const id = /\/actions\/runs\/(\d+)/u.exec(last?.details_url ?? '')?.[1];
   if (id === undefined) return false;
   const run = api(z.object({ run_attempt: z.number() }), `actions/runs/${id}`);
-  if (run.run_attempt > 3) return false;
+  // NaN, when either time is unknown, is not later.
+  const unread = Date.parse(approvedAt ?? '') > Date.parse(last?.started_at ?? '');
+  if (run.run_attempt > 3 && !unread) return false;
   rerun(Number(id));
   return true;
 }
@@ -211,6 +216,37 @@ export function runsOn(workflow: string, sha: string): Run[] {
 /** The newest run of a workflow on a commit. */
 export const runOf = (workflow: string, sha: string): Run | undefined =>
   runsOn(workflow, sha).at(-1);
+
+const Jobs = z.object({
+  jobs: z.array(
+    z.object({
+      id: z.number().default(0),
+      name: z.string(),
+      conclusion: z.string().nullable().default(null),
+      steps: z.array(z.object({ name: z.string(), conclusion: z.string().nullable() })).default([]),
+    }),
+  ),
+});
+export type Job = z.infer<typeof Jobs>['jobs'][number];
+
+/** The jobs of a run's newest attempt, also of one that has not finished. */
+export const jobsOf = (run: number): Job[] =>
+  api(Jobs, `actions/runs/${run}/jobs?filter=latest&per_page=100`).jobs;
+
+const Annotations = z.array(z.object({ path: z.string(), annotation_level: z.string() }));
+
+/** The files that the failed jobs of a run point at. Empty when GitHub does not say. */
+export function failedFiles(run: number): string[] {
+  try {
+    return jobsOf(run)
+      .filter((j) => j.conclusion === 'failure')
+      .flatMap((j) => api(Annotations, `check-runs/${j.id}/annotations?per_page=100`))
+      .filter((a) => a.annotation_level === 'failure')
+      .map((a) => a.path);
+  } catch {
+    return [];
+  }
+}
 
 /** Runs the failed jobs of a run again. */
 export function rerun(id: number): void {

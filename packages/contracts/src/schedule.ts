@@ -189,6 +189,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-975',
   },
   /**
+   * T-837 part 3c (W2's condition): moves every waitlist offer that ran out to the next person in
+   * its queue, or opens the slot again. Offers last at least ten minutes, so two minutes is prompt.
+   */
+  'events.offer_sweep': {
+    role: 'general',
+    everyMs: 2 * MINUTE_MS,
+    timeoutMs: 90_000,
+    item: 'T-837',
+  },
+  /**
    * T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. T-829: every
    * hour, 200 boards, so a board nobody crawls has a result at most a week old; a retired board is
    * probed once a month.
@@ -350,6 +360,17 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: MINUTE_MS,
     timeoutMs: 50_000,
     item: 'T-957',
+  },
+  /**
+   * T-754 D16: reads the counts of visible checks, block pages and tagged applications for each
+   * system where we fill and the person sends, and closes a fill switch to `nobody` when the rule
+   * says so. It never opens or widens a switch.
+   */
+  'send.fill_health': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 2 * MINUTE_MS,
+    item: 'T-754',
   } /**
    * CO-20: copies audit_events and staff_audit_events (pseudonymised) to the Object Lock store.
    * Registered only where AUDIT_EXPORT_BUCKET is set. Single writer: the scheduler lease.

@@ -60,6 +60,7 @@
     "ops:seed-directory": "tsx apps/workers/src/registry/seed-directory-cli.ts",
     "ops:backfill-user-boards": "tsx apps/workers/src/registry/backfill-user-boards-cli.ts",
     "ops:db-bootstrap": "tsx apps/workers/src/ops/db-bootstrap.ts",
+    "ops:bootstrap-jobs": "tsx apps/workers/src/ops/bootstrap-jobs-cli.ts",
     "load": "pnpm --filter @autopilot/api load",
     "load:remote": "pnpm --filter @autopilot/api load:remote"
   },

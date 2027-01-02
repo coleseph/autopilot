@@ -19,3 +19,8 @@ table("mail_rule_targets", "Inbox", "user", "T-1014", KEEP, U(
 table("mail_address_hashes", "Inbox", "system", "T-1014", "for good: an address is never given twice", [
     ("address_hash", "S2", "H", "keyed hash of an address we gave out; no person, no time")], rls=True,
     note="Written only by app_mail_address_claim, which also makes the mail_addresses row. No application role reads it.")
+table("mail_address_refusals", "Inbox", "global", "T-1014", "with the board", [
+    ("board_id", "S0", "", "the board whose form took the plain address after refusing another one"),
+    ("way", "S0", "", "application (our mail domain) | forwarding (an address with a tag)"),
+    ("domain", "S0", "", "the refused mail domain, so a new one starts afresh; empty for a tag")],
+    note="T-1014: the next form of this board starts with the plain address. No person and no time in it.")

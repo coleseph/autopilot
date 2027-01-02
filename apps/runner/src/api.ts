@@ -3,7 +3,13 @@
  * `Authorization: Attempt <token>`. Responses are Zod-validated; the token is held here and
  * nowhere else, and is never logged or put in an error message.
  */
-import { AutoBundle, AutoAttemptResultBody, AUTO_INTENT_REFUSALS } from '@autopilot/contracts';
+import {
+  AutoBundle,
+  AutoAttemptResultBody,
+  AutoSubmitIntentBody,
+  AUTO_INTENT_REFUSALS,
+  type AutoCheckClass,
+} from '@autopilot/contracts';
 import { z } from 'zod';
 
 const Intent = z.discriminatedUnion('allowed', [
@@ -14,7 +20,8 @@ export type IntentDecision = z.infer<typeof Intent>;
 
 export interface AttemptApi {
   bundle(): Promise<AutoBundle>;
-  submitIntent(): Promise<IntentDecision>;
+  /** `checkClass`: the kind of check on the page the click is asked for (T-1022). */
+  submitIntent(checkClass: AutoCheckClass): Promise<IntentDecision>;
   result(body: AutoAttemptResultBody): Promise<void>;
 }
 
@@ -48,7 +55,8 @@ export function createAttemptApi(opts: {
   }
   return {
     bundle: async () => AutoBundle.parse(await post('bundle', {})),
-    submitIntent: async () => Intent.parse(await post('submit-intent', {})),
+    submitIntent: async (checkClass) =>
+      Intent.parse(await post('submit-intent', AutoSubmitIntentBody.parse({ checkClass }))),
     result: async (body) => {
       await post('result', AutoAttemptResultBody.parse(body));
     },

@@ -1,7 +1,10 @@
 /**
  * The Manual-lane copy sheet (T-732 §3, §4).
  *
- * - The sheet is served only in `manual_prep`. It never carries an S3 value: sensitive rows (S3 by
+ * - The sheet is served in `manual_prep`, and for an application whose automatic attempt was handed
+ *   back to the person and that waits in review (T-759 AC 4: the runner stopped at a visible check,
+ *   an emailed code or a login, or its route is closed; the person sends it in their own browser
+ *   with the link and the prepared answers). It never carries an S3 value: sensitive rows (S3 by
  *   the intent catalog, an intent the catalog does not know, or a self-ID question) come back as
  *   `hidden` with their label only.
  * - `field` returns one hidden row's value. It draws on the hourly reveal budget shared with
@@ -23,6 +26,7 @@ import { writeAudit } from '@autopilot/observability';
 import {
   isSensitive,
   needsYou,
+  openingAddresses,
   resolveAnswers,
   type ResolvedAnswer,
 } from '../answers/resolved-answer';
@@ -40,8 +44,8 @@ const db = (tx: UserTx): Tx => tx as Tx;
 type Row = CopySheetView['rows'][number];
 
 export interface CopySheetService {
-  /** The sheet; 404 when the application has no draft yet, 409 outside `manual_prep`. */
-  sheet(tx: UserTx, userId: string, applicationId: string): Promise<CopySheetView>;
+  /** The sheet; 404 when the application has no draft yet, 409 when it is not the person's to send. */
+  sheet(userId: string, applicationId: string): Promise<CopySheetView>;
   /** One hidden (S3) row's value for its owner; 404 for any other row. */
   field(userId: string, applicationId: string, fieldId: string): Promise<string>;
 }
@@ -78,32 +82,40 @@ function toRow(
     : { ...shown, ...base };
 }
 
+/** States in which an application handed back by the runner waits for the person (One-tap review). */
+const HANDED_BACK_STATES: ReadonlySet<string> = new Set(['awaiting_review', 'approved']);
+
+function sentByThePerson(target: { state: string; handedBack: boolean }): boolean {
+  if (target.state === 'manual_prep') return true;
+  return target.handedBack && HANDED_BACK_STATES.has(target.state);
+}
+
 async function manualTarget(tx: Tx, applicationId: string) {
   const target = await loadCopySheetTarget(tx, applicationId);
   if (target === null) throw new AppError('not_found', 'Not found');
-  if (target.state !== 'manual_prep') throw notManual(target.state);
+  if (!sentByThePerson(target)) throw notManual(target.state);
   return target;
 }
 
 export function createCopySheetService(opts: CopySheetServiceOptions): CopySheetService {
   return {
-    async sheet(t, userId, applicationId) {
-      const tx = db(t);
-      const target = await manualTarget(tx, applicationId);
-      const draft = await loadApplicationDraft(tx, applicationId);
-      if (draft === null) throw new AppError('not_found', 'No answers prepared yet');
-      const answers = await listReviewAnswers(tx, applicationId);
-      const rows = (await resolveAnswers(tx, userId, answers)).map((r) =>
-        toRow(r.row, r.shown, draft.fieldLabels),
-      );
-      return {
-        applicationId,
-        title: target.title,
-        company: target.company,
-        postingUrl: httpUrl(target.url),
-        rows,
-      };
-    },
+    sheet: (userId, applicationId) =>
+      openingAddresses(opts, userId, async (tx, opener) => {
+        const target = await manualTarget(tx, applicationId);
+        const draft = await loadApplicationDraft(tx, applicationId);
+        if (draft === null) throw new AppError('not_found', 'No answers prepared yet');
+        const answers = await listReviewAnswers(tx, applicationId);
+        const rows = (await resolveAnswers(tx, userId, answers, opener)).map((r) =>
+          toRow(r.row, r.shown, draft.fieldLabels),
+        );
+        return {
+          applicationId,
+          title: target.title,
+          company: target.company,
+          postingUrl: httpUrl(target.url),
+          rows,
+        };
+      }),
 
     async field(userId, applicationId, fieldId) {
       // Counted before the key is fetched: a refused reveal touches neither KMS nor the row.
@@ -127,14 +139,10 @@ export function createCopySheetService(opts: CopySheetServiceOptions): CopySheet
           userId,
           actor: `user:${userId}`,
           action: 'answers.s3.view',
-          target: { type: 'answer', id: ref?.enc?.rowId ?? row.id },
+          target: { type: 'answer', id: ref?.enc?.at.rowId ?? row.id },
         });
         if (ref?.enc != null) {
-          const v = decryptField<string | string[]>(
-            key,
-            { userId, table: 'answers', column: 'enc_value', rowId: ref.enc.rowId },
-            ref.enc.ciphertext,
-          );
+          const v = decryptField<string | string[]>(key, ref.enc.at, ref.enc.ciphertext);
           return Array.isArray(v) ? v.join(', ') : v;
         }
         return plain;

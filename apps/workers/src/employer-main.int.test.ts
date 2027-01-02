@@ -4,6 +4,8 @@
  * claim is looked at, and the process stops cleanly.
  */
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { withListingTx, withVerifierTx, listingRecordEmbedding } from '@autopilot/db';
 import { DATABASE_URL, loginDatabase } from '@autopilot/db/testing';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -94,6 +96,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-968: the employer worker process'
       [id],
     );
     expect(tried.rowCount).toBe(0);
+  });
+
+  it('does not start, and closes its logins, when the health port is taken', async () => {
+    const r = await rig();
+    const id = await r.publish();
+    const other = createServer().listen(0, '127.0.0.1');
+    await new Promise((done) => other.once('listening', done));
+    const { port } = other.address() as AddressInfo;
+    try {
+      const env = { EMPLOYER_LISTING: '1', HEALTH_HOST: '127.0.0.1', HEALTH_PORT: String(port) };
+      await expect(start(r, env)).rejects.toThrow('EADDRINUSE');
+    } finally {
+      await new Promise((done) => other.close(done));
+    }
+    const login = new URL(await r.tdb.loginUrl('listing')).username;
+    const open = async () =>
+      (
+        await r.tdb.pool.query(
+          'SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND usename = $1',
+          [login],
+        )
+      ).rowCount;
+    await expect.poll(open).toBe(0);
+    expect((await r.job(id)).status).toBe('checking');
   });
 
   it('T-968 test 7: only the listing role writes the row, and never a negative one', async () => {

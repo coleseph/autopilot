@@ -137,6 +137,27 @@ export class SloAlarms extends Construct {
         description: `An application has waited in queued or drafting for ${String(OPS_ALARMS.reviewBacklogSeconds / 60)} minutes or more, for ${String(OPS_ALARMS.reviewBacklogMinutes)} minutes`,
       },
     );
+    alarm(
+      'staff-queue-overdue',
+      emfMetric('staff.queue_overdue_kinds', { statistic: 'Minimum', minutes: 5 }),
+      {
+        threshold: 1,
+        periods: OPS_ALARMS.staffQueueOverdueMinutes / 5,
+        datapoints: OPS_ALARMS.staffQueueOverdueMinutes / 5,
+        description: `A staff work queue item has waited past its promised time, for ${String(OPS_ALARMS.staffQueueOverdueMinutes)} minutes. Open /queue in the admin console`,
+      },
+    );
+    // A ticket, not a page: something is due within a day, so it is heard of before a promise is missed.
+    alarm(
+      'staff-queue-due-soon',
+      emfMetric('staff.queue_due_soon_kinds', { statistic: 'Minimum', minutes: 5 }),
+      {
+        threshold: 1,
+        periods: OPS_ALARMS.staffQueueOverdueMinutes / 5,
+        datapoints: OPS_ALARMS.staffQueueOverdueMinutes / 5,
+        description: `A staff work queue item is due within 24 hours (ticket), for ${String(OPS_ALARMS.staffQueueOverdueMinutes)} minutes. Open /queue in the admin console`,
+      },
+    );
     // T-824: one per step after the crawl. The gauge reads 0 when nothing waits.
     for (const stage of PROCESSING_LAG_STAGES) {
       const { seconds, minutes } = PROCESSING_LAG[stage];

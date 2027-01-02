@@ -19,10 +19,12 @@ import {
 import type { UserKey } from '@autopilot/crypto';
 import {
   decryptField,
+  isReplyAddressRef,
   loadFileRows,
   loadReadyAnswers,
   loadRefRows,
   lookupFieldMappings,
+  PLAIN_EMAIL_REF,
   type ReadyAnswer,
   type RefRow,
   type Tx,
@@ -75,19 +77,21 @@ async function decryptRefs(
   const refs = new Map<string, RefValue>();
   for (const r of rows) {
     if (r.enc !== null) {
+      // T-1014: the person's own address for replies is sealed, and S2 as their plain one is.
+      if (r.enc.at.table === 'mail_addresses') {
+        const value = decryptField<string>(key, r.enc.at, r.enc.ciphertext);
+        refs.set(r.ref, { value, sensitivity: r.sensitivity, intent: r.intentKey });
+        continue;
+      }
       if (r.sensitivity !== 'S3' || !allowedS3.has(r.ref)) continue;
       // Audited in the transaction that reads it; a failed audit write aborts the plan.
       await writeAudit(tx, {
         userId,
         actor: `user:${userId}`,
         action: 'answers.s3_fill_read',
-        target: { type: 'answer', id: r.enc.rowId },
+        target: { type: 'answer', id: r.enc.at.rowId },
       });
-      const value = decryptField<string | string[]>(
-        key,
-        { userId, table: 'answers', column: 'enc_value', rowId: r.enc.rowId },
-        r.enc.ciphertext,
-      );
+      const value = decryptField<string | string[]>(key, r.enc.at, r.enc.ciphertext);
       refs.set(r.ref, { value, sensitivity: 'S3', intent: r.intentKey });
     } else if (r.value !== null && r.sensitivity !== 'S3') {
       refs.set(r.ref, { value: r.value, sensitivity: r.sensitivity, intent: r.intentKey });
@@ -122,6 +126,13 @@ export interface PlanOptions {
   readonly withoutS3?: boolean;
 }
 
+export interface PlanWithContext {
+  readonly plan: FillPlan;
+  readonly ctx: FillContext;
+  /** The plain address for each field that carries another one: used once, when the form refuses it. */
+  readonly fallbacks: readonly { readonly signature: string; readonly value: string }[];
+}
+
 /** Everything the plan reads, in one RLS transaction, returning the context too (the Auto preflight reads its trust levels). */
 export async function planWithContext(
   tx: Tx,
@@ -130,7 +141,7 @@ export async function planWithContext(
   formSchema: FormSchema,
   key: UserKey,
   opts: PlanOptions = {},
-): Promise<{ plan: FillPlan; ctx: FillContext }> {
+): Promise<PlanWithContext> {
   const answers = await loadReadyAnswers(tx, applicationId);
   const mappings = mappingMap(
     await lookupFieldMappings(
@@ -138,7 +149,9 @@ export async function planWithContext(
       formSchema.fields.map((f) => f.signature),
     ),
   );
+  const ours = answers.filter((a) => isReplyAddressRef(a.answerRef));
   const refList = answers.flatMap((a) => (a.answerRef === null ? [] : [a.answerRef]));
+  if (ours.length > 0) refList.push(PLAIN_EMAIL_REF);
   const rows = await loadRefRows(tx, userId, refList);
   const fileRows = await loadFileRows(tx, userId, refList);
   const s3 = opts.withoutS3 === true ? new Set<string>() : exactRefs(formSchema, answers, mappings);
@@ -154,5 +167,14 @@ export async function planWithContext(
     ),
   );
   const ctx = fillContextFromAnswers(formSchema, answers, { mappings, refs, files, isS3Intent });
-  return { plan: buildFillPlan(formSchema, ctx), ctx };
+  const plan = buildFillPlan(formSchema, ctx);
+  const plain = refs.get(PLAIN_EMAIL_REF)?.value;
+  const typed = new Set(plan.ops.flatMap((o) => (o.kind === 'type' ? [o.signature] : [])));
+  const fallbacks =
+    typeof plain === 'string'
+      ? ours.flatMap(({ fieldSignature: signature }) =>
+          typed.has(signature) ? [{ signature, value: plain }] : [],
+        )
+      : [];
+  return { plan, ctx, fallbacks };
 }
