@@ -92,6 +92,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
   },
+  event_waitlist: {
+    side: 'candidate',
+    why: 'Events: the candidate’s own rows; the employer role holds no grant (T-837)',
+  },
   event_orgs: {
     side: 'employer',
     why: 'employer side, scoped by organisation: who takes part in an event (T-837)',
@@ -240,6 +244,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Discovery: sources the finders proposed, platform-internal (T-971)',
   },
+  source_finder_reports: {
+    side: 'system',
+    why: 'Discovery: weekly figures of the source finder, counts only (T-971)',
+  },
   source_finder_runs: {
     side: 'system',
     why: 'Discovery: finder run log, platform-internal (T-971)',
@@ -257,6 +265,12 @@ export const TABLE_OWNERS: Readonly<
   llm_reservations: { side: 'system', why: 'Platform: platform-internal (T-712)' },
   llm_response_cache: { side: 'system', why: 'Platform: platform-internal (T-712)' },
   llm_spend_days: { side: 'system', why: 'Platform: platform-internal (T-712)' },
+  mail_address_hashes: {
+    side: 'system',
+    why: 'Inbox: hashes of every address ever given; no role reads it (T-1014)',
+  },
+  mail_addresses: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
+  mail_rule_targets: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
   matches: { side: 'candidate', why: 'Matching: the candidate’s own rows (T-309)' },
   needs_you_items: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-410)' },
   notification_unsubscribe_tokens: { side: 'system', why: 'Platform: platform-internal (T-717)' },
@@ -331,6 +345,10 @@ export const TABLE_OWNERS: Readonly<
   saved_searches: {
     side: 'candidate',
     why: 'Job search: the person’s own saved searches (T-963)',
+  },
+  user_role_marks: {
+    side: 'candidate',
+    why: 'Job search: the person’s own saved and hidden roles (T-962)',
   },
   saved_search_alerts: {
     side: 'candidate',

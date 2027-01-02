@@ -10,7 +10,7 @@ import type { Tx } from './tx.js';
 
 type EmployerJobStatus = 'draft' | 'checking' | 'listed' | 'held' | 'closed';
 type EmployerJobWorkplace = 'onsite' | 'hybrid' | 'remote';
-type EmployerPayPeriod = 'hour' | 'month' | 'year';
+export type EmployerPayPeriod = 'hour' | 'month' | 'year';
 
 export interface EmployerJobSummaryRow {
   readonly id: string;

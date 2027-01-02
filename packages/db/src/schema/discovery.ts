@@ -67,6 +67,10 @@ export const companies = pgTable(
   (t) => [
     index('companies_added_by_user_id_idx').on(t.addedByUserId),
     index('companies_normalized_name_idx').on(t.normalizedName),
+    // What the source checker's registryCompaniesNamed compares (T-971).
+    index('companies_squashed_name_idx').on(
+      sql`regexp_replace(lower(${t.normalizedName}), '[^[:alnum:]]', '', 'g')`,
+    ),
   ],
 );
 
@@ -120,6 +124,8 @@ export const companyBoards = pgTable(
     goneCount: integer('gone_count').default(0).notNull(), // S0
     goneFirstAt: timestamp('gone_first_at', TZ), // S0
     retiredReason: text('retired_reason'), // S0
+    // T-828 D7: who retired the board; null on older rows. A board an operator retired stays retired.
+    retiredBy: text('retired_by'), // S0
     readOkAt: timestamp('read_ok_at', TZ), // S0: a listing was last read well (T-828)
     failReason: text('fail_reason'), // S0: why the last check failed, a CRAWL_FAIL_REASONS code
     failingSince: timestamp('failing_since', TZ), // S0
@@ -142,7 +148,7 @@ export const companyBoards = pgTable(
       .where(sql`${t.confirmPendingAt} IS NOT NULL`),
     check(
       'company_boards_paused_reason_known',
-      sql`${t.pausedReason} IS NULL OR ${t.pausedReason} IN ('robots_disallowed', 'bot_check', 'terms_withdrawn')`,
+      sql`${t.pausedReason} IS NULL OR ${t.pausedReason} IN ('robots_disallowed', 'bot_check', 'terms_withdrawn', 'operator')`,
     ),
     check(
       'company_boards_pause_shape',

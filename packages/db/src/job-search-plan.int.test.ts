@@ -87,4 +87,32 @@ describe.skipIf(DATABASE_URL === undefined)('T-961 AC 2: search plan shape', () 
     expect(scansOf(plan, 'job_search').filter((s) => s === 'Seq Scan')).toEqual([]);
     expect(JSON.stringify(plan)).toContain('job_search_listed_idx');
   });
+
+  it('T-962: leaving out a person’s hidden roles keeps the listing index and reads no job_search in sequence', async () => {
+    const hider = randomUUID();
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      hider,
+      `w_${hider.slice(0, 8)}`,
+      `${hider.slice(0, 8)}@x.test`,
+    ]);
+    await tdb.pool.query(
+      `INSERT INTO user_role_marks (user_id, role_id, kind)
+       SELECT $1, role_id, 'hidden' FROM job_search ORDER BY role_id LIMIT 500`,
+      [hider],
+    );
+    const plan = await withUserTx(db, hider, async (tx) => {
+      const res = await tx.execute<{ 'QUERY PLAN': unknown }>(
+        sql`EXPLAIN (FORMAT JSON) ${buildSearchSql({
+          sort: 'newest',
+          hiddenBy: hider,
+          now: new Date(),
+          asOf: 1_000_000,
+          limit: 26,
+        })}`,
+      );
+      return res.rows[0]?.['QUERY PLAN'];
+    });
+    expect(scansOf(plan, 'job_search').filter((s) => s === 'Seq Scan')).toEqual([]);
+    expect(JSON.stringify(plan)).toContain('job_search_listed_idx');
+  });
 });

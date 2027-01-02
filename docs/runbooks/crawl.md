@@ -155,6 +155,20 @@ people's own boards hang on each row. For each key:
 After the migration the same case cannot be created: an import or a person who names a known source
 another way gets the existing board.
 
+## The source finder's weekly report and its ticket (T-971)
+
+The job `source_finder.weekly_report` counts the week that just ended (Monday to Monday, UTC) and stores one row in `source_finder_reports`. It runs daily and rewrites the same week, so a missed Monday is caught up. An administrator reads the last 12 weeks in the console under **New job sources** (`/crawl/sources`): sources added by finder, rejections by finder and reason, duplicates, employers found at a new address, each finder's budget use, and the dead share.
+
+**The dead share** of a finder is the part of the boards it added in the last 90 days that are now retired or failing (3 or more failed reads in a row). The alarm `source-finder-dead-share` is a ticket, not a page: it fires when a finder with at least 10 such boards is above 50% two weeks running.
+
+What to do with the ticket:
+
+1. Open the report and find the finder. Compare its rejections by reason with earlier weeks: a rise in `not_live` or `no_jobs` on the way in usually comes before a rise in dead boards.
+2. Look at a sample of its dead boards (`source_candidates` joined to `company_boards` on `board_id`, by `finder`). A pattern in the addresses (one hiring system, one kind of page) points at the rule to tighten in `packages/sources/src/finders`.
+3. If no rule can be fixed quickly, leave `SOURCE_FINDERS` unset for the workers until one is. The finders and the checker stop; boards already added keep their normal crawl and retire by the usual rules.
+
+Nothing is deleted by the report or by turning the finders off. Candidates are the registry's history and are kept.
+
 ## Crawl measures and their alarms (T-828)
 
 The scheduled job `crawl.measures` (general role, every 10 minutes, scope `discovery`) writes the hour's row of
@@ -182,3 +196,20 @@ read it, which takes up to one cadence (26.4 hours). The first load of many boar
 
 Release order: the migration only adds. `app_ops_snapshot` keeps today's definition of a fresh board until part 4
 (it then reads `read_ok_at`, not before part 1 has been live for two days).
+
+## Crawl board actions (T-828 part 3)
+
+`/crawl` lists paused boards; "Find a board" (`/crawl/board`) opens one board by system and slug. Admin role only; every action needs a ticket reference, is recorded as a board event and as an audit row (`crawl.recheck`, `crawl.pause`, `crawl.retire`, `crawl.restore`, actor `support:<staff>`), and is limited to 20 an hour per person (60 for recheck).
+
+| Action  | Effect                                                                                                                                                                                                                   | Refused when               |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| Recheck | The board is due now (host budget and holds still apply).                                                                                                                                                                | paused, retired            |
+| Pause   | 7, 30 or 90 days, reason `operator`. A refresh already running writes nothing (the lease number is raised).                                                                                                              | paused, retired            |
+| Retire  | You type the slug again. The board stops being read; other boards of the same system that share the company, or list postings stored under another board, are read in full at once and take over the postings they list. | retired                    |
+| Restore | Only for a retirement by an operator. The next listing is read in full.                                                                                                                                                  | not retired by an operator |
+
+A board an operator retired is brought back by nothing else: not a good health probe, not the feed pass. The jobs nobody took over are closed (reason `board_retired`, 500 a transaction) by the `crawl.measures` job once every sibling board has read since the retirement, or after 24 hours; they are not counted in the closed-within-36-hours measure. A restore before that closes nothing.
+
+## The crawler page (T-828 part 3)
+
+`/crawl` (admin role) shows, from `crawl_measures` (so opening it costs nothing): totals, the four measures per system with the counts behind each percentage and the state in words, and the last hour of each of the last 30 days. It reads live: failing boards by reason with a sentence for each code, the 50 worst boards by open jobs affected (a link opens the board), and the backlogs (due boards by lane, details waiting). The page says when the numbers were measured and warns when they are older than the job's schedule allows. A system with fewer than 20 active boards shows "no data", never 0% or 100%. The age of the oldest job at each step after the crawl is not on the page yet.

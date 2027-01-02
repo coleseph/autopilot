@@ -11,6 +11,7 @@ const SOURCE_DOMAINS: Readonly<Record<string, readonly string[]>> = Object.freez
   smartrecruiters: ['smartrecruiters.com'],
   workable: ['workable.com'],
   recruitee: ['recruitee.com'],
+  teamtailor: ['teamtailor.com'],
   hn_whos_hiring: ['ycombinator.com'],
   the_muse: ['themuse.com'],
   arbeitnow: ['arbeitnow.com'],

@@ -4,6 +4,8 @@ import type {
   ResumeFormat,
   ReviewData,
   ReviewOutcome,
+  SendOutcome,
+  SendView,
 } from '@autopilot/app-client/review';
 
 export {
@@ -31,6 +33,19 @@ export interface ReviewSource {
     confirmEmployer?: boolean,
   ): Promise<ReviewOutcome>;
   skip(applicationId: string, reason: string, clientKey: string): Promise<ReviewOutcome>;
+  /**
+   * T-1011: whether Send is offered for this application and what a press would cover. null when
+   * it could not be read: the page then shows no Send section (the approve path is unchanged).
+   */
+  sendOffer(applicationId: string): Promise<SendView | null>;
+  /** T-1011: the press, for exactly the screen `view` names, with the statements the person ticked. */
+  send(
+    applicationId: string,
+    view: SendView,
+    agreedKeys: readonly string[],
+    clientKey: string,
+    withCoverTemplate?: boolean,
+  ): Promise<SendOutcome>;
   /** The tailored resume as a PDF or DOCX file (T-704 part 2). Read only; the API audits the download. */
   resumeFile(applicationId: string, format: ResumeFormat): Promise<ResumeFileOutcome>;
 }

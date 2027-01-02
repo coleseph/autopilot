@@ -22,6 +22,8 @@ export interface QuestionRule {
   readonly intents: readonly string[];
   /** Extra wordings the taxonomy lexicon does not name (regex sources over normalized text). */
   readonly phrases?: readonly string[];
+  /** Wordings for the embedding stage, beside the taxonomy's own examples of `intents`. */
+  readonly examples?: readonly string[];
   readonly action: RuleAction;
   /** Where a `flag` becomes a `block`: `US`, a state (`US-CA`) or a city (`US-NY-NYC`). */
   readonly places?: readonly string[];
@@ -49,6 +51,10 @@ export const QUESTION_RULES: readonly QuestionRule[] = Object.freeze([
       '\\bhow much do you (currently )?(make|earn)\\b',
       '\\b(salary|pay|compensation|wages?)( [a-z0-9]+){0,4} (last|previous|prior|current) (job|role|position|employer)\\b',
     ],
+    examples: [
+      'What did your last employer pay you?',
+      'Tell us what you earn in your present role',
+    ],
     action: 'block',
     source: 'https://www.dir.ca.gov/dlse/California_Equal_Pay_Act.htm',
     checked: '2026-12-26',
@@ -57,6 +63,7 @@ export const QUESTION_RULES: readonly QuestionRule[] = Object.freeze([
     code: 'date_of_birth',
     intents: ['date_of_birth'],
     phrases: ['\\bhow old are you\\b', '\\b(date|year) of birth\\b', '\\bbirth (date|year|day)\\b'],
+    examples: ['What is your age?', 'In which year were you born?'],
     action: 'block',
     source: EEOC_PRE_EMPLOYMENT,
     checked: '2026-12-26',
@@ -78,6 +85,12 @@ export const QUESTION_RULES: readonly QuestionRule[] = Object.freeze([
       '\\b(do|have) you (have|had) (a|any) (disability|disabilities|illness|impairment)\\b',
       '\\bworkers comp(ensation)? claims?\\b',
     ],
+    examples: [
+      'Do you have any medical conditions we should know about?',
+      'Are you taking any medication?',
+      'Do you have a disability or an illness?',
+      'How many sick days did you take last year?',
+    ],
     action: 'block',
     source:
       'https://www.eeoc.gov/laws/guidance/enforcement-guidance-preemployment-disability-related-questions-and-medical',
@@ -90,6 +103,10 @@ export const QUESTION_RULES: readonly QuestionRule[] = Object.freeze([
       '\\b(been )?(convicted|arrested)\\b',
       '\\b(criminal|arrest|conviction) (record|records|history)\\b',
       '\\bfelony\\b',
+    ],
+    examples: [
+      'Have you ever been in trouble with the law?',
+      'Have you ever been found guilty of an offence?',
     ],
     action: 'block',
     source: 'https://calcivilrights.ca.gov/fair-chance-act/',
@@ -107,6 +124,10 @@ export const QUESTION_RULES: readonly QuestionRule[] = Object.freeze([
     code: 'cannabis_history',
     intents: [],
     phrases: ['\\b(marijuana|cannabis)\\b'],
+    examples: [
+      'Do you use cannabis or marijuana?',
+      'Have you used recreational drugs in the past?',
+    ],
     action: 'flag',
     places: ['US-CA'],
     source:
@@ -128,6 +149,7 @@ export const QUESTION_RULES: readonly QuestionRule[] = Object.freeze([
       '\\bssn\\b',
       '\\b(passport|license|licence|national id|id card) number\\b',
     ],
+    examples: ['Please enter your social security number', 'What is your passport number?'],
     action: 'block',
     source: 'docs/plan/05_SECURITY_MODEL.md',
     checked: '2026-12-26',
@@ -151,6 +173,13 @@ export const QUESTION_RULES: readonly QuestionRule[] = Object.freeze([
       '\\b(are you|have you been) pregnant\\b',
       '\\b(do you have|how many) children\\b',
       '\\bveteran\\b',
+    ],
+    examples: [
+      'What is your religion?',
+      'Are you married or do you have a partner?',
+      'Do you have children or plan to have any?',
+      'What is your ethnic background?',
+      'Where were your parents born?',
     ],
     action: 'block',
     source: EEOC_PRE_EMPLOYMENT,

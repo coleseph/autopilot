@@ -96,14 +96,19 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       else cookies.set(pair.slice(0, i), v);
     }
   };
+  // The app limits each address to 120 requests a minute; this file sends more than that, so the caller's
+  // address changes every 100 requests (the limit itself is tested in its own place).
+  let sent = 0;
   const call = async (
     method: 'GET' | 'POST',
     url: string,
     opts: { body?: unknown; csrf?: string; form?: Record<string, string> } = {},
   ) => {
+    sent += 1;
     const res = await app.inject({
       method,
       url,
+      remoteAddress: `10.0.0.${String(1 + Math.floor(sent / 100))}`,
       headers: {
         cookie: jar(),
         ...(opts.csrf ? { 'x-csrf-token': opts.csrf } : {}),
@@ -419,6 +424,9 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     // T-950: support staff cannot see or lift a crawl pause either.
     expect((await call('GET', '/crawl')).statusCode).toBe(403);
     expect((await call('GET', '/boards')).statusCode).toBe(403);
+    expect((await call('GET', '/crawl/board?ats=greenhouse&slug=x')).statusCode).toBe(403);
+    // T-971: nor the source finder's report.
+    expect((await call('GET', '/crawl/sources')).statusCode).toBe(403);
     expect(
       (await call('POST', '/crawl/clear', { form: { id: grantId, ticketRef: 'X-1' } })).statusCode,
     ).toBe(403);
@@ -618,6 +626,31 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       (await call('POST', '/send-routes', { form: { audience: 'everyone' } })).statusCode,
     ).toBe(404);
     await setSendRouteAgeForTest(ctx.pool, { ...held, audience: 'nobody', changedHoursAgo: 0 });
+    // T-971 D6: the same administrator reads the source finder's weekly figures.
+    await ctx.pool.query(
+      `INSERT INTO source_finder_reports (week_start, figures) VALUES ('2026-12-21', $1::jsonb)`,
+      [
+        JSON.stringify({
+          weekStart: '2026-12-21',
+          added: { homepage: 4 },
+          rejected: { homepage: { no_jobs: 2 }, common_crawl: { 'not_live<script>': 1 } },
+          duplicates: 3,
+          moved: 1,
+          dead: { homepage: { accepted: 20, dead: 5 } },
+          budget: {
+            homepage: { runs: 28, requests: 900, bytes: 2_500_000, maxRequests: 60, maxBytes: 1 },
+          },
+        }),
+      ],
+    );
+    const sources = await call('GET', '/crawl/sources');
+    expect(sources.statusCode).toBe(200);
+    expect(sources.body).toContain('Week of 2026-12-21');
+    expect(sources.body).toContain('no_jobs 2');
+    expect(sources.body).toContain('25% (5 of 20)');
+    expect(sources.body).toContain('28 runs, 900 requests, 2.5 MB');
+    expect(sources.body).toContain('Duplicates found: 3.');
+    expect(sources.body).not.toContain('<script>');
     const list = await call('GET', '/crawl');
     expect(list.statusCode).toBe(200);
     expect(list.body).toContain(id);
@@ -672,6 +705,60 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       [id, `support:${adminId}`],
     );
     expect(audited.rowCount).toBe(1);
+  });
+
+  it('T-828 AC 4: an admin finds a board, pauses it, and retires it only with the slug typed again; support staff cannot', async () => {
+    const made = await ctx.pool.query<{ id: string }>(
+      `INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'admin-crawl-board') RETURNING id`,
+    );
+    const id = made.rows[0]?.id ?? '';
+    await signInThroughSso('admin');
+    const csrf0 = await csrfFromMfa();
+    nextCounter = 1000;
+    await call('POST', '/mfa/assert/options', { csrf: csrf0 });
+    await call('POST', '/mfa/assert/verify', {
+      body: { response: { id: await keyId() } },
+      csrf: csrf0,
+    });
+    const overview = await call('GET', '/crawl');
+    expect(overview.statusCode).toBe(200);
+    expect(overview.body).toContain('The four measures');
+    expect(overview.body).toContain('Worst boards');
+    const found = await call('GET', '/crawl/board?ats=greenhouse&slug=admin-crawl-board');
+    expect(found.statusCode).toBe(200);
+    expect(found.body).toContain(id);
+    const csrf = found.body.match(/name="_csrf" value="([^"]+)"/)?.[1] ?? '';
+    const base = { id, ats: 'greenhouse', lookup: 'admin-crawl-board', ticketRef: 'SUP-28' };
+    expect(
+      (await call('POST', '/crawl/board/pause', { form: { ...base, days: '7' } })).statusCode,
+    ).toBe(400);
+    expect(
+      (await call('POST', '/crawl/board/pause', { form: { ...base, days: '5', _csrf: csrf } }))
+        .statusCode,
+    ).toBe(400);
+    const paused = await call('POST', '/crawl/board/pause', {
+      form: { ...base, days: '30', _csrf: csrf },
+    });
+    expect(paused.statusCode).toBe(200);
+    expect(paused.body).toContain('Done.');
+    const again = await call('POST', '/crawl/board/pause', {
+      form: { ...base, days: '30', _csrf: csrf },
+    });
+    expect(again.body).toContain('already paused');
+    const wrong = await call('POST', '/crawl/board/retire', {
+      form: { ...base, slug: 'other', _csrf: csrf },
+    });
+    expect(wrong.statusCode).toBe(400);
+    const retired = await call('POST', '/crawl/board/retire', {
+      form: { ...base, slug: 'admin-crawl-board', _csrf: csrf },
+    });
+    expect(retired.body).toContain('Done.');
+    expect(retired.body).toContain('Restore');
+    const audited = await ctx.pool.query(
+      "SELECT 1 FROM audit_events WHERE user_id IS NULL AND action IN ('crawl.pause', 'crawl.retire') AND target_id = $1 AND actor = $2",
+      [id, `support:${adminId}`],
+    );
+    expect(audited.rowCount).toBe(2);
   });
 
   it('expires an idle session and sends security headers on every response', async () => {

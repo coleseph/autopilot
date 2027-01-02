@@ -16,7 +16,7 @@ import { registrableDomain } from '../core/registrable.js';
 import { aggregatorSite } from '../core/resolver.js';
 import { SLUG } from './types.js';
 
-/** The hiring systems a board key can name: the six with a reader in packages/sources/src/ats. */
+/** The hiring systems a board key can name: the ones with a reader in packages/sources/src/ats. */
 export const SOURCE_SYSTEMS = [
   'greenhouse',
   'lever',
@@ -24,6 +24,7 @@ export const SOURCE_SYSTEMS = [
   'smartrecruiters',
   'workable',
   'recruitee',
+  'teamtailor',
 ] as const;
 export type SourceSystem = (typeof SOURCE_SYSTEMS)[number];
 
@@ -53,6 +54,7 @@ const SYSTEM_DOMAINS: ReadonlySet<string> = new Set([
   'smartrecruiters.com',
   'workable.com',
   'recruitee.com',
+  'teamtailor.com',
 ]);
 
 /**
@@ -79,6 +81,7 @@ const JOB_BOARD_DOMAINS: ReadonlySet<string> = new Set([
 /** Boards with one site per country (adzuna.co.uk, adzuna.de): matched as a label, like ADR-0011's. */
 const JOB_BOARD_LABELS: readonly string[] = ['adzuna'];
 
+/** Hosts of the system itself under its own domain, never a company's. */
 const RECRUITEE_RESERVED: ReadonlySet<string> = new Set([
   'www',
   'api',
@@ -95,7 +98,19 @@ const RECRUITEE_RESERVED: ReadonlySet<string> = new Set([
 /** A first path segment that is a file of the host itself, never a board's name. */
 const SITE_FILE = /\.(txt|xml|ico|json|js|css|png|svg|html?|php|aspx?)$/i;
 
-/** A Recruitee slug is one host label. */
+/** Teamtailor's own hosts, and the regions a company's host may sit under (`<co>.na.teamtailor.com`). */
+const TEAMTAILOR_RESERVED: ReadonlySet<string> = new Set([
+  ...RECRUITEE_RESERVED,
+  'career',
+  'jobs',
+  'na',
+  'eu',
+  'au',
+  'partner',
+  'tt',
+]);
+
+/** A Recruitee or Teamtailor slug is one host label. */
 const HOST_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 function slugFromPath(host: string, url: URL): { ats: SourceSystem; slug: string } | null {
@@ -139,7 +154,8 @@ function slugFromPath(host: string, url: URL): { ats: SourceSystem; slug: string
   }
 }
 
-const BOARD_BASE: Readonly<Record<Exclude<SourceSystem, 'recruitee'>, string>> = Object.freeze({
+type HostSystem = 'recruitee' | 'teamtailor';
+const BOARD_BASE: Readonly<Record<Exclude<SourceSystem, HostSystem>, string>> = Object.freeze({
   greenhouse: 'https://job-boards.greenhouse.io',
   lever: 'https://jobs.lever.co',
   ashby: 'https://jobs.ashbyhq.com',
@@ -149,7 +165,8 @@ const BOARD_BASE: Readonly<Record<Exclude<SourceSystem, 'recruitee'>, string>> =
 
 /** The address a board key is stored with. */
 export function boardUrlOf(ats: SourceSystem, slug: string): string {
-  return ats === 'recruitee' ? `https://${slug}.recruitee.com` : `${BOARD_BASE[ats]}/${slug}`;
+  if (ats === 'recruitee' || ats === 'teamtailor') return `https://${slug}.${ats}.com`;
+  return `${BOARD_BASE[ats]}/${slug}`;
 }
 
 function atsIdentity(ats: SourceSystem, slugRaw: string): SourceIdentity | null {
@@ -157,13 +174,18 @@ function atsIdentity(ats: SourceSystem, slugRaw: string): SourceIdentity | null 
   // Ashby slugs are case-sensitive; every other system's are not (today's boardFromUrl rule).
   const slug = ats === 'ashby' ? slugRaw : slugRaw.toLowerCase();
   if (ats === 'recruitee' && (!HOST_LABEL.test(slug) || RECRUITEE_RESERVED.has(slug))) return null;
+  if (ats === 'teamtailor' && (!HOST_LABEL.test(slug) || TEAMTAILOR_RESERVED.has(slug)))
+    return null;
   return { kind: 'ats', key: `ats:${ats}:${slug}`, ats, slug, url: boardUrlOf(ats, slug) };
 }
 
 function onSystemHost(host: string, url: URL): SourceIdentity | null {
-  if (host.endsWith('.recruitee.com')) {
+  for (const ats of ['recruitee', 'teamtailor'] as const) {
+    if (!host.endsWith(`.${ats}.com`)) continue;
+    // One label before the domain. A Teamtailor host in a region (`acme.na.teamtailor.com`) is
+    // not read: the reader asks `<co>.teamtailor.com` only, so such a board is nothing here.
     const labels = host.split('.');
-    return labels.length === 3 ? atsIdentity('recruitee', labels[0] ?? '') : null;
+    return labels.length === 3 ? atsIdentity(ats, labels[0] ?? '') : null;
   }
   const found = slugFromPath(host, url);
   // A file every host serves (robots.txt, sitemap.xml, favicon.ico) is not a board.

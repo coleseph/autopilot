@@ -241,12 +241,12 @@ jobs:
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.done != 'true' && needs.tested.outputs.light != 'true' }}
     # T-814: shards, each its own job with its own Postgres and Valkey service, so no two shards
-    # share a database. Five since 12-30: Vitest splits by a hash of the path, the first shard is
-    # the heavy one, and at three it took 19 of the 20 minutes.
+    # share a database. Six since 01-02, when the first of five ran into the 20 minutes. They are split by
+    # how long the files take (tools/test/even-shards.ts), which gives each about 9 minutes of tests.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -286,7 +286,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm test:integration:coverage --shard="${SHARD}/5"
+      - run: pnpm test:integration:coverage --shard="${SHARD}/6"
         env:
           CI: 'true'
           SHARD: ${{ matrix.shard }}

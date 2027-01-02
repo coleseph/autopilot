@@ -1,4 +1,5 @@
 import { START_NOTICE } from '@autopilot/contracts';
+import { eventFixtures } from './fixtures-events';
 import { R1 } from './helpers';
 import { accessFixtures } from './fixtures-access';
 import type { RouteFixture } from './authz-matrix';
@@ -38,6 +39,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'support.grants_list': {},
   'support.grants_revoke': { params: { grantId: R1 } },
   'support.activity': {},
+  ...eventFixtures,
   'interviews.list': {},
   'interviews.schedule': {
     params: { itemId: R1 },
@@ -161,6 +163,7 @@ export const fixtures: Record<string, RouteFixture> = {
     body: { outcome: 'submitted', filled: 3, needsYou: 0, issues: 0 },
   },
   'applications.undo_submit': { params: { applicationId: R1 } },
+  'applications.markSent': { params: { applicationId: R1 } },
   'applications.file': { params: { applicationId: R1 }, body: { fileId: R1 } },
   'applications.resumeArtifact': { params: { applicationId: R1 }, body: { fileId: R1 } },
   'extension.fill_session': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1' } },
@@ -207,6 +210,9 @@ export const fixtures: Record<string, RouteFixture> = {
   'jobs.search': { query: { q: 'engineer' } },
   'jobs.searchCounts': { query: { q: 'engineer' } },
   'roles.get': { params: { roleId: R1 } },
+  'roles.save': { params: { roleId: R1 }, body: { on: true } },
+  'roles.hide': { params: { roleId: R1 }, body: { on: true } },
+  'roles.marked': { params: { kind: 'saved' } },
   'onboarding.recordStep': { params: { step: 'titles' }, body: { outcome: 'done' } },
   'experience.importsCreate': { body: { fileId: R1 } },
   'experience.importsGet': { params: { importId: R1 } },
