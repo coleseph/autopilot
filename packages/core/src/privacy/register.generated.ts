@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '72b34daf9ac0705c8c91a12bebb0183862f89ee6f0e479cc4293590755c686fc';
+export const REGISTER_HASH = 'ed30287ce27275baae755763d470f5dc00fae9074bb2fcc75457d3ff56377a0b';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -10885,6 +10885,48 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'start_role_cards',
+    owner: 'global',
+    retention: 'a view over start_roles and the posting tables: no copy is kept',
+    columns: [
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'title',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'place',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'posted_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'fill_switches',
     owner: 'system',
     retention: 'kept',
@@ -11060,6 +11102,199 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'step_fill_sessions',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'system',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'tenant',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'job_ref',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'opened_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_press_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trusted_press_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ended_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ended_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'step_fills',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'session_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'step_no',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'filled',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'had_value',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'yours',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'never_filled',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 's3_keys',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'step_fill_checks',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'seen_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'fill_notices_seen',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'system',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'notice_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seen_at',
         cls: 'S1',
         flags: '',
       },
