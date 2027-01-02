@@ -9,7 +9,9 @@
  * field value, no page text, no URL path.
  */
 import {
+  challengeClassOf,
   createSubmitGate,
+  detectChallenges,
   FillPlanSchema,
   toFillPlan,
   type AtsAdapter,
@@ -21,7 +23,7 @@ import {
   type GuardLogger,
   type UploadFile,
 } from '@autopilot/ats-core';
-import type { AutoAttemptResultBody, AutoBundle } from '@autopilot/contracts';
+import type { AutoAttemptResultBody, AutoBundle, AutoCheckClass } from '@autopilot/contracts';
 import type { AttemptApi } from './api.js';
 
 export interface OpenedPage {
@@ -131,8 +133,13 @@ async function attempt(
   hold(page);
   const driver = page.driver;
   const end = () => page.host();
+  // T-1022: the early answer of the system's switch, from the server with the bundle. Only an
+  // exact `true` lets the run go on past an invisible check, and it goes to all the places that
+  // stop on a check together: this look, the fill, the submit and the gate. It permits no click:
+  // the server reads the switch again when the click is asked for, with the class sent below.
+  const passiveOpen = (bundle.passiveChecks as unknown) === true;
   // A challenge already on the page: no action at all (AC 1).
-  const first = await adapter.verify(driver);
+  const first = await adapter.verify(driver, { passiveChecksOpen: passiveOpen });
   const early = first.find((i) => i.kind === 'challenge');
   if (early) return done('challenge', { challenge: challengeKind(early.detail), endHost: end() });
   // A check that could not load can leave no trace on the page (ADR-0034): the page is then
@@ -147,6 +154,7 @@ async function attempt(
     traceId: bundle.traceId,
     loadFile: fileLoader(plan, bundle),
     fallbacks: new Map((bundle.fallbacks ?? []).map((f) => [f.signature, f.value])),
+    passiveChecksOpen: passiveOpen,
   });
   if (filled.status === 'needs_you')
     return done('challenge', {
@@ -168,8 +176,17 @@ async function attempt(
   // approval row lock in the transaction that records `submit_intent`, so a withdrawal cannot slip between.
   // The answer is read once; the gate's approval step and lane step both use it.
   let intent: ReturnType<typeof deps.api.submitIntent> | undefined;
-  const clickGate = () => (intent ??= deps.api.submitIntent());
+  // The class the click is asked for. The gate asks its switch only for a page whose checks are
+  // all invisible, and before the approval step, so by the time the server is asked this is set.
+  let seen: AutoCheckClass = 'none';
+  // Set when the page no longer shows the class the server was asked about: no click follows.
+  const lastLook = { changed: false };
+  const clickGate = () => (intent ??= deps.api.submitIntent(seen));
   const gate = createSubmitGate({
+    passiveChecksOpen: () => {
+      seen = 'passive';
+      return Promise.resolve(passiveOpen);
+    },
     // The server re-reads the switch inside the click gate and refuses; nothing here can skip it.
     autoKilled: () => Promise.resolve(false),
     approvalCheck: async () => {
@@ -186,6 +203,11 @@ async function attempt(
       // is marked by now, so the run reports a challenge and the worker treats it as interrupted.
       if (decision.allowed && unclassified())
         return { lane: 'one_tap', policyVersion: 'check_not_classified' };
+      // The last look (T-1022): the page must still show the class the server said yes to.
+      if (decision.allowed && (await classNow(driver)) !== seen) {
+        lastLook.changed = true;
+        return { lane: 'one_tap', policyVersion: 'check_class_changed' };
+      }
       return decision.allowed
         ? { lane: 'auto', policyVersion: decision.policyVersion }
         : { lane: 'one_tap', policyVersion: decision.reason };
@@ -196,6 +218,7 @@ async function attempt(
   const submitted = await adapter.submit(driver, gate, {
     applicationId: bundle.applicationId,
     traceId: bundle.traceId,
+    passiveChecksOpen: passiveOpen,
   });
   const base = { ...counts, endHost: end() };
   // Only while nothing was clicked. After the click the report stays what the page showed, so a
@@ -204,7 +227,7 @@ async function attempt(
     submitted.status === 'submitted' ||
     submitted.status === 'rejected' ||
     (submitted.status === 'needs_you' && submitted.afterSubmit);
-  if (!clicked && unclassified()) return stop(counts);
+  if (!clicked && (unclassified() || lastLook.changed)) return stop(counts);
   switch (submitted.status) {
     case 'submitted':
       // Confirmed, but a check was asked for after the last look (some forms load it on Submit):
@@ -222,6 +245,11 @@ async function attempt(
     case 'rejected':
       return done('failed', { ...base, issues: submitted.issues.length });
   }
+}
+
+/** The kind of check on the page now: read from the page's frames and markers, nothing touched. */
+async function classNow(driver: BrowserDriver): Promise<'none' | 'passive' | 'interactive'> {
+  return challengeClassOf(detectChallenges(await driver.snapshot())) ?? 'none';
 }
 
 const CHALLENGES = ['captcha', 'email_code', 'login_wall'] as const;

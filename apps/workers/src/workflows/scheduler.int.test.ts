@@ -13,7 +13,7 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt, vi } from 'vitest';
 import { createScheduler, type SchedulerLog, type ScheduledJobs } from './scheduled.js';
 
 import { testTraceOrigin } from '@autopilot/contracts/testing';
@@ -250,16 +250,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
     expect(runs).toBe(1);
     expect((await state())?.locked_by).not.toBeNull();
     expect(lines.filter((l) => l.fields['outcome'] === 'abandoned')).toHaveLength(1);
-    await sleep(500);
-    // Settled: recorded as timeout, released, and the next period runs normally.
-    expect(lines.find((l) => l.fields['outcome'] === 'failed')?.fields['errorCode']).toBe(
-      'timeout',
+    // Settled: recorded as timeout, released, and the next period runs normally. Waited for, because
+    // a busy machine starts the run late and writes the outcome later than a fixed time allows.
+    await vi.waitFor(
+      () => {
+        expect(lines.find((l) => l.fields['outcome'] === 'failed')?.fields['errorCode']).toBe(
+          'timeout',
+        );
+      },
+      { timeout: 8000, interval: 50 },
     );
-    await sleep(1600);
+    await vi.waitFor(
+      () => {
+        expect(runs).toBeGreaterThanOrEqual(2); // next period (due in whole seconds)
+      },
+      { timeout: 8000, interval: 50 },
+    );
     stop.abort();
     await Promise.all([a, b]);
     expect(peak).toBe(1);
-    expect(runs).toBeGreaterThanOrEqual(2); // next period (due in whole seconds)
   });
 
   it('stale checks cover every job of the role: aged, unwired and turned off; never the other role', async () => {

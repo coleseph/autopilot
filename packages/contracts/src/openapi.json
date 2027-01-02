@@ -6512,7 +6512,8 @@
                         "required": ["ref", "name", "mimeType", "contentBase64"],
                         "additionalProperties": false
                       }
-                    }
+                    },
+                    "passiveChecks": { "type": "boolean" }
                   },
                   "required": [
                     "attemptId",
@@ -6522,7 +6523,8 @@
                     "targetHost",
                     "traceId",
                     "plan",
-                    "files"
+                    "files",
+                    "passiveChecks"
                   ],
                   "additionalProperties": false
                 }
@@ -6543,6 +6545,19 @@
     "/v1/internal/auto-attempt/submit-intent": {
       "post": {
         "operationId": "auto_attempt.submit_intent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "checkClass": { "type": "string", "enum": ["none", "passive"] } },
+                "required": ["checkClass"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -6570,7 +6585,8 @@
                             "lane_not_auto",
                             "approval_not_covered",
                             "not_ready",
-                            "unavailable"
+                            "unavailable",
+                            "passive_check_closed"
                           ]
                         }
                       },
@@ -12142,6 +12158,10 @@
                             "additionalProperties": false
                           },
                           "lane": { "type": "string", "enum": ["auto", "one_tap", "manual"] },
+                          "sendHow": {
+                            "type": "string",
+                            "enum": ["send_for_you", "fill_you_submit", "fill_steps", "cannot_fill"]
+                          },
                           "laneReasons": {
                             "type": "array",
                             "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,40}$" }
@@ -12206,6 +12226,7 @@
                           "fit",
                           "strength",
                           "lane",
+                          "sendHow",
                           "laneReasons",
                           "ageDays",
                           "ghostScore",

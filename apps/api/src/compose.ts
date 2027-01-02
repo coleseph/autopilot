@@ -391,7 +391,10 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     applications: buildApplications(ctx, { db, keys: keyring }, switches.autoKilled),
     documents,
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
-    queue: createQueueService(),
+    // The hiring systems we can fill in (lane policy v2 reads this for the sentence on each job).
+    queue: createQueueService({
+      readyAdapters: new Set([greenhouse, lever, ashby].map((a) => a.ats)),
+    }),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
     visibility: createVisibilityService(),
