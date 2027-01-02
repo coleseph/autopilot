@@ -1,5 +1,5 @@
 {
-  "id": "9462762d-42e0-4f38-9705-2209a0cd8b6c",
+  "id": "babeed17-2b35-4a8e-a872-ffd7d565666a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4799,6 +4799,21 @@
               "expression": "normalized_name",
               "isExpression": false,
               "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "companies_squashed_name_idx": {
+          "name": "companies_squashed_name_idx",
+          "columns": [
+            {
+              "expression": "regexp_replace(lower(\"normalized_name\"), '[^[:alnum:]]', '', 'g')",
+              "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
@@ -26415,6 +26430,70 @@
         "source_candidates_counts": {
           "name": "source_candidates_counts",
           "value": "\"source_candidates\".\"attempts\" >= 0 AND \"source_candidates\".\"seen_count\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.source_finder_reports": {
+      "name": "source_finder_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "week_start": {
+          "name": "week_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "figures": {
+          "name": "figures",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "source_finder_reports_week_key": {
+          "name": "source_finder_reports_week_key",
+          "columns": [
+            {
+              "expression": "week_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_finder_reports_figures_object": {
+          "name": "source_finder_reports_figures_object",
+          "value": "jsonb_typeof(\"source_finder_reports\".\"figures\") = 'object'"
+        },
+        "source_finder_reports_week_is_monday": {
+          "name": "source_finder_reports_week_is_monday",
+          "value": "extract(isodow FROM \"source_finder_reports\".\"week_start\") = 1"
         }
       },
       "isRLSEnabled": false

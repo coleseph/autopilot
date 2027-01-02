@@ -244,6 +244,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Discovery: sources the finders proposed, platform-internal (T-971)',
   },
+  source_finder_reports: {
+    side: 'system',
+    why: 'Discovery: weekly figures of the source finder, counts only (T-971)',
+  },
   source_finder_runs: {
     side: 'system',
     why: 'Discovery: finder run log, platform-internal (T-971)',

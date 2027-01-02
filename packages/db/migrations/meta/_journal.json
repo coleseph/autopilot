@@ -1352,6 +1352,13 @@
       "when": 1798847764064,
       "tag": "0196_t837_booking",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1798847870954,
+      "tag": "0197_t971_weekly_report",
+      "breakpoints": true
     }
   ]
 }
