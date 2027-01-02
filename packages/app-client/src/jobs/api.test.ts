@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { acceptMatch, loadFeed, loadSavedRoleIds, loadProfiles, reportJob, skipMatch } from './index.js';
+import {
+  acceptMatch,
+  loadFeed,
+  loadSavedRoleIds,
+  loadProfiles,
+  reportJob,
+  skipMatch,
+} from './index.js';
 import { ID, setup } from '../testing/section-setup.js';
 
 describe('Jobs through a Call (T-904 part 2)', () => {

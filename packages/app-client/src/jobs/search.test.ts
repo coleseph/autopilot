@@ -143,7 +143,7 @@ describe('T-962 loosen options', () => {
       [50, true],
     ]);
     expect(out.map((o) => o.key)).toEqual(['minPay', 'postedWithin']);
-    expect(out[0]?.query).toEqual({ remote: ["remote"], postedWithin: 7 });
+    expect(out[0]?.query).toEqual({ remote: ['remote'], postedWithin: 7 });
   });
 
   it('shows no number when the count could not be read', async () => {
