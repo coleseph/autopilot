@@ -20,6 +20,8 @@ import { createPairingMeta } from './pairing-state.js';
 import { createReadyController, type ReadyController } from './ready.js';
 import { createSendController, type SendController } from './send/run.js';
 import { createSendingController, type SendingController } from './sending.js';
+import { stepChromeOf, type StepChromeApi } from './step-fill/chrome.js';
+import { createStepFill, type StepFillController } from './step-fill/controller.js';
 import type { CryptoLike } from './pkce.js';
 import { createTokenStore, type TokenStore } from './tokens.js';
 
@@ -38,6 +40,8 @@ export interface Background {
   readonly ready: ReadyController;
   readonly sending: SendingController;
   readonly send: SendController;
+  /** Filling a step where the person sends (T-754); null in a build without a step script. */
+  readonly step: StepFillController | null;
   handle(raw: unknown, sender: Parameters<typeof acceptMessage>[1]): Promise<unknown>;
 }
 
@@ -97,6 +101,8 @@ export function startBackground(
   chrome: ChromeApi,
   config: BackgroundConfig,
   io: { readonly fetch: typeof fetch; readonly crypto: CryptoLike; readonly now?: () => number },
+  // Only a build that ships a step script has `scripting` (T-754 part 4).
+  stepChrome: StepChromeApi | null = stepChromeOf(chrome),
 ): Background {
   const apiDeps = {
     apiOrigin: config.apiOrigin,
@@ -150,7 +156,23 @@ export function startBackground(
     panelUrl: chrome.runtime.getURL('sidepanel.html'),
   };
 
+  const step =
+    stepChrome === null
+      ? null
+      : createStepFill({
+          chrome: stepChrome,
+          api,
+          target: config.target,
+          now: io.now ?? (() => Date.now()),
+          appOrigin: config.appOrigin,
+          openTab: async (url) => {
+            await chrome.tabs.create({ url, active: true });
+          },
+        });
+
   const handle = async (raw: unknown, sender: Parameters<typeof acceptMessage>[1]) => {
+    const stepReply = step === null ? null : await step.handle(raw, sender);
+    if (stepReply !== null) return stepReply;
     const a = acceptMessage(ctx, sender, raw);
     if (!a.ok) return { error: 'rejected' };
     if (a.from === 'content') {
@@ -217,5 +239,5 @@ export function startBackground(
     });
     return true;
   });
-  return { tokens, api, fill, ready, sending, send, handle };
+  return { tokens, api, fill, ready, sending, send, step, handle };
 }

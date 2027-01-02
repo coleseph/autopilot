@@ -185,6 +185,8 @@ export interface PipelineApplication {
   readonly postingUnderReview: boolean;
   /** T-1014: this form carries the person's plain address, not the one they chose for replies. */
   readonly repliesToInbox: boolean;
+  /** T-754 D17: the person told us they sent it and no site confirmed it. */
+  readonly sentReported?: boolean;
   /** T-759: an automatic attempt was handed back to the person (see `ownSendOffered`). */
   readonly handedBack?: boolean;
   /** T-759: the latest hand-back came after the click: it may already have been sent. */
@@ -194,6 +196,14 @@ export interface PipelineApplication {
 /** Said over the linked emails, where the person looks for an employer's reply. */
 export const REPLIES_TO_INBOX_NOTE =
   "This employer's replies go straight to your inbox, not through the address you chose for replies.";
+
+/** T-754 D17: the second mark, apart from a site's confirmation. */
+const SENT_REPORTED_LABEL = 'Sent, you told me';
+
+/** The state's label, or "Sent, you told me" when only the person's word says it was sent. */
+export function stateLabelOf(a: Pick<PipelineApplication, 'state' | 'sentReported'>): string {
+  return a.sentReported === true ? SENT_REPORTED_LABEL : STATE_LABEL[a.state];
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
