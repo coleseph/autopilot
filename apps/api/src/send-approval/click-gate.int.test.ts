@@ -170,7 +170,11 @@ describe.skipIf(DATABASE_URL === undefined)(
         method: 'POST',
         url: `/v1/internal/auto-attempt/${path}`,
         headers: token === null ? {} : { authorization: `Attempt ${token}` },
-        payload: body,
+        // The click request names the kind of check on the page (T-1022); these pages have none.
+        payload:
+          path === 'submit-intent' && Object.keys(body).length === 0
+            ? { checkClass: 'none' }
+            : body,
       });
     const stateOf = async (id: string) =>
       (await q<{ state: string }>('SELECT state FROM applications WHERE id = $1', [id]))[0]?.state;

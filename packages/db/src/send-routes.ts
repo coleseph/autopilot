@@ -197,6 +197,33 @@ export async function recordInAppPilotRun(
   return v;
 }
 
+/** The largest runner image the record takes: 20 GiB, far above any real one. */
+export const PILOT_IMAGE_BYTES_MAX = 20 * 1024 ** 3;
+
+/**
+ * T-759 AC 8: records what a watched runner attempt cost. The definer computes the minutes from
+ * the attempt's own times and copies the check the runner reported; the operator gives only the
+ * size of the runner image. One row an attempt, and nothing about the person. Returns the minutes.
+ */
+export async function recordPilotMeasure(
+  tx: Tx,
+  change: OpsChange & { readonly attemptId: string; readonly imageBytes: number },
+): Promise<number> {
+  const staff = staffId(change.actor);
+  if (
+    !Number.isSafeInteger(change.imageBytes) ||
+    change.imageBytes <= 0 ||
+    change.imageBytes > PILOT_IMAGE_BYTES_MAX
+  )
+    throw new Error('the runner image size in bytes is required');
+  const res = await tx.execute<{ m: string }>(
+    sql`SELECT app_record_pilot_measure(${change.attemptId}::uuid, ${change.imageBytes}::bigint, ${staff}::uuid, ${change.traceId}) AS m`,
+  );
+  const m = res.rows[0]?.m;
+  if (m === undefined) throw new Error('no measure recorded');
+  return Number(m);
+}
+
 export async function recordPilotReview(
   tx: Tx,
   change: OpsChange & {

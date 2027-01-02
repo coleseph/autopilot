@@ -63,6 +63,8 @@ export interface ReviewData {
   readonly placementReasons?: readonly string[];
   /** T-998 AC 9: the job is at the employer the person excluded; approving by hand needs a confirmation. */
   readonly atExcludedEmployer?: boolean;
+  /** T-1014: the person's plain address, used if the form refuses the one in the answers. */
+  readonly secondAddress?: string | null;
 }
 
 export const MAX_BULLET_CHARS = 400;
@@ -162,6 +164,8 @@ export interface ReviewView {
   readonly placementReasons: readonly string[];
   /** T-998 AC 9: the warning that names the employer, or null; approving needs the confirmation then. */
   readonly employerWarning: string | null;
+  /** T-1014: when the person's plain address goes on the form instead, or null. */
+  readonly secondAddressNote: string | null;
 }
 
 export const SOURCE_LABEL: Readonly<Record<AnswerSource, string>> = {
@@ -249,6 +253,12 @@ export function employerWarningText(company: string): string {
   return `This job is at ${name}, which may be your current employer. You chose not to apply there automatically. You can still approve it yourself, but only after you confirm below.`;
 }
 
+/** The approval covers both addresses, so the page names the second one and says when it is used. */
+const secondAddressText = (address: string | null): string | null =>
+  address === null
+    ? null
+    : `If we send this for you and the form refuses the email address above, we use your own address, ${address}, instead. Replies then go straight to your inbox.`;
+
 export const EMPLOYER_CONFIRM_LABEL = 'I know. Approve it anyway.';
 
 /** The heading both review screens put over the placement reasons. */
@@ -317,6 +327,7 @@ export function buildReviewView(data: ReviewData): ReviewView {
     placementReasons: placementReasonLines(data.placementReasons ?? []),
     employerWarning:
       data.atExcludedEmployer === true ? employerWarningText(data.posting.company) : null,
+    secondAddressNote: secondAddressText(data.secondAddress ?? null),
   };
 }
 

@@ -164,6 +164,23 @@ const figuresOf = (facts: StartFacts, widenings: readonly Widening[]): Figures =
 };
 
 /**
+ * Whether one role, as the facts stand now, is counted as fitting: the same rule as the count, so a
+ * sample job is never one that the number left out (D6). `role` is a class of one.
+ */
+export function fitsNow(
+  role: StartClass,
+  facts: StartFacts,
+  widenings: readonly Widening[],
+): boolean {
+  const ask = baseAsk(facts);
+  return (
+    ask.titles.has(role.titleId) &&
+    placed(role, ask) &&
+    judge(roleOf(role, figuresOf(facts, widenings)), facts).is === 'fits'
+  );
+}
+
+/**
  * `StartCounts` for the classes of one query. Each number is exact; the caller stops it at 10,000
  * when it is shown. A widening adds the roles that fit with it and do not fit now.
  */

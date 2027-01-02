@@ -26,6 +26,9 @@ import {
 } from '@autopilot/inbox';
 import { loadInterviewPacks } from '@autopilot/intents';
 import { ashby, greenhouse, lever } from '@autopilot/ats-adapters';
+import { sendPressDeps } from './applications/send-press-wiring.js';
+import { createApplicationsService } from './applications/service.js';
+import type { ApplicationsService } from './applications/types.js';
 import { createAutoAttemptService } from './auto-attempt/service.js';
 import type { AttachedFile, AutoAttemptService } from './auto-attempt/types.js';
 import type { Database, UserTx } from './deps.js';
@@ -177,3 +180,21 @@ export function buildAutoSends(
 /** The global `auto.kill` switch (T-510), read in the caller's transaction; a throw counts as on. */
 export const autoKillReader = (tx: UserTx): Promise<boolean> =>
   anySwitchOn(tx as Tx, ['auto.kill']);
+
+/** The applications routes: review, the Send press and "I sent it myself". */
+export function buildApplications(
+  ctx: Ctx,
+  own: { readonly db: Database; readonly keys: UserKeyring },
+  autoKilled: (tx: UserTx) => Promise<boolean>,
+): ApplicationsService {
+  const local = isLocal(ctx.cfg.ENV);
+  return createApplicationsService(
+    {
+      adapters: [greenhouse, lever, ashby],
+      allowFixtureHosts: local,
+      sendPress: sendPressDeps(autoKilled, local),
+      selfSent: own,
+    },
+    own,
+  );
+}

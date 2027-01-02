@@ -50,7 +50,20 @@ function Row({ item }: { readonly item: SavedSearchView }) {
   );
 }
 
-function CreateForm() {
+/** What a search from All jobs brings along, so the person saves the search they are looking at. */
+interface Prefill {
+  readonly q: string;
+  readonly remote: readonly string[];
+}
+
+function prefillOf(q: Record<string, string | string[] | undefined>): Prefill {
+  const words = one(q.q)?.trim().slice(0, 200) ?? '';
+  const raw = q.remote;
+  const list = typeof raw === 'string' ? [raw] : (raw ?? []);
+  return { q: words, remote: list.filter((r) => r in REMOTE_LABEL) };
+}
+
+function CreateForm({ prefill }: { readonly prefill: Prefill }) {
   return (
     <Card>
       <h2>Save a new search</h2>
@@ -61,13 +74,19 @@ function CreateForm() {
         </label>
         <label>
           Words to look for
-          <input name="q" maxLength={200} />
+          <input name="q" maxLength={200} defaultValue={prefill.q} />
         </label>
         <fieldset>
           <legend>Where you would work</legend>
           {Object.entries(REMOTE_LABEL).map(([value, label]) => (
             <label key={value}>
-              <input type="checkbox" name="remote" value={value} /> {label}
+              <input
+                type="checkbox"
+                name="remote"
+                value={value}
+                defaultChecked={prefill.remote.includes(value)}
+              />{' '}
+              {label}
             </label>
           ))}
         </fieldset>
@@ -115,7 +134,7 @@ export default async function SavedSearchesPage({ searchParams }: Props) {
               <Row key={item.id} item={item} />
             ))}
           </ul>
-          <CreateForm />
+          <CreateForm prefill={prefillOf(q)} />
         </>
       ) : (
         <ErrorState

@@ -26,6 +26,7 @@ import {
   type Gateway,
 } from '@autopilot/llm-gateway';
 import { createLogger, type Logger } from '@autopilot/observability';
+import type { ECSClient } from '@aws-sdk/client-ecs';
 import { KMSClient } from '@aws-sdk/client-kms';
 import type { LambdaClient } from '@aws-sdk/client-lambda';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -54,6 +55,8 @@ export interface WorkerClients {
   readonly sqs?: Pick<SQSClient, 'send'>;
   readonly secrets?: SecretsClientLike;
   readonly lambda?: Pick<LambdaClient, 'send'>;
+  /** T-759: the ECS client of the runner's launcher. */
+  readonly ecs?: Pick<ECSClient, 'send'>;
   readonly fetch?: (url: string, init?: RequestInit) => Promise<Response>;
 }
 

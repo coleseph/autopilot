@@ -88,7 +88,7 @@ export const accessFixtures: Record<string, RouteFixture> = {
   },
   // The attempt token is checked by the service, so a matrix caller gets 401.
   'auto_attempt.bundle': { passStatus: 401 },
-  'auto_attempt.submit_intent': { passStatus: 401 },
+  'auto_attempt.submit_intent': { body: { checkClass: 'none' }, passStatus: 401 },
   'auto_attempt.result': {
     body: { outcome: 'aborted', challenge: null, endHost: null, filled: 0, needsYou: 0, issues: 0 },
     passStatus: 401,

@@ -5,6 +5,7 @@
  */
 import {
   applyAutoFlag,
+  reconcileRoleSearch,
   refreshRoleSearch,
   staleSearchRoles,
   type DataAccess,
@@ -214,8 +215,10 @@ describe.skipIf(DATABASE_URL === undefined)('start_roles (T-865 part 1)', () => 
        VALUES ($1, 0, ARRAY['payment_request'], now(), 'h')`,
       [jobId],
     );
-    expect((await start(role))?.hidden).toBe(true);
+    // T-961: an automatic flag on the only copy takes the role out of search, so it has no start row.
+    expect((await start(role))?.hidden ?? true).toBe(true);
     await q(`UPDATE posting_report_flags SET auto_cleared_at = now() WHERE job_id = $1`, [jobId]);
+    await tx((t) => reconcileRoleSearch(t, { limit: 100, traceId: 't' }));
     expect((await start(role))?.hidden).toBe(false);
   });
 
@@ -224,8 +227,9 @@ describe.skipIf(DATABASE_URL === undefined)('start_roles (T-865 part 1)', () => 
     await backfill();
     const role = await roleOf(jobId);
     await tx((t) => applyAutoFlag(t, jobId, 'h1', ['payment_request']));
-    expect((await start(role))?.hidden).toBe(true);
+    expect((await start(role))?.hidden ?? true).toBe(true);
     await clearPostingFlagForTest(tdb.pool, jobId);
+    await tx((t) => reconcileRoleSearch(t, { limit: 100, traceId: 't' }));
     expect((await start(role))?.hidden).toBe(false);
   });
 

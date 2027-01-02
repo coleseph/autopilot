@@ -196,3 +196,28 @@ read it, which takes up to one cadence (26.4 hours). The first load of many boar
 
 Release order: the migration only adds. `app_ops_snapshot` keeps today's definition of a fresh board until part 4
 (it then reads `read_ok_at`, not before part 1 has been live for two days).
+
+## Crawl board actions (T-828 part 3)
+
+`/crawl` lists paused boards; "Find a board" (`/crawl/board`) opens one board by system and slug. Admin role only; every action needs a ticket reference, is recorded as a board event and as an audit row (`crawl.recheck`, `crawl.pause`, `crawl.retire`, `crawl.restore`, actor `support:<staff>`), and is limited to 20 an hour per person (60 for recheck).
+
+| Action  | Effect                                                                                                                                                                                                                   | Refused when               |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| Recheck | The board is due now (host budget and holds still apply).                                                                                                                                                                | paused, retired            |
+| Pause   | 7, 30 or 90 days, reason `operator`. A refresh already running writes nothing (the lease number is raised).                                                                                                              | paused, retired            |
+| Retire  | You type the slug again. The board stops being read; other boards of the same system that share the company, or list postings stored under another board, are read in full at once and take over the postings they list. | retired                    |
+| Restore | Only for a retirement by an operator. The next listing is read in full.                                                                                                                                                  | not retired by an operator |
+
+A board an operator retired is brought back by nothing else: not a good health probe, not the feed pass. The jobs nobody took over are closed (reason `board_retired`, 500 a transaction) by the `crawl.measures` job once every sibling board has read since the retirement, or after 24 hours; they are not counted in the closed-within-36-hours measure. A restore before that closes nothing.
+
+Before the first real retirement in production, count how many boards a retirement would wake. Retire makes every board of the same system with `elsewhere_count > 0` due at once (on Greenhouse that can be thousands), so read the number first and retire at a quiet hour if it is large:
+
+```sql
+SELECT ats, count(*) FROM company_boards WHERE elsewhere_count > 0 AND retired_at IS NULL GROUP BY ats ORDER BY 2 DESC;
+```
+
+A person who adds a board an operator retired is told "We cannot read that kind of page yet" (the closed code `unsupported`) and gets no row, so the retirement cannot be undone by adding the page again. Only Restore brings it back.
+
+## The crawler page (T-828 part 3)
+
+`/crawl` (admin role) shows, from `crawl_measures` (so opening it costs nothing): totals, the four measures per system with the counts behind each percentage and the state in words, and the last hour of each of the last 30 days. It reads live: failing boards by reason with a sentence for each code, the 50 worst boards by open jobs affected (a link opens the board), and the backlogs (due boards by lane, details waiting). The page says when the numbers were measured and warns when they are older than the job's schedule allows. A system with fewer than 20 active boards shows "no data", never 0% or 100%. The age of the oldest job at each step after the crawl is not on the page yet.

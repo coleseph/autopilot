@@ -23,6 +23,8 @@ const FORMS: readonly (readonly [string, string])[] = [
   ['https://jobs.lever.co/Acme/0f0a1b2c-1111-4222-8333-444455556666', 'ats:lever:acme'],
   ['https://jobs.lever.co/acme/0f0a1b2c-1111-4222-8333-444455556666/apply', 'ats:lever:acme'],
   ['https://api.lever.co/v0/postings/acme', 'ats:lever:acme'],
+  ['https://jobs.eu.lever.co/Acme', 'ats:lever:eu:acme'],
+  ['https://api.eu.lever.co/v0/postings/acme?mode=json', 'ats:lever:eu:acme'],
   ['https://api.lever.co/v0/postings/acme?mode=json', 'ats:lever:acme'],
   ['https://jobs.ashbyhq.com/Acme', 'ats:ashby:Acme'],
   ['https://jobs.ashbyhq.com/acme', 'ats:ashby:acme'],
@@ -121,9 +123,11 @@ describe('the identity of a source (T-971 AC 1)', () => {
       expect(sourceOf(source.url)?.key, source.url).toBe(source.key);
       if (source.kind === 'ats') {
         seen.add(source.ats);
-        expect(source.url).toBe(boardUrlOf(source.ats, source.slug));
+        expect(source.url).toBe(boardUrlOf(source.ats, source.slug, source.region));
         // The registry row of the board has the same key as any address of it.
-        expect(boardSourceKey({ ats: source.ats, slug: source.slug })).toBe(source.key);
+        expect(boardSourceKey({ ats: source.ats, slug: source.slug, url: source.url })).toBe(
+          source.key,
+        );
       } else {
         expect(boardSourceKey({ ats: 'jsonld', slug: `www.${source.host}`, url })).toBe(source.key);
       }

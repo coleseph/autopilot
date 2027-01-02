@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-191 tables, 2093 columns: 5 S3, 114 S2, 1138 S1, 836 S0.
+199 tables, 2153 columns: 5 S3, 114 S2, 1176 S1, 858 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -164,6 +164,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_runs`](#send_pilot_runs) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_run_measures`](#send_pilot_run_measures) | Platform | system | yes | S1 | T-759 | kept |
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
@@ -194,15 +195,22 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`mail_addresses`](#mail_addresses) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_rule_targets`](#mail_rule_targets) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_address_hashes`](#mail_address_hashes) | Inbox | system | yes | S2 | T-1014 | for good: an address is never given twice |
+| [`mail_address_refusals`](#mail_address_refusals) | Inbox | global | no | S0 | T-1014 | with the board |
 | [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`saved_search_boards`](#saved_search_boards) | Job search | system | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
 | [`source_finder_reports`](#source_finder_reports) | Discovery | global | no | S0 | T-971 | kept |
+| [`start_role_cards`](#start_role_cards) | Discovery | global | no | S0 | T-865 | a view over start_roles and the posting tables: no copy is kept |
 | [`fill_switches`](#fill_switches) | Platform | system | yes | S1 | T-754 | kept |
 | [`fill_pilot_results`](#fill_pilot_results) | Platform | system | yes | S1 | T-754 | kept |
 | [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`step_fill_sessions`](#step_fill_sessions) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`step_fills`](#step_fills) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`step_fill_checks`](#step_fill_checks) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`fill_notices_seen`](#fill_notices_seen) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
 | [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
 | [`event_booths`](#event_booths) | Events | system | yes | S1 | T-837 | with the event |
@@ -838,6 +846,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `gone_count` | S0 |  | reads in a row that found the board gone (404 or 410); a clean read clears it (T-829) |
 | `gone_first_at` | S0 |  | when the first of those reads happened |
 | `retired_reason` | S0 |  | gone or errors; null for a board retired before T-829 |
+| `retired_by` | S0 |  | health, feed_off or operator; only an operator restore brings an operator retirement back |
 | `read_ok_at` | S0 |  | when a listing of this board was last read well; never set by a claim or a probe (T-828) |
 | `fail_reason` | S0 |  | reason of the last failed check, a code from the closed list, never text (T-828) |
 | `failing_since` | S0 |  | when the current run of failed checks began (T-828) |
@@ -2995,6 +3004,25 @@ Watched pilot runs (T-959): ids and verdicts only, no answers. Append-only.
 | `trace_id` | S1 |  |  |
 | `recorded_at` | S0 |  |  |
 
+#### send_pilot_run_measures
+
+Owner **system** · RLS **yes** · item T-759 · retention: kept
+
+What a watched runner attempt cost (T-759 AC 8): numbers and closed words only, no person and no answer. Append-only; written only by app_record_pilot_measure.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `attempt_id` | S1 |  |  |
+| `runner_minutes` | S0 |  | from the attempt's start to its end, computed by the definer |
+| `image_bytes` | S0 |  | size of the runner image, given by the operator |
+| `check_met` | S0 |  | none \| captcha \| email_code \| login_wall \| other |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
+
 #### send_pilot_reviews
 
 Owner **system** · RLS **yes** · item T-959 · retention: kept
@@ -3595,6 +3623,18 @@ Written only by app_mail_address_claim, which also makes the mail_addresses row.
 |---|---|---|---|
 | `address_hash` | S2 | H | keyed hash of an address we gave out; no person, no time |
 
+#### mail_address_refusals
+
+Owner **global** · RLS **no** · item T-1014 · retention: with the board
+
+T-1014: the next form of this board starts with the plain address. No person and no time in it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `board_id` | S0 |  | the board whose form took the plain address after refusing another one |
+| `way` | S0 |  | application (our mail domain) \| forwarding (an address with a tag) |
+| `domain` | S0 |  | the refused mail domain, so a new one starts afresh; empty for a tag |
+
 ### Job search
 
 #### user_role_marks
@@ -3628,6 +3668,7 @@ T-963: matched as jobs arrive, never by re-running every search. At most 25 per 
 | `by_push` | S1 |  |  |
 | `paused` | S1 |  |  |
 | `seen_seq` | S1 |  | how far through the job index this search has been matched |
+| `boards_checked_at` | S1 |  | when the boards this search covers were last listed (T-963 demand) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -3647,6 +3688,19 @@ T-963: one row per person and role, so a job found by three searches, or posted 
 | `read_at` | S1 |  |  |
 | `emailed_at` | S1 |  |  |
 | `pushed_at` | S1 |  |  |
+
+#### saved_search_boards
+
+Owner **system** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-963: at most 20 boards a search; read only by app_crawl_board_demand, so a live search makes its boards count as in demand. No name or text of a search.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `search_id` | S1 |  | the live search; the row goes with it |
+| `board_id` | S0 |  | a board with open jobs the search covers |
+| `user_id` | S1 |  | RLS key |
+| `roles` | S1 |  | how many of its open roles the search covers |
 
 ### Discovery
 
@@ -3707,6 +3761,22 @@ One row per week. Counts only. Kept, so one week can be compared with the last.
 | `week_start` | S0 |  | the Monday (UTC) the week starts |
 | `figures` | S0 |  | counts by finder and reason, dead share, budget use; no address, company or user |
 | `created_at` | S0 |  |  |
+
+#### start_role_cards
+
+Owner **global** · RLS **no** · item T-865 · retention: a view over start_roles and the posting tables: no copy is kept
+
+Facts about a posting that a visitor may be shown: no text, no link, no hidden role (T-865 D6, D-32).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_id` | S0 |  |  |
+| `title` | S0 |  |  |
+| `company` | S0 |  |  |
+| `place` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `posted_at` | S0 |  |  |
 
 ### Platform
 
@@ -3770,6 +3840,75 @@ T-1011: one press covers one application at one version. At most one pending and
 | `settled_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### step_fill_sessions
+
+Owner **user** · RLS **yes** · item T-754 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-754: one open session per application, pinned to the form the person opened. No address, title or text of a page.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `system` | S0 |  | one of the seven person-sends systems |
+| `tenant` | S1 |  | the employer's name in the vendor's address, from the job the person opened |
+| `job_ref` | S1 |  | the vendor's job reference, from the job the person opened |
+| `opened_at` | S1 |  |  |
+| `last_press_at` | S1 |  | the person's last press of Fill this step |
+| `trusted_press_at` | S1 |  | the person's own press in the page after our last fill; never where or on what |
+| `ended_at` | S1 |  |  |
+| `ended_reason` | S1 |  | site_confirmed \| user_reported \| check \| blocked \| closed_tab \| off_tenant \| permission_removed \| timeout \| stopped \| superseded |
+| `trace_id` | S1 |  |  |
+
+#### step_fills
+
+Owner **user** · RLS **yes** · item T-754 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-754: one row per press: four counts and keys. No label, no value, no page text.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `session_id` | S1 |  |  |
+| `step_no` | S1 |  | counted by the server |
+| `filled` | S1 |  |  |
+| `had_value` | S1 |  | fields that already held something and were left alone |
+| `yours` | S1 |  | questions left for the person, as a number |
+| `never_filled` | S1 |  |  |
+| `s3_keys` | S1 |  | keys of sensitive answers filled; the key, never the answer (none today) |
+| `trace_id` | S1 |  |  |
+| `created_at` | S1 |  |  |
+
+#### step_fill_checks
+
+Owner **user** · RLS **yes** · item T-754 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-754 D16: a visible bot check or block page was met for this application; filling stops there for good.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `application_id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | check \| blocked |
+| `seen_at` | S1 |  |  |
+
+#### fill_notices_seen
+
+Owner **user** · RLS **yes** · item T-754 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-754: the person read the notice that a site may save what is typed before Submit.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `system` | S0 |  |  |
+| `notice_version` | S0 |  |  |
+| `seen_at` | S1 |  |  |
 
 ### Events
 
@@ -3883,6 +4022,7 @@ Writes only through definers (T-837 part 2); the employer role holds no grant.
 | `checked_in_at` | S1 |  |  |
 | `code_ref` | S1 |  | random reference behind the QR code; not a name |
 | `device_check` | S1 |  | result of the device test, at most 1 KB |
+| `reminders_sent` | S1 |  | which of week \| day \| hour went out |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

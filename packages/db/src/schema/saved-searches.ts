@@ -14,6 +14,8 @@ import {
   index,
   jsonb,
   pgTable,
+  primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -22,6 +24,7 @@ import {
 import { TZ, pk, timestamps } from './columns.js';
 import { users } from './identity.js';
 import { jobRoles } from './job-roles.js';
+import { companyBoards } from './discovery.js';
 
 /** saved_searches (user, T-963). Retention: until the user deletes it or the account (crypto-shred, D-16). */
 export const savedSearches = pgTable(
@@ -38,6 +41,7 @@ export const savedSearches = pgTable(
     byPush: boolean('by_push').default(false).notNull(), // S1
     paused: boolean('paused').default(false).notNull(), // S1
     seenSeq: bigint('seen_seq', { mode: 'number' }).default(0).notNull(), // S1
+    boardsCheckedAt: timestamp('boards_checked_at', TZ), // S1; T-963: when `saved_search_boards` was last refreshed
     ...timestamps(),
   },
   (t) => [
@@ -45,6 +49,10 @@ export const savedSearches = pgTable(
     // The matcher walks the live searches in order of how far behind they are.
     index('saved_searches_live_idx')
       .on(t.seenSeq)
+      .where(sql`not paused`),
+    // T-963: the live searches whose boards are due for a refresh, never-checked first.
+    index('saved_searches_boards_due_idx')
+      .on(sql`${t.boardsCheckedAt} nulls first`)
       .where(sql`not paused`),
     check('saved_searches_cadence_ck', sql`${t.cadence} in ('instant', 'daily', 'weekly')`),
     check('saved_searches_name_ck', sql`char_length(${t.name}) between 1 and 80`),
@@ -73,5 +81,32 @@ export const savedSearchAlerts = pgTable(
     index('saved_search_alerts_user_found_idx').on(t.userId, t.foundAt),
     index('saved_search_alerts_search_idx').on(t.searchId),
     index('saved_search_alerts_role_idx').on(t.roleId),
+  ],
+);
+
+/**
+ * saved_search_boards (user, T-963): the boards (at most 20) of the open jobs a live search covers.
+ * Read only by `app_crawl_board_demand`, so a live search makes its boards count as in demand.
+ * Retention: with the search or the account (cascade).
+ */
+export const savedSearchBoards = pgTable(
+  'saved_search_boards',
+  {
+    searchId: uuid('search_id')
+      .notNull()
+      .references(() => savedSearches.id, { onDelete: 'cascade' }), // S1
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => companyBoards.id, { onDelete: 'cascade' }), // S0
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    roles: smallint('roles').notNull(), // S1
+  },
+  (t) => [
+    primaryKey({ name: 'saved_search_boards_pk', columns: [t.searchId, t.boardId] }),
+    index('saved_search_boards_board_idx').on(t.boardId),
+    index('saved_search_boards_user_idx').on(t.userId),
+    check('saved_search_boards_roles_ck', sql`${t.roles} > 0`),
   ],
 );

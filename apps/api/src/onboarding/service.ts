@@ -14,7 +14,10 @@ import { eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import type { AiConsentService } from '../ai-consent/types';
 import type { AnswersService } from '../answers/types';
-import { firstRunDone, stepChecks } from './checks';
+import { firstRunDone, stepChecks, type StepCheck } from './checks';
+
+/** Steps whose card is the work itself: the server ticks them once their check holds. */
+const SERVER_TICKED = ['resume', 'fact_review'] as const satisfies readonly OnboardingStep[];
 import type { OnboardingService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
@@ -23,6 +26,7 @@ async function outcomes(
   tx: Tx,
   userId: string,
   consent: Pick<AiConsentService, 'status'>,
+  checks: Partial<Record<OnboardingStep, StepCheck>>,
 ): Promise<Map<OnboardingStep, StepOutcome>> {
   const rows = await tx
     .select({ step: onboardingSteps.step, outcome: onboardingSteps.outcome })
@@ -51,6 +55,12 @@ async function outcomes(
   // The first jobs are shown, not pressed (T-853 D1): the server ticks them once the run has finished.
   if (!out.has('first_results') && (await firstRunDone(tx, userId)))
     out.set('first_results', 'done');
+  // Done in place, so ticked by the server when the data is there (T-853 part 3), never by a press.
+  // Last, so that data never counts as passing the AI question above.
+  for (const step of SERVER_TICKED) {
+    const check = checks[step];
+    if (!out.has(step) && check !== undefined && (await check(tx, userId))) out.set(step, 'done');
+  }
   return out;
 }
 
@@ -60,7 +70,7 @@ export function createOnboardingService(deps: {
 }): OnboardingService {
   const checks = stepChecks(deps.answers);
   const view = async (tx: Tx, userId: string): Promise<OnboardingView> =>
-    buildView(await outcomes(tx, userId, deps.aiConsent));
+    buildView(await outcomes(tx, userId, deps.aiConsent, checks));
 
   return {
     get: (tx, userId) => view(db(tx), userId),
@@ -69,7 +79,7 @@ export function createOnboardingService(deps: {
       const tx = db(utx);
       // The answer is given through /v1/ai-consent, never recorded as a stepper outcome.
       if (stepId === 'ai_consent') throw new AppError('conflict', 'answered_elsewhere');
-      const current = await outcomes(tx, userId, deps.aiConsent);
+      const current = await outcomes(tx, userId, deps.aiConsent, checks);
       try {
         assertCanRecord(current, stepId, outcome);
       } catch (e) {

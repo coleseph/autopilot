@@ -39,12 +39,18 @@ export interface ExecuteDeps {
    * T-959 switch is on. Absent or false, every check stops the fill as before.
    */
   readonly passiveChecksOpen?: boolean;
+  /**
+   * T-1014: a second value for a text field, by signature, used when the form marks the first one as
+   * wrong before anything was submitted. Approved together with the first one. Used once in a run
+   * and for all of these fields together, so that "email" and "repeat your email" stay the same.
+   */
+  readonly fallbacks?: ReadonlyMap<string, string>;
 }
 
 export interface FillIssue {
   readonly signature: string;
   readonly label: string;
-  readonly reason: Exclude<TraceOutcome, 'filled'>;
+  readonly reason: Exclude<TraceOutcome, 'filled' | 'fell_back'>;
 }
 
 export type FillResult =
@@ -52,6 +58,8 @@ export type FillResult =
       readonly status: 'filled' | 'partial';
       readonly filled: readonly string[];
       readonly issues: readonly FillIssue[];
+      /** The form refused the first value of these fields, and they now hold the second one. */
+      readonly fellBack: readonly string[];
       readonly trace: FillTrace;
     }
   | {
@@ -139,6 +147,8 @@ interface StepState {
   readonly trace: FillTrace;
   readonly filled: string[];
   readonly issues: FillIssue[];
+  /** Fields that hold their second value. Filled once in a run, or not at all. */
+  readonly fellBack: string[];
   readonly deps: ExecuteDeps;
 }
 
@@ -179,7 +189,7 @@ async function fillVisible(
     event(outcome);
     pending.delete(signature);
     if (outcome === 'filled') filled.push(signature);
-    else issues.push({ signature, label: op.label, reason: outcome });
+    else if (outcome !== 'fell_back') issues.push({ signature, label: op.label, reason: outcome });
     // A challenge can appear in reaction to input (e.g. after the email field): stop at once.
     const appeared = stoppingChallenges(
       detectChallenges(await driver.snapshot()),
@@ -188,6 +198,68 @@ async function fillVisible(
     if (appeared.length > 0) return appeared;
   }
   return [];
+}
+
+/**
+ * Puts the second values in when the form refuses a first one. Returns the signatures it changed, or
+ * none: no refusal, or one of the fields is on a step that was left, where it cannot be changed too.
+ * Then the refusal stays on the page and the person gets the form.
+ */
+async function fallBack(
+  driver: BrowserDriver,
+  snap: DomSnapshot,
+  live: FormSchema,
+  pending: Map<string, FillOp>,
+  st: StepState,
+): Promise<string[]> {
+  const second = st.deps.fallbacks ?? new Map<string, string>();
+  const typed = st.filled.filter((s) => second.has(s));
+  const fields = bySignature(live);
+  const places = typed.map((s) => fields.get(s)?.[0]?.locator);
+  const refused = new Set(snap.controls.filter((c) => c.invalid).map((c) => c.selector));
+  if (!places.some((l) => l !== undefined && refused.has(l.selector))) return [];
+  if (!places.every((l) => l?.visible === true)) return [];
+  for (const [i, signature] of typed.entries()) {
+    let outcome: TraceOutcome = 'fell_back';
+    try {
+      await driver.typeText(places[i]?.selector ?? '', second.get(signature) ?? '');
+    } catch {
+      outcome = 'error';
+      st.issues.push({
+        signature,
+        label: fields.get(signature)?.[0]?.label ?? '',
+        reason: outcome,
+      });
+    }
+    st.trace.events.push({
+      at: Date.now(),
+      step: st.step,
+      signature,
+      op: 'type',
+      sensitivity: 'S2',
+      outcome,
+    });
+  }
+  for (const [signature, op] of pending) {
+    const value = second.get(signature);
+    if (op.kind === 'type' && value !== undefined) pending.set(signature, { ...op, value });
+  }
+  return typed;
+}
+
+/** After the fields of a step, and again on the next page: some forms only look when it is left. */
+async function secondValues(
+  driver: BrowserDriver,
+  spec: PageSpec,
+  pending: Map<string, FillOp>,
+  st: StepState,
+  seen?: DomSnapshot,
+): Promise<Challenge[]> {
+  if (st.fellBack.length > 0 || !st.filled.some((s) => st.deps.fallbacks?.has(s))) return [];
+  const now = seen ?? (await driver.snapshot());
+  st.fellBack.push(...(await fallBack(driver, now, spec.parseForm(now), pending, st)));
+  if (st.fellBack.length === 0) return [];
+  return stoppingChallenges(detectChallenges(await driver.snapshot()), st.deps.passiveChecksOpen);
 }
 
 function stopForChallenge(challenges: Challenge[], filled: string[], trace: FillTrace): FillResult {
@@ -205,6 +277,7 @@ export async function executeFillPlan(
   const pending = new Map(plan.ops.map((o) => [o.signature, o]));
   const filled: string[] = [];
   const issues: FillIssue[] = [];
+  const fellBack: string[] = [];
   const maxSteps = deps.maxSteps ?? 10;
   const shoot = async (label: string, schema: FormSchema) => {
     if (!deps.screenshots) return;
@@ -221,13 +294,11 @@ export async function executeFillPlan(
     const live = spec.parseForm(snap);
     if (step === 0) await shoot('before', live);
     const fields = bySignature(live);
-    const appeared = await fillVisible(driver, fields, pending, {
-      step,
-      trace,
-      filled,
-      issues,
-      deps,
-    });
+    const st: StepState = { step, trace, filled, issues, fellBack, deps };
+    const before = await secondValues(driver, spec, pending, st, snap);
+    if (before.length > 0) return stopForChallenge(before, filled, trace);
+    const visible = await fillVisible(driver, fields, pending, st);
+    const appeared = visible.length > 0 ? visible : await secondValues(driver, spec, pending, st);
     if (appeared.length > 0) return stopForChallenge(appeared, filled, trace);
     const next = pending.size > 0 ? spec.nextStep(snap) : null;
     if (next === null) {
@@ -246,13 +317,13 @@ export async function executeFillPlan(
         issues.push({ signature, label: op.label, reason });
       }
       await shoot('after', live);
-      return { status: issues.length ? 'partial' : 'filled', filled, issues, trace };
+      return { status: issues.length ? 'partial' : 'filled', filled, issues, fellBack, trace };
     }
     await driver.click(next);
   }
   for (const [signature, op] of pending)
     issues.push({ signature, label: op.label, reason: 'field_missing' });
-  return { status: 'partial', filled, issues, trace };
+  return { status: 'partial', filled, issues, fellBack, trace };
 }
 
 /** Moves a multi-step form back to its last step after a fill (submit lives there). */
