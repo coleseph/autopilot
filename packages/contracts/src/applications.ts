@@ -5,6 +5,7 @@
  * outbox and the DBOS system tables never hold S2/S3 values.
  */
 import { z } from 'zod';
+import { eventReminderPayload } from './outbox-events.js';
 import { visibilityEndingPayload } from './outbox-visibility.js';
 import { DeviceBrowserSchema, DeviceOsSchema } from './devices.js';
 import { AtsKindSchema } from './sources.js';
@@ -464,6 +465,7 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  'notify.event_reminder': eventReminderPayload(TraceCarrierPayloadSchema),
   /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
   'gmail.sync': z
     .object({

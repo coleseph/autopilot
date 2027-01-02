@@ -204,7 +204,10 @@ async function next(
   if (got === 'stopped') return { idle: 'stopped' };
   if (got === null) return { idle: 'nothing_waiting' };
   try {
-    return { attempt: { ...(await buildBundle(opts, got.claimed, traceId)), token: got.token } };
+    const bundle = await buildBundle(opts, got.claimed, traceId);
+    // The extension cannot use a second address yet (T-1014), so it is not given one.
+    delete bundle.fallbacks;
+    return { attempt: { ...bundle, token: got.token } };
   } catch (err) {
     if (!(err instanceof Refused)) throw err;
     await bundleRefused(opts, who, got.token, got.claimed.applicationId, err);

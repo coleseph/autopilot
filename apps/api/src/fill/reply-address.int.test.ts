@@ -20,7 +20,7 @@ import {
   type TestDatabase,
 } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { planInTx } from './plan';
+import { planInTx, planWithContext } from './plan';
 
 const ADDRESS = 'jane.k7m2q9xa@replies.example.test';
 const SCHEMA: FormSchema = {
@@ -101,6 +101,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the reply address in a fill
     expect((await plan()).ops).toMatchObject([
       { signature: 'gh:email', kind: 'type', value: ADDRESS },
     ]);
+    const { fallbacks } = await data.withUserTx(user, (tx) =>
+      planWithContext(tx, user, application, SCHEMA, key),
+    );
+    expect(fallbacks).toEqual([{ signature: 'gh:email', value: 'jane@example.test' }]);
     const audit = await tdb.pool.query('SELECT action FROM audit_events');
     expect(audit.rows).toEqual([]);
   });

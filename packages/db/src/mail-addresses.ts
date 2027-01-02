@@ -32,6 +32,12 @@ export const mailAddressRef = (userId: string, id: string): FieldRef => ({
   rowId: id,
 });
 
+/** The account's plain address, as an answer names it. */
+export const PLAIN_EMAIL_REF = 'account:email';
+/** An answer that carries an address whose replies we see. A form may refuse it. */
+export const isReplyAddressRef = (ref: string | null): boolean =>
+  ref !== null && /^(mail_address|jobs_email):/.test(ref);
+
 const hex = (value: string) => sql`decode(${value}, 'hex')`;
 
 /** Every address the person has, the newest first. */
@@ -149,22 +155,70 @@ export async function setReplyAddressChoice(
 export async function replyEmailRef(
   tx: Tx,
   userId: string,
-  application: { readonly ats: string; readonly profileId: string | null },
+  application: {
+    readonly ats: string;
+    readonly profileId: string | null;
+    readonly jobId: string;
+  },
 ): Promise<string | null> {
   const choice = await readReplyAddressChoice(tx, userId);
   if (choice === null) return null;
-  const res = await tx.execute<{ id: string }>(sql`
-    SELECT id FROM mail_addresses
+  const res = await tx.execute<{ id: string; domain: string }>(sql`
+    SELECT id, domain FROM mail_addresses
      WHERE user_id = ${userId} AND way = 'application' AND state = 'active' AND replaced_at IS NULL`);
   const id = res.rows[0]?.id;
+  const refusals = await tx.execute<{ way: MailWay }>(sql`
+    SELECT r.way FROM mail_address_refusals r JOIN jobs j ON j.board_id = r.board_id
+     WHERE j.id = ${application.jobId} AND r.domain IN ('', ${res.rows[0]?.domain ?? ''})`);
+  const refused = (way: MailWay) => refusals.rows.some((r) => r.way === way);
   const kind = applicationEmail({
     ats: application.ats,
     choice,
     hasApplicationAddress: id !== undefined,
+    refusedHere: { application: refused('application'), forwarding: refused('forwarding') },
   });
   if (kind === 'application') return `mail_address:${String(id)}`;
   // The tag belongs to the profile, so without one there is no tag to use.
   return kind === 'jobs' && application.profileId !== null
     ? `jobs_email:${application.profileId}`
     : null;
+}
+
+/** The answers of an application that carry an address we see replies to. */
+const OURS = sql`(starts_with(answer_ref, 'mail_address:') OR starts_with(answer_ref, 'jobs_email:'))`;
+
+/**
+ * The form refused the address of this application before Submit, took the plain one and was sent
+ * (T-1013 section 4.2). The application's answers then name the plain address, as the record of what
+ * was sent, and the board is noted without the person. Null when the application never had another
+ * address, whatever the runner says. `first` is false when the board was known already.
+ */
+export async function recordPlainAddressUsed(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+): Promise<{ readonly way: MailWay; readonly first: boolean } | null> {
+  const found = await tx.execute<{ ref: string; board_id: string | null }>(sql`
+    SELECT aa.answer_ref AS ref, j.board_id
+      FROM application_answers aa
+      JOIN applications a ON a.id = aa.application_id
+      JOIN jobs j ON j.id = a.job_id
+     WHERE aa.application_id = ${applicationId} AND aa.user_id = ${userId} AND ${OURS}
+     ORDER BY aa.answer_ref DESC LIMIT 1`);
+  const row = found.rows[0];
+  if (row === undefined) return null;
+  await tx.execute(sql`
+    UPDATE application_answers SET answer_ref = ${PLAIN_EMAIL_REF}
+     WHERE application_id = ${applicationId} AND user_id = ${userId} AND ${OURS}`);
+  const [kind, id] = row.ref.split(':');
+  const way: MailWay = kind === 'mail_address' ? 'application' : 'forwarding';
+  if (row.board_id === null) return { way, first: false };
+  const domain =
+    way === 'forwarding'
+      ? sql`''`
+      : sql`(SELECT domain FROM mail_addresses WHERE id = ${id ?? ''} AND user_id = ${userId})`;
+  const added = await tx.execute(sql`
+    INSERT INTO mail_address_refusals (board_id, way, domain)
+    VALUES (${row.board_id}, ${way}, ${domain}) ON CONFLICT DO NOTHING RETURNING way`);
+  return { way, first: added.rows.length > 0 };
 }

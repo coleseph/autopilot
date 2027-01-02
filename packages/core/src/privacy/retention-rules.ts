@@ -958,6 +958,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'saved_search_boards',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'mail_addresses',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -971,6 +976,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'mail_address_hashes',
     register: 'for good: an address is never given twice',
     rule: { kind: 'keep', reason: 'a keyed hash without a person, so that nobody gets it again' },
+  },
+  {
+    table: 'mail_address_refusals',
+    register: 'with the board',
+    rule: { kind: 'keep', reason: 'a board and what its form refused, without a person or a time' },
   },
   {
     table: 'employer_answers',

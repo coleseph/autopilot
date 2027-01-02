@@ -8,6 +8,7 @@ import {
   ACTOR_LABEL,
   LANE_LABEL,
   OWN_SEND_LABEL,
+  REPLIES_TO_INBOX_NOTE,
   STATE_LABEL,
   clampScore,
   loadApplication,
@@ -111,6 +112,7 @@ function DetailBody({
         </Stack>
       </Section>
       <Section title="Linked emails">
+        {app.repliesToInbox ? <Text>{REPLIES_TO_INBOX_NOTE}</Text> : null}
         {app.emails.length === 0 ? (
           <Text>No emails are linked to this application.</Text>
         ) : (

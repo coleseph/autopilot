@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-196 tables, 2137 columns: 5 S3, 114 S2, 1164 S1, 854 S0.
+198 tables, 2146 columns: 5 S3, 114 S2, 1169 S1, 858 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -194,9 +194,11 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`mail_addresses`](#mail_addresses) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_rule_targets`](#mail_rule_targets) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_address_hashes`](#mail_address_hashes) | Inbox | system | yes | S2 | T-1014 | for good: an address is never given twice |
+| [`mail_address_refusals`](#mail_address_refusals) | Inbox | global | no | S0 | T-1014 | with the board |
 | [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`saved_search_boards`](#saved_search_boards) | Job search | system | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
 | [`source_finder_reports`](#source_finder_reports) | Discovery | global | no | S0 | T-971 | kept |
@@ -3604,6 +3606,18 @@ Written only by app_mail_address_claim, which also makes the mail_addresses row.
 |---|---|---|---|
 | `address_hash` | S2 | H | keyed hash of an address we gave out; no person, no time |
 
+#### mail_address_refusals
+
+Owner **global** · RLS **no** · item T-1014 · retention: with the board
+
+T-1014: the next form of this board starts with the plain address. No person and no time in it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `board_id` | S0 |  | the board whose form took the plain address after refusing another one |
+| `way` | S0 |  | application (our mail domain) \| forwarding (an address with a tag) |
+| `domain` | S0 |  | the refused mail domain, so a new one starts afresh; empty for a tag |
+
 ### Job search
 
 #### user_role_marks
@@ -3637,6 +3651,7 @@ T-963: matched as jobs arrive, never by re-running every search. At most 25 per 
 | `by_push` | S1 |  |  |
 | `paused` | S1 |  |  |
 | `seen_seq` | S1 |  | how far through the job index this search has been matched |
+| `boards_checked_at` | S1 |  | when the boards this search covers were last listed (T-963 demand) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -3656,6 +3671,19 @@ T-963: one row per person and role, so a job found by three searches, or posted 
 | `read_at` | S1 |  |  |
 | `emailed_at` | S1 |  |  |
 | `pushed_at` | S1 |  |  |
+
+#### saved_search_boards
+
+Owner **system** · RLS **yes** · item T-963 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-963: at most 20 boards a search; read only by app_crawl_board_demand, so a live search makes its boards count as in demand. No name or text of a search.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `search_id` | S1 |  | the live search; the row goes with it |
+| `board_id` | S0 |  | a board with open jobs the search covers |
+| `user_id` | S1 |  | RLS key |
+| `roles` | S1 |  | how many of its open roles the search covers |
 
 ### Discovery
 
@@ -3977,6 +4005,7 @@ Writes only through definers (T-837 part 2); the employer role holds no grant.
 | `checked_in_at` | S1 |  |  |
 | `code_ref` | S1 |  | random reference behind the QR code; not a name |
 | `device_check` | S1 |  | result of the device test, at most 1 KB |
+| `reminders_sent` | S1 |  | which of week \| day \| hour went out |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
