@@ -129,6 +129,36 @@ describe('T-409 runner (fixture, ENV=test)', () => {
     expect(fake.log).toEqual(['bundle', 'result']);
   });
 
+  it.each([
+    ['?refuse-email=@replies.example.test', 'submitted', true],
+    ['', 'submitted', false],
+    // Both addresses are refused: nothing is sent, and the person gets the form.
+    ['?refuse-email=.test', 'aborted', true],
+  ] as const)('T-1014: a form that refuses the reply address (%s)', async (qs, outcome, fell) => {
+    const before = server.store.list().length;
+    const made = await bundleFor(server, 'standard', qs);
+    const plan = made.plan as { ops: { signature: string; label: string; value?: string }[] };
+    const email = plan.ops.find((o) => /email/i.test(o.label));
+    if (email === undefined) throw new Error('the form has no email field');
+    email.value = 'jane.k7m2q9xa@replies.example.test';
+    const fallbacks = [{ signature: email.signature, value: 'jane@plain.example.test' }];
+    const fake = fakeApi({ ...made, fallbacks }, { allowed: true, policyVersion: 'lane-v1' });
+    const { result: out } = await runAttempt({
+      api: fake.api,
+      adapters,
+      open: opener(browser, { deployment, logger: quiet }),
+      deployment,
+      logger: quiet,
+    });
+    expect(out).toMatchObject({ outcome, ...(fell ? { plainAddressUsed: true } : {}) });
+    expect('plainAddressUsed' in out).toBe(fell);
+    expect(JSON.stringify(out)).not.toContain('jane');
+    const sent = server.store.list().slice(before);
+    expect(sent.map((s) => JSON.stringify(s).includes('jane@plain.example.test'))).toEqual(
+      outcome === 'submitted' ? [fell] : [],
+    );
+  });
+
   it('a challenge after the click is reported as a challenge, never typed into', async () => {
     const fake = fakeApi(await bundleFor(server, 'challenge-email-code'), {
       allowed: true,

@@ -158,7 +158,11 @@ async function queryResolverInputs(tx: Tx, userId: string, profileId: string | n
 export async function loadResolverInputs(
   tx: Tx,
   userId: string,
-  application: { readonly profileId: string | null; readonly ats: string },
+  application: {
+    readonly profileId: string | null;
+    readonly ats: string;
+    readonly jobId: string;
+  },
 ): Promise<Map<string, IntentResolverRow>> {
   const { intents, answers, overrides, user, resume } = await queryResolverInputs(
     tx,

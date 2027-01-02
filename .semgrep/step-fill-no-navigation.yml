@@ -1,0 +1,30 @@
+rules:
+  - id: autopilot.step-fill-no-navigation
+    message: >-
+      Where the person sends (T-754, ADR-0040), our code never presses a button, submits, sends a
+      key or mouse event, moves the focus, waits or sets a timer. The only press is the one in
+      packages/ats-core/src/step/press-choice.ts, on an answer choice.
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      include:
+        - packages/ats-core/src/step/**
+        - apps/extension/src/step/**
+        - step-fill-no-navigation.ts
+      exclude:
+        - '**/*.test.ts'
+        - packages/ats-core/src/step/press-choice.ts
+    pattern-either:
+      - pattern: $X.click(...)
+      - pattern: $X.click?.(...)
+      - pattern: $X.submit(...)
+      - pattern: $X.requestSubmit(...)
+      - pattern: new SubmitEvent(...)
+      - pattern: new KeyboardEvent(...)
+      - pattern: new MouseEvent(...)
+      - pattern: new PointerEvent(...)
+      - pattern: $X.focus(...)
+      - pattern: setTimeout(...)
+      - pattern: setInterval(...)
+      - pattern: new MutationObserver(...)
+      - pattern: await $X

@@ -1,6 +1,7 @@
 /**
  * The alarms on the day's model money: refusals for budget (T-712), a route or pot at 70% of its day
- * (T-980 D6) and the empty pot of the visitors (T-863). Split out of slo-alarms.ts, whose file length
+ * (T-980 D6) and the empty pot of the visitors (T-863), and on
+ * employers' forms that refuse our mail domain (T-1014). Split out of slo-alarms.ts, whose file length
  * is at its budget; the alarm and metric builders are passed in, so the two files do not import each other.
  */
 import type * as cw from 'aws-cdk-lib/aws-cloudwatch';
@@ -47,6 +48,18 @@ export function modelBudgetAlarms(alarm: MakeAlarm, emfMetric: EmfMetric): void 
       threshold: 1,
       description:
         'The daily model budget for visitors without an account is spent: the start chat answers by rules only until midnight UTC',
+    },
+  );
+  // T-1014: our mail domain may be on a list of refused domains; people then lose their reply address.
+  alarm(
+    'mail-domain-refused',
+    emfMetric('mail.address_refused', {
+      dims: { outcome: 'application' },
+      minutes: OPS_ALARMS.mailDomainRefusedMinutes,
+    }),
+    {
+      threshold: OPS_ALARMS.mailDomainRefused,
+      description: `${String(OPS_ALARMS.mailDomainRefused)} employers in a day refuse our mail domain on their form for the first time (runbook inbound-mail.md)`,
     },
   );
 }

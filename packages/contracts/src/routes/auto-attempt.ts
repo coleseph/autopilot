@@ -57,6 +57,14 @@ export const AutoBundle = z.object({
   traceId: z.string().max(64),
   /** The FillPlan wire form (ats-core `FillPlanSchema`), validated before it leaves. */
   plan: z.record(z.string(), z.unknown()),
+  /**
+   * T-1014: the person's plain address for the fields that carry another one, used once when the form
+   * refuses that one before Submit. Beside the plan, because an older client refuses a plan with more in it.
+   */
+  fallbacks: z
+    .array(z.object({ signature: z.string().max(200), value: z.string().max(320) }))
+    .max(10)
+    .optional(),
   files: z.array(AutoBundleFile).max(10),
 });
 export type AutoBundle = z.infer<typeof AutoBundle>;
@@ -102,6 +110,8 @@ export const AutoAttemptResultBody = strict({
   filled: z.int().min(0).max(1000),
   needsYou: z.int().min(0).max(1000),
   issues: z.int().min(0).max(1000),
+  /** T-1014: the form refused the first address, and the fallback of the bundle was filled in. */
+  plainAddressUsed: z.literal(true).optional(),
   /** Set by the server when it refused the attempt; the runner sends none. */
   reasons: z.array(z.enum(AUTO_REFUSAL_REASONS)).max(20).optional(),
 });
@@ -118,3 +128,10 @@ export const autoAttemptResult = defineContract({
   bodyLimitBytes: 4 * 1024,
   externalIo: true,
 });
+
+/** The runner’s three steps, under their names in the route table. */
+export const autoAttemptRoutes = {
+  'auto_attempt.bundle': autoAttemptBundle,
+  'auto_attempt.submit_intent': autoAttemptSubmitIntent,
+  'auto_attempt.result': autoAttemptResult,
+} as const;

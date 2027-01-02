@@ -164,9 +164,9 @@ module.exports = {
       },
     },
     {
-      name: 'extension-never-submits',
+      name: 'extension-never-reaches-the-submit-step',
       comment:
-        'T-408 §8 (AC 1): the browser extension never reaches the shared submit step, and holds no server code (database, keys, model gateway). The built-bundle test checks what ships.',
+        'T-408 §8, T-957 section 7: the browser extension never reaches the submit step of the cloud runner, and holds no server code (database, keys, model gateway). The built-bundle test checks what ships.',
       severity: 'error',
       from: { path: '(^|/)apps/extension/', pathNot: '\\.test\\.ts$' },
       to: {
@@ -176,6 +176,50 @@ module.exports = {
           `${PKG}crypto/`,
           `${PKG}llm-gateway/`,
         ],
+      },
+    },
+    {
+      name: 'extension-submits-only-from-send-click',
+      comment:
+        'T-957 section 7 (AC 6): content/send-click.ts presses Submit, and only the content script entries load it.',
+      severity: 'error',
+      from: {
+        path: '(^|/)apps/extension/',
+        pathNot: '(^|/)src/content/(greenhouse|lever|ashby)\\.ts$|\\.test\\.ts$',
+      },
+      to: { path: '(^|/)apps/extension/src/content/send-click\\.ts$' },
+    },
+    {
+      name: 'extension-asks-for-a-press-only-after-go',
+      comment:
+        'T-957 section 7 (AC 6): background/send/redeem.ts asks for the press right after the server says go, and only the send worker loads it.',
+      severity: 'error',
+      from: {
+        path: '(^|/)apps/extension/',
+        pathNot: '(^|/)src/background/send/run\\.ts$|\\.test\\.ts$',
+      },
+      to: { path: '(^|/)apps/extension/src/background/send/redeem\\.ts$' },
+    },
+    {
+      name: 'step-fill-never-navigates',
+      comment:
+        'T-754 D3 (AC 1, ADR-0040 limit 1): on systems where the person sends, the step filler holds no code that can press Next, Save or Submit. Nothing it imports, directly or through other modules, may reach the form executor, the submit step, a driver with click(selector), the adapter interface, the ats-core barrel that exports them, or the send-capable content scripts. The built-bundle test checks what ships.',
+      severity: 'error',
+      from: {
+        path: [`${PKG}ats-core/src/step/`, '(^|/)apps/extension/src/step/'],
+        pathNot: '\\.test\\.ts$',
+      },
+      to: {
+        path: [
+          `${PKG}ats-core/src/run/`,
+          `${PKG}ats-core/src/driver/(dom|playwright)\\.ts$`,
+          `${PKG}ats-core/src/adapter\\.ts$`,
+          `${PKG}ats-core/src/index\\.ts$`,
+          '(^|/)apps/extension/src/content/',
+          // T-957: the worker that asks a page to press Submit after the server's go.
+          '(^|/)apps/extension/src/background/send/',
+        ],
+        reachable: true,
       },
     },
     {

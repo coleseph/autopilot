@@ -44,6 +44,7 @@ function make(state: ApplicationState, i: number): PipelineApplication {
           ]
         : [],
     postingUnderReview: false,
+    repliesToInbox: state === 'submitted',
   };
 }
 
@@ -64,5 +65,7 @@ export function createFixturePipelineSource(): PipelineSource {
         })),
       ),
     get: (id) => Promise.resolve(FIXTURE_PIPELINE.find((a) => a.id === id) ?? null),
+    markSent: () => Promise.resolve({ ok: true }),
+    undoMarkSent: () => Promise.resolve({ ok: true }),
   };
 }

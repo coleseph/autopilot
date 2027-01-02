@@ -83,6 +83,9 @@ export default async function ExperiencePage({ searchParams }: Props) {
           We read your resume and add the roles and facts we find. Every new fact waits for your
           review before Autopilot may use it.
         </p>
+        <p>
+          <Link href="/experience/start">I do not have a resume</Link>
+        </p>
         {aiAllowed ? (
           <ImportForm />
         ) : (

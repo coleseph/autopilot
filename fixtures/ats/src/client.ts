@@ -6,6 +6,7 @@ export const CLIENT_SCRIPT = `
 (function () {
   var form = document.querySelector('form[data-fixture-form]');
   if (!form) return;
+  var refused = new URLSearchParams(location.search).get('refuse-email');
   var EMAIL = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
   function inputsOf(w) { return Array.prototype.slice.call(w.querySelectorAll('input,select,textarea')); }
   function valueOf(w, kind) {
@@ -21,6 +22,7 @@ export const CLIENT_SCRIPT = `
     var empty = v === null || v === '' || (Array.isArray(v) && v.length === 0);
     if (empty) { if (required) msg = 'This field is required'; }
     else if (kind === 'email' && !EMAIL.test(v)) msg = 'Enter a valid email address';
+    else if (kind === 'email' && refused && v.slice(-refused.length) === refused) msg = 'This email address is not accepted';
     else if (kind === 'url' && !/^https?:\\/\\/\\S+$/.test(v)) msg = 'Enter a valid URL';
     else if (kind === 'number') {
       var n = Number(v), mn = w.getAttribute('data-min'), mx = w.getAttribute('data-max');
@@ -59,6 +61,10 @@ export const CLIENT_SCRIPT = `
       else if (t.closest('[data-step-prev]')) { e.preventDefault(); show(current - 1); }
     });
   }
+  if (refused) form.addEventListener('focusout', function (e) {
+    var w = e.target.closest('[data-kind="email"]');
+    if (w) check(w);
+  });
   form.addEventListener('submit', function (e) {
     var ok = steps.length > 1 ? steps.map(function (s) { return checkAll(s); }).every(Boolean) : checkAll(form);
     if (!ok) {

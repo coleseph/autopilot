@@ -67,6 +67,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-971 source key (real Postgres)', 
       'https://careers.smartrecruiters.com/Acme',
       'https://apply.workable.com/api/v3/accounts/Acme/jobs',
       'https://Acme.recruitee.com/o/engineer',
+      'https://Acme.teamtailor.com/jobs/8909399-engineer',
       'https://www.acme.com/careers',
     ];
     for (const address of addresses) {

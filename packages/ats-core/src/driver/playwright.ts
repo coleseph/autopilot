@@ -49,6 +49,10 @@ export function createPlaywrightDriver<L>(page: PlaywrightPageLike<L>): BrowserD
     },
     async typeText(selector: string, value: string) {
       await page.fill(selector, value);
+      // Leaves the field as the DOM driver does: many forms judge a value only then (T-1014).
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+      });
     },
     async selectOption(selector: string, label: string) {
       await page.selectOption(selector, { label });

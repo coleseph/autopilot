@@ -3,6 +3,7 @@
  * calls a model. Its task role has no data-key statement and no credentials-key statement, so
  * nothing here may unwrap a user DEK or open a Gmail refresh token (mail lives in boot-gmail, CO-18).
  */
+import { coverSlotOf } from '@autopilot/ats-core';
 import { createStripeAdapter } from '@autopilot/billing';
 import { freshChecksGuard, VOICE_PRACTICE_CHECKS, isLocalEnv } from '@autopilot/config';
 import { ImportKeyService, NoteKeyService } from '@autopilot/crypto';
@@ -462,9 +463,15 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   // The source finders are off unless SOURCE_FINDERS=1 and the crawl runtime exists (T-971).
   const sourceFinders =
     ctx.cfg.SOURCE_FINDERS === '1' && discovery !== undefined
-      ? { fetcher: discovery.runtime.fetcher, log: ctx.log }
+      ? {
+          fetcher: discovery.runtime.fetcher,
+          registry: discovery.registry,
+          log: ctx.log,
+          index: ctx.cfg.SOURCE_FINDER_INDEX === '1',
+        }
       : undefined;
   if (sourceFinders === undefined) ctx.disabled.push(...SOURCE_FINDER_JOBS);
+  else if (ctx.cfg.SOURCE_FINDER_INDEX !== '1') ctx.disabled.push('source_finder.common_crawl');
   const built = buildNotify(ctx);
   return {
     data,
@@ -479,6 +486,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
         gateway,
         matcher: buildQuestionMatcher(gateway),
         routeOpen: sendRouteOpen,
+        coverSlot: coverSlotOf,
         formWaitSleep: durableSleep,
         onFormHeld: () => {
           ctx.log.info('application held by a form still being read', {
@@ -518,6 +526,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     closedJobSweep: true,
     draftedRecovery: true,
     cardStats: true,
+    savedSearchMatch: true,
     visibilityExpire: true,
     jobArchive: true,
     intentSeed: true,
@@ -574,8 +583,11 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     },
     // T-718: the database gauges, read once a minute.
     opsSnapshot: { data },
+    crawlMeasures: { data },
     // T-959 part 2: the daily send route health measure; it can only close a route.
     routeHealth: { data, log: ctx.log },
+    // T-957: browser sends nobody reported on.
+    extensionSweep: { data, log: ctx.log },
     ...(auditExport ? { auditExport } : {}),
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };

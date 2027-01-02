@@ -7,6 +7,7 @@ import { RefreshControl } from 'react-native';
 import {
   ACTOR_LABEL,
   LANE_LABEL,
+  REPLIES_TO_INBOX_NOTE,
   STATE_LABEL,
   clampScore,
   loadApplication,
@@ -17,6 +18,7 @@ import {
 } from '@autopilot/app-client/applications';
 import { MOBILE_SCREENS, applicationsDetail } from '@autopilot/contracts';
 import { keyOf, useQuery } from '../data';
+import { SelfSent } from './SelfSent';
 import { OldDataBanner } from '../shell/notes';
 import { StateView, stateKindFor } from '../shell/state-view';
 import { Badge, Button, Card, Page, PageHeader, Section, Stack, Text } from '../ui';
@@ -67,7 +69,13 @@ function NotFound({ onBack }: { readonly onBack: () => void }) {
 }
 
 /** Status, strength, the timeline and the linked emails, as web's detail page shows them. */
-function DetailBody({ app }: { readonly app: PipelineApplication }) {
+function DetailBody({
+  app,
+  reload,
+}: {
+  readonly app: PipelineApplication;
+  readonly reload: () => void;
+}) {
   return (
     <>
       {app.postingUnderReview ? (
@@ -80,6 +88,7 @@ function DetailBody({ app }: { readonly app: PipelineApplication }) {
         </Card>
       ) : null}
       <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
+      <SelfSent app={app} reload={reload} />
       <Section title="Strength">
         {app.strength === null ? (
           <Text>Not scored yet.</Text>
@@ -100,6 +109,7 @@ function DetailBody({ app }: { readonly app: PipelineApplication }) {
         </Stack>
       </Section>
       <Section title="Linked emails">
+        {app.repliesToInbox ? <Text>{REPLIES_TO_INBOX_NOTE}</Text> : null}
         {app.emails.length === 0 ? (
           <Text>No emails are linked to this application.</Text>
         ) : (
@@ -162,7 +172,7 @@ function Detail({
           )
         }
       />
-      <DetailBody app={app} />
+      <DetailBody app={app} reload={q.refresh} />
     </Page>
   );
 }

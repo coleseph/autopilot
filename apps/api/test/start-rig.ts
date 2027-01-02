@@ -17,6 +17,8 @@ import { buildApp } from '../src/app';
 import type { AppDeps } from '../src/deps';
 import { buildStart } from '../src/start/build';
 import { StartLimits } from '../src/start/meter';
+import type { StartModel } from '../src/start/read';
+import { databaseSearch } from '../src/start/search-db';
 import type { StartSearch, StartSearchResult } from '../src/start/search';
 import { createTestAuth } from './auth-helpers';
 import { testConfig, testDeps } from './helpers';
@@ -101,7 +103,11 @@ export class Browser {
     private readonly headers: Record<string, string> = {},
   ) {}
 
-  async send(method: 'GET' | 'PUT' | 'DELETE', path: string, body?: object): Promise<Reply> {
+  async send(
+    method: 'GET' | 'PUT' | 'POST' | 'DELETE',
+    path: string,
+    body?: object,
+  ): Promise<Reply> {
     const cookie = this.token === null ? {} : { cookie: `${COOKIE_NAME}=${this.token}` };
     const signed = this.ip === null ? {} : signedAddress(this.ip, method, path);
     const res = await this.app.inject({
@@ -127,17 +133,37 @@ export class Browser {
   put = (body: object = {}) =>
     this.send('PUT', '/v1/start/facts', { noticeVersion: START_NOTICE.version, ...body });
   set = (set: object) => this.put({ set });
+  say = (text: string, extra: object = {}) =>
+    this.send('POST', '/v1/start/messages', {
+      noticeVersion: START_NOTICE.version,
+      text,
+      ...extra,
+    });
   clear = () => this.send('DELETE', '/v1/start');
 }
 
 /** Enough to count: a title and a place. */
 export const COUNTABLE = { titles: [TITLE], where: { modes: ['remote'], places: [] } };
 
+/** The same data access, but every global read after the first one fails (the switch read passes). */
+export function failLaterReads<T extends { withGlobalReadTx: (...args: never[]) => unknown }>(
+  data: T,
+): T {
+  let reads = 0;
+  const read = data.withGlobalReadTx;
+  const later: T['withGlobalReadTx'] = (...args) =>
+    (reads += 1) === 1 ? read.apply(data, args) : Promise.reject(new Error('down'));
+  return { ...data, withGlobalReadTx: later };
+}
+
 export async function startRig(
   data: DataAccessHandle,
   opts: {
     limits?: Partial<StartLimits>;
     search?: StartSearch | null;
+    /** The count over the real tables, as the count role (T-865). */
+    realSearch?: boolean;
+    model?: StartModel;
     deps?: Partial<AppDeps>;
   } = {},
 ) {
@@ -155,7 +181,12 @@ export async function startRig(
       kv,
       limits: StartLimits.parse(opts.limits ?? {}),
       logger: opts.deps?.logger ?? deps.logger,
-      ...(opts.search === null ? {} : { search: opts.search ?? search }),
+      ...(opts.realSearch
+        ? { search: databaseSearch({ data, kv, logger: opts.deps?.logger ?? deps.logger }) }
+        : opts.search === null
+          ? {}
+          : { search: opts.search ?? search }),
+      ...(opts.model === undefined ? {} : { model: opts.model }),
     }),
     ...opts.deps,
   });

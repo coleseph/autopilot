@@ -7,9 +7,11 @@ import { fakeAnswers as billing } from './billing.js';
 import { fakeAnswers as companyPages } from './company-pages.js';
 import { fakeAnswers as contacts } from './contacts.js';
 import { fakeAnswers as copySheet } from './copy-sheet.js';
+import { fakeAnswers as events } from './events.js';
 import { fakeAnswers as experience } from './experience.js';
 import { fakeAnswers as inbox } from './inbox.js';
 import { fakeAnswers as insights } from './insights.js';
+import { fakeAnswers as introduce } from './introduce.js';
 import { fakeAnswers as interviews } from './interviews.js';
 import { fakeAnswers as jobs } from './jobs.js';
 import { fakeAnswers as notifications } from './notifications.js';
@@ -23,6 +25,7 @@ import { fakeAnswers as security } from './security.js';
 import { fakeAnswers as sendApproval } from './send-approval.js';
 import { fakeAnswers as support } from './support.js';
 import { fakeAnswers as today } from './today.js';
+import { fakeAnswers as visibility } from './visibility.js';
 
 export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...agents,
@@ -32,9 +35,11 @@ export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...companyPages,
   ...contacts,
   ...copySheet,
+  ...events,
   ...experience,
   ...inbox,
   ...insights,
+  ...introduce,
   ...interviews,
   ...jobs,
   ...needsYou,
@@ -48,4 +53,5 @@ export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...sendApproval,
   ...support,
   ...today,
+  ...visibility,
 ];

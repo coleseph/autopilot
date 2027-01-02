@@ -2,10 +2,12 @@ import { Badge, Button, Card, ErrorState, PageHeader, Section, Stack } from '@au
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { SelfSentSection } from './self-sent-section.js';
 import { PipelineUnavailableError, getPipelineSource } from '../../../../pipeline/source.js';
 import {
   ACTOR_LABEL,
   LANE_LABEL,
+  REPLIES_TO_INBOX_NOTE,
   STATE_LABEL,
   clampScore,
   isApplicationId,
@@ -61,6 +63,7 @@ export default async function ApplicationPage({ params }: Props) {
           <p>
             <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
           </p>
+          <SelfSentSection app={app} />
           <Section id="strength" title="Strength">
             {app.strength === null ? (
               <p>Not scored yet.</p>
@@ -88,6 +91,7 @@ export default async function ApplicationPage({ params }: Props) {
             </ol>
           </Section>
           <Section id="emails" title="Linked emails">
+            {app.repliesToInbox ? <p>{REPLIES_TO_INBOX_NOTE}</p> : null}
             {app.emails.length === 0 ? (
               <p>No emails are linked to this application.</p>
             ) : (

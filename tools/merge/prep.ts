@@ -24,9 +24,6 @@ import { keepBothRows, MARKER_SIZE, rowName } from './rows.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
 export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
-// Not generated any more (the matrix is built in CI), but still listed: open branches carry the old
-// committed matrix, and on a conflict prep gives them main's copy.
-const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 /**
  * Two branches that each lower it always conflict, and prep takes main's copy. CI counts again and never
@@ -66,6 +63,8 @@ export const REGISTER_OUTPUTS: readonly string[] = [
   'docs/security/abuse-cases.md',
   'docs/security/threat-model.md',
   'docs/legal/subprocessors.md',
+  'docs/security/launch-gate.md',
+  'docs/security/launch-gate.json',
   'packages/contracts/src/ai-consent.generated.ts',
   'packages/contracts/src/send-approval.generated.ts',
   'packages/core/src/privacy/register.generated.ts',
@@ -78,6 +77,8 @@ export const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
   ['python3', 'packages/llm-gateway/scripts/gen_register.py'],
   ['node', 'tools/observability/gen-classification.mjs'],
   ['python3', 'tools/privacy/gen-register.py'],
+  // After gen.py: it counts the threat rows of the merged register.
+  ['python3', 'docs/security/tools/launch_gate.py'],
 ];
 /** Outputs a generator writes unformatted; prettier runs on them after (as `pnpm gen:privacy` does). */
 export const FORMAT_AFTER: readonly string[] = ['packages/core/src/privacy/register.generated.ts'];
@@ -131,7 +132,6 @@ export const BUILDS: readonly Build[] = [
 
 export const isGenerated = (p: string): boolean =>
   p === JOURNAL ||
-  p === TRACE ||
   p === LOCKFILE ||
   p === EXPORTS_BUDGET ||
   isSnapshot(p) ||

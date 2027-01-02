@@ -198,6 +198,15 @@ export const SYSTEM_SCOPES = {
       'Measure automatic sends against hand sends per hiring system, and close a failing one',
   },
   /**
+   * Extension sends nobody reported on (T-957 D6): the app_silent_extension_attempts() SECURITY
+   * DEFINER function (migration t957_extension_sends, gate app.send_health) returns user and attempt
+   * ids only. The worker then acts per user under `workflow_step`.
+   */
+  extension_sends: {
+    subject: 'none',
+    description: 'Find sends from a browser extension that stopped without a report',
+  },
+  /**
    * Audit export (CO-20, TM-OBS-02): copies audit_events and staff_audit_events to the Object Lock
    * store. Reads and moves the cursor only through the app_audit_export_* SECURITY DEFINER
    * functions (gate app.audit_export); the worker never sees a user id (the functions return
@@ -231,12 +240,30 @@ export const SYSTEM_SCOPES = {
     description: 'Version the question intent catalog and review exemplar candidates',
   },
   /**
+   * The 15-minute sweep of employer claims on crawled jobs (T-967): calls only
+   * app_employer_claim_sweep (SECURITY DEFINER), which releases a claim whose evidence went stale.
+   */
+  employer_claim_sweep: {
+    subject: 'none',
+    description: 'End employer claims whose domain, board or job no longer supports them',
+  },
+  /**
    * The 15-minute refresh of shared_candidate_card_stats (T-975): calls only
    * app_visibility_refresh_stats (SECURITY DEFINER). It reads no candidate row and no card.
    */
   visibility_stats: {
     subject: 'none',
     description: 'Refresh the counts of shared candidate cards',
+  },
+  /**
+   * Saved-search matching (T-963 part 2): reads every live saved search, records the alerts found
+   * and moves each search's `seen_seq`, in one transaction with one audit row. Scope policies on
+   * saved_searches (select, update of seen_seq only) and saved_search_alerts (select, insert); the
+   * names and the text of a search are never read.
+   */
+  saved_search_match: {
+    subject: 'none',
+    description: 'Match new jobs to saved searches and record the alerts',
   },
   /**
    * The every-minute expiry sweep and the reminder finder (T-975 part 3): calls only

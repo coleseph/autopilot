@@ -195,6 +195,7 @@ const Run = z.object({
   status: z.string(),
   conclusion: z.string().nullable(),
   run_attempt: z.number().default(1),
+  display_title: z.string().default(''),
 });
 export type Run = z.infer<typeof Run>;
 
