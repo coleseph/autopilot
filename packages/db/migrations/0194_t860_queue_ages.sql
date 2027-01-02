@@ -1,10 +1,10 @@
--- T-860 part 2: the staff work queue gets ages. (1) support_boards_unconfirmed also returns when the
--- board was added, so the queue can say how long it has waited. The return type changes, so the
--- function is dropped and created again with the same gate, pins and grants. (2) app_staff_queue_ages
+-- T-860 part 2: the staff work queue gets ages. (1) support_boards_unconfirmed_aged is the same list
+-- as support_boards_unconfirmed plus when the board was added, so the queue can say how long it has
+-- waited. A new function, because changing the return type of the old one would break the release
+-- that is still running (expand now, drop the old one in a later release). (2) app_staff_queue_ages
 -- is the overdue alarm's read: under system scope ops_metrics, counts and oldest waiting seconds
 -- only, for the two kinds that have an age. No id, board or row leaves it.
-DROP FUNCTION support_boards_unconfirmed(integer);--> statement-breakpoint
-CREATE FUNCTION support_boards_unconfirmed(p_limit integer)
+CREATE FUNCTION support_boards_unconfirmed_aged(p_limit integer)
   RETURNS TABLE (board_id uuid, ats text, slug text, url text, company_name text,
                  people integer, blocked boolean, pending boolean, added_at timestamptz)
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
@@ -44,9 +44,9 @@ BEGIN
      LIMIT least(greatest(p_limit, 1), 500);
   PERFORM set_config('app.support_check', '', true);
 END $$;--> statement-breakpoint
-ALTER FUNCTION support_boards_unconfirmed(integer) OWNER TO autopilot_migrator;--> statement-breakpoint
-REVOKE ALL ON FUNCTION support_boards_unconfirmed(integer) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION support_boards_unconfirmed(integer) TO autopilot_support;--> statement-breakpoint
+ALTER FUNCTION support_boards_unconfirmed_aged(integer) OWNER TO autopilot_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION support_boards_unconfirmed_aged(integer) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION support_boards_unconfirmed_aged(integer) TO autopilot_support;--> statement-breakpoint
 CREATE FUNCTION app_staff_queue_ages()
   RETURNS TABLE (kind text, waiting integer, oldest_seconds integer)
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE

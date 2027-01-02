@@ -43,7 +43,7 @@ export const STAFF_TASK_KINDS: readonly StaffTaskKind[] = [
     label: 'A board a person added is not confirmed',
     promiseHours: 168,
     path: '/boards',
-    source: 'support_boards_unconfirmed',
+    source: 'support_boards_unconfirmed_aged',
   },
 ];
 
@@ -56,6 +56,9 @@ export const NOT_A_QUEUE: readonly string[] = [
   'support_read_inbox_summary',
   'support_read_profile_structure',
   'support_revoke_sessions_target',
+  // T-860: the list without ages, still called by the release that is running. The queue reads
+  // support_boards_unconfirmed_aged; this one is dropped in a later release.
+  'support_boards_unconfirmed',
   // T-959: the per-system send switches and pilot record, a setting to read, not work that waits.
   'support_send_routes',
 ];

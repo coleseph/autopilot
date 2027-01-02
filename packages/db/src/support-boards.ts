@@ -52,7 +52,7 @@ export function boardSupportTx(tx: Pick<Tx, 'execute'>): BoardSupportTx {
         blocked: boolean;
         pending: boolean;
         added_at: Date | string;
-      }>(sql`select * from support_boards_unconfirmed(${limit}::integer)`);
+      }>(sql`select * from support_boards_unconfirmed_aged(${limit}::integer)`);
       return res.rows.map((r) => ({
         boardId: r.board_id,
         ats: r.ats,
