@@ -65,6 +65,10 @@ describe('the employer worker config', () => {
     expect(refused({ ...staging, [name]: undefined })).toContain(name);
   });
 
+  it('refuses a deployed check of claims against a plain http address', () => {
+    expect(refused({ ...staging, WEB_ORIGIN: 'http://app.example.com' })).toContain('WEB_ORIGIN');
+  });
+
   it('needs no embedding key while listing is off', () => {
     const off = { EMPLOYER_LISTING: undefined, LLM_MODE: undefined, LLM_ALLOW_LIVE: undefined };
     expect(refused({ ...staging, ...off, VOYAGE_API_KEY: undefined })).toBe('');
