@@ -37,6 +37,8 @@ export async function findMatchForRole(
        AND m.profile_id = ${profileId}
        AND m.status = 'scored'
        AND m.score IS NOT NULL
+       AND j.closed_at IS NULL
+       AND j.duplicate_of IS NULL
        AND coalesce(r.merged_into, r.id) = (SELECT coalesce(merged_into, id) FROM job_roles WHERE id = ${roleId})
      ORDER BY m.score DESC, m.id`);
   if (res.rows.length === 0) return { kind: 'none' };

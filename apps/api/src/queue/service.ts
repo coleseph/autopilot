@@ -73,7 +73,6 @@ function cardFacts(facts: PostingFacts, components: unknown, savedAt: Date | nul
 }
 
 /** Plan limits (T-508): read from the worker-written entitlements row, never from the request. */
-/** The response for each refusal of a reservation; the words and codes are the API's own. */
 /** The match Apply may take, or the refusal: not scored yet, or only copies the queue would not offer. */
 function roleMatchId(found: RoleMatch): string {
   if (found.kind === 'match') return found.matchId;
@@ -87,6 +86,7 @@ function roleMatchId(found: RoleMatch): string {
   ]);
 }
 
+/** The response for each refusal of a reservation; the words and codes are the API's own. */
 function refusalError(r: ReserveRefusal): AppError {
   switch (r.code) {
     case 'not_found':

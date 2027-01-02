@@ -510,5 +510,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     expect(
       (await q('SELECT 1 FROM applications WHERE match_id = $1', [bad.m])).rows,
     ).toHaveLength(0);
+
+    // A closed copy with the higher fit is not taken over an open one.
+    const withClosed = await newRole();
+    const closed = await copy(withClosed, 99);
+    const open = await copy(withClosed, 70);
+    await q('UPDATE jobs SET closed_at = now() WHERE id = $1', [closed.job]);
+    expect((await call(C, 'POST', url(withClosed))).statusCode).toBe(200);
+    expect((await q('SELECT 1 FROM applications WHERE match_id = $1', [open.m])).rows).toHaveLength(1);
   });
 });
