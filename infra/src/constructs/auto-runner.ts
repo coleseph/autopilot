@@ -60,7 +60,8 @@ export class AutoRunner extends Construct {
   public readonly handoff: s3.Bucket;
   public readonly executionRole: iam.Role;
   public readonly logGroup: logs.LogGroup;
-  private readonly family: string;
+  /** The task definition family; the launcher runs its latest active revision. */
+  public readonly family: string;
 
   constructor(scope: Construct, id: string, props: AutoRunnerProps) {
     super(scope, id);

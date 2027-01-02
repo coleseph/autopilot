@@ -173,10 +173,17 @@ export function createEcsLauncher(deps: EcsLauncherDeps): RunnerLauncher {
   };
 }
 
-/** ECS says a task it no longer knows is not found; that one is already gone. */
+/**
+ * ECS answers StopTask for a task it no longer knows with an InvalidParameterException whose
+ * message is "The referenced task was not found."; that task is already gone. Nothing else counts:
+ * a missing cluster, a malformed task id or any other refused parameter means the task may still
+ * run, so the release fails and the attempt keeps its place until it lapses.
+ */
 function isNoSuchTask(err: unknown): boolean {
   const e = err as { name?: unknown; message?: unknown } | null;
-  if (e?.name === 'InvalidParameterException' || e?.name === 'ResourceNotFoundException')
-    return true;
-  return typeof e?.message === 'string' && /not found|MISSING/iu.test(e.message);
+  return (
+    e?.name === 'InvalidParameterException' &&
+    typeof e.message === 'string' &&
+    /^the referenced task was not found\.?$/iu.test(e.message.trim())
+  );
 }
