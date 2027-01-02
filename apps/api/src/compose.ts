@@ -60,7 +60,7 @@ import { authSecretKeys, deriveCounterSubkeys } from './auth/subkeys.js';
 import type { KvStore } from '@autopilot/kv';
 import { connectApiKv } from './kv-wiring.js';
 import { createPrincipalResolver } from './auth/principal.js';
-import type { AuthServices, IdentityStore } from './auth/services.js';
+import type { AuthServices } from './auth/services.js';
 import type { AuthProvider } from './auth/types.js';
 import { WorkOsProvider } from './auth/workos.js';
 import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js';
@@ -94,6 +94,7 @@ import { catalogAndSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createSessionRevoker } from './privacy/session-revoker.js';
 import { inAppSend, sharedCopyKeys } from './compose-in-app.js';
+import { provisioningIdentities } from './auth/provisioning-identities.js';
 import {
   buildContactKeys,
   buildEmailFingerprintKeys,
@@ -149,18 +150,6 @@ export function apiLogger(log: ObsLogger): Logger {
   };
 }
 type Emit = (msg: string, fields?: LogFields) => void;
-
-/** Creates the user's data key right after the users row, so every account has one (T-104). */
-function provisioningIdentities(inner: IdentityStore, keyring: UserKeyring): IdentityStore {
-  return {
-    ...inner,
-    async createUser(input) {
-      const id = await inner.createUser(input);
-      await keyring.provision(id);
-      return id;
-    },
-  };
-}
 
 /** T-104: AWS KMS when a data key is configured; otherwise the in-process emulator. */
 function buildKeys(ctx: Ctx): Keys {
