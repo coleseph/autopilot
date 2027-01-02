@@ -47,7 +47,8 @@ export interface BootstrapDeps {
   /** The directory file's text; left out on a resume when it was imported already. */
   readonly directoryText?: string | undefined;
   readonly now?: () => Date;
-  readonly sleep?: (ms: number) => Promise<void>;
+  /** How to wait between polls; the command passes a real timer, tests pass a fake crawl. */
+  readonly sleep: (ms: number) => Promise<void>;
   readonly log?: (line: string) => void;
 }
 
@@ -100,7 +101,7 @@ export async function runBootstrap(
   if (opts.env === 'prod' && opts.allowProd !== true)
     throw new Error('refusing to run against production without --i-mean-production');
   const now = deps.now ?? (() => new Date());
-  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const { sleep } = deps;
   const log = deps.log ?? (() => undefined);
   const stages = opts.stages ?? DEFAULT_STAGES;
   const state = () =>

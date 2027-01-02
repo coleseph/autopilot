@@ -47,6 +47,7 @@ try {
       {
         data,
         directoryText: file === undefined ? undefined : readFileSync(file, 'utf8'),
+        sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)),
         log: (l) => {
           console.log(l);
         },

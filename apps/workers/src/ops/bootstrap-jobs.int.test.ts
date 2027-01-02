@@ -125,7 +125,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-834 bootstrap-jobs', () => {
   });
 
   it('refuses production without the explicit flag', async () => {
-    await expect(runBootstrap({ data }, { env: 'prod' })).rejects.toThrow(/production/);
+    await expect(runBootstrap({ data, sleep: crawl() }, { env: 'prod' })).rejects.toThrow(
+      /production/,
+    );
   });
 });
 
