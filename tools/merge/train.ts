@@ -181,8 +181,29 @@ export function failedOnce(workflow: string, sha: string): number | undefined {
   return run?.run_attempt === 1 ? run.id : undefined;
 }
 
+/** Jobs that read the code only, so a second run says the same, and waiting for the slow ones tells nothing new. */
+const READS_ONLY = ['typecheck', 'lint'];
+
+/**
+ * Whether one of them found something wrong. Its own step has to be the one that failed: a download in
+ * the steps before it may still work the next time.
+ */
+export const foundWrong = (jobs: readonly github.Job[]): boolean =>
+  jobs.some(
+    (j) =>
+      READS_ONLY.includes(j.name) &&
+      j.steps.some((s) => s.conclusion === 'failure' && /^Run (pnpm|python3) /u.test(s.name)),
+  );
+
+/** `foundWrong` for the run of `ci` on a commit, finished or not. */
+function isBroken(sha: string): boolean {
+  const run = github.runOf('ci.yml', sha);
+  return run !== undefined && run.conclusion !== 'success' && foundWrong(github.jobsOf(run.id));
+}
+
 /** Starts the tests that have not started, or failed only once, and says how they stand. */
 export function testTrain(sha: string): TestResult {
+  if (isBroken(sha)) return 'failure';
   return combine(
     TESTS.map((w) => {
       const again = failedOnce(w, sha);
