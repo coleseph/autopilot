@@ -18,6 +18,9 @@ import {
   loadTailoringInputs,
   readSnapshotMeta,
   requestAnswerPrep,
+  isReplyAddressRef,
+  loadRefRows,
+  PLAIN_EMAIL_REF,
   type ReviewAnswerRow,
   type Tx,
 } from '@autopilot/db';
@@ -200,6 +203,27 @@ function reviewAnswer(
   };
 }
 
+/** What the page needs to check an edit: the cited facts, the roles and the voice rules. */
+function reviewContext(
+  inputs: NonNullable<Awaited<ReturnType<typeof loadTailoringInputs>>>,
+  resume: unknown,
+): ApplicationReview['context'] {
+  return {
+    facts: inputs.facts
+      .filter((f) => citedIn(resume, f.id))
+      .map((f) => ({
+        ...f,
+        metricValue: f.metricValue ?? null,
+        tools: [...(f.tools ?? [])],
+      })),
+    roles: inputs.roles,
+    userSkills: inputs.skills,
+    postingTerms: postingTermsFrom(inputs.posting.requirements),
+    bannedPhrases: inputs.voice.bannedPhrases,
+    voice: resumeVoiceRules(inputs.voice.styleFeatures),
+  };
+}
+
 /** The review screen's data, read in one transaction of the owner. */
 async function readReview(
   tx: Tx,
@@ -212,7 +236,11 @@ async function readReview(
   if (target?.jobId == null || draft === null) return null;
   const inputs = await loadTailoringInputs(tx, userId, target.jobId);
   if (inputs === null) return null;
-  const rows = await resolveAnswers(tx, userId, await listReviewAnswers(tx, applicationId), opener);
+  const stored = await listReviewAnswers(tx, applicationId);
+  const rows = await resolveAnswers(tx, userId, stored, opener);
+  const second = stored.some((a) => !needsYou(a) && isReplyAddressRef(a.answerRef))
+    ? (await loadRefRows(tx, userId, [PLAIN_EMAIL_REF]))[0]?.value
+    : null;
   const cover = draft.coverLetter as { text: string; factIds: string[] } | null;
   const form = await loadPrepApplication(db(tx), userId, applicationId);
   const approval =
@@ -227,6 +255,7 @@ async function readReview(
     atExcludedEmployer: ['never', 'uncertain'].includes(
       await loadApplicationEmployerVerdict(db(tx), userId, applicationId),
     ),
+    secondAddress: second ?? null,
     posting: {
       title: inputs.posting.title,
       company: inputs.posting.company ?? '',
@@ -242,20 +271,7 @@ async function readReview(
             firstApprovalPending: approval === 'needed',
           },
     noCoverPlace: cover === null && coverSlotOf(form?.schema ?? null).kind === 'none',
-    context: {
-      facts: inputs.facts
-        .filter((f) => citedIn(draft.resume, f.id))
-        .map((f) => ({
-          ...f,
-          metricValue: f.metricValue ?? null,
-          tools: [...(f.tools ?? [])],
-        })),
-      roles: inputs.roles,
-      userSkills: inputs.skills,
-      postingTerms: postingTermsFrom(inputs.posting.requirements),
-      bannedPhrases: inputs.voice.bannedPhrases,
-      voice: resumeVoiceRules(inputs.voice.styleFeatures),
-    },
+    context: reviewContext(inputs, draft.resume),
     answers: rows.map(({ row, shown }) =>
       reviewAnswer(row, shown, draft.fieldLabels[row.fieldSignature] ?? 'Question'),
     ),

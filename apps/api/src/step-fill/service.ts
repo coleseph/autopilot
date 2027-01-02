@@ -243,12 +243,14 @@ async function formEmail(
   applicationId: string,
 ): Promise<{ value: string | null; sealed: SealedEmail }> {
   const [app] = await tx
-    .select({ profileId: applications.profileId })
+    .select({ profileId: applications.profileId, jobId: applications.jobId })
     .from(applications)
     .where(and(eq(applications.id, applicationId), eq(applications.userId, userId)));
-  const ref =
-    (await replyEmailRef(tx, userId, { ats: system, profileId: app?.profileId ?? null })) ??
-    'account:email';
+  const { profileId = null, jobId = null } = app ?? {};
+  // Without the job nothing says whether its board takes our addresses, so the plain one it is.
+  const ours =
+    jobId === null ? null : await replyEmailRef(tx, userId, { ats: system, profileId, jobId });
+  const ref = ours ?? 'account:email';
   const [row] = await loadRefRows(tx, userId, [ref]);
   // A reference whose row is gone (an address that was closed) fills nothing.
   if (row === undefined) return { value: null, sealed: null };
