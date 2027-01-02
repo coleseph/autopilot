@@ -67,6 +67,7 @@ export const processingQueueIndexes = (
 /** The ranges of a board's reason, confirmation, cadence and lane columns (T-967 moved them here to keep discovery.ts under its limit). */
 export const boardChecks = (t: {
   retiredReason: AnyPgColumn;
+  retiredBy: AnyPgColumn;
   confirmedVia: AnyPgColumn;
   refreshIntervalS: AnyPgColumn;
   crawlLane: AnyPgColumn;
@@ -74,6 +75,10 @@ export const boardChecks = (t: {
   check(
     'company_boards_retired_reason_ck',
     sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors', 'unclaimed')`,
+  ),
+  check(
+    'company_boards_retired_by_ck',
+    sql`${t.retiredBy} IS NULL OR ${t.retiredBy} IN ('health', 'feed_off', 'operator')`,
   ),
   check(
     'company_boards_confirmed_via_ck',
