@@ -20,10 +20,13 @@ export const TRANSITION_REASONS = [
   'extension_observed',
   /**
    * T-754 D17, on a system where the person sends: the site's last page was seen after the person's
-   * own press (`site_confirmed`), or the person told us they sent it (`user_reported`, which is
-   * left out of every count of confirmed sends).
+   * own press.
    */
   'site_confirmed',
+  /**
+   * T-1021: the person says they sent it themselves, from the app. Shown as "sent, you told me",
+   * never as confirmed by the site, and never counted in how well a way of sending works (T-959).
+   */
   'user_reported',
   /** The Auto runner may have clicked submit but never reported back (T-409 section 11). */
   'outcome_unknown',

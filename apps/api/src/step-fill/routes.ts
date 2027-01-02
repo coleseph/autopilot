@@ -1,6 +1,5 @@
 import {
   AppError,
-  applicationsReportSent,
   extensionStepFillConfirmed,
   extensionStepFillEnded,
   extensionStepFillNotice,
@@ -46,9 +45,5 @@ export function registerStepFillRoutes(app: FastifyInstance): void {
   });
   defineRoute(app, extensionStepFillConfirmed, {
     handler: (c) => svc().confirmed(uid(c), c.body),
-  });
-  defineRoute(app, applicationsReportSent, {
-    ownership: (t, principal, id) => svc().ownsApplication(t, principal.userId, id),
-    handler: (c) => svc().reportSent(uid(c), c.params.applicationId),
   });
 }

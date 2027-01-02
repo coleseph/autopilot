@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { boardSupportTx, type BoardSupportTx } from './support-boards.js';
+import type { WeeklyFigures } from './source-report.js';
 import type { Tx } from './tx.js';
 
 interface PausedCrawlBoard {
@@ -33,6 +34,11 @@ export interface CrawlSupportTx extends BoardSupportTx {
    * without a ticket reference.
    */
   clearCrawlPause(boardId: string, ticketRef: string): Promise<boolean>;
+  /**
+   * Admin role only (T-971 D6): the source finder's weekly figures, newest week first. Counts only.
+   * Throws 42501 for anyone but an active admin.
+   */
+  listSourceFinderReports(limit: number): Promise<WeeklyFigures[]>;
 }
 
 export function crawlSupportTx(tx: Pick<Tx, 'execute'>): CrawlSupportTx {
@@ -57,6 +63,12 @@ export function crawlSupportTx(tx: Pick<Tx, 'execute'>): CrawlSupportTx {
         pausedUntil: new Date(r.paused_until),
         pauseCount: r.pause_count,
       }));
+    },
+    async listSourceFinderReports(limit) {
+      const res = await tx.execute<{ figures: WeeklyFigures }>(
+        sql`select figures from support_source_finder_reports(${limit}::integer)`,
+      );
+      return res.rows.map((r) => r.figures);
     },
     async clearCrawlPause(boardId, ticketRef) {
       const res = await tx.execute<{ ok: boolean }>(

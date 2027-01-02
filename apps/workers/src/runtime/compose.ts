@@ -266,7 +266,7 @@ export interface WorkerWiring {
   readonly sourceFinders?: {
     readonly fetcher: Fetcher;
     readonly registry: ConnectorRegistry;
-    readonly log: Pick<Logger, 'info'>;
+    readonly log: Pick<Logger, 'info' | 'warn'>;
     readonly index?: boolean;
   };
   /**

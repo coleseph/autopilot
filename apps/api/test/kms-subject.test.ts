@@ -63,6 +63,10 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
   ),
   'apps/api/src/extension-send/service.ts::redeem>key::KeyProvider.get': R('verified', 'as permit'),
   'apps/api/src/extension-send/service.ts::result>key::KeyProvider.get': R('verified', 'as permit'),
+  'apps/api/src/applications/self-sent.ts::markSent>key::?.get': R(
+    'principal',
+    'the owner route (applicationOwner) passes the session user, who also owns the application (T-1021)',
+  ),
   'apps/api/src/auto-attempt/service.ts::createAutoAttemptService>submitIntent>key::KeyProvider.get':
     R(
       'verified',
@@ -110,10 +114,6 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
   'apps/api/src/step-fill/service.ts::createStepFillService>confirmed>key::KeyProvider.get': R(
     'principal',
     'route passes uid(c)',
-  ),
-  'apps/api/src/step-fill/service.ts::createStepFillService>reportSent>key::KeyProvider.get': R(
-    'principal',
-    'route passes uid(c) after the ownership check',
   ),
   'apps/api/src/applications/documents.ts::createDocumentsService>ensure>key::UserKeyring.get': R(
     'principal',

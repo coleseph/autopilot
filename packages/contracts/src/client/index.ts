@@ -38,6 +38,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.file'], a[0], opts),
       list: (...a: ArgsTuple<R['applications.list']>) =>
         callRoute(routes['applications.list'], a[0], opts),
+      markSent: (...a: ArgsTuple<R['applications.markSent']>) =>
+        callRoute(routes['applications.markSent'], a[0], opts),
       outcome: (...a: ArgsTuple<R['applications.outcome']>) =>
         callRoute(routes['applications.outcome'], a[0], opts),
       prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>
@@ -46,8 +48,6 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.pressOffer'], a[0], opts),
       ready: (...a: ArgsTuple<R['applications.ready']>) =>
         callRoute(routes['applications.ready'], a[0], opts),
-      report_sent: (...a: ArgsTuple<R['applications.report_sent']>) =>
-        callRoute(routes['applications.report_sent'], a[0], opts),
       resumeArtifact: (...a: ArgsTuple<R['applications.resumeArtifact']>) =>
         callRoute(routes['applications.resumeArtifact'], a[0], opts),
       resumeFile: (...a: ArgsTuple<R['applications.resumeFile']>) =>
@@ -163,6 +163,26 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['currentEmployer.patch'], a[0], opts),
       put: (...a: ArgsTuple<R['currentEmployer.put']>) =>
         callRoute(routes['currentEmployer.put'], a[0], opts),
+    },
+    events: {
+      book: (...a: ArgsTuple<R['events.book']>) => callRoute(routes['events.book'], a[0], opts),
+      calendar: (...a: ArgsTuple<R['events.calendar']>) =>
+        callRoute(routes['events.calendar'], a[0], opts),
+      cancel: (...a: ArgsTuple<R['events.cancel']>) =>
+        callRoute(routes['events.cancel'], a[0], opts),
+      get: (...a: ArgsTuple<R['events.get']>) => callRoute(routes['events.get'], a[0], opts),
+      list: (...a: ArgsTuple<R['events.list']>) => callRoute(routes['events.list'], a[0], opts),
+      register: (...a: ArgsTuple<R['events.register']>) =>
+        callRoute(routes['events.register'], a[0], opts),
+      slots: (...a: ArgsTuple<R['events.slots']>) => callRoute(routes['events.slots'], a[0], opts),
+      unbook: (...a: ArgsTuple<R['events.unbook']>) =>
+        callRoute(routes['events.unbook'], a[0], opts),
+      waitlistJoin: (...a: ArgsTuple<R['events.waitlistJoin']>) =>
+        callRoute(routes['events.waitlistJoin'], a[0], opts),
+      waitlistLeave: (...a: ArgsTuple<R['events.waitlistLeave']>) =>
+        callRoute(routes['events.waitlistLeave'], a[0], opts),
+      waitlistTake: (...a: ArgsTuple<R['events.waitlistTake']>) =>
+        callRoute(routes['events.waitlistTake'], a[0], opts),
     },
     experience: {
       factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
@@ -434,6 +454,9 @@ export function createClient(opts: ClientOptions) {
     },
     roles: {
       get: (...a: ArgsTuple<R['roles.get']>) => callRoute(routes['roles.get'], a[0], opts),
+      hide: (...a: ArgsTuple<R['roles.hide']>) => callRoute(routes['roles.hide'], a[0], opts),
+      marked: (...a: ArgsTuple<R['roles.marked']>) => callRoute(routes['roles.marked'], a[0], opts),
+      save: (...a: ArgsTuple<R['roles.save']>) => callRoute(routes['roles.save'], a[0], opts),
     },
     savedSearches: {
       create: (...a: ArgsTuple<R['savedSearches.create']>) =>

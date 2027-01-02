@@ -18,7 +18,6 @@
  */
 import {
   AppError,
-  isPersonSendsSystem,
   PERSON_SENDS_S3_KEYS,
   type ApplicationState,
   type StepFillRefusal,
@@ -26,11 +25,9 @@ import {
 import { InvalidTransitionError, REVIEW_STATES } from '@autopilot/core';
 import {
   applicationPostingFlagged,
-  applicationSystem,
   applications,
   applyTransition,
   approvalIsCurrent,
-  endOpenStepFillSession,
   endStepFillSession,
   fillAnswerOrClosed,
   fillCheckSeen,
@@ -117,7 +114,6 @@ async function markSent(
   tx: Tx,
   userId: string,
   applicationId: string,
-  reason: 'site_confirmed' | 'user_reported',
   key: UserKey,
 ): Promise<{ state: ApplicationState; changed: boolean }> {
   const [row] = await tx
@@ -139,15 +135,12 @@ async function markSent(
       applicationId,
       event: 'mark_submitted_manually',
       actor: `user:${userId}`,
-      reason,
+      reason: 'site_confirmed',
       trace: currentOrigin(),
     });
     await writeAudit(tx, {
       ...auditOf(userId),
-      action:
-        reason === 'site_confirmed'
-          ? 'application.submit.site_confirmed'
-          : 'application.submit.user_reported',
+      action: 'application.submit.site_confirmed',
       target: { type: 'application', id: applicationId },
     });
     return { state: res.to, changed: true };
@@ -159,18 +152,6 @@ async function markSent(
     }
     throw err;
   }
-}
-
-async function ownsApplicationImpl(
-  opts: StepFillServiceOptions,
-  ...[tx, userId, applicationId]: Parameters<StepFillService['ownsApplication']>
-): ReturnType<StepFillService['ownsApplication']> {
-  const [row] = await db(tx)
-    .select({ id: applications.id })
-    .from(applications)
-    .where(and(eq(applications.id, applicationId), eq(applications.userId, userId)))
-    .limit(1);
-  return row !== undefined;
 }
 
 async function openImpl(
@@ -376,36 +357,14 @@ function confirmedIn(
     const age = Date.now() - s.lastPressAt.getTime();
     if (age > STEP_FILL_SESSION_MINUTES * 60_000) return unchanged;
     await markTrustedPress(tx, s.id);
-    const sent = await markSent(tx, userId, s.applicationId, 'site_confirmed', key);
+    const sent = await markSent(tx, userId, s.applicationId, key);
     await endStepFillSession(tx, s.id, 'site_confirmed');
-    return sent;
-  });
-}
-
-function reportSentIn(
-  u: UserTx,
-  userId: string,
-  applicationId: string,
-  key: UserKey,
-): Promise<Sent> {
-  return run(u, async (tx) => {
-    const system = await applicationSystem(tx, applicationId);
-    if (system === null) throw new AppError('not_found', 'Not found');
-    // Only where the person sends: on the other systems a send is seen or made by us.
-    if (!isPersonSendsSystem(system))
-      throw new AppError('conflict', 'This application is not sent by hand', [
-        { path: 'system', code: 'not_person_sends' },
-      ]);
-    const sent = await markSent(tx, userId, applicationId, 'user_reported', key);
-    // The person's own open session for this application, if any, is over.
-    if (sent.changed) await endOpenStepFillSession(tx, applicationId, 'user_reported');
     return sent;
   });
 }
 
 export function createStepFillService(opts: StepFillServiceOptions): StepFillService {
   return {
-    ownsApplication: (...a) => ownsApplicationImpl(opts, ...a),
     open: (...a) => openImpl(opts, ...a),
     noticeSeen: (...a) => noticeSeenImpl(opts, ...a),
     permission: (...a) => permissionImpl(opts, ...a),
@@ -417,10 +376,6 @@ export function createStepFillService(opts: StepFillServiceOptions): StepFillSer
     async confirmed(userId, input) {
       const key = await opts.keys.get(userId);
       return opts.db.withUserTx(userId, (u) => confirmedIn(opts, u, userId, input, key));
-    },
-    async reportSent(userId, applicationId) {
-      const key = await opts.keys.get(userId);
-      return opts.db.withUserTx(userId, (u) => reportSentIn(u, userId, applicationId, key));
     },
   };
 }

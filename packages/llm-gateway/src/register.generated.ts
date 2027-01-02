@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '3cc586a0aa2d77e728c62adc9697899e94350aa7911db7bf0a18f35202f4b1f0';
+export const REGISTER_HASH = 'e195ada89e4e90ae4bd08a3f6b910f8b5b4ff66d78dac9da10296b9c4f6a7f6a';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -523,8 +523,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_invitations.role': { cls: 'S1', flags: '' },
   'employer_invitations.token_hash': { cls: 'S2', flags: '' },
   'employer_invitations.updated_at': { cls: 'S1', flags: '' },
+  'employer_jobs.check_tried_at': { cls: 'S0', flags: '' },
   'employer_jobs.checked_at': { cls: 'S0', flags: '' },
   'employer_jobs.checked_register_version': { cls: 'S0', flags: '' },
+  'employer_jobs.cleared_codes': { cls: 'S1', flags: '' },
+  'employer_jobs.cleared_revision': { cls: 'S0', flags: '' },
   'employer_jobs.closed_at': { cls: 'S0', flags: '' },
   'employer_jobs.closed_hold_codes': { cls: 'S1', flags: '' },
   'employer_jobs.closing_at': { cls: 'S0', flags: '' },
@@ -532,6 +535,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_jobs.created_by': { cls: 'S1', flags: '' },
   'employer_jobs.description': { cls: 'S1', flags: 'U' },
   'employer_jobs.hold_codes': { cls: 'S1', flags: '' },
+  'employer_jobs.hold_findings': { cls: 'S1', flags: '' },
   'employer_jobs.id': { cls: 'S1', flags: '' },
   'employer_jobs.job_id': { cls: 'S0', flags: '' },
   'employer_jobs.live_form_version_id': { cls: 'S1', flags: '' },
@@ -682,6 +686,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'event_slots.starts_at': { cls: 'S1', flags: '' },
   'event_slots.state': { cls: 'S1', flags: '' },
   'event_slots.updated_at': { cls: 'S1', flags: '' },
+  'event_waitlist.created_at': { cls: 'S1', flags: '' },
+  'event_waitlist.event_id': { cls: 'S1', flags: '' },
+  'event_waitlist.id': { cls: 'S1', flags: '' },
+  'event_waitlist.offer_ends_at': { cls: 'S1', flags: '' },
+  'event_waitlist.seq': { cls: 'S1', flags: '' },
+  'event_waitlist.state': { cls: 'S1', flags: '' },
+  'event_waitlist.target_id': { cls: 'S1', flags: '' },
+  'event_waitlist.target_kind': { cls: 'S1', flags: '' },
+  'event_waitlist.updated_at': { cls: 'S1', flags: '' },
+  'event_waitlist.user_id': { cls: 'S1', flags: '' },
   'events.access': { cls: 'S0', flags: '' },
   'events.address': { cls: 'S1', flags: 'U' },
   'events.booking_opens_at': { cls: 'S0', flags: '' },
@@ -1774,6 +1788,10 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'source_candidates.source_key': { cls: 'S0', flags: '' },
   'source_candidates.status': { cls: 'S0', flags: '' },
   'source_candidates.url': { cls: 'S0', flags: '' },
+  'source_finder_reports.created_at': { cls: 'S0', flags: '' },
+  'source_finder_reports.figures': { cls: 'S0', flags: '' },
+  'source_finder_reports.id': { cls: 'S0', flags: '' },
+  'source_finder_reports.week_start': { cls: 'S0', flags: '' },
   'source_finder_runs.bytes': { cls: 'S0', flags: '' },
   'source_finder_runs.cursor': { cls: 'S0', flags: '' },
   'source_finder_runs.finder': { cls: 'S0', flags: '' },
@@ -2004,6 +2022,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'user_boards.created_at': { cls: 'S1', flags: '' },
   'user_boards.id': { cls: 'S1', flags: '' },
   'user_boards.user_id': { cls: 'S1', flags: '' },
+  'user_role_marks.created_at': { cls: 'S1', flags: '' },
+  'user_role_marks.id': { cls: 'S1', flags: '' },
+  'user_role_marks.kind': { cls: 'S1', flags: '' },
+  'user_role_marks.role_id': { cls: 'S0', flags: '' },
+  'user_role_marks.user_id': { cls: 'S1', flags: '' },
   'user_settings.created_at': { cls: 'S1', flags: '' },
   'user_settings.default_autonomy': { cls: 'S1', flags: '' },
   'user_settings.id': { cls: 'S1', flags: '' },

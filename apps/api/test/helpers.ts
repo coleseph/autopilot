@@ -13,6 +13,7 @@ import {
   type RouteContract,
   type StartAnswer,
 } from '@autopilot/contracts';
+import type { EventsService } from '../src/events/types';
 import type { GmailConnectService } from '@autopilot/inbox';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -33,6 +34,7 @@ import type { CompanyPagesService } from '../src/company-pages/types';
 import type { GuestOfferService } from '../src/start/offer-types';
 import type { StartService } from '../src/start/types';
 import type { CurrentEmployerService } from '../src/current-employer/types';
+import type { RoleMarkService } from '../src/role-marks/types';
 import type { SavedSearchService } from '../src/saved-searches/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
@@ -289,6 +291,10 @@ const FAKE_SAVED_SEARCH = {
   paused: false,
   createdAt: '2026-12-31T00:00:00.000Z',
 };
+export const fakeRoleMarks: RoleMarkService = {
+  set: (_tx, _userId, roleId, _kind, on) => Promise.resolve({ roleId, on }),
+  marked: () => Promise.resolve({ roleIds: [] }),
+};
 export const fakeSavedSearches: SavedSearchService = {
   list: () => Promise.resolve({ items: [] }),
   create: () => Promise.resolve(FAKE_SAVED_SEARCH),
@@ -485,6 +491,7 @@ export const fakeApplications: ApplicationsService = {
     }),
   sendPress: () => Promise.resolve({ state: 'approved', pressedAt: new Date(0).toISOString() }),
   reviewSkip: () => Promise.resolve({ state: 'skipped' }),
+  markSent: () => Promise.resolve({ state: 'submitted' as const }),
   review: (_tx, _userId, applicationId) =>
     Promise.resolve({
       applicationId,
@@ -581,6 +588,54 @@ const fakeNote = {
   expiresAt: '2027-01-01T00:00:00.000Z',
 };
 /** Static notes service for route-level tests; the real one is exercised in notes.int.test.ts. */
+const EVENT_VIEW = {
+  id: R1,
+  kind: 'info_session' as const,
+  place: 'online' as const,
+  access: 'open' as const,
+  title: 'Talk',
+  text: '',
+  address: null,
+  timeZone: 'America/New_York',
+  viewerTimeZone: null,
+  startsAt: '2027-03-15T17:00:00.000Z',
+  endsAt: '2027-03-15T18:00:00.000Z',
+  capacity: 100,
+  ended: false,
+  registration: null,
+};
+
+/** Static events service for route-level tests; the real one is exercised in events.int.test.ts. */
+export const fakeEvents: EventsService = {
+  list: () => Promise.resolve([EVENT_VIEW]),
+  get: () => Promise.resolve(EVENT_VIEW),
+  register: () =>
+    Promise.resolve({ ...EVENT_VIEW, registration: { id: R1, state: 'registered' as const } }),
+  cancel: () => Promise.resolve(),
+  calendar: () =>
+    Promise.resolve({
+      filename: 'event.ics',
+      ics: 'BEGIN:VCALENDAR',
+      googleUrl: 'https://calendar.google.com/x',
+    }),
+  slots: () =>
+    Promise.resolve([
+      {
+        slotId: R1,
+        startsAt: '2027-03-15T17:10:00.000Z',
+        employer: 'Acme',
+        status: 'open' as const,
+        bookingId: null,
+        entryId: null,
+      },
+    ]),
+  book: () => Promise.resolve(R1),
+  unbook: () => Promise.resolve(),
+  waitlistJoin: () => Promise.resolve(R1),
+  waitlistLeave: () => Promise.resolve(),
+  waitlistTake: () => Promise.resolve(R1),
+};
+
 export const fakeExperienceNotes: NotesService = {
   ownsNote: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   create: () => Promise.resolve(fakeNote),
@@ -725,7 +780,6 @@ export const fakeExtensionSend: ExtensionSendService = {
 
 /** Static step-fill service for route-level tests; the real one is exercised in step-fill.int.test.ts. */
 export const fakeStepFill: StepFillService = {
-  ownsApplication: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   open: () => Promise.resolve({ allowed: false, reason: 'switch_off' }),
   noticeSeen: () => Promise.resolve({ seen: true }),
   permission: () => Promise.resolve({ recorded: true }),
@@ -733,7 +787,6 @@ export const fakeStepFill: StepFillService = {
   result: () => Promise.resolve({ stepNo: 1 }),
   ended: () => Promise.resolve({ ended: true }),
   confirmed: () => Promise.resolve({ state: 'manual_prep', changed: false }),
-  reportSent: () => Promise.resolve({ state: 'submitted', changed: true }),
 };
 
 /** Static extension service for route-level tests; the real one is exercised in extension.int.test.ts. */
@@ -842,6 +895,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     guestOffer: fakeGuestOffer,
     sendApproval: fakeSendApproval,
     currentEmployer: fakeCurrentEmployer,
+    roleMarks: fakeRoleMarks,
     savedSearches: fakeSavedSearches,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {
@@ -861,6 +915,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     insights: fakeInsights,
     visibility: fakeVisibility,
     documents: fakeDocuments,
+    events: fakeEvents,
     interviews: fakeInterviews,
     extension: fakeExtension,
     stepFill: fakeStepFill,

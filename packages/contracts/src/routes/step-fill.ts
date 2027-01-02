@@ -189,29 +189,6 @@ export const extensionStepFillConfirmed = defineContract({
   externalIo: true,
 });
 
-/**
- * "Did you send it?" answered yes by the person, when we did not see the site's last page (D17).
- * Recorded as `user_reported`: it blocks a second application and is shown as "sent, you told me".
- * Only for an application on a system where the person sends. "Not yet" and "I don't know" are not
- * sent to the server at all.
- */
-export const applicationsReportSent = defineContract({
-  id: 'applications.report_sent',
-  method: 'POST',
-  path: '/v1/applications/:applicationId/report-sent',
-  params: strict({ applicationId: Id }),
-  body: strict({ sent: z.literal(true) }),
-  response: z.object({ state: ApplicationStateSchema, changed: z.boolean() }),
-  auth: {
-    kind: 'owner',
-    audiences: ['web', 'extension'],
-    resource: 'application',
-    idParam: 'applicationId',
-  },
-  // The person's key is fetched before the transaction that seals what was prepared.
-  externalIo: true,
-});
-
 /** Every route of this file by name, spread into the route table (`routes/index.ts`). */
 export const stepFillRoutes = {
   'extension.step_fill_open': extensionStepFillOpen,
@@ -221,5 +198,4 @@ export const stepFillRoutes = {
   'extension.step_fill_result': extensionStepFillResult,
   'extension.step_fill_ended': extensionStepFillEnded,
   'extension.step_fill_confirmed': extensionStepFillConfirmed,
-  'applications.report_sent': applicationsReportSent,
 } as const;

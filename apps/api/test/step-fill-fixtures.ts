@@ -25,5 +25,4 @@ export const STEP_FILL_FIXTURES: Record<string, RouteFixture> = {
       trustedPress: true,
     },
   },
-  'applications.report_sent': { params: { applicationId: R1 }, body: { sent: true } },
 };

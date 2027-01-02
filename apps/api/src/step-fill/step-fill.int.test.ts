@@ -27,6 +27,7 @@ import {
 } from '../../test/step-fill';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
+import { createApplicationsService } from '../applications/service';
 import { createStepFillService } from './service';
 
 const A = randomUUID();
@@ -95,7 +96,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-754 step-fill routes (real Postgr
       tenants: [FAKE],
       terms: SOURCE,
     });
-    app = await buildApp(testDeps({ db, stepFill }));
+    const keys = { get: (u: string) => Promise.resolve(new UserKey(u, 1, randomBytes(32))) };
+    const applications = createApplicationsService({
+      adapters: [],
+      allowFixtureHosts: false,
+      selfSent: { db, keys },
+    });
+    app = await buildApp(testDeps({ db, stepFill, applications }));
   });
 
   afterAll(async () => {
@@ -341,29 +348,39 @@ describe.skipIf(DATABASE_URL === undefined)('T-754 step-fill routes (real Postgr
     ).toEqual({ allowed: false, reason: 'check_seen' });
   });
 
-  it('T-754 AC 7: "I sent it" is recorded as the person\'s word, on person-sends systems only', async () => {
-    const path = (id: string) => `/v1/applications/${id}/report-sent`;
-    expect((await call(B, path(apps.two ?? ''), { sent: true })).statusCode).toBe(404);
-    expect((await call(A, path(apps.gh ?? ''), { sent: true })).statusCode).toBe(409);
-    expect((await call(A, path(apps.early ?? ''), { sent: true })).statusCode).toBe(409);
-    expect((await call(A, path(apps.two ?? ''), { sent: true })).json()).toEqual({
-      state: 'submitted',
-      changed: true,
-    });
-    expect((await call(A, path(apps.two ?? ''), { sent: true })).json()).toEqual({
-      state: 'submitted',
-      changed: false,
-    });
+  it('T-754 AC 7: "I sent it myself" (T-1021) is the person\'s word and ends the open session', async () => {
+    const say = (user: string, id: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/applications/${id}/mark-sent`,
+        headers: { 'x-test-user': user, 'x-test-audience': 'mobile' },
+      });
+    const sessionsOf = (id: string) =>
+      q<{ ended_reason: string | null }>(
+        'SELECT ended_reason FROM step_fill_sessions WHERE application_id = $1',
+        [id],
+      );
+    apps.seven = await newApp(A, 'JOB7');
+    const open = (await call(A, 'open', { url: at('exampleco', 'JOB7') })).json<{
+      sessionId?: string;
+    }>();
+    expect(open.sessionId).toBeDefined();
+    expect((await say(B, apps.seven)).statusCode).toBe(404);
+    expect(await sessionsOf(apps.seven)).toEqual([{ ended_reason: null }]);
+    expect((await say(A, apps.seven)).json()).toEqual({ state: 'submitted' });
+    expect(await sessionsOf(apps.seven)).toEqual([{ ended_reason: 'user_reported' }]);
+    expect((await say(A, apps.two ?? '')).json()).toEqual({ state: 'submitted' });
+    expect((await say(A, apps.two ?? '')).json()).toEqual({ state: 'submitted' });
     const ev = await q<{ reason: string }>(
       "SELECT reason FROM application_events WHERE application_id = $1 AND event = 'mark_submitted_manually'",
       [apps.two],
     );
     expect(ev).toEqual([{ reason: 'user_reported' }]);
-    expect(await audits('application.submit.user_reported')).toBe(1);
+    expect(await audits('application.submit.self_reported')).toBe(2);
     // Lists can say "sent, you told me": the flag is on the reported one only.
     const list = await data.withUserTx(A, (tx) => listApplications(tx, A, {}));
     const flagged = list.items.filter((i) => i.sentReported).map((i) => i.id);
-    expect(flagged).toEqual([apps.two]);
+    expect(flagged.sort()).toEqual([apps.seven, apps.two].sort());
     expect(await state(apps.b ?? '')).toBe('manual_prep');
 
     // The same role posted a second time is not opened: a reported send blocks a second application.

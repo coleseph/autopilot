@@ -83,7 +83,7 @@ const full: WorkerWiring = {
   sourceFinders: {
     fetcher: () => Promise.reject(new Error('unused')),
     registry: boardConnectors(),
-    log: { info: vi.fn() },
+    log: { info: vi.fn(), warn: vi.fn() },
     index: true,
   },
   guestFiles: { erase: () => Promise.resolve(0), eraseAll: () => Promise.resolve(0) },
@@ -144,6 +144,7 @@ const GENERAL_JOBS = [
   'source_finder.homepage',
   'source_finder.posting_link',
   'source_finder.check',
+  'source_finder.weekly_report',
   'discovery.rules',
   'discovery.enrich',
   'discovery.enrich_batch',

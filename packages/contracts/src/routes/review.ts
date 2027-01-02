@@ -289,6 +289,24 @@ export const applicationsReviewSkip = defineContract({
   auth: withMobile(applicationOwner),
 });
 
+/**
+ * T-1021: "I sent it myself". From the application page and the copy sheet, on web and phone. The
+ * answer says `submitted`; the record shows it as "sent, you told me" and never as confirmed by the
+ * site. Refused (409 `conflict`, detail `{ path: "state", code }`) while the application is being sent,
+ * and while a question that a running step waits for is still open. Undo is `applications.undo_submit`.
+ */
+export const applicationsMarkSent = defineContract({
+  id: 'applications.markSent',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/mark-sent',
+  params: strict({ applicationId: Id }),
+  response: z.object({ state: z.literal('submitted') }),
+  auth: withMobile(applicationOwner),
+  // The person's key is fetched first and the service opens its own transaction: without this the
+  // route's transaction is already open and every request ends in a nested-transaction error.
+  externalIo: true,
+});
+
 /** Largest rendered resume the API returns (the renderer refuses above this, T-704 part 2). */
 export const MAX_RENDERED_RESUME_BYTES = 2 * 1024 * 1024;
 

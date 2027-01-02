@@ -66,8 +66,6 @@ interface StepResultInput {
 
 /** The server side of "we fill a step, the person sends" (T-754 part 3). Each call opens its own transaction. */
 export interface StepFillService {
-  /** Whether this application is the caller's own (the route's ownership check). */
-  ownsApplication(tx: UserTx, userId: string, applicationId: string): Promise<boolean>;
   open(tx: UserTx, userId: string, url: string): Promise<OpenResult>;
   noticeSeen(
     tx: UserTx,
@@ -96,9 +94,5 @@ export interface StepFillService {
   confirmed(
     userId: string,
     input: { sessionId: string; url: string; trustedPress: boolean },
-  ): Promise<{ state: ApplicationState; changed: boolean }>;
-  reportSent(
-    userId: string,
-    applicationId: string,
   ): Promise<{ state: ApplicationState; changed: boolean }>;
 }

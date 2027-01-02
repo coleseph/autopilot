@@ -32,6 +32,7 @@ import { PipelineUnavailableError, getPipelineSource } from '../../pipeline/sour
 import { InsightSection, QueueSection, QueueUnavailable } from '../../today/sections.js';
 import { buildToday, type TodayView } from '../../today/view.js';
 import { KeepLine } from '../../components/keep-line.js';
+import { SetupLine } from '../../components/setup-line.js';
 import { ConsentSheet } from '../../components/consent-sheet.js';
 import { resolveNeedsYouAction } from './actions.js';
 import { serverDeps } from '../../lib/server-api.js';
@@ -325,6 +326,7 @@ export default function TodayPage({
       />
       <Suspense fallback={null}>
         <KeepLine {...(searchParams === undefined ? {} : { searchParams })} />
+        <SetupLine />
         <ConsentSheet {...(searchParams === undefined ? {} : { searchParams })} />
       </Suspense>
       <Suspense fallback={<LoadingState label="Loading what needs you" />}>
