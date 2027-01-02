@@ -6,6 +6,7 @@ import {
   FactKey,
   QUESTION_FACTS,
   StartFacts,
+  StartPay,
   StartState,
   Widening,
   WideningKind,
@@ -39,8 +40,13 @@ export type StartFactValues = z.infer<typeof StartFactValues>;
 export const StartShown = strict({ fits: z.number().int().min(0).max(COUNT_STOP) });
 export type StartShown = z.infer<typeof StartShown>;
 
+/** The answer to "base pay, or base pay and commission?" for a figure held back (T-867). */
+export const StartPayBasis = strict({ pay: StartPay, basis: z.enum(['base', 'total']) });
+export type StartPayBasis = z.infer<typeof StartPayBasis>;
+
 export const StartFactsInput = strict({
   shown: StartShown.optional(),
+  payBasis: StartPayBasis.optional(),
   /** The version of START_NOTICE that the page showed. Another one is 409 `notice_outdated`. */
   noticeVersion: z.number().int().positive(),
   /** Removals and skips come first, then `set`. All empty: count again and change nothing. */
@@ -92,6 +98,14 @@ export const StartChoice = z.object({
 });
 export type StartChoice = z.infer<typeof StartChoice>;
 
+/** One line of "What I know so far": a fact in plain words, which the page can change or remove. */
+export const StartPanelLine = z.object({
+  fact: FactKey,
+  label: z.string().max(40),
+  text: z.string().max(300),
+});
+export type StartPanelLine = z.infer<typeof StartPanelLine>;
+
 /** One sentence of the reply, with the id of its template (T-864 `reply`). The page renders it as text. */
 export const StartLine = z.object({ id: z.string().max(40), text: z.string().max(400) });
 export type StartLine = z.infer<typeof StartLine>;
@@ -110,7 +124,13 @@ export type StartQuestion = z.infer<typeof StartQuestion>;
 /** What the picker chose next (T-864 `pickNext`), worked out on the server from the same counts. */
 export const StartNext = z.discriminatedUnion('is', [
   z.object({ is: z.literal('ask'), questions: z.array(StartQuestion).min(1).max(2) }),
-  z.object({ is: z.literal('widen'), offer: Widening, line: StartLine }),
+  z.object({
+    is: z.literal('widen'),
+    offer: Widening,
+    line: StartLine,
+    /** The facts that taking the offer sets, for the page to send back as `set`. */
+    set: StartFactValues,
+  }),
 ]);
 export type StartNext = z.infer<typeof StartNext>;
 
@@ -135,6 +155,13 @@ export const StartAnswer = z.object({
   lines: z.array(StartLine).max(8),
   /** A question or a widening to offer; null when nothing is left to ask. */
   next: StartNext.nullable(),
+  /** "What I know so far", in the order of the facts. */
+  panel: z.array(StartPanelLine).max(8),
+  /**
+   * A pay figure from someone with a sales title, held back and not saved: the page asks base pay or
+   * base pay and commission, and sends `payBasis` with the answer (T-867 AC 6).
+   */
+  payCheck: StartPay.nullable(),
 });
 export type StartAnswer = z.infer<typeof StartAnswer>;
 

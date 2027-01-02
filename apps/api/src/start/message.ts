@@ -9,11 +9,13 @@ import {
   START_NOTICE,
   type StartAnswer,
   type StartMessageInput,
+  type StartPay,
   type StartShown,
   type StartState,
 } from '@autopilot/contracts';
 import { applyReadChanges, EMPTY_START_STATE, screenStartText } from '@autopilot/core';
 import type { Tail } from './counter';
+import { holdSalesPay } from './pay-basis';
 import type { StartWordsHolder } from './lexicon-load';
 import type { MeteredGuest } from './meter';
 import type { MessageReader } from './read';
@@ -39,6 +41,7 @@ export interface MessageDeps {
       rulesOnly: boolean;
       rulesOnlyNote: boolean;
       leftOut: 'cut' | 'unsure' | null;
+      payCheck: StartPay | null;
     },
   ) => Promise<StartAnswer>;
 }
@@ -69,8 +72,9 @@ export async function typedMessage(
     who,
     words,
   });
+  const held = holdSalesPay(state, outcome.changes, words.lexicon);
   const written = await sessions.write(guest, input.noticeVersion, (s) =>
-    applyReadChanges(s, outcome.changes),
+    applyReadChanges(s, held.changes),
   );
   cookie.send(written.guest.token);
   const tail = await deps.recount({ id: written.guest.id, address: caller.address }, written.state);
@@ -81,5 +85,6 @@ export async function typedMessage(
     rulesOnly: outcome.rulesOnly,
     rulesOnlyNote: outcome.rulesOnly,
     leftOut: screened.result === 'clean' ? null : screened.result,
+    payCheck: held.payCheck,
   });
 }

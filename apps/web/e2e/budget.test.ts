@@ -26,6 +26,18 @@ import { freePort, startDefaultServer, startServer, waitFor } from './support/ha
 const CWD = fileURLToPath(new URL('..', import.meta.url));
 const budgets = JSON.parse(readFileSync(join(CWD, 'perf-budgets.json'), 'utf8')) as BudgetFile;
 const GROUPS = Object.entries(budgets.groups);
+/** The landing page's first answer: a visitor with nothing said yet (T-867). */
+const START_EMPTY = {
+  state: { v: 1, facts: {}, asked: [], skipped: [], declined: [] },
+  count: { is: 'not_counted' },
+  jobs: { is: 'not_counted' },
+  rulesOnly: true,
+  choice: null,
+  lines: [],
+  next: null,
+  panel: [],
+  payCheck: null,
+};
 const dist = (): string => join(CWD, inject('webE2eDist'));
 
 describe('the budget file', () => {
@@ -125,7 +137,9 @@ describe('API calls per server render', () => {
       res.end(
         path === '/v1/auth/me'
           ? JSON.stringify({ audience: 'web', userId: 'budget-user', linkPending: false })
-          : JSON.stringify({ items: [], nextCursor: null }),
+          : path === '/v1/start'
+            ? JSON.stringify(START_EMPTY)
+            : JSON.stringify({ items: [], nextCursor: null }),
       );
     });
     await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));

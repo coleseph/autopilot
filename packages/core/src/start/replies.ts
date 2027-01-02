@@ -41,6 +41,8 @@ export type TemplateId =
   | 'left_out_unsure'
   | 'limit_counts'
   | 'limit_jobs'
+  | 'ask_pay_basis'
+  | 'pay_total_unused'
   | 'cleared';
 
 export interface Line {
@@ -111,6 +113,9 @@ export type Situation =
   | { readonly is: 'rules_only' }
   | { readonly is: 'left_out'; readonly unsure: boolean }
   | { readonly is: 'limit'; readonly of: 'counts' | 'jobs' }
+  /** A pay figure from someone with a sales title: base pay, or base pay and commission (T-867). */
+  | { readonly is: 'ask_pay_basis'; readonly period: 'year' | 'hour'; readonly amount: number }
+  | { readonly is: 'pay_total_unused' }
   | { readonly is: 'cleared' };
 
 const line = (id: TemplateId, text: string): Line => ({ id, text });
@@ -136,6 +141,8 @@ const FIXED = {
     "I can't count again for now. Your last number stays here, and you can sign up to go on.",
   limit_jobs: "I can't show more jobs here. You can sign up to see the rest.",
   cleared: 'Everything you told me is deleted.',
+  pay_total_unused:
+    "Job posts list base pay, so I can't compare a figure with commission in it. I haven't used it to shorten the list.",
 } as const satisfies Partial<Record<TemplateId, string>>;
 
 const fixed = (id: keyof typeof FIXED): Line => line(id, FIXED[id]);
@@ -259,6 +266,13 @@ const HANDLERS: Handlers = {
   ],
   rules_only: () => [fixed('rules_only')],
   cleared: () => [fixed('cleared')],
+  ask_pay_basis: (s) => [
+    line(
+      'ask_pay_basis',
+      `Is ${usd(s.amount)} ${s.period === 'hour' ? 'an hour' : 'a year'} your base pay, or base pay and commission together?`,
+    ),
+  ],
+  pay_total_unused: () => [fixed('pay_total_unused')],
   counted,
   widen,
   question,

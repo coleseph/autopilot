@@ -9,6 +9,9 @@ import { countRequest } from './lib/request-count.js';
 import { newTraceparent } from './lib/trace.js';
 
 const HANDOFF_PAGES = /^\/m(\/|$)/;
+/** The cookie of a signed-in browser. Its value is the API's to check; here only its presence counts. */
+const SESSION_COOKIE = '__Host-ap_session';
+
 const NO_STORE_PAGES = /^\/(applications\/[^/]+\/copy|answers\/self-id)(\/|$)/;
 
 export function proxy(request: NextRequest): NextResponse {
@@ -25,7 +28,12 @@ export function proxy(request: NextRequest): NextResponse {
   // T-817: one trace id for this request, whatever the browser sent. Server-side API calls carry it.
   headers.set('traceparent', newTraceparent());
   headers.set('content-security-policy', csp);
-  const response = NextResponse.next({ request: { headers } });
+  // T-867: `/` for a visitor with no session is the landing page chat. The page sends the visitor to
+  // sign-in, as before, while the switch `start_chat` is off.
+  const visitor = request.nextUrl.pathname === '/' && !request.cookies.has(SESSION_COOKIE);
+  const response = visitor
+    ? NextResponse.rewrite(new URL('/start', request.url), { request: { headers } })
+    : NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', csp);
   for (const [k, v] of Object.entries(securityHeaders())) response.headers.set(k, v);
   // Pages that can show answers (T-732): never stored by the browser or an intermediary, and not

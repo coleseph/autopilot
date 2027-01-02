@@ -34,6 +34,7 @@
     "./review": "./src/review/index.ts",
     "./security": "./src/security/index.ts",
     "./send-approval": "./src/send-approval/index.ts",
+    "./start": "./src/start/index.ts",
     "./support": "./src/support/index.ts",
     "./testing": "./src/testing/index.ts",
     "./today": "./src/today/index.ts"
