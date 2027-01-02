@@ -1,5 +1,5 @@
 {
-  "id": "e1d707a1-e083-427c-a95c-6638a7339cea",
+  "id": "3305c9bf-0041-4468-a7e1-36926df26c83",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4799,6 +4799,21 @@
               "expression": "normalized_name",
               "isExpression": false,
               "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "companies_squashed_name_idx": {
+          "name": "companies_squashed_name_idx",
+          "columns": [
+            {
+              "expression": "regexp_replace(lower(\"normalized_name\"), '[^[:alnum:]]', '', 'g')",
+              "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
@@ -23877,6 +23892,196 @@
       },
       "isRLSEnabled": false
     },
+    "public.event_waitlist": {
+      "name": "event_waitlist",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_kind": {
+          "name": "target_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "event_waitlist_seq_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'waiting'"
+        },
+        "offer_ends_at": {
+          "name": "offer_ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_waitlist_live_key": {
+          "name": "event_waitlist_live_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "state in ('waiting', 'offered')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_waitlist_queue_idx": {
+          "name": "event_waitlist_queue_idx",
+          "columns": [
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "state = 'waiting'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_waitlist_event_idx": {
+          "name": "event_waitlist_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_waitlist_user_idx": {
+          "name": "event_waitlist_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_waitlist_user_id_users_id_fk": {
+          "name": "event_waitlist_user_id_users_id_fk",
+          "tableFrom": "event_waitlist",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_waitlist_target_ck": {
+          "name": "event_waitlist_target_ck",
+          "value": "\"event_waitlist\".\"target_kind\" in ('event', 'slot', 'mentor_slot', 'seat')"
+        },
+        "event_waitlist_state_ck": {
+          "name": "event_waitlist_state_ck",
+          "value": "\"event_waitlist\".\"state\" in ('waiting', 'offered', 'taken', 'passed', 'left', 'expired')"
+        },
+        "event_waitlist_offer_ck": {
+          "name": "event_waitlist_offer_ck",
+          "value": "(\"event_waitlist\".\"state\" = 'offered') = (\"event_waitlist\".\"offer_ends_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.events": {
       "name": "events",
       "schema": "",
@@ -26225,6 +26430,70 @@
         "source_candidates_counts": {
           "name": "source_candidates_counts",
           "value": "\"source_candidates\".\"attempts\" >= 0 AND \"source_candidates\".\"seen_count\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.source_finder_reports": {
+      "name": "source_finder_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "week_start": {
+          "name": "week_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "figures": {
+          "name": "figures",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "source_finder_reports_week_key": {
+          "name": "source_finder_reports_week_key",
+          "columns": [
+            {
+              "expression": "week_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_finder_reports_figures_object": {
+          "name": "source_finder_reports_figures_object",
+          "value": "jsonb_typeof(\"source_finder_reports\".\"figures\") = 'object'"
+        },
+        "source_finder_reports_week_is_monday": {
+          "name": "source_finder_reports_week_is_monday",
+          "value": "extract(isodow FROM \"source_finder_reports\".\"week_start\") = 1"
         }
       },
       "isRLSEnabled": false

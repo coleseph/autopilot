@@ -185,32 +185,42 @@ export async function runSourceChecker(deps: SourceCheckerDeps): Promise<Checker
     registry: deps.registry,
     productToken: CRAWLER_PRODUCT_TOKEN,
   };
+  const give = async (claim: CandidateClaim): Promise<void> => {
+    await sys(deps.data, 'give a source candidate back', (tx) =>
+      releaseCandidate(tx, claim, now()),
+    );
+    tally.released += 1;
+  };
   let stopped = false;
-  for (const claim of claims) {
-    if (stopped || deps.signal?.aborted === true) {
-      await sys(deps.data, 'give a source candidate back', (tx) =>
-        releaseCandidate(tx, claim, now()),
-      );
-      tally.released += 1;
-      continue;
+  // What this run has not finished. If the run breaks, these go back at once, not when the
+  // claim runs out: a released claim whose candidate was decided after all writes nothing.
+  const open = new Set(claims);
+  try {
+    for (const claim of claims) {
+      if (stopped || deps.signal?.aborted === true) {
+        await give(claim);
+        open.delete(claim);
+        continue;
+      }
+      let verdict: CheckVerdict;
+      try {
+        verdict = await checkCandidate(checker, claim, deps.signal);
+      } catch {
+        // The shared budget is down or the run was stopped: nothing was learned. Give this one
+        // and the rest back, so the next run starts where this one stopped.
+        stopped = true;
+        await give(claim);
+        open.delete(claim);
+        continue;
+      }
+      const outcome = await decide({ ...deps, robots: checker.robots }, claim, verdict);
+      open.delete(claim);
+      tally.checked += 1;
+      if (outcome === 'confirmed') tally.accepted += 1;
+      if (outcome !== 'lost') tally[outcome] += 1;
     }
-    let verdict: CheckVerdict;
-    try {
-      verdict = await checkCandidate(checker, claim, deps.signal);
-    } catch {
-      // The shared budget is down or the run was stopped: nothing was learned. Give this one and
-      // the rest back, so the next run starts where this one stopped.
-      stopped = true;
-      await sys(deps.data, 'give a source candidate back', (tx) =>
-        releaseCandidate(tx, claim, now()),
-      );
-      tally.released += 1;
-      continue;
-    }
-    const outcome = await decide({ ...deps, robots: checker.robots }, claim, verdict);
-    tally.checked += 1;
-    if (outcome === 'confirmed') tally.accepted += 1;
-    if (outcome !== 'lost') tally[outcome] += 1;
+  } finally {
+    for (const claim of open) await give(claim).catch(() => undefined);
   }
   await settleBoardMoves(deps.data);
   return tally;

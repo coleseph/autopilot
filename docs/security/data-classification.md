@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-182 tables, 2009 columns: 5 S3, 106 S2, 1071 S1, 827 S0.
+184 tables, 2023 columns: 5 S3, 106 S2, 1081 S1, 831 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -192,6 +192,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
+| [`source_finder_reports`](#source_finder_reports) | Discovery | global | no | S0 | T-971 | kept |
 | [`fill_switches`](#fill_switches) | Platform | system | yes | S1 | T-754 | kept |
 | [`fill_pilot_results`](#fill_pilot_results) | Platform | system | yes | S1 | T-754 | kept |
 | [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -203,6 +204,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`event_registrations`](#event_registrations) | Events | user | yes | S1 | T-837 | 12 months after it was made, for the met list |
 | [`event_slots`](#event_slots) | Events | system | yes | S1 | T-837 | 90 days after the event ends |
 | [`event_bookings`](#event_bookings) | Events | user | yes | S2 | T-837 | 90 days after the event ends |
+| [`event_waitlist`](#event_waitlist) | Events | user | yes | S1 | T-837 | 90 days after the event ends |
 
 ## 3. Columns by table
 
@@ -3547,6 +3549,19 @@ One row per finder run. Holds no user data.
 | `leased_by` | S0 |  | worker id holding the run |
 | `lease_until` | S0 |  |  |
 
+#### source_finder_reports
+
+Owner **global** · RLS **no** · item T-971 · retention: kept
+
+One row per week. Counts only. Kept, so one week can be compared with the last.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `week_start` | S0 |  | the Monday (UTC) the week starts |
+| `figures` | S0 |  | counts by finder and reason, dead share, budget use; no address, company or user |
+| `created_at` | S0 |  |  |
+
 ### Platform
 
 #### fill_switches
@@ -3760,6 +3775,25 @@ Writes only through the booking definer (T-837 part 3); the employer role holds 
 | `joined_to` | S1 |  | the first row of a longer talk |
 | `first_name` | S2 | U | typed by the student for a mentor chat only |
 | `intro` | S2 | U | typed by the student for a mentor chat only |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_waitlist
+
+Owner **user** · RLS **yes** · item T-837 · retention: 90 days after the event ends
+
+Writes only through the waitlist definers (T-837 part 3b); the employer role holds no grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `target_kind` | S1 |  | event \| slot \| mentor_slot \| seat |
+| `target_id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `seq` | S1 |  | the order places are offered in |
+| `state` | S1 |  | waiting \| offered \| taken \| passed \| left \| expired |
+| `offer_ends_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

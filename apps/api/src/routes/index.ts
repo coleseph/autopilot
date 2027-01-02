@@ -21,6 +21,7 @@ import { registerVoiceRoutes } from '../voice/routes';
 import { registerInboxRoutes } from '../inbox/routes';
 import { registerAnswerRoutes } from '../answers/routes';
 import { registerMetaRoutes } from './meta';
+import { registerEventsRoutes } from '../events/routes';
 import { registerExperienceRoutes } from '../experience/routes';
 import { registerApplicationRoutes } from '../applications/routes';
 import { registerCopySheetRoutes } from '../copy-sheet/routes';
@@ -67,6 +68,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerJobSearchRoutes(app);
   registerInboxRoutes(app);
   registerAnswerRoutes(app);
+  registerEventsRoutes(app);
   registerExperienceRoutes(app);
   registerApplicationRoutes(app);
   registerCopySheetRoutes(app);

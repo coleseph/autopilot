@@ -80,6 +80,10 @@ row("Prep pack and stories", ["interviews/[itemId]", "interviews/[itemId]/prep"]
 row("Introduce yourself", ["interviews/introduce"], a("interviews/introduce", "requestIntro editIntro deleteIntro"),
     "introAnswers.list introAnswers.request introAnswers.edit introAnswers.delete", "web-only",
     "Web first (T-846); the phone gets it with the mock interview (T-848)")
+row("Events: list, page, register, book, waitlist, cancel, calendar file", ["events", "events/[eventId]"],
+    a("events", "registerAction cancelAction slotAction") + a("events/[eventId]/calendar.ics", "GET"),
+    "events.list events.get events.register events.cancel events.calendar events.slots events.book events.unbook events.waitlistJoin events.waitlistLeave events.waitlistTake", "web-only",
+    "Web first (T-837 parts 2 and 3); the phone screens come with T-842")
 row("Practice sessions", ["interviews/practice", "interviews/practice/[sessionId]"],
     a("interviews/practice", "startPractice typeInstead setVoiceConsent answerPractice deletePractice") + a("interviews/practice/[sessionId]/voice", "POST"),
     "practice.create practice.answer practice.get practice.delete practice.queue practice.voiceStatus practice.voiceConsent files.createUpload files.complete files.get",
