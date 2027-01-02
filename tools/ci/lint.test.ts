@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
@@ -16,7 +18,6 @@ describe('split lint targets', () => {
     const t = lintTargets(ROOT);
     expect(t).toContainEqual(['apps/api']);
     expect(t).toContainEqual(['packages/core']);
-    expect(t).toContainEqual(['tools/ci']);
     expect(t.at(-1)).toEqual([
       '.',
       '--ignore-pattern',
@@ -24,16 +25,25 @@ describe('split lint targets', () => {
       '--ignore-pattern',
       'packages/**',
       '--ignore-pattern',
-      'tools/**',
+      'tools/*/**',
     ]);
-    const dirs = t.slice(0, -1).map((x) => x[0]);
+    const dirs = t.slice(0, -1).flat();
     expect(new Set(dirs).size).toBe(dirs.length);
     // Every top-level directory is linted once: by its own run, or by the final run's `.`.
-    const own = new Set(dirs.map((d) => d?.split('/')[0]));
+    const own = new Set(dirs.map((d) => d.split('/')[0]));
     const ignored = new Set(
-      (t.at(-1) ?? []).filter((a) => a.endsWith('/**')).map((a) => a.slice(0, -3)),
+      (t.at(-1) ?? []).filter((a) => a.endsWith('/**')).map((a) => a.split('/')[0]),
     );
     expect(own).toEqual(ignored);
+  });
+
+  it('T-887: every folder of tools/ is linted once, and no run opens too many of them', () => {
+    const runs = lintTargets(ROOT).filter((t) => t[0]?.startsWith('tools/') === true);
+    const folders = readdirSync(join(ROOT, 'tools'), { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => `tools/${d.name}`);
+    expect(runs.flat().sort()).toEqual(folders.sort());
+    for (const run of runs) expect(run.length).toBeLessThanOrEqual(8);
   });
 });
 

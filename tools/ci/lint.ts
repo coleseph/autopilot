@@ -1,5 +1,6 @@
 /**
- * Runs ESLint in one process per workspace (apps/*, packages/*) plus one for everything else.
+ * Runs ESLint in one process per workspace (apps/*, packages/*), a few for the folders of tools/, and
+ * one for everything else.
  * Type-aware linting of the whole monorepo in a single process outgrew a 6 GB heap; per-workspace
  * processes keep each type program small. Rules and config are unchanged (eslint.config.js), and
  * every file `eslint .` would lint is still linted exactly once. Extra arguments (such as --fix)
@@ -26,47 +27,27 @@ import { ESLint } from 'eslint';
 import { z } from 'zod';
 
 const ROOTS = ['apps', 'packages'];
+/** Every folder of tools/ has a type program of its own, and a process keeps all it has opened. */
+const TOOLS_PER_RUN = 8;
 const ESLINT = join('node_modules', 'eslint', 'bin', 'eslint.js');
 
-const CODE = /\.(?:[cm]?[jt]sx?)$/;
-
-function holdsCode(dir: string): boolean {
-  return readdirSync(dir, { withFileTypes: true }).some((e) =>
-    e.isDirectory() ? e.name !== 'node_modules' && holdsCode(join(dir, e.name)) : CODE.test(e.name),
-  );
-}
-
-/** One run per folder of tools/ that holds code, then one for the files loose in tools/. */
-function toolsTargets(cwd: string): string[][] {
-  const root = join(cwd, 'tools');
-  if (!existsSync(root)) return [];
-  const subs = readdirSync(root, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && e.name !== 'node_modules')
-    .map((e) => e.name)
-    .sort();
-  const code = subs.filter((n) => holdsCode(join(root, n)));
-  const loose = readdirSync(root, { withFileTypes: true }).some(
-    (e) => e.isFile() && CODE.test(e.name),
-  );
-  const looseRun = loose
-    ? [['tools', ...subs.flatMap((n) => ['--ignore-pattern', `tools/${n}/**`])]]
-    : [];
-  return [...code.map((n) => [`tools/${n}`]), ...looseRun];
-}
-
 export function lintTargets(cwd: string): string[][] {
-  const dirs: string[] = [];
-  for (const root of ROOTS) {
-    if (!existsSync(join(cwd, root))) continue;
-    for (const name of readdirSync(join(cwd, root)).sort()) {
-      if (statSync(join(cwd, root, name)).isDirectory()) dirs.push(`${root}/${name}`);
-    }
-  }
-  // tools/ gets its own processes, one per folder that holds code: its scripts import packages, so
-  // one program for all of tools/ outgrew the 6 GB heap again (T-964). Loose files in tools/ go last.
-  const tools = toolsTargets(cwd);
-  const rest = ['.', ...[...ROOTS, 'tools'].flatMap((r) => ['--ignore-pattern', `${r}/**`])];
-  return [...dirs.map((d) => [d]), ...tools, rest];
+  const inside = (root: string): string[] =>
+    existsSync(join(cwd, root))
+      ? readdirSync(join(cwd, root))
+          .sort()
+          .map((name) => `${root}/${name}`)
+          .filter((dir) => statSync(join(cwd, dir)).isDirectory())
+      : [];
+  // One process for the whole of tools/ outgrew the 6 GB heap too, so its folders go in groups.
+  const tools = inside('tools');
+  const groups: string[][] = [];
+  for (let i = 0; i < tools.length; i += TOOLS_PER_RUN)
+    groups.push(tools.slice(i, i + TOOLS_PER_RUN));
+  // `tools/*/**` and not `tools/**`: a file that lies in tools/ itself belongs to the last run.
+  const ignored = [...ROOTS.map((r) => `${r}/**`), 'tools/*/**'];
+  const rest = ['.', ...ignored.flatMap((p) => ['--ignore-pattern', p])];
+  return [...ROOTS.flatMap(inside).map((d) => [d]), ...groups, rest];
 }
 
 const Budget = z.object({ warnings: z.record(z.string(), z.number().int().nonnegative()) });
@@ -161,6 +142,8 @@ async function main(): Promise<void> {
           '--max-old-space-size=6144',
           ESLINT,
           '--no-warn-ignored',
+          // Some folders of tools/ hold only Python, and ESLint would call naming one an error.
+          '--no-error-on-unmatched-pattern',
           ...target,
           ...extra,
           '-f',
@@ -178,7 +161,7 @@ async function main(): Promise<void> {
       }
       if (r.status !== 0) {
         failed += 1;
-        console.error(`lint failed: ${target[0] ?? ''}`);
+        console.error(`lint failed: ${target.join(' ')}`);
       }
     }
   } finally {
