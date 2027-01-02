@@ -3,7 +3,11 @@
  * place every one of these systems with the person, even from an input that everything else would
  * send automatically and even if an adapter claimed to be ready.
  */
-import { PERSON_SENDS_SYSTEMS as FROM_CONTRACTS } from '@autopilot/contracts';
+import {
+  PERSON_SENDS_FORM_DOMAINS,
+  PERSON_SENDS_SYSTEMS as FROM_CONTRACTS,
+  personSendsSystemOfHost,
+} from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   PERSON_SENDS_S3_KEYS,
@@ -77,11 +81,52 @@ describe('T-754 AC 1: the person-sends systems are a closed list we never send f
     expect(placed.outcome).toBe('manual');
   });
 
-  // Even if an adapter were wrongly marked ready, neither policy sends without the person. (What
-  // a press could then reach is refused by SubmitGate; see ats-core guard/person-sends.test.ts.)
-  it.each([...PERSON_SENDS_SYSTEMS])('never sends %s automatically, whatever is ready', (kind) => {
-    const ats = { kind, adapterReady: true };
-    expect(classifyLane({ ...V1_AUTO, ats }).lane).not.toBe('auto');
-    expect(placeApplication(with_({ ats })).outcome).not.toBe('send');
+  // T-754 D2: the rule is first in both policies, so a ready adapter changes nothing.
+  it.each([...PERSON_SENDS_SYSTEMS].flatMap((k) => [true, false].map((r) => [k, r] as const)))(
+    'T-754 AC 1: %s is Manual with reason person_sends (adapter ready: %s)',
+    (kind, adapterReady) => {
+      const ats = { kind, adapterReady };
+      const v1 = classifyLane({ ...V1_AUTO, ats });
+      expect(v1.lane).toBe('manual');
+      expect(v1.reasons[0]).toEqual({
+        code: 'person_sends',
+        lane: 'manual',
+        message: 'Manual: on this site you send the application yourself.',
+      });
+      const v2 = placeApplication(with_({ ats }));
+      expect(v2.outcome).toBe('manual');
+      expect(v2.lane).toBe('manual');
+      expect(v2.reasons[0]?.code).toBe('person_sends');
+    },
+  );
+
+  it('the three systems we may send on never get the reason', () => {
+    for (const kind of ['greenhouse', 'lever', 'ashby']) {
+      const ats = { kind, adapterReady: true };
+      expect(classifyLane({ ...V1_AUTO, ats }).reasons.map((r) => r.code)).not.toContain(
+        'person_sends',
+      );
+      expect(placeApplication(with_({ ats })).reasons.map((r) => r.code)).not.toContain(
+        'person_sends',
+      );
+    }
+  });
+  it('T-754 AC 5: a vendor host is told by a whole-label match; a look-alike is nobody', () => {
+    expect(personSendsSystemOfHost('apply.workable.com')).toBe('workable');
+    expect(personSendsSystemOfHost('WORKABLE.com.')).toBe('workable');
+    expect(personSendsSystemOfHost('acme.wd5.myworkdayjobs.com')).toBe('workday');
+    expect(personSendsSystemOfHost('abcd.fa.us2.oraclecloud.com')).toBe('oracle_recruiting');
+    expect(personSendsSystemOfHost('careers-acme.icims.com')).toBe('icims');
+    for (const host of [
+      'notworkable.com',
+      'workable.com.evil.example',
+      'workable-com.example',
+      'boards.greenhouse.io',
+      'careers.acme.example',
+      '',
+    ]) {
+      expect(personSendsSystemOfHost(host)).toBeNull();
+    }
+    expect(Object.keys(PERSON_SENDS_FORM_DOMAINS).sort()).toEqual([...PERSON_SENDS_SYSTEMS].sort());
   });
 });

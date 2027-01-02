@@ -16,6 +16,7 @@ const item = {
   updatedAt: '2026-12-19T10:00:00.000Z',
   strength: 80,
   ready: false,
+  sentReported: false,
 };
 
 describe('api pipeline source mappers (T-707)', () => {
