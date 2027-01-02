@@ -42,7 +42,11 @@ import {
 } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
-import { runCrawlMeasures, type CrawlMeasuresDeps } from '../crawl/measures.js';
+import {
+  runCrawlMeasures,
+  runRetiredBoardClose,
+  type CrawlMeasuresDeps,
+} from '../crawl/measures.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
 import { runExtensionSweep, type ExtensionSweepDeps } from '../send/extension-sweep.js';
 import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
@@ -663,7 +667,11 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
       ? {
           'crawl.measures': {
             run: async () => {
-              await runCrawlMeasures(w.crawlMeasures as CrawlMeasuresDeps);
+              try {
+                await runCrawlMeasures(w.crawlMeasures as CrawlMeasuresDeps);
+              } finally {
+                await runRetiredBoardClose(w.crawlMeasures as CrawlMeasuresDeps);
+              }
             },
           },
         }
