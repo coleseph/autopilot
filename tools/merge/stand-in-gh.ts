@@ -21,7 +21,7 @@ const merged = (onto, sha, parents, msg) => {
   return git('-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', msg);
 };
 let m;
-if (path === 'pulls') out(s.pulls.filter((p) => p.open).map((p) => ({ number: p.number, title: 'T-1: x', body: '', draft: false, base: { ref: 'main' }, head: { sha: git('rev-parse', 'pr' + p.number), ref: 'pr' + p.number, repo: { full_name: 'coleseph/autopilot' } }, labels: p.labels === false ? [] : [{ name: 'merge-queue' }] })));
+if (path === 'pulls') out(s.pulls.filter((p) => p.open).map((p) => ({ number: p.number, title: 'T-1: x', body: '', draft: false, base: { ref: 'main' }, head: { sha: git('rev-parse', 'pr' + p.number), ref: 'pr' + p.number, repo: { full_name: 'coleseph/autopilot' } }, labels: p.labels === false ? [] : ['merge-queue', ...(p.first ? ['goes-first'] : [])].map((name) => ({ name })) })));
 if ((m = /^issues\/(\d+)\/events$/.exec(path))) out(s.pulls.find((x) => x.number === Number(m[1])).unlabelled ? [{ event: 'labeled', label: { name: 'merge-queue' } }] : [{ event: 'renamed' }]);
 if ((m = /^issues\/(\d+)\/labels$/.exec(path))) { s.pulls.find((x) => x.number === Number(m[1])).labels = field('labels[]'); out([]); }
 if ((m = /^issues\/(\d+)\/comments$/.exec(path))) {
