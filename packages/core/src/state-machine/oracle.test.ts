@@ -157,7 +157,26 @@ function lines(): string[] {
     }
   }
 
-  out.push(...systemMoveLines());
+  out.push(...systemMoveLines(), ...selfSentLines());
+  return out;
+}
+
+/** T-1021: mark_submitted_manually from every state that takes it, every actor x reason. */
+function selfSentLines(): string[] {
+  const out: string[] = ['', '# T-1021 mark_submitted_manually, every actor x reason'];
+  for (const from of ['awaiting_review', 'auto_ready', 'needs_you', 'submitting'] as const) {
+    for (const actor of [USER_ACTOR, 'worker:drafts'] as const) {
+      const rows = (['none', ...TRANSITION_REASONS] as const).map((r) => {
+        const input: TransitionInput = {
+          event: 'mark_submitted_manually',
+          actor,
+          ...(r === 'none' ? {} : { reason: r }),
+        };
+        return [r, outcome(from, input)] as const;
+      });
+      out.push(`mark_submitted_manually from ${from} by ${short(actor)}:`, ...grouped(rows));
+    }
+  }
   return out;
 }
 

@@ -16,6 +16,7 @@ import {
 import {
   createTestDatabase,
   DATABASE_URL,
+  seedApplication,
   TEST_TERMS_FLAGS,
   type TestDatabase,
   loginDataAccess,
@@ -253,6 +254,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
     expect(await place(second)).toEqual({ status: 'placed', reserved: 1, refused: 0 });
     expect(await place(second)).toEqual({ status: 'placed', reserved: 0, refused: 0 });
     expect(await reserved(who.user)).toHaveLength(3);
+  });
+
+  it('T-1010 AC 5: reserves no more than the places left after what the person sent themselves', async () => {
+    const who = await person();
+    for (let i = 0; i < 4; i += 1) await match(who);
+    await approve(who, { dailyLimit: 5 });
+    // Three sent by the person today (on the employer's page or by one press), one yesterday.
+    for (const submittedAt of [NOW, NOW, NOW, new Date(NOW.getTime() - 2 * 86_400_000)])
+      await seedApplication(tdb.pool, { userId: who.user, state: 'submitted', submittedAt });
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 2, refused: 0 });
+    expect(await place(who)).toEqual({ status: 'placed', reserved: 0, refused: 0 });
+    expect(await reserved(who.user)).toHaveLength(2);
   });
 
   it('W2 on #939: a match that first asks the person something never takes a send’s place', async () => {

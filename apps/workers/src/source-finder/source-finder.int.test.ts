@@ -14,6 +14,7 @@ import {
   type TestDatabase,
 } from '@autopilot/db/testing';
 import { originIt } from '@autopilot/observability/testing';
+import { boardConnectors } from '@autopilot/sources';
 import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { runCommonCrawlFinder, runHomepageFinder, runPostingLinkFinder } from './index.js';
 import { sourceFinderJobs } from './jobs.js';
@@ -314,7 +315,7 @@ describe.skipIf(DATABASE_URL === undefined)('the source finders (T-971, real Pos
     const ask = (url: string, state: string, reason: string | null) =>
       tdb.pool.query(
         `INSERT INTO company_page_requests (user_id, company, url, state, reason, decided_at)
-         VALUES ($1, 'Typed Name Ltd', $2, $3, $4, now())`,
+         VALUES ($1, 'Typed Name Ltd', $2, $3, $4, now() - interval '2 minutes')`,
         [user, url, state, reason],
       );
     await ask(
@@ -376,7 +377,8 @@ describe.skipIf(DATABASE_URL === undefined)('the source finders (T-971, real Pos
     const jobs = sourceFinderJobs({
       data,
       fetcher: site.fetcher,
-      log: { info: (...args: unknown[]) => void lines.push(args) },
+      registry: boardConnectors(),
+      log: { info: (...args: unknown[]) => void lines.push(args), warn: () => undefined },
     });
     const never = new AbortController().signal;
     await jobs['source_finder.homepage']?.run(never);

@@ -778,6 +778,8 @@ export const submissionTermsConfirmations = pgTable(
     entryHash: text('entry_hash').notNull(), // S0
     registerVersion: text('register_version').notNull(), // S0
     capacity: text('capacity').notNull(), // S0
+    /** T-754: what the confirmation is about. `fill` rows never count for sending. */
+    subject: text('subject').default('send').notNull(), // S0
     confirmedBy: uuid('confirmed_by')
       .notNull()
       .references(() => staffUsers.id), // S0

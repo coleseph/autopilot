@@ -17,6 +17,7 @@
     "G6: tabletop not run",
     "G7: no restore drill recorded",
     "G8: 32 threat(s) or abuse case(s) not re-reviewed",
+    "G8: TM-EXT-04: apps/extension/src/manifest.test.ts has no test 'prod permissions are exactly storage, sidePanel, activeTab and identity'",
     "G9: aggregator:adzuna: no terms review",
     "G9: aggregator:arbeitnow: no terms review",
     "G9: aggregator:hn_whos_hiring: no terms review",
@@ -31,6 +32,7 @@
     "G9: board:lever: no terms review",
     "G9: board:recruitee: no terms review",
     "G9: board:smartrecruiters: no terms review",
+    "G9: board:teamtailor: no terms review",
     "G9: board:workable: no terms review",
     "G9: crawler:career_pages: no terms review",
     "G12: CO-3: WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md).",
@@ -105,13 +107,13 @@
       "title": "Restore drill under RTO and RPO"
     },
     "G8": {
-      "blocking": 1,
+      "blocking": 2,
       "excepted": false,
       "ok": false,
       "title": "Threat model and abuse cases re-reviewed"
     },
     "G9": {
-      "blocking": 16,
+      "blocking": 17,
       "excepted": false,
       "ok": false,
       "title": "ATS and aggregator terms reviewed"

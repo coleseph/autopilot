@@ -24,11 +24,15 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runTitleSeed: 'titles.seed_catalog',
   runTermsWatch: 'terms.watch',
   runCardStats: 'visibility.card_stats',
+  runSavedSearchMatch: 'saved_search.match',
+  runSavedSearchNotify: 'saved_search.notify',
   runVisibilityExpire: 'visibility.expire',
   runHealthPass: 'discovery.registry_health',
   runCommonCrawlFinder: 'source_finder.common_crawl',
   runHomepageFinder: 'source_finder.homepage',
   runPostingLinkFinder: 'source_finder.posting_link',
+  runSourceChecker: 'source_finder.check',
+  runWeeklyReport: 'source_finder.weekly_report',
   runRulesPass: 'discovery.rules',
   runEnrichPass: 'discovery.enrich',
   runEnrichBatch: 'discovery.enrich_batch',
@@ -38,7 +42,9 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runSearchReconcile: 'job_search.reconcile',
   runMatchFanout: 'match.fanout',
   runOpsSnapshot: 'ops.metrics_snapshot',
+  runCrawlMeasures: 'crawl.measures',
   runRouteHealth: 'send.route_health',
+  runExtensionSweep: 'send.extension_sweep',
   runAuditExport: 'audit.export',
   runAuditExportReconcile: 'audit.export_reconcile',
   pollGmail: 'inbox.gmail_poll',
@@ -53,6 +59,11 @@ export interface Unscheduled {
 
 /** Function name → why no schedule runs it. */
 export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Object.freeze({
+  runVisibilityReminders: {
+    reason:
+      'called by the visibility.expire job right after runVisibilityExpire, so the two share one schedule',
+    owner: 'T-975',
+  },
   runDiscovery: {
     reason:
       'one claim-refresh-write tick, kept for tests and one-off backfills; the crawl role runs lanes',

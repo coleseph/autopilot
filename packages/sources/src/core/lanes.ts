@@ -54,6 +54,7 @@ export function hostKeyOf(board: BoardKeyInput): string {
   const fixed = Object.hasOwn(FIXED_HOSTS, ats) ? FIXED_HOSTS[ats] : undefined;
   if (fixed !== undefined) return fixed;
   if (ats === 'recruitee') return `${board.slug.toLowerCase()}.recruitee.com`;
+  if (ats === 'teamtailor') return `${board.slug.toLowerCase()}.teamtailor.com`;
   const m = /^https?:\/\/([^/:?#@]+)/.exec(board.url ?? '');
   return m?.[1]?.toLowerCase() ?? 'unknown';
 }
