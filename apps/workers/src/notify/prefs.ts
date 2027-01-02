@@ -46,6 +46,7 @@ export const DEFAULT_CHANNELS: Record<Kind, Record<Channel, boolean>> = {
   new_sign_in: { email: true, push: false },
   send_route_paused: { email: true, push: false },
   visibility_ending: { email: true, push: false },
+  event_reminder: { email: true, push: true },
 };
 export const DEFAULT_QUIET: QuietHours = { enabled: true, start: '22:00', end: '07:00' };
 export const DEFAULT_TIMEZONE = 'UTC';

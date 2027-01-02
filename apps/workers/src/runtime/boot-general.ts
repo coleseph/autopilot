@@ -531,6 +531,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     cardStats: true,
     savedSearchMatch: true,
     visibilityExpire: true,
+    eventOfferSweep: true,
     jobArchive: true,
     intentSeed: true,
     titleSeed: { load: () => ctx.data.loadTitleCatalog() },
