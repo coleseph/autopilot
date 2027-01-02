@@ -5,8 +5,9 @@
  *
  * Quirk: an unknown or throttled site can answer with an HTML page and a 200, so
  * the Content-Type is checked (ConnectorError not_json) before parsing. The apply
- * POST needs an employer key and is not used. EU-hosted sites (api.eu.lever.co)
- * are not covered until the registry records the region (T-304).
+ * POST needs an employer key and is not used. An EU-hosted site (T-830 AC 4) is read from
+ * api.eu.lever.co, a host with its own budget: a board is EU when its stored address is on
+ * jobs.eu.lever.co or api.eu.lever.co.
  */
 import { z } from 'zod';
 import { readLargeList } from '../core/large-lists.js';
@@ -34,6 +35,14 @@ import {
 import { htmlToText } from './html.js';
 
 export const LEVER_SOURCE = 'lever_api';
+
+/** The API host and public host of a board: the EU pair when its stored address is on an EU host. */
+export function leverHosts(board: { readonly url: string | null }): { api: string; site: string } {
+  const eu = /^https?:\/\/(?:jobs|api)\.eu\.lever\.co(?:[/:?#]|$)/i.test(board.url ?? '');
+  return eu
+    ? { api: 'api.eu.lever.co', site: 'jobs.eu.lever.co' }
+    : { api: 'api.lever.co', site: 'jobs.lever.co' };
+}
 
 const Posting = z.looseObject({
   id: z.string().min(1),
@@ -103,7 +112,7 @@ export const leverConnector: SourceConnector = {
     return readLargeList(client, signal, async (onLarge) => {
       const res = await getJsonItems(
         client,
-        `https://api.lever.co/v0/postings/${assertSlug(board.slug)}?mode=json`,
+        `https://${leverHosts(board).api}/v0/postings/${assertSlug(board.slug)}?mode=json`,
         'lever list',
         board,
         null,
@@ -144,6 +153,6 @@ export const leverConnector: SourceConnector = {
   },
 
   postingUrl(posting, board) {
-    return `https://jobs.lever.co/${assertSlug(board.slug)}/${encodeURIComponent(posting.externalId)}`;
+    return `https://${leverHosts(board).site}/${assertSlug(board.slug)}/${encodeURIComponent(posting.externalId)}`;
   },
 };
