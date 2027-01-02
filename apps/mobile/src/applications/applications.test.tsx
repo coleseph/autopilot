@@ -4,8 +4,6 @@
  * #647's T-908 harness is on main.
  */
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
-import type { ReactElement } from 'react';
-import type { Transport } from '@autopilot/app-client';
 import {
   PIPELINE_COLUMNS,
   STATE_LABEL,
@@ -15,26 +13,10 @@ import {
   nextStepOf,
   type SortKey,
 } from '@autopilot/app-client/applications';
-import { APPLICATION_STATES, MOBILE_SCREENS, type ApplicationState } from '@autopilot/contracts';
-import { DataProvider, QueryClient } from '../data';
-import { show } from '../ui/test-support';
+import { APPLICATION_STATES, MOBILE_SCREENS } from '@autopilot/contracts';
 import { ApplicationScreen, NEXT_STEP_SCREEN, detailKey, shownNextStep } from './ApplicationScreen';
 import { ApplicationsScreen, LIST_KEY } from './ApplicationsScreen';
-
-const id = (n: number) => `01a2aca6-545a-74db-862b-${n.toString(16).padStart(12, '0')}`;
-
-const item = (n: number, over: Record<string, unknown> = {}) => ({
-  id: id(n),
-  title: `Role ${String(n)}`,
-  company: `Company ${String.fromCharCode(90 - n)}`,
-  profile: n % 2 === 0 ? 'Backend' : 'Data',
-  state: 'submitted',
-  lane: 'one_tap',
-  updatedAt: `2026-12-${String(10 + n).padStart(2, '0')}T10:00:00.000Z`,
-  strength: (n * 37) % 100,
-  ready: false,
-  ...over,
-});
+import { detail, errorOf, id, item, rig, type Answer } from './testing/rig';
 
 const ITEMS = [
   item(1, { state: 'awaiting_review' }),
@@ -43,48 +25,6 @@ const ITEMS = [
   item(4, { state: 'queued' }),
   item(5, { state: 'rejected' }),
 ];
-
-type Answer = { status: number; body: unknown } | 'no_response';
-
-const errorOf = (code: string) => ({
-  error: { code, message: 'not shown', traceId: 'f'.repeat(32) },
-});
-
-function rig(routes: Record<string, Answer>) {
-  const client = new QueryClient({ now: () => 0 });
-  const calls: string[] = [];
-  let counter = 0;
-  const transport: Transport = {
-    kind: 'bearer',
-    preflight: () => null,
-    randomBytes: (n) => Uint8Array.from({ length: n }, (_, i) => ((counter += 7) + i) % 251 || 1),
-    options: () =>
-      Promise.resolve({
-        baseUrl: 'http://api.test',
-        fetch: ((url: string) => {
-          const path = new URL(url).pathname;
-          calls.push(path);
-          const a = routes[path];
-          if (a === undefined || a === 'no_response')
-            return Promise.reject(new TypeError('Network request failed'));
-          return Promise.resolve({
-            ok: a.status < 400,
-            status: a.status,
-            headers: new Headers({ 'content-type': 'application/json' }),
-            json: () => Promise.resolve(a.body),
-            text: () => Promise.resolve(JSON.stringify(a.body)),
-          } as Response);
-        }) as unknown as typeof fetch,
-      }),
-  };
-  const mount = (ui: ReactElement) =>
-    show(
-      <DataProvider client={client} transport={transport}>
-        {ui}
-      </DataProvider>,
-    );
-  return { client, calls, mount };
-}
 
 const LIST = '/v1/applications';
 const READY = '/v1/applications/ready';
@@ -273,18 +213,6 @@ describe('Applications list: failures (T-918)', () => {
     expect(await screen.findByText(/^Old data, updated/u)).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^Table/u })).toBeTruthy();
   });
-});
-
-const detail = (state: ApplicationState, over: Record<string, unknown> = {}) => ({
-  ...item(1, { state }),
-  strengthParts: [{ key: 'compFit', score: 70 }],
-  timeline: [
-    { at: '2026-12-11T10:00:00.000Z', fromState: null, toState: 'queued', actor: 'system' },
-    { at: '2026-12-12T10:00:00.000Z', fromState: 'queued', toState: state, actor: 'user' },
-  ],
-  emails: [{ id: id(9), category: 'interview_request', receivedAt: '2026-12-13T08:00:00.000Z' }],
-  postingUnderReview: false,
-  ...over,
 });
 
 const DETAIL = `/v1/applications/${id(1)}`;

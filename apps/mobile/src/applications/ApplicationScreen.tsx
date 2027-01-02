@@ -20,6 +20,7 @@ import { keyOf, useQuery } from '../data';
 import { SelfSent } from './SelfSent';
 import { OldDataBanner } from '../shell/notes';
 import { StateView, stateKindFor } from '../shell/state-view';
+import { ReceiptSection } from './receipt';
 import { Badge, Button, Card, Page, PageHeader, Section, Stack, Text } from '../ui';
 
 export const detailKey = (applicationId: string): string =>
@@ -88,6 +89,7 @@ function DetailBody({
       ) : null}
       <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
       <SelfSent app={app} reload={reload} />
+      {app.hasReceipt ? <ReceiptSection app={app} reload={reload} /> : null}
       <Section title="Strength">
         {app.strength === null ? (
           <Text>Not scored yet.</Text>

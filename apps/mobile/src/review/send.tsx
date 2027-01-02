@@ -132,7 +132,9 @@ export function useSendOnPhone(
     q.refresh();
     reloadReview();
   });
-  if (view === null || offer === null) return { pressed: false, section: null };
+  // A job an employer wrote in the app has its own Send (T-969): never two on one screen.
+  if (view === null || offer === null || view.send !== null)
+    return { pressed: false, section: null };
   const model = sendModel(offer, agreed, view.canApprove);
   if (model.pressed)
     return {

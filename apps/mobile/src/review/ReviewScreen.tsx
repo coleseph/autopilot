@@ -2,8 +2,9 @@
  * Review an application on the phone (T-919): the posting's requirements, the tailored resume with
  * the facts behind every line, the cover letter and its one-time approval, every answer with its
  * source, and the decisions. The rules are web's, from `@autopilot/app-client/review`. Approve names
- * the draft version on screen (AC 1). Nothing here submits to an employer (AC 3): approving makes it
- * ready on the computer, as web's phone-width note says.
+ * the draft version on screen (AC 1). Nothing here submits to another system (AC 3): approving makes
+ * it ready on the computer, as web's phone-width note says. A job an employer wrote in the app is sent
+ * from here with one press (T-969).
  */
 import { useState } from 'react';
 import { RefreshControl } from 'react-native';
@@ -26,11 +27,12 @@ import { applicationsReview } from '@autopilot/contracts';
 import { keyOf, useQuery } from '../data';
 import { OldDataBanner } from '../shell/notes';
 import { StateView, stateKindFor } from '../shell/state-view';
-import { Button, Card, Checkbox, Page, PageHeader, Section, Stack, Text } from '../ui';
+import { Button, Card, Page, PageHeader, Section, Stack, Text } from '../ui';
 import { APPROVED_NOTE } from './copy';
 import { useDecision } from './decision';
 import { Bullet } from './edit';
-import { Answers, DecisionStatus, Requirements, SourceFacts } from './parts';
+import { Answers, DecisionStatus, EmployerConfirm, Requirements, SourceFacts } from './parts';
+import { SendInApp } from './in-app-send';
 import { useSendOnPhone } from './send';
 
 export const reviewKey = (applicationId: string): string =>
@@ -135,21 +137,19 @@ const sendApprove = (call: Call, a: ApproveArgs, key: string) =>
   approveReview(call, a.id, a.draftVersion, key, a.withCover, a.confirmEmployer);
 const sendSkip = (call: Call, id: string, key: string) => skipReview(call, id, 'skip_other', key);
 
-function Decide({
-  view,
-  reload,
-  pressed,
-}: {
+type DecideProps = {
   readonly view: ReviewView;
   readonly reload: () => void;
   /** The person pressed Send here (T-1011): it is being sent, so no hand-off to a computer. */
   readonly pressed: boolean;
-}) {
+};
+
+/** Approve, for a job on another system: a phone never submits there (T-732). */
+function ApproveOutside({ view, reload, pressed }: DecideProps) {
   const approve = useDecision(sendApprove, REVIEW_DONE_TEXT.approve, reload);
-  const skip = useDecision(sendSkip, REVIEW_DONE_TEXT.skip, reload);
-  const [employerConfirmed, setEmployerConfirmed] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   return (
-    <Section title="Decide">
+    <>
       {pressed ? null : view.approved ? (
         <Stack gap="2">
           <Text accessibilityLiveRegion="polite">{APPROVED_NOTE}</Text>
@@ -158,25 +158,21 @@ function Decide({
       ) : (
         <Stack gap="2">
           {view.approveBlocker === null ? null : <Text>{view.approveBlocker}</Text>}
-          {view.employerWarning === null ? null : (
-            <Stack gap="2">
-              <Text accessibilityRole="alert">{view.employerWarning}</Text>
-              <Checkbox
-                label={EMPLOYER_CONFIRM_LABEL}
-                checked={employerConfirmed}
-                onChange={setEmployerConfirmed}
-              />
-            </Stack>
-          )}
+          <EmployerConfirm
+            warning={view.employerWarning}
+            label={EMPLOYER_CONFIRM_LABEL}
+            checked={confirmed}
+            onChange={setConfirmed}
+          />
           <Button
-            disabled={!view.canApprove || (view.employerWarning !== null && !employerConfirmed)}
+            disabled={!view.canApprove || (view.employerWarning !== null && !confirmed)}
             pending={approve.state.status === 'pending'}
             onPress={() =>
               void approve.run({
                 id: view.applicationId,
                 draftVersion: view.draftVersion,
                 withCover: view.coverLetter?.firstApprovalPending === true,
-                confirmEmployer: view.employerWarning !== null && employerConfirmed,
+                confirmEmployer: view.employerWarning !== null && confirmed,
               })
             }
           >
@@ -185,6 +181,14 @@ function Decide({
         </Stack>
       )}
       <DecisionStatus state={approve.state} note={approve.note} />
+    </>
+  );
+}
+
+function Skip({ view, reload }: Omit<DecideProps, 'pressed'>) {
+  const skip = useDecision(sendSkip, REVIEW_DONE_TEXT.skip, reload);
+  return (
+    <>
       <Button
         variant="secondary"
         pending={skip.state.status === 'pending'}
@@ -193,6 +197,20 @@ function Decide({
         Skip
       </Button>
       <DecisionStatus state={skip.state} note={skip.note} />
+    </>
+  );
+}
+
+function Decide({ view, reload, pressed }: DecideProps) {
+  const { send } = view;
+  return (
+    <Section title="Decide">
+      {send === null ? (
+        <ApproveOutside view={view} reload={reload} pressed={pressed} />
+      ) : (
+        <SendInApp view={view} send={send} reload={reload} />
+      )}
+      {send === null || send.waiting ? <Skip view={view} reload={reload} /> : null}
     </Section>
   );
 }
