@@ -332,4 +332,34 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
     expect(v.steps.find((s) => s.id === 'targets')?.status).toBe('upcoming');
     expect(v.steps.find((s) => s.id === 'ai_consent')?.status).toBe('done');
   });
+
+  it('T-853 AC 2: the resume and the fact review are ticked by the server once their data is there', async () => {
+    const u = await newUser();
+    for (const step of ['titles', 'profile', 'targets'])
+      await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
+        u,
+        step,
+        'done',
+      ]);
+    // Data alone passes no legal step: the AI question is still asked first.
+    await confirmedFact(u);
+    const before = await get(u);
+    expect(before.currentStep).toBe('ai_consent');
+    await answerConsent(u, 'declined');
+    const after = await get(u);
+    expect(after.steps.find((s) => s.id === 'resume')?.status).toBe('done');
+    expect(after.steps.find((s) => s.id === 'fact_review')?.status).toBe('done');
+    expect(after.currentStep).toBe('standard_questions');
+    // An unconfirmed resume fact opens the review again, with no row written for either step.
+    await q(`INSERT INTO resume_imports (user_id, status) VALUES ($1, 'review')`, [u]);
+    await q(
+      `INSERT INTO experience_facts (user_id, text, origin, source_import_id, span_start, span_end)
+       SELECT $1, 'Ran the support desk', 'resume', id, 0, 5 FROM resume_imports WHERE user_id = $1`,
+      [u],
+    );
+    expect((await get(u)).currentStep).toBe('fact_review');
+    expect(
+      (await q('SELECT step FROM onboarding_steps WHERE user_id = $1 ORDER BY step', [u])).rows,
+    ).toEqual([{ step: 'profile' }, { step: 'targets' }, { step: 'titles' }]);
+  });
 });

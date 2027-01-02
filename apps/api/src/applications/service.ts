@@ -203,6 +203,27 @@ function reviewAnswer(
   };
 }
 
+/** What the page needs to check an edit: the cited facts, the roles and the voice rules. */
+function reviewContext(
+  inputs: NonNullable<Awaited<ReturnType<typeof loadTailoringInputs>>>,
+  resume: unknown,
+): ApplicationReview['context'] {
+  return {
+    facts: inputs.facts
+      .filter((f) => citedIn(resume, f.id))
+      .map((f) => ({
+        ...f,
+        metricValue: f.metricValue ?? null,
+        tools: [...(f.tools ?? [])],
+      })),
+    roles: inputs.roles,
+    userSkills: inputs.skills,
+    postingTerms: postingTermsFrom(inputs.posting.requirements),
+    bannedPhrases: inputs.voice.bannedPhrases,
+    voice: resumeVoiceRules(inputs.voice.styleFeatures),
+  };
+}
+
 /** The review screen's data, read in one transaction of the owner. */
 async function readReview(
   tx: Tx,
@@ -250,20 +271,7 @@ async function readReview(
             firstApprovalPending: approval === 'needed',
           },
     noCoverPlace: cover === null && coverSlotOf(form?.schema ?? null).kind === 'none',
-    context: {
-      facts: inputs.facts
-        .filter((f) => citedIn(draft.resume, f.id))
-        .map((f) => ({
-          ...f,
-          metricValue: f.metricValue ?? null,
-          tools: [...(f.tools ?? [])],
-        })),
-      roles: inputs.roles,
-      userSkills: inputs.skills,
-      postingTerms: postingTermsFrom(inputs.posting.requirements),
-      bannedPhrases: inputs.voice.bannedPhrases,
-      voice: resumeVoiceRules(inputs.voice.styleFeatures),
-    },
+    context: reviewContext(inputs, draft.resume),
     answers: rows.map(({ row, shown }) =>
       reviewAnswer(row, shown, draft.fieldLabels[row.fieldSignature] ?? 'Question'),
     ),

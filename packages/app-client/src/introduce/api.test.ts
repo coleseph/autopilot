@@ -4,6 +4,7 @@ import {
   INTRO_NEEDS_WORDS,
   INTRO_TARGET_SECONDS,
   deleteIntroAnswer,
+  dismissIntroRequest,
   editIntroAnswer,
   introRequestText,
   loadIntroAnswers,
@@ -13,7 +14,7 @@ import {
 import { ID, setup } from '../testing/section-setup.js';
 
 describe('Introduction answers through a Call (T-846)', () => {
-  it('lists, requests, edits and deletes', async () => {
+  it('lists, requests, edits, deletes and dismisses', async () => {
     const { api, call } = setup();
     expect(await loadIntroAnswers(call)).toMatchObject({ ok: true });
     expect(
@@ -21,11 +22,13 @@ describe('Introduction answers through a Call (T-846)', () => {
     ).toMatchObject({ ok: true });
     expect(await editIntroAnswer(call, ID, 'My words.')).toMatchObject({ ok: true });
     expect(await deleteIntroAnswer(call, ID)).toEqual({ ok: true, value: true });
+    expect(await dismissIntroRequest(call, ID)).toEqual({ ok: true, value: true });
     expect(api.seen).toEqual([
       'GET /v1/intro-answers',
       'POST /v1/intro-answers/requests',
       `POST /v1/intro-answers/${ID}/edit`,
       `DELETE /v1/intro-answers/${ID}`,
+      `DELETE /v1/intro-answers/requests/${ID}`,
     ]);
   });
 });

@@ -17,6 +17,7 @@ import {
   auditIntroAction,
   createIntroRequest,
   deleteIntroVersion,
+  dismissIntroRequest,
   enqueueIntroAnswer,
   introVersionOwned,
   listIntroRequests,
@@ -138,6 +139,19 @@ export function createIntroAnswersService(): IntroAnswersService {
         'intro.deleted',
         'intro_version',
         versionId,
+        currentOrigin().traceId,
+      );
+    },
+
+    async dismiss(tx, userId, requestId) {
+      if (!(await dismissIntroRequest(db(tx), userId, requestId)))
+        throw new AppError('not_found', 'Not found');
+      await auditIntroAction(
+        db(tx),
+        userId,
+        'intro.dismissed',
+        'intro_request',
+        requestId,
         currentOrigin().traceId,
       );
     },

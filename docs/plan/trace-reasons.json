@@ -216,16 +216,6 @@
     "reason": "T-967 is built in four parts; part 1 is the data and definers (PR #976); part 2 (the link worker) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-828 AC 2": {
-    "kind": "later-part",
-    "reason": "T-828 lands in three parts; the page's totals and the seeded comparison are part 3 (the crawler page), and part 3 replaces this entry by naming it in a test title",
-    "until": "2027-01-06"
-  },
-  "T-828 AC 4": {
-    "kind": "later-part",
-    "reason": "T-828 lands in three parts; recheck, pause, retire and their audit rows are part 3 (page and actions), and part 3 replaces this entry by naming it in a test title",
-    "until": "2027-01-06"
-  },
   "T-837 AC 1": {
     "kind": "later-part",
     "reason": "T-837 is built in three parts (part 1 is the tables, the life-cycle reducer and its definers); part 2 (the list, the page, registering, the calendar file and the reminders) names this criterion in a test title and removes this entry",
@@ -339,5 +329,45 @@
   "T-853 AC 4": {
     "kind": "manual",
     "reason": "The consent, send approval and self-identification tests pass unchanged, in their own files and the named T-924 D6, T-869 AC 1 and T-955 tests of apps/api/src/onboarding/onboarding.int.test.ts; the order in docs/design/T-853.md D1 was chosen so that they do. No test can assert that other tests were not edited"
+  },
+  "T-1022 AC 2": {
+    "kind": "later-part",
+    "reason": "T-1022 is built in three parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check; part 3 (the wiring) delivers this and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-1022 AC 3": {
+    "kind": "later-part",
+    "reason": "T-1022 is built in three parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check; part 3 (the wiring) delivers this and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-1022 AC 4": {
+    "kind": "later-part",
+    "reason": "T-1022 is built in three parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check; part 3 (the wiring) delivers this and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-1022 AC 5": {
+    "kind": "later-part",
+    "reason": "T-1022 is built in three parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check; part 2 (the hosts, after the T-958 count) delivers this and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-1022 AC 6": {
+    "kind": "later-part",
+    "reason": "T-1022 is built in three parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check; part 3 (the wiring) delivers this and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-1022 AC 7": {
+    "kind": "later-part",
+    "reason": "T-1022 is built in three parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check; part 3 (the wiring) delivers this and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-1022 AC 8": {
+    "kind": "later-part",
+    "reason": "T-1022 is built in three parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check; part 3 (the wiring) delivers this and removes this entry",
+    "until": "2027-01-08"
+  },
+  "T-1022 AC 9": {
+    "kind": "later-part",
+    "reason": "T-1022 is built in three parts (Security's ruling of 2027-01-01); part 1 is the stop on a blocked check; part 3 (the wiring) and its runbook delivers this and removes this entry",
+    "until": "2027-01-08"
   }
 }

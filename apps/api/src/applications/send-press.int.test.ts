@@ -387,6 +387,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-1011 press Send in our app (real 
     expect((await view(asking.app)).refusal).toBe('answers_open');
   });
 
+  it('T-1011 (T-998 AC 9): a job at the employer the person excluded is not offered Send, and a direct press is refused', async () => {
+    const { app } = await makeApp();
+    expect((await view(app)).offered).toBe(true);
+    const offered = bodyOf(await view(app));
+    await q(
+      "INSERT INTO employer_answers (user_id, kind, answer, employer_name, name_key, company_id) VALUES ($1,'employer','never','Example Co','example co',$2)",
+      [a, company],
+    );
+    try {
+      expect(await view(app)).toMatchObject({
+        offered: false,
+        refusal: 'employer_confirm_needed',
+        statements: [],
+        viewHash: null,
+      });
+      expect(await codeOf(press(app, offered))).toBe('conflict:employer_confirm_needed');
+      expect(await presses(app)).toEqual([]);
+      expect(await stateOf(app)).toBe('awaiting_review');
+    } finally {
+      await q('DELETE FROM employer_answers WHERE user_id = $1', [a]);
+    }
+  });
+
   it('a press is void once the draft it covered is revised, and its content can never be rewritten', async () => {
     const { app } = await makeApp();
     await press(app, bodyOf(await view(app)));

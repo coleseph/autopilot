@@ -15,6 +15,7 @@ import {
   type AtsAdapter,
   type AtsKind,
   type BrowserDriver,
+  type CheckVendor,
   type Deployment,
   type FillPlan,
   type GuardLogger,
@@ -27,6 +28,11 @@ export interface OpenedPage {
   readonly driver: BrowserDriver;
   /** The page's current URL host, for the end-of-run redirect check. */
   host(): string | null;
+  /**
+   * The bot check vendors a request of this page could not reach (blocked by us or failed), by
+   * name only. Not empty means the page's check may be missing: the page is unclassified.
+   */
+  blockedChecks(): readonly CheckVendor[];
   close(): Promise<void>;
 }
 
@@ -129,6 +135,13 @@ async function attempt(
   const first = await adapter.verify(driver);
   const early = first.find((i) => i.kind === 'challenge');
   if (early) return done('challenge', { challenge: challengeKind(early.detail), endHost: end() });
+  // A check that could not load can leave no trace on the page (ADR-0034): the page is then
+  // unclassified, and the run stops as for a check a person would see. Asked again before the
+  // fill is relied on and at the click, because a check may load late.
+  const unclassified = () => page.blockedChecks().length > 0;
+  const stop = (more: Partial<Result> = {}) =>
+    done('challenge', { ...more, challenge: 'captcha', endHost: end() });
+  if (unclassified()) return stop();
 
   const filled = await adapter.fill(driver, plan, {
     traceId: bundle.traceId,
@@ -147,6 +160,7 @@ async function attempt(
     issues: filled.issues.length,
     ...(filled.fellBack.length > 0 ? { plainAddressUsed: true as const } : {}),
   };
+  if (unclassified()) return stop(counts);
   if (!plan.complete || filled.status !== 'filled')
     return done('aborted', { ...counts, endHost: end() });
 
@@ -159,6 +173,8 @@ async function attempt(
     // The server re-reads the switch inside the click gate and refuses; nothing here can skip it.
     autoKilled: () => Promise.resolve(false),
     approvalCheck: async () => {
+      // The last look before the click: no permission is asked for a page we cannot classify.
+      if (unclassified()) return { covered: false, reason: 'check_not_classified' };
       const decision = await clickGate();
       return decision.allowed || decision.reason !== 'approval_not_covered'
         ? { covered: true }
@@ -166,6 +182,10 @@ async function attempt(
     },
     laneRecheck: async () => {
       const decision = await clickGate();
+      // The permission was a round trip: a check asked for meanwhile means no click. The intent
+      // is marked by now, so the run reports a challenge and the worker treats it as interrupted.
+      if (decision.allowed && unclassified())
+        return { lane: 'one_tap', policyVersion: 'check_not_classified' };
       return decision.allowed
         ? { lane: 'auto', policyVersion: decision.policyVersion }
         : { lane: 'one_tap', policyVersion: decision.reason };
@@ -178,9 +198,18 @@ async function attempt(
     traceId: bundle.traceId,
   });
   const base = { ...counts, endHost: end() };
+  // Only while nothing was clicked. After the click the report stays what the page showed, so a
+  // send that was not confirmed is still `failed` and the pilot records it as unclear.
+  const clicked =
+    submitted.status === 'submitted' ||
+    submitted.status === 'rejected' ||
+    (submitted.status === 'needs_you' && submitted.afterSubmit);
+  if (!clicked && unclassified()) return stop(counts);
   switch (submitted.status) {
     case 'submitted':
-      return done('submitted', base);
+      // Confirmed, but a check was asked for after the last look (some forms load it on Submit):
+      // the send stands and the report says a check was there, so it is never counted as clean.
+      return done('submitted', unclassified() ? { ...base, challenge: 'captcha' } : base);
     case 'refused':
       return done('refused', base);
     case 'needs_you':

@@ -75,6 +75,17 @@ const REVIEW = {
   ],
 };
 
+/** T-1011: what the server says where Send is not offered, which is every test that names no offer. */
+export const SEND = `/v1/applications/${ID}/send`;
+export const NO_SEND = {
+  offered: false,
+  refusal: 'route_closed',
+  draftVersion: 3,
+  statements: [],
+  viewHash: null,
+  press: null,
+};
+
 export const review = (over: Record<string, unknown> = {}) => ({ ...REVIEW, ...over });
 
 export type Answer = { status: number; body: unknown } | 'no_response';
@@ -96,6 +107,7 @@ export const conflict = (code: string, path = 'x'): Answer => ({
 export async function rig(routes: Routes) {
   const client = new QueryClient({ now: () => 0 });
   const calls: { key: string; body: Record<string, unknown> | null }[] = [];
+  const offerReads = { n: 0 };
   let counter = 0;
   const transport: Transport = {
     kind: 'bearer',
@@ -106,12 +118,18 @@ export async function rig(routes: Routes) {
         baseUrl: 'http://api.test',
         fetch: ((url: string, init?: { method?: string; body?: string }) => {
           const key = `${init?.method ?? 'GET'} ${new URL(url).pathname}`;
-          calls.push({
-            key,
-            body:
-              init?.body === undefined ? null : (JSON.parse(init.body) as Record<string, unknown>),
-          });
-          const entry = routes[key];
+          // The Send offer is a read every review makes (T-1011); `offerReads` counts it, and
+          // `calls` stays what it was: the review's read and every write.
+          if (key === `GET ${SEND}`) offerReads.n += 1;
+          else
+            calls.push({
+              key,
+              body:
+                init?.body === undefined
+                  ? null
+                  : (JSON.parse(init.body) as Record<string, unknown>),
+            });
+          const entry = routes[key] ?? (key === `GET ${SEND}` ? ok(NO_SEND) : undefined);
           const a = Array.isArray(entry) ? (entry.length > 1 ? entry.shift() : entry[0]) : entry;
           if (a === undefined || a === 'no_response')
             return Promise.reject(new TypeError('Network request failed'));
@@ -130,7 +148,7 @@ export async function rig(routes: Routes) {
       <ReviewScreen applicationId={ID} onBack={() => undefined} />
     </DataProvider>,
   );
-  return { calls, client };
+  return { calls, client, offerReads };
 }
 
 export const APPROVED = ok({ state: 'approved', approvedAt: '2026-12-19T10:00:00.000Z' });

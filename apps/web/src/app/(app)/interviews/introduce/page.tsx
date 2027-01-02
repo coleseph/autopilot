@@ -11,7 +11,7 @@ import { TurnOnAi } from '../../../../components/turn-on-ai.js';
 import { getIntroduceSource } from '../../../../introduce/source.js';
 import { getSession } from '../../../../lib/session.js';
 import { startPractice } from '../practice/actions.js';
-import { deleteIntro, editIntro, requestIntro } from './actions.js';
+import { deleteIntro, dismissIntro, editIntro, requestIntro } from './actions.js';
 import { IntroTimer } from './intro-timer.js';
 
 export const metadata: Metadata = { title: 'Introduce yourself' };
@@ -95,7 +95,7 @@ export default async function IntroducePage() {
     );
   const { versions, requests } = res.value;
   const waiting = requests
-    .filter((r) => r.status === 'queued' || r.status === 'refused')
+    .filter((r) => r.status === 'queued' || r.status === 'refused' || r.status === 'failed')
     .slice(0, 3);
   return (
     <>
@@ -106,9 +106,16 @@ export default async function IntroducePage() {
       />
       {aiAllowed ? <NewAnswer /> : <TurnOnAi what="Writing an answer needs AI." />}
       {waiting.map((r) => (
-        <p key={r.id} role="status">
-          {INTRO_KIND_LABEL[r.kind]}: {introRequestText(r)}
-        </p>
+        <div key={r.id}>
+          <p role="status">
+            {INTRO_KIND_LABEL[r.kind]}: {introRequestText(r)}
+          </p>
+          {r.status === 'queued' ? null : (
+            <ActionForm action={dismissIntro} submitLabel="Dismiss" variant="secondary">
+              <input type="hidden" name="requestId" value={r.id} />
+            </ActionForm>
+          )}
+        </div>
       ))}
       {versions.length === 0 ? (
         <EmptyState
