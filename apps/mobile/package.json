@@ -38,7 +38,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.21",
+    "@babel/core": "^8.1.9",
     "@expo/metro-runtime": "^58.0.19",
     "@react-native/jest-preset": "~0.88.2",
     "@testing-library/react-native": "^14.1.1",
