@@ -77,7 +77,7 @@ CREATE UNIQUE INDEX "public_takedowns_active_uq" ON "public_takedowns" USING btr
 -- the refresh reads it for `taken_down`.
 GRANT SELECT, INSERT, UPDATE, DELETE ON "public_roles" TO autopilot_worker;--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "public_companies" TO autopilot_worker;--> statement-breakpoint
-GRANT SELECT ON "public_takedowns" TO autopilot_worker;--> statement-breakpoint
+GRANT SELECT ("subject_kind", "subject_id", "lifted_at") ON "public_takedowns" TO autopilot_worker;--> statement-breakpoint
 -- The match insert (the worker, and the app role in suites) checks that a role or company is not taken down. Never the note (S1).
 GRANT SELECT ("subject_kind", "subject_id", "lifted_at") ON "public_takedowns" TO autopilot_app;--> statement-breakpoint
 GRANT SELECT ("role_id", "flagged"), UPDATE ("flagged") ON "public_roles" TO autopilot_migrator;--> statement-breakpoint
@@ -128,7 +128,9 @@ SELECT r."role_id",
 CREATE VIEW "public_company_pages" AS
 SELECT c."company_id", c."name", c."slug", c."domain", c."open_role_count", c."refreshed_at"
   FROM "public_companies" c
- WHERE NOT c."taken_down" AND c."open_role_count" > 0;--> statement-breakpoint
+ WHERE NOT c."taken_down" AND c."open_role_count" > 0
+   AND EXISTS (SELECT 1 FROM "public_roles" r WHERE r."company_id" = c."company_id" AND r."state" = 'open'
+                AND NOT r."flagged" AND NOT r."taken_down");--> statement-breakpoint
 CREATE VIEW "public_company_roles" AS
 SELECT r."company_id", r."role_id", r."title", r."company_name", r."locations", r."remote_type",
        r."remote_countries", r."pay_min", r."pay_max", r."pay_currency", r."seniority",

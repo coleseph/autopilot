@@ -74,7 +74,9 @@ const iso = (v: string | null): string | null => (v === null ? null : new Date(v
 
 /** The stored row of an open role, as the JSON the insert reads. */
 function recordOf(view: RoleView, extra: Extra) {
-  const tier = view.postings[0]?.tier ?? 'job_board';
+  // The tier and the description come from the same copy (the search row's main one), so crawled
+  // text can never be stored under an employer tier (Security P1).
+  const tier = extra.tier ?? 'job_board';
   const employer = EMPLOYER_TIERS.has(tier);
   const pay = view.pay;
   const statedPay =
@@ -115,6 +117,22 @@ function recordOf(view: RoleView, extra: Extra) {
   };
 }
 
+/**
+ * A flag or a takedown committed while a refresh was running would be overwritten by the values the
+ * refresh read earlier, so they are read again after the write, in a statement of their own
+ * (Security P2). A flag that lands after this statement is set by the flag trigger.
+ */
+async function settleFlags(tx: Tx, roleIds: readonly string[]): Promise<void> {
+  await tx.execute(sql`
+    UPDATE public_roles p
+       SET flagged = start_role_is_hidden(p.role_id),
+           taken_down = EXISTS (SELECT 1 FROM public_takedowns t
+                                 WHERE t.lifted_at IS NULL
+                                   AND ((t.subject_kind = 'role' AND t.subject_id = p.role_id)
+                                     OR (t.subject_kind = 'company' AND t.subject_id = p.company_id)))
+     WHERE p.role_id = ANY(${idArray(roleIds)}) AND p.state = 'open'`);
+}
+
 async function upsertOpen(tx: Tx, rows: readonly ReturnType<typeof recordOf>[]): Promise<void> {
   if (rows.length === 0) return;
   await tx.execute(sql`
@@ -146,6 +164,10 @@ async function upsertOpen(tx: Tx, rows: readonly ReturnType<typeof recordOf>[]):
       skills = EXCLUDED.skills, summary = EXCLUDED.summary, description = EXCLUDED.description,
       postings = EXCLUDED.postings, ghost_high = EXCLUDED.ghost_high,
       flagged = EXCLUDED.flagged, taken_down = EXCLUDED.taken_down, refreshed_at = now()`);
+  await settleFlags(
+    tx,
+    rows.map((r) => r.role_id),
+  );
 }
 
 /**
@@ -218,6 +240,8 @@ export async function writePublicRoles(
   tx: Tx,
   live: readonly string[],
   notLive: readonly string[],
+  /** Tests only: runs after the rows are read and before they are written, to race a flag against it. */
+  beforeWrite?: () => Promise<void>,
 ): Promise<void> {
   const before = await tx.execute<{ company_id: string | null }>(sql`
     SELECT DISTINCT company_id FROM public_roles
@@ -233,6 +257,7 @@ export async function writePublicRoles(
       const extra = extras.get(id);
       return view === undefined || extra === undefined ? [] : [recordOf(view, extra)];
     });
+    await beforeWrite?.();
     await upsertOpen(tx, rows);
     for (const r of rows) if (r.company_id !== null) companies.add(r.company_id);
   }

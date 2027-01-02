@@ -125,4 +125,49 @@ describe.skipIf(DATABASE_URL === undefined)('T-964 public role catalogue', () =>
       conn.release();
     }
   });
+
+  it('T-964 AC 2: the public role runs no definer function, uses no sequence, and has one member: its login', async () => {
+    const definers = await pool.query<{ proname: string }>(
+      `SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.prosecdef AND p.prokind = 'f'
+          AND has_function_privilege('autopilot_public', p.oid, 'EXECUTE')
+          AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')`,
+    );
+    expect(definers.rows).toEqual([]);
+    const sequences = await pool.query(
+      `SELECT s.relname
+         FROM (SELECT oid, relname FROM pg_class
+                WHERE relkind = 'S' AND relnamespace = 'public'::regnamespace OFFSET 0) s
+        WHERE has_sequence_privilege('autopilot_public', s.oid, 'USAGE')`,
+    );
+    expect(sequences.rows).toEqual([]);
+    const members = await pool.query<{ m: string }>(
+      `SELECT m.rolname AS m FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid
+         JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_public'`,
+    );
+    expect(members.rows.map((r) => r.m)).toEqual(['autopilot_public_login']);
+    const columns = await pool.query(
+      `SELECT c.relname, a.attname
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+        WHERE c.relkind IN ('r', 'p', 'm', 'f') AND has_column_privilege('autopilot_public', c.oid, a.attname, 'SELECT')`,
+    );
+    expect(columns.rows).toEqual([]);
+  });
+
+  it('T-964 AC 3: neither the worker nor the app role can read a takedown note, only which subjects are taken down', async () => {
+    for (const role of ['autopilot_worker', 'autopilot_app']) {
+      const cols = await pool.query<{ c: string }>(
+        `SELECT a.attname AS c FROM pg_attribute a
+          WHERE a.attrelid = 'public_takedowns'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+            AND has_column_privilege($1, 'public_takedowns'::regclass, a.attname, 'SELECT')
+          ORDER BY 1`,
+        [role],
+      );
+      expect(
+        cols.rows.map((r) => r.c),
+        role,
+      ).toEqual(['lifted_at', 'subject_id', 'subject_kind']);
+    }
+  });
 });
