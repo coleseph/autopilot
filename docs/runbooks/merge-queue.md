@@ -69,7 +69,7 @@ A ready pull request lands at once when nothing that landed since it last took m
 The others are tested together. The queue merges up to ten of them, in order, onto main in the branch `merge-train`, and runs `ci` and `CodeQL` on it once.
 
 - Both pass: it lands them all, one squash commit each, and checks that main now holds exactly the files the train tested. The `ci` run on main then sees that too (`tested`, tools/ci/already-tested.sh) and passes without running them again.
-- One fails: its failed jobs run once more. If they fail again, it tries the first half, and so on. A pull request that fails alone on top of main gets a comment and waits for a push; the rest carry on.
+- One fails: its failed jobs run once more. If they fail again, it tries the first half, and so on. When `lint` or `typecheck` finds something wrong, it tries the first half at once: a second run would say the same, and the slow jobs tell nothing new. A pull request that fails alone on top of main gets a comment and waits for a push; the rest carry on.
 - Main moves, or a pull request on the train is pushed to, unlabelled or loses its approval: it drops the train and builds a new one.
 - One whose own lines conflict with another ahead of it stays off until that one landed. Then it gets the comment about the conflict.
 
@@ -87,7 +87,7 @@ If one of them is pushed to, loses its approval or fails a check, the rest of th
 **Two that clash (T-887).** `build` also reads what makes two pull requests fail together although each passes alone (`tools/merge/clash.ts`), because finding that out from a failed train takes most of an hour:
 
 - **A new gate.** Every `SECURITY DEFINER` function must pin every gate (`packages/db/src/definer-gates.int.test.ts`). The migration that adds a gate pins it on the functions that exist by then, so a pull request that adds one goes last on the train. Two that each add a gate and a function do not fit: the second stays off, and the job's log names the function and the gate. When the first has landed, the queue tells the second the same in a comment.
-- **The budget of unused exports.** One that puts the count over the budget, with the ones ahead of it, stays off.
+- **The budgets of unused exports and of lint.** One that puts a count over its budget, with the ones ahead of it, stays off. For lint these are the size rules (`max-lines`, `max-lines-per-function`, `complexity`), which `tools/ci/lint-size.ts` counts in under half a minute. The author splits the file that is too long, or waits until the count on main is lower.
 
 One that stays off waits for the next train. The first one always goes, so none waits for ever. A train on which nothing conflicts is not stacked and not checked this way.
 

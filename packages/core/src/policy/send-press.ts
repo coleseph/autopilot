@@ -37,6 +37,7 @@ export const PRESS_REFUSALS = [
   'terms',
   'form_not_ready',
   'answers_open',
+  'employer_confirm_needed',
   'needs_own_browser',
 ] as const;
 export type PressRefusal = (typeof PRESS_REFUSALS)[number];
@@ -53,6 +54,8 @@ export const PressFacts = z.strictObject({
   /** The job's stored form is the current one and can be read. */
   formUsable: z.boolean(),
   openQuestions: z.number().int().min(0),
+  /** The job is at an employer the person excluded (or may be): approving it by hand needs their confirmation (T-998 AC 9). True when it could not be read. */
+  employerConfirmNeeded: z.boolean(),
   placementReasons: z.array(z.string().max(64)).max(64),
 });
 export type PressFacts = z.infer<typeof PressFacts>;
@@ -74,6 +77,7 @@ const RULES: readonly (readonly [PressRefusal, (f: PressFacts) => boolean])[] = 
   ['terms', (f) => f.terms === 'auto_allowed'],
   ['form_not_ready', (f) => f.formUsable],
   ['answers_open', (f) => f.openQuestions === 0],
+  ['employer_confirm_needed', (f) => !f.employerConfirmNeeded],
   // No stored reason at all means the placement is unknown, which is not a yes.
   [
     'needs_own_browser',
