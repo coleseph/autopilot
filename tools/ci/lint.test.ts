@@ -16,7 +16,7 @@ describe('split lint targets', () => {
     const t = lintTargets(ROOT);
     expect(t).toContainEqual(['apps/api']);
     expect(t).toContainEqual(['packages/core']);
-    expect(t).toContainEqual(['tools']);
+    expect(t).toContainEqual(['tools/ci']);
     expect(t.at(-1)).toEqual([
       '.',
       '--ignore-pattern',

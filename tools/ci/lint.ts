@@ -28,6 +28,32 @@ import { z } from 'zod';
 const ROOTS = ['apps', 'packages'];
 const ESLINT = join('node_modules', 'eslint', 'bin', 'eslint.js');
 
+const CODE = /\.(?:[cm]?[jt]sx?)$/;
+
+function holdsCode(dir: string): boolean {
+  return readdirSync(dir, { withFileTypes: true }).some((e) =>
+    e.isDirectory() ? e.name !== 'node_modules' && holdsCode(join(dir, e.name)) : CODE.test(e.name),
+  );
+}
+
+/** One run per folder of tools/ that holds code, then one for the files loose in tools/. */
+function toolsTargets(cwd: string): string[][] {
+  const root = join(cwd, 'tools');
+  if (!existsSync(root)) return [];
+  const subs = readdirSync(root, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && e.name !== 'node_modules')
+    .map((e) => e.name)
+    .sort();
+  const code = subs.filter((n) => holdsCode(join(root, n)));
+  const loose = readdirSync(root, { withFileTypes: true }).some(
+    (e) => e.isFile() && CODE.test(e.name),
+  );
+  const looseRun = loose
+    ? [['tools', ...subs.flatMap((n) => ['--ignore-pattern', `tools/${n}/**`])]]
+    : [];
+  return [...code.map((n) => [`tools/${n}`]), ...looseRun];
+}
+
 export function lintTargets(cwd: string): string[][] {
   const dirs: string[] = [];
   for (const root of ROOTS) {
@@ -36,8 +62,9 @@ export function lintTargets(cwd: string): string[][] {
       if (statSync(join(cwd, root, name)).isDirectory()) dirs.push(`${root}/${name}`);
     }
   }
-  // tools/ gets its own process: with the rest of the repo it outgrew the 6 GB heap again.
-  const tools = existsSync(join(cwd, 'tools')) ? [['tools']] : [];
+  // tools/ gets its own processes, one per folder that holds code: its scripts import packages, so
+  // one program for all of tools/ outgrew the 6 GB heap again (T-964). Loose files in tools/ go last.
+  const tools = toolsTargets(cwd);
   const rest = ['.', ...[...ROOTS, 'tools'].flatMap((r) => ['--ignore-pattern', `${r}/**`])];
   return [...dirs.map((d) => [d]), ...tools, rest];
 }
