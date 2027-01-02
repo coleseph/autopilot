@@ -26,6 +26,7 @@ import {
   requestPostingDetails,
   reservationsLeft,
   findMatchForRole,
+  type RoleMatch,
   reserveFromMatch,
   setMatchSaved,
   skipMatch,
@@ -73,6 +74,19 @@ function cardFacts(facts: PostingFacts, components: unknown, savedAt: Date | nul
 
 /** Plan limits (T-508): read from the worker-written entitlements row, never from the request. */
 /** The response for each refusal of a reservation; the words and codes are the API's own. */
+/** The match Apply may take, or the refusal: not scored yet, or only copies the queue would not offer. */
+function roleMatchId(found: RoleMatch): string {
+  if (found.kind === 'match') return found.matchId;
+  if (found.kind === 'none') {
+    throw new AppError('conflict', 'This job has not been scored for this profile yet', [
+      { path: 'role', code: 'not_scored' },
+    ]);
+  }
+  throw new AppError('conflict', 'This job cannot be applied to from here', [
+    { path: 'role', code: 'not_offered' },
+  ]);
+}
+
 function refusalError(r: ReserveRefusal): AppError {
   switch (r.code) {
     case 'not_found':
@@ -181,15 +195,9 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
     },
 
     async acceptRole(tx, userId, profileId, roleId) {
-      // Never creates a match: only one the matcher scored for this profile can be applied to. The
-      // same caps, duplicate and cooldown checks run in accept (reserveFromMatch).
-      const matchId = await findMatchForRole(db(tx), userId, profileId, roleId);
-      if (matchId === null) {
-        throw new AppError('conflict', 'This job has not been scored for this profile yet', [
-          { path: 'role', code: 'not_scored' },
-        ]);
-      }
-      return this.accept(tx, userId, matchId);
+      // Never creates a match, and takes none the queue would not offer (flagged, reported, unseen board).
+      const found = await findMatchForRole(db(tx), userId, profileId, roleId);
+      return this.accept(tx, userId, roleMatchId(found));
     },
 
     ownsJob: (tx, userId, jobId) => userKnowsJob(db(tx), userId, jobId),

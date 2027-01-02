@@ -452,4 +452,63 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     const again = await call(C, 'POST', url(p, role));
     expect(again.json<{ created: boolean }>().created).toBe(false);
   });
+  it('T-962 Apply from a search result skips a flagged or reported copy, as the queue does', async () => {
+    const p = await profile(C, 'apply-safe', 5);
+    const url = (roleId: string) => `/v1/profiles/${p}/roles/${roleId}/apply`;
+    const copy = async (roleId: string, fit: number) => {
+      const m = await match(C, p, { fit });
+      await q(
+        'UPDATE jobs SET role_id = $1 WHERE id = (SELECT job_id FROM matches WHERE id = $2)',
+        [roleId, m],
+      );
+      return {
+        m,
+        job: await one('SELECT job_id AS id FROM matches WHERE id = $1', [m]),
+      };
+    };
+    const flag = (job: string) =>
+      q(
+        `INSERT INTO posting_report_flags (job_id, report_count, auto_signals, auto_flagged_at, auto_content_hash)
+         VALUES ($1, 0, ARRAY['payment_request'], now(), 'h')`,
+        [job],
+      );
+    const newRole = () => one('INSERT INTO job_roles DEFAULT VALUES RETURNING id');
+    const code = (res: { json: () => unknown }) => JSON.stringify(res.json());
+
+    // Only a flagged copy: refused with its own code, not "not scored".
+    const flagged = await newRole();
+    const f = await copy(flagged, 90);
+    await flag(f.job);
+    const a = await call(C, 'POST', url(flagged));
+    expect(a.statusCode).toBe(409);
+    expect(code(a)).toContain('not_offered');
+    expect(code(a)).not.toContain('not_scored');
+    // A reviewer clears the flag: the copy can be applied to.
+    await q('UPDATE posting_report_flags SET auto_cleared_at = now() WHERE job_id = $1', [f.job]);
+    expect((await call(C, 'POST', url(flagged))).statusCode).toBe(200);
+
+    // Only a copy this person reported: refused the same way.
+    const reported = await newRole();
+    const r = await copy(reported, 90);
+    await q("INSERT INTO posting_reports (user_id, job_id, reason) VALUES ($1, $2, 'scam')", [
+      C,
+      r.job,
+    ]);
+    expect(code(await call(C, 'POST', url(reported)))).toContain('not_offered');
+
+    // One flagged and one good copy: the good one is taken, even with the lower fit.
+    const mixed = await newRole();
+    const bad = await copy(mixed, 95);
+    const good = await copy(mixed, 80);
+    await flag(bad.job);
+    const ok = await call(C, 'POST', url(mixed));
+    expect(ok.statusCode).toBe(200);
+    expect(
+      (await q<{ id: string }>('SELECT match_id AS id FROM applications WHERE match_id = $1', [good.m]))
+        .rows,
+    ).toHaveLength(1);
+    expect(
+      (await q('SELECT 1 FROM applications WHERE match_id = $1', [bad.m])).rows,
+    ).toHaveLength(0);
+  });
 });
