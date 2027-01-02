@@ -151,6 +151,9 @@ and refuses anything the record does not support.
    employer confirmation email was matched within 72 hours, so record a run three days after it. The
    watcher can pass only a bad verdict (`wrong_submit`, `unclear`, `check_mishandled`). Any bad run
    sets the count back to zero. The record needs the last 20 to be `ok`.
+   A run that was sent and whose report also names a check (result `submitted` with `challenge`
+   set: a bot check was asked for after the runner's last look and could not load, T-1022) is
+   recorded by the watcher as `check_mishandled`, never left to count as `ok`.
 5. **Review.** A reviewer reads the deployed commit's send path and the 20 runs, then:
    `SELECT app_record_pilot_review('<ats>', '<route>', '<deployed commit sha>', '<YYYY-MM-DD>', '<staff>', '<trace>');`
    It counts only if it names the commit that is deployed now (the deploy passes
@@ -198,3 +201,32 @@ routes shows `Held since`, and the alarm fires when a hold has lasted more than 
    queues and the record all say the same thing.
 3. Do not lift a hold by touching `send_routes`: no role but the migrator can, and a route with no
    working health check must stay shut.
+
+## Before the browser route opens (T-957)
+
+The extension's send route (`extension` in `send_routes`) opens per hiring system with its own record,
+measured from its own runs. Runs of the cloud runner do not count for it, and the other way round.
+Before step 3 above for this route, on the build that will run it:
+
+1. **Extension version.** The published build is the one with the send module, and the API's minimum
+   extension version is not below it.
+2. **Greenhouse only: the MyGreenhouse markers.** Open a real application page twice, signed out and
+   signed in to a real person's own MyGreenhouse account (cole's), never one made for this check. Only
+   open and read the page: fill nothing and press nothing. Read the page's facts (`send.page`) with the extension's
+   developer tools. Signed out must say `signedIn: false`, signed in `true`. If either is wrong, the
+   Greenhouse route stays closed and `isGreenhouseSignedIn` is fixed first.
+3. **The pages after the press.** The extension calls an application sent when it sees the system's
+   confirmation page, and rejected when it sees an error there. Both were read from fixtures only.
+   Compare the confirmation page in the first watched real send. Compare the error page only when a
+   real send happens to meet one, or on a board of our own with that system. **Nobody provokes an
+   error on an employer's form**: a press that is not a real application of a real person is a test,
+   and tests never reach an employer. Until an error page has been seen on a system, treat "rejected"
+   from the extension there as "check this one".
+4. **Watch the tab.** The form opens in the background, in the group named Autopilot. It is filled,
+   sent and closed without taking focus.
+5. **The first real send is watched** with the same steps as the runner's first one
+   (docs/runbooks/auto-runner-gate.md). There is no shorter path for the extension.
+
+A run counts only with a used permit. "Check this one" in the person's list means that the browser
+pressed Submit and saw neither a confirmation nor an error. Look for the employer's email before
+marking such a run.

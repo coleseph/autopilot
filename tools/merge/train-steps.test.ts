@@ -1,6 +1,15 @@
 /** T-809: how the merge train moves on, and how its branch is read. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { carMessage, combine, nextStep, readCars, type Train, type TestResult } from './train.ts';
+import {
+  carMessage,
+  combine,
+  foundWrong,
+  nextStep,
+  readCars,
+  type Train,
+  type TestResult,
+} from './train.ts';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -66,6 +75,29 @@ describe('nextStep', () => {
       do: 'reject',
       car: { number: 2, sha: A },
     });
+  });
+});
+
+describe('a job that only reads the code', () => {
+  const job = (name: string, step: string, conclusion: string | null) => ({
+    name,
+    steps: [
+      { name: 'Set up job', conclusion: 'success' },
+      { name: step, conclusion },
+    ],
+  });
+  it('is final when its own step failed, and not when a download or a test did', () => {
+    expect(foundWrong([job('lint', 'Run pnpm lint', 'failure')])).toBe(true);
+    expect(foundWrong([job('typecheck', 'Run pnpm typecheck', 'failure')])).toBe(true);
+    expect(foundWrong([job('lint', 'Run ./.github/actions/setup', 'failure')])).toBe(false);
+    expect(foundWrong([job('unit', 'Run pnpm test', 'failure')])).toBe(false);
+    expect(foundWrong([job('lint', 'Run pnpm lint', null)])).toBe(false);
+    expect(foundWrong([])).toBe(false);
+  });
+  it('has the names that ci gives its jobs', () => {
+    const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+    for (const name of ['typecheck', 'lint']) expect(ci).toContain(`\n  ${name}:\n`);
+    expect(ci).toContain('pnpm typecheck\n');
   });
 });
 

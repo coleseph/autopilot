@@ -136,7 +136,6 @@ export function startBackground(
       await chrome.tabs.create({ url, active: true });
     },
   });
-  const sending = createSendingController({ api });
   const send = createSendController({
     api,
     isPaired: () => tokens.isPaired(),
@@ -144,6 +143,7 @@ export function startBackground(
     target: config.target,
     ...sendTabs(chrome),
   });
+  const sending = createSendingController({ api, busy: () => send.busy() });
   const ctx = {
     extensionId: chrome.runtime.id,
     target: config.target,
