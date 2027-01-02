@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-183 tables, 2018 columns: 5 S3, 106 S2, 1077 S1, 830 S0.
+184 tables, 2023 columns: 5 S3, 106 S2, 1081 S1, 831 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -187,6 +187,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_permissions`](#employer_permissions) | Employer | system | yes | S1 | T-967 | kept as proof after withdrawal, removed with the organisation, by hand |
 | [`employer_claimed_jobs`](#employer_claimed_jobs) | Employer | system | yes | S1 | T-967 | kept with the organisation, removed with it, by hand |
 | [`employer_link_requests`](#employer_link_requests) | Employer | system | yes | S1 | T-967 | 90 days after it ends, then removed |
+| [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
@@ -3449,6 +3450,20 @@ RLS: the current organisation reads. Read by the link worker (T-967 part 2).
 | `updated_at` | S1 |  |  |
 
 ### Job search
+
+#### user_role_marks
+
+Owner **user** · RLS **yes** · item T-962 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-962: the mark stays on the role the person acted on. At most 500 marks per person (service).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `role_id` | S0 |  | the job role marked |
+| `kind` | S1 |  | saved \| hidden |
+| `created_at` | S1 |  |  |
 
 #### saved_searches
 
