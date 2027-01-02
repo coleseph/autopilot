@@ -225,9 +225,14 @@ export interface CopySheetTarget {
   readonly title: string;
   readonly company: string;
   readonly url: string | null;
+  /**
+   * T-759 AC 4: an automatic attempt on this application was handed back to the person, before
+   * the click (`demote_lane`: a check, a login, a closed route) or after it (`submit_interrupted`).
+   */
+  readonly handedBack: boolean;
 }
 
-/** What the Manual-lane copy sheet shows about the posting (T-732), or null when not visible. */
+/** What the copy sheet shows about the posting (T-732), or null when not visible. */
 export async function loadCopySheetTarget(
   tx: Tx,
   applicationId: string,
@@ -237,8 +242,12 @@ export async function loadCopySheetTarget(
     title: string | null;
     company: string | null;
     url: string | null;
+    handed_back: boolean;
   }>(sql`
-    SELECT a.state, j.title, c.name AS company, j.canonical_url AS url
+    SELECT a.state, j.title, c.name AS company, j.canonical_url AS url,
+           EXISTS (SELECT 1 FROM application_events e
+                    WHERE e.application_id = a.id
+                      AND e.event IN ('demote_lane', 'submit_interrupted')) AS handed_back
       FROM applications a
       LEFT JOIN jobs j ON j.id = a.job_id
       LEFT JOIN companies c ON c.id = j.company_id
@@ -246,7 +255,13 @@ export async function loadCopySheetTarget(
   const r = res.rows[0];
   return r === undefined
     ? null
-    : { state: r.state, title: r.title ?? '', company: r.company ?? '', url: r.url };
+    : {
+        state: r.state,
+        title: r.title ?? '',
+        company: r.company ?? '',
+        url: r.url,
+        handedBack: r.handed_back,
+      };
 }
 
 /** The job and profile an application is for, or null when the application is not visible. */

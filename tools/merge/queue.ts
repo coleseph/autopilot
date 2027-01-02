@@ -15,6 +15,7 @@ import { isRenumberOnly } from './carry.ts';
 import { openGates, openGatesText } from './clash.ts';
 import { fileAt, git } from './diff.ts';
 import * as github from './github.ts';
+import { goesFirst, inOrder, REPAIR_LABEL } from './order.ts';
 import { overlap, workspaceDeps } from './overlap.ts';
 import { JOURNAL } from './prep.ts';
 import { prepStopped } from './publish.ts';
@@ -23,13 +24,13 @@ import { approvalFor, reviewsFor, testChangesReason, type Approval } from './rev
 import { lockBetween } from './test-lock.ts';
 import { changedBy, names, rides, slowTests, startSlowTests, type SlowTests } from './slow.ts';
 import { handover, nextCar, turnOf, type Standing } from './follow.ts';
+import { sayOf } from './say.ts';
 import { mayStack, STACK_WORKFLOW, stackInputs } from './stack.ts';
+import { nextStepOf, rejections } from './own-test.ts';
 import * as train from './train.ts';
 
-export { overlap, workspaceDeps };
+export { overlap, sayOf, workspaceDeps };
 export const QUEUE_LABEL = 'merge-queue';
-/** Lets the pull request that repairs a red main through. */
-export const REPAIR_LABEL = 'fixes-main';
 /**
  * Two checks are called CodeQL: the job, which passes when the analysis ran, and the code-scanning
  * result, which fails on a new alert. Both must pass.
@@ -231,7 +232,6 @@ const log = (line: string): void => {
 };
 
 const mainSha = (): string => git(['rev-parse', 'origin/main']).trim();
-const isRepair = (p: github.Pull): boolean => p.labels.includes(REPAIR_LABEL);
 
 /**
  * Puts an approved pull request in the queue when its author did not. Only once: a label that someone
@@ -266,9 +266,7 @@ interface Queued {
 function queued(dryRun: boolean, coming: readonly train.Car[]): Queued[] {
   const pulls = github.openPulls().filter((p) => github.fromThisRepo(p));
   const joined = inActions && !dryRun ? enqueueApproved(pulls) : [];
-  const queue = [...pulls.filter((p) => p.labels.includes(QUEUE_LABEL)), ...joined].sort(
-    (a, b) => Number(isRepair(b)) - Number(isRepair(a)) || a.number - b.number,
-  );
+  const queue = [...pulls.filter((p) => p.labels.includes(QUEUE_LABEL)), ...joined].sort(inOrder);
   if (queue.length > 0) git(['fetch', '-q', 'origin', ...queue.map((p) => p.head.sha)]);
   const mainResult = github.mainResult();
   return queue.map((p) => {
@@ -276,17 +274,10 @@ function queued(dryRun: boolean, coming: readonly train.Car[]): Queued[] {
     const d = decide(factsOf(p, mainResult, riding));
     // Main moves with every landing, so a branch prepared now would conflict again with the next one.
     const held = coming.length > 0 && d.do === 'prep';
-    log(`#${p.number} ${sayOf(d, held && !riding)}`);
+    log(`#${p.number} ${sayOf(d, held, riding)}`);
     if (!dryRun && !(riding && d.do !== 'rerun') && !held) act(p, d);
     return { pull: p, decision: d };
   });
-}
-
-/** The log's words for a decision; `held` when the train that is landing comes first. */
-export function sayOf(d: Decision, held: boolean): string {
-  if (d.do === 'merge') return 'ready';
-  if (held) return `wait: ${d.why}, and main is taken in once the train has landed`;
-  return `${d.do}: ${d.why}`;
 }
 
 function act(p: github.Pull, d: Decision): void {
@@ -342,14 +333,14 @@ const stackRuns = (): github.Run[] =>
   inActions && github.mergeToken() !== undefined ? github.runsOn(STACK_WORKFLOW, mainSha()) : [];
 
 /**
- * Pull requests that conflict only in generated files need their own code run to go on one train, so a
- * job without a token stacks them. After `mayStack` says no, the train takes what fits.
+ * A job without a token stacks the train, because that needs the pull requests' own code: some conflict only
+ * in generated files, and some break a budget only together. After `mayStack` says no, the train takes what fits.
  */
 function start(ready: readonly train.Car[]): void {
   if (
     inActions &&
     github.mergeToken() !== undefined &&
-    !train.landTogether(ready, mainSha()) &&
+    ready.length > 1 &&
     mayStack(stackRuns(), ready)
   ) {
     log(`train: stacking ${ready.map((c) => `#${c.number}`).join(', ')}`);
@@ -391,7 +382,7 @@ function follow(t: train.Train, queue: readonly Queued[]): number | undefined {
     if (next.do === 'stop') return stop(next.why);
     if (next.do !== 'land') {
       if (next.do === 'hand over') {
-        github.push(handover(car, mainSha(), files), q.pull.head.ref);
+        github.push(handover(q.pull.head.sha, mainSha(), files), q.pull.head.ref);
         log(`#${car.number} takes main with the files the train tested`);
       }
       // Main's last commit is the one that counts; the ones before it were never meant to stand.
@@ -424,7 +415,7 @@ function runTrain(
     return undefined;
   }
   const heads = new Map(ready.map((p) => [p.number, p.head.sha]));
-  const step = train.nextStep(t, mainSha(), heads, () => train.testTrain(t.head));
+  const step = nextStepOf(t, mainSha(), heads);
   log(`train ${names}: ${step.do}`);
   if (step.do === 'wait') return 0;
   if (step.do === 'land' && !ready.filter((p) => carries(t, p)).every(canRide)) {
@@ -447,13 +438,11 @@ function runTrain(
     log(`train dropped: ${step.why}`);
     return undefined;
   }
-  const p = ready.find((r) => r.number === step.car.number);
-  if (p !== undefined)
-    tell(
-      p,
-      'its own checks passed, but it fails on top of the current main. Run `pnpm merge:prep`, fix it and push.',
-      rejectMark(p.head.sha),
-    );
+  for (const { car, why } of rejections(step, t)) {
+    log(`#${car.number} steps off the train`);
+    const p = ready.find((r) => r.number === car.number);
+    if (p !== undefined) tell(p, why, rejectMark(p.head.sha));
+  }
   return undefined;
 }
 
@@ -466,7 +455,7 @@ function round(dryRun: boolean): number {
   // A landing would throw away the train that is being put together.
   const stacking = t === undefined && stackRuns().some(isRunning);
   const now = untouched(ready);
-  const next = t === undefined && !stacking ? now : now.filter(isRepair);
+  const next = t === undefined && !stacking ? now : now.filter(goesFirst);
   if (dryRun) {
     log(`would land now: ${next.map((p) => `#${p.number}`).join(', ') || 'none'}`);
     return 0;

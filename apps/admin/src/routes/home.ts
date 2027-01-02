@@ -25,6 +25,7 @@ async function getHome(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) 
       'Support console',
       html`<h1>Support console</h1>
         <ul>
+          <li><a href="/queue">Work queue</a></li>
           <li><a href="/grants">Access grants</a></li>
           <li><a href="/sessions">End a user's sessions</a></li>
           <li><a href="/billing">Allow a blocked card</a></li>
@@ -34,6 +35,7 @@ async function getHome(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) 
           ${ctx.staff.role === 'admin' ? html`<li><a href="/staff">Staff</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/outbox">Dead background tasks</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/crawl">Paused crawl boards</a></li>` : raw('')}
+          ${ctx.staff.role === 'admin' ? html`<li><a href="/job-checks">Employer jobs waiting for us</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/boards">Unconfirmed boards</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/send-routes">Send routes</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/crawl/sources">New job sources</a></li>` : raw('')}

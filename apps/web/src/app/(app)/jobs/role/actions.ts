@@ -4,7 +4,7 @@
 import { FAILURE_TEXT } from '@autopilot/app-client/jobs';
 import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
-import { markRole } from '../../../../lib/job-search-api.js';
+import { applyToRole, markRole } from '../../../../lib/job-search-api.js';
 import { serverDeps } from '../../../../lib/server-api.js';
 import { requireSession } from '../../../../lib/session.js';
 
@@ -41,4 +41,33 @@ export async function markRoleAction(
   if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
   revalidatePath('/jobs');
   return { ok: true, message: WORDS[kind][on === 'true' ? 'on' : 'off'] };
+}
+
+const APPLY_WORDS = {
+  not_scored:
+    'We have not checked this job against your profile yet, so we cannot add it here. Jobs that fit show up under For you.',
+  not_offered: 'This job cannot be added from here.',
+  role_exists: 'You already have an application for this job, or for another posting of it.',
+} as const;
+
+/** Apply from a search result: the same path as adding a job from For you (T-962). */
+export async function applyRoleAction(
+  _previous: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
+  await requireSession();
+  const roleId = field(form, 'roleId');
+  const profileId = field(form, 'profileId');
+  if (!UUID.test(roleId) || !UUID.test(profileId))
+    return { ok: false, message: FAILURE_TEXT.invalid };
+  const res = await applyToRole(await serverDeps(), profileId, roleId);
+  if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
+  if (!res.value.applied) return { ok: false, message: APPLY_WORDS[res.value.why] };
+  revalidatePath('/jobs');
+  return {
+    ok: true,
+    message: res.value.created
+      ? 'Added to your applications.'
+      : 'This job is already in your applications.',
+  };
 }

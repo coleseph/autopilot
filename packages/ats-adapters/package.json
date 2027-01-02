@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/greenhouse/e2e/profile.ts"
+    "./testing": "./src/greenhouse/e2e/profile.ts",
+    "./step-bundle-check": "./src/step/bundle-check.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

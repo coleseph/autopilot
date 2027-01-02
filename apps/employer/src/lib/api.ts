@@ -74,9 +74,20 @@ export interface CallInput {
   readonly body?: unknown;
 }
 
+/** One field the API refused: a path and a code, never a text. */
+export interface Issue {
+  readonly path: string;
+  readonly code: string;
+}
+
 export type CallResult<T> =
   | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly status: number; readonly code?: string };
+  | {
+      readonly ok: false;
+      readonly status: number;
+      readonly code?: string;
+      readonly issues?: readonly Issue[];
+    };
 
 /** Fills `:name` path parameters; each value is URI-encoded, so it can never add a segment. */
 export function pathOf(path: string, params: Readonly<Record<string, string>> = {}): string {
@@ -128,12 +139,24 @@ export async function call<C extends RouteContract>(
   }
 }
 
-async function errorCode(res: Response): Promise<{ code?: string }> {
+/** What the API's refusal carries on: its code, and codes for the fields. Never its own text. */
+async function errorCode(res: Response): Promise<{ code?: string; issues?: readonly Issue[] }> {
   try {
-    const body = (await res.json()) as { error?: { code?: unknown } };
+    const body = (await res.json()) as { error?: { code?: unknown; details?: unknown } };
     const code = body.error?.code;
-    return typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? { code } : {};
+    const details = body.error?.details;
+    const issues = Array.isArray(details) ? details.flatMap(issueOf) : [];
+    return {
+      ...(typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? { code } : {}),
+      ...(issues.length > 0 ? { issues } : {}),
+    };
   } catch {
     return {};
   }
+}
+
+function issueOf(value: unknown): Issue[] {
+  const { path, code } = (value ?? {}) as { path?: unknown; code?: unknown };
+  if (typeof path !== 'string' || !/^[A-Za-z0-9_.-]{1,120}$/.test(path)) return [];
+  return typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? [{ path, code }] : [];
 }

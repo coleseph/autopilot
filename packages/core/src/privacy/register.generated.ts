@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '4597ba7ecbb9a0f14c166a006bd822b4ee796282bd715bc67db2de1fbecfcca8';
+export const REGISTER_HASH = '78f27f86d15472b1e260e1c15d2cb2946ddfc728095a26d5cf3535b355390245';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -9065,6 +9065,63 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'send_pilot_run_measures',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'runner_minutes',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'image_bytes',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'check_met',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'send_pilot_reviews',
     owner: 'system',
     retention: 'kept',
@@ -10984,6 +11041,48 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'start_role_cards',
+    owner: 'global',
+    retention: 'a view over start_roles and the posting tables: no copy is kept',
+    columns: [
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'title',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'place',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'posted_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'fill_switches',
     owner: 'system',
     retention: 'kept',
@@ -11159,6 +11258,199 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'step_fill_sessions',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'system',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'tenant',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'job_ref',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'opened_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_press_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trusted_press_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ended_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'ended_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'step_fills',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'session_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'step_no',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'filled',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'had_value',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'yours',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'never_filled',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 's3_keys',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'step_fill_checks',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'seen_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'fill_notices_seen',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'system',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'notice_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seen_at',
         cls: 'S1',
         flags: '',
       },

@@ -31,6 +31,7 @@ const item = (over: Partial<QueueItem>): QueueItem => ({
   fit: 80,
   strength: { score: 70, factors: { fit: 1, materials: 1, timing: 1, warmPath: 0 } },
   lane: 'one_tap',
+  sendHow: 'fill_you_submit',
   laneReasons: [],
   ageDays: 3,
   ghostScore: null,
@@ -166,23 +167,22 @@ describe('report this posting (CO-16)', () => {
   });
 });
 
-describe('T-962 how a job gets sent, one sentence per job', () => {
-  const lanes = ['auto', 'one_tap', 'manual'] as const;
-  it.each(
-    lanes.flatMap(
-      (lane) =>
-        [
-          [lane, []],
-          [lane, ['fit_unscored']],
-        ] as const,
-    ),
-  )('says only what is true for %s with reasons %j, and never promises a send', (lane, reasons) => {
-    const text = sendSentence(item({ lane, laneReasons: [...reasons] }));
-    expect(text).toBe(
-      lane === 'manual'
-        ? 'You send this one yourself, with your answers ready to copy.'
-        : 'I fill it in, you press Submit.',
-    );
-    expect(text).not.toContain('send this one for you');
+describe('T-962 AC 3 how a job gets sent, one sentence per job', () => {
+  it.each([
+    ['send_for_you', 'I can send this one for you.'],
+    ['fill_you_submit', 'I fill it in, you press Submit.'],
+    [
+      'fill_steps',
+      'I fill in each step on the employer’s site, you send it. It may ask you to make an account.',
+    ],
+    ['cannot_fill', 'I cannot fill in this site. You type it, with your answers ready to copy.'],
+  ] as const)('words %s', (sendHow, text) => {
+    expect(sendSentence(item({ sendHow }))).toBe(text);
+  });
+
+  it('never shows the send sentence unless the server says send_for_you', () => {
+    for (const sendHow of ['fill_you_submit', 'fill_steps', 'cannot_fill'] as const) {
+      expect(sendSentence(item({ sendHow }))).not.toContain('send this one for you');
+    }
   });
 });

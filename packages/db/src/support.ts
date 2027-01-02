@@ -9,6 +9,7 @@ import type { StaffRole, SupportScope } from '@autopilot/contracts';
 import { createDatabase, createPool, type Database } from './client.js';
 import type { PoolAuth } from './pool-auth.js';
 import { crawlSupportTx, type CrawlSupportTx } from './support-crawl.js';
+import { heldJobsStaffTx, type HeldJobsStaffTx } from './support-held-jobs.js';
 export type { WeeklyFigures } from './source-report.js';
 import { deriveInviteKey, inviteHash, newInviteCode } from './invites.js';
 import { inviteStaffTx, type InviteStaffTx } from './support-invites.js';
@@ -286,7 +287,7 @@ export interface StaffListEntry {
 }
 
 /** Staff identity, key and audit functions (design section 5). The acting staff id is passed explicitly where a function checks it. */
-export interface StaffTx extends TermsStaffTx, InviteStaffTx {
+export interface StaffTx extends TermsStaffTx, HeldJobsStaffTx, InviteStaffTx {
   /** The active staff member for a verified SSO subject, or null. */
   lookup(authSubject: string): Promise<StaffIdentity | null>;
   keys(staffId: string): Promise<StaffKeyRecord[]>;
@@ -332,6 +333,7 @@ export interface StaffTx extends TermsStaffTx, InviteStaffTx {
 function wrapStaff(tx: SupportDbTx): StaffTx {
   return {
     ...termsStaffTx(tx),
+    ...heldJobsStaffTx(tx),
     ...inviteStaffTx(tx),
     async lookup(authSubject) {
       const res = await tx.execute<{
@@ -459,6 +461,7 @@ export function connectSupport(
 }
 
 export { poolAuthFromEnv } from './pool-auth.js';
+export type { HeldJobRow } from './support-held-jobs.js';
 export type { TermsConfirmInput, TermsConfirmationRow, TermsTaskRow } from './support-terms.js';
 export type { FillSwitchRow } from './fill-switches.js';
 export type { Database as SupportDatabase };

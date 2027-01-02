@@ -21,6 +21,15 @@ describe('scrubString (shared by the server logger and the phone log, T-911 R12)
     expect(scrubString(s)).toBe(s);
   });
 
+  it('drops every bound value of a failed query, over several lines and when escaped', () => {
+    const sql = 'Failed query: select $1';
+    expect(scrubString(`${sql}\nparams: Ann Lee,90000\nsecond line`)).toBe(
+      `${sql}\nparams: [SCRUBBED:params]`,
+    );
+    expect(scrubString(JSON.stringify(`${sql}\nparams: Ann Lee`))).not.toContain('Ann');
+    expect(scrubString('the params: a, b')).toBe('the params: a, b');
+  });
+
   it('truncates past MAX_STRING', () => {
     const out = scrubString('x '.repeat(MAX_STRING));
     expect(out.endsWith('[truncated]')).toBe(true);
