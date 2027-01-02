@@ -25,6 +25,7 @@ async function getHome(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) 
       'Support console',
       html`<h1>Support console</h1>
         <ul>
+          <li><a href="/queue">Work queue</a></li>
           <li><a href="/grants">Access grants</a></li>
           <li><a href="/sessions">End a user's sessions</a></li>
           <li><a href="/billing">Allow a blocked card</a></li>

@@ -49,6 +49,14 @@ const cardFacts = {
   companyConfirmed: z.boolean(),
 };
 
+/**
+ * T-962 AC 3: how a job gets sent, read now from lane policy v2 for this person and hiring system.
+ * The four sentences: sent for you; I fill it in, you press Submit; I fill in each step on the
+ * employer's site, you send it (it may ask for an account); I cannot fill in this site.
+ */
+export const SEND_HOW = ['send_for_you', 'fill_you_submit', 'fill_steps', 'cannot_fill'] as const;
+export type SendHow = (typeof SEND_HOW)[number];
+
 export const QueueItem = z.object({
   matchId: Id,
   jobId: Id,
@@ -66,6 +74,7 @@ export const QueueItem = z.object({
     }),
   }),
   lane: LaneSchema,
+  sendHow: z.enum(SEND_HOW),
   /** T-310 reason codes, in rule order; empty only for Auto. */
   laneReasons: z.array(Code),
   /** Days since the posting appeared; null when unknown. */

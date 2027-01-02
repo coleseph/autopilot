@@ -39,6 +39,7 @@ import {
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { cooldownRefusal } from '../profiles/usage';
 import type { UserTx } from '../deps';
+import { sendHowFor, unknownsIn, type SendHowDeps } from './send-how';
 import type { QueueService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
@@ -117,7 +118,39 @@ function refusalError(r: ReserveRefusal): AppError {
   }
 }
 
-async function listQueue(t: Tx, userId: string, profileId: string, limit: number, now: Clock) {
+type Ranked = ReturnType<typeof rankQueue>['items'][number];
+type Candidate = Awaited<ReturnType<typeof loadQueueCandidates>>[number];
+
+function queueItem(i: Ranked, row: Candidate, sendHow: QueueItem['sendHow']): QueueItem {
+  return {
+    matchId: i.matchId,
+    jobId: i.jobId,
+    title: row.title,
+    company: row.company,
+    ...cardFacts(row.facts, row.components, row.savedAt),
+    fit: i.fit,
+    strength: { score: i.strength.score, factors: { ...i.strength.factors } },
+    lane: i.lane ?? 'manual',
+    sendHow,
+    laneReasons: [...row.laneReasons],
+    ageDays: i.daysSincePosting,
+    ghostScore: row.ghostScore,
+    ghostReasons: [...row.ghostReasons],
+    knockouts: row.knockouts.flatMap((k) =>
+      KNOCKOUT_KINDS.includes(k.kind) ? [{ kind: k.kind as KnockoutKind, detail: k.detail }] : [],
+    ),
+    formState: row.formState,
+  };
+}
+
+async function listQueue(
+  t: Tx,
+  userId: string,
+  profileId: string,
+  limit: number,
+  now: Clock,
+  how: Pick<SendHowDeps, 'readyAdapters'>,
+) {
   const loaded = await loadProfileSettings(t, userId, profileId);
   if (loaded === null) throw new AppError('not_found', 'Not found');
   const { settings } = loaded;
@@ -129,30 +162,23 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
     t,
     ranked.items.flatMap((i) => (byMatch.get(i.matchId)?.formState === 'reading' ? [i.jobId] : [])),
   );
+  const sendHow = await sendHowFor(
+    t,
+    userId,
+    profileId,
+    ranked.items.map((i) => ({
+      matchId: i.matchId,
+      jobId: i.jobId,
+      fit: i.fit,
+      knockoutUnknowns: unknownsIn(byMatch.get(i.matchId)?.components),
+    })),
+    { readyAdapters: how.readyAdapters, now },
+  );
   return {
     items: ranked.items.map((i) => {
       const row = byMatch.get(i.matchId);
       if (row === undefined) throw new AppError('internal', 'Ranked match has no candidate row');
-      return {
-        matchId: i.matchId,
-        jobId: i.jobId,
-        title: row.title,
-        company: row.company,
-        ...cardFacts(row.facts, row.components, row.savedAt),
-        fit: i.fit,
-        strength: { score: i.strength.score, factors: { ...i.strength.factors } },
-        lane: i.lane ?? 'manual',
-        laneReasons: [...row.laneReasons],
-        ageDays: i.daysSincePosting,
-        ghostScore: row.ghostScore,
-        ghostReasons: [...row.ghostReasons],
-        knockouts: row.knockouts.flatMap((k) =>
-          KNOCKOUT_KINDS.includes(k.kind)
-            ? [{ kind: k.kind as KnockoutKind, detail: k.detail }]
-            : [],
-        ),
-        formState: row.formState,
-      };
+      return queueItem(i, row, sendHow.get(i.matchId) ?? 'fill_you_submit');
     }),
     remaining: await reservationsLeft(
       t,
@@ -165,15 +191,19 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
   };
 }
 
-export function createQueueService(opts: { now?: () => Date } = {}): QueueService {
+export function createQueueService(
+  opts: { now?: () => Date; readyAdapters?: ReadonlySet<string> } = {},
+): QueueService {
   const now = opts.now ?? (() => new Date());
+  const readyAdapters = opts.readyAdapters ?? new Set<string>();
 
   return {
     ownsProfile: async (tx, userId, profileId) =>
       (await loadProfileSettings(db(tx), userId, profileId)) !== null,
     ownsMatch: (tx, userId, matchId) => matchExists(db(tx), userId, matchId),
 
-    list: (tx, userId, profileId, limit) => listQueue(db(tx), userId, profileId, limit, now),
+    list: (tx, userId, profileId, limit) =>
+      listQueue(db(tx), userId, profileId, limit, now, { readyAdapters }),
 
     async accept(tx, userId, matchId) {
       // The checks live in @autopilot/db `reserveFromMatch`, shared with the automatic placer
