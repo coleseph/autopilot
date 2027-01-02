@@ -43,6 +43,11 @@ describe('approve (T-919 AC 1)', () => {
     expect(sent?.body).toMatchObject({ draftVersion: 3, confirmEmployer: true });
   });
 
+  it('T-1014: names the second address the approval covers', async () => {
+    await rig({ [`GET ${BASE}`]: [ok(review({ secondAddress: 'jane@example.test' }))] });
+    expect(await screen.findByText(/use your own address, jane@example\.test/u)).toBeOnTheScreen();
+  });
+
   it('when the draft changed, shows the new version and asks again with its version', async () => {
     const newer = review({
       draftVersion: 4,

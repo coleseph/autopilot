@@ -60,6 +60,7 @@ export function fromListItem(a: ApplicationListItem): PipelineApplication {
     timeline: [],
     emails: [],
     postingUnderReview: false,
+    repliesToInbox: false,
   };
 }
 
@@ -67,6 +68,7 @@ export function fromDetail(d: ApplicationDetailView): PipelineApplication {
   return {
     ...fromListItem(d),
     postingUnderReview: d.postingUnderReview,
+    repliesToInbox: d.repliesToInbox,
     strengthParts: d.strengthParts.map((p) => ({ label: PART_LABEL[p.key], score: p.score })),
     timeline: d.timeline.map((e) => ({
       at: e.at,

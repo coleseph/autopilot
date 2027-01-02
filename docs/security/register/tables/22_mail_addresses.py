@@ -29,3 +29,8 @@ table("inbound_messages", "Inbox", "user", "T-1014", "18 months", U(
     ("told_at", "S1", "", "when the person was told that the message is held")),
     analytics=False,
     note="No sender, subject or text. The message itself is in the job mail bucket, under its own key.")
+table("mail_address_refusals", "Inbox", "global", "T-1014", "with the board", [
+    ("board_id", "S0", "", "the board whose form took the plain address after refusing another one"),
+    ("way", "S0", "", "application (our mail domain) | forwarding (an address with a tag)"),
+    ("domain", "S0", "", "the refused mail domain, so a new one starts afresh; empty for a tag")],
+    note="T-1014: the next form of this board starts with the plain address. No person and no time in it.")

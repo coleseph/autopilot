@@ -42,6 +42,7 @@ describe('api pipeline source mappers (T-707)', () => {
       ],
       emails: [{ id: ID, category: 'rejection', receivedAt: null }],
       postingUnderReview: false,
+      repliesToInbox: false,
     });
     expect(p.strengthParts).toEqual([{ label: 'Pay fit', score: 70 }]);
     expect(p.timeline.map((t) => t.label)).toEqual([
@@ -53,7 +54,7 @@ describe('api pipeline source mappers (T-707)', () => {
   });
 
   it('CO-16: carries the under-review flag from the detail, and never from a list item', () => {
-    const detail = { strengthParts: [], timeline: [], emails: [] };
+    const detail = { strengthParts: [], timeline: [], emails: [], repliesToInbox: false };
     expect(fromDetail({ ...item, ...detail, postingUnderReview: true }).postingUnderReview).toBe(
       true,
     );
@@ -61,6 +62,13 @@ describe('api pipeline source mappers (T-707)', () => {
       false,
     );
     expect(fromListItem(item).postingUnderReview).toBe(false);
+  });
+
+  it('T-1014: carries where the replies go, and never from a list item', () => {
+    const rest = { strengthParts: [], timeline: [], emails: [], postingUnderReview: false };
+    for (const repliesToInbox of [true, false])
+      expect(fromDetail({ ...item, ...rest, repliesToInbox }).repliesToInbox).toBe(repliesToInbox);
+    expect(fromListItem(item).repliesToInbox).toBe(false);
   });
 });
 

@@ -139,7 +139,13 @@ export interface PipelineApplication {
   readonly emails: readonly LinkedEmail[];
   /** CO-16: the posting is under review; the page says so and offers no way to fill it. */
   readonly postingUnderReview: boolean;
+  /** T-1014: this form carries the person's plain address, not the one they chose for replies. */
+  readonly repliesToInbox: boolean;
 }
+
+/** Said over the linked emails, where the person looks for an employer's reply. */
+export const REPLIES_TO_INBOX_NOTE =
+  "This employer's replies go straight to your inbox, not through the address you chose for replies.";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 

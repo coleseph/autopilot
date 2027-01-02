@@ -3,11 +3,11 @@
  * gauges, and the wake-up a new board sends. The unleased claim and record are not part of the
  * package's public surface (they write no board events), so no app can reach them.
  */
-import { readFileSync } from 'node:fs';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { laneBacklog, mostPausedHost, nextDueAt, notifyCrawlDue } from './crawl-lanes.js';
 import { claimLeasedBoards, releaseBoardLease } from './crawl-lease.js';
+import * as publicSurface from './index.js';
 import { upsertBoards } from './registry.js';
 import type { Tx } from './tx.js';
 import {
@@ -22,10 +22,11 @@ const minutes = (n: number): Date => new Date(T0.getTime() + n * 60_000);
 
 describe('T-950 the package surface', () => {
   it('T-950 does not export the unleased claim or record, so apps cannot reach them', () => {
-    const index = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
-    expect(index).not.toMatch(/\bclaimDueBoards\b/);
-    expect(index).not.toMatch(/\brecordBoardCheck\b/);
-    expect(index).toMatch(/\bclaimLeasedBoards\b/);
+    // The real exports, so that a name which reaches index.ts through another file counts too.
+    const names = Object.keys(publicSurface);
+    expect(names).not.toContain('claimDueBoards');
+    expect(names).not.toContain('recordBoardCheck');
+    expect(names).toContain('claimLeasedBoards');
   });
 });
 

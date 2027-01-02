@@ -42,7 +42,9 @@ import {
 } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
+import { runCrawlMeasures, type CrawlMeasuresDeps } from '../crawl/measures.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
+import { runExtensionSweep, type ExtensionSweepDeps } from '../send/extension-sweep.js';
 import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
@@ -74,7 +76,10 @@ import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
+import { runSavedSearchMatch } from '../saved-search/match.js';
+import { runSavedSearchNotify } from '../saved-search/notify.js';
 import { runVisibilityExpire } from '../visibility/expire.js';
+import { runVisibilityReminders } from '../visibility/remind.js';
 import { runCardStats } from '../visibility/stats.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -141,6 +146,22 @@ function termsWatchJob(
   };
 }
 
+function savedSearchJob(w: Pick<WorkerWiring, 'data' | 'savedSearchMatch'>): ScheduledJobs {
+  if (w.savedSearchMatch !== true) return {};
+  return {
+    'saved_search.match': {
+      run: async (signal) => {
+        await runSavedSearchMatch({ data: w.data }, { signal });
+      },
+    },
+    'saved_search.notify': {
+      run: async (signal) => {
+        await runSavedSearchNotify({ data: w.data }, { signal });
+      },
+    },
+  };
+}
+
 export interface WorkerWiring {
   readonly data: DataAccess;
   /**
@@ -183,6 +204,8 @@ export interface WorkerWiring {
   readonly draftedRecovery?: boolean;
   /** T-975: the 15-minute recount of shared candidate cards. General service only. */
   readonly cardStats?: boolean;
+  /** T-963: match new jobs to saved searches (every 10 minutes). */
+  readonly savedSearchMatch?: boolean;
   /** T-975 part 3: the every-minute sweep of expired candidate cards (general role). */
   readonly visibilityExpire?: boolean;
   /** Turns on the daily archive of closed jobs (T-827). */
@@ -239,7 +262,12 @@ export interface WorkerWiring {
     };
   };
   /** T-971: the source finders, on the crawl runtime's fetcher; absent unless SOURCE_FINDERS is on. */
-  readonly sourceFinders?: { readonly fetcher: Fetcher; readonly log: Pick<Logger, 'info'> };
+  readonly sourceFinders?: {
+    readonly fetcher: Fetcher;
+    readonly registry: ConnectorRegistry;
+    readonly log: Pick<Logger, 'info' | 'warn'>;
+    readonly index?: boolean;
+  };
   /**
    * T-950 §D2: the crawl's lane loops (crawl role only). Runs until the signal aborts and rejects
    * when a loop fails, so the process stops instead of idling half alive.
@@ -266,8 +294,10 @@ export interface WorkerWiring {
   };
   /** Database gauges for the dashboard (T-718 D5); database only. */
   readonly opsSnapshot?: OpsSnapshotDeps;
+  readonly crawlMeasures?: CrawlMeasuresDeps;
   /** T-959 part 2: the daily send route health measure. */
   readonly routeHealth?: RouteHealthDeps;
+  readonly extensionSweep?: ExtensionSweepDeps;
   /** Copy of the audit trail to the Object Lock store (CO-20); present only with the bucket and key. */
   readonly auditExport?: AuditExportDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
@@ -365,9 +395,11 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.needs_you': 'alarm_only',
     'notify.export_ready': 'alarm_only',
     'notify.ready_on_computer': 'alarm_only',
+    'notify.new_matches': 'alarm_only',
     'notify.new_sign_in': 'alarm_only',
     'notify.new_phone': 'alarm_only',
     'notify.send_route_paused': 'alarm_only',
+    'notify.visibility_ending': 'alarm_only',
     'notify.new_sign_in_summary': 'alarm_only',
     'notify.billing_blocked': 'alarm_only',
     'notify.status_change': 'alarm_only',
@@ -471,6 +503,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
       : {}),
     ...titleSeedJob(w),
     ...termsWatchJob(w),
+    ...savedSearchJob(w),
     ...(w.cardStats === true
       ? {
           'visibility.card_stats': {
@@ -485,6 +518,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'visibility.expire': {
             run: async () => {
               await runVisibilityExpire({ data: w.data });
+              await runVisibilityReminders({ data: w.data });
             },
           },
         }
@@ -625,6 +659,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           },
         }
       : {}),
+    ...(w.crawlMeasures
+      ? {
+          'crawl.measures': {
+            run: async () => {
+              await runCrawlMeasures(w.crawlMeasures as CrawlMeasuresDeps);
+            },
+          },
+        }
+      : {}),
     ...(w.opsSnapshot
       ? {
           'ops.metrics_snapshot': {
@@ -639,6 +682,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'send.route_health': {
             run: async () => {
               await runRouteHealth(w.routeHealth as RouteHealthDeps);
+            },
+          },
+        }
+      : {}),
+    ...(w.extensionSweep
+      ? {
+          'send.extension_sweep': {
+            run: async () => {
+              await runExtensionSweep(w.extensionSweep as ExtensionSweepDeps);
             },
           },
         }

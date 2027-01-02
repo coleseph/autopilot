@@ -91,6 +91,11 @@ export async function prepareJobs(
             min: job.compMin ?? undefined,
             max: job.compMax ?? undefined,
             currency: job.compCurrency ?? undefined,
+            period: job.compPeriod ?? undefined,
+            original:
+              job.payOrigMin !== null && job.payOrigMax !== null
+                ? { min: job.payOrigMin, max: job.payOrigMax }
+                : undefined,
           },
         },
         geo,

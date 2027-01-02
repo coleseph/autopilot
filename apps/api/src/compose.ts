@@ -7,6 +7,8 @@
  * local KMS, in-memory object store, EICAR-only scanner, fake auth provider, ephemeral token
  * signing key and contact key.
  */
+import { createIntroAnswersService } from './intro-answers/service';
+import { createEventsService } from './events/service';
 import { withFixtureNetwork } from '@autopilot/config';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { createContactSuppression, createTxKillSwitch, type KillSwitch } from '@autopilot/agents';
@@ -29,12 +31,12 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
-import { createApplicationsService } from './applications/service.js';
 import { createRevealBudget } from './answers/reveal-budget.js';
 import { createCopySheetService } from './copy-sheet/service.js';
 import {
   autoKillReader,
-  buildAutoAttempt,
+  buildApplications,
+  buildAutoSends,
   buildBilling,
   buildGmail,
   buildPractice,
@@ -83,7 +85,8 @@ import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
 import { createCompanyPagesService } from './company-pages/service.js';
-import { buildGuestOffer, buildStart } from './start/build.js';
+import { buildGuestOffer } from './start/build.js';
+import { buildLiveStart } from './start/live.js';
 import { createSendApprovalService } from './send-approval/service.js';
 import { catalogAndSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
@@ -366,7 +369,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     profiles,
     preferences: createPreferencesService(),
     aiConsent,
-    start: buildStart({ data, kv, limits: cfg.START_LIMITS, logger }),
+    start: buildLiveStart(data, kv, logger, cfg.START_LIMITS, clients.startGateway),
     guestOffer: buildGuestOffer({
       ...{ data, kv, logger, services: { profiles } },
       markKey: auth.secrets.contextKey,
@@ -382,11 +385,9 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       vapidPublicKey: ctx.cfg.VAPID_PUBLIC_KEY,
     }),
     voice: createVoiceService(),
+    events: createEventsService(),
     interviews: createInterviewsService(),
-    applications: createApplicationsService(
-      { adapters: [greenhouse, lever, ashby], allowFixtureHosts: isLocal(cfg.ENV) },
-      { db, keys: keyring },
-    ),
+    applications: buildApplications(ctx, { db, keys: keyring }, switches.autoKilled),
     documents,
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
@@ -408,6 +409,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       recipientSuppressed: createContactSuppression(contactKeys),
     }),
     practice: buildPractice(ctx, flags),
+    introAnswers: createIntroAnswersService(),
     extension: createExtensionService({
       db,
       documents,
@@ -416,7 +418,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       files,
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
-    autoAttempt: buildAutoAttempt(ctx, {
+    ...buildAutoSends(ctx, {
       ...{ db, keyring, filesRepo, store, files, flags },
       autoKilled: switches.autoKilled,
     }),

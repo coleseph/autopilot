@@ -35,6 +35,8 @@ async function getHome(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) 
           ${ctx.staff.role === 'admin' ? html`<li><a href="/outbox">Dead background tasks</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/crawl">Paused crawl boards</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/boards">Unconfirmed boards</a></li>` : raw('')}
+          ${ctx.staff.role === 'admin' ? html`<li><a href="/send-routes">Send routes</a></li>` : raw('')}
+          ${ctx.staff.role === 'admin' ? html`<li><a href="/crawl/sources">New job sources</a></li>` : raw('')}
         </ul>
         <form method="post" action="/signout-all">
           <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />

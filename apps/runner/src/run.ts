@@ -133,6 +133,7 @@ async function attempt(
   const filled = await adapter.fill(driver, plan, {
     traceId: bundle.traceId,
     loadFile: fileLoader(plan, bundle),
+    fallbacks: new Map((bundle.fallbacks ?? []).map((f) => [f.signature, f.value])),
   });
   if (filled.status === 'needs_you')
     return done('challenge', {
@@ -144,6 +145,7 @@ async function attempt(
     filled: filled.filled.length,
     needsYou: plan.needsYou.length,
     issues: filled.issues.length,
+    ...(filled.fellBack.length > 0 ? { plainAddressUsed: true as const } : {}),
   };
   if (!plan.complete || filled.status !== 'filled')
     return done('aborted', { ...counts, endHost: end() });

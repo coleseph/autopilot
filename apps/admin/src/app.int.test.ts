@@ -4,7 +4,11 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { connectSupport, type SupportConnection } from '@autopilot/db/support';
-import { createTestDatabase, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  setSendRouteAgeForTest,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildAdminApp, enrolmentCodeHash } from './app.js';
 import type { SsoIdentity, StaffSso } from './sso.js';
@@ -415,9 +419,14 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     // T-950: support staff cannot see or lift a crawl pause either.
     expect((await call('GET', '/crawl')).statusCode).toBe(403);
     expect((await call('GET', '/boards')).statusCode).toBe(403);
+    // T-971: nor the source finder's report.
+    expect((await call('GET', '/crawl/sources')).statusCode).toBe(403);
     expect(
       (await call('POST', '/crawl/clear', { form: { id: grantId, ticketRef: 'X-1' } })).statusCode,
     ).toBe(403);
+    // T-959 part 3: nor the send routes, as a page or as its export.
+    expect((await call('GET', '/send-routes')).statusCode).toBe(403);
+    expect((await call('GET', '/send-routes.json')).statusCode).toBe(403);
   });
 
   it('ends a session at once when the member is disabled', async () => {
@@ -592,6 +601,50 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       body: { response: { id: await keyId() } },
       csrf: csrf0,
     });
+    // T-959 part 3: the same admin reads the send routes; the page has no form and changes nothing.
+    const held = { ats: 'ashby', route: 'runner' } as const;
+    await setSendRouteAgeForTest(ctx.pool, { ...held, audience: 'owner', changedHoursAgo: 80 });
+    const routes = await call('GET', '/send-routes');
+    expect(routes.statusCode).toBe(200);
+    expect(routes.body).toContain('Record complete: no');
+    expect(routes.body).toContain('Held since');
+    expect(routes.body).not.toContain('action="/send-routes');
+    const exported = JSON.parse((await call('GET', '/send-routes.json')).body) as {
+      routes: { ats: string; route: string; audience: string; heldSince: string | null }[];
+    };
+    expect(exported.routes).toHaveLength(6);
+    expect(exported.routes.filter((r) => r.heldSince !== null).map((r) => r.ats)).toEqual([
+      'ashby',
+    ]);
+    expect(
+      (await call('POST', '/send-routes', { form: { audience: 'everyone' } })).statusCode,
+    ).toBe(404);
+    await setSendRouteAgeForTest(ctx.pool, { ...held, audience: 'nobody', changedHoursAgo: 0 });
+    // T-971 D6: the same administrator reads the source finder's weekly figures.
+    await ctx.pool.query(
+      `INSERT INTO source_finder_reports (week_start, figures) VALUES ('2026-12-21', $1::jsonb)`,
+      [
+        JSON.stringify({
+          weekStart: '2026-12-21',
+          added: { homepage: 4 },
+          rejected: { homepage: { no_jobs: 2 }, common_crawl: { 'not_live<script>': 1 } },
+          duplicates: 3,
+          moved: 1,
+          dead: { homepage: { accepted: 20, dead: 5 } },
+          budget: {
+            homepage: { runs: 28, requests: 900, bytes: 2_500_000, maxRequests: 60, maxBytes: 1 },
+          },
+        }),
+      ],
+    );
+    const sources = await call('GET', '/crawl/sources');
+    expect(sources.statusCode).toBe(200);
+    expect(sources.body).toContain('Week of 2026-12-21');
+    expect(sources.body).toContain('no_jobs 2');
+    expect(sources.body).toContain('25% (5 of 20)');
+    expect(sources.body).toContain('28 runs, 900 requests, 2.5 MB');
+    expect(sources.body).toContain('Duplicates found: 3.');
+    expect(sources.body).not.toContain('<script>');
     const list = await call('GET', '/crawl');
     expect(list.statusCode).toBe(200);
     expect(list.body).toContain(id);

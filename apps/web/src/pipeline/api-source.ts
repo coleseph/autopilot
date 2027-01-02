@@ -36,5 +36,17 @@ export function createApiPipelineSource(): PipelineSource {
       if (res.reason === 'not_found') return null;
       throw new PipelineUnavailableError();
     },
+    async markSent(applicationId) {
+      const d = await deps();
+      const res = await api.markSent((fn) => call(d, fn), applicationId);
+      if (!res.ok) throw new PipelineUnavailableError();
+      return res.value;
+    },
+    async undoMarkSent(applicationId) {
+      const d = await deps();
+      const res = await api.undoMarkSent((fn) => call(d, fn), applicationId);
+      if (!res.ok) throw new PipelineUnavailableError();
+      return res.value;
+    },
   };
 }

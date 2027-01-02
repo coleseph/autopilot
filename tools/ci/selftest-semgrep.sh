@@ -32,6 +32,7 @@ want = {
     "apps/workers/stt-sdk.ts": "autopilot.stt-sdk-boundary",
     "apps/extension/submit.ts": "autopilot.extension-no-submit",
     "apps/runner/token.ts": "autopilot.challenge-token",
+    "packages/ats-core/src/step/presses-next.ts": "autopilot.step-fill-no-navigation",
 }
 got = {(r["path"].lstrip("./"), "autopilot." + r["check_id"].rsplit(".", 1)[-1]) for r in json.load(open(sys.argv[1]))["results"]}
 missing = [f"{p}: {c}" for p, c in want.items() if (p, c) not in got]

@@ -4,6 +4,7 @@ import {
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
   FIRST_COVER_NOTE,
+  NO_COVER_PLACE_NOTE,
   UNSAVED_EDIT_BLOCK,
   UNSAVED_EDIT_WARNING,
 } from '@autopilot/app-client/review';
@@ -176,6 +177,11 @@ function ReviewBody({ view }: { view: ReviewView }) {
             </p>
           )}
         </section>
+      ) : view.noCoverPlace ? (
+        <section aria-labelledby="cover-h">
+          <h2 id="cover-h">Cover letter</h2>
+          <p>{NO_COVER_PLACE_NOTE}</p>
+        </section>
       ) : null}
       <section aria-labelledby="answers-h">
         <h2 id="answers-h">Application answers</h2>
@@ -200,6 +206,7 @@ function ReviewBody({ view }: { view: ReviewView }) {
             ))}
           </tbody>
         </table>
+        {view.secondAddressNote === null ? null : <p>{view.secondAddressNote}</p>}
       </section>
       <section aria-labelledby="download-h">
         <h2 id="download-h">Download resume</h2>

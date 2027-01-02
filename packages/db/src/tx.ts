@@ -26,6 +26,9 @@
  *   verification worker. It has no employer or candidate grants and no scope settings; its
  *   connection's login must be a member of the role (`autopilot_verifier_login`).
  *
+ * - `withListingTx(db, fn)`: one transaction as `autopilot_listing` (T-968), the worker that checks
+ *   and lists employer jobs. It reads checking and listed jobs and writes through definers only.
+ *
  * - `withGuestTx(db, guestId, fn)`: one transaction as `autopilot_guest` (T-863) with `app.guest_id`
  *   set: a visitor without an account and their one row, nothing else in the database.
  *
@@ -56,9 +59,11 @@ export type DbScope =
   | { readonly kind: 'system'; readonly scope: SystemScope; readonly userId: string | null }
   | { readonly kind: 'global_read' }
   | { readonly kind: 'ops' }
+  | { readonly kind: 'listing' }
   | { readonly kind: 'employer'; readonly employerUserId: string; readonly orgId: string | null }
   | { readonly kind: 'verifier' }
-  | { readonly kind: 'guest' };
+  | { readonly kind: 'guest' }
+  | { readonly kind: 'start_count' };
 
 export type SystemTxRequest =
   | {
@@ -408,6 +413,23 @@ export async function withVerifierTx<T>(db: Database, fn: (tx: Tx) => Promise<T>
 }
 
 /**
+ * Listing transaction (T-968 D11): role `autopilot_listing`. The role reads checking and listed jobs
+ * and their live form versions by column, and holds no write grant: every write is a definer that
+ * takes the job, revision and version that were checked.
+ */
+export async function withListingTx<T>(db: Database, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  assertNotNested();
+  return committed(() =>
+    storage.run({ kind: 'listing' }, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE autopilot_listing`);
+        return fn(tx);
+      }),
+    ),
+  );
+}
+
+/**
  * Runs `fn` as `autopilot_guest` for one visitor without an account (T-863 D3). The API's login may
  * become this role and does not inherit it. The id comes from the key store record, never from the
  * request.
@@ -463,6 +485,26 @@ export async function withClaimTx<S, T>(
         return userTx.run({ userId, tx }, () => write(tx, taken));
       });
     }),
+  );
+}
+
+/**
+ * Runs `fn` as `autopilot_start_count` (T-865 D7): a read-only transaction that may read `start_roles`
+ * and nothing else, and that the database cancels after two seconds. The API's login may become this
+ * role and does not inherit it. The query that runs here is given titles, place ids and a pay figure,
+ * and never a guest id or anything the visitor said.
+ */
+export async function withStartCountTx<T>(db: Database, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  assertNotNested();
+  return committed(() =>
+    storage.run({ kind: 'start_count' }, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET TRANSACTION READ ONLY`);
+        await tx.execute(sql`SELECT set_config('role', 'autopilot_start_count', true)`);
+        await tx.execute(sql`SELECT set_config('statement_timeout', '2000', true)`);
+        return fn(tx);
+      }),
+    ),
   );
 }
 
