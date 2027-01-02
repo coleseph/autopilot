@@ -1,5 +1,5 @@
 {
-  "id": "bcf0c8e1-a015-4686-88ed-f5c7eecd7491",
+  "id": "38b4a1c2-f0f5-457f-9ee0-76c3f86a05fe",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6180,6 +6180,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "early_career_kind": {
+          "name": "early_career_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "early_career_asked_too_much": {
+          "name": "early_career_asked_too_much",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6638,6 +6650,14 @@
         "jobs_employment_type_pair_ck": {
           "name": "jobs_employment_type_pair_ck",
           "value": "(\"jobs\".\"employment_type\" is null) = (\"jobs\".\"employment_type_source\" is null)"
+        },
+        "jobs_early_career_kind_ck": {
+          "name": "jobs_early_career_kind_ck",
+          "value": "\"jobs\".\"early_career_kind\" in ('internship', 'co_op', 'graduate_program', 'entry_level')"
+        },
+        "jobs_early_career_pair_ck": {
+          "name": "jobs_early_career_pair_ck",
+          "value": "(\"jobs\".\"early_career_kind\" is null) = (\"jobs\".\"early_career_asked_too_much\" is null)"
         },
         "jobs_duplicate_not_self_ck": {
           "name": "jobs_duplicate_not_self_ck",

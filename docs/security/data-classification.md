@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-194 tables, 2106 columns: 5 S3, 111 S2, 1138 S1, 852 S0.
+194 tables, 2108 columns: 5 S3, 111 S2, 1138 S1, 854 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1038,6 +1038,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `comp_source` | S0 |  |  |
 | `employment_type` | S0 |  | full_time, part_time, contract, internship or temporary, as stated or read from the title (T-830) |
 | `employment_type_source` | S0 |  | ats when the hiring system states the type, title when its words were read (T-830) |
+| `early_career_kind` | S0 |  | internship, co_op, graduate_program or entry_level, as the rules read the posting (T-854) |
+| `early_career_asked_too_much` | S0 |  | an entry level posting that asks for three years or more (T-854) |
 | `pay_orig_min` | S0 |  | the pay figure as the posting wrote it, per its period (T-830) |
 | `pay_orig_max` | S0 |  | the pay figure as the posting wrote it, per its period (T-830) |
 | `description_hash` | S0 |  |  |

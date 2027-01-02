@@ -23,6 +23,7 @@ import { titleCatalog } from './catalog.js';
 import { geoPlaces } from './places.js';
 import {
   boardChecks,
+  earlyCareerChecks,
   employmentTypeChecks,
   payOrigCheck,
   payRangeCheck,
@@ -240,6 +241,10 @@ export const jobs = pgTable(
     employmentType: text('employment_type'), // S0
     /** T-830: 'ats' when the hiring system stated it, 'title' when the rules read it from the title. */
     employmentTypeSource: text('employment_type_source'), // S0
+    /** T-854: internship, co_op, graduate_program or entry_level, as the rules read the posting; null when it says none. */
+    earlyCareerKind: text('early_career_kind'), // S0
+    /** T-854: an entry level posting that asks for three years or more; null while the kind is null. */
+    earlyCareerAskedTooMuch: boolean('early_career_asked_too_much'), // S0
     ...timestamps(),
   },
   (t) => [
@@ -265,6 +270,7 @@ export const jobs = pgTable(
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
     ...employmentTypeChecks(t),
+    ...earlyCareerChecks(t),
     index('jobs_enrich_batch_idx')
       .on(t.enrichBatchId)
       .where(sql`enrich_batch_id is not null`),

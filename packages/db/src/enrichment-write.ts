@@ -48,6 +48,14 @@ export interface EnrichedJobWrite {
   readonly route: { readonly requirements: string; readonly knockouts: string };
   /** T-824, rules step only: leave the job in line for the model, because its title is in demand. */
   readonly awaitsModel?: boolean;
+  /**
+   * T-854, rules step only: the early-career kind the rules read from the posting (null kind when it
+   * says none). Absent leaves the stored value, so the model step never overwrites it.
+   */
+  readonly earlyCareer?: {
+    readonly kind: 'internship' | 'co_op' | 'graduate_program' | 'entry_level' | null;
+    readonly askedTooMuch: boolean;
+  };
 }
 
 const json = (rows: readonly unknown[]) => sql`${jsonRows(rows)}::jsonb`;
@@ -138,6 +146,28 @@ async function replaceModelRows(tx: Tx, writes: readonly EnrichedJobWrite[]): Pr
           quote_end integer, detail text, content_hash text)`);
 }
 
+/** T-854: the kind the rules read, for the writes that carry one; the model step carries none. */
+async function writeEarlyCareer(tx: Tx, writes: readonly EnrichedJobWrite[]): Promise<void> {
+  const rows = writes.flatMap((w) =>
+    w.earlyCareer === undefined
+      ? []
+      : [
+          {
+            id: w.jobId,
+            kind: w.earlyCareer.kind,
+            too_much: w.earlyCareer.kind === null ? null : w.earlyCareer.askedTooMuch,
+          },
+        ],
+  );
+  if (rows.length === 0) return;
+  await tx.execute(sql`
+    UPDATE jobs SET early_career_kind = r.kind, early_career_asked_too_much = r.too_much
+    FROM jsonb_to_recordset(${json(rows)}) AS r(id uuid, kind text, too_much boolean)
+    WHERE jobs.id = r.id
+      AND (jobs.early_career_kind IS DISTINCT FROM r.kind
+           OR jobs.early_career_asked_too_much IS DISTINCT FROM r.too_much)`);
+}
+
 const columnsOf = (w: EnrichedJobWrite) => ({
   id: w.jobId,
   title_id: w.titleId,
@@ -205,6 +235,7 @@ export async function applyEnrichments(
       pay_orig_min numeric, pay_orig_max numeric,
       enrich_status text, enrich_level text, content_hash text)
     WHERE jobs.id = r.id`);
+  await writeEarlyCareer(tx, live);
   await replaceLocations(tx, live);
   await replaceModelRows(
     tx,
