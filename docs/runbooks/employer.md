@@ -47,6 +47,8 @@ The listing worker checks every published job (docs/design/T-968.md D9) and hold
 | `scam_score`               | the scam score is at the limit; `hold_findings` names the signals                                        | yes                      |
 | `company_name_in_use`      | another company has this name and nobody has this domain; an impostor would lead that company's postings | yes                      |
 
+An administrator decides on the support console, page `/job-checks`, with a security key touch and a reason from the list. "Let it through" runs every check once more with the listed codes allowed for that text and form only. "Send it back" makes the job a draft, and the employer sees the codes. Both are in the staff audit (`employer_job.clear`, `employer_job.send_back`) and in the organisation's own record.
+
 A held job's public copy is closed at once. If jobs stay in `checking`, look at the `employer.listing_checks` counter: `error` usually means the embedding provider is down, and those jobs are tried again every two minutes.
 
 ## Checks after the first deploy

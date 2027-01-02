@@ -5,7 +5,13 @@
  * posting scores clean and never flags again content a reviewer already cleared. Runs under system
  * scope `discovery`, like the dedupe pass. Only signal codes are stored, logged and counted.
  */
-import { applyAutoFlag, listScamCandidates, markScamScored, type DataAccess } from '@autopilot/db';
+import {
+  applyAutoFlag,
+  listScamCandidates,
+  markScamScored,
+  refreshRolesOfJobs,
+  type DataAccess,
+} from '@autopilot/db';
 import { defineCounter } from '@autopilot/observability';
 import { scamScore } from '@autopilot/core';
 
@@ -72,6 +78,14 @@ export async function runScamPass(
             result.flagged ? result.signals : [],
           );
           await markScamScored(tx, job.id, job.contentHash);
+          // T-961: a flag, or its retraction, moves what search may show of the role, so the role's row
+          // is rebuilt now from the copies that are not flagged.
+          if (verdict === 'flagged' || verdict === 'retracted')
+            await refreshRolesOfJobs(tx, {
+              jobIds: [job.id],
+              reason: 'scam_flag',
+              traceId: currentOrigin().traceId,
+            });
           summary.scored += 1;
           if (verdict !== 'none' || result.flagged) postingAutoFlags.add(1, { outcome: verdict });
           if (verdict === 'flagged') {

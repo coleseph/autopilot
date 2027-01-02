@@ -20,6 +20,8 @@ interface UnconfirmedBoard {
   readonly blocked: boolean;
   /** A staff decision the worker has not applied to the jobs yet. */
   readonly pending: boolean;
+  /** When the board was added (T-860: the queue's waiting-since). */
+  readonly addedAt: Date;
 }
 
 export interface BoardSupportTx {
@@ -49,7 +51,8 @@ export function boardSupportTx(tx: Pick<Tx, 'execute'>): BoardSupportTx {
         people: number;
         blocked: boolean;
         pending: boolean;
-      }>(sql`select * from support_boards_unconfirmed(${limit}::integer)`);
+        added_at: Date | string;
+      }>(sql`select * from support_boards_unconfirmed_aged(${limit}::integer)`);
       return res.rows.map((r) => ({
         boardId: r.board_id,
         ats: r.ats,
@@ -59,6 +62,7 @@ export function boardSupportTx(tx: Pick<Tx, 'execute'>): BoardSupportTx {
         people: r.people,
         blocked: r.blocked,
         pending: r.pending,
+        addedAt: new Date(r.added_at),
       }));
     },
     async confirmBoard(boardId, companyId, ticketRef) {

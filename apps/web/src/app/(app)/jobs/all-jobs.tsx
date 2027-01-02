@@ -16,14 +16,27 @@ import {
 } from '@autopilot/app-client/jobs';
 import { JOB_SEARCH_SORTS, REMOTE_TYPES, type RoleSummary } from '@autopilot/contracts';
 import { EmptyState, ErrorState, Field, FilterBar, Input, Pagination, Select } from '@autopilot/ui';
-import { loadLoosenOptions, loadSavedRoleIds, searchJobs } from '../../../lib/job-search-api.js';
+import {
+  loadApplyProfileId,
+  loadLoosenOptions,
+  loadSavedRoleIds,
+  searchJobs,
+} from '../../../lib/job-search-api.js';
 import { MarkButtons } from './role-marks.js';
 import type { serverDeps } from '../../../lib/server-api.js';
 
 type Raw = Record<string, string | string[] | undefined>;
 const BASE = '/jobs?view=all';
 
-function RoleCard({ role, saved }: { role: RoleSummary; saved: boolean }) {
+function RoleCard({
+  role,
+  saved,
+  profileId,
+}: {
+  role: RoleSummary;
+  saved: boolean;
+  profileId: string | null;
+}) {
   const company = role.company === null ? null : role.company.name;
   return (
     <li>
@@ -35,7 +48,7 @@ function RoleCard({ role, saved }: { role: RoleSummary; saved: boolean }) {
       <p>
         {rolePayText(role.pay)} · {roleAgeText(role.firstListedAt, new Date())}
       </p>
-      <MarkButtons roleId={role.roleId} saved={saved} />
+      <MarkButtons roleId={role.roleId} saved={saved} profileId={profileId} />
     </li>
   );
 }
@@ -100,6 +113,22 @@ function Filters({ q }: { q: ReturnType<typeof parseSearch> }) {
   );
 }
 
+/** Saving a search uses the saved searches page (T-963), with this search's words and work styles. */
+function SaveSearchLinks({ q }: { q: ReturnType<typeof parseSearch> }) {
+  const carried = searchHref('/jobs/saved', { q: q.q, remote: q.remote });
+  return (
+    <p>
+      {q.q === undefined && q.remote === undefined ? null : (
+        <>
+          <a href={carried}>Save this search</a>
+          {' · '}
+        </>
+      )}
+      <a href="/jobs/saved">Your saved searches</a>
+    </p>
+  );
+}
+
 /** Nothing matched: the filters to loosen, each with the real number of jobs it would show. */
 async function NothingMatches({
   q,
@@ -139,11 +168,16 @@ export async function AllJobs({
   deps: Awaited<ReturnType<typeof serverDeps>>;
 }) {
   const q = parseSearch(raw);
-  const [found, saved] = await Promise.all([searchJobs(deps, q), loadSavedRoleIds(deps)]);
+  const [found, saved, profileId] = await Promise.all([
+    searchJobs(deps, q),
+    loadSavedRoleIds(deps),
+    loadApplyProfileId(deps),
+  ]);
   return (
     <section aria-labelledby="all-heading">
       <h2 id="all-heading">All jobs</h2>
       <Filters q={q} />
+      <SaveSearchLinks q={q} />
       {searchFiltersActive(q) ? (
         <p>
           <a href={searchHref(BASE, { q: q.q })}>Clear the filters</a>
@@ -160,7 +194,7 @@ export async function AllJobs({
         <>
           <ul>
             {found.value.results.map((r) => (
-              <RoleCard key={r.roleId} role={r} saved={saved.has(r.roleId)} />
+              <RoleCard key={r.roleId} role={r} saved={saved.has(r.roleId)} profileId={profileId} />
             ))}
           </ul>
           {found.value.next === null ? null : (

@@ -17,4 +17,8 @@ export const fakeAnswers: readonly [RegExp, unknown][] = [
   [/^POST \/v1\/queue\/[^/]+\/save$/u, { matchId: ID, saved: true }],
   [/^POST \/v1\/queue\/[^/]+\/unskip$/u, { matchId: ID, restored: true }],
   [/^GET \/v1\/roles\/marked\/saved$/u, { roleIds: [ID] }],
+  [
+    /^POST \/v1\/profiles\/[^/]+\/roles\/[^/]+\/apply$/u,
+    { applicationId: ID, lane: 'one_tap', created: true, remaining: WINDOW },
+  ],
 ];
