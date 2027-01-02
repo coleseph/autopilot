@@ -4,9 +4,9 @@
  * `scripting` permission and the systems' optional hosts. Elsewhere `stepChromeOf` is null and none
  * of this runs.
  */
-import type { MessageSender, StorageArea } from '../chrome.js';
+import type { StorageArea } from '../chrome.js';
 
-export interface InjectionTarget {
+interface InjectionTarget {
   readonly tabId: number;
   readonly frameIds: readonly number[];
 }
@@ -48,5 +48,3 @@ export function stepChromeOf(chrome: unknown): StepChromeApi | null {
   const c = chrome as Partial<StepChromeApi> | undefined;
   return c?.scripting === undefined || c.permissions === undefined ? null : (c as StepChromeApi);
 }
-
-export type { MessageSender };

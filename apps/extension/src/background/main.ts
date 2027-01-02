@@ -6,7 +6,6 @@ import { readBuildTarget } from '@autopilot/ats-core';
 import { BUILD_TARGETS, type BuildTarget } from '../hosts.js';
 import type { ChromeApi } from './chrome.js';
 import { startBackground } from './index.js';
-import { stepChromeOf } from './step-fill/chrome.js';
 import type { CryptoLike } from './pkce.js';
 
 declare const __AUTOPILOT_API_ORIGIN__: string;
@@ -27,8 +26,6 @@ const background = startBackground(
     filesOrigin: __AUTOPILOT_FILES_ORIGIN__,
   },
   { fetch: (input, init) => fetch(input, init), crypto: crypto as unknown as CryptoLike },
-  // Only a build that ships a step script has `scripting` (T-754 part 4).
-  stepChromeOf(chrome),
 );
 
 // End-to-end tests drive the panel's messages from outside the browser (a real side panel cannot be

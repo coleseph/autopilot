@@ -67,9 +67,7 @@ export const FillReplySchema = z.union([
     filledKeys: z.array(z.string().max(300)).max(300),
   }),
 ]);
-export type FillReplyParsed = z.infer<typeof FillReplySchema>;
 
 export const WatchReplySchema = z.strictObject({
   kind: z.enum(['form_step', 'account', 'confirmation', 'check', 'unknown', 'wrong_place']),
 });
-export type WatchKind = z.infer<typeof WatchReplySchema>['kind'];

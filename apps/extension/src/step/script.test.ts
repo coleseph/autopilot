@@ -5,7 +5,7 @@
  */
 import type { StepSpec } from '@autopilot/ats-core/step';
 import { describe, expect, it } from 'vitest';
-import { createStepScript, stepValueOf } from './script.js';
+import { createStepScript, startStepScript, stepValueOf } from './script.js';
 import { isFillMessage, isPlanMessage, isWatchMessage } from './wire.js';
 
 const doc = { defaultView: {}, querySelector: () => null } as unknown as Document;
@@ -64,5 +64,25 @@ describe('T-754 part 4: the script messages', () => {
     expect(isWatchMessage({ type: 'watch.ask', pinned: { tenant: 'A', job: null } })).toBe(true);
     expect(isWatchMessage({ type: 'watch.ask', pinned: null })).toBe(false);
     expect(isWatchMessage([])).toBe(false);
+  });
+});
+
+describe('T-754 part 4: a second injection of the same script', () => {
+  it('adds no second listener', () => {
+    let listeners = 0;
+    const counting = {
+      runtime: {
+        ...chrome.runtime,
+        onMessage: {
+          addListener: () => {
+            listeners += 1;
+          },
+        },
+      },
+    };
+    const env = { chrome: counting, document: doc, href: () => '', spec: {} as StepSpec };
+    startStepScript(env);
+    startStepScript(env);
+    expect(listeners).toBe(1);
   });
 });

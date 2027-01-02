@@ -64,7 +64,7 @@ const isText = (v: unknown, max: number): v is string => typeof v === 'string' &
 const isTexts = (v: unknown, n: number, max: number): v is string[] =>
   Array.isArray(v) && v.length <= n && v.every((x) => isText(x, max));
 
-export function isTenant(v: unknown): v is StepTenant {
+function isTenant(v: unknown): v is StepTenant {
   return (
     isObject(v) &&
     isText(v['tenant'], 100) &&

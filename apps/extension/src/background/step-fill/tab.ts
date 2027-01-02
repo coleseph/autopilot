@@ -34,7 +34,7 @@ export async function pageUrl(deps: TabDeps, tabId: number): Promise<string | nu
 }
 
 /** The permission pattern of exactly this page's host. */
-export function exactOrigin(url: string): string | null {
+function exactOrigin(url: string): string | null {
   try {
     const u = new URL(url);
     return `${u.protocol}//${u.hostname}/*`;

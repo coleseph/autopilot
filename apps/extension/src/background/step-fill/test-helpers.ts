@@ -5,19 +5,19 @@ import type { StepChromeApi } from './chrome.js';
 
 export const APP_ORIGIN = 'https://app.autopilot.example';
 export const FORM_URL = 'http://127.0.0.1/step-fixture/FixtureCo/123';
-export const SESSION_ID = '0190a0b0-0000-7000-8000-0000000054a1';
+const SESSION_ID = '0190a0b0-0000-7000-8000-0000000054a1';
 export const APP_ID = '0190a0b0-0000-7000-8000-0000000054a2';
 export const PANEL = `chrome-extension://${EXT_ID}/sidepanel.html`;
 export const SAVED_KEY = 'q1:single:are you over 18:abc.2';
 
-export interface Call {
+interface Call {
   readonly id: string;
   readonly args: unknown;
 }
 
 type Handler = (args: unknown) => unknown;
 
-export const OPEN_OK = {
+const OPEN_OK = {
   allowed: true,
   sessionId: SESSION_ID,
   applicationId: APP_ID,
@@ -142,4 +142,4 @@ export function playing(plan: unknown = PLAN_OK, fill: unknown = FILL_OK, kind =
   };
 }
 
-export const flush = () => new Promise((r) => setTimeout(r, 0));
+export const flush = () => new Promise((r) => setImmediate(r));

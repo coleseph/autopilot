@@ -29,7 +29,7 @@ const Yours = z.object({
   why: z.string().max(20),
 });
 const count = z.number().int().nonnegative().max(1000);
-export const StepPressReply = z.union([
+const StepPressReply = z.union([
   z.object({
     ok: z.literal(true),
     status: z.enum(['filled', 'page_moved']),

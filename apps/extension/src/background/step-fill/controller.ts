@@ -37,7 +37,7 @@ export interface StepFillDeps {
 }
 
 /** What the panel shows for a tab. Asking opens nothing and injects nothing. */
-export type StepState =
+type StepState =
   | { readonly kind: 'none' }
   | { readonly kind: 'not_yet'; readonly system: string }
   | { readonly kind: 'ask'; readonly system: string; readonly origins: readonly string[] }
@@ -160,7 +160,7 @@ export function createStepFill(deps: StepFillDeps): StepFillController {
   const base: Base = {
     ...watch,
     appOrigin: deps.appOrigin,
-    openTab: deps.openTab,
+    openTab: (url) => deps.openTab(url),
     end: (tabId, r) => endSession(watch, tabId, r),
   };
   const panelUrl = deps.chrome.runtime.getURL('sidepanel.html');

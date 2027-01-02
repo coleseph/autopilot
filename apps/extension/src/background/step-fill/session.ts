@@ -7,7 +7,7 @@ import type { PersonSendsSystem } from '@autopilot/contracts';
 import { z } from 'zod';
 import type { StorageArea } from '../chrome.js';
 
-export const TabSessionSchema = z.strictObject({
+const TabSessionSchema = z.strictObject({
   sessionId: z.uuid(),
   applicationId: z.uuid(),
   system: z.string().max(40),

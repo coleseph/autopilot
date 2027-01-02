@@ -39,7 +39,7 @@ export interface PressDeps extends TabDeps {
   end(tabId: number, reason: 'check' | 'stopped' | 'off_tenant'): Promise<void>;
 }
 
-export type PressRefusal =
+type PressRefusal =
   | 'no_access'
   | 'not_here'
   | 'not_yet'
@@ -49,7 +49,7 @@ export type PressRefusal =
   | StepFillRefusal
   | Extract<PlanReplyParsed, { ok: false }>['reason'];
 
-export type YoursLine = Extract<PlanReplyParsed, { ok: true }>['yours'][number];
+type YoursLine = Extract<PlanReplyParsed, { ok: true }>['yours'][number];
 
 export type PressReply =
   | { readonly ok: false; readonly reason: PressRefusal }

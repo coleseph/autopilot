@@ -20,7 +20,7 @@ import { createPairingMeta } from './pairing-state.js';
 import { createReadyController, type ReadyController } from './ready.js';
 import { createSendController, type SendController } from './send/run.js';
 import { createSendingController, type SendingController } from './sending.js';
-import type { StepChromeApi } from './step-fill/chrome.js';
+import { stepChromeOf, type StepChromeApi } from './step-fill/chrome.js';
 import { createStepFill, type StepFillController } from './step-fill/controller.js';
 import type { CryptoLike } from './pkce.js';
 import { createTokenStore, type TokenStore } from './tokens.js';
@@ -101,7 +101,8 @@ export function startBackground(
   chrome: ChromeApi,
   config: BackgroundConfig,
   io: { readonly fetch: typeof fetch; readonly crypto: CryptoLike; readonly now?: () => number },
-  stepChrome: StepChromeApi | null = null,
+  // Only a build that ships a step script has `scripting` (T-754 part 4).
+  stepChrome: StepChromeApi | null = stepChromeOf(chrome),
 ): Background {
   const apiDeps = {
     apiOrigin: config.apiOrigin,
