@@ -72,6 +72,7 @@ The others are tested together. The queue merges up to ten of them, in order, on
 
 - Both pass: it lands them all, one squash commit each, and checks that main now holds exactly the files the train tested. The `ci` run on main then sees that too (`tested`, tools/ci/already-tested.sh) and passes without running them again.
 - One fails: its failed jobs run once more. If they fail again, it tries the first half, and so on. When `lint` or `typecheck` finds something wrong, it tries the first half at once: a second run would say the same, and the slow jobs tell nothing new. A pull request that fails alone on top of main gets a comment and waits for a push; the rest carry on.
+- The test that failed is one that main does not have and only one pull request on the train brings: that one steps off at once, gets a comment that names the test, and waits for a push. The others start again without it, whole instead of halved, because they cannot fail on a test they do not have (T-887, `tools/merge/own-test.ts`). A test that main has too, even one that a pull request changed, says nothing about who broke it, so that train is halved.
 - Main moves, or a pull request on the train is pushed to, unlabelled or loses its approval: it drops the train and builds a new one.
 - One whose own lines conflict with another ahead of it stays off until that one landed. Then it gets the comment about the conflict.
 
