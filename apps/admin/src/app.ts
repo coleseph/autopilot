@@ -19,6 +19,7 @@ import { registerBoards } from './routes/boards.js';
 import { registerCrawl } from './routes/crawl.js';
 import { registerJobChecks } from './routes/job-checks.js';
 import { registerSendRoutes } from './routes/send-routes.js';
+import { registerCrawlBoard } from './routes/crawl-board.js';
 import { registerOutbox } from './routes/outbox.js';
 import { registerSessions } from './routes/sessions.js';
 import { registerSignin } from './routes/signin.js';
@@ -104,6 +105,7 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
   registerJobChecks(app, env);
   registerBoards(app, env);
   registerSendRoutes(app, env);
+  registerCrawlBoard(app, env);
   registerBreakglass(app, env);
   registerStaff(app, env);
   registerTerms(app, env);

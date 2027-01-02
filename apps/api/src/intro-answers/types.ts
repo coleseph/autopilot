@@ -16,4 +16,6 @@ export interface IntroAnswersService {
   request(tx: UserTx, userId: string, body: IntroRequestBody): Promise<IntroRequestView>;
   edit(tx: UserTx, userId: string, versionId: string, text: string): Promise<IntroVersionView>;
   delete(tx: UserTx, userId: string, versionId: string): Promise<void>;
+  /** Removes a finished request from the list; a request still being written is refused. */
+  dismiss(tx: UserTx, userId: string, requestId: string): Promise<void>;
 }
