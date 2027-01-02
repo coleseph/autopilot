@@ -42,6 +42,7 @@ if ((m = /^actions\/workflows\/(.+)\/dispatches$/.exec(path))) {
   s.runs.push({ id: s.runs.length + 1, workflow: m[1], pull: field('inputs[pull]'), main: field('inputs[main]'), cars: field('inputs[cars]'), display_title: 'merge-train ' + field('inputs[list]'), sha: git('rev-parse', field('ref')), status: 'queued', conclusion: null });
   out();
 }
+if ((m = /^actions\/runs\/(\d+)\/jobs$/.exec(path))) out({ jobs: s.runs[Number(m[1]) - 1].jobs || [] });
 if ((m = /^actions\/runs\/(\d+)\/cancel$/.exec(path))) { Object.assign(s.runs[Number(m[1]) - 1], { status: 'completed', conclusion: 'cancelled' }); out({}); }
 if ((m = /^actions\/runs\/(\d+)\/rerun-failed-jobs$/.exec(path))) { Object.assign(s.runs[Number(m[1]) - 1], { status: 'queued', conclusion: null, run_attempt: 2 }); out({}); }
 if (path === 'git/refs') { git('update-ref', field('ref'), field('sha')); out({}); }

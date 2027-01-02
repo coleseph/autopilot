@@ -13,8 +13,12 @@ import {
   savePreferences,
 } from '../../../lib/profiles-api.js';
 import { FAILURE_TEXT, parseStep, stepFailureText } from '../../../lib/onboarding-view.js';
+import { patchFact, startImport } from '../../../lib/experience-api.js';
+import { RESUME_MAX_BYTES, resumeType } from '../../../lib/resume-import-view.js';
 import { requireSession } from '../../../lib/session.js';
 import { serverDeps } from '../../../lib/server-api.js';
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function deps(): Promise<ApiDeps> {
   return await serverDeps();
@@ -102,4 +106,42 @@ export async function saveStartAction(form: FormData): Promise<void> {
     if (!rec.ok) back('unavailable', search);
   }
   redirect('/onboarding?start=saved#first-jobs');
+}
+
+function toCard(card: 'resume' | 'facts', query: string): never {
+  redirect(`/onboarding?${query}#${card}`);
+}
+
+/**
+ * The resume card (T-853 part 3): the same import as Experience, coming back here. The server ticks
+ * the step once the import has been read to the end; this action records nothing itself.
+ */
+export async function onboardingImportAction(form: FormData): Promise<void> {
+  await requireSession();
+  const file = form.get('resume');
+  if (!(file instanceof File) || file.size === 0 || file.size > RESUME_MAX_BYTES)
+    toCard('resume', 'resume=import_type');
+  const type = resumeType(file.name);
+  if (type === null) toCard('resume', 'resume=import_type');
+  const res = await startImport(await deps(), {
+    filename: file.name,
+    contentType: type.contentType,
+    bytes: new Uint8Array(await file.arrayBuffer()),
+  });
+  if (!res.ok) toCard('resume', `resume=${res.reason}`);
+  if (res.value.status === 'not_clean') toCard('resume', 'resume=import_not_clean');
+  if (res.value.status === 'still_checking') toCard('resume', 'resume=import_checking');
+  toCard('resume', `import=${res.value.importId}`);
+}
+
+/** Confirm a fact, or set it never to be used, from the review card; one switch per button. */
+export async function onboardingFactAction(form: FormData): Promise<void> {
+  await requireSession();
+  const id = form.get('factId');
+  const flag = form.get('flag');
+  if (typeof id !== 'string' || !ID.test(id) || (flag !== 'verified' && flag !== 'neverUse'))
+    toCard('facts', 'facts=invalid');
+  const res = await patchFact(await deps(), id, { [flag]: true });
+  if (!res.ok) toCard('facts', `facts=${res.reason}`);
+  toCard('facts', `facts=${flag === 'verified' ? 'verified' : 'never'}`);
 }

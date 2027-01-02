@@ -1,0 +1,5 @@
+{
+  "feature": "Press Send in our app",
+  "screen": "apps/mobile/src/app/review/[applicationId].tsx",
+  "test": "apps/mobile/src/review/send.test.tsx"
+}

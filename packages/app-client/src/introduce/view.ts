@@ -44,6 +44,7 @@ export const INTRO_PRACTICE_KEY: Readonly<Partial<Record<IntroAnswerKind, string
 /** What a finished request says. One fixed sentence for each reason; none names the person's words. */
 export function introRequestText(r: IntroRequestView): string {
   if (r.status === 'queued') return 'Writing your answer…';
+  if (r.status === 'failed') return 'We could not write this one. Nothing was changed. Try again.';
   if (r.status === 'ready') return 'Your answer is ready.';
   if (r.status === 'off_length')
     return 'Your answer is ready, but it runs off the time. Edit it to fit.';

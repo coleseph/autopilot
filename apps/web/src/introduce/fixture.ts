@@ -81,5 +81,11 @@ export function createFixtureIntroduceSource(): IntroduceSource {
       versions.splice(i, 1);
       return ok(true as const);
     },
+    dismiss: (requestId) => {
+      const i = requests.findIndex((r) => r.id === requestId && r.status !== 'queued');
+      if (i < 0) return Promise.resolve({ ok: false as const, reason: 'not_found' as const });
+      requests.splice(i, 1);
+      return ok(true as const);
+    },
   };
 }

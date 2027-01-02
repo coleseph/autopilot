@@ -1,5 +1,5 @@
 {
-  "id": "fc0bb1cf-d611-4bd9-8280-38dc9507006e",
+  "id": "4cb05dad-85f3-497e-ae97-e7e3caa88215",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5087,6 +5087,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "retired_by": {
+          "name": "retired_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "read_ok_at": {
           "name": "read_ok_at",
           "type": "timestamp with time zone",
@@ -5301,6 +5307,10 @@
           "name": "company_boards_retired_reason_ck",
           "value": "\"company_boards\".\"retired_reason\" IS NULL OR \"company_boards\".\"retired_reason\" IN ('gone', 'errors', 'unclaimed')"
         },
+        "company_boards_retired_by_ck": {
+          "name": "company_boards_retired_by_ck",
+          "value": "\"company_boards\".\"retired_by\" IS NULL OR \"company_boards\".\"retired_by\" IN ('health', 'feed_off', 'operator')"
+        },
         "company_boards_confirmed_via_ck": {
           "name": "company_boards_confirmed_via_ck",
           "value": "\"company_boards\".\"confirmed_via\" IS NULL OR \"company_boards\".\"confirmed_via\" IN ('import', 'domain_link', 'staff')"
@@ -5315,7 +5325,7 @@
         },
         "company_boards_paused_reason_known": {
           "name": "company_boards_paused_reason_known",
-          "value": "\"company_boards\".\"paused_reason\" IS NULL OR \"company_boards\".\"paused_reason\" IN ('robots_disallowed', 'bot_check', 'terms_withdrawn')"
+          "value": "\"company_boards\".\"paused_reason\" IS NULL OR \"company_boards\".\"paused_reason\" IN ('robots_disallowed', 'bot_check', 'terms_withdrawn', 'operator')"
         },
         "company_boards_pause_shape": {
           "name": "company_boards_pause_shape",
@@ -7628,7 +7638,7 @@
       "checkConstraints": {
         "crawl_board_events_kind_known": {
           "name": "crawl_board_events_kind_known",
-          "value": "\"crawl_board_events\".\"kind\" IN ('paused', 'resumed')"
+          "value": "\"crawl_board_events\".\"kind\" IN ('paused', 'resumed', 'rechecked', 'retired', 'restored')"
         },
         "crawl_board_events_trace_id_w3c": {
           "name": "crawl_board_events_trace_id_w3c",
@@ -15530,7 +15540,7 @@
         },
         "intro_requests_status_ck": {
           "name": "intro_requests_status_ck",
-          "value": "\"intro_requests\".\"status\" in ('queued', 'ready', 'off_length', 'refused')"
+          "value": "\"intro_requests\".\"status\" in ('queued', 'ready', 'off_length', 'refused', 'failed')"
         },
         "intro_requests_profile_ck": {
           "name": "intro_requests_profile_ck",

@@ -67,7 +67,7 @@ export const IntroRequestView = z.object({
   id: Id,
   kind: IntroAnswerKind,
   profileKey: z.string(),
-  status: z.enum(['queued', 'ready', 'off_length', 'refused']),
+  status: z.enum(['queued', 'ready', 'off_length', 'refused', 'failed']),
   refusal: IntroRefusal.nullable(),
   versionId: Id.nullable(),
   createdAt: z.iso.datetime(),
@@ -122,10 +122,21 @@ export const introAnswersDelete = defineContract({
   auth: owner('versionId'),
 });
 
-/** The four routes, for the route table. */
+/** Removes a finished request (an answer that did not come out) from the person's list. */
+export const introAnswersDismiss = defineContract({
+  id: 'introAnswers.dismiss',
+  method: 'DELETE',
+  path: '/v1/intro-answers/requests/:requestId',
+  params: strict({ requestId: Id }),
+  response: z.object({ ok: z.literal(true) }),
+  auth: AUTH_WEB,
+});
+
+/** The five routes, for the route table. */
 export const introAnswerRoutes = {
   'introAnswers.list': introAnswersList,
   'introAnswers.request': introAnswersRequest,
   'introAnswers.edit': introAnswersEdit,
   'introAnswers.delete': introAnswersDelete,
+  'introAnswers.dismiss': introAnswersDismiss,
 } as const;
