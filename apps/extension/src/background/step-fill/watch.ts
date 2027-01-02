@@ -10,7 +10,6 @@
  * without a press ends the session.
  */
 import {
-  applicationsReportSent,
   extensionStepFillConfirmed,
   extensionStepFillEnded,
   extensionStepFillPermission,
@@ -160,22 +159,24 @@ export async function onPermissionRemoved(deps: WatchDeps): Promise<void> {
   }
 }
 
-/** "Yes, I sent it" (D17): recorded as the person's report, never as a confirmation. */
-export async function reportSent(
-  deps: WatchDeps,
+/**
+ * "Yes, I sent it" (D17). The person says so in the app, with T-1021's "I sent it myself", which
+ * the extension cannot call: the application's page opens at that section, and watching this tab
+ * ends. It is recorded as the person's report there, never as a confirmation.
+ */
+export async function openSentPage(
+  deps: WatchDeps & { readonly appOrigin: string; openTab(url: string): Promise<void> },
   tabId: number,
 ): Promise<{ ok: boolean; reason?: string }> {
   const s = await deps.sessions.get(tabId);
   if (s === null) return { ok: false, reason: 'no_session' };
+  const url = new URL(`/applications/${encodeURIComponent(s.applicationId)}`, deps.appOrigin);
+  url.hash = 'sent-myself';
   try {
-    await deps.api.call(applicationsReportSent, {
-      params: { applicationId: s.applicationId },
-      body: { sent: true },
-    });
-  } catch (err) {
-    return { ok: false, reason: apiFailure(err) };
+    await deps.openTab(url.href);
+  } catch {
+    return { ok: false, reason: 'failed' };
   }
-  await deps.sessions.drop(tabId);
-  deps.changed(tabId);
+  await endSession(deps, tabId, 'stopped');
   return { ok: true };
 }

@@ -3,6 +3,7 @@ import type { AuthedApi } from '../api.js';
 import { EXT_ID, fakeArea } from '../test-helpers.js';
 import type { StepChromeApi } from './chrome.js';
 
+export const APP_ORIGIN = 'https://app.autopilot.example';
 export const FORM_URL = 'http://127.0.0.1/step-fixture/FixtureCo/123';
 export const SESSION_ID = '0190a0b0-0000-7000-8000-0000000054a1';
 export const APP_ID = '0190a0b0-0000-7000-8000-0000000054a2';
@@ -42,7 +43,6 @@ export function fakeApi(over: Record<string, Handler> = {}) {
     'extension.step_fill_notice': () => ({ seen: true }),
     'extension.step_fill_permission': () => ({ recorded: true }),
     'extension.step_fill_confirmed': () => ({ state: 'submitted', changed: true }),
-    'applications.report_sent': () => ({ state: 'submitted', changed: true }),
     ...over,
   };
   const api: AuthedApi = {
@@ -110,7 +110,13 @@ export function fakeStepChrome(script: TabScript) {
       onRemoved: { addListener: (cb) => listeners.removed.push(cb) },
     },
   };
-  return { chrome, events, injected, granted, tab, listeners, sent };
+  /** Pages opened with chrome.tabs.create, through the controller's openTab. */
+  const opened: string[] = [];
+  const openTab = (url: string) => {
+    opened.push(url);
+    return Promise.resolve();
+  };
+  return { chrome, events, injected, granted, tab, listeners, sent, opened, openTab };
 }
 
 export const PLAN_OK = {

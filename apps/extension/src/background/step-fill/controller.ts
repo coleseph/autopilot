@@ -20,7 +20,7 @@ import {
   onPageLoaded,
   onPermissionRemoved,
   onPressed,
-  reportSent,
+  openSentPage,
   type WatchDeps,
 } from './watch.js';
 import { StepPanelMessage, StepScriptMessage } from './wire.js';
@@ -30,6 +30,10 @@ export interface StepFillDeps {
   readonly api: AuthedApi;
   readonly target: BuildTarget;
   readonly now: () => number;
+  /** The web app's origin: "Yes, I sent it" opens the application's page there (T-1021). */
+  readonly appOrigin: string;
+  /** chrome.tabs.create, which needs no `tabs` permission. */
+  openTab(url: string): Promise<void>;
 }
 
 /** What the panel shows for a tab. Asking opens nothing and injects nothing. */
@@ -57,7 +61,10 @@ const isStepType = (raw: unknown): boolean => {
   return typeof t === 'string' && t.startsWith('step.');
 };
 
-type Base = WatchDeps & { end(tabId: number, r: 'check' | 'stopped'): Promise<void> };
+type Base = WatchDeps &
+  Pick<StepFillDeps, 'appOrigin' | 'openTab'> & {
+    end(tabId: number, r: 'check' | 'stopped' | 'off_tenant'): Promise<void>;
+  };
 
 async function stateOf(base: Base, tabId: number): Promise<StepState> {
   const url = await pageUrl(base, tabId);
@@ -120,8 +127,8 @@ async function fromPanel(base: Base, msg: StepPanelMessage): Promise<unknown> {
     case 'step.stop':
       await endSession(base, msg.tabId, 'stopped');
       return { stopped: true };
-    case 'step.reportSent':
-      return reportSent(base, msg.tabId);
+    case 'step.sentPage':
+      return openSentPage(base, msg.tabId);
   }
 }
 
@@ -150,7 +157,12 @@ export function createStepFill(deps: StepFillDeps): StepFillController {
       void deps.chrome.runtime.sendMessage({ type: 'step.changed', tabId }).catch(() => undefined);
     },
   };
-  const base: Base = { ...watch, end: (tabId, r) => endSession(watch, tabId, r) };
+  const base: Base = {
+    ...watch,
+    appOrigin: deps.appOrigin,
+    openTab: deps.openTab,
+    end: (tabId, r) => endSession(watch, tabId, r),
+  };
   const panelUrl = deps.chrome.runtime.getURL('sidepanel.html');
 
   const handle = async (raw: unknown, sender: MessageSender): Promise<unknown> => {

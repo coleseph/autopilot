@@ -15,6 +15,7 @@ import {
   fakeStepChrome,
   flush,
   playing,
+  APP_ORIGIN,
 } from './test-helpers.js';
 
 const panel = { id: EXT_ID, url: PANEL };
@@ -24,7 +25,14 @@ type Over = Parameters<typeof fakeApi>[0];
 function rig(script = playing(), over: Over = {}) {
   const c = fakeStepChrome(script);
   const a = fakeApi(over);
-  const step = createStepFill({ chrome: c.chrome, api: a.api, target: 'test', now: () => 1000 });
+  const step = createStepFill({
+    chrome: c.chrome,
+    api: a.api,
+    target: 'test',
+    now: () => 1000,
+    appOrigin: APP_ORIGIN,
+    openTab: c.openTab,
+  });
   const send = (msg: object) => step.handle(msg, panel);
   return { ...c, ...a, step, send };
 }

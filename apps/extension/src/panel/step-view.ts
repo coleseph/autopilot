@@ -64,7 +64,7 @@ export const STEP_TEXT = {
   watching:
     'Watching this tab for the site’s confirmation page. Nothing more is filled without a press.',
   askSent: 'We did not see the site confirm it. Did you send this application?',
-  reported: 'Saved: sent, you told me. Autopilot will not apply to this job again.',
+  reported: 'Opened your application in Autopilot: press "I sent it myself" there to save it.',
   notYetSent: 'Nothing was changed. Press Fill this step again on the next step.',
   unsure: 'Nothing was changed. Check your email or the site for a confirmation.',
   stopped: 'Stopped. Autopilot will not fill or watch this tab.',

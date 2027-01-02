@@ -36,7 +36,7 @@ function fakeEl(): FakeEl {
   return el;
 }
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+const flush = () => new Promise((r) => setImmediate(r));
 
 function setup(replies: Partial<Record<StepPanelRequest['type'], unknown>>) {
   const els = new Map<string, FakeEl>();
@@ -107,16 +107,16 @@ describe('T-754 part 4: the panel where the person sends', () => {
   it('asks "Did you send it?"; only yes goes to the background', async () => {
     const p = setup({
       'step.state': { kind: 'ready', system: 'workable', watching: true, askSent: true },
-      'step.reportSent': { ok: true },
+      'step.sentPage': { ok: true },
     });
     await flush();
     expect(p.el('step-asked').hidden).toBe(false);
     expect(p.el('step-stop').hidden).toBe(false);
     await p.click('step-not-yet');
     await p.click('step-unsure');
-    expect(p.sent.map((m) => m.type)).not.toContain('step.reportSent');
+    expect(p.sent.map((m) => m.type)).not.toContain('step.sentPage');
     await p.click('step-yes');
-    expect(p.sent.map((m) => m.type)).toContain('step.reportSent');
+    expect(p.sent.map((m) => m.type)).toContain('step.sentPage');
     expect(p.el('step-text').textContent).toBe(STEP_TEXT.reported);
     await p.click('step-stop');
     expect(p.el('step-text').textContent).toBe(STEP_TEXT.stopped);

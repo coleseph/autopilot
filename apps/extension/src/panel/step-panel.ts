@@ -19,7 +19,7 @@ export type StepPanelRequest =
   | { readonly type: 'step.press'; readonly tabId: number }
   | { readonly type: 'step.notice'; readonly tabId: number }
   | { readonly type: 'step.stop'; readonly tabId: number }
-  | { readonly type: 'step.reportSent'; readonly tabId: number };
+  | { readonly type: 'step.sentPage'; readonly tabId: number };
 
 export interface StepPanelEnv {
   readonly document: Document;
@@ -175,7 +175,7 @@ function bindAfter(ui: Ui): void {
     ui.say(STEP_TEXT.stopped);
   });
   once(ui, ui.e.yes, async () => {
-    const r = (await ui.onTab((tabId) => ui.env.send({ type: 'step.reportSent', tabId }))) as {
+    const r = (await ui.onTab((tabId) => ui.env.send({ type: 'step.sentPage', tabId }))) as {
       ok?: boolean;
       reason?: string;
     } | null;

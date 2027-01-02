@@ -163,6 +163,10 @@ export function startBackground(
           api,
           target: config.target,
           now: io.now ?? (() => Date.now()),
+          appOrigin: config.appOrigin,
+          openTab: async (url) => {
+            await chrome.tabs.create({ url, active: true });
+          },
         });
 
   const handle = async (raw: unknown, sender: Parameters<typeof acceptMessage>[1]) => {

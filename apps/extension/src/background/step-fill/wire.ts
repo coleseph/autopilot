@@ -26,7 +26,7 @@ export const StepPanelMessage = z.discriminatedUnion('type', [
   /** "Stop": no more fills or watching in this tab. */
   z.strictObject({ type: z.literal('step.stop'), tabId }),
   /** "Yes, I sent it", when the site's last page was not seen. */
-  z.strictObject({ type: z.literal('step.reportSent'), tabId }),
+  z.strictObject({ type: z.literal('step.sentPage'), tabId }),
 ]);
 export type StepPanelMessage = z.infer<typeof StepPanelMessage>;
 

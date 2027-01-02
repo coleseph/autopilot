@@ -6,7 +6,16 @@ import { describe, expect, it } from 'vitest';
 import { EXT_ID } from '../test-helpers.js';
 import { createStepFill } from './controller.js';
 import { WATCH_FOR_MS } from './watch.js';
-import { FORM_URL, PANEL, fakeApi, fakeStepChrome, flush, playing } from './test-helpers.js';
+import {
+  APP_ID,
+  FORM_URL,
+  PANEL,
+  fakeApi,
+  fakeStepChrome,
+  flush,
+  playing,
+  APP_ORIGIN,
+} from './test-helpers.js';
 
 const panel = { id: EXT_ID, url: PANEL };
 const fromPage = (tabId: number, url = FORM_URL, frameId = 0) => ({
@@ -20,7 +29,14 @@ async function filled(kind = 'confirmation', over: Parameters<typeof fakeApi>[0]
   let now = 1000;
   const c = fakeStepChrome(playing(undefined, undefined, kind));
   const a = fakeApi(over);
-  const step = createStepFill({ chrome: c.chrome, api: a.api, target: 'test', now: () => now });
+  const step = createStepFill({
+    chrome: c.chrome,
+    api: a.api,
+    target: 'test',
+    now: () => now,
+    appOrigin: APP_ORIGIN,
+    openTab: c.openTab,
+  });
   await step.handle({ type: 'step.press', tabId: 7 }, panel);
   const load = async () => {
     for (const cb of c.listeners.updated) cb(7, { status: 'complete' });
@@ -65,11 +81,12 @@ describe('T-754 AC 7: confirmed only by the siteâ€™s last page after the personâ
     expect(await r.step.handle({ type: 'step.state', tabId: 7 }, panel)).toMatchObject({
       askSent: true,
     });
-    expect(await r.step.handle({ type: 'step.reportSent', tabId: 7 }, panel)).toEqual({ ok: true });
-    expect(r.calls.at(-1)).toEqual({
-      id: 'applications.report_sent',
-      args: { params: { applicationId: expect.any(String) as string }, body: { sent: true } },
-    });
+    // "Yes" opens the application's page at T-1021's "I sent it myself"; the extension records nothing.
+    expect(await r.step.handle({ type: 'step.sentPage', tabId: 7 }, panel)).toEqual({ ok: true });
+    expect(r.opened).toEqual([`${APP_ORIGIN}/applications/${APP_ID}#sent-myself`]);
+    expect(r.ids()).not.toContain('applications.mark_sent');
+    expect(r.calls.at(-1)).toMatchObject({ id: 'extension.step_fill_ended' });
+    expect(await r.step.sessions.get(7)).toBeNull();
   });
 
   it('a press reported from another tab, a subframe or another site counts for nothing', async () => {
