@@ -21,9 +21,14 @@ export const NOT_IN_DRIZZLE = new Set(['dbos_workflow_state']);
 
 /**
  * Views: classified and checked in the database like a table, but not modelled in Drizzle
- * (`start_role_cards`, T-865: its migration creates it).
+ * (`start_role_cards`, T-865, and the three public page views, T-964: their migrations create them).
  */
-export const VIEWS = new Set(['start_role_cards']);
+export const VIEWS = new Set([
+  'start_role_cards',
+  'public_role_pages',
+  'public_company_pages',
+  'public_company_roles',
+]);
 
 /** Tables whose UPDATE/DELETE the database rejects (TM-DB-02). */
 export const APPEND_ONLY = [
