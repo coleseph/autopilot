@@ -64,6 +64,11 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
       'the operator command pnpm ops:bootstrap-jobs, run by hand for the first load of the job database',
     owner: 'T-834',
   },
+  runSavedSearchBoards: {
+    reason:
+      'called by the saved_search.match job right after runSavedSearchMatch, so the two share one schedule',
+    owner: 'T-963',
+  },
   runVisibilityReminders: {
     reason:
       'called by the visibility.expire job right after runVisibilityExpire, so the two share one schedule',

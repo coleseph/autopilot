@@ -129,11 +129,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-963 saved searches (real Postgres
     const policies = await tdb.pool.query<{ policyname: string }>(
       "SELECT policyname FROM pg_policies WHERE tablename IN ('saved_searches', 'saved_search_alerts')",
     );
-    // The owner policy of each table, and the matcher's four scope-keyed ones (part 2): nothing else.
+    // The owner policy of each table, the matcher's four scope-keyed ones (part 2), and the one gate
+    // that lets the crawl-demand definer read id and paused of a search (board demand): nothing else.
     expect(policies.rows.map((r) => r.policyname).sort()).toEqual([
       'saved_search_alerts_match_insert',
       'saved_search_alerts_match_select',
       'saved_search_alerts_user_isolation',
+      'saved_searches_crawl_demand_gate',
       'saved_searches_match_select',
       'saved_searches_match_update',
       'saved_searches_user_isolation',
