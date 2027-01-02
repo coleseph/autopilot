@@ -150,10 +150,8 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     R('principal', 'route passes uid(c); the context user is that id (dynamic test below)'),
   'apps/api/src/notifications/service.ts::createNotificationsService>registerNativePush>sealed::KeyManagementService.encrypt':
     R('principal', 'route passes uid(c); the context user is that id (dynamic test below)'),
-  'apps/api/src/compose.ts::provisioningIdentities>createUser::UserKeyring.provision': R(
-    'fresh',
-    'the id of the user row this call just created (sign-in callback)',
-  ),
+  'apps/api/src/auth/provisioning-identities.ts::provisioningIdentities>createUser::UserKeyring.provision':
+    R('fresh', 'the id of the user row this call just created (sign-in callback)'),
   'apps/workers/src/notify/push.ts::createPushTargetLoader>open::KeyManagementService.decrypt': R(
     'row',
     'the loader’s user id and the subscription row’s own id (web secrets and native device tokens); the context must match the one sealed with',
