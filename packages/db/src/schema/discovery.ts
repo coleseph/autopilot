@@ -22,6 +22,7 @@ import { TZ, pk, timestamps } from './columns.js';
 import { titleCatalog } from './catalog.js';
 import { geoPlaces } from './places.js';
 import {
+  boardChecks,
   employmentTypeChecks,
   payOrigCheck,
   payRangeCheck,
@@ -66,6 +67,10 @@ export const companies = pgTable(
   (t) => [
     index('companies_added_by_user_id_idx').on(t.addedByUserId),
     index('companies_normalized_name_idx').on(t.normalizedName),
+    // What the source checker's registryCompaniesNamed compares (T-971).
+    index('companies_squashed_name_idx').on(
+      sql`regexp_replace(lower(${t.normalizedName}), '[^[:alnum:]]', '', 'g')`,
+    ),
   ],
 );
 
@@ -90,6 +95,8 @@ export const companyBoards = pgTable(
     // T-714 §3, §4: adaptive cadence, conditional requests, detail sweep.
     refreshIntervalS: integer('refresh_interval_s').default(3600).notNull(), // S0
     dueAt: timestamp('due_at', TZ), // S0
+    /** T-967 D8: the cadence before the first live claim on the board; NULL while it is not pinned. */
+    claimPreviousIntervalS: integer('claim_previous_interval_s'), // S0
     listingHash: text('listing_hash'), // S0
     lastChangedAt: timestamp('last_changed_at', TZ), // S0
     lastModified: text('last_modified'), // S0
@@ -129,22 +136,7 @@ export const companyBoards = pgTable(
     ...timestamps(),
   },
   (t) => [
-    check(
-      'company_boards_retired_reason_ck',
-      sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors', 'unclaimed')`,
-    ),
-    check(
-      'company_boards_confirmed_via_ck',
-      sql`${t.confirmedVia} IS NULL OR ${t.confirmedVia} IN ('import', 'domain_link', 'staff')`,
-    ),
-    check(
-      'company_boards_refresh_interval_range',
-      sql`${t.refreshIntervalS} BETWEEN 3600 AND 86400`,
-    ),
-    check(
-      'company_boards_crawl_lane_known',
-      sql`${t.crawlLane} IN ('ats_feed', 'company_site', 'job_board', 'source_finding')`,
-    ),
+    ...boardChecks(t),
     index('company_boards_lane_due_idx')
       .on(t.crawlLane, sql`(coalesce(${t.dueAt}, ${t.lastCheckedAt}))`, t.id)
       .where(sql`${t.retiredAt} IS NULL`),

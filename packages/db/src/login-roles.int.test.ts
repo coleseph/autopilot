@@ -16,6 +16,8 @@ const LOGINS = [
   // T-950 part 4: the crawl fleet's own login (migration 0113); the group is the workers' for now.
   ['autopilot_crawl_login', 'autopilot_worker'],
   ['autopilot_support_login', 'autopilot_support'],
+  // T-1014: the job mail gate; its group may run two functions and holds no table.
+  ['autopilot_mail_gate_login', 'autopilot_mail_gate'],
 ] as const satisfies readonly (readonly [string, string | readonly string[]])[];
 const groupsOf = (g: string | readonly string[]): readonly string[] => [g].flat();
 const GROUPS = [
@@ -26,6 +28,7 @@ const GROUPS = [
   'autopilot_analytics',
   'autopilot_migrator',
   'autopilot_breakglass',
+  'autopilot_mail_gate',
 ];
 
 describe.skipIf(DATABASE_URL === undefined)('service login roles (T-702)', () => {
@@ -115,6 +118,10 @@ describe.skipIf(DATABASE_URL === undefined)('service login roles (T-702)', () =>
       expect(cfg[login]).toHaveLength(2);
     }
     expect(cfg['autopilot_gmail_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
+    expect(cfg['autopilot_mail_gate_login']).toEqual([
+      'statement_timeout=5s',
+      'idle_in_transaction_session_timeout=10s',
+    ]);
     expect(cfg['autopilot_crawl_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
   });
 

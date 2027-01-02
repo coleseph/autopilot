@@ -157,6 +157,20 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-953',
   },
+  /** T-963: brings every live saved search up to the newest indexed job and records the alerts it finds. */
+  'saved_search.match': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 8 * MINUTE_MS,
+    item: 'T-963',
+  },
+  /** T-963: tells people about new matches for their saved searches, by email or push, as each search's cadence allows. */
+  'saved_search.notify': {
+    role: 'general',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-963',
+  },
   /** T-975: recounts the visible shared candidate cards so the builder and the candidate screen read fresh group sizes. */
   'visibility.card_stats': {
     role: 'general',
@@ -217,6 +231,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     role: 'general',
     everyMs: 30 * MINUTE_MS,
     timeoutMs: 20 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /**
+   * T-971 D6: counts the week that just ended (added, rejected, duplicates, dead share, budget
+   * use), stores it and logs it. Daily, so a missed Monday is caught up; it rewrites the same week.
+   */
+  'source_finder.weekly_report': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 5 * MINUTE_MS,
     item: 'T-971',
   },
   /**
@@ -288,6 +312,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: 10 * MINUTE_MS,
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-705',
+  },
+  /**
+   * T-828 D5: every ten minutes writes the hour's row of crawl_measures per hiring system and sets the
+   * coverage, freshness, searchable, closed and stale-host gauges the crawl alarms read (scope `discovery`).
+   */
+  'crawl.measures': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 2 * MINUTE_MS,
+    item: 'T-828',
   },
   /**
    * T-718 D5: one aggregate read a minute sets the database gauges (outbox lag, scheduler ages,

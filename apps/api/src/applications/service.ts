@@ -1,3 +1,4 @@
+import { AppError } from '@autopilot/contracts';
 import type {
   ApplicationDetailView,
   ApplicationReview,
@@ -14,12 +15,14 @@ import {
   loadApplicationDraft,
   loadApplicationEmployerVerdict,
   loadApplicationTarget,
+  loadPrepApplication,
   loadTailoringInputs,
   readSnapshotMeta,
   requestAnswerPrep,
   type Tx,
 } from '@autopilot/db';
 import { assertPostingNotFlagged } from './posting-flagged';
+import { coverSlotOf } from '@autopilot/ats-core';
 import { postingTermsFrom, resumeVoiceRules } from '@autopilot/core';
 import { currentOrigin } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
@@ -28,6 +31,7 @@ import type { UserTx } from '../deps';
 import { checkApplyUrl, type ReadyUrlOptions } from './ready';
 import { sendPress, sendView, type SendPressDeps } from './send-press';
 import { reviewApprove, reviewApproveCover, reviewEdit, reviewSkip } from './review-actions';
+import { markSent, type SelfSentDeps } from './self-sent';
 import type { ApplicationsService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
@@ -37,7 +41,11 @@ const db = (tx: UserTx): Tx => tx as Tx;
  * adapters the ready list returns no `applyUrl` (default deny); production passes the API's own.
  */
 export function createApplicationsService(
-  opts: ReadyUrlOptions & { readonly sendPress?: SendPressDeps } = {
+  opts: ReadyUrlOptions & {
+    readonly sendPress?: SendPressDeps;
+    /** T-1021: without it "I sent it myself" answers unavailable. */
+    readonly selfSent?: SelfSentDeps;
+  } = {
     adapters: [],
     allowFixtureHosts: false,
   },
@@ -98,6 +106,13 @@ export function createApplicationsService(
       reviewApproveCover(db(tx), userId, applicationId),
     reviewApprove: (tx, userId, applicationId, input) =>
       reviewApprove(db(tx), userId, applicationId, input),
+    markSent: (userId, applicationId) => {
+      if (opts.selfSent === undefined)
+        throw new AppError('conflict', 'Marking sent is unavailable', [
+          { path: 'state', code: 'unavailable' },
+        ]);
+      return markSent(opts.selfSent, userId, applicationId);
+    },
     sendView: (tx, userId, applicationId) => sendView(db(tx), userId, applicationId, press),
     sendPress: (tx, userId, applicationId, input) =>
       sendPress(db(tx), userId, applicationId, input, press),
@@ -119,6 +134,7 @@ export function createApplicationsService(
         await listReviewAnswers(db(tx), applicationId),
       );
       const cover = draft.coverLetter as { text: string; factIds: string[] } | null;
+      const form = await loadPrepApplication(db(tx), userId, applicationId);
       const approval =
         cover === null || target.profileId === null
           ? 'approved'
@@ -145,6 +161,7 @@ export function createApplicationsService(
                 factIds: cover.factIds,
                 firstApprovalPending: approval === 'needed',
               },
+        noCoverPlace: cover === null && coverSlotOf(form?.schema ?? null).kind === 'none',
         context: {
           facts: inputs.facts
             .filter((f) => citedIn(draft.resume, f.id))

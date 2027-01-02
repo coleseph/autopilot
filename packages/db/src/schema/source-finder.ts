@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -119,5 +120,24 @@ export const sourceFinderRuns = pgTable(
       sql`(${t.stoppedAt} IS NULL) = (${t.stopReason} IS NULL)`,
     ),
     check('source_finder_runs_counts', sql`${t.requests} >= 0 AND ${t.bytes} >= 0`),
+  ],
+);
+
+/**
+ * source_finder_reports (global, T-971 D6): one row a week with the finder's figures. Counts only.
+ * Retention: kept (the registry's history).
+ */
+export const sourceFinderReports = pgTable(
+  'source_finder_reports',
+  {
+    id: pk(), // S0
+    weekStart: date('week_start').notNull(), // S0
+    figures: jsonb('figures').notNull(), // S0
+    createdAt: timestamp('created_at', TZ).defaultNow().notNull(), // S0
+  },
+  (t) => [
+    uniqueIndex('source_finder_reports_week_key').on(t.weekStart),
+    check('source_finder_reports_figures_object', sql`jsonb_typeof(${t.figures}) = 'object'`),
+    check('source_finder_reports_week_is_monday', sql`extract(isodow FROM ${t.weekStart}) = 1`),
   ],
 );

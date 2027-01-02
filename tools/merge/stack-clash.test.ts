@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   M,
-  change,
+  amend,
   entries,
   finish,
   git,
@@ -16,20 +16,6 @@ import {
   waiting,
 } from './stack-rig.ts';
 
-/** Pushes another commit to an approved pull request, and approves that. */
-function amend(number: number, files: Readonly<Record<string, string>>): void {
-  git('checkout', '-qB', `pr${number}`, `origin/pr${number}`);
-  for (const [path, text] of Object.entries(files)) put(path, text);
-  const head = save();
-  git('push', '-q', 'origin', `pr${number}`);
-  git('checkout', '-q', 'main');
-  change((s) => {
-    const pull = s.pulls.find((p) => p.number === number);
-    if (pull)
-      pull.comments = [`Watchdog Opus review: APPROVED at ${head}\n\nTest changes: approved`];
-  });
-  passChecks(number);
-}
 const GATES = 'packages/db/src/definer-gates.int.test.ts';
 const list = (...gates: string[]): string =>
   `export const DEFINER_GATES = [\n${gates.map((g) => `  '${g}',\n`).join('')}] as const;\n`;

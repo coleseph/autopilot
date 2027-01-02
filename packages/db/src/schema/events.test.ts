@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   eventBoothJobs,
   eventBookings,
+  eventWaitlist,
   eventBooths,
   eventOrgs,
   eventRegistrations,
@@ -23,7 +24,7 @@ const edges = (t: PgTable) => {
 
 describe('T-837 event tables in the Drizzle schema', () => {
   it('the candidate tables point at no event, slot or employer table', () => {
-    for (const t of [eventRegistrations, eventBookings])
+    for (const t of [eventRegistrations, eventBookings, eventWaitlist])
       expect(
         edges(t).filter((n) => n === 'events' || n === 'event_slots' || n.startsWith('employer_')),
       ).toEqual([]);
@@ -31,9 +32,11 @@ describe('T-837 event tables in the Drizzle schema', () => {
 
   it('the host side points at no candidate table', () => {
     for (const t of [events, eventOrgs, eventBooths, eventBoothJobs, eventSessions, eventSlots])
-      expect(edges(t).filter((n) => n === 'event_registrations' || n === 'event_bookings')).toEqual(
-        [],
-      );
+      expect(
+        edges(t).filter(
+          (n) => n === 'event_registrations' || n === 'event_bookings' || n === 'event_waitlist',
+        ),
+      ).toEqual([]);
   });
 
   it('every table names its indexes and checks', () => {

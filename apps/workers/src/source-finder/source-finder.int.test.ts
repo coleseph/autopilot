@@ -378,7 +378,7 @@ describe.skipIf(DATABASE_URL === undefined)('the source finders (T-971, real Pos
       data,
       fetcher: site.fetcher,
       registry: boardConnectors(),
-      log: { info: (...args: unknown[]) => void lines.push(args) },
+      log: { info: (...args: unknown[]) => void lines.push(args), warn: () => undefined },
     });
     const never = new AbortController().signal;
     await jobs['source_finder.homepage']?.run(never);

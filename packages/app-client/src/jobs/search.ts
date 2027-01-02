@@ -9,6 +9,9 @@ import {
   POSTED_WITHIN_DAYS,
   jobsSearch,
   rolesGet,
+  rolesHide,
+  rolesMarked,
+  rolesSave,
   callRoute,
   type JobSearchQuery,
   type RoleSummary,
@@ -94,6 +97,33 @@ export const searchFiltersActive = (q: JobSearchQuery): boolean =>
 export function searchJobs(call: Call, q: JobSearchQuery) {
   return call((opts) => callRoute(jobsSearch, { query: { ...q, limit: q.limit ?? 25 } }, opts));
 }
+export type RoleMarkKind = 'saved' | 'hidden';
+
+/** Saves or hides a role, or turns the mark off (the Undo). */
+export function markRole(call: Call, roleId: string, kind: RoleMarkKind, on: boolean) {
+  return call((opts) =>
+    callRoute(kind === 'saved' ? rolesSave : rolesHide, { params: { roleId }, body: { on } }, opts),
+  );
+}
+
+/** The roles a person saved or hid, newest first, each read as a summary; a closed one is left out. */
+export function loadMarkedRoles(call: Call, kind: RoleMarkKind) {
+  return call(async (opts) => {
+    const { roleIds } = await callRoute(rolesMarked, { params: { kind } }, opts);
+    const shown = roleIds.slice(0, MARKED_SHOWN);
+    const found = await Promise.all(
+      shown.map((roleId) => callRoute(rolesGet, { params: { roleId } }, opts)),
+    );
+    return {
+      roles: found.flatMap((d) => (d.open && d.role !== null ? [d.role] : [])),
+      more: roleIds.length - shown.length,
+    };
+  });
+}
+
+/** A list reads this many roles at once; the rest is a count. */
+export const MARKED_SHOWN = 25;
+
 export function loadRole(call: Call, roleId: string) {
   return call((opts) => callRoute(rolesGet, { params: { roleId } }, opts));
 }
