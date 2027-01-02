@@ -22,7 +22,7 @@ process.stdin.on('end', () => {
         writeFileSync('/tmp/t1014-probe', 'x');
       }),
       await tried(() => spawnSync('/bin/true')),
-      await tried(() => fetch('http://169.254.170.2/')),
+      await tried(() => fetch('https://169.254.170.2/')),
       // No credential to take, whatever the parent holds.
       Object.keys(process.env).join(),
     ];
