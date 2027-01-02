@@ -22,6 +22,7 @@ const PLACES: Readonly<Record<string, string>> = {
   'packages/db/src/rendered-artifacts.ts': 'resume: the plain address of the answer bank, always',
   // Nowhere an employer sees.
   'packages/core/src/profiles/contact-email.ts': 'defines the tagged address',
+  'packages/db/src/approval-inputs.ts': 'hashed into the fingerprint of an approval, never shown',
   'packages/db/src/outreach-inputs.ts':
     'the sender of a message the person sends from their own mailbox',
   'packages/db/src/employer.ts': 'an employer user, not a candidate',

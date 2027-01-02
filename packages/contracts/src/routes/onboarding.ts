@@ -2,18 +2,18 @@ import { z } from 'zod';
 import { strict } from '../common';
 import { defineContract, withMobile, type AuthPolicy } from '../route';
 
-/** First-login onboarding progress (T-208, docs/plan/07_UX_SPEC.md section 1). The server owns the resume position. */
+/** First-login onboarding progress (T-208, docs/plan/07_UX_SPEC.md section 1; order T-853). The server owns the resume position. */
 const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
 
 export const OnboardingStepId = z.enum([
   'titles',
   'profile',
+  'targets',
   'ai_consent',
   'resume',
   'fact_review',
   'standard_questions',
   'title_pack',
-  'targets',
   'autonomy',
   'send_approval',
   'inbox',

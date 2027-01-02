@@ -1,4 +1,4 @@
-import { ConnectorRegistry } from '@autopilot/sources';
+import { boardConnectors, ConnectorRegistry } from '@autopilot/sources';
 import { getEventListeners } from 'node:events';
 import { OUTBOX_TOPICS, type OutboxTopic } from '@autopilot/contracts';
 import type { DataAccess } from '@autopilot/db';
@@ -64,6 +64,7 @@ const full: WorkerWiring = {
   closedJobSweep: true,
   draftedRecovery: true,
   cardStats: true,
+  savedSearchMatch: true,
   visibilityExpire: true,
   jobArchive: true,
   intentSeed: true,
@@ -79,7 +80,12 @@ const full: WorkerWiring = {
     },
     organizations: { send: () => Promise.resolve({}) } as never,
   },
-  sourceFinders: { fetcher: () => Promise.reject(new Error('unused')), log: { info: vi.fn() } },
+  sourceFinders: {
+    fetcher: () => Promise.reject(new Error('unused')),
+    registry: boardConnectors(),
+    log: { info: vi.fn(), warn: vi.fn() },
+    index: true,
+  },
   guestFiles: { erase: () => Promise.resolve(0), eraseAll: () => Promise.resolve(0) },
   filesSweep: { store: { deleteAllVersions: () => Promise.resolve() } },
   breakglassReview: {
@@ -100,7 +106,9 @@ const full: WorkerWiring = {
   dedupe: true,
   matchFanout: { data, userLimitMicros: 1 },
   opsSnapshot: { data },
+  crawlMeasures: { data },
   routeHealth: { data, log: {} as NonNullable<WorkerWiring['routeHealth']>['log'] },
+  extensionSweep: { data, log: {} as NonNullable<WorkerWiring['extensionSweep']>['log'] },
   auditExport: {
     data,
     sink: { put: () => Promise.resolve() },
@@ -126,12 +134,16 @@ const GENERAL_JOBS = [
   'intents.seed_catalog',
   'titles.seed_catalog',
   'terms.watch',
+  'saved_search.match',
+  'saved_search.notify',
   'visibility.card_stats',
   'visibility.expire',
   'discovery.registry_health',
   'source_finder.common_crawl',
   'source_finder.homepage',
   'source_finder.posting_link',
+  'source_finder.check',
+  'source_finder.weekly_report',
   'discovery.rules',
   'discovery.enrich',
   'discovery.enrich_batch',
@@ -140,8 +152,10 @@ const GENERAL_JOBS = [
   'discovery.scam_score',
   'job_search.reconcile',
   'match.fanout',
+  'crawl.measures',
   'ops.metrics_snapshot',
   'send.route_health',
+  'send.extension_sweep',
   'audit.export',
   'audit.export_reconcile',
   'billing.reconcile',

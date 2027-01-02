@@ -17,6 +17,15 @@ const REASONS: Record<string, string> = {
   knockout_question: 'This question can end the application, so we ask you first.',
   captcha_or_login_wall:
     'The site asked for a check that only you can do. Open the application, finish that step, then mark it done.',
+  // T-409 and T-957: an automatic send that was not confirmed. None of these is tried again.
+  outcome_unknown:
+    'Check this one: it may have been sent, but the site did not confirm it. Look for a confirmation email before you send it again.',
+  submit_interrupted:
+    'It may already have been sent before the site asked for a check. Look for a confirmation email before you send it again.',
+  send_not_clicked:
+    'The page changed at the last moment, so nothing was sent. Open the application and send it yourself.',
+  send_rejected:
+    'The site showed an error when we sent this. Open the application, correct it and send it yourself.',
   // Draft reasons (contracts DRAFT_ITEM_REASONS): marking the item done starts a new draft.
   application_not_found:
     'We could not find this application. Mark it done to try again, or withdraw it.',

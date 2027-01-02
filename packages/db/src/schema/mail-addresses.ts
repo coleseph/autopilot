@@ -10,12 +10,14 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { ciphertext, hmac, pk, timestamps, TZ } from './columns.js';
+import { companyBoards } from './discovery.js';
 import { users } from './identity.js';
 import { emailEvents } from './inbox.js';
 
@@ -133,5 +135,28 @@ export const inboundMessages = pgTable(
       .on(t.objectKey, t.mailAddressId)
       .where(sql`object_key IS NOT NULL`),
     check('inbound_messages_object_ck', sql`(${t.state} = 'sorted') = (${t.objectKey} is null)`),
+  ],
+);
+
+/**
+ * mail_address_refusals (global, T-1014). Retention: with the board. The boards whose form took the
+ * plain address after refusing ours or a tag. It names no person and holds no time.
+ */
+export const mailAddressRefusals = pgTable(
+  'mail_address_refusals',
+  {
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => companyBoards.id, { onDelete: 'cascade' }), // S0
+    way: text('way').$type<'application' | 'forwarding'>().notNull(), // S0
+    domain: text('domain').notNull(), // S0: the refused mail domain; empty for a refused tag
+  },
+  (t) => [
+    primaryKey({ name: 'mail_address_refusals_pk', columns: [t.boardId, t.way, t.domain] }),
+    check('mail_address_refusals_way_ck', sql`${t.way} in ('application', 'forwarding')`),
+    check(
+      'mail_address_refusals_domain_ck',
+      sql`(${t.way} = 'application') = (${t.domain} <> '') and length(${t.domain}) <= 253`,
+    ),
   ],
 );

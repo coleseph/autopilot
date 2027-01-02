@@ -155,8 +155,11 @@ export const NormalizedJobSchema = z
     /** T-830: the type the hiring system states; a posting that states none leaves it out. */
     employmentType: EmploymentTypeSchema.optional(),
     remoteType: z.enum(['onsite', 'hybrid', 'remote']).optional(),
-    compMin: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
-    compMax: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    // T-830: figures as the posting states them, in `payPeriod` (a year when absent). Whole units
+    // for a year; up to cents for an hour or a month. The store converts to a yearly value.
+    compMin: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    compMax: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    payPeriod: z.enum(['year', 'month', 'hour']).optional(),
     compCurrency: z
       .string()
       .regex(/^[A-Z]{3}$/)
@@ -164,8 +167,23 @@ export const NormalizedJobSchema = z
     descriptionText: z.string().max(100_000).optional(),
     postedAt: z.date().optional(),
   })
-  .strict();
+  .strict()
+  .refine((j) => payFiguresFit(j), { path: ['compMin'], error: 'pay figures do not fit' });
 export type NormalizedJob = z.infer<typeof NormalizedJobSchema>;
+
+/** A yearly figure is whole; an hourly or monthly one has at most two decimals. */
+export function payFiguresFit(j: {
+  readonly compMin?: number | undefined;
+  readonly compMax?: number | undefined;
+  readonly payPeriod?: 'year' | 'month' | 'hour' | undefined;
+}): boolean {
+  const whole = j.payPeriod === undefined || j.payPeriod === 'year';
+  return [j.compMin, j.compMax].every(
+    (v) =>
+      v === undefined ||
+      (whole ? Number.isInteger(v) : Math.abs(v * 100 - Math.round(v * 100)) < 1e-6),
+  );
+}
 
 export interface JobRecord extends NormalizedJob {
   /**

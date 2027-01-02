@@ -7,6 +7,7 @@ const at = (over: Partial<Parameters<typeof applicationEmail>[0]> = {}) =>
     ats: 'greenhouse',
     choice: 'application',
     hasApplicationAddress: true,
+    refusedHere: { application: false, forwarding: false },
     ...over,
   });
 
@@ -27,6 +28,15 @@ describe('which address a form gets (T-1014, T-1013 section 4.2)', () => {
   it('T-1014 AC 5: the tagged address for a mail rule, also when an old address of ours is left', () => {
     expect(at({ choice: 'forwarding' })).toBe('jobs');
     expect(at({ choice: 'forwarding', hasApplicationAddress: false })).toBe('jobs');
+  });
+
+  it('T-1014 AC 5: the plain address where the form refused that kind before, and only that kind', () => {
+    const domain = { application: true, forwarding: false };
+    expect(at({ refusedHere: domain })).toBe('plain');
+    expect(at({ choice: 'forwarding', refusedHere: domain })).toBe('jobs');
+    const tag = { application: false, forwarding: true };
+    expect(at({ refusedHere: tag })).toBe('application');
+    expect(at({ choice: 'forwarding', refusedHere: tag })).toBe('plain');
   });
 
   it('T-1014: the plain address until something is chosen', () => {

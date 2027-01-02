@@ -47,6 +47,8 @@ export const AUDIT_ACTIONS = [
   'posting.reported',
   /** The Auto runner reported a submit it never passed the click gate for (T-409 review). */
   'application.submit.anomaly',
+  /** T-957: the server refused a send permit or its redemption; the reason is a closed code. */
+  'application.send_permit.refused',
   'agent.action.approve',
   'insights.accept',
   'insights.dismiss',
@@ -75,6 +77,7 @@ export const AUDIT_ACTIONS = [
   'resume.source_view',
   'answers.s3_fill_read',
   'application.submit.observed',
+  'application.submit.self_reported',
   'application.submit.undo',
   'extension.file_read',
   'extension.fill_embedded',
@@ -116,6 +119,8 @@ export const AUDIT_ACTIONS = [
   'application.review.edit',
   'application.cover_template.approve',
   'application.approve',
+  /** T-1011: the person pressed Send in our app. Target is the application; no statement text. */
+  'application.send_press',
   /** T-998 AC 9: approved by hand after the warning that the job is at an excluded employer. */
   'application.approve_excluded_employer',
   'application.skip',
@@ -128,6 +133,9 @@ export const AUDIT_ACTIONS = [
   /** T-998: the current-employer answers. Target is the answer count by kind (`never:1,usual:0`), never a name. */
   'employer_answers.set',
   'employer_answers.loosen',
+  /** T-962: a person's saved or hidden job role. Target is the role id, never anything the person typed. */
+  'role_mark.set',
+  'role_mark.clear',
   /** T-963: saved searches. Target is the search's own id, never its name or filters. */
   'saved_search.create',
   'saved_search.update',
@@ -187,6 +195,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'experience.note_confirmed': 'T-741',
   'posting.reported': 'T-301',
   'application.submit.anomaly': 'T-409',
+  'application.send_permit.refused': 'T-957',
   'agent.action.approve': 'T-607',
   'insights.accept': 'T-724',
   'insights.dismiss': 'T-724',
@@ -214,6 +223,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'resume.source_view': 'T-203',
   'answers.s3_fill_read': 'T-408',
   'application.submit.observed': 'T-408',
+  'application.submit.self_reported': 'T-1021',
   'application.submit.undo': 'T-408',
   'extension.file_read': 'T-408',
   'extension.fill_embedded': 'T-726',
@@ -244,6 +254,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.review.edit': 'T-708',
   'application.cover_template.approve': 'T-708',
   'application.approve': 'T-708',
+  'application.send_press': 'T-1011',
   'application.approve_excluded_employer': 'T-998',
   'application.skip': 'T-708',
   'application.email_outcome': 'T-728',
@@ -252,6 +263,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'ai_consent.withdraw': 'T-924',
   'employer_answers.set': 'T-998',
   'employer_answers.loosen': 'T-998',
+  'role_mark.set': 'T-962',
+  'role_mark.clear': 'T-962',
   'saved_search.create': 'T-963',
   'saved_search.update': 'T-963',
   'saved_search.delete': 'T-963',
@@ -299,6 +312,10 @@ export const AUDIT_TARGET_TYPES = [
   'ai_consent',
   /** T-955: `v<text version>[:<field names or counts>]`; never the text, a company or an answer. */
   'send_approval',
+  /** T-957: our own auto_attempts uuid. */
+  'send_attempt',
+  /** T-962: the job role's own id. */
+  'job_role',
   /** T-963: the saved search's own id; never its name or filters. */
   'saved_search',
   /** T-998: `<kind>:<count>` pairs, never an employer name. */
@@ -339,6 +356,27 @@ export const AUDIT_REASONS = [
   'mismatch_verifier',
   'mismatch_flow_cookie',
   'mismatch_return',
+  /** T-957: why a send permit or its redemption was refused (EXTENSION_SEND_REFUSALS, PERMIT_DEFECTS). */
+  'not_ready',
+  'kill_switch',
+  'route_closed',
+  'page_changed',
+  'interactive_check',
+  'passive_check_closed',
+  'account_signed_in',
+  'page_not_ready',
+  'approval_not_covered',
+  'lane_not_auto',
+  'target_refused',
+  'attempt_not_live',
+  'permit_unknown',
+  'permit_other_attempt',
+  'permit_other_browser',
+  'permit_used',
+  'permit_revoked',
+  'permit_expired',
+  'permit_other_page',
+  'permit_other_env',
 ] as const;
 export type AuditReason = (typeof AUDIT_REASONS)[number];
 

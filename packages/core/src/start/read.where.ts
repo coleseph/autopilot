@@ -200,7 +200,7 @@ const NAME_WORDS: ReadonlySet<string> = new Set([
 const JOINERS: ReadonlySet<string> = new Set(['or', 'and', 'also', 'plus']);
 
 /**
- * A bare state name counts only after "in", "near" and the like, after another place, or as the
+ * A bare state name counts only after "in", "near" and the like (never "at": it names an employer), after another place, or as the
  * whole answer to the where question, and never before a name word (T-866 W2 review).
  */
 function stateStands(
@@ -214,7 +214,7 @@ function stateStands(
   const prev = wordAt(tokens, i - 1);
   const placed = out.places.length + out.states.length > 0;
   if (NAME_WORDS.has(next.w)) return false;
-  if (PLACE_LEADS.has(prev.w)) return true;
+  if (PLACE_LEADS.has(prev.w) && prev.w !== 'at') return true;
   if (placed && (prev.sep || JOINERS.has(prev.w))) return true;
   return answering && tokens.every((t) => t.sep || (t.index >= i && t.index < i + length));
 }

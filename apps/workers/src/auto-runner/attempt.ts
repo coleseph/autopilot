@@ -24,6 +24,8 @@ import {
   anySwitchOn,
   applyTransition,
   closeAttempt,
+  extensionMayClaim,
+  freeRunnerSlot,
   getAttempt,
   issueAttempt,
   loadAutoApplication,
@@ -34,6 +36,7 @@ import {
   type DataAccess,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit, type Logger } from '@autopilot/observability';
+import { issueInSlot, launchInTurn, waitForReport, releaseAndFree } from './cap.js';
 
 /** Starts and watches one runner container. The production port is an ECS task (T-409 part 3). */
 export interface RunnerLauncher {
@@ -93,8 +96,13 @@ export function runnerPollDelaysMs(): number[] {
 
 type Launched =
   | { readonly kind: 'launched'; readonly attemptId: string; readonly taskArn: string }
-  | { readonly kind: 'skip'; readonly why: 'not_auto_ready' | 'demoted' | 'duplicate_applied' }
-  | { readonly kind: 'launch_failed' };
+  | {
+      readonly kind: 'skip';
+      readonly why: 'not_auto_ready' | 'demoted' | 'duplicate_applied' | 'browser';
+    }
+  | { readonly kind: 'launch_failed' }
+  /** T-759: the hiring system is at its cap of attempts at once. Nothing was issued or started. */
+  | { readonly kind: 'at_cap' };
 
 type Finished = {
   readonly settled: boolean;
@@ -165,14 +173,24 @@ async function killed(deps: AutoRunnerDeps, userId: string): Promise<boolean> {
   }
 }
 
+/** T-957: may the person's own browser send it? An error reads as no, like every send switch. */
+async function browserMaySend(deps: AutoRunnerDeps, input: AutoInput): Promise<boolean> {
+  try {
+    const answer = await deps.data.withUserTx(input.userId, (tx) => extensionMayClaim(tx, input));
+    return answer.allowed;
+  } catch {
+    return false;
+  }
+}
+
 /** T-952: another copy of this role already went out. Nothing is launched; the user is told. */
 async function refuseDuplicate(
   deps: AutoRunnerDeps,
   ctl: AutoControl,
   input: AutoInput,
-  n: number,
+  n: string,
 ): Promise<Launched> {
-  await move(deps, ctl, input, `duplicate_${String(n)}`, 'raise_needs_you', 'lane_policy', (tx) =>
+  await move(deps, ctl, input, `duplicate_${n}`, 'raise_needs_you', 'lane_policy', (tx) =>
     raiseApplicationNeedsYou(tx, {
       userId: input.userId,
       applicationId: input.applicationId,
@@ -187,9 +205,9 @@ async function launchAttempt(
   deps: AutoRunnerDeps,
   ctl: AutoControl,
   input: AutoInput,
-  n: number,
+  n: string,
 ): Promise<Launched> {
-  const state = await ctl.step(`load_${String(n)}`, async () => {
+  const state = await ctl.step(`load_${n}`, async () => {
     const app = await deps.data.withUserTx(input.userId, (tx) =>
       loadAutoApplication(tx, input.userId, input.applicationId),
     );
@@ -206,21 +224,24 @@ async function launchAttempt(
     } catch {
       return { ok: false as const };
     }
-    const allowed =
-      (await deps.autoAvailable(input.userId).catch(() => false)) &&
-      !(await killed(deps, input.userId));
-    return { ok: true as const, host, allowed };
+    const off = await killed(deps, input.userId);
+    const allowed = (await deps.autoAvailable(input.userId).catch(() => false)) && !off;
+    // T-957: closed to the runner but open to the person's own browser: it waits for the browser.
+    const browser = !allowed && !off && (await browserMaySend(deps, input));
+    return { ok: true as const, host, allowed, browser };
   });
   if (!state.ok && 'duplicate' in state) return refuseDuplicate(deps, ctl, input, n);
   if (!state.ok) return { kind: 'skip', why: 'not_auto_ready' };
+  if (state.browser) return { kind: 'skip', why: 'browser' };
   if (!state.allowed) {
-    await move(deps, ctl, input, `demote_policy_${String(n)}`, 'demote_lane', 'lane_policy');
+    await move(deps, ctl, input, `demote_policy_${n}`, 'demote_lane', 'lane_policy');
     return { kind: 'skip', why: 'demoted' };
   }
   // CO-17: the task runs in its vendor's subnets, which reach only that vendor's exact hosts. A
   // host on no vendor's exact target list never gets a token or a task: audit it and demote.
-  if (vendorForTarget(state.host) === undefined) {
-    await move(deps, ctl, input, `pin_refused_${String(n)}`, 'demote_lane', 'lane_policy', (tx) =>
+  const vendor = vendorForTarget(state.host);
+  if (vendor === undefined) {
+    await move(deps, ctl, input, `pin_refused_${n}`, 'demote_lane', 'lane_policy', (tx) =>
       writeAudit(tx, {
         userId: input.userId,
         actor: 'system:auto_runner',
@@ -236,9 +257,10 @@ async function launchAttempt(
     });
     return { kind: 'skip', why: 'demoted' };
   }
-  // One step: issue the token, start the task, remember it. The token stays inside this step.
+  // One step: take a place, issue the token, start the task, remember it. The token stays inside
+  // this step.
   return ctl.step(
-    `launch_${String(n)}`,
+    `launch_${n}`,
     async (): Promise<Launched> => {
       const open = await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
         activeAttemptOf(tx, input.applicationId),
@@ -246,22 +268,31 @@ async function launchAttempt(
       // A replay after a crash finds the attempt it already launched and watches that one.
       if (open?.taskArn != null)
         return { kind: 'launched', attemptId: open.attemptId, taskArn: open.taskArn };
+      // T-957: the person's browser is sending it. That attempt is never closed from here.
+      if (open?.channel === 'extension') return { kind: 'skip', why: 'browser' };
       if (open !== null) {
         if (open.state === 'submit_intent')
           return { kind: 'launched', attemptId: open.attemptId, taskArn: 'none' };
+        // Closing it as died does NOT give its place back: a task may have started without being
+        // recorded. The place lapses at held_until, after the runner has ended itself.
         await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
           closeAttempt(tx, open.attemptId, { outcome: 'died' }),
         );
       }
       const token = newAttemptToken(input.userId);
-      await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
-        issueAttempt(tx, {
-          userId: input.userId,
-          applicationId: input.applicationId,
-          targetHost: state.host,
-          token,
-        }),
+      // T-759 AC 3: the place and the attempt are one transaction. No free place: no attempt, no
+      // token, no task. An attempt that cannot be issued gives the place back with the rollback.
+      const placed = await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
+        issueInSlot(tx, vendor, token.attemptId, () =>
+          issueAttempt(tx, {
+            userId: input.userId,
+            applicationId: input.applicationId,
+            targetHost: state.host,
+            token,
+          }),
+        ),
       );
+      if (!placed) return { kind: 'at_cap' };
       try {
         const { taskArn } = await deps.launcher.launch({
           attemptId: token.attemptId,
@@ -275,6 +306,9 @@ async function launchAttempt(
         );
         return { kind: 'launched', attemptId: token.attemptId, taskArn };
       } catch {
+        // A failed or timed-out RunTask, or a failed recordTask, may follow a task that started, so
+        // the place is not given back here: it lapses at held_until (after the runner has ended
+        // itself at 10 minutes).
         await deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) =>
           closeAttempt(tx, token.attemptId, { outcome: 'died' }),
         );
@@ -411,27 +445,30 @@ export async function runAutoAttempt(
   input: AutoInput,
 ): Promise<AutoRunOutcome> {
   for (let n = 0; n < MAX_ATTEMPTS; n += 1) {
-    const launched = await launchAttempt(deps, ctl, input, n);
+    const launched = await launchInTurn(
+      ctl,
+      n,
+      (tag) => launchAttempt(deps, ctl, input, tag),
+      () => deps.logger?.warn('auto.launch_waits_at_cap', { applicationId: input.applicationId }),
+    );
     if (launched.kind === 'skip') return launched.why === 'demoted' ? 'demoted' : 'skipped';
     let f: Finished;
-    if (launched.kind === 'launch_failed') {
+    if (launched.kind !== 'launched') {
       f = { settled: false, outcome: null, challenge: false, hadIntent: false, reasons: [] };
     } else {
-      const delays = runnerPollDelaysMs();
-      let polled: Polled = { kind: 'running' };
-      for (let i = 0; i <= delays.length; i += 1) {
-        const last = i === delays.length;
-        polled = await ctl.step(`poll_${String(n)}_${String(i)}`, () =>
-          pollOnce(deps, input, launched.attemptId, launched.taskArn, last),
-        );
-        if (polled.kind === 'done') break;
-        const delay = delays[i];
-        if (delay !== undefined) await ctl.sleep(delay);
-      }
-      await ctl.step(`release_${String(n)}`, () =>
-        deps.launcher
-          .release({ attemptId: launched.attemptId, taskArn: launched.taskArn })
-          .catch(() => undefined),
+      const polled: Polled = await waitForReport<Polled>(
+        ctl,
+        n,
+        runnerPollDelaysMs(),
+        { kind: 'running' },
+        (last) => pollOnce(deps, input, launched.attemptId, launched.taskArn, last),
+      );
+      await releaseAndFree(
+        ctl,
+        n,
+        launched,
+        (ref) => deps.launcher.release(ref),
+        (id) => deps.data.withSystemTx(sys(deps, input, 'attempt'), (tx) => freeRunnerSlot(tx, id)),
       );
       if (polled.kind !== 'done') throw new Error('runner poll ended without a result');
       f = polled;

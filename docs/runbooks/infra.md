@@ -180,7 +180,7 @@ Dev data stores are destroyed with the stack, except Postgres (final snapshot; d
 
 - Infra grants `rds_iam` to `autopilot_breakglass_login` (no password) and the broker's IAM policy connects as that user. Nothing else may be a member of the group. Check: `SELECT m.rolname FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member WHERE r.rolname = 'autopilot_breakglass';` lists only that login.
 - `pgaudit` must be in `shared_preload_libraries` and `CREATE EXTENSION pgaudit` run, or the log setting does nothing.
-- A table created after the migration is invisible to the role until a later migration runs `SELECT app_breakglass_cover();` (idempotent). New user tables should call it in the same migration.
+- A table created after the migration is invisible to the role until a later migration runs `SELECT app_breakglass_cover();` (idempotent). That call covers every table in the schema, also ones that were left out on purpose, such as `guest_starts` (T-863, `guest-role.int.test.ts` fails on it). In a new migration, grant the role the columns of your own table by name instead, and only when a break-glass session needs them.
 
 ### Break-glass access (T-512 2c-2b)
 

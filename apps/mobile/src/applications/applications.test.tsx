@@ -330,6 +330,14 @@ describe('Application detail: edges (T-918)', () => {
     expect(screen.queryByRole('button', { name: 'Open the review screen' })).toBeNull();
   });
 
+  it('T-1014: says when this employer answers to the plain address', async () => {
+    const r = rig({
+      [DETAIL]: { status: 200, body: detail('submitted', { repliesToInbox: true }) },
+    });
+    await r.mount(<ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={noop} />);
+    expect(await screen.findByText(/go straight to your inbox/u)).toBeTruthy();
+  });
+
   it('an id that is not a UUID is not found without asking the API', async () => {
     const r = rig({});
     await r.mount(<ApplicationScreen applicationId={null} onBack={noop} onNextStep={noop} />);

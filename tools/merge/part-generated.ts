@@ -23,6 +23,7 @@ export function proseChange(
     git(['hash-object', '-w', '--stdin'], cwd, byHand(text)).trim(),
   ) as [string, string];
   if (from === to) return [];
-  const patch = git(['diff', '-U0', '--no-color', from, to], cwd);
+  // One line of context for the reason in diff.ts.
+  const patch = git(['diff', '-U1', '--no-color', from, to], cwd);
   return [{ oldPath: path, path, status: 'modified', ...parsePatch(patch) }];
 }

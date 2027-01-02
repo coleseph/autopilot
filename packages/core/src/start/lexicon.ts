@@ -11,6 +11,8 @@ export interface TitleRow {
   readonly title: string;
   /** For an alias row, the canonical title that search shows instead. */
   readonly canonicalTitle?: string | null;
+  /** The title family (T-865 D5): similar titles come from the same one. */
+  readonly family?: string | null;
 }
 
 export interface PlaceRow {
@@ -27,6 +29,7 @@ export interface PlaceRow {
 export interface TitleEntry {
   readonly id: string;
   readonly name: string;
+  readonly family?: string | null;
 }
 
 interface SpellIndex {
@@ -95,7 +98,7 @@ function levelFreeIndex(
   for (const r of rows) {
     const words = normalize(r.title).split(' ');
     if (r.canonicalTitle == null && !LADDER_WORDS.has(words[0] ?? '')) {
-      index.set(stemKey(words), { id: r.id, name: r.title });
+      index.set(stemKey(words), { id: r.id, name: r.title, family: r.family ?? null });
     }
   }
   return index;

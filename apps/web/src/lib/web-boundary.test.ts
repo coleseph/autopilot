@@ -53,8 +53,14 @@ export const ALLOWED_CORE_NAMES: Readonly<Record<string, string>> = {
   LANE_REASON_CODES: 'labels for lane reasons',
   ONBOARDING_STEPS: 'step order for the onboarding view',
   STEP_SPECS: 'step labels for the onboarding view',
+  START_STEPS: 'the six first-run steps the onboarding page counts (T-853 D1)',
+  stepSpec: 'looks up the label and why-line of one onboarding step (T-853)',
+  startProgress: 'step N of 6 and minutes left, pure arithmetic over the view (T-853)',
+  StartProgress: 'type',
   DECLINE: 'the decline option label',
   bucketOf: 'groups queue items for display',
+  remindersFor: 'which event reminders are still ahead, for the register screen (T-837)',
+  whenText: 'an event start in the person zone and the event zone (T-837)',
   compareScope:
     'picks grant or narrow for a send approval edit; the API repeats the comparison and refuses a mismatch (T-955)',
   reminderFor: 'display text for an interview reminder',
@@ -64,6 +70,8 @@ export const ALLOWED_CORE_NAMES: Readonly<Record<string, string>> = {
   KIND_PACKS: 'reviewed pack text per kind (labels, steps), shown as written (T-845)',
   ACCOMMODATION_NOTE: 'fixed note for a machine-scored step, shown as written (T-845)',
   NO_PROXY_NOTE: 'fixed note that nobody else may sit the step for the person (T-845)',
+  ABOUT_WORK_QUESTION:
+    'fixed question text the by-hand form shows when the screen is unsure (T-741 D11); the API repeats the screen',
   planFor: 'fits the reviewed pack to the days left, pure and deterministic (T-845)',
   InterviewKind: 'type',
   InterviewStage: 'type',

@@ -43,7 +43,8 @@ export const createFact = (
   deps: ApiDeps,
   itemId: string | null,
   text: string,
-): Promise<FormOutcome<unknown>> => api.createFact(via(deps), itemId, text);
+  aboutWork?: true,
+): Promise<FormOutcome<unknown>> => api.createFact(via(deps), itemId, text, aboutWork);
 
 export const createItem = (
   deps: ApiDeps,
@@ -90,3 +91,10 @@ export function startImport(deps: ApiDeps, file: ResumeUpload): Promise<Outcome<
     },
   );
 }
+
+/** D11: the text without the part the screen would cut. */
+export const screenText = (
+  deps: ApiDeps,
+  text: string,
+): Promise<Outcome<{ result: 'clean' | 'cut' | 'unsure'; text: string }>> =>
+  api.screenText(via(deps), text);

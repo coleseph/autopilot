@@ -35,9 +35,12 @@ export interface EnrichedJobWrite {
     readonly max: number;
     readonly currency: string;
     readonly period: 'year' | 'month' | 'hour';
-    readonly source: 'ats' | 'text';
+    readonly source: 'ats' | 'text' | 'employer';
+    /** T-830: the figures as written, for an hourly or monthly posting. */
+    readonly original: { readonly min: number; readonly max: number } | null;
   } | null;
-  readonly locations: readonly JobLocationRow[];
+  /** `kept` leaves the stored places: an employer picked them from the gazetteer (T-968). */
+  readonly locations: readonly JobLocationRow[] | 'kept';
   /** 'basic' writes the deterministic columns only and clears model output; 'full' needs `enrichment`. */
   readonly level: 'basic' | 'full';
   /** Null for a basic write (no model work was done for this job). */
@@ -49,7 +52,11 @@ export interface EnrichedJobWrite {
 
 const json = (rows: readonly unknown[]) => sql`${jsonRows(rows)}::jsonb`;
 
-async function replaceLocations(tx: Tx, writes: readonly EnrichedJobWrite[]): Promise<void> {
+async function replaceLocations(tx: Tx, all: readonly EnrichedJobWrite[]): Promise<void> {
+  const writes = all.flatMap(({ jobId, locations }) =>
+    locations === 'kept' ? [] : [{ jobId, locations }],
+  );
+  if (writes.length === 0) return;
   await tx.execute(
     sql`DELETE FROM job_locations WHERE job_id = ANY(${idArray(writes.map((w) => w.jobId))})`,
   );
@@ -145,6 +152,8 @@ const columnsOf = (w: EnrichedJobWrite) => ({
   comp_currency: w.comp?.currency ?? null,
   comp_period: w.comp?.period ?? null,
   comp_source: w.comp?.source ?? null,
+  pay_orig_min: w.comp?.original?.min ?? null,
+  pay_orig_max: w.comp?.original?.max ?? null,
   enrich_status: w.awaitsModel === true ? 'pending' : 'done',
   enrich_level: w.level,
   content_hash: w.contentHash,
@@ -182,6 +191,7 @@ export async function applyEnrichments(
       remote_type = r.remote_type, comp_min = r.comp_min, comp_max = r.comp_max,
       pay_min = r.pay_min, pay_max = r.pay_max,
       comp_currency = r.comp_currency, comp_period = r.comp_period, comp_source = r.comp_source,
+      pay_orig_min = r.pay_orig_min, pay_orig_max = r.pay_orig_max,
       enrich_status = r.enrich_status, enrich_level = r.enrich_level,
       enrich_attempts = CASE WHEN r.enrich_status = 'pending' THEN 0 ELSE jobs.enrich_attempts END,
       enriched_hash = r.content_hash, enriched_at = now(),
@@ -192,6 +202,7 @@ export async function applyEnrichments(
       id uuid, title_id uuid, title_match_score double precision, seniority text,
       seniority_source text, remote_type text, comp_min integer, comp_max integer,
       pay_min bigint, pay_max bigint, comp_currency text, comp_period text, comp_source text,
+      pay_orig_min numeric, pay_orig_max numeric,
       enrich_status text, enrich_level text, content_hash text)
     WHERE jobs.id = r.id`);
   await replaceLocations(tx, live);

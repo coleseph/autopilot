@@ -33,6 +33,7 @@ const api = useWebHarness({
         draftVersion: 3,
         placementReasons: [],
         atExcludedEmployer: false,
+        noCoverPlace: false,
         posting: { title: 'Engineer', company: 'Example', requirements: [] },
         resume: {
           summary: null,

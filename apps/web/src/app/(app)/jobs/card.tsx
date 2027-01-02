@@ -34,7 +34,8 @@ type Common = Pick<
 
 const name = (job: Common) => (job.company === null ? job.title : `${job.title} at ${job.company}`);
 
-function Facts({ job }: { job: Common }) {
+/** The facts of one job, in the fixed order; also the first jobs on onboarding (T-853 D3). */
+export function Facts({ job }: { job: Common }) {
   return (
     <>
       <h3>{name(job)}</h3>

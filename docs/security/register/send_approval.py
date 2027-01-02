@@ -16,7 +16,8 @@ SEND_APPROVAL_VERSION = 1
 
 # sha256 of the canonical JSON of the text (secdocs.send_approval_digest), by version.
 SEND_APPROVAL_DIGESTS = {
-    1: "2686c7387984eb18821bf5edb99efbc58c279ed9302bc7963a81d89048083846",
+    # Replaced by T-1010 (wording of the daily limit line; nothing is deployed, so no approval holds the old text).
+    1: "33e643b8cf54bbd8e9d6162120acc63ff471f6a48d28566edb70f65ccef16c5a",
 }
 
 PENDING_COUNSEL = True
@@ -31,7 +32,11 @@ INTRO = (
 # The labels of the scope lines, in order. The client fills in the person's values.
 LABELS = dict(
     profiles="Profiles",
-    daily_limit="Up to this many applications a day, counted across all profiles",
+    # T-1010: the limit counts every application sent that day, the person's own included.
+    daily_limit=(
+        "Up to this many applications a day, counted across all profiles. "
+        "Applications you send yourself count too"
+    ),
     min_fit="Only jobs with a fit of at least",
     excluded="Never to these companies",
     answers="Answers it may use",

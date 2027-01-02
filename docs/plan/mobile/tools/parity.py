@@ -27,17 +27,22 @@ row("Needs you: answer an item", [], a("", "resolveNeedsYouAction"), "needsYou.r
 row("Jobs feed by profile and lane", ["jobs"], a("jobs", "acceptAction skipAction reportAction saveAction unskipAction"),
     "profiles.list queue.list queue.accept queue.skip queue.shelf queue.save queue.unskip postings.report",
     "T-917")
-row("Search all jobs", [], [], "jobs.search jobs.searchCounts roles.get", "T-917",
+row("Search all jobs", ["jobs/role/[roleId]"], a("jobs/role", "markRoleAction"), "jobs.search jobs.searchCounts roles.get roles.save roles.hide roles.marked", "T-917",
     "The phone searches and opens a role with its jobs feed; the web screens are T-962 (T-961 part 3 is the API)")
 row("Add a company careers page", ["jobs/companies"], a("jobs/companies", "addCompanyPageAction"), "", "web-only",
     "Adding a page stays on web for now; the phone shows the jobs it brings (T-951)")
 row("Applications board and table", ["applications"], [], "applications.list applications.ready", "T-918",
     "Board becomes a column pager, table becomes a sortable list")
-row("Application detail", ["applications/[applicationId]"], [], "applications.detail", "T-918")
+row("Application detail", ["applications/[applicationId]"],
+    a("applications/[applicationId]", "markSentAction undoMarkSentAction"),
+    "applications.detail applications.markSent applications.undo_submit", "T-918",
+    "T-1021: I sent it myself, and its Undo, on the detail screen")
 row("Review, edit, approve, skip", ["review/[applicationId]"],
     a("review/[applicationId]", "editBulletAction approveAction skipAction approveCoverAction downloadResumeAction"),
     "applications.review applications.reviewEdit applications.reviewApprove applications.reviewSkip applications.reviewApproveCover applications.resumeFile",
     "T-919", "Source facts open on tap instead of hover")
+row("Press Send in our app", [], [], "applications.pressOffer applications.sendPress", "T-919",
+    "On the review screen: the statements to certify, word for word, and one Send press. Offered only where the cloud's switch is open for the person; the screens come with T-1011 part 2")
 row("Copy sheet for manual jobs", ["applications/[applicationId]/copy", "applications/[applicationId]/copy/[fieldId]"],
     a("applications/[applicationId]/copy", "requestFieldCodeAction verifyFieldCodeAction revealFieldAction"),
     "applications.copySheet applications.copySheetField", "T-920")
@@ -53,9 +58,11 @@ row("Experience bank", ["experience"],
     "T-922")
 row("Resume import", [], a("experience", "importResumeAction"),
     "files.createUpload files.complete files.get experience.importsCreate experience.importsGet", "T-922", "System document picker")
-row("First resume from confirmed facts", [], [], "experience.resumeGet experience.resumeFile", "T-922",
+row("First resume from confirmed facts", ["experience/resume"], a("experience/resume", "downloadFirstResumeAction"),
+    "experience.resumeGet experience.resumeFile", "T-922",
     "Planned (T-741): the phone shows the lines and hands the file to the share sheet; the web page comes in T-741 part 3")
-row("Start without a resume: the note and its lines", [], [],
+row("Start without a resume: the note and its lines", ["experience/start"],
+    a("experience/start", "startNoteAction answerNoteAction deleteNoteAction confirmNoteAction"),
     "experience.notesCreate experience.notesCurrent experience.notesAnswer experience.notesConfirm experience.notesDelete", "T-922",
     "Planned (T-741): the phone note screen comes after the web pages of part 3")
 row("Answers bank", ["answers"], a("answers", "saveAnswerAction"), "answers.list answers.put", "T-923")
@@ -64,7 +71,7 @@ row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
     "selfId.status selfId.get selfId.put", "T-923")
 row("Voice profile: samples and banned phrases", ["answers/voice"], a("answers", "saveBannedAction saveSamplesAction deleteSamplesAction"),
     "voice.get voice.putBannedPhrases voice.putSamples voice.deleteSamples", "T-923")
-row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction"), "onboarding.get onboarding.recordStep", "T-925")
+row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction saveStartAction"), "onboarding.get onboarding.recordStep", "T-925")
 row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "modeAction undoAction disconnectAction"),
     "inbox.gmail_status inbox.gmail_mode_put inbox.gmail_activity inbox.gmail_undo inbox.gmail_disconnect", "T-926")
 row("Connect Gmail", [], a("inbox", "connectAction") + a("inbox/callback", "GET"),
@@ -73,6 +80,13 @@ row("Interview queue", ["interviews"], a("interviews", "interviewAction"),
     "interviews.list interviews.schedule interviews.link interviews.kind interviews.thankYou interviews.dismiss", "T-927")
 row("Prep pack and stories", ["interviews/[itemId]", "interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
     "interviews.prepPack interviews.prepPackRegenerate stories.edit stories.hide", "T-927")
+row("Introduce yourself", ["interviews/introduce"], a("interviews/introduce", "requestIntro editIntro deleteIntro"),
+    "introAnswers.list introAnswers.request introAnswers.edit introAnswers.delete", "web-only",
+    "Web first (T-846); the phone gets it with the mock interview (T-848)")
+row("Events: list, page, register, book, waitlist, cancel, calendar file", ["events", "events/[eventId]"],
+    a("events", "registerAction cancelAction slotAction") + a("events/[eventId]/calendar.ics", "GET"),
+    "events.list events.get events.register events.cancel events.calendar events.slots events.book events.unbook events.waitlistJoin events.waitlistLeave events.waitlistTake", "web-only",
+    "Web first (T-837 parts 2 and 3); the phone screens come with T-842")
 row("Practice sessions", ["interviews/practice", "interviews/practice/[sessionId]"],
     a("interviews/practice", "startPractice typeInstead setVoiceConsent answerPractice deletePractice") + a("interviews/practice/[sessionId]/voice", "POST"),
     "practice.create practice.answer practice.get practice.delete practice.queue practice.voiceStatus practice.voiceConsent files.createUpload files.complete files.get",
@@ -107,9 +121,14 @@ row("Send approval: status and stop", ["settings/sending"],
     a("settings/sending", "sendCodeAction saveSendApprovalAction stopSendingAction reviewFirstAction"),
     "sendApproval.get sendApproval.withdraw", "T-931",
     "The phone shows whether automatic sending is on and one Stop button. Turning it on, widening and narrowing stay on the web until the full page lands, which needs step-up in the app")
+row("Let employers find me", ["settings/visibility"],
+    a("settings/visibility", "saveVisibilityAction renewVisibilityAction stopVisibilityAction"),
+    "visibility.get visibility.put visibility.renew visibility.withdraw visibility.blockSuggestions", "T-931",
+    "Web first (T-975 part 4a). The phone needs the visibility routes opened to the phone audience, then the same screen")
 row("AI consent", ["settings/privacy"], [], "aiConsent.get aiConsent.put aiConsent.withdraw", "T-924",
     "The phone's Privacy and AI screen: the answer, the disclosure, Allow AI or Not now, and Turn AI off. Its first-run step is T-925")
-row("Saved searches", [], [], "savedSearches.list savedSearches.create savedSearches.patch savedSearches.delete", "T-917",
+row("Saved searches", ["jobs/saved"],
+    a("jobs/saved", "createSavedSearchAction pauseSavedSearchAction deleteSavedSearchAction"), "savedSearches.list savedSearches.create savedSearches.patch savedSearches.delete", "T-917",
     "Save a search with its filters, name it, hear about new matches in the app, by email or by push, at once, daily or weekly. Web first; the phone follows with the routes")
 row("Current employer", ["settings/employer"],
     a("settings/employer", "requestEmployerCodeAction saveEmployerAction"), "currentEmployer.get currentEmployer.patch currentEmployer.put", "T-931",
@@ -122,6 +141,8 @@ row("Phone Gmail connect pages", ["m/gmail-refused", "m/gmail-return"], a("m/gma
     "The app opens the start link in the system browser; the web callback hands Google's answer to the API (T-926)")
 row("App link files", [], a(".well-known/apple-app-site-association", "GET") + a(".well-known/assetlinks.json", "GET"), "",
     "web-only", "Files the phone's operating system reads to open links in the app")
+row("Keep what you said before signing in", ["keep"], a("keep", "keepAction discardAction pickTitleAction"), "", "web-only",
+    "What a browser's visitor said is kept in that browser (T-869); the chat in the app starts signed in (T-873)")
 row("Browser error beacon", [], a("beacon/error", "POST"), "", "web-only", "Web crash reports; the phone reports through T-936")
 row("End-to-end test page", ["e2e-throw"], [], "", "web-only", "Test fixture that throws on purpose")
 row("Health checks", [], a("healthz", "GET") + a("readyz", "GET"), "", "web-only", "Server probes, not a feature")
@@ -141,6 +162,7 @@ WEB_ONLY_ROUTES = {
     "outreach.optOut": "public recipient page",
     "start.get": "the website for a visitor without an account (T-863); the chat in the app is T-873",
     "start.facts": "the website for a visitor without an account (T-863); the chat in the app is T-873",
+    "start.messages": "the website for a visitor without an account (T-866); the chat in the app is T-873",
     "start.clear": "the website for a visitor without an account (T-863); the chat in the app is T-873",
     "guestOffer.get": "keeping what a browser's visitor said is done in that browser (T-869); the chat in the app is T-873",
     "guestOffer.claim": "keeping what a browser's visitor said is done in that browser (T-869); the chat in the app is T-873",

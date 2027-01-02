@@ -31,3 +31,7 @@ table("send_route_health", "Platform", "system", "T-959", "kept", [
     ("fit_hand_p25", "S0"), ("fit_hand_p50", "S0"), ("fit_hand_p75", "S0"),
     ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
     rls=True, note="Daily send health per system and route (T-959 part 2): aggregate counts only. Append-only.")
+table("auto_runner_slots", "Platform", "system", "T-759", "kept", [
+    ("vendor", "S0"), ("slot", "S0"), ("attempt_id", "S1", "", "the attempt holding the place, or null"),
+    ("held_until", "S0", "", "the place frees itself at this time")],
+    rls=True, note="Places for runner attempts at once per hiring system (T-759): 25 seeded rows a system, never inserted or deleted. Worker only.")

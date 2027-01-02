@@ -119,6 +119,29 @@ describe('isRenumberOnly: a review carries across a renumber and nothing else', 
     expect(isRenumberOnly('main', old, head, dir)).toBe(false);
   });
 
+  it('a row added to a list carries when main moves it away from the end of the file (T-887)', () => {
+    // Each row begins and ends like its neighbours, so there are several ways to show the added one.
+    // Without lines around it, git picks one by the distance to the end of the file.
+    const row = (name: string): string => `  {\n    table: '${name}',\n    rule: 'same',\n  },\n`;
+    const list = (mine: string, end: number): string =>
+      `${row('a')}${mine}${row('b')}// ${'x'.repeat(end)}\n`;
+    sh('checkout', '-q', 'main');
+    put('list.ts', list('', 965));
+    save('list');
+    sh('checkout', '-qb', 'rows');
+    put('list.ts', list(row('mine'), 965));
+    const read = save('mine');
+    sh('checkout', '-q', 'main');
+    put('list.ts', list('', 1_050));
+    save('theirs');
+    sh('checkout', '-q', 'rows');
+    sh('merge', '-q', '--no-edit', 'main');
+    const head = sh('rev-parse', 'HEAD').trim();
+    expect(isRenumberOnly('main', read, head, dir)).toBe(true);
+    put('list.ts', list(row('other'), 1_050));
+    expect(isRenumberOnly('main', read, save('edited'), dir)).toBe(false);
+  });
+
   it('of a file generated in part, the rebuilt part carries and an edit to its prose does not (T-887)', () => {
     sh('checkout', '-q', 'main');
     put(THREATS, threats('2 rows'));
