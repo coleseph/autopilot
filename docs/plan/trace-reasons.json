@@ -47,11 +47,6 @@
     "kind": "manual",
     "reason": "Web e2e passes unchanged: proved by the existing web e2e suite in CI (the e2e job), which this change leaves as it was; no web e2e file is edited"
   },
-  "T-968 AC 5": {
-    "kind": "later-part",
-    "reason": "T-968 lands in parts; part 4 (the listing worker runs the scam score of packages/core and the embedding pass before a job is listed) names it in a test title and removes this entry",
-    "until": "2027-01-07"
-  },
   "T-759 AC 1": {
     "kind": "later-part",
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the route order (the runner first, with or without a paired extension) and the fixture sends on the three systems, names this criterion in a test title and removes this entry",

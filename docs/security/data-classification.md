@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-184 tables, 2023 columns: 5 S3, 106 S2, 1081 S1, 831 S0.
+187 tables, 2049 columns: 5 S3, 111 S2, 1100 S1, 833 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -187,6 +187,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_permissions`](#employer_permissions) | Employer | system | yes | S1 | T-967 | kept as proof after withdrawal, removed with the organisation, by hand |
 | [`employer_claimed_jobs`](#employer_claimed_jobs) | Employer | system | yes | S1 | T-967 | kept with the organisation, removed with it, by hand |
 | [`employer_link_requests`](#employer_link_requests) | Employer | system | yes | S1 | T-967 | 90 days after it ends, then removed |
+| [`mail_addresses`](#mail_addresses) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`mail_rule_targets`](#mail_rule_targets) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`mail_address_hashes`](#mail_address_hashes) | Inbox | system | yes | S2 | T-1014 | for good: an address is never given twice |
 | [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -251,6 +254,7 @@ Owner **user** · RLS **yes** · item T-101 · retention: until the user deletes
 | `notification_prefs` | S1 |  | jsonb |
 | `quiet_hours` | S1 |  |  |
 | `default_autonomy` | S1 |  | manual \| one_tap \| auto; auto needs step-up MFA |
+| `reply_address` | S1 |  | application \| forwarding: the address forms get for employers' replies (T-1014); null is the plain one |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -2806,6 +2810,10 @@ RLS: the current organisation; owners and recruiters write; status and the live 
 | `checked_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
 | `closed_hold_codes` | S1 |  | the hold a job had when it was closed; reopening puts it back |
+| `check_tried_at` | S0 |  |  |
+| `hold_findings` | S1 |  | what the checks matched: codes and question ids, never the words |
+| `cleared_codes` | S1 |  | hold codes staff cleared, for one revision |
+| `cleared_revision` | S0 |  |  |
 | `created_by` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -3448,6 +3456,56 @@ RLS: the current organisation reads. Read by the link worker (T-967 part 2).
 | `terminal_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+### Inbox
+
+#### mail_addresses
+
+Owner **user** · RLS **yes** · item T-1014 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1014: way 1 and way 2 of T-1013. Leaves with the account; only the hash in mail_address_hashes stays.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `way` | S1 |  | application (employers write to it) \| forwarding (the person's own rule sends copies to it) |
+| `domain` | S1 |  | the mail domain it is on; a second one stands in reserve |
+| `enc_address` | S2 | EN | the address, sealed with the person's key |
+| `address_hash` | S2 | H | keyed hash the gate finds it by |
+| `mailbox_hash` | S2 | H | forwarding only: keyed hash of the person's own mailbox, without a tag |
+| `state` | S1 |  | active \| paused \| closed |
+| `replaced_at` | S1 |  | a newer one exists; an application address still accepts mail |
+| `closed_at` | S1 |  |  |
+| `drop_day` | S1 |  | the UTC day the two counts are for |
+| `drops_own` | S1 |  | copies dropped that day which the person's own mailbox provably sent |
+| `drops_other` | S1 |  | every other copy dropped that day; never counts toward a pause |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### mail_rule_targets
+
+Owner **user** · RLS **yes** · item T-1014 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1014: a forwarded copy is stored only when it is addressed to one of these. Old tags stay, because employers answer to the tag they were given.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `jobs_hash` | S2 | H | keyed hash of a +jobs address that was put on a form |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### mail_address_hashes
+
+Owner **system** · RLS **yes** · item T-1014 · retention: for good: an address is never given twice
+
+Written only by app_mail_address_claim, which also makes the mail_addresses row. No application role reads it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `address_hash` | S2 | H | keyed hash of an address we gave out; no person, no time |
 
 ### Job search
 
