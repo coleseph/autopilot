@@ -11203,6 +11203,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsmaildomainrefused671FBAB6Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsscanfailuresD2712379Arn",
                 ],
               },
@@ -11418,7 +11425,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/c5e35b3c42d4630d2a33c0c4e1a69cadda2f161ed4a0c3b868c6039696621b70.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/fdb8ca35ebcd5aaf900a34626f395843385861e7b8fbbd066eabc98876d14645.json",
             ],
           ],
         },
@@ -28572,6 +28579,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsmaildomainrefused88002DB8Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsscanfailuresF928504AArn",
                 ],
               },
@@ -28787,7 +28801,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/1f140e6e8f9c3013bd2d1afac9d3ce9d7fced01ef574d059ca510a8b6839f77f.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/82878c9118a37017100dd82136a8bf80047b26c89b9d7fb1cc6e1306de6db98f.json",
             ],
           ],
         },

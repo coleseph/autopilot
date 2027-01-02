@@ -187,6 +187,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-1014: the address on a form', () 
     expect((await row(ref))?.value).toBe('jane+backend@example.test');
     expect(await inputs()).not.toBe(before);
   });
+
+  it('T-1014: a changed account address voids an approval whose form carries it with a tag', async () => {
+    const tagged = await applied(job, `jobs_email:${profile}`);
+    const plain = await applied(neighbour, 'account:email');
+    const inputs = (id: string) =>
+      app.withUserTx(a, async (tx) => {
+        const res = await tx.execute<{ h: string }>(
+          sql`SELECT encode(${APPROVAL_INPUTS}, 'hex') AS h FROM applications a WHERE a.id = ${id}`,
+        );
+        return res.rows[0]?.h;
+      });
+    const before = [await inputs(tagged), await inputs(plain)];
+    await tdb.pool.query("UPDATE users SET email = 'jane.new@example.test' WHERE id = $1", [a]);
+    try {
+      expect(await inputs(tagged)).not.toBe(before[0]);
+      // An application without one keeps the fingerprint it was approved with.
+      expect(await inputs(plain)).toBe(before[1]);
+    } finally {
+      await tdb.pool.query("UPDATE users SET email = 'jane@example.test' WHERE id = $1", [a]);
+    }
+    await tdb.pool.query('DELETE FROM applications WHERE id = ANY($1)', [[tagged, plain]]);
+  });
+
   it('T-1014: a form that refused our address starts with the plain one next time, at that employer only', async () => {
     await choose('application');
     const ref = String(await emailRef());

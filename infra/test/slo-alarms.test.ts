@@ -254,6 +254,13 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       Period: OPS_ALARMS.guestPotMinutes * 60,
       Threshold: 1,
     });
+    // T-1014: three boards in a day that refuse our mail domain.
+    expect(named('mail-domain-refused')).toMatchObject({
+      MetricName: 'mail.address_refused',
+      Dimensions: [{ Name: 'outcome', Value: 'application' }],
+      Period: 86_400,
+      Threshold: 3,
+    });
     expect(named('llm-budget-near-limit')).toMatchObject({
       MetricName: 'llm.budget.near_limit',
       Period: OPS_ALARMS.llmBudgetNearLimitMinutes * 60,
