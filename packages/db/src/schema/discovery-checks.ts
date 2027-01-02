@@ -30,6 +30,21 @@ export const employmentTypeChecks = (t: {
   ),
 ];
 
+/** T-854: one of four kinds, and the too-much flag only beside a kind. */
+export const earlyCareerChecks = (t: {
+  earlyCareerKind: AnyPgColumn;
+  earlyCareerAskedTooMuch: AnyPgColumn;
+}) => [
+  check(
+    'jobs_early_career_kind_ck',
+    sql`${t.earlyCareerKind} in ('internship', 'co_op', 'graduate_program', 'entry_level')`,
+  ),
+  check(
+    'jobs_early_career_pair_ck',
+    sql`(${t.earlyCareerKind} is null) = (${t.earlyCareerAskedTooMuch} is null)`,
+  ),
+];
+
 /** T-830: the original figures come as a pair, the low one not above the high one. */
 export const payOrigCheck = (t: { payOrigMin: AnyPgColumn; payOrigMax: AnyPgColumn }) =>
   check(
