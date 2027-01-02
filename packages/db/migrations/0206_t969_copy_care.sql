@@ -55,6 +55,7 @@ CREATE FUNCTION app_shred_shared_copies(p_limit integer, p_trace text) RETURNS i
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
   SET app.route_views = ''
+  SET app.mail_gate = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -122,6 +123,7 @@ CREATE FUNCTION app_unreferenced_shared_files(p_keys text[]) RETURNS SETOF text
   SET app.employer_claims = ''
   SET app.drafted_recovery = ''
   SET app.route_views = ''
+  SET app.mail_gate = ''
 AS $$
 #variable_conflict use_column
 BEGIN
