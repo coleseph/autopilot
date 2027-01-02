@@ -15,6 +15,10 @@ describe('where the known bot checks load from (ADR-0034)', () => {
     ['https://api.funcaptcha.com/fc/api/', 'captcha'],
     ['https://static.geetest.com/v4/gt4.js', 'captcha'],
     ['HTTPS://WWW.GOOGLE.COM./recaptcha/api.js', 'recaptcha'],
+    // Any other host with `captcha` in its name, as the page detector does for frames.
+    ['https://nothcaptcha.com/1/api.js', 'captcha'],
+    ['https://hcaptcha.com.evil.example/1/api.js', 'captcha'],
+    ['https://cdn.friendlycaptcha.com/v1/widget.js', 'captcha'],
   ])('%s is a request to %s', (url, vendor) => {
     expect(checkVendorOfUrl(url)).toBe(vendor);
   });
@@ -24,8 +28,7 @@ describe('where the known bot checks load from (ADR-0034)', () => {
     'https://fonts.gstatic.com/s/inter/v1/x.woff2',
     'https://www.gstatic.com/charts/loader.js',
     'https://boards.greenhouse.io/acme/jobs/1',
-    'https://nothcaptcha.com/1/api.js',
-    'https://hcaptcha.com.evil.example/1/api.js',
+    'https://hcapcha.com.evil.example/1/api.js',
     'https://cloudflare.com/turnstile',
     'data:text/html,recaptcha',
     'not a url',

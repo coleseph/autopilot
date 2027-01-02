@@ -180,6 +180,10 @@ async function attempt(
     },
     laneRecheck: async () => {
       const decision = await clickGate();
+      // The permission was a round trip: a check asked for meanwhile means no click. The intent
+      // is marked by now, so the run reports a challenge and the worker treats it as interrupted.
+      if (decision.allowed && unclassified())
+        return { lane: 'one_tap', policyVersion: 'check_not_classified' };
       return decision.allowed
         ? { lane: 'auto', policyVersion: decision.policyVersion }
         : { lane: 'one_tap', policyVersion: decision.reason };
@@ -192,10 +196,18 @@ async function attempt(
     traceId: bundle.traceId,
   });
   const base = { ...counts, endHost: end() };
-  if (submitted.status !== 'submitted' && unclassified()) return stop(counts);
+  // Only while nothing was clicked. After the click the report stays what the page showed, so a
+  // send that was not confirmed is still `failed` and the pilot records it as unclear.
+  const clicked =
+    submitted.status === 'submitted' ||
+    submitted.status === 'rejected' ||
+    (submitted.status === 'needs_you' && submitted.afterSubmit);
+  if (!clicked && unclassified()) return stop(counts);
   switch (submitted.status) {
     case 'submitted':
-      return done('submitted', base);
+      // Confirmed, but a check was asked for after the last look (some forms load it on Submit):
+      // the send stands and the report says a check was there, so it is never counted as clean.
+      return done('submitted', unclassified() ? { ...base, challenge: 'captcha' } : base);
     case 'refused':
       return done('refused', base);
     case 'needs_you':

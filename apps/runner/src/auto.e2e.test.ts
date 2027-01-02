@@ -248,6 +248,60 @@ describe('a bot check that could not load (ADR-0034, Security 2027-01-01 finding
   });
 });
 
+describe('a bot check blocked around the click (Security on #1079, R1 to R3)', () => {
+  /** The real page and runner, with the check reported as blocked from the nth time it is asked. */
+  const blockedFrom = (nth: number, deadButton: boolean) => {
+    const c = counting(opener(browser, { deployment, logger: quiet }));
+    let asked = 0;
+    const open = async (url: string, host: string): Promise<OpenedPage> => {
+      const opened = await c.open(url, host);
+      // A dead button: the runner clicks, the page never answers, so nothing confirms the send.
+      const driver = deadButton
+        ? { ...opened.driver, click: () => Promise.resolve() }
+        : opened.driver;
+      return { ...opened, driver, blockedChecks: () => ((asked += 1) >= nth ? ['recaptcha'] : []) };
+    };
+    return { open, calls: c.calls };
+  };
+  const run = async (nth: number, deadButton = false) => {
+    const fake = fakeApi(await bundleFor(server, 'standard'), {
+      allowed: true,
+      policyVersion: 'lane-v1',
+    });
+    const b = blockedFrom(nth, deadButton);
+    const before = server.store.list().length;
+    const { result } = await runAttempt({
+      api: fake.api,
+      adapters,
+      open: b.open,
+      deployment,
+      logger: quiet,
+    });
+    return { result, log: fake.log, calls: b.calls, sent: server.store.list().length - before };
+  };
+
+  it('T-1022 AC 1: blocked while the permission was asked: the intent is marked, nothing is clicked, and the run reports a challenge', async () => {
+    // Asked when the page opens, after the fill, before the permission, and after it: the fourth.
+    const out = await run(4);
+    expect(out.result).toMatchObject({ outcome: 'challenge', challenge: 'captcha' });
+    expect(out.log).toEqual(['bundle', 'intent', 'result']);
+    expect(out.calls).not.toContain('click');
+    expect(out.sent).toBe(0);
+  });
+
+  it('T-1022 AC 1: blocked after the click on a page that confirms: the send stands and the report says a check was there', async () => {
+    const out = await run(5);
+    expect(out.result).toMatchObject({ outcome: 'submitted', challenge: 'captcha' });
+    expect(out.sent).toBe(1);
+  });
+
+  it('T-1022 AC 1: blocked after the click on a page that does not confirm: the report stays failed, not a challenge', async () => {
+    const out = await run(5, true);
+    expect(out.result.outcome).toBe('failed');
+    expect(out.sent).toBe(0);
+  });
+});
+
 describe('prod request pin', () => {
   it('allows the target and vendor assets over https only', () => {
     const host = 'boards.greenhouse.io';

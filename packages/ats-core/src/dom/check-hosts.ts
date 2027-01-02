@@ -37,5 +37,7 @@ export function checkVendorOfUrl(rawUrl: string): CheckVendor | null {
   if (RECAPTCHA_PATH_HOSTS.some((d) => under(host, d)))
     return url.pathname.toLowerCase().startsWith('/recaptcha/') ? 'recaptcha' : null;
   for (const [vendor, domain] of VENDOR_DOMAINS) if (under(host, domain)) return vendor;
-  return null;
+  // As the page detector does for frames: any other host that calls itself a captcha. A wrong
+  // match only hands one form back to the person.
+  return host.includes('captcha') ? 'captcha' : null;
 }
