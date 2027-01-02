@@ -167,8 +167,9 @@ async function press(url: string): Promise<Record<string, unknown>> {
       chrome: C;
       __autopilotTest: { handle(m: unknown, s: unknown): Promise<Record<string, unknown>> };
     };
-    const tab = (await g.chrome.tabs.query({})).find((t) => t.url === href);
-    const panel = { id: g.chrome.runtime.id, url: g.chrome.runtime.getURL('sidepanel.html') };
+    const { chrome } = g;
+    const tab = (await chrome.tabs.query({})).find((t) => t.url === href);
+    const panel = { id: chrome.runtime.id, url: chrome.runtime.getURL('sidepanel.html') };
     return g.__autopilotTest.handle({ type: 'step.press', tabId: tab?.id }, panel);
   }, url);
 }
