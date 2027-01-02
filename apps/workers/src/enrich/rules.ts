@@ -7,7 +7,7 @@
  * cost. A job whose title an active profile targets is left in line for the model (`enrich_status`
  * stays pending); any other is done at the basic level. Either way it goes on to its role at once.
  */
-import { ENRICHMENT_VERSION, fromModelSeniority } from '@autopilot/core';
+import { ENRICHMENT_VERSION, fromModelSeniority, readEarlyCareer } from '@autopilot/core';
 import {
   activeDemandTitleIds,
   applyEnrichments,
@@ -75,6 +75,12 @@ function placeAndPay(p: PreparedJob): Pick<EnrichedJobWrite, 'remoteType' | 'com
   return { remoteType, comp, locations: 'kept' };
 }
 
+/** T-854: what the posting says it is (internship, co-op, graduate programme, entry level), by rule. */
+function earlyCareerOf(p: PreparedJob): NonNullable<EnrichedJobWrite['earlyCareer']> {
+  const read = readEarlyCareer({ title: p.job.title, text: p.job.descriptionText });
+  return { kind: read.kind, askedTooMuch: read.askedTooMuch };
+}
+
 /** One job's write, from the rules and the model's enrichment when there is one. */
 export function writeOf(
   p: PreparedJob,
@@ -91,6 +97,7 @@ export function writeOf(
     senioritySource:
       p.norm.seniority !== null ? 'title' : modelSeniority !== null ? 'model' : 'none',
     ...placeAndPay(p),
+    earlyCareer: earlyCareerOf(p),
     level: enrichment === null ? 'basic' : 'full',
     enrichment,
     route,
