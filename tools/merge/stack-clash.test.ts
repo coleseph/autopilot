@@ -63,9 +63,12 @@ describe('pull requests that pass alone and fail together', { timeout: 240_000 }
     expect(said).toContain('train: #6, #2');
   });
 
-  it('leave off the one that puts the unused exports over the budget', () => {
+  it.each([
+    ['unused-exports.ts', 'the unused exports are over the budget'],
+    ['lint-size.ts', 'the long files and functions are over the budget'],
+  ])('leave off the one that breaks the budget of %s', (script, why) => {
     put(
-      'tools/ci/unused-exports.ts',
+      `tools/ci/${script}`,
       "import { existsSync } from 'node:fs';\nprocess.exit(existsSync('a') && existsSync('b') ? 1 : 0);\n",
     );
     save();
@@ -75,7 +78,7 @@ describe('pull requests that pass alone and fail together', { timeout: 240_000 }
     amend(2, { a: 'a\n' });
     amend(4, { b: 'b\n' });
     next();
-    expect(stack()).toContain('#4 stays off: the unused exports are over the budget');
+    expect(stack()).toContain(`#4 stays off: ${why}`);
   });
 });
 
