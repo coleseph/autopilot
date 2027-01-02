@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-195 tables, 2111 columns: 5 S3, 111 S2, 1138 S1, 857 S0.
+195 tables, 2113 columns: 5 S3, 111 S2, 1138 S1, 859 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -3224,6 +3224,8 @@ One row per open role: a read model of public posting text and facts (T-961 D4).
 | `last_seen_at` | S0 |  |  |
 | `sponsorship` | S0 |  |  |
 | `ghost_score` | S0 |  |  |
+| `early_career_kind` | S0 |  |  |
+| `early_career_asked_too_much` | S0 |  |  |
 | `content_hash` | S0 |  |  |
 | `refreshed_at` | S0 |  |  |
 | `indexed_seq` | S0 |  |  |

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'ee4d76f4a204a2b31a56c049a1a4c69945876933c7bc16a320941fd5e3edad05';
+export const REGISTER_HASH = '2c02f9d63c01c951a7fa9ea2cdb5ffe9b063674f755f3882a44ded24694b549a';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1073,6 +1073,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'job_search.content_hash': { cls: 'S0', flags: '' },
   'job_search.countries': { cls: 'S0', flags: '' },
   'job_search.doc': { cls: 'S0', flags: 'U' },
+  'job_search.early_career_asked_too_much': { cls: 'S0', flags: '' },
+  'job_search.early_career_kind': { cls: 'S0', flags: '' },
   'job_search.first_listed_at': { cls: 'S0', flags: '' },
   'job_search.ghost_score': { cls: 'S0', flags: '' },
   'job_search.indexed_seq': { cls: 'S0', flags: '' },

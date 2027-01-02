@@ -84,6 +84,15 @@ function scenariosFor(user: string, placeIds: readonly string[]): Record<string,
     search: async (tx, i) => ({ ...base(i), placeIds: await near(tx, i, 100) }),
     pay: async (tx, i) => ({ ...base(i), sort: 'pay', placeIds: await near(tx, i, 100) }),
     for_me: (_tx, i) => Promise.resolve({ ...base(i), sort: 'for_me' }),
+    // T-854: a student just browsing; the order reads the kind on every open role.
+    browse_for_stage: () =>
+      Promise.resolve({
+        sort: 'newest',
+        stageKinds: ['internship', 'co_op', 'entry_level'],
+        userId: user,
+        now: new Date(),
+        limit: 26,
+      }),
     radius_at_cap: async (tx, i) => {
       const ids = await near(tx, i, WIDE_KM);
       if (ids.length !== MAX_RADIUS_PLACES) throw new Error('radius did not reach the cap');
@@ -124,13 +133,23 @@ async function main(): Promise<void> {
     const t0 = performance.now();
     const seeded = await seedJobSearch(tdb.pool, { roles, places: 2_500, companies: 500 });
     console.log(`seeded ${roles} roles in ${Math.round(performance.now() - t0)} ms`);
+    // About one open role in twelve says it is early-career; one in five of those asks too much.
+    await tdb.pool.query(
+      `UPDATE job_search SET
+         early_career_kind = (ARRAY['internship','co_op','graduate_program','entry_level'])[1 + (hashtext(role_id::text) & 3)],
+         early_career_asked_too_much = ((hashtext(role_id::text) >> 2) & 7) = 0
+       WHERE (hashtext(role_id::text) & 1023) < 86`,
+    );
     const user = randomUUID();
     await seedCaller(tdb.pool, user);
     const rows: Record<string, unknown>[] = [];
     for (const [name, build] of Object.entries(scenariosFor(user, seeded.placeIds))) {
       const r = await measure(db, user, build, iterations);
       rows.push({ name, p50: r.p50.toFixed(1), p95: r.p95.toFixed(1), budget, scans: r.scans });
-      if (r.p95 > budget || r.scans > 0) process.exitCode = 1;
+      // Browsing in a student's order ranks every open role by kind, so it reads the whole table
+      // once by design (T-854 part 3b): its time is held to the budget, its plan is not.
+      const scanAllowed = name === 'browse_for_stage';
+      if (r.p95 > budget || (r.scans > 0 && !scanAllowed)) process.exitCode = 1;
     }
     console.table(rows);
     console.log(`run ${randomUUID()}: ${process.exitCode === 1 ? 'OVER BUDGET' : 'within budget'}`);

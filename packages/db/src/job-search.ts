@@ -54,6 +54,8 @@ interface PrimaryRow extends Record<string, unknown> {
   comp_source: string | null;
   skills: string[] | null;
   refuses_sponsorship: boolean;
+  early_career_kind: string | null;
+  early_career_asked_too_much: boolean | null;
 }
 
 export interface SearchRow {
@@ -78,6 +80,9 @@ export interface SearchRow {
   readonly firstListedAt: string;
   readonly sponsorship: SponsorshipStatement;
   readonly ghostScore: number | null;
+  /** What the rules read of the main posting (T-854); both null when it says nothing of the kind. */
+  readonly earlyCareerKind: string | null;
+  readonly earlyCareerAskedTooMuch: boolean | null;
 }
 
 const distinct = (values: readonly (string | null | undefined)[]): string[] =>
@@ -137,6 +142,8 @@ export function buildSearchRow(
       earliest(copies.flatMap((c) => [c.posted_at, c.first_seen_at])) ?? now.toISOString(),
     sponsorship: sponsorshipStatement(primary.description ?? '', primary.refuses_sponsorship),
     ghostScore: ghosts.length === 0 ? null : Math.min(...ghosts),
+    earlyCareerKind: primary.early_career_kind,
+    earlyCareerAskedTooMuch: primary.early_career_asked_too_much,
   };
 }
 
@@ -208,7 +215,8 @@ async function loadPrimaries(tx: Tx, jobIds: readonly string[]): Promise<Map<str
            (SELECT array_agg(r.text ORDER BY r.text) FROM job_requirements r
              WHERE r.job_id = j.id AND r.kind = 'skill') AS skills,
            EXISTS (SELECT 1 FROM job_knockouts k
-                    WHERE k.job_id = j.id AND k.kind = 'no_sponsorship') AS refuses_sponsorship
+                    WHERE k.job_id = j.id AND k.kind = 'no_sponsorship') AS refuses_sponsorship,
+           j.early_career_kind, j.early_career_asked_too_much
     FROM jobs j
     LEFT JOIN companies c ON c.id = j.company_id
     LEFT JOIN title_catalog t ON t.id = j.title_id
@@ -245,7 +253,7 @@ async function writeRows(tx: Tx, rows: readonly PendingRow[]): Promise<number> {
     INSERT INTO job_search (role_id, primary_job_id, company_id, doc, title_id, seniority,
       remote_type, remote_countries, pay_min_annual, pay_max_annual, pay_currency, place_ids,
       countries, source_tiers, source_keys, first_listed_at, last_seen_at, sponsorship,
-      ghost_score, content_hash)
+      ghost_score, early_career_kind, early_career_asked_too_much, content_hash)
     SELECT role_id, primary_job_id, company_id,
            setweight(to_tsvector('english', title || ' ' || company_name), 'A')
              || setweight(to_tsvector('english', synonyms), 'B')
@@ -253,7 +261,7 @@ async function writeRows(tx: Tx, rows: readonly PendingRow[]): Promise<number> {
              || setweight(to_tsvector('english', description), 'D'),
            title_id, seniority, remote_type, remote_countries, pay_min, pay_max, pay_currency,
            place_ids, countries, source_tiers, source_keys, first_listed_at, last_seen_at,
-           sponsorship, ghost_score, content_hash
+           sponsorship, ghost_score, early_career_kind, early_career_asked_too_much, content_hash
       FROM jsonb_to_recordset(${jsonRows(moved.map(recordOf))}::jsonb) AS x(
         role_id uuid, primary_job_id uuid, company_id uuid, title text, company_name text,
         synonyms text, skills text, description text, title_id uuid, seniority text,
@@ -261,7 +269,7 @@ async function writeRows(tx: Tx, rows: readonly PendingRow[]): Promise<number> {
         pay_max double precision, pay_currency text, place_ids uuid[], countries text[],
         source_tiers text[], source_keys text[], first_listed_at timestamptz,
         last_seen_at timestamptz, sponsorship text, ghost_score double precision,
-        content_hash text)
+        early_career_kind text, early_career_asked_too_much boolean, content_hash text)
      ORDER BY role_id
     ON CONFLICT (role_id) DO UPDATE SET
       primary_job_id = EXCLUDED.primary_job_id, company_id = EXCLUDED.company_id,
@@ -272,7 +280,9 @@ async function writeRows(tx: Tx, rows: readonly PendingRow[]): Promise<number> {
       countries = EXCLUDED.countries, source_tiers = EXCLUDED.source_tiers,
       source_keys = EXCLUDED.source_keys, first_listed_at = EXCLUDED.first_listed_at,
       last_seen_at = EXCLUDED.last_seen_at, sponsorship = EXCLUDED.sponsorship,
-      ghost_score = EXCLUDED.ghost_score, content_hash = EXCLUDED.content_hash, refreshed_at = now()
+      ghost_score = EXCLUDED.ghost_score, early_career_kind = EXCLUDED.early_career_kind,
+      early_career_asked_too_much = EXCLUDED.early_career_asked_too_much,
+      content_hash = EXCLUDED.content_hash, refreshed_at = now()
     WHERE job_search.content_hash <> EXCLUDED.content_hash
     RETURNING role_id`);
   return written.rows.length;
@@ -303,6 +313,8 @@ function recordOf({ roleId, row, hash, lastSeen }: PendingRow) {
     last_seen_at: lastSeen,
     sponsorship: row.sponsorship,
     ghost_score: row.ghostScore,
+    early_career_kind: row.earlyCareerKind,
+    early_career_asked_too_much: row.earlyCareerAskedTooMuch,
     content_hash: hash,
   };
 }
