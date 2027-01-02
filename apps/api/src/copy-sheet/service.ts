@@ -1,7 +1,10 @@
 /**
  * The Manual-lane copy sheet (T-732 §3, §4).
  *
- * - The sheet is served only in `manual_prep`. It never carries an S3 value: sensitive rows (S3 by
+ * - The sheet is served in `manual_prep`, and for an application whose automatic attempt was handed
+ *   back to the person and that waits in review (T-759 AC 4: the runner stopped at a visible check,
+ *   an emailed code or a login, or its route is closed; the person sends it in their own browser
+ *   with the link and the prepared answers). It never carries an S3 value: sensitive rows (S3 by
  *   the intent catalog, an intent the catalog does not know, or a self-ID question) come back as
  *   `hidden` with their label only.
  * - `field` returns one hidden row's value. It draws on the hourly reveal budget shared with
@@ -41,7 +44,7 @@ const db = (tx: UserTx): Tx => tx as Tx;
 type Row = CopySheetView['rows'][number];
 
 export interface CopySheetService {
-  /** The sheet; 404 when the application has no draft yet, 409 outside `manual_prep`. */
+  /** The sheet; 404 when the application has no draft yet, 409 when it is not the person's to send. */
   sheet(userId: string, applicationId: string): Promise<CopySheetView>;
   /** One hidden (S3) row's value for its owner; 404 for any other row. */
   field(userId: string, applicationId: string, fieldId: string): Promise<string>;
@@ -79,10 +82,18 @@ function toRow(
     : { ...shown, ...base };
 }
 
+/** States in which an application handed back by the runner waits for the person (One-tap review). */
+const HANDED_BACK_STATES: ReadonlySet<string> = new Set(['awaiting_review', 'approved']);
+
+function sentByThePerson(target: { state: string; handedBack: boolean }): boolean {
+  if (target.state === 'manual_prep') return true;
+  return target.handedBack && HANDED_BACK_STATES.has(target.state);
+}
+
 async function manualTarget(tx: Tx, applicationId: string) {
   const target = await loadCopySheetTarget(tx, applicationId);
   if (target === null) throw new AppError('not_found', 'Not found');
-  if (target.state !== 'manual_prep') throw notManual(target.state);
+  if (!sentByThePerson(target)) throw notManual(target.state);
   return target;
 }
 

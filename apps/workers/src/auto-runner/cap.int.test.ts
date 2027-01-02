@@ -107,6 +107,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the cap on attempts at once',
     release: () =>
       releaseThrows ? Promise.reject(new Error('StopTask failed')) : Promise.resolve(),
   };
+  const warned: string[] = [];
   const run = (id: string, ctl: AutoControl) =>
     runAutoAttempt(
       {
@@ -114,6 +115,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the cap on attempts at once',
         launcher,
         autoAvailable: () => Promise.resolve(true),
         autoKilled: () => Promise.resolve(killed),
+        logger: { warn: (event: string) => void warned.push(event) },
       },
       ctl,
       { userId: U, applicationId: id },
@@ -287,6 +289,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-759 the cap on attempts at once',
       await run(await newApp(), { step: (_n, fn) => fn(), sleep: () => Promise.resolve() }),
     ).toBe('submitted');
     expect(await inUse('greenhouse')).toBe(1);
+    expect(warned).toContain('auto.release_failed');
     // When it is stopped, the place goes back.
     releaseThrows = false;
     expect(

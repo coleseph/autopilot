@@ -17,8 +17,8 @@ export interface StepUp<B> {
   /** A status to refuse with before any challenge is issued or any action runs. */
   readonly refuse?: (b: B) => number | null;
   readonly bind: (b: B) => string;
-  /** What it returns is added to the answer of the verify call. */
-  readonly run: (tx: StaffTx, actor: string, b: B) => Promise<object | undefined>;
+  /** An object is added to the answer of the verify call; a number is the status to refuse with. */
+  readonly run: (tx: StaffTx, actor: string, b: B) => Promise<object | number | undefined>;
 }
 
 /** The session keeps at most 80 characters of what a challenge is for, so the binding is hashed down to a tag. */
@@ -94,11 +94,12 @@ export async function stepUpVerify<B>(
   }
   const advanced = await staffTx((tx) => tx.advanceCounter(result.credentialId, result.newCounter));
   if (!advanced) return jsonErr(reply, 403);
+  let out: object | number | undefined;
   try {
     // The actor is the session's staff id. Nothing from the body can name another.
-    const out = await staffTx((tx) => s.run(tx, ctx.staff.staffId, b));
-    return { ok: true, ...out };
+    out = await staffTx((tx) => s.run(tx, ctx.staff.staffId, b));
   } catch (e) {
     return jsonErr(reply, statusOf(e));
   }
+  return typeof out === 'number' ? jsonErr(reply, out) : { ok: true, ...out };
 }

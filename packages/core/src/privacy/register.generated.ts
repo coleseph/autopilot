@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'ed30287ce27275baae755763d470f5dc00fae9074bb2fcc75457d3ff56377a0b';
+export const REGISTER_HASH = '5432d2fe885cee757771a1dd512261da8aefbcf05847d37e4738244e8c3bd386';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -9034,6 +9034,63 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'confirmed_by_email',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_pilot_run_measures',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'runner_minutes',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'image_bytes',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'check_met',
         cls: 'S0',
         flags: '',
       },

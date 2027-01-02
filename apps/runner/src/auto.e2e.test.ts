@@ -147,6 +147,53 @@ describe('T-409 runner (fixture, ENV=test)', () => {
     expect(fake.log).toEqual(['bundle', 'intent', 'result']);
   });
 
+  it.each([
+    ['a visible check', 'challenge-captcha'],
+    ['a login page', 'challenge-login'],
+  ])(
+    'T-759 AC 4: %s ends the attempt with no action on the page and no request to click',
+    async (_what, variant) => {
+      const before = server.store.list().length;
+      const fake = fakeApi(await bundleFor(server, variant), {
+        allowed: true,
+        policyVersion: 'lane-v1',
+      });
+      const c = counting(opener(browser, { deployment, logger: quiet }));
+      const { result: out } = await runAttempt({
+        api: fake.api,
+        adapters,
+        open: c.open,
+        deployment,
+        logger: quiet,
+      });
+      expect(out.outcome).toBe('challenge');
+      expect(out.challenge).not.toBeNull();
+      expect(c.calls).toEqual([]);
+      expect(fake.log).toEqual(['bundle', 'result']);
+      expect(server.store.list().length).toBe(before);
+    },
+  );
+
+  it('T-759 AC 4: an emailed code after the click ends the attempt: the click is the last action on the page, and it is made once', async () => {
+    const fake = fakeApi(await bundleFor(server, 'challenge-email-code'), {
+      allowed: true,
+      policyVersion: 'lane-v1',
+    });
+    const c = counting(opener(browser, { deployment, logger: quiet }));
+    const { result: out } = await runAttempt({
+      api: fake.api,
+      adapters,
+      open: c.open,
+      deployment,
+      logger: quiet,
+    });
+    expect(out).toMatchObject({ outcome: 'challenge', challenge: 'email_code' });
+    // Nothing is typed, chosen or clicked once the code page shows.
+    expect(c.calls.at(-1)).toBe('click');
+    expect(fake.log).toEqual(['bundle', 'intent', 'result']);
+    expect(fake.log.filter((l) => l === 'intent')).toHaveLength(1);
+  });
+
   it('a bundle whose host disagrees with its URL is not trusted', async () => {
     const bundle = { ...(await bundleFor(server, 'standard')), targetHost: 'evil.example' };
     const fake = fakeApi(bundle, { allowed: true, policyVersion: 'lane-v1' });

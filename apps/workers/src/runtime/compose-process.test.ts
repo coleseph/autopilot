@@ -75,6 +75,11 @@ describe('worker composition (T-701 AC 2)', () => {
     expect(general.jobs).not.toContain('discovery.enrich_batch');
   });
 
+  it('T-759: the submit workflow runs where the runner launcher is configured', () => {
+    expect(general.topics).toContain('workflow.submit');
+    expect(general.composed.disabled).not.toContain('workflow.submit');
+  });
+
   it('the source finders are disabled by name while SOURCE_FINDERS is off, never left unwired (T-971)', () => {
     for (const job of SOURCE_FINDER_JOBS) {
       expect(general.composed.disabled).toContain(job);
