@@ -109,7 +109,7 @@ export function markRole(call: Call, roleId: string, kind: RoleMarkKind, on: boo
 }
 
 /** Why Apply could not start from a search result, when the answer is about the job and not a failure. */
-export type ApplyRefusal = 'not_scored' | 'not_offered';
+export type ApplyRefusal = 'not_scored' | 'not_offered' | 'role_exists';
 
 /**
  * Apply from a search result (T-962). It takes the same path as adding a job from For you, so it
@@ -124,7 +124,7 @@ export function applyToRole(call: Call, profileId: string, roleId: string) {
     } catch (err) {
       const why: ApplyRefusal | undefined =
         err instanceof ApiError && err.body.error.code === 'conflict'
-          ? (['not_scored', 'not_offered'] as const).find((c) =>
+          ? (['not_scored', 'not_offered', 'role_exists'] as const).find((c) =>
               err.body.error.details?.some((d) => d.code === c),
             )
           : undefined;

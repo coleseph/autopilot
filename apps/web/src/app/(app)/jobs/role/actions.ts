@@ -47,6 +47,7 @@ const APPLY_WORDS = {
   not_scored:
     'We have not checked this job against your profile yet, so we cannot add it here. Jobs that fit show up under For you.',
   not_offered: 'This job cannot be added from here.',
+  role_exists: 'You already have an application for this job, or for another posting of it.',
 } as const;
 
 /** Apply from a search result: the same path as adding a job from For you (T-962). */

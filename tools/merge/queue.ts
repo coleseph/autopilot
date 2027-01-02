@@ -24,11 +24,12 @@ import { approvalFor, reviewsFor, testChangesReason, type Approval } from './rev
 import { lockBetween } from './test-lock.ts';
 import { changedBy, names, rides, slowTests, startSlowTests, type SlowTests } from './slow.ts';
 import { handover, nextCar, turnOf, type Standing } from './follow.ts';
+import { sayOf } from './say.ts';
 import { mayStack, STACK_WORKFLOW, stackInputs } from './stack.ts';
 import { nextStepOf, rejections } from './own-test.ts';
 import * as train from './train.ts';
 
-export { overlap, workspaceDeps };
+export { overlap, sayOf, workspaceDeps };
 export const QUEUE_LABEL = 'merge-queue';
 /**
  * Two checks are called CodeQL: the job, which passes when the analysis ran, and the code-scanning
@@ -273,17 +274,10 @@ function queued(dryRun: boolean, coming: readonly train.Car[]): Queued[] {
     const d = decide(factsOf(p, mainResult, riding));
     // Main moves with every landing, so a branch prepared now would conflict again with the next one.
     const held = coming.length > 0 && d.do === 'prep';
-    log(`#${p.number} ${sayOf(d, held && !riding)}`);
+    log(`#${p.number} ${sayOf(d, held, riding)}`);
     if (!dryRun && !(riding && d.do !== 'rerun') && !held) act(p, d);
     return { pull: p, decision: d };
   });
-}
-
-/** The log's words for a decision; `held` when the train that is landing comes first. */
-export function sayOf(d: Decision, held: boolean): string {
-  if (d.do === 'merge') return 'ready';
-  if (held) return `wait: ${d.why}, and main is taken in once the train has landed`;
-  return `${d.do}: ${d.why}`;
 }
 
 function act(p: github.Pull, d: Decision): void {
@@ -388,7 +382,7 @@ function follow(t: train.Train, queue: readonly Queued[]): number | undefined {
     if (next.do === 'stop') return stop(next.why);
     if (next.do !== 'land') {
       if (next.do === 'hand over') {
-        github.push(handover(car, mainSha(), files), q.pull.head.ref);
+        github.push(handover(q.pull.head.sha, mainSha(), files), q.pull.head.ref);
         log(`#${car.number} takes main with the files the train tested`);
       }
       // Main's last commit is the one that counts; the ones before it were never meant to stand.

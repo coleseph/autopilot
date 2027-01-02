@@ -10,6 +10,7 @@
 import { createIntroAnswersService } from './intro-answers/service';
 import { createEventsService } from './events/service';
 import { withFixtureNetwork } from '@autopilot/config';
+import { FILL_READY_SYSTEMS } from '@autopilot/core';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { createContactSuppression, createTxKillSwitch, type KillSwitch } from '@autopilot/agents';
 import {
@@ -393,7 +394,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     // The hiring systems we can fill in (lane policy v2 reads this for the sentence on each job).
     queue: createQueueService({
-      readyAdapters: new Set([greenhouse, lever, ashby].map((a) => a.ats)),
+      readyAdapters: FILL_READY_SYSTEMS,
     }),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),

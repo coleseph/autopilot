@@ -108,7 +108,9 @@ function refusalError(r: ReserveRefusal): AppError {
         { path: 'job', code: 'posting_gone' },
       ]);
     case 'role_exists':
-      return new AppError('conflict', 'You already have an application for this job');
+      return new AppError('conflict', 'You already have an application for this job', [
+        { path: 'job', code: 'role_exists' },
+      ]);
     case 'company_cooldown':
       return cooldownRefusal(r.until);
     default:
