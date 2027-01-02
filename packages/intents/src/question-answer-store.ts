@@ -16,6 +16,7 @@ import {
 } from '@autopilot/ats-core';
 import { z } from 'zod';
 import {
+  allQuestionAnswerRows,
   mappingConfirmationRows,
   questionAnswerRows,
   upsertMappingConfirmationRow,
@@ -117,6 +118,43 @@ export async function savedAnswerFor(
   const own = rows.find((r) => r.companyId === companyId);
   const pick = own ?? rows.find((r) => mayReuseAt(r, companyId));
   return pick?.value ?? null;
+}
+
+/** The question text a key holds (normalized, and shortened when long). */
+function labelOfKey(key: string): string {
+  return key.replace(/^q1:[a-z_]+:/u, '').replace(/:[^:]*$/u, '');
+}
+
+/**
+ * T-754: every saved answer of the person that may be used at this employer, by question key. For a
+ * form that cannot be read ahead of time: the browser gets the keys, computes the page's keys and
+ * compares them there, so no question of the page leaves it. The rules are those of
+ * `savedAnswerFor`: a question that may not be saved today is left out, an answer for this employer
+ * wins, and another employer's answer is used only where condition 7 (`mayReuseAt`) allows. With no
+ * employer known, only answers that may be used everywhere are returned.
+ */
+export async function savedAnswersUsableAt(
+  tx: Tx,
+  companyId: string | null,
+): Promise<ReadonlyMap<string, string>> {
+  const out = new Map<string, string>();
+  const own = new Set<string>();
+  for (const r of await allQuestionAnswerRows(tx)) {
+    const verdict = questionAnswerVerdict({
+      label: labelOfKey(r.questionKey),
+      family: r.family,
+      intentKey: null,
+      value: 'x',
+    });
+    if (verdict.kind !== 'save') continue;
+    const mine = companyId !== null && r.companyId === companyId;
+    const usable = mine || (companyId !== null ? mayReuseAt(r, companyId) : mayReuseAt(r, ''));
+    if (!usable || own.has(r.questionKey)) continue;
+    // Rows come newest first: the first usable row stands, unless this employer has its own.
+    if (mine) own.add(r.questionKey);
+    if (mine || !out.has(r.questionKey)) out.set(r.questionKey, r.value);
+  }
+  return out;
 }
 
 /** Records which intent the person says this question asks. Unknown intents are refused. */

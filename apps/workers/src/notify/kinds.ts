@@ -91,6 +91,8 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   no_response_timeout: 'is waiting on you',
   job_closed: 'is for a job that was closed',
   extension_observed: 'was marked submitted from your browser',
+  // T-754: never raises needs-you; the phrase keeps the map total.
+  site_confirmed: 'was sent by you, and the site confirmed it',
   user_reported: 'was marked sent by you',
   outcome_unknown: 'may have been submitted: check your email for a confirmation',
   submit_interrupted:

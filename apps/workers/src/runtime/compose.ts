@@ -49,6 +49,7 @@ import {
 } from '../crawl/measures.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
 import { runExtensionSweep, type ExtensionSweepDeps } from '../send/extension-sweep.js';
+import { runFillHealth, type FillHealthDeps } from '../send/fill-health.js';
 import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
@@ -302,6 +303,8 @@ export interface WorkerWiring {
   /** T-959 part 2: the daily send route health measure. */
   readonly routeHealth?: RouteHealthDeps;
   readonly extensionSweep?: ExtensionSweepDeps;
+  /** T-754 D16: the monitor that closes a fill switch; never opens one. */
+  readonly fillHealth?: FillHealthDeps;
   /** Copy of the audit trail to the Object Lock store (CO-20); present only with the bucket and key. */
   readonly auditExport?: AuditExportDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
@@ -699,6 +702,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'send.extension_sweep': {
             run: async () => {
               await runExtensionSweep(w.extensionSweep as ExtensionSweepDeps);
+            },
+          },
+        }
+      : {}),
+    ...(w.fillHealth
+      ? {
+          'send.fill_health': {
+            run: async () => {
+              await runFillHealth(w.fillHealth as FillHealthDeps);
             },
           },
         }

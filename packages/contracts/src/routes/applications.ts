@@ -93,6 +93,11 @@ export const ApplicationListItem = z.object({
    * the user's computer (T-732 §2). Defaults to false for older servers.
    */
   ready: z.boolean().default(false),
+  /**
+   * The person told us they sent it and no site confirmed it (T-754 D17): shown as "sent, you told
+   * me". Defaults to false for older servers.
+   */
+  sentReported: z.boolean().default(false),
 });
 export type ApplicationListItem = z.infer<typeof ApplicationListItem>;
 
