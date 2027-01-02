@@ -50,6 +50,33 @@ export function unknownsIn(components: unknown): number {
   return Array.isArray(list) ? list.length : 0;
 }
 
+/** The person's send approval with excluded companies widened as at the send check (T-894 D4). */
+async function widenedApproval(tx: Tx, userId: string) {
+  const stored = await readSendApproval(tx, userId);
+  if (stored === null) return null;
+  return {
+    ...stored,
+    scope: {
+      ...stored.scope,
+      excludedCompanyIds: await widenCompanyIds(tx, stored.scope.excludedCompanyIds),
+    },
+  };
+}
+
+/** Whether a send route is open for a hiring system, asked once each; a failed read counts as closed. */
+function routeReader(tx: Tx, userId: string): (ats: string | null) => Promise<boolean> {
+  const routes = new Map<string, Promise<boolean>>();
+  return (ats) => {
+    if (ats === null) return Promise.resolve(false);
+    let open = routes.get(ats);
+    if (open === undefined) {
+      open = anySendRouteOpen(tx, userId, ats).catch(() => false);
+      routes.set(ats, open);
+    }
+    return open;
+  };
+}
+
 export async function sendHowFor(
   tx: Tx,
   userId: string,
@@ -71,29 +98,9 @@ export async function sendHowFor(
     return out;
   }
   const facts = await loadMatchJobFacts(tx, userId, profileId, jobIds);
-  const stored = await readSendApproval(tx, userId);
-  // T-894 D4: a same-named company of an excluded one is excluded too (as at the send check).
-  const approval =
-    stored === null
-      ? null
-      : {
-          ...stored,
-          scope: {
-            ...stored.scope,
-            excludedCompanyIds: await widenCompanyIds(tx, stored.scope.excludedCompanyIds),
-          },
-        };
+  const approval = await widenedApproval(tx, userId);
   const termsFor = await loadTermsReader(tx, at);
-  const routes = new Map<string, Promise<boolean>>();
-  const routeOpen = (ats: string | null): Promise<boolean> => {
-    if (ats === null) return Promise.resolve(false);
-    let open = routes.get(ats);
-    if (open === undefined) {
-      open = anySendRouteOpen(tx, userId, ats).catch(() => false);
-      routes.set(ats, open);
-    }
-    return open;
-  };
+  const routeOpen = routeReader(tx, userId);
   const { settings } = ctx.profile;
   for (const item of items) {
     const job = ctx.jobs.get(item.jobId) ?? NO_JOB;

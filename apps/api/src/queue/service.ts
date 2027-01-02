@@ -118,6 +118,31 @@ function refusalError(r: ReserveRefusal): AppError {
   }
 }
 
+type Ranked = ReturnType<typeof rankQueue>['items'][number];
+type Candidate = Awaited<ReturnType<typeof loadQueueCandidates>>[number];
+
+function queueItem(i: Ranked, row: Candidate, sendHow: QueueItem['sendHow']): QueueItem {
+  return {
+    matchId: i.matchId,
+    jobId: i.jobId,
+    title: row.title,
+    company: row.company,
+    ...cardFacts(row.facts, row.components, row.savedAt),
+    fit: i.fit,
+    strength: { score: i.strength.score, factors: { ...i.strength.factors } },
+    lane: i.lane ?? 'manual',
+    sendHow,
+    laneReasons: [...row.laneReasons],
+    ageDays: i.daysSincePosting,
+    ghostScore: row.ghostScore,
+    ghostReasons: [...row.ghostReasons],
+    knockouts: row.knockouts.flatMap((k) =>
+      KNOCKOUT_KINDS.includes(k.kind) ? [{ kind: k.kind as KnockoutKind, detail: k.detail }] : [],
+    ),
+    formState: row.formState,
+  };
+}
+
 async function listQueue(
   t: Tx,
   userId: string,
@@ -153,27 +178,7 @@ async function listQueue(
     items: ranked.items.map((i) => {
       const row = byMatch.get(i.matchId);
       if (row === undefined) throw new AppError('internal', 'Ranked match has no candidate row');
-      return {
-        matchId: i.matchId,
-        jobId: i.jobId,
-        title: row.title,
-        company: row.company,
-        ...cardFacts(row.facts, row.components, row.savedAt),
-        fit: i.fit,
-        strength: { score: i.strength.score, factors: { ...i.strength.factors } },
-        lane: i.lane ?? 'manual',
-        sendHow: sendHow.get(i.matchId) ?? 'fill_you_submit',
-        laneReasons: [...row.laneReasons],
-        ageDays: i.daysSincePosting,
-        ghostScore: row.ghostScore,
-        ghostReasons: [...row.ghostReasons],
-        knockouts: row.knockouts.flatMap((k) =>
-          KNOCKOUT_KINDS.includes(k.kind)
-            ? [{ kind: k.kind as KnockoutKind, detail: k.detail }]
-            : [],
-        ),
-        formState: row.formState,
-      };
+      return queueItem(i, row, sendHow.get(i.matchId) ?? 'fill_you_submit');
     }),
     remaining: await reservationsLeft(
       t,
