@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **66** items
+- Pure Opus 5.5: **67** items
 - Opus 5.5 design → Sonnet 5.5 implementation: **67** items
-- Pure Sonnet 5.5: **135** items
-- Sonnet work that gets an Opus 5.5 review before merge: **135** items
-- Sonnet writes the code for **202 of 268** items; Opus designs or owns **133**.
+- Pure Sonnet 5.5: **136** items
+- Sonnet work that gets an Opus 5.5 review before merge: **136** items
+- Sonnet writes the code for **203 of 270** items; Opus designs or owns **134**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 166 Opus 5.5 sessions, 256 Sonnet 5.5 sessions, and 135 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 167 Opus 5.5 sessions, 257 Sonnet 5.5 sessions, and 136 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -279,6 +279,8 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-1020 | Add applications made outside Autopilot | Sonnet 5.5 (Opus review) | M | LOW | A new entry point into tested states; Opus reviews the state machine change. |
 | T-1021 | Say 'I sent it myself' on web and phone | Sonnet 5.5 (Opus review) | S | HIGH | Small and close to existing code; Opus reviews because it must never lead to a second send. |
 | T-1022 | The cloud runner and forms with only an invisible bot check | Opus 5.5 | M | HIGH | Sending code and the runner's network: Opus builds, both reviewers and Security read it. |
+| T-1023 | Store the closing date an employer gives | Sonnet 5.5 (Opus review) | S | MEDIUM | One field from an answer we already fetch; reviewed because of the migration. |
+| T-1024 | Read Lever and Ashby forms before we prepare an application | Opus 5.5 | M | HIGH | It opens employers' pages from our servers and decides what we may promise and send on two systems; Opus designs, Security reads. |
 | T-832 | A crawl rehearsal at full size, every night | Opus 5.5 | L | CRITICAL | The exit gate of the crawler lane; needs judgement about realistic load. |
 | T-833 | Repair the nightly load and flake runs | Sonnet 5.5 | S | CRITICAL | Small, but it restores the only measurement of the API at size. |
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | HIGH | Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume. |
