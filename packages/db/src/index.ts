@@ -39,12 +39,7 @@ export {
   type SignInDevice,
   type SignInDeviceOutcome,
 } from './known-devices.js';
-export {
-  postingFlag,
-  reportPosting,
-  userKnowsJob,
-  type PostingReportInput,
-} from './posting-reports.js';
+export * from './posting-reports.js';
 export {
   AUTO_FLAG_SIGNALS,
   applicationPostingFlagged,
@@ -136,6 +131,7 @@ export {
   withVerifierTx,
   withListingTx,
   withGuestTx,
+  withStartCountTx,
   NotOrgMemberError,
   type EmployerScope,
   employerSignIn,
@@ -153,6 +149,7 @@ export {
   type AppliedTransition,
   type ApplyTransitionInput,
 } from './applications.js';
+export { markSentByPerson, SelfSentRefusedError, type SelfSentRefusal } from './self-sent.js';
 export {
   approvalIsCurrent,
   approvedAt,
@@ -300,6 +297,8 @@ export * from './role.js';
 export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';
+export * from './event-attend.js';
+export * from './event-book.js';
 export * from './terms-confirmations.js';
 export * from './terms-watch.js';
 export * from './ai-consent.js';
@@ -319,6 +318,7 @@ export * from './application-list.js';
 export * from './switches.js';
 export * from './send-permits.js';
 export * from './send-routes.js';
+export * from './fill-switches.js';
 export * from './route-health.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
@@ -340,7 +340,4 @@ export { APPROVAL_INPUTS } from './approval-inputs.js';
 export * from './email-outcomes.js';
 export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
-export * from './match-rerank.js';
-export * from './visibility-settings.js';
-export * from './employer-search.js';
-export * from './start-lexicon.js';
+export * from './later-exports.js';

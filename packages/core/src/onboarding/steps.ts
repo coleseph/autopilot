@@ -4,16 +4,20 @@
  * derives the resume position from those records alone, so leaving and returning lands on the same
  * step (AC 2). Whether a step's real-world precondition holds (a profile exists, self-ID is
  * answered) is checked by the API service before it records `done`; this module only orders steps.
+ *
+ * T-853 (docs/design/T-853.md D1): titles and place come first, so the first jobs show before any
+ * upload; the AI question still comes before the resume, because reading one needs a model. The
+ * steps after the fact review are asked when they are needed (`when`), not before the first jobs.
  */
 export const ONBOARDING_STEPS = [
   'titles',
   'profile',
+  'targets',
   'ai_consent',
   'resume',
   'fact_review',
   'standard_questions',
   'title_pack',
-  'targets',
   'autonomy',
   'send_approval',
   'inbox',
@@ -44,6 +48,13 @@ export function wentPast(recorded: Iterable<OnboardingStep>, step: OnboardingSte
   return [...recorded].some((k) => ONBOARDING_STEPS.indexOf(k) > at && !claimed.includes(k));
 }
 
+/**
+ * When a step is asked (T-853 D1). `start` steps come before anything else and lead to the first
+ * jobs; `shown` is ticked by the server when the jobs are there; the rest wait for their moment: an
+ * application is prepared, one is about to be sent, or a site needs the person's own browser.
+ */
+export type StepWhen = 'start' | 'shown' | 'first_prepared' | 'first_sent' | 'own_browser';
+
 export interface StepSpec {
   readonly id: OnboardingStep;
   readonly label: string;
@@ -51,33 +62,142 @@ export interface StepSpec {
   readonly specStep: number;
   /** A skippable step can be left for later without blocking the first results. */
   readonly skippable: boolean;
+  readonly when: StepWhen;
+  /** Why the step is asked, in one plain sentence shown with it. */
+  readonly why: string;
+  /** About how long the step takes, for "about N minutes left". Only start steps count. */
+  readonly minutes: number;
 }
 
 export const STEP_SPECS: readonly StepSpec[] = [
-  { id: 'titles', label: 'Pick your titles', specStep: 1, skippable: false },
-  { id: 'profile', label: 'Create your first profile', specStep: 2, skippable: false },
+  {
+    id: 'titles',
+    label: 'Pick your titles',
+    specStep: 1,
+    skippable: false,
+    when: 'start',
+    why: 'We look for jobs with these titles, so the first jobs you see are the kind you want.',
+    minutes: 1,
+  },
+  {
+    id: 'profile',
+    label: 'Create your first profile',
+    specStep: 2,
+    skippable: false,
+    when: 'start',
+    why: 'A profile keeps one kind of search together. We make it for you from your titles.',
+    minutes: 0,
+  },
+  {
+    id: 'targets',
+    label: 'Set your targets',
+    specStep: 6,
+    skippable: false,
+    when: 'start',
+    why: 'Where you can work decides which jobs fit, so we ask it before we show any.',
+    minutes: 1,
+  },
   // Never stored in onboarding_steps: the answer lives on users (T-924), and the API reports this
   // step as done once the user has answered, Allow or Not now alike (D5).
-  { id: 'ai_consent', label: 'Choose how AI is used', specStep: 2, skippable: false },
-  { id: 'resume', label: 'Upload your resume', specStep: 3, skippable: false },
-  { id: 'fact_review', label: 'Review your experience', specStep: 3, skippable: false },
+  {
+    id: 'ai_consent',
+    label: 'Choose how AI is used',
+    specStep: 2,
+    skippable: false,
+    when: 'start',
+    why: 'Reading a resume and writing applications use AI, so you choose before anything is read.',
+    minutes: 0.5,
+  },
+  {
+    id: 'resume',
+    label: 'Upload your resume',
+    specStep: 3,
+    skippable: false,
+    when: 'start',
+    why: 'Every application is written only from what you have really done, so we need it first.',
+    minutes: 2,
+  },
+  {
+    id: 'fact_review',
+    label: 'Review your experience',
+    specStep: 3,
+    skippable: false,
+    when: 'start',
+    why: 'Nothing goes on an application until you have checked it, so you see each fact once.',
+    minutes: 2,
+  },
   {
     id: 'standard_questions',
     label: 'Standard application questions',
     specStep: 4,
     skippable: false,
+    when: 'first_prepared',
+    why: 'Almost every form asks these, so we ask once, when your first application is being prepared.',
+    minutes: 3,
   },
-  { id: 'title_pack', label: 'Questions for your kind of role', specStep: 5, skippable: true },
-  { id: 'targets', label: 'Set your targets', specStep: 6, skippable: false },
-  { id: 'autonomy', label: 'Autonomy and pace', specStep: 7, skippable: false },
+  {
+    id: 'title_pack',
+    label: 'Questions for your kind of role',
+    specStep: 5,
+    skippable: true,
+    when: 'first_prepared',
+    why: 'Forms for your kind of role ask these, so answers come from your own words, not ours.',
+    minutes: 2,
+  },
+  {
+    id: 'autonomy',
+    label: 'Autonomy and pace',
+    specStep: 7,
+    skippable: false,
+    when: 'first_prepared',
+    why: 'Before we prepare more than one application, you choose how many and how fast.',
+    minutes: 1,
+  },
   // Either choice finishes the step (T-955 D14): "Show me each one first" is simply no approval,
   // so the outcome is recorded here and the approval itself lives in send_approvals.
-  { id: 'send_approval', label: 'How should we send applications?', specStep: 7, skippable: false },
+  {
+    id: 'send_approval',
+    label: 'How should we send applications?',
+    specStep: 7,
+    skippable: false,
+    when: 'first_sent',
+    why: 'Nothing is sent without you, so you choose this when your first application is ready to go.',
+    minutes: 1,
+  },
   // Declining Gmail is allowed: the filter-file fallback applies (D-04).
-  { id: 'inbox', label: 'Connect your inbox', specStep: 8, skippable: true },
-  { id: 'extension', label: 'Install the extension', specStep: 9, skippable: true },
-  { id: 'first_results', label: 'Your first matches', specStep: 10, skippable: false },
+  {
+    id: 'inbox',
+    label: 'Connect your inbox',
+    specStep: 8,
+    skippable: true,
+    when: 'first_sent',
+    why: 'Employers answer by email, so this matters once your first application has gone.',
+    minutes: 1,
+  },
+  {
+    id: 'extension',
+    label: 'Install the extension',
+    specStep: 9,
+    skippable: true,
+    when: 'own_browser',
+    why: 'A few sites need your own browser, so this is asked only when a job is on one of them.',
+    minutes: 2,
+  },
+  {
+    id: 'first_results',
+    label: 'Your first matches',
+    specStep: 10,
+    skippable: false,
+    when: 'shown',
+    why: 'The jobs that fit you appear as soon as you have given your titles and place.',
+    minutes: 0,
+  },
 ];
+
+/** The steps asked before anything else, in order (T-853 D1). */
+export const START_STEPS: readonly OnboardingStep[] = STEP_SPECS.filter(
+  (s) => s.when === 'start',
+).map((s) => s.id);
 
 const BY_ID = new Map(STEP_SPECS.map((s) => [s.id, s]));
 
@@ -152,4 +272,31 @@ export function assertCanRecord(
   const view = buildView(outcomes);
   const entry = view.steps.find((s) => s.id === step);
   if (entry?.status === 'upcoming') throw new StepNotAllowedError(step, 'out_of_order');
+}
+
+export interface StartProgress {
+  /** Every start step has an outcome: the first jobs and the rest of the app are open. */
+  readonly done: boolean;
+  /** The number of the current start step, from 1; `of` once the start is done. */
+  readonly step: number;
+  readonly of: number;
+  /** Whole minutes, rounded up, for the start steps still without an outcome. */
+  readonly minutesLeft: number;
+}
+
+/** Where the person stands in the start (T-853 D1, D5): "step 2 of 6, about 4 minutes left". */
+export function startProgress(view: OnboardingView): StartProgress {
+  const status = new Map(view.steps.map((s) => [s.id, s.status]));
+  const open = START_STEPS.filter((id) => {
+    const st = status.get(id);
+    return st !== 'done' && st !== 'skipped';
+  });
+  const first = open[0];
+  const minutes = open.reduce((sum, id) => sum + stepSpec(id).minutes, 0);
+  return {
+    done: first === undefined,
+    step: first === undefined ? START_STEPS.length : START_STEPS.indexOf(first) + 1,
+    of: START_STEPS.length,
+    minutesLeft: Math.ceil(minutes),
+  };
 }

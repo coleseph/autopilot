@@ -58,6 +58,25 @@ export const READING_NOTES: readonly ReadingNote[] = [
     openQuestion:
       "For a lawyer: do Workday's Online Terms of Service reach employers' careers sites on myworkdayjobs.com, and if they do, may we read the pages a careers host lists in its sitemap? Until that is answered, or Workday consents in writing, no reader is built. People can still add a Workday job by its link, and applying there stays with the person (ADR-0003).",
   },
+  {
+    system: 'teamtailor',
+    verdict: 'read',
+    termsUrl: 'https://www.teamtailor.com/en/terms-and-conditions/',
+    termsReadOn: '2026-12-31',
+    termsVersion: 'Terms and conditions for Teamtailor, last update May 2, 2026',
+    robotsUrl: 'https://career.teamtailor.com/robots.txt',
+    robotsReadOn: '2026-12-31',
+    findings: [
+      'The terms are a contract between Teamtailor and its customers and their users. A visitor of a careers site is not a party, and the terms do not mention feeds, robots, crawling or scraping.',
+      'Teamtailor\'s help centre documents the feed (support.teamtailor.com, "RSS feed how-to guide"): add .rss to the jobs page of a careers site; it "consists of metadata that can be shared elsewhere, such as other promotion channels", and "all of the data is publicly available". No key. Parameters per_page and offset; 100 jobs by default.',
+      "The robots.txt of Teamtailor's own careers site disallows /app/, /messages/, /messenger/, /facebook/tab/ and /jobs/internal/ for every agent, and everything for one named agent. /jobs and /jobs.rss are allowed.",
+      'The same robots.txt states "Content-Signal: search=yes, ai-train=no, ai-input=yes". We do not train models on job text.',
+      'The copies of the terms and the help page were stored ones (2026-12-29 and current); robots.txt was read live.',
+    ],
+    reason:
+      "The feed is published for sharing a company's jobs elsewhere, needs no key, and robots.txt allows it. The reader runs in crawl mode, so each careers site's own robots.txt is checked before every request, and applying stays with the person.",
+    openQuestion: null,
+  },
 ];
 
 export function readingNoteOf(system: string): ReadingNote | undefined {

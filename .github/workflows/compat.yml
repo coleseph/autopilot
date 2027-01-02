@@ -137,9 +137,9 @@ jobs:
       fail-fast: false
       matrix:
         target: ${{ fromJSON(needs.targets.outputs.targets) }}
-        # The list is about 35 minutes. Vitest splits it by a hash of the path, so the first shard is
-        # the heavy one: about 14 of the 20 minutes at four shards (measured 12-30).
-        shard: [1, 2, 3, 4]
+        # The list is about 62 minutes. Vitest splits it by a hash of the path, so the shards are uneven:
+        # 10 to more than 20 minutes at four shards, where the first ran into the limit (measured 01-02).
+        shard: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
@@ -190,7 +190,7 @@ jobs:
           cp -r packages/db/migrations /tmp/old/packages/db/migrations
           cd /tmp/old
           pnpm install --frozen-lockfile --ignore-scripts
-          echo "$files" | xargs pnpm exec vitest run --project integration --shard="$SHARD/4"
+          echo "$files" | xargs pnpm exec vitest run --project integration --shard="$SHARD/6"
 
   rollback-rehearsal:
     needs: targets

@@ -24,9 +24,15 @@ function registeredAts(): string[] {
     createAdzunaConnector({ appId: 'x', appKey: 'y' }),
   ];
   const boards = boardConnectors();
-  const names = ['greenhouse', 'lever', 'ashby', 'smartrecruiters', 'recruitee', 'workable'].filter(
-    (ats) => boards.forAts(ats) !== undefined,
-  );
+  const names = [
+    'greenhouse',
+    'lever',
+    'ashby',
+    'smartrecruiters',
+    'recruitee',
+    'workable',
+    'teamtailor',
+  ].filter((ats) => boards.forAts(ats) !== undefined);
   return [...new Set([...names, ...aggregators.map((c) => c.ats)])];
 }
 
@@ -41,7 +47,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 board lane and host (real Pos
 
   it('agrees with the TypeScript mapping for every registered connector', async () => {
     const ats = registeredAts();
-    expect(ats.length).toBeGreaterThanOrEqual(11);
+    expect(ats.length).toBeGreaterThanOrEqual(12);
     for (const kind of [...ats, 'a_careers_page']) {
       for (const url of [null, 'https://Jobs.Example.com/careers?x=1']) {
         const slug = 'Acme';
@@ -62,6 +68,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 board lane and host (real Pos
       `INSERT INTO company_boards (ats, slug, url) VALUES
          ('greenhouse', 'acme', NULL),
          ('recruitee', 'Beta', NULL),
+         ('teamtailor', 'Delta', NULL),
          ('the_muse', 'all', NULL),
          ('careers_page', 'gamma', 'https://careers.gamma.test/jobs')
        RETURNING ats, crawl_lane, host_key`,
@@ -69,6 +76,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 board lane and host (real Pos
     expect(Object.fromEntries(r.rows.map((x) => [x.ats, [x.crawl_lane, x.host_key]]))).toEqual({
       greenhouse: ['ats_feed', 'boards-api.greenhouse.io'],
       recruitee: ['company_site', 'beta.recruitee.com'],
+      teamtailor: ['company_site', 'delta.teamtailor.com'],
       the_muse: ['job_board', 'www.themuse.com'],
       careers_page: ['company_site', 'careers.gamma.test'],
     });
