@@ -477,20 +477,10 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         idempotencyKey,
         needsYouContent(p.applicationId, p.reason),
       ),
-    'notify.export_ready': (message: OutboxMessage<'notify.export_ready'>) =>
-      deliverNotification(
-        deps,
-        message.payload.userId,
-        message.idempotencyKey,
-        exportReadyContent(),
-      ),
-    'notify.billing_blocked': (message: OutboxMessage<'notify.billing_blocked'>) =>
-      deliverNotification(
-        deps,
-        message.payload.userId,
-        message.idempotencyKey,
-        billingBlockedContent(),
-      ),
+    'notify.export_ready': ({ payload: p, idempotencyKey }) =>
+      deliverNotification(deps, p.userId, idempotencyKey, exportReadyContent()),
+    'notify.billing_blocked': ({ payload: p, idempotencyKey }) =>
+      deliverNotification(deps, p.userId, idempotencyKey, billingBlockedContent()),
     'notify.new_sign_in': (message: OutboxMessage<'notify.new_sign_in'>) => {
       const p: OutboxPayload<'notify.new_sign_in'> = message.payload;
       return deliverNotification(

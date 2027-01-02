@@ -118,13 +118,8 @@ async function answerFacts(
   return answers.rows;
 }
 
-/** null when the application has no profile or job (nothing to cover). `utcDayStart` is the start of today in UTC. */
-export async function loadSendFacts(
-  tx: Tx,
-  userId: string,
-  applicationId: string,
-  utcDayStart: Date,
-): Promise<RawSendFacts | null> {
+/** The application with its job, companies, profile and score, and the yes-or-no facts read beside them. */
+async function readHead(tx: Tx, userId: string, applicationId: string): Promise<Head | undefined> {
   const head = await tx.execute<Head>(sql`
     SELECT a.profile_id, a.job_id, j.company_id, dj.company_id AS dup_company_id, m.score,
            co.name AS company_name, dco.name AS dup_company_name,
@@ -155,7 +150,17 @@ export async function loadSendFacts(
       LEFT JOIN companies co ON co.id = j.company_id LEFT JOIN companies dco ON dco.id = dj.company_id
       LEFT JOIN matches m ON m.id = a.match_id LEFT JOIN profiles p ON p.id = a.profile_id
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
-  const h = head.rows[0];
+  return head.rows[0];
+}
+
+/** null when the application has no profile or job (nothing to cover). `utcDayStart` is the start of today in UTC. */
+export async function loadSendFacts(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+  utcDayStart: Date,
+): Promise<RawSendFacts | null> {
+  const h = await readHead(tx, userId, applicationId);
   if (h === undefined || h.profile_id === null) return null;
   const answers = await answerFacts(tx, userId, applicationId);
   const companyIds = [h.company_id, h.dup_company_id].filter((x): x is string => x !== null);
