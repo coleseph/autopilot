@@ -63,4 +63,12 @@ export const NOT_A_QUEUE: readonly string[] = [
   'support_send_routes',
   // T-971: the weekly source-finder report, a report to read, not work that waits.
   'support_source_finder_reports',
+  // T-828 part 3: the crawler page and the board lookup, readings of how the crawl is doing and of
+  // one board the operator asked for. Nothing in them waits for a person; a paused board is the
+  // crawl_paused kind.
+  'support_crawl_backlogs',
+  'support_crawl_board',
+  'support_crawl_measures',
+  'support_crawl_reasons',
+  'support_crawl_worst',
 ];
