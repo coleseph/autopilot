@@ -116,6 +116,8 @@ describe('the log of a queue run', () => {
     expect(sayOf(prep, true)).toBe(
       'wait: it conflicts with main, and main is taken in once the train has landed',
     );
+    // A car of that train: it conflicts with main until its turn comes, and that is nobody's work.
+    expect(sayOf(prep, true, true)).toMatch(/^wait: the train that is landing gives it main/u);
     expect(sayOf({ do: 'merge' }, false)).toBe('ready');
   });
 });
