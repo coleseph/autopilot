@@ -96,14 +96,19 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       else cookies.set(pair.slice(0, i), v);
     }
   };
+  // The app limits each address to 120 requests a minute; this file sends more than that, so the caller's
+  // address changes every 100 requests (the limit itself is tested in its own place).
+  let sent = 0;
   const call = async (
     method: 'GET' | 'POST',
     url: string,
     opts: { body?: unknown; csrf?: string; form?: Record<string, string> } = {},
   ) => {
+    sent += 1;
     const res = await app.inject({
       method,
       url,
+      remoteAddress: `10.0.0.${String(1 + Math.floor(sent / 100))}`,
       headers: {
         cookie: jar(),
         ...(opts.csrf ? { 'x-csrf-token': opts.csrf } : {}),
