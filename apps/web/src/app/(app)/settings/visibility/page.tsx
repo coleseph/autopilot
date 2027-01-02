@@ -1,5 +1,6 @@
 import {
   BLOCK_WARNING,
+  CHANGED_ELSEWHERE_TEXT,
   FACT_LABEL,
   VISIBILITY_FAILURE_TEXT,
   visibilityStatus,
@@ -19,6 +20,7 @@ const NOTICE = {
   saved: 'Saved. The 60 days run from when you first turned this on or last renewed.',
   renewed: 'Renewed for another 60 days.',
   stopped: 'Stopped. Your card was removed.',
+  changed: CHANGED_ELSEWHERE_TEXT,
 } as const;
 
 const FACT_KEYS = Object.keys(FACT_LABEL) as (keyof VisibilityFacts)[];
@@ -47,6 +49,19 @@ function Card({ view }: { readonly view: VisibilityView }) {
   );
 }
 
+function blocksOf(
+  view: VisibilityView,
+  matches: readonly { companyId: string; name: string; source: Block['source'] }[],
+): Block[] {
+  const chosen = new Set(view.blocks.map((b) => b.companyId));
+  return [
+    ...view.blocks.map((b) => ({ ...b, ticked: true })),
+    ...matches
+      .filter((m) => !chosen.has(m.companyId))
+      .map((m) => ({ ...m, ticked: view.status !== 'active' })),
+  ];
+}
+
 function Form({
   view,
   blocks,
@@ -58,6 +73,10 @@ function Form({
 }) {
   return (
     <form action={saveVisibilityAction}>
+      <input type="hidden" name="seenStatus" value={view.status} />
+      {view.blocks.map((b) => (
+        <input key={b.companyId} type="hidden" name={`seen:${b.companyId}`} value="1" />
+      ))}
       <fieldset>
         <legend>What your card shows (your role and level always show)</legend>
         {FACT_KEYS.map((k) => (
@@ -110,22 +129,13 @@ export default async function VisibilityPage({ searchParams }: Props) {
       ? NOTICE[q.visibility as keyof typeof NOTICE]
       : undefined;
   const err = typeof q.error === 'string' && Object.hasOwn(VISIBILITY_FAILURE_TEXT, q.error);
-  if (!view.ok || !sugg.ok)
+  if (!view.ok)
     return (
       <ErrorState
         title="Could not load this page"
-        description={
-          VISIBILITY_FAILURE_TEXT[view.ok ? (sugg.ok ? 'unavailable' : sugg.reason) : view.reason]
-        }
+        description={VISIBILITY_FAILURE_TEXT[view.reason]}
       />
     );
-  const chosen = new Map(view.value.blocks.map((b) => [b.companyId, b]));
-  const blocks: Block[] = [
-    ...view.value.blocks.map((b) => ({ ...b, ticked: true })),
-    ...sugg.value.matches
-      .filter((m) => !chosen.has(m.companyId))
-      .map((m) => ({ ...m, ticked: view.value.status !== 'active' })),
-  ];
   return (
     <>
       <PageHeader
@@ -150,7 +160,19 @@ export default async function VisibilityPage({ searchParams }: Props) {
           </form>
         </div>
       ) : null}
-      <Form view={view.value} blocks={blocks} unmatched={sugg.value.unmatched} />
+      {sugg.ok ? (
+        <Form
+          view={view.value}
+          blocks={blocksOf(view.value, sugg.value.matches)}
+          unmatched={sugg.value.unmatched}
+        />
+      ) : (
+        // Only the block list needs the suggestions: status, renew and stop above stay usable.
+        <ErrorState
+          title="Could not load the companies to hide your card from"
+          description={VISIBILITY_FAILURE_TEXT[sugg.reason]}
+        />
+      )}
     </>
   );
 }

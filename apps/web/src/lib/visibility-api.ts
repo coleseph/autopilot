@@ -18,7 +18,7 @@ export function loadBlockSuggestions(
 export function saveVisibility(
   deps: SupportApiDeps,
   input: Parameters<typeof api.saveVisibility>[1],
-): Promise<Outcome<api.VisibilityView>> {
+): Promise<Outcome<api.VisibilitySave>> {
   return api.saveVisibility((fn) => call(deps, fn), input);
 }
 

@@ -11,6 +11,7 @@ export const MOBILE_SETTINGS_PAGES = [
   'privacy',
   'sending',
   'employer',
+  'visibility',
   'notifications',
 ] as const;
 

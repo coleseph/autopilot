@@ -87,6 +87,7 @@ export const fixtures: Record<string, RouteFixture> = {
       },
       blocks: [],
       warningAcknowledged: true,
+      seen: { status: 'off', blockedCompanyIds: [] },
     },
   },
   'visibility.renew': {},

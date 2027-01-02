@@ -27,7 +27,11 @@ export function registerVisibilityRoutes(app: FastifyInstance): void {
   defineRoute(app, visibilityGet, { handler: (c) => svc().get(tx(c), uid(c)) });
   defineRoute(app, visibilityPut, {
     handler: (c) =>
-      svc().put(tx(c), uid(c), { chosenFacts: c.body.chosenFacts, blocks: c.body.blocks }),
+      svc().put(tx(c), uid(c), {
+        chosenFacts: c.body.chosenFacts,
+        blocks: c.body.blocks,
+        seen: c.body.seen,
+      }),
   });
   defineRoute(app, visibilityRenew, {
     handler: async (c) => {

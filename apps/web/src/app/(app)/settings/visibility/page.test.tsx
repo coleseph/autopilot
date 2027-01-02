@@ -83,4 +83,21 @@ describe('Visibility page (T-975)', () => {
     loads.sugg = { ok: false, reason: 'unavailable' };
     expect(await html()).toContain('not available right now');
   });
+
+  it('T-975 V2: stop and the status stay when only the suggestions fail', async () => {
+    loads.view = view('active');
+    loads.sugg = { ok: false, reason: 'unavailable' };
+    const out = await html();
+    expect(out).toContain('Stop and remove my card');
+    expect(out).toContain('Renew for 60 days');
+    expect(out).toContain('Could not load the companies');
+    expect(out).not.toContain('Save changes');
+  });
+
+  it('T-975 V1: the form carries what the page showed', async () => {
+    loads.view = view('active');
+    const out = await html();
+    expect(out).toContain('name="seenStatus" value="active"');
+    expect(out).toContain('name="seen:c1"');
+  });
 });

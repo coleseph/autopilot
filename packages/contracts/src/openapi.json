@@ -9588,8 +9588,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "put": {
         "operationId": "visibility.put",
@@ -9635,9 +9635,29 @@
                       "additionalProperties": false
                     }
                   },
-                  "warningAcknowledged": { "type": "boolean", "const": true }
+                  "warningAcknowledged": { "type": "boolean", "const": true },
+                  "seen": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": ["off", "active", "expired", "withdrawn"]
+                      },
+                      "blockedCompanyIds": {
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      }
+                    },
+                    "required": ["status", "blockedCompanyIds"],
+                    "additionalProperties": false
+                  }
                 },
-                "required": ["chosenFacts", "blocks", "warningAcknowledged"],
+                "required": ["chosenFacts", "blocks", "warningAcknowledged", "seen"],
                 "additionalProperties": false
               }
             }
@@ -9776,8 +9796,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/visibility/renew": {
@@ -9916,8 +9936,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/visibility/withdraw": {
@@ -10056,8 +10076,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/visibility/block-suggestions": {
@@ -10103,8 +10123,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/practice/voice": {
@@ -11798,6 +11818,7 @@
                                 "(tabs)/more/settings/notifications",
                                 "(tabs)/more/settings/privacy",
                                 "(tabs)/more/settings/employer",
+                                "(tabs)/more/settings/visibility",
                                 "review/[applicationId]"
                               ]
                             },
@@ -11883,6 +11904,7 @@
                                 "(tabs)/more/settings/notifications",
                                 "(tabs)/more/settings/privacy",
                                 "(tabs)/more/settings/employer",
+                                "(tabs)/more/settings/visibility",
                                 "review/[applicationId]"
                               ]
                             },

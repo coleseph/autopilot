@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Candidate visibility (T-975, docs/design/T-975.md section 5): let employers find me, anonymously.
  * Off until the person opts in; the card is coarse and anonymous; every opt-in lasts 60 days and ends
- * on its own; stopping removes the card at once. Self-ID answers never take part. Web first: the phone
- * screen follows with T-975 part 4.
+ * on its own; stopping removes the card at once. Self-ID answers never take part. The phone uses the same
+ * five routes (T-975 part 4b).
  */
 const WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
 
@@ -62,8 +62,19 @@ export const visibilityGet = defineContract({
   method: 'GET',
   path: '/v1/visibility',
   response: VisibilityView,
-  auth: WEB,
+  auth: withMobile(WEB),
 });
+
+/**
+ * What the screen was showing when the person pressed save: the status and the blocked company ids.
+ * The service compares it with the rows under a lock and refuses with a `changed_elsewhere` conflict
+ * when they differ, so an old screen can neither turn visibility back on nor drop a newer block.
+ */
+export const VisibilitySeen = strict({
+  status: z.enum(['off', 'active', 'expired', 'withdrawn']),
+  blockedCompanyIds: z.array(Id).max(200),
+});
+export type VisibilitySeen = z.infer<typeof VisibilitySeen>;
 
 /** Opts in, or changes the facts and the block list of an active visibility (the 60 days stay). */
 export const visibilityPut = defineContract({
@@ -75,9 +86,10 @@ export const visibilityPut = defineContract({
     blocks: z.array(VisibilityBlockInput).max(200),
     /** The person has read that blocking lowers the risk and cannot remove it (design section 1, step 3). */
     warningAcknowledged: z.literal(true),
+    seen: VisibilitySeen,
   }),
   response: VisibilityView,
-  auth: WEB,
+  auth: withMobile(WEB),
 });
 
 export const visibilityRenew = defineContract({
@@ -85,7 +97,7 @@ export const visibilityRenew = defineContract({
   method: 'POST',
   path: '/v1/visibility/renew',
   response: VisibilityView,
-  auth: WEB,
+  auth: withMobile(WEB),
 });
 
 /** Stop: no confirmation step. The card is gone before the response. */
@@ -94,7 +106,7 @@ export const visibilityWithdraw = defineContract({
   method: 'POST',
   path: '/v1/visibility/withdraw',
   response: VisibilityView,
-  auth: WEB,
+  auth: withMobile(WEB),
 });
 
 export const VisibilityBlockSuggestions = strict({
@@ -111,7 +123,7 @@ export const visibilityBlockSuggestions = defineContract({
   method: 'GET',
   path: '/v1/visibility/block-suggestions',
   response: VisibilityBlockSuggestions,
-  auth: WEB,
+  auth: withMobile(WEB),
 });
 
 /** The five routes under one name, so the route table stays under its line limit. */
