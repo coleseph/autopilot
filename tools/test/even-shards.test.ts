@@ -14,6 +14,7 @@ it('T-887: runs every file once, whatever order the files are found in', () => {
   const parts = spread(paths, 6);
   expect(parts.flat().sort()).toEqual([...paths].sort());
   expect(spread([...paths].reverse(), 6)).toEqual(parts);
+  expect(spread([...paths, ...paths], 6)).toEqual(parts);
 });
 
 it('T-887: gives every shard about the same to do', () => {

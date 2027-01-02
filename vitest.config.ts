@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { EvenShards } from './tools/test/even-shards.ts';
+import { EvenShards } from './tools/test/even-shards.js';
 
 // Coverage instrumentation slows the compiler-based tests several times over (T-808).
 const coverageRun = process.argv.includes('--coverage');

@@ -31,7 +31,8 @@ const hash = (path: string): string => createHash('sha1').update(path).digest('h
 export function spread(paths: readonly string[], shards: number): string[][] {
   const parts = Array.from({ length: shards }, () => ({ seconds: 0, paths: [] as string[] }));
   const seconds = (p: string): number => LONG_FILES[p] ?? SHORT;
-  const order = paths
+  // A file that two projects run is one path, and stays in one shard.
+  const order = [...new Set(paths)]
     .map((path) => ({ path, key: hash(path) }))
     .sort((a, b) => seconds(b.path) - seconds(a.path) || (a.key < b.key ? -1 : 1));
   for (const { path } of order) {
