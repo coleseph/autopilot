@@ -8,11 +8,28 @@ import { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fa
 import { z } from 'zod';
 import { html, raw, type Raw } from '../html.js';
 import type { AdminEnv, Ctx } from './env.js';
+import { crawlMeasuresView } from './crawl-measures-view.js';
 import { registerSourceFinder } from './source-finder.js';
 import { layout } from './views.js';
 
+function liftForm(ctx: Ctx, boardId: string): Raw {
+  return html`<form method="post" action="/crawl/clear" class="inline">
+    <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
+    <input type="hidden" name="id" value="${boardId}" />
+    <input
+      name="ticketRef"
+      required
+      pattern="[A-Za-z0-9-]{1,40}"
+      maxlength="40"
+      placeholder="Ticket"
+    />
+    <button>Lift pause</button>
+  </form>`;
+}
+
 async function crawlPage(env: AdminEnv, ctx: Ctx, outcome: Raw | null): Promise<string> {
   const paused = await env.supportTx(ctx, (tx) => tx.listPausedCrawlBoards(200));
+  const measures = await env.supportTx(ctx, (tx) => crawlMeasuresView(tx, Date.now()));
   const rows = paused.map(
     (b) =>
       html`<tr>
@@ -23,26 +40,15 @@ async function crawlPage(env: AdminEnv, ctx: Ctx, outcome: Raw | null): Promise<
         <td>${b.reason}</td>
         <td>${b.pauseCount}</td>
         <td>${b.pausedUntil.toISOString()}</td>
-        <td>
-          <form method="post" action="/crawl/clear" class="inline">
-            <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
-            <input type="hidden" name="id" value="${b.boardId}" />
-            <input
-              name="ticketRef"
-              required
-              pattern="[A-Za-z0-9-]{1,40}"
-              maxlength="40"
-              placeholder="Ticket"
-            />
-            <button>Lift pause</button>
-          </form>
-        </td>
+        <td>${liftForm(ctx, b.boardId)}</td>
       </tr>`,
   );
   return layout(
     ctx,
-    'Paused crawl boards',
-    html`<h1>Paused crawl boards</h1>
+    'Crawler',
+    html`<h1>Crawler</h1>
+      ${measures}
+      <h2>Paused boards</h2>
       <p class="note">
         A site answered the crawler with a bot check or a robots.txt refusal, so its boards wait
         until the date shown (7 days, doubling to 30). Read the site's answer first and never work
@@ -50,6 +56,7 @@ async function crawlPage(env: AdminEnv, ctx: Ctx, outcome: Raw | null): Promise<
         refuses again is paused again. Each lift is recorded in the audit log with your name and the
         ticket.
       </p>
+      <p><a href="/crawl/board">Find a board</a> to recheck, pause, retire or restore it.</p>
       ${outcome ?? raw('')}
       ${
         paused.length === 0

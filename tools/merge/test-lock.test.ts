@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { changedScripts, heldChanges, lockBetween, loosened } from './test-lock.ts';
+import { changedScripts, covers, heldChanges, lockBetween, loosened } from './test-lock.ts';
 
 let dir: string;
 const sh = (...args: string[]): string =>
@@ -149,6 +149,31 @@ describe('the approval print', () => {
     put('packages/db/src/__tests__/m.test.ts', 'it("0095_more", () => { b(); });\n');
     expect(lockBetween('main', save(), dir).print).not.toBe(first);
   });
+
+  it('T-887: an approval covers a generated file that was rebuilt for main, and no edited test', () => {
+    const SNAP = 'infra/test/__snapshots__/snapshot.test.ts.snap';
+    put(SNAP, 'alarm: 1\nhash: a\n');
+    base = save();
+    sh('checkout', '-qb', 'pr');
+    put('apps/a/src/add.test.ts', TEST.replace('toBe(4)', 'toBe(5)'));
+    put(SNAP, 'alarm: 2\nhash: b\n');
+    const approved = save();
+
+    sh('checkout', '-q', 'main');
+    put(SNAP, 'alarm: 1\nhash: c\n');
+    save();
+    sh('checkout', '-q', 'pr');
+    sh('merge', '-q', '-s', 'ours', 'main');
+    put(SNAP, 'alarm: 2\nhash: d\n');
+    const taken = save();
+    expect(lockBetween('main', taken, dir).print).not.toBe(
+      lockBetween('main', approved, dir).print,
+    );
+    expect(covers('main', approved, taken, dir)).toBe(true);
+
+    put('apps/a/src/add.test.ts', TEST.replace('toBe(4)', 'toBe(6)'));
+    expect(covers('main', approved, save(), dir)).toBe(false);
+  }, 30_000);
 
   it('T-887: survives a trace reason whose neighbours changed on main, and moves when its own text does', () => {
     const REASONS = 'docs/plan/trace-reasons.json';

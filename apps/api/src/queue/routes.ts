@@ -2,6 +2,7 @@ import {
   AppError,
   postingsReport,
   queueAccept,
+  rolesApply,
   queueList,
   queueSave,
   queueShelf,
@@ -33,6 +34,10 @@ export function registerQueueRoutes(app: FastifyInstance): void {
   defineRoute(app, queueAccept, {
     ownership: (t, principal, id) => svc().ownsMatch(t, principal.userId, id),
     handler: (c) => svc().accept(tx(c), uid(c), c.params.matchId),
+  });
+  defineRoute(app, rolesApply, {
+    ownership: (t, principal, id) => svc().ownsProfile(t, principal.userId, id),
+    handler: (c) => svc().acceptRole(tx(c), uid(c), c.params.profileId, c.params.roleId),
   });
   // CO-16: ownership means the posting is one the user has a match or an application for.
   defineRoute(app, postingsReport, {

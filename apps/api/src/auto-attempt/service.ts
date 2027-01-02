@@ -13,6 +13,7 @@
  * - `result`: settles the attempt with a closed-shape result. The workflow applies the outcome.
  */
 import { AppError, type AutoBundle } from '@autopilot/contracts';
+import type { UserKey } from '@autopilot/crypto';
 import {
   applyTransition,
   beginSubmitIntent,
@@ -67,6 +68,41 @@ async function flagPilotRun(
       : null;
   if (verdict !== null)
     await flagPilotAttempt(tx, settled.attemptId, verdict, currentOrigin().traceId);
+}
+
+/** Stores a send that went through: the address used, the snapshot, the state and the audit. */
+async function recordSent(
+  tx: Tx,
+  settled: { readonly userId: string; readonly applicationId: string },
+  plainAddressUsed: boolean,
+  key: UserKey,
+): ReturnType<typeof recordPlainAddressUsed> {
+  const app = await loadAutoApplication(tx, settled.userId, settled.applicationId);
+  // Before the snapshot, which keeps what was sent. Only a send that went through proves that the
+  // form takes the plain address, so nothing is noted for any other outcome.
+  const plain = plainAddressUsed
+    ? await recordPlainAddressUsed(tx, settled.userId, settled.applicationId)
+    : null;
+  await snapshotSubmittedApplication(
+    tx,
+    settled.userId,
+    settled.applicationId,
+    app?.formSchemaId ?? null,
+    key,
+  );
+  await applyTransition(tx, {
+    applicationId: settled.applicationId,
+    event: 'submit_succeeded',
+    actor: 'worker:auto_runner',
+    trace: currentOrigin(),
+  });
+  await writeAudit(tx, {
+    userId: settled.userId,
+    actor: 'system:auto_runner',
+    action: 'application.submit.auto',
+    target: { type: 'application', id: settled.applicationId },
+  });
+  return plain;
 }
 
 export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptService {
@@ -170,33 +206,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       // The gate opened after the pre-check above (a concurrent click): no key was fetched, so
       // the snapshot cannot be written. Roll back and let the runner report again.
       if (key === null) throw new AppError('conflict', 'Try again');
-      const app = await loadAutoApplication(tx, settled.userId, settled.applicationId);
-      // Before the snapshot, which keeps what was sent. Only a send that went through proves that the
-      // form takes the plain address, so nothing is noted for any other outcome.
-      const plain =
-        stored.plainAddressUsed === true
-          ? await recordPlainAddressUsed(tx, settled.userId, settled.applicationId)
-          : null;
-      await snapshotSubmittedApplication(
-        tx,
-        settled.userId,
-        settled.applicationId,
-        app?.formSchemaId ?? null,
-        key,
-      );
-      await applyTransition(tx, {
-        applicationId: settled.applicationId,
-        event: 'submit_succeeded',
-        actor: 'worker:auto_runner',
-        trace: currentOrigin(),
-      });
-      await writeAudit(tx, {
-        userId: settled.userId,
-        actor: 'system:auto_runner',
-        action: 'application.submit.auto',
-        target: { type: 'application', id: settled.applicationId },
-      });
-      return plain;
+      return recordSent(tx, settled, stored.plainAddressUsed === true, key);
     });
     if (refused?.first === true) mailAddressRefused.add(1, { outcome: refused.way });
   }

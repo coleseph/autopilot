@@ -10,9 +10,10 @@ export const PAGE_SIZE = 20;
 export const FEED_VIEWS = ['matches', 'saved', 'skipped'] as const;
 export type FeedView = (typeof FEED_VIEWS)[number];
 export const VIEW_LABEL: Record<FeedView, string> = {
-  matches: 'Matches',
+  matches: 'For you',
   saved: 'Saved',
-  skipped: 'Skipped',
+  // The address keeps `view=skipped` so older links still open it.
+  skipped: 'Hidden',
 };
 
 export const FEED_SORTS = ['best', 'newest', 'pay'] as const;
