@@ -8881,6 +8881,10 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             ],
             "Environment": [
               {
+                "Name": "AUTOPILOT_ENV",
+                "Value": "dev",
+              },
+              {
                 "Name": "DB_IAM_AUTH",
                 "Value": "1",
               },
@@ -25889,6 +25893,10 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "/app/migrate.js",
             ],
             "Environment": [
+              {
+                "Name": "AUTOPILOT_ENV",
+                "Value": "prod",
+              },
               {
                 "Name": "DB_IAM_AUTH",
                 "Value": "1",
