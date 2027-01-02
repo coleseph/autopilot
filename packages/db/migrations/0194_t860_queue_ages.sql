@@ -17,6 +17,7 @@ CREATE FUNCTION support_boards_unconfirmed(p_limit integer)
   SET app.push_token_claim = '' SET app.send_pilot = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = '' SET app.drafted_recovery = '' SET app.employer_claims = ''
+  SET app.employer_listing = '' SET app.mail_gate = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -54,7 +55,12 @@ CREATE FUNCTION app_staff_queue_ages()
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.enrich_demand = ''
-  SET app.ops_metrics = ''
+  SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = '' SET app.drafted_recovery = '' SET app.employer_claims = ''
+  SET app.employer_listing = '' SET app.mail_gate = ''
 AS $$
 BEGIN
   IF app_current_user_id() IS NOT NULL OR app_current_system_scope() IS DISTINCT FROM 'ops_metrics' THEN
