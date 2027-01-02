@@ -31,12 +31,11 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
-import { sendPressDeps } from './applications/send-press-wiring.js';
-import { createApplicationsService } from './applications/service.js';
 import { createRevealBudget } from './answers/reveal-budget.js';
 import { createCopySheetService } from './copy-sheet/service.js';
 import {
   autoKillReader,
+  buildApplications,
   buildAutoSends,
   buildBilling,
   buildGmail,
@@ -388,15 +387,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     voice: createVoiceService(),
     events: createEventsService(),
     interviews: createInterviewsService(),
-    applications: createApplicationsService(
-      {
-        adapters: [greenhouse, lever, ashby],
-        allowFixtureHosts: isLocal(cfg.ENV),
-        sendPress: sendPressDeps(switches.autoKilled, isLocal(cfg.ENV)),
-        selfSent: { db, keys: keyring },
-      },
-      { db, keys: keyring },
-    ),
+    applications: buildApplications(ctx, { db, keys: keyring }, switches.autoKilled),
     documents,
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
     queue: createQueueService(),
