@@ -212,6 +212,20 @@ export function runsOn(workflow: string, sha: string): Run[] {
 export const runOf = (workflow: string, sha: string): Run | undefined =>
   runsOn(workflow, sha).at(-1);
 
+const Jobs = z.object({
+  jobs: z.array(
+    z.object({
+      name: z.string(),
+      steps: z.array(z.object({ name: z.string(), conclusion: z.string().nullable() })).default([]),
+    }),
+  ),
+});
+export type Job = z.infer<typeof Jobs>['jobs'][number];
+
+/** The jobs of a run's newest attempt, also of one that has not finished. */
+export const jobsOf = (run: number): Job[] =>
+  api(Jobs, `actions/runs/${run}/jobs?filter=latest&per_page=100`).jobs;
+
 /** Runs the failed jobs of a run again. */
 export function rerun(id: number): void {
   api(z.unknown(), `actions/runs/${id}/rerun-failed-jobs`, ['-X', 'POST']);
