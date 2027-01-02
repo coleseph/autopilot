@@ -53,4 +53,26 @@ describe('sendHowOf (T-962 AC 3)', () => {
       expect(['fill_you_submit', 'fill_steps', 'cannot_fill']).toContain(result);
     }
   });
+
+  const placed = (outcome: 'manual' | 'click', code: PlacementReasonCode) =>
+    sendHowOf({
+      outcome,
+      lane: outcome === 'manual' ? 'manual' : 'one_tap',
+      reasons: [{ code, outcome, category: null, message: '' }],
+      provisional: false,
+      policyVersion: 'lane-v2',
+    });
+
+  it.each([
+    'policy_input_invalid',
+    'ats_manual_only',
+    'ats_unsupported',
+    'assessment_required',
+    'form_unknown',
+    'terms_bar_automation',
+  ] as const)('a manual placement for %s means we cannot fill it in', (code) => {
+    expect(placed('manual', code)).toBe('cannot_fill');
+    // The same code on a placement that is not manual never says so.
+    expect(placed('click', code)).toBe('fill_you_submit');
+  });
 });
