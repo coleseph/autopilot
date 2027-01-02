@@ -81,7 +81,7 @@ import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
-import { runSavedSearchMatch } from '../saved-search/match.js';
+import { runSavedSearchBoards, runSavedSearchMatch } from '../saved-search/match.js';
 import { runSavedSearchNotify } from '../saved-search/notify.js';
 import { runEventOfferSweep } from '../events/offer-sweep.js';
 import { runEventReminders } from '../events/reminders.js';
@@ -156,6 +156,7 @@ function savedSearchJob(w: Pick<WorkerWiring, 'data' | 'savedSearchMatch'>): Sch
     'saved_search.match': {
       run: async (signal) => {
         await runSavedSearchMatch({ data: w.data }, { signal });
+        await runSavedSearchBoards({ data: w.data }, { signal });
       },
     },
     'saved_search.notify': {

@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'feec3af67bc1901d60c3d99a1679582c75ead753168e068cdda394d8163aecd9';
+export const REGISTER_HASH = 'b763bcec9b96143e8ee6f646e3b17481cc290657a9d6f891abbb8b0d3fc262b3';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -10707,6 +10707,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'boards_checked_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -10760,6 +10765,33 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'pushed_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'saved_search_boards',
+    owner: 'system',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'search_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'roles',
         cls: 'S1',
         flags: '',
       },

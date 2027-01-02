@@ -366,6 +366,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Job search: the person’s own new-match alerts (T-963)',
   },
+  saved_search_boards: {
+    side: 'candidate',
+    why: 'Job search: the boards a person’s live searches cover, read only by the crawl demand check (T-963)',
+  },
   employer_answers: {
     side: 'candidate',
     why: 'Apply engine: the person’s own current employer and whether to apply there (T-998)',
