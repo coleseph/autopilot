@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '7d44b76fd9f6edf3fc768b8862f5a3c7d8a787e643359a62134cda49f169726d';
+export const REGISTER_HASH = '9d1b56a339389f2ff8dee70587ed22cfb9355bbb7fbae6efc2d2dc65c1520ea6';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1853,6 +1853,13 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'staff_users.session_epoch': { cls: 'S0', flags: '' },
   'staff_users.terms_confirmer': { cls: 'S0', flags: '' },
   'staff_users.updated_at': { cls: 'S0', flags: '' },
+  'start_role_cards.company': { cls: 'S0', flags: '' },
+  'start_role_cards.pay_max': { cls: 'S0', flags: '' },
+  'start_role_cards.pay_min': { cls: 'S0', flags: '' },
+  'start_role_cards.place': { cls: 'S0', flags: '' },
+  'start_role_cards.posted_at': { cls: 'S0', flags: '' },
+  'start_role_cards.role_id': { cls: 'S0', flags: '' },
+  'start_role_cards.title': { cls: 'S0', flags: '' },
   'start_roles.first_listed_at': { cls: 'S0', flags: '' },
   'start_roles.hidden': { cls: 'S0', flags: '' },
   'start_roles.in_us': { cls: 'S0', flags: '' },

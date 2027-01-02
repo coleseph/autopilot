@@ -200,6 +200,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'global read model; deleted with its search row (cascade)' },
   },
   {
+    table: 'start_role_cards',
+    register: 'a view over start_roles and the posting tables: no copy is kept',
+    rule: {
+      kind: 'keep',
+      reason: 'a view: it stores nothing, its rows go with the tables it reads',
+    },
+  },
+  {
     table: 'job_search',
     register: 'rebuilt from jobs; deleted when the role closes',
     rule: {
