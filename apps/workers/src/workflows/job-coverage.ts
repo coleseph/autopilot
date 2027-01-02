@@ -80,6 +80,10 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
       'a loop of the employer worker (employer-main.ts): its database login may not open the job engine',
     owner: 'T-966',
   },
+  runRetiredBoardClose: {
+    reason: 'a step of the crawl.measures job, run after the measures pass',
+    owner: 'T-828',
+  },
   runListingTick: {
     reason:
       'a loop of the employer worker (employer-main.ts): its database login may not open the job engine',

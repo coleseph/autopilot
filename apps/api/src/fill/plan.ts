@@ -75,19 +75,21 @@ async function decryptRefs(
   const refs = new Map<string, RefValue>();
   for (const r of rows) {
     if (r.enc !== null) {
+      // T-1014: the person's own address for replies is sealed, and S2 as their plain one is.
+      if (r.enc.at.table === 'mail_addresses') {
+        const value = decryptField<string>(key, r.enc.at, r.enc.ciphertext);
+        refs.set(r.ref, { value, sensitivity: r.sensitivity, intent: r.intentKey });
+        continue;
+      }
       if (r.sensitivity !== 'S3' || !allowedS3.has(r.ref)) continue;
       // Audited in the transaction that reads it; a failed audit write aborts the plan.
       await writeAudit(tx, {
         userId,
         actor: `user:${userId}`,
         action: 'answers.s3_fill_read',
-        target: { type: 'answer', id: r.enc.rowId },
+        target: { type: 'answer', id: r.enc.at.rowId },
       });
-      const value = decryptField<string | string[]>(
-        key,
-        { userId, table: 'answers', column: 'enc_value', rowId: r.enc.rowId },
-        r.enc.ciphertext,
-      );
+      const value = decryptField<string | string[]>(key, r.enc.at, r.enc.ciphertext);
       refs.set(r.ref, { value, sensitivity: 'S3', intent: r.intentKey });
     } else if (r.value !== null && r.sensitivity !== 'S3') {
       refs.set(r.ref, { value: r.value, sensitivity: r.sensitivity, intent: r.intentKey });

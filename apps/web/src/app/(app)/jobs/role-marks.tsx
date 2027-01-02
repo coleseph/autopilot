@@ -32,11 +32,12 @@ function MarkButton({
   );
 }
 
-/** Save and Hide under a result. */
-export function MarkButtons({ roleId }: { roleId: string }) {
+/** Save (or, once saved, the way back) and Hide under a result. Hide only takes it out of search. */
+export function MarkButtons({ roleId, saved }: { roleId: string; saved: boolean }) {
   return (
     <Cluster>
-      <MarkButton roleId={roleId} kind="saved" on />
+      {saved ? <span>Saved</span> : null}
+      <MarkButton roleId={roleId} kind="saved" on={!saved} />
       <MarkButton roleId={roleId} kind="hidden" on />
     </Cluster>
   );
