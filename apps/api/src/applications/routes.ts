@@ -7,6 +7,7 @@ import {
   applicationsReview,
   applicationsReviewApprove,
   applicationsReviewApproveCover,
+  applicationsMarkSent,
   applicationsReviewEdit,
   applicationsReviewSkip,
   applicationsSendPress,
@@ -110,6 +111,10 @@ export function registerApplicationRoutes(app: FastifyInstance): void {
         ]);
       return { result };
     },
+  });
+  defineRoute(app, applicationsMarkSent, {
+    ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),
+    handler: (c) => svc.markSent(need(c.principal, 'principal').userId, c.params.applicationId),
   });
   defineRoute(app, applicationsReviewEdit, {
     ownership: (t: UserTx, p: Principal, id: string) => svc.ownsApplication(t, p.userId, id),

@@ -56,7 +56,7 @@ async function tick(name: string, b: BoardRef) {
 }
 
 describe('registry', () => {
-  it('serves the six ATSs with valid terms flags and licence notes', () => {
+  it('serves the seven ATSs with valid terms flags and licence notes', () => {
     const reg = boardConnectors();
     expect(reg.sources().map((s) => s.key)).toEqual([
       'greenhouse_api',
@@ -65,6 +65,7 @@ describe('registry', () => {
       'smartrecruiters_api',
       'recruitee_api',
       'workable_api',
+      'teamtailor_rss',
     ]);
     for (const s of reg.sources()) expect(TermsFlagsSchema.parse(s.terms).source).toBe(s.key);
   });

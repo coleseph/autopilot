@@ -425,6 +425,8 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     expect(agentQueue.body).toContain('Nothing is waiting');
     expect(agentQueue.body).not.toContain('<code>');
     expect((await call('GET', '/boards')).statusCode).toBe(403);
+    // T-971: nor the source finder's report.
+    expect((await call('GET', '/crawl/sources')).statusCode).toBe(403);
     expect(
       (await call('POST', '/crawl/clear', { form: { id: grantId, ticketRef: 'X-1' } })).statusCode,
     ).toBe(403);
@@ -631,6 +633,31 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       (await call('POST', '/send-routes', { form: { audience: 'everyone' } })).statusCode,
     ).toBe(404);
     await setSendRouteAgeForTest(ctx.pool, { ...held, audience: 'nobody', changedHoursAgo: 0 });
+    // T-971 D6: the same administrator reads the source finder's weekly figures.
+    await ctx.pool.query(
+      `INSERT INTO source_finder_reports (week_start, figures) VALUES ('2026-12-21', $1::jsonb)`,
+      [
+        JSON.stringify({
+          weekStart: '2026-12-21',
+          added: { homepage: 4 },
+          rejected: { homepage: { no_jobs: 2 }, common_crawl: { 'not_live<script>': 1 } },
+          duplicates: 3,
+          moved: 1,
+          dead: { homepage: { accepted: 20, dead: 5 } },
+          budget: {
+            homepage: { runs: 28, requests: 900, bytes: 2_500_000, maxRequests: 60, maxBytes: 1 },
+          },
+        }),
+      ],
+    );
+    const sources = await call('GET', '/crawl/sources');
+    expect(sources.statusCode).toBe(200);
+    expect(sources.body).toContain('Week of 2026-12-21');
+    expect(sources.body).toContain('no_jobs 2');
+    expect(sources.body).toContain('25% (5 of 20)');
+    expect(sources.body).toContain('28 runs, 900 requests, 2.5 MB');
+    expect(sources.body).toContain('Duplicates found: 3.');
+    expect(sources.body).not.toContain('<script>');
     const list = await call('GET', '/crawl');
     expect(list.statusCode).toBe(200);
     expect(list.body).toContain(id);

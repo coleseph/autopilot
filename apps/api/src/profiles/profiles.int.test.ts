@@ -48,6 +48,7 @@ import {
   fakePrivacy,
   fakeSendApproval,
   fakeCurrentEmployer,
+  fakeRoleMarks,
   fakeSavedSearches,
   fakeCompanyPages,
   testConfig,
@@ -161,6 +162,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         companyPages: fakeCompanyPages,
         sendApproval: fakeSendApproval,
         currentEmployer: fakeCurrentEmployer,
+        roleMarks: fakeRoleMarks,
         savedSearches: fakeSavedSearches,
         catalog: createCatalogService(),
         jobSearch: createJobSearchService({
