@@ -21,3 +21,7 @@ export const paySql = (which: 'min' | 'max', alias?: string): string => {
 };
 export const PAY_MIN = sql.raw(paySql('min'));
 export const PAY_MAX = sql.raw(paySql('max'));
+
+/** Pay the posting gave itself: in a field of its own, in its text, or typed by the employer (T-968). */
+export const isStatedPay = (source: string | null): boolean =>
+  source === 'ats' || source === 'text' || source === 'employer';

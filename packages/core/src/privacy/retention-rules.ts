@@ -882,6 +882,17 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'event_waitlist',
+    register: '90 days after the event ends',
+    rule: {
+      kind: 'after_parent',
+      parent: 'events',
+      via: 'event_id',
+      column: 'ends_at',
+      duration: { amount: 90, unit: 'days' },
+    },
+  },
+  {
     table: 'employer_jobs',
     register: 'with the organisation; removed with it, by hand',
     rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
@@ -924,9 +935,29 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'user_role_marks',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'saved_search_alerts',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'mail_addresses',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'mail_rule_targets',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'mail_address_hashes',
+    register: 'for good: an address is never given twice',
+    rule: { kind: 'keep', reason: 'a keyed hash without a person, so that nobody gets it again' },
   },
   {
     table: 'employer_answers',
@@ -967,11 +998,6 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'one row per host, overwritten; holds no user data' },
   },
   {
-    table: 'detail_request_windows',
-    register: '24 hours after its last change',
-    rule: { kind: 'age', column: 'updated_at', duration: { amount: 24, unit: 'hours' } },
-  },
-  {
     table: 'posting_detail_queue',
     register: 'until the detail is read, or its job or board is removed',
     rule: {
@@ -1006,6 +1032,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'source_candidates',
     register: 'kept',
     rule: { kind: 'keep', reason: 'the history of the source registry; holds no user data' },
+  },
+  {
+    table: 'source_finder_reports',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'weekly counts of the source finder; holds no user data' },
   },
   {
     table: 'source_finder_runs',

@@ -12,6 +12,7 @@ import {
   employerAffiliationList,
   employerAffiliationRequest,
 } from './employer-affiliations.js';
+import { employerClaimCreate } from './employer-claims.js';
 import { employerSearchCards } from './employer-search.js';
 import { withEmployerTx } from './tx.js';
 import { sql } from 'drizzle-orm';
@@ -178,5 +179,27 @@ describe.skipIf(DATABASE_URL === undefined)('T-836 affiliations', () => {
         ),
       ),
     ).rejects.toSatisfy(refused(/org_not_verified/));
+  });
+
+  it('T-836: a student organisation cannot open a domain claim, and an employer still can', async () => {
+    const student = await org('student_org', ids.b1);
+    await expect(
+      as(ids.b1, student, (tx) =>
+        employerClaimCreate(
+          tx,
+          { domain: 'club.example', method: 'dns', tokenHash: Buffer.alloc(32, 2) },
+          TRACE,
+        ),
+      ),
+    ).rejects.toSatisfy(refused(/no domain claim/));
+    const employer = await org('employer', ids.a1);
+    const made = await as(ids.a1, employer, (tx) =>
+      employerClaimCreate(
+        tx,
+        { domain: 'acme-t836.example', method: 'dns', tokenHash: Buffer.alloc(32, 3) },
+        TRACE,
+      ),
+    );
+    expect(made.kind).toBe('created');
   });
 });

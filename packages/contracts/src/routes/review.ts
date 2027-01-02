@@ -220,6 +220,7 @@ export const SendPressRefusal = z.enum([
   'terms',
   'form_not_ready',
   'answers_open',
+  'employer_confirm_needed',
   'needs_own_browser',
 ]);
 export type SendPressRefusal = z.infer<typeof SendPressRefusal>;
@@ -286,6 +287,21 @@ export const applicationsReviewSkip = defineContract({
   params: strict({ applicationId: Id }),
   body: strict({ clientKey: ClientKey, reason: SkipReasonSchema }),
   response: z.object({ state: z.literal('skipped') }),
+  auth: withMobile(applicationOwner),
+});
+
+/**
+ * T-1021: "I sent it myself". From the application page and the copy sheet, on web and phone. The
+ * answer says `submitted`; the record shows it as "sent, you told me" and never as confirmed by the
+ * site. Refused (409 `conflict`, detail `{ path: "state", code }`) while the application is being sent,
+ * and while a question that a running step waits for is still open. Undo is `applications.undo_submit`.
+ */
+export const applicationsMarkSent = defineContract({
+  id: 'applications.markSent',
+  method: 'POST',
+  path: '/v1/applications/:applicationId/mark-sent',
+  params: strict({ applicationId: Id }),
+  response: z.object({ state: z.literal('submitted') }),
   auth: withMobile(applicationOwner),
 });
 

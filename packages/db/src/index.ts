@@ -129,6 +129,7 @@ export {
   type Tx,
   withEmployerTx,
   withVerifierTx,
+  withListingTx,
   withGuestTx,
   withStartCountTx,
   NotOrgMemberError,
@@ -137,6 +138,7 @@ export {
   type EmployerSignInInput,
 } from './tx.js';
 export * from './employer-product.js';
+export * from './employer-listing.js';
 export {
   applyTransition,
   ApplicationNotFoundError,
@@ -147,6 +149,7 @@ export {
   type AppliedTransition,
   type ApplyTransitionInput,
 } from './applications.js';
+export { markSentByPerson, SelfSentRefusedError, type SelfSentRefusal } from './self-sent.js';
 export {
   approvalIsCurrent,
   approvedAt,
@@ -281,7 +284,6 @@ export * from './interview-invitations.js';
 export * from './prep-packs.js';
 export * from './story-bank.js';
 export * from './queue.js';
-export * from './detail-requests.js';
 export {
   loadShelf,
   setMatchSaved,
@@ -295,6 +297,8 @@ export * from './role.js';
 export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';
+export * from './event-attend.js';
+export * from './event-book.js';
 export * from './terms-confirmations.js';
 export * from './terms-watch.js';
 export * from './ai-consent.js';
@@ -333,6 +337,7 @@ export {
 export { bootstrap, bootstrapDatabase, bootstrapStatements, MIGRATOR_LOGIN } from './bootstrap.js';
 export * from './rendered-artifacts.js';
 export { APPROVAL_INPUTS } from './approval-inputs.js';
+export * from './mail-addresses.js';
 export * from './email-outcomes.js';
 export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';

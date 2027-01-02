@@ -384,3 +384,23 @@ export async function skipMatch(
     RETURNING id`);
   return res.rows.length > 0;
 }
+
+/** At most this many postings move to the front of the detail queue per queue view (T-821 D5). */
+export const DETAIL_REQUESTS_PER_VIEW = 20;
+
+/**
+ * T-821: asks the crawl to read these jobs' forms first. Runs in the user's transaction; the
+ * definer function acts only on jobs this user has a match for. Returns how many rows moved.
+ */
+export async function requestPostingDetails(tx: Tx, jobIds: readonly string[]): Promise<number> {
+  // In id order, as every writer of the queue locks its rows: two views never wait on each other.
+  const ids = [...new Set(jobIds.slice(0, DETAIL_REQUESTS_PER_VIEW))].sort();
+  if (ids.length === 0) return 0;
+  const res = await tx.execute<{ moved: boolean }>(sql`
+    SELECT app_request_posting_detail(x.id) AS moved
+      FROM unnest(ARRAY[${sql.join(
+        ids.map((i) => sql`${i}::uuid`),
+        sql`, `,
+      )}]) AS x(id)`);
+  return res.rows.filter((r) => r.moved).length;
+}

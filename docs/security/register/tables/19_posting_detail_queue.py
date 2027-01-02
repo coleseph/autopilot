@@ -14,7 +14,3 @@ table("posting_detail_queue", "Discovery", "global", "T-821",
     ("lease_seq", "S0", "", "from the sequence posting_detail_lease_seq"),
     ("leased_by", "S0", "", "worker id"), ("lease_until", "S0")],
     note="Crawl state: which postings still need their form, pay or text read. Holds no user data.")
-table("detail_request_windows", "Discovery", "user", "T-821", "24 hours after its last change", U(
-    ("window_start", "S1", "", "when the person's current window began"),
-    ("moved", "S1", "", "postings this person moved to the front of the detail queue in the window; never which ones")),
-    note="One row per person, written only by requestPostingDetails in the person's own transaction. It holds a count and times, no job ids.")

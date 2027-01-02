@@ -49,8 +49,13 @@ export const DEFINER_GATES = [
   'app.detail_request',
   // T-991: opens one live invite code to app_invite_redeem (migration 0130).
   'app.invite_redeem',
+  // T-968 part 4: opens employer jobs, organisations and their domains to the listing worker's
+  // functions (migration 0148), which belong to no organisation.
+  'app.employer_listing',
   // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
   'app.job_archive',
+  // T-1014: opens the reply addresses to the gate's two functions and to the claim of a new one.
+  'app.mail_gate',
   'app.drafted_recovery',
   'app.employer_claims',
   // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.

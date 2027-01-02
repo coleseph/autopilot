@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-182 tables, 2008 columns: 5 S3, 105 S2, 1072 S1, 826 S0.
+187 tables, 2049 columns: 5 S3, 111 S2, 1100 S1, 833 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -175,7 +175,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
-| [`detail_request_windows`](#detail_request_windows) | Discovery | user | yes | S1 | T-821 | 24 hours after its last change |
 | [`employer_answers`](#employer_answers) | Apply engine | user | yes | S2 | T-998 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`guest_starts`](#guest_starts) | Start chat | system | yes | S2 | T-863 | 24 hours after the last action |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
@@ -188,10 +187,15 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_permissions`](#employer_permissions) | Employer | system | yes | S1 | T-967 | kept as proof after withdrawal, removed with the organisation, by hand |
 | [`employer_claimed_jobs`](#employer_claimed_jobs) | Employer | system | yes | S1 | T-967 | kept with the organisation, removed with it, by hand |
 | [`employer_link_requests`](#employer_link_requests) | Employer | system | yes | S1 | T-967 | 90 days after it ends, then removed |
+| [`mail_addresses`](#mail_addresses) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`mail_rule_targets`](#mail_rule_targets) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`mail_address_hashes`](#mail_address_hashes) | Inbox | system | yes | S2 | T-1014 | for good: an address is never given twice |
+| [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
+| [`source_finder_reports`](#source_finder_reports) | Discovery | global | no | S0 | T-971 | kept |
 | [`fill_switches`](#fill_switches) | Platform | system | yes | S1 | T-754 | kept |
 | [`fill_pilot_results`](#fill_pilot_results) | Platform | system | yes | S1 | T-754 | kept |
 | [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -203,6 +207,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`event_registrations`](#event_registrations) | Events | user | yes | S1 | T-837 | 12 months after it was made, for the met list |
 | [`event_slots`](#event_slots) | Events | system | yes | S1 | T-837 | 90 days after the event ends |
 | [`event_bookings`](#event_bookings) | Events | user | yes | S2 | T-837 | 90 days after the event ends |
+| [`event_waitlist`](#event_waitlist) | Events | user | yes | S1 | T-837 | 90 days after the event ends |
 
 ## 3. Columns by table
 
@@ -249,6 +254,7 @@ Owner **user** · RLS **yes** · item T-101 · retention: until the user deletes
 | `notification_prefs` | S1 |  | jsonb |
 | `quiet_hours` | S1 |  |  |
 | `default_autonomy` | S1 |  | manual \| one_tap \| auto; auto needs step-up MFA |
+| `reply_address` | S1 |  | application \| forwarding: the address forms get for employers' replies (T-1014); null is the plain one |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -384,6 +390,8 @@ Owner **user** · RLS **yes** · item T-204 · retention: until the user deletes
 | `work_modes` | S1 |  |  |
 | `work_types` | S1 |  | permanent \| contract \| internship (T-869) |
 | `relocation_ok` | S2 |  |  |
+| `career_stage` | S1 |  | student \| recent_graduate \| working \| between_jobs \| changing_field (T-854) |
+| `graduation_month` | S2 |  | YYYY-MM the person finishes or finished; kept, exported and deleted with the profile (T-854) |
 | `company_sizes` | S1 |  |  |
 | `industries` | S1 |  |  |
 | `excluded_company_ids` | S1 |  |  |
@@ -2802,6 +2810,10 @@ RLS: the current organisation; owners and recruiters write; status and the live 
 | `checked_at` | S0 |  |  |
 | `closed_at` | S0 |  |  |
 | `closed_hold_codes` | S1 |  | the hold a job had when it was closed; reopening puts it back |
+| `check_tried_at` | S0 |  |  |
+| `hold_findings` | S1 |  | what the checks matched: codes and question ids, never the words |
+| `cleared_codes` | S1 |  | hold codes staff cleared, for one revision |
+| `cleared_revision` | S0 |  |  |
 | `created_by` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
@@ -3211,21 +3223,6 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
 
-#### detail_request_windows
-
-Owner **user** · RLS **yes** · item T-821 · retention: 24 hours after its last change
-
-One row per person, written only by requestPostingDetails in the person's own transaction. It holds a count and times, no job ids.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  | uuid v7 |
-| `user_id` | S1 |  | RLS key |
-| `window_start` | S1 |  | when the person's current window began |
-| `moved` | S1 |  | postings this person moved to the front of the detail queue in the window; never which ones |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
 ### Apply engine
 
 #### employer_answers
@@ -3460,7 +3457,71 @@ RLS: the current organisation reads. Read by the link worker (T-967 part 2).
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
+### Inbox
+
+#### mail_addresses
+
+Owner **user** · RLS **yes** · item T-1014 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1014: way 1 and way 2 of T-1013. Leaves with the account; only the hash in mail_address_hashes stays.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `way` | S1 |  | application (employers write to it) \| forwarding (the person's own rule sends copies to it) |
+| `domain` | S1 |  | the mail domain it is on; a second one stands in reserve |
+| `enc_address` | S2 | EN | the address, sealed with the person's key |
+| `address_hash` | S2 | H | keyed hash the gate finds it by |
+| `mailbox_hash` | S2 | H | forwarding only: keyed hash of the person's own mailbox, without a tag |
+| `state` | S1 |  | active \| paused \| closed |
+| `replaced_at` | S1 |  | a newer one exists; an application address still accepts mail |
+| `closed_at` | S1 |  |  |
+| `drop_day` | S1 |  | the UTC day the two counts are for |
+| `drops_own` | S1 |  | copies dropped that day which the person's own mailbox provably sent |
+| `drops_other` | S1 |  | every other copy dropped that day; never counts toward a pause |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### mail_rule_targets
+
+Owner **user** · RLS **yes** · item T-1014 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1014: a forwarded copy is stored only when it is addressed to one of these. Old tags stay, because employers answer to the tag they were given.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `jobs_hash` | S2 | H | keyed hash of a +jobs address that was put on a form |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### mail_address_hashes
+
+Owner **system** · RLS **yes** · item T-1014 · retention: for good: an address is never given twice
+
+Written only by app_mail_address_claim, which also makes the mail_addresses row. No application role reads it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `address_hash` | S2 | H | keyed hash of an address we gave out; no person, no time |
+
 ### Job search
+
+#### user_role_marks
+
+Owner **user** · RLS **yes** · item T-962 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-962: the mark stays on the role the person acted on. At most 500 marks per person (service).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `role_id` | S0 |  | the job role marked |
+| `kind` | S1 |  | saved \| hidden |
+| `created_at` | S1 |  |  |
 
 #### saved_searches
 
@@ -3545,6 +3606,19 @@ One row per finder run. Holds no user data.
 | `stop_reason` | S0 |  | done, requests, bytes, time, lease_lost or error |
 | `leased_by` | S0 |  | worker id holding the run |
 | `lease_until` | S0 |  |  |
+
+#### source_finder_reports
+
+Owner **global** · RLS **no** · item T-971 · retention: kept
+
+One row per week. Counts only. Kept, so one week can be compared with the last.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `week_start` | S0 |  | the Monday (UTC) the week starts |
+| `figures` | S0 |  | counts by finder and reason, dead share, budget use; no address, company or user |
+| `created_at` | S0 |  |  |
 
 ### Platform
 
@@ -3759,6 +3833,25 @@ Writes only through the booking definer (T-837 part 3); the employer role holds 
 | `joined_to` | S1 |  | the first row of a longer talk |
 | `first_name` | S2 | U | typed by the student for a mentor chat only |
 | `intro` | S2 | U | typed by the student for a mentor chat only |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### event_waitlist
+
+Owner **user** · RLS **yes** · item T-837 · retention: 90 days after the event ends
+
+Writes only through the waitlist definers (T-837 part 3b); the employer role holds no grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `event_id` | S1 |  |  |
+| `target_kind` | S1 |  | event \| slot \| mentor_slot \| seat |
+| `target_id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `seq` | S1 |  | the order places are offered in |
+| `state` | S1 |  | waiting \| offered \| taken \| passed \| left \| expired |
+| `offer_ends_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

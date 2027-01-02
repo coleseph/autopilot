@@ -145,6 +145,18 @@ describe.skipIf(DATABASE_URL === undefined)('proposed moved boards go through th
     expect(await proposals()).toEqual([{ ats: 'greenhouse', slug: 'acme', status: 'accepted' }]);
   });
 
+  it('a proposal for a board that was accepted and has since been retired is closed, not left open', async () => {
+    const old = await retired();
+    await propose(old, 'greenhouse', 'acme');
+    await check();
+    // The accepted board is retired, and the same address is proposed again.
+    await tdb.pool.query(`UPDATE company_boards SET retired_at = now() WHERE ats = 'greenhouse'`);
+    await tdb.pool.query(`UPDATE board_proposals SET status = 'open'`);
+    const again = await check();
+    expect(again).toMatchObject({ checked: 0, accepted: 0 });
+    expect(await proposals()).toEqual([{ ats: 'greenhouse', slug: 'acme', status: 'dismissed' }]);
+  });
+
   it('a proposal that duplicates a live board is closed after one run, and the next run reads the proposals behind it', async () => {
     const old = await retired();
     // Acme's live board under another address, with the jobs every `dup-` board lists.

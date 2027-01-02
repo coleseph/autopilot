@@ -306,6 +306,13 @@ describe('T-1014 AC 9: what pages', () => {
     for (const a of alarms) expect(a['AlarmActions']).toHaveLength(1);
   });
 
+  it('one message of either way judged without the database is enough to page', () => {
+    const blind = alarms.find((a) => a['AlarmName'] === 'autopilot-prod-job-mail-gate-blind');
+    const metrics = JSON.stringify(blind?.['Metrics']);
+    for (const reason of ['no_record_kept', 'no_record_stopped']) expect(metrics).toContain(reason);
+    expect(blind).toMatchObject({ Threshold: 0, EvaluationPeriods: 1 });
+  });
+
   it('any role but the two mail services that uses the key, and no AWS service that must', () => {
     const [filter] = Object.values(prod.findResources('AWS::Logs::MetricFilter')) as {
       Properties: { FilterPattern: unknown };

@@ -9,9 +9,6 @@ docs/security/tools/check.py (S8) fails when the rendered text no longer matches
 version. To fix the failure you either revert the change, or bump the version and add its digest. If the change
 is only wording, update the current version's digest instead and say so in the commit message.
 
-After the first deploy, any change to the approval text must raise SEND_APPROVAL_VERSION, because an approval
-stores only the version it was given under, never the text.
-
 PENDING_COUNSEL stays True until counsel has reviewed this wording (docs/legal/review.json).
 """
 
