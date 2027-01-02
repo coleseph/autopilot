@@ -54,6 +54,8 @@ DNSSEC: when the zone answers from the new name servers, take the DS record from
 
 ## 4. Turn receiving on
 
+**First, in production:** check that Node in the workers image is up to date. The child that reads strangers' mail is held by Node and V8 alone (TM-INB-11), so a release that fixes V8 or the permission model must be in the running image within 7 days (Security, on #1129). Run `node --version` in the image that is deployed and compare it with the security releases on nodejs.org. Go on only when the newest of them is in, and say who watches for the next one: **nobody yet**.
+
 CloudFormation cannot make a rule set the active one:
 
 ```sh
