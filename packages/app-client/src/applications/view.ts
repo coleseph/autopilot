@@ -183,6 +183,8 @@ export interface PipelineApplication {
   readonly emails: readonly LinkedEmail[];
   /** CO-16: the posting is under review; the page says so and offers no way to fill it. */
   readonly postingUnderReview: boolean;
+  /** T-1014: this form carries the person's plain address, not the one they chose for replies. */
+  readonly repliesToInbox: boolean;
   /** T-754 D17: the person told us they sent it and no site confirmed it. */
   readonly sentReported?: boolean;
   /** T-759: an automatic attempt was handed back to the person (see `ownSendOffered`). */
@@ -190,6 +192,10 @@ export interface PipelineApplication {
   /** T-759: the latest hand-back came after the click: it may already have been sent. */
   readonly handedBackAfterClick?: boolean;
 }
+
+/** Said over the linked emails, where the person looks for an employer's reply. */
+export const REPLIES_TO_INBOX_NOTE =
+  "This employer's replies go straight to your inbox, not through the address you chose for replies.";
 
 /** T-754 D17: the second mark, apart from a site's confirmation. */
 const SENT_REPORTED_LABEL = 'Sent, you told me';

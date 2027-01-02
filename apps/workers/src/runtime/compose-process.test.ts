@@ -102,6 +102,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'discovery.enrich',
       'discovery.rules',
       'discovery.scam_score',
+      'events.offer_sweep',
       'intents.seed_catalog',
       'job_search.reconcile',
       'match.fanout',

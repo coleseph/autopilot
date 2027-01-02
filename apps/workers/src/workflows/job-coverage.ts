@@ -26,6 +26,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runSavedSearchMatch: 'saved_search.match',
   runSavedSearchNotify: 'saved_search.notify',
   runVisibilityExpire: 'visibility.expire',
+  runEventOfferSweep: 'events.offer_sweep',
   runHealthPass: 'discovery.registry_health',
   runCommonCrawlFinder: 'source_finder.common_crawl',
   runHomepageFinder: 'source_finder.homepage',
@@ -73,6 +74,11 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
     reason:
       'called by the visibility.expire job right after runVisibilityExpire, so the two share one schedule',
     owner: 'T-975',
+  },
+  runEventReminders: {
+    reason:
+      'called by the events.offer_sweep job right after runEventOfferSweep, so the two share one schedule',
+    owner: 'T-837',
   },
   runDiscovery: {
     reason:

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-200 tables, 2193 columns: 5 S3, 111 S2, 1138 S1, 939 S0.
+201 tables, 2197 columns: 5 S3, 111 S2, 1139 S1, 942 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -191,6 +191,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`mail_addresses`](#mail_addresses) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_rule_targets`](#mail_rule_targets) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_address_hashes`](#mail_address_hashes) | Inbox | system | yes | S2 | T-1014 | for good: an address is never given twice |
+| [`mail_address_refusals`](#mail_address_refusals) | Inbox | global | no | S0 | T-1014 | with the board |
 | [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_search_alerts`](#saved_search_alerts) | Job search | user | yes | S1 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -3540,6 +3541,18 @@ Written only by app_mail_address_claim, which also makes the mail_addresses row.
 |---|---|---|---|
 | `address_hash` | S2 | H | keyed hash of an address we gave out; no person, no time |
 
+#### mail_address_refusals
+
+Owner **global** · RLS **no** · item T-1014 · retention: with the board
+
+T-1014: the next form of this board starts with the plain address. No person and no time in it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `board_id` | S0 |  | the board whose form took the plain address after refusing another one |
+| `way` | S0 |  | application (our mail domain) \| forwarding (an address with a tag) |
+| `domain` | S0 |  | the refused mail domain, so a new one starts afresh; empty for a tag |
+
 ### Job search
 
 #### user_role_marks
@@ -4073,6 +4086,7 @@ Writes only through definers (T-837 part 2); the employer role holds no grant.
 | `checked_in_at` | S1 |  |  |
 | `code_ref` | S1 |  | random reference behind the QR code; not a name |
 | `device_check` | S1 |  | result of the device test, at most 1 KB |
+| `reminders_sent` | S1 |  | which of week \| day \| hour went out |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

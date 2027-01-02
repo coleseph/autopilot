@@ -83,6 +83,8 @@ import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
 import { runSavedSearchBoards, runSavedSearchMatch } from '../saved-search/match.js';
 import { runSavedSearchNotify } from '../saved-search/notify.js';
+import { runEventOfferSweep } from '../events/offer-sweep.js';
+import { runEventReminders } from '../events/reminders.js';
 import { runVisibilityExpire } from '../visibility/expire.js';
 import { runVisibilityReminders } from '../visibility/remind.js';
 import { runCardStats } from '../visibility/stats.js';
@@ -211,6 +213,8 @@ export interface WorkerWiring {
   readonly savedSearchMatch?: boolean;
   /** T-975 part 3: the every-minute sweep of expired candidate cards (general role). */
   readonly visibilityExpire?: boolean;
+  /** Turns on the sweep of overdue event waitlist offers (T-837). */
+  readonly eventOfferSweep?: boolean;
   /** Turns on the daily archive of closed jobs (T-827). */
   readonly jobArchive?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
@@ -405,6 +409,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.new_phone': 'alarm_only',
     'notify.send_route_paused': 'alarm_only',
     'notify.visibility_ending': 'alarm_only',
+    'notify.event_reminder': 'alarm_only',
     'notify.new_sign_in_summary': 'alarm_only',
     'notify.billing_blocked': 'alarm_only',
     'notify.status_change': 'alarm_only',
@@ -524,6 +529,16 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
             run: async () => {
               await runVisibilityExpire({ data: w.data });
               await runVisibilityReminders({ data: w.data });
+            },
+          },
+        }
+      : {}),
+    ...(w.eventOfferSweep === true
+      ? {
+          'events.offer_sweep': {
+            run: async () => {
+              await runEventOfferSweep({ data: w.data });
+              await runEventReminders({ data: w.data });
             },
           },
         }

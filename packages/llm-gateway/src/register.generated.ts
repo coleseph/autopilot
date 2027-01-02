@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e15f26a9f4a81ad9cb5da0be42ebaf9fa43cebd3530c07e9386ee9fa2f5038cc';
+export const REGISTER_HASH = 'eef33dfbe6e0d0f7b4daa72cd685d72af5fe2ac071994e77b6c3e2a2ba6e3dd6';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -665,6 +665,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'event_registrations.device_check': { cls: 'S1', flags: '' },
   'event_registrations.event_id': { cls: 'S1', flags: '' },
   'event_registrations.id': { cls: 'S1', flags: '' },
+  'event_registrations.reminders_sent': { cls: 'S1', flags: '' },
   'event_registrations.state': { cls: 'S1', flags: '' },
   'event_registrations.updated_at': { cls: 'S1', flags: '' },
   'event_registrations.user_id': { cls: 'S1', flags: '' },
@@ -1218,6 +1219,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_spend_days.updated_at': { cls: 'S0', flags: '' },
   'llm_spend_days.user_id': { cls: 'S1', flags: '' },
   'mail_address_hashes.address_hash': { cls: 'S2', flags: 'H' },
+  'mail_address_refusals.board_id': { cls: 'S0', flags: '' },
+  'mail_address_refusals.domain': { cls: 'S0', flags: '' },
+  'mail_address_refusals.way': { cls: 'S0', flags: '' },
   'mail_addresses.address_hash': { cls: 'S2', flags: 'H' },
   'mail_addresses.closed_at': { cls: 'S1', flags: '' },
   'mail_addresses.created_at': { cls: 'S1', flags: '' },

@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '04b24e79838d0916c4b4220153a9e21be3aced416e3f4cde17dc66a9fc4b8e18';
+export const REGISTER_HASH = '457f9bcbd021096363cd5f4309fd37fc1041ef6a6104a56cf459d2dfb3eed58a';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -10625,6 +10625,28 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'mail_address_refusals',
+    owner: 'global',
+    retention: 'with the board',
+    columns: [
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'way',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'domain',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'user_role_marks',
     owner: 'user',
     retention: 'until the user deletes it or the account (crypto-shred, D-16)',
@@ -12193,6 +12215,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'device_check',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reminders_sent',
         cls: 'S1',
         flags: '',
       },
