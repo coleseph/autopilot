@@ -12,7 +12,8 @@
  *   switch and a wait that has not ended change nothing.
  * - `result`: settles the attempt with a closed-shape result. The workflow applies the outcome.
  */
-import { AppError, type AutoBundle } from '@autopilot/contracts';
+import { AppError, type AutoBundle, type AutoCheckClass } from '@autopilot/contracts';
+import type { UserKey } from '@autopilot/crypto';
 import {
   applyTransition,
   beginSubmitIntent,
@@ -21,6 +22,7 @@ import {
   parseAttemptToken,
   attemptStartedAt,
   flagPilotAttempt,
+  recordPlainAddressUsed,
   recordRunnerTrace,
   peekAttempt,
   settleWithToken,
@@ -28,9 +30,10 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
+import { mailAddressRefused } from '../fill/metrics';
 import { snapshotSubmittedApplication } from '../fill/snapshot';
 import { buildBundle } from './bundle';
-import { decideSend, Refused, startSubmit } from './gate';
+import { checkToReview, decideSend, Refused, startSubmit } from './gate';
 import type { AutoAttemptOptions, AutoAttemptService, IntentDecision } from './types';
 
 const db = (tx: object): Tx => tx as Tx;
@@ -67,6 +70,41 @@ async function flagPilotRun(
     await flagPilotAttempt(tx, settled.attemptId, verdict, currentOrigin().traceId);
 }
 
+/** Stores a send that went through: the address used, the snapshot, the state and the audit. */
+async function recordSent(
+  tx: Tx,
+  settled: { readonly userId: string; readonly applicationId: string },
+  plainAddressUsed: boolean,
+  key: UserKey,
+): ReturnType<typeof recordPlainAddressUsed> {
+  const app = await loadAutoApplication(tx, settled.userId, settled.applicationId);
+  // Before the snapshot, which keeps what was sent. Only a send that went through proves that the
+  // form takes the plain address, so nothing is noted for any other outcome.
+  const plain = plainAddressUsed
+    ? await recordPlainAddressUsed(tx, settled.userId, settled.applicationId)
+    : null;
+  await snapshotSubmittedApplication(
+    tx,
+    settled.userId,
+    settled.applicationId,
+    app?.formSchemaId ?? null,
+    key,
+  );
+  await applyTransition(tx, {
+    applicationId: settled.applicationId,
+    event: 'submit_succeeded',
+    actor: 'worker:auto_runner',
+    trace: currentOrigin(),
+  });
+  await writeAudit(tx, {
+    userId: settled.userId,
+    actor: 'system:auto_runner',
+    action: 'application.submit.auto',
+    target: { type: 'application', id: settled.applicationId },
+  });
+  return plain;
+}
+
 export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptService {
   const now = opts.now ?? (() => new Date());
 
@@ -98,7 +136,10 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
     }
   }
 
-  async function submitIntent(authorization: string | undefined): Promise<IntentDecision> {
+  async function submitIntent(
+    authorization: string | undefined,
+    checkClass: AutoCheckClass,
+  ): Promise<IntentDecision> {
     const token = tokenOf(authorization);
     // The user id in the token is a claim until the attempt row confirms it. KMS is I/O, so the key
     // is fetched before the transaction (the plan decrypt needs it), but only for the verified
@@ -113,8 +154,26 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       const attempt = await peekAttempt(tx, token, 'bundle_served');
       if (attempt === null) throw unauthorized();
       const { userId, applicationId } = attempt;
-      const decision = await decideSend(opts, tx, { userId, applicationId, key, at: now() });
-      if (!decision.send) return { allowed: false as const, reason: decision.reason };
+      const decision = await decideSend(opts, tx, {
+        userId,
+        applicationId,
+        key,
+        at: now(),
+        // T-1022: the switch read here, in this transaction, decides; the early answer in the
+        // bundle decides nothing. Only an exact `true` lets a page with an invisible check be
+        // clicked. Refused before the intent is marked and before the application moves on.
+        before: (_app, route) =>
+          Promise.resolve(
+            checkClass === 'passive' && (route.passiveChecks as unknown) !== true
+              ? ('passive_check_closed' as const)
+              : null,
+          ),
+      });
+      if (!decision.send) {
+        // The person sends this one: the same move, in the same transaction that read the switch.
+        if (decision.reason === 'passive_check_closed') await checkToReview(tx, applicationId);
+        return { allowed: false as const, reason: decision.reason };
+      }
       if ((await beginSubmitIntent(tx, token)) === null) throw unauthorized();
       await startSubmit(tx, applicationId, decision.approvalId);
       return { allowed: true as const, policyVersion: decision.policyVersion };
@@ -135,7 +194,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         ? await opts.db.withUserTx(token.userId, (t) => peekAttempt(db(t), token, 'submit_intent'))
         : null;
     const key = gate === null ? null : await opts.keys.get(gate.userId);
-    await opts.db.withUserTx(token.userId, async (t) => {
+    const refused = await opts.db.withUserTx(token.userId, async (t) => {
       const tx = db(t);
       // A "submitted" report is believed only after the click gate passed for this attempt.
       const clicked =
@@ -164,31 +223,13 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
           target: { type: 'application', id: settled.applicationId },
         });
       await flagPilotRun(tx, settled, stored.outcome, anomaly);
-      if (stored.outcome !== 'submitted') return;
+      if (stored.outcome !== 'submitted') return null;
       // The gate opened after the pre-check above (a concurrent click): no key was fetched, so
       // the snapshot cannot be written. Roll back and let the runner report again.
       if (key === null) throw new AppError('conflict', 'Try again');
-      const app = await loadAutoApplication(tx, settled.userId, settled.applicationId);
-      await snapshotSubmittedApplication(
-        tx,
-        settled.userId,
-        settled.applicationId,
-        app?.formSchemaId ?? null,
-        key,
-      );
-      await applyTransition(tx, {
-        applicationId: settled.applicationId,
-        event: 'submit_succeeded',
-        actor: 'worker:auto_runner',
-        trace: currentOrigin(),
-      });
-      await writeAudit(tx, {
-        userId: settled.userId,
-        actor: 'system:auto_runner',
-        action: 'application.submit.auto',
-        target: { type: 'application', id: settled.applicationId },
-      });
+      return recordSent(tx, settled, stored.plainAddressUsed === true, key);
     });
+    if (refused?.first === true) mailAddressRefused.add(1, { outcome: refused.way });
   }
 
   return { bundle, submitIntent, result };

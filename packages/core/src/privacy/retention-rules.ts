@@ -200,6 +200,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'global read model; deleted with its search row (cascade)' },
   },
   {
+    table: 'start_role_cards',
+    register: 'a view over start_roles and the posting tables: no copy is kept',
+    rule: {
+      kind: 'keep',
+      reason: 'a view: it stores nothing, its rows go with the tables it reads',
+    },
+  },
+  {
     table: 'job_search',
     register: 'rebuilt from jobs; deleted when the role closes',
     rule: {
@@ -950,6 +958,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'saved_search_boards',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'mail_addresses',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -963,6 +976,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'mail_address_hashes',
     register: 'for good: an address is never given twice',
     rule: { kind: 'keep', reason: 'a keyed hash without a person, so that nobody gets it again' },
+  },
+  {
+    table: 'mail_address_refusals',
+    register: 'with the board',
+    rule: { kind: 'keep', reason: 'a board and what its form refused, without a person or a time' },
   },
   {
     table: 'employer_answers',
@@ -1065,6 +1083,26 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'a fixed set of places per hiring system (T-759); no user data' },
   },
   {
+    table: 'step_fill_sessions',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'step_fills',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'step_fill_checks',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'fill_notices_seen',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'fill_switches',
     register: 'kept',
     rule: { kind: 'keep', reason: 'one row per person-sends hiring system; no user data' },
@@ -1103,6 +1141,15 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: {
       kind: 'keep',
       reason: 'append-only operator evidence for opening a route (T-959); no user data',
+    },
+  },
+  {
+    table: 'send_pilot_run_measures',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason:
+        'append-only operator evidence of what a watched runner attempt cost (T-759): minutes, image size and the check met, no user data',
     },
   },
   {

@@ -40,6 +40,7 @@ import {
   newMatchesContent,
   visibilityEndingContent,
   employerUnverifiedContent,
+  eventReminderContent,
   newSignInContent,
   newSignInSummaryContent,
   NOTIFY_STATES,
@@ -503,6 +504,8 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         idempotencyKey,
         employerUnverifiedContent(p.applicationId, p.count),
       ),
+    'notify.event_reminder': ({ payload: p, idempotencyKey }) =>
+      deliverNotification(deps, p.userId, idempotencyKey, eventReminderContent(p.kind, p.eventId)),
     'notify.new_phone': (message: OutboxMessage<'notify.new_phone'>) =>
       deliverNotification(deps, message.payload.userId, message.idempotencyKey, newPhoneContent()),
     'notify.new_sign_in_summary': async (message: OutboxMessage<'notify.new_sign_in_summary'>) => {

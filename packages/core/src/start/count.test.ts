@@ -1,7 +1,7 @@
 import { START_LEVELS, yearlyPay, type StartFacts, type StartPay } from '@autopilot/contracts';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { countStart, type PayBucket, type StartClass } from './count.js';
+import { countStart, fitsNow, type PayBucket, type StartClass } from './count.js';
 import { possibleWidenings } from './state.js';
 import { countRoles, role } from './roles.fixtures.js';
 import type { StartRole } from './table.js';
@@ -185,5 +185,23 @@ describe('T-865 AC 1: the count equals a count role by role', () => {
       }),
       { numRuns: 200 },
     );
+  });
+});
+
+describe('T-865 D6 fitsNow', () => {
+  it('says yes exactly where countStart counts the role as fitting', () => {
+    const facts = remote({ level: fact('mid') });
+    const roles = [
+      cls({ level: 'mid' }),
+      cls({ level: 'staff' }),
+      cls({ level: 'mid', needsClearance: true }),
+      cls({ titleId: T2, level: 'mid' }),
+      cls({ level: 'mid', mode: 'onsite', ring: 'inner' }),
+      cls({ level: null }),
+    ];
+    for (const r of roles) {
+      expect(fitsNow(r, facts, [])).toBe(countStart([r], facts, []).fits === 1);
+    }
+    expect(roles.filter((r) => fitsNow(r, facts, []))).toHaveLength(2);
   });
 });

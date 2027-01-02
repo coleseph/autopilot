@@ -10,10 +10,11 @@ export async function setRouteAudience(
   route: 'runner' | 'extension',
   audience: 'everyone' | 'nobody',
   passiveChecks = false,
+  ats: 'greenhouse' | 'lever' | 'ashby' = 'greenhouse',
 ): Promise<void> {
   await pool.query(
-    "UPDATE send_routes SET audience = $2, passive_checks = $3, changed_at = now() WHERE ats = 'greenhouse' AND route = $1",
-    [route, audience, passiveChecks],
+    'UPDATE send_routes SET audience = $2, passive_checks = $3, changed_at = now() WHERE ats = $4 AND route = $1',
+    [route, audience, passiveChecks, ats],
   );
 }
 

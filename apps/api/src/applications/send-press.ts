@@ -18,6 +18,7 @@ import {
   eventWithClientKey,
   insertPress,
   latestPress,
+  loadApplicationEmployerVerdict,
   loadAutoApplication,
   loadPlacementFacts,
   loadPressInputs,
@@ -171,6 +172,10 @@ async function build(
       !app.roleSent &&
       !fixtureRefused(app.url, deps),
     openQuestions: (await openNeedsYouRefs(tx, applicationId)).length,
+    employerConfirmNeeded: await orElse(async () => {
+      const verdict = await loadApplicationEmployerVerdict(tx, userId, applicationId);
+      return verdict === 'never' || verdict === 'uncertain';
+    }, true),
     placementReasons: form.unmatchedCertification
       ? [...inputs.placementReasons, 'unmatched_certification']
       : [...inputs.placementReasons],

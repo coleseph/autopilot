@@ -76,6 +76,12 @@ export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
     web: '/settings',
     channel: 'account',
   },
+  event_reminder: {
+    title: 'Your event starts soon',
+    body: 'Open it for the schedule and your booked times.',
+    web: '/events',
+    channel: 'account',
+  },
   visibility_ending: {
     title: 'Employers can find you for a few more days',
     body: 'Renew in settings to stay visible.',

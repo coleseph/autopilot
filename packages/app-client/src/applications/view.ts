@@ -104,6 +104,50 @@ export function nextStepOf(
   return null;
 }
 
+export const OWN_SEND_LABEL = 'Send it yourself: the link and your answers';
+
+const OWN_SEND_LEAD =
+  'Automatic sending stopped for this application and nothing more is done on the site for you. You can send it in your own browser.';
+const OWN_SEND_LEAD_AFTER_CLICK =
+  "Automatic sending was interrupted after the form was submitted, so this may already have been sent. Check your email or the employer's site before you send it again.";
+
+/**
+ * The sentence above the link. After an interruption that followed the click the application may
+ * already be with the employer, so the person is told to check first (they could apply twice).
+ */
+export function ownSendLead(a: Pick<PipelineApplication, 'handedBackAfterClick'>): string {
+  return a.handedBackAfterClick === true ? OWN_SEND_LEAD_AFTER_CLICK : OWN_SEND_LEAD;
+}
+
+/** True when the latest hand-back in a timeline (oldest first) came after the click. */
+export function lastHandBackAfterClick(
+  moves: readonly { fromState: ApplicationState | null; toState: ApplicationState }[],
+): boolean {
+  const last = moves.filter((m) => isHandBack(m.fromState, m.toState)).at(-1);
+  return last?.fromState === 'submitting';
+}
+
+/**
+ * T-759 AC 4: an automatic attempt was handed back to the person (the runner stopped at a visible
+ * check, an emailed code or a login, or automatic sending is closed on that site). They can send
+ * it in their own browser from the copy sheet, with nothing installed. The API holds the same
+ * rule (copy-sheet service) and refuses the sheet for any other application.
+ */
+export function ownSendOffered(
+  a: Pick<PipelineApplication, 'state' | 'postingUnderReview' | 'handedBack'>,
+): boolean {
+  if (a.postingUnderReview || a.handedBack !== true) return false;
+  return a.state === 'awaiting_review' || a.state === 'approved';
+}
+
+/** The two moves that hand an automatic attempt back: `demote_lane` and `submit_interrupted`. */
+export function isHandBack(from: ApplicationState | null, to: ApplicationState): boolean {
+  return (
+    (from === 'auto_ready' && to === 'awaiting_review') ||
+    (from === 'submitting' && to === 'needs_you')
+  );
+}
+
 export interface StrengthPart {
   readonly label: string;
   /** 0 to 100. */
@@ -139,6 +183,26 @@ export interface PipelineApplication {
   readonly emails: readonly LinkedEmail[];
   /** CO-16: the posting is under review; the page says so and offers no way to fill it. */
   readonly postingUnderReview: boolean;
+  /** T-1014: this form carries the person's plain address, not the one they chose for replies. */
+  readonly repliesToInbox: boolean;
+  /** T-754 D17: the person told us they sent it and no site confirmed it. */
+  readonly sentReported?: boolean;
+  /** T-759: an automatic attempt was handed back to the person (see `ownSendOffered`). */
+  readonly handedBack?: boolean;
+  /** T-759: the latest hand-back came after the click: it may already have been sent. */
+  readonly handedBackAfterClick?: boolean;
+}
+
+/** Said over the linked emails, where the person looks for an employer's reply. */
+export const REPLIES_TO_INBOX_NOTE =
+  "This employer's replies go straight to your inbox, not through the address you chose for replies.";
+
+/** T-754 D17: the second mark, apart from a site's confirmation. */
+const SENT_REPORTED_LABEL = 'Sent, you told me';
+
+/** The state's label, or "Sent, you told me" when only the person's word says it was sent. */
+export function stateLabelOf(a: Pick<PipelineApplication, 'state' | 'sentReported'>): string {
+  return a.sentReported === true ? SENT_REPORTED_LABEL : STATE_LABEL[a.state];
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
