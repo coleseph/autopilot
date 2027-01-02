@@ -16,12 +16,12 @@ import { serverDeps } from '../../../../../lib/server-api.js';
 export const metadata: Metadata = { title: 'Job' };
 export const dynamic = 'force-dynamic';
 
+const BACK = { href: '/jobs?view=all', label: 'All jobs' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function RolePage({ params }: { params: Promise<{ roleId: string }> }) {
   const { roleId } = await params;
   const back = <a href="/jobs?view=all">Back to all jobs</a>;
-  const backProp = { href: '/jobs?view=all', label: 'All jobs' };
   if (!UUID.test(roleId)) {
     return (
       <EmptyState title="No such job" description="That address is not a job." action={back} />
@@ -47,7 +47,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
       <PageHeader
         title={role.title}
         {...(role.company === null ? {} : { description: role.company.name })}
-        back={backProp}
+        back={BACK}
       />
       <dl>
         <div>

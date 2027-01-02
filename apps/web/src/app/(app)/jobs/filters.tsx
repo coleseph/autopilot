@@ -53,7 +53,6 @@ export function JobFilters({
   return (
     <FilterBar label="Sort and filter jobs">
       <input type="hidden" name="profile" value={profileId} />
-      <input type="hidden" name="lane" value={state.lane} />
       <Field label="Sort by">
         <Select name="sort" defaultValue={state.sort}>
           {FEED_SORTS.map((s) => (

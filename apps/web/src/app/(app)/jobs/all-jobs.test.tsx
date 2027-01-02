@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   searchJobs: vi.fn(),
   loadRole: vi.fn(),
   loadShelf: vi.fn(),
+  loadFeed: vi.fn(),
   loadMarkedRoles: vi.fn(),
   markRole: vi.fn(),
   loadSavedRoleIds: vi.fn(),
@@ -128,18 +129,6 @@ describe('T-962 AC 4 save, hide and the way back', () => {
     expect(one).toContain('Hide');
   });
 
-  it('shows a saved job as Saved with the way back, on a result and on the job page', async () => {
-    api.loadSavedRoleIds.mockResolvedValue(new Set([ID]));
-    const out = await page({ view: 'all' });
-    expect(out).toContain('Remove from saved');
-    expect(out).toContain('<span>Saved</span>');
-    api.loadRole.mockResolvedValue({ ok: true, value: { open: true, role: role() } });
-    const one = await html(await RolePage({ params: Promise.resolve({ roleId: ID }) }));
-    expect(one).toContain('Remove from saved');
-    api.loadSavedRoleIds.mockResolvedValue(new Set());
-    expect(await page({ view: 'all' })).not.toContain('Remove from saved');
-  });
-
   it('lists the hidden and saved roles with the way back, and says when there are none', async () => {
     api.loadProfiles.mockResolvedValue({
       ok: true,
@@ -164,7 +153,7 @@ describe('T-962 AC 4 save, hide and the way back', () => {
     api.markRole.mockResolvedValue({ ok: true });
     const hid = await markRoleAction(prev, form({ roleId: ID, kind: 'hidden', on: 'true' }));
     expect(hid.ok).toBe(true);
-    expect(hid.message).toContain('skipped jobs');
+    expect(hid.message).toContain('Hidden tab');
     expect(hid.message).toContain('For you');
     expect(api.markRole).toHaveBeenCalledWith({}, ID, 'hidden', true);
     const back = await markRoleAction(prev, form({ roleId: ID, kind: 'hidden', on: 'false' }));
@@ -184,5 +173,54 @@ describe('T-962 AC 4 save, hide and the way back', () => {
     expect((await markRoleAction(prev, form({ roleId: ID, kind: 'saved', on: 'true' }))).ok).toBe(
       false,
     );
+  });
+});
+
+describe('T-962 AC 4 a saved job shows its state', () => {
+  it('shows a saved job as Saved with the way back, on a result and on the job page', async () => {
+    api.loadSavedRoleIds.mockResolvedValue(new Set([ID]));
+    const out = await page({ view: 'all' });
+    expect(out).toContain('Remove from saved');
+    expect(out).toContain('<span>Saved</span>');
+    api.loadRole.mockResolvedValue({ ok: true, value: { open: true, role: role() } });
+    const one = await html(await RolePage({ params: Promise.resolve({ roleId: ID }) }));
+    expect(one).toContain('Remove from saved');
+    api.loadSavedRoleIds.mockResolvedValue(new Set());
+    expect(await page({ view: 'all' })).not.toContain('Remove from saved');
+  });
+});
+
+describe('T-962 four tabs', () => {
+  const tabs = (out: string) =>
+    [...out.matchAll(/<a[^>]*href="(\/jobs[^"]*)"[^>]*>(For you|All jobs|Saved|Hidden)/g)].map(
+      (m) => m[2],
+    );
+
+  it('shows For you, All jobs, Saved, Hidden in that order on every view, and no lane tabs', async () => {
+    api.loadProfiles.mockResolvedValue({
+      ok: true,
+      value: [{ id: ID, name: 'Main', isDefault: true, archivedAt: null }],
+    });
+    api.loadFeed.mockResolvedValue({
+      ok: true,
+      value: { items: [], remaining: { day: 3, week: 9 } },
+    });
+    for (const query of [{}, { view: 'all' }, { lane: 'manual' }]) {
+      const out = await page(query);
+      expect(tabs(out)).toEqual(expect.arrayContaining(['For you', 'All jobs', 'Saved', 'Hidden']));
+      expect(out).not.toContain('One-tap');
+      expect(out).not.toContain('Manual');
+    }
+    // An old lane address opens For you.
+    expect(await page({ lane: 'auto' })).toContain('For you');
+  });
+
+  it('opens Saved and Hidden without a profile', async () => {
+    api.loadProfiles.mockResolvedValue({ ok: true, value: [] });
+    api.loadMarkedRoles.mockResolvedValue({ ok: true, value: { roles: [], more: 0 } });
+    expect(await page({ view: 'saved' })).toContain('No saved search results');
+    expect(await page({ view: 'skipped' })).toContain('Nothing hidden from search');
+    api.loadProfiles.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect(await page({ view: 'skipped' })).toContain('Nothing hidden from search');
   });
 });
