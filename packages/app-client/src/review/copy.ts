@@ -38,6 +38,10 @@ export const REVIEW_DONE_TEXT = {
 export const FIRST_COVER_NOTE =
   'This is the first cover letter for this profile. Approving below approves it too, and later letters for this profile will reuse it as their template. Editing any part afterwards asks you again.';
 
+/** T-982: shown where the letter would be, when the form has no place for one. */
+export const NO_COVER_PLACE_NOTE =
+  'This form has no place for a cover letter, so none was written.';
+
 /** Leaving the review with an edit that is not saved (T-745): asked first, on web and phone. */
 export const UNSAVED_EDIT_WARNING =
   'You changed a line and have not saved it. Leave without saving?';

@@ -1,5 +1,6 @@
 import { SCHEDULED_JOBS } from '@autopilot/contracts';
 import {
+  boardConnectors,
   COMMON_CRAWL_HOST,
   CRAWL_POLICY,
   FINDER_BUDGETS,
@@ -12,7 +13,11 @@ import { SOURCE_FINDER_JOBS, sourceFinderJobs } from './jobs.js';
 
 describe('the source finder jobs (T-971 D3)', () => {
   it('one scheduled job per finder, at the cadence of its budget and inside its time limit', () => {
-    expect(SOURCE_FINDER_JOBS).toEqual(FINDER_NAMES.map((f) => `source_finder.${f}`));
+    expect(SOURCE_FINDER_JOBS).toEqual([
+      ...FINDER_NAMES.map((f) => `source_finder.${f}`),
+      'source_finder.check',
+      'source_finder.weekly_report',
+    ]);
     for (const finder of FINDER_NAMES) {
       const job = SCHEDULED_JOBS[`source_finder.${finder}`];
       const budget = FINDER_BUDGETS[finder];
@@ -23,9 +28,27 @@ describe('the source finder jobs (T-971 D3)', () => {
     }
     expect(
       Object.keys(
-        sourceFinderJobs({ data: {} as never, fetcher: vi.fn(), log: { info: vi.fn() } }),
+        sourceFinderJobs({
+          data: {} as never,
+          fetcher: vi.fn(),
+          registry: boardConnectors(),
+          log: { info: vi.fn(), warn: vi.fn() },
+          index: true,
+        }),
       ),
     ).toEqual([...SOURCE_FINDER_JOBS]);
+  });
+
+  it('the index finder has a switch of its own: without it the other two finders and the checker run alone', () => {
+    const jobs = sourceFinderJobs({
+      data: {} as never,
+      fetcher: vi.fn(),
+      registry: boardConnectors(),
+      log: { info: vi.fn(), warn: vi.fn() },
+    });
+    expect(Object.keys(jobs)).toEqual(
+      SOURCE_FINDER_JOBS.filter((j) => j !== 'source_finder.common_crawl'),
+    );
   });
 
   it('the finders add exactly the index host to the worker egress list, and the crawler policy limits it (condition 4)', () => {

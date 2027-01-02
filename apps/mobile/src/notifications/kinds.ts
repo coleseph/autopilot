@@ -52,6 +52,12 @@ export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
     web: '/applications',
     channel: 'computer',
   },
+  new_matches: {
+    title: 'New jobs for your saved searches',
+    body: 'Open Autopilot to look.',
+    web: '/jobs',
+    channel: 'status',
+  },
   export_ready: {
     title: 'Your data export is ready',
     body: 'Open Autopilot to download it.',
@@ -69,6 +75,11 @@ export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
     body: 'Open Autopilot to check it was you.',
     web: '/settings',
     channel: 'account',
+  },
+  visibility_ending: {
+    title: 'Employers can find you for a few more days',
+    body: 'Renew in settings to stay visible.',
+    web: '/settings',
   },
   employer_unverified: {
     title: 'News about an application you sent',

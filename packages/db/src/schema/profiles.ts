@@ -104,6 +104,8 @@ export const profilePreferences = pgTable(
     workModes: text('work_modes').array(), // S1
     workTypes: text('work_types').array(), // S1
     relocationOk: boolean('relocation_ok'), // S2
+    careerStage: text('career_stage'), // S1
+    graduationMonth: text('graduation_month'), // S2
     companySizes: text('company_sizes').array(), // S1
     industries: text('industries').array(), // S1
     excludedCompanyIds: uuid('excluded_company_ids').array(), // S1
@@ -115,6 +117,14 @@ export const profilePreferences = pgTable(
     index('profile_preferences_user_idx').on(t.userId),
     uniqueIndex('profile_preferences_profile_key').on(t.profileId),
     check('profile_preferences_comp_basis_ck', sql`${t.compBasis} in ('base', 'total')`),
+    check(
+      'profile_preferences_career_stage_ck',
+      sql`${t.careerStage} is null or ${t.careerStage} in ('student', 'recent_graduate', 'working', 'between_jobs', 'changing_field')`,
+    ),
+    check(
+      'profile_preferences_graduation_ck',
+      sql`${t.graduationMonth} is null or ${t.graduationMonth} ~ '^(199[0-9]|20[0-9][0-9])-(0[1-9]|1[0-2])$'`,
+    ),
   ],
 );
 

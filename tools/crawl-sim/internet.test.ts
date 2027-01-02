@@ -8,7 +8,7 @@ import {
   type DiscoveryClient,
 } from '../../packages/sources/src/index.js';
 import { Internet, type Outage } from './internet.js';
-import { DAY_MS, HOUR_MS, World, type SimBoard } from './world.js';
+import { DAY_MS, HOUR_MS, SEED_MIX, World, type SimBoard } from './world.js';
 
 const START = Date.parse('2027-01-05T10:00:00.000Z');
 
@@ -22,6 +22,9 @@ function rig(outages: readonly Outage[] = [], etagFor: readonly string[] = []) {
     emptyShare: 0,
     deadShare: 0,
     flawEvery: 1_000_000_000,
+    // The seed directory has no Teamtailor board yet (T-973); this world gets a few, so the
+    // connector is rehearsed like the others.
+    mix: [...SEED_MIX, { ats: 'teamtailor', share: 0.05, meanPostings: 10 }],
   });
   const clock = {
     now: () => t,
@@ -67,7 +70,15 @@ describe('T-832 the fake internet answers the real connectors', () => {
   it('T-832 AC 3: every connector the crawler registers lists a board in full and converts each posting', async () => {
     const r = rig();
     expect(BOARD_CONNECTORS.map((c) => c.ats).sort()).toEqual(
-      ['ashby', 'greenhouse', 'lever', 'recruitee', 'smartrecruiters', 'workable'].sort(),
+      [
+        'ashby',
+        'greenhouse',
+        'lever',
+        'recruitee',
+        'smartrecruiters',
+        'teamtailor',
+        'workable',
+      ].sort(),
     );
     for (const connector of BOARD_CONNECTORS) {
       const board = r.first(connector.ats);

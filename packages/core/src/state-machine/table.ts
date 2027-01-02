@@ -67,6 +67,12 @@ export interface Edge {
   readonly to: Target;
 }
 
+/** T-1021: the states, besides review, where a person can have sent an application themselves. */
+export const SELF_SENT_FROM = [
+  'auto_ready',
+  'needs_you',
+] as const satisfies readonly ApplicationState[];
+
 const AFTER_SUBMIT_OPEN = ['submitted', 'acknowledged', 'assessment'] as const;
 
 export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
@@ -89,7 +95,10 @@ export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
   retry_submit: { from: ['failed_retryable'], to: 'submitting' },
   give_up: { from: ['failed_retryable'], to: 'failed_final' },
   // Extension-first (ADR-0002) and Manual lane: the user submits on the ATS page.
-  mark_submitted_manually: { from: REVIEW_STATES, to: 'submitted' },
+  // T-1021: the person may also say they sent it themselves from `auto_ready` (waiting for the cloud)
+  // and `needs_you` (the cloud stopped at a check, a code or a login); transition() requires the
+  // reason `user_reported` from those two. Never from `submitting`: the click may have happened.
+  mark_submitted_manually: { from: [...REVIEW_STATES, ...SELF_SENT_FROM], to: 'submitted' },
   // T-408: back to where an extension-observed submit came from. The database half only offers
   // `undoTo` when the latest event is that observed submit, by the same user (applyTransition).
   undo_observed_submit: { from: ['submitted'], to: 'undo' },

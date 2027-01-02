@@ -191,6 +191,25 @@
       }
     });
   });
+  // T-754: the same key touch for an entry of the fill register ("we fill, the person sends").
+  document.querySelectorAll('.fill-terms-confirm').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const box = btn.closest('.fill-terms-form');
+      try {
+        await termsStep('/terms/fill/confirm', {
+          system: box.dataset.system,
+          entryHash: box.dataset.hash,
+          capacity: box.querySelector('.terms-capacity').value,
+          evidence: box.querySelector('.terms-evidence').value,
+        });
+      } catch (e) {
+        say(
+          'The confirmation was refused. The register may have changed, or this entry is already confirmed.',
+          true,
+        );
+      }
+    });
+  });
   document.querySelectorAll('.terms-grant').forEach((btn) => {
     btn.addEventListener('click', async () => {
       try {

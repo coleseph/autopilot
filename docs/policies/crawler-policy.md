@@ -18,6 +18,12 @@
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Workday | 2026-12-31 | Workday documents no public listings API. Its Online Terms of Service (last updated 08/13/2026) forbid robots, data gathering and unapproved applications on its sites, and do not say whether employers' careers sites on myworkdayjobs.com are among those sites. | A lawyer's answer on whether the terms reach those sites, or Workday's consent. |
 
+### Hiring systems a note allows
+
+| System     | Read on    | What is read                                                                                                                                                                                 | State                                                                                                                                                                                                                                                                               |
+| ---------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Teamtailor | 2026-12-31 | The public job feed of a company's careers site (`<co>.teamtailor.com/jobs.rss`), which Teamtailor's help centre offers for sharing jobs elsewhere. Crawl mode: robots.txt is checked first. | Read by the crawler since T-973 part 3, in the company-site lane with each employer's host as its own budget. Only `<co>.teamtailor.com` is read: a careers site on the employer's own domain or on a regional host is not a Teamtailor board here. Applying stays with the person. |
+
 A person can still add a Workday job by its link, and applying there stays with the person (ADR-0003).
 
 ## Per-host limits
@@ -39,7 +45,7 @@ Overrides (each may only lower its class's limits): one, for `index.commoncrawl.
 
 ## Finding new sources (T-971)
 
-Three finders propose candidate sources; none of them writes a job or a board. Each run stops at the first of its limits and the next run resumes where it stopped. The limits are `FINDER_BUDGETS` in `packages/sources/src/finders/budgets.ts`, pinned to this table by `budgets.test.ts`. They come on top of the per-host limits above, which every request of a finder also draws from. The finders run only where `SOURCE_FINDERS=1` is set.
+Three finders propose candidate sources; none of them writes a job or a board. Each run stops at the first of its limits and the next run resumes where it stopped. The limits are `FINDER_BUDGETS` in `packages/sources/src/finders/budgets.ts`, pinned to this table by `budgets.test.ts`. They come on top of the per-host limits above, which every request of a finder also draws from. The finders run only where `SOURCE_FINDERS=1` is set; the index finder needs `SOURCE_FINDER_INDEX=1` as well. A request in this table is one request on the wire: each redirect a fetch follows counts as one more, up to the fetcher's redirect limit.
 
 <!-- finders:begin -->
 
@@ -62,11 +68,29 @@ The one per-host override, pinned to `CRAWL_POLICY.overrides` by `crawl-policy.t
 <!-- overrides:end -->
 
 - **`common_crawl`** asks only `index.commoncrawl.org`: the list of crawls, then one query per hiring-system address pattern against the newest crawl, one page a request. It reads each crawl once and never an older one. After a crawl is read to the end it makes no request for 7 days, then looks for a new crawl. A 503 or any answer it does not understand ends the run with the cursor unchanged, so the next try is a day later.
-- **`homepage`** makes at most three requests for a company: `robots.txt`, the homepage, and one careers link on the same host. It obeys `robots.txt` for the homepage too, runs no scripts and follows nothing else. A homepage that redirects to another site is not read further.
+- **`homepage`** makes at most three requests for a company: `robots.txt`, the homepage, and one careers link on the same host. It obeys `robots.txt` for the homepage too, runs no scripts and follows nothing else. A homepage that redirects to another site is not read further; one that redirects to another host of the same site (say `www.`) is used only when that host's `robots.txt` allows it too, which is one more request.
 - **`posting_link`** makes no request. It reads addresses already in our data.
 - An address on LinkedIn, Indeed, Glassdoor or another job board is never proposed and never fetched by any finder.
 
-**Common Crawl's terms.** Terms of Use at `https://commoncrawl.org/terms-of-use`, last updated 2024-03-07, read 2026-12-31. They grant a limited licence to use the service, forbid interfering with or disrupting it and forging headers, set no attribution rule, and neither permit nor forbid commercial use: they recommend legal advice before any use, commercial use included. That question is on the list for the lawyer, and `SOURCE_FINDERS` stays off for the index finder until it is answered. Their FAQ (read the same day) asks clients of the index server to pause between calls, not to run several at once, to send a proper User-Agent, to slow down on a 503, and to wait 24 hours when blocked. One run at a time (a lease), one request every 2 seconds, our usual User-Agent and the daily cadence meet each of these.
+**Common Crawl's terms.** Terms of Use at `https://commoncrawl.org/terms-of-use`, last updated 2024-03-07, read 2026-12-31. They grant a limited licence to use the service, forbid interfering with or disrupting it and forging headers, set no attribution rule, and neither permit nor forbid commercial use: they recommend legal advice before any use, commercial use included. That question is on the list for the lawyer, and the index finder's own switch, `SOURCE_FINDER_INDEX`, stays off until it is answered; the other two finders do not wait for it. Their FAQ (read the same day) asks clients of the index server to pause between calls, not to run several at once, to send a proper User-Agent, to slow down on a 503, and to wait 24 hours when blocked. One run at a time (a lease), one request every 2 seconds, our usual User-Agent and the daily cadence meet each of these.
+
+### Checking a found source before it is crawled (T-971)
+
+A candidate becomes a board only after the checker (`source_finder.check`, every 30 minutes, at most 50 candidates a run, behind the same `SOURCE_FINDERS` switch) passes it through five steps, cheapest first. The first step that fails ends the check with its reason, and the candidate never reaches a crawl lane.
+
+1. **Policy, no request.** The address must still give the same source key. LinkedIn, Indeed and Glassdoor (`terms`), feeds, job boards and unsafe addresses (`forbidden_host`), and sources we have no reader for, such as a company's own careers site (`unsupported`), stop here.
+2. **robots.txt**, for a source we would read as pages. A disallow is `robots_disallowed`; a file that cannot be read is `robots_unreadable` and is tried again. A hiring system's documented public API is not subject to this step, as for the crawl.
+3. **Live.** One listing request through the system's own reader. A 404 or 410 is `not_live`. A bot check is `bot_check`: it is met once and never retried with anything changed.
+4. **Has jobs.** An empty listing is `no_jobs`. The listing is counted and discarded; the checker stores no posting.
+5. **Not known under another address.** When the place a candidate was found names a company we have a confirmed board for, the two listings are compared by title and place. An overlap of 0.8 or more on at least 3 jobs makes the candidate a `duplicate` of a live board, or the new home of a retired or failing one (recorded as `moved_from_board_id`). A company a person added is never matched.
+
+Every candidate address is untrusted, also one a person submitted: a company's own site stops at step 1 with no request, the hosts we never automate are refused on every redirect hop by the fetcher, and a run checks at most 50 candidates, each with at most a robots.txt and one listing request. Boards another search proposes as where a retired board's employer moved (`board_proposals`, T-829) enter here as candidates of the finder `board_move`, at most 20 a run, and get their outcome written back.
+
+**Confirming.** A board the checker accepts is asked once against the shared company check (`checkDomainLink`, T-894): only when a registry company's own front page links to the board does it become that company's, at most three companies and three requests each. The jobs of a retired board, a matching name or a matching slug never give a board a company.
+
+A failure that may pass (an unreadable robots.txt, a timeout, a server error) is tried again after 1, 3 and 7 days and then turned down. Other reasons stand for 90 days; after that a finder that sees the source again reopens it, except `forbidden_host` and `terms`, which stand while the rule does. When the shared host budget is down the run stops and gives its candidates back unchecked.
+
+**A board the checker adds is not confirmed.** It gets a company of its own, named from its address, and `confirmed_via` stays empty, so by the rule for boards people add (T-894) its jobs are crawled but shown to nobody until the board is confirmed. Chosen on 2026-12-31 over showing such jobs as unverified, or not crawling them: it is the safest of the three and easy to loosen later.
 
 ## Identification
 

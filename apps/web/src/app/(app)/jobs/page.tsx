@@ -21,6 +21,8 @@ import {
 import { serverDeps } from '../../../lib/server-api.js';
 import { QueueCard, ShelfCard } from './card.js';
 import { JobFilters } from './filters.js';
+import { AllJobs } from './all-jobs.js';
+import { MarkedSection } from './role-marks.js';
 
 export const metadata: Metadata = { title: 'Jobs' };
 export const dynamic = 'force-dynamic';
@@ -160,9 +162,34 @@ function AddCompanyLink() {
   );
 }
 
+/** T-962: All jobs needs no profile, so a person can search before finishing onboarding. */
+function AllJobsView({
+  raw,
+  deps,
+}: {
+  raw: Record<string, string | string[] | undefined>;
+  deps: Awaited<ReturnType<typeof serverDeps>>;
+}) {
+  return (
+    <>
+      <PageHeader title="Jobs" />
+      <LinkTabs
+        label="Your jobs"
+        items={[
+          { href: '/jobs', label: 'Matches', current: false },
+          { href: '/jobs?view=saved', label: 'Saved', current: false },
+          { href: '/jobs?view=skipped', label: 'Skipped', current: false },
+          { href: '/jobs?view=all', label: 'All jobs', current: true },
+        ]}
+      />
+      <AllJobs raw={raw} deps={deps} />
+    </>
+  );
+}
+
 export default async function JobsPage({ searchParams }: Props) {
-  const q = await searchParams;
-  const deps = await serverDeps();
+  const [q, deps] = [await searchParams, await serverDeps()];
+  if (one(q.view) === 'all') return <AllJobsView raw={q} deps={deps} />;
   const profiles = await loadProfiles(deps);
   if (!profiles.ok) {
     return (
@@ -208,11 +235,14 @@ export default async function JobsPage({ searchParams }: Props) {
       />
       <LinkTabs
         label="Your jobs"
-        items={FEED_VIEWS.map((view) => ({
-          href: href(state, { view }),
-          label: VIEW_LABEL[view],
-          current: view === state.view,
-        }))}
+        items={[
+          ...FEED_VIEWS.map((view) => ({
+            href: href(state, { view }),
+            label: VIEW_LABEL[view],
+            current: view === state.view,
+          })),
+          { href: '/jobs?view=all', label: 'All jobs', current: false },
+        ]}
       />
       <Body state={state} profileId={profile.id} deps={deps} />
     </>
@@ -233,7 +263,13 @@ async function Body({
   );
   if (state.view !== 'matches') {
     const shelf = await loadShelf(deps, profileId, state.view);
-    return shelf.ok ? <Shelf view={state.view} items={shelf.value} /> : failed(shelf.reason);
+    if (!shelf.ok) return failed(shelf.reason);
+    return (
+      <>
+        <Shelf view={state.view} items={shelf.value} />
+        <MarkedSection kind={state.view === 'saved' ? 'saved' : 'hidden'} deps={deps} />
+      </>
+    );
   }
   const feed = await loadFeed(deps, profileId);
   if (!feed.ok) return failed(feed.reason);

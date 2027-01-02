@@ -237,3 +237,6 @@ export function deployEnvOf(value: string | undefined): DeployEnv | null {
 export async function setDeployEnv(pool: pg.Pool, env: DeployEnv | null): Promise<void> {
   await pool.query('SELECT app_set_deploy_env($1)', [env]);
 }
+
+// T-1011: the stored press of Send, exported with the other send tables.
+export * from './send-press.js';
