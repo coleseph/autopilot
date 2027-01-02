@@ -86,7 +86,7 @@ describe('the report of a full practice interview (T-848 D7)', () => {
     expect(r.answers).toBe(1);
   });
 
-  it('leaves out answers with no text, and has no field for fillers, a total score or voice', () => {
+  it('T-848 AC 3: leaves out answers with no text, and has no field for fillers, a total score or voice', () => {
     const r = mockReport('text', [answer('pack:a', '   ', null), answer('pack:b', LONG, full)]);
     expect(r.answers).toBe(1);
     expect(r.everythingElse.longestWords).toBe(r.everythingElse.shortestWords);

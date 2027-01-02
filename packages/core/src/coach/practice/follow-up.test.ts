@@ -59,7 +59,7 @@ describe('the follow-up of a full practice interview (T-848 D3)', () => {
     expect(next(judge())).toEqual({ step: 'next' }); // nothing in the answer to quote
   });
 
-  it('uses a kind at most twice, never twice in a row, and again gives way to hardest', () => {
+  it('T-848 AC 2: uses a kind at most twice, never twice in a row, and again gives way to hardest', () => {
     const full = judge({
       star: { ...judge().star, action: q(ACTION), result: q(RESULT) },
       measurableResult: q(RESULT),
