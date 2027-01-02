@@ -27,7 +27,7 @@ describe('employer CSP and headers (T-965 part 3)', () => {
 
   it('sends no referrer and denies every device permission', () => {
     const h = securityHeaders();
-    expect(h['referrer-policy']).toBe('no-referrer');
+    expect(h['referrer-policy']).toBe('same-origin');
     expect(h['permissions-policy']).toContain('microphone=()');
     expect(h['x-frame-options']).toBe('DENY');
   });

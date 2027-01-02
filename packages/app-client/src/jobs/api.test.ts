@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   acceptMatch,
+  applyToRole,
   loadFeed,
   loadSavedRoleIds,
   loadProfiles,
@@ -43,5 +44,14 @@ describe('Jobs through a Call (T-904 part 2)', () => {
     const failing: typeof call = () =>
       Promise.resolve({ ok: false, reason: 'unavailable' } as never);
     expect((await loadSavedRoleIds(failing)).size).toBe(0);
+  });
+
+  it('T-962 applies to a role through the queue path', async () => {
+    const { api, call } = setup();
+    expect(await applyToRole(call, ID, ID)).toEqual({
+      ok: true,
+      value: { applied: true, created: true },
+    });
+    expect(api.seen).toEqual([`POST /v1/profiles/${ID}/roles/${ID}/apply`]);
   });
 });

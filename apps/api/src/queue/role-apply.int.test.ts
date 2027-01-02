@@ -216,4 +216,49 @@ describe.skipIf(DATABASE_URL === undefined)('T-962 Apply from a role (real Postg
       1,
     );
   });
+  it('T-962 AC 3: each job says how it gets sent, read now, and never promises a send without an approval', async () => {
+    const p = await profile(C, 'sentence', 5);
+    await match(C, p);
+    const read = (svc: ReturnType<typeof createQueueService>) =>
+      data.withUserTx(C, (tx) => svc.list(tx, C, p, 10));
+    // The hiring system has a fill adapter, but the person approved nothing and no route is open.
+    const withAdapter = await read(createQueueService({ readyAdapters: new Set(['greenhouse']) }));
+    expect(withAdapter.items.map((i) => i.sendHow)).toEqual(['fill_you_submit']);
+    // No adapter for the system: we cannot fill it in.
+    const without = await read(createQueueService());
+    expect(without.items.map((i) => i.sendHow)).toEqual(['cannot_fill']);
+    // The route answers the same through the API.
+    const api = await call(C, 'GET', `/v1/profiles/${p}/queue`);
+    expect(
+      api.json<{ items: { sendHow: string }[] }>().items.every((i) => i.sendHow !== 'send_for_you'),
+    ).toBe(true);
+  });
+  it('T-962 AC 5: Apply on a role whose other posting was already applied to says so and adds nothing', async () => {
+    const p = await profile(C, 'apply-dup', 5);
+    const role = await one('INSERT INTO job_roles DEFAULT VALUES RETURNING id');
+    const copy = async (fit: number) => {
+      const m = await match(C, p, { fit });
+      await q(
+        'UPDATE jobs SET role_id = $1 WHERE id = (SELECT job_id FROM matches WHERE id = $2)',
+        [role, m],
+      );
+      return m;
+    };
+    const first = await copy(90);
+    const second = await copy(80);
+    const url = `/v1/profiles/${p}/roles/${role}/apply`;
+    // The person applied to the lower posting from the queue, and dedupe then pointed it at the better one.
+    expect((await call(C, 'POST', `/v1/queue/${second}/accept`)).statusCode).toBe(200);
+    await q(
+      `UPDATE jobs SET duplicate_of = (SELECT job_id FROM matches WHERE id = $1)
+        WHERE id = (SELECT job_id FROM matches WHERE id = $2)`,
+      [first, second],
+    );
+    const again = await call(C, 'POST', url);
+    expect(again.statusCode).toBe(409);
+    expect(JSON.stringify(again.json())).toContain('role_exists');
+    expect((await q('SELECT 1 FROM applications WHERE match_id = $1', [first])).rows).toHaveLength(
+      0,
+    );
+  });
 });

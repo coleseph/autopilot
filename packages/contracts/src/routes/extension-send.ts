@@ -37,7 +37,11 @@ export const extensionSendNext = defineContract({
   method: 'POST',
   path: '/v1/extension/send/next',
   response: z.union([
-    z.object({ attempt: AutoBundle.extend({ token: AttemptTokenValue }) }),
+    // The runner's early invisible-check answer (T-1022) is not part of the browser's attempt:
+    // there the person's own browser reports the page, and `extension_send.permit` decides.
+    z.object({
+      attempt: AutoBundle.omit({ passiveChecks: true }).extend({ token: AttemptTokenValue }),
+    }),
     z.object({ idle: z.enum(EXTENSION_SEND_IDLE) }),
   ]),
   auth: EXTENSION_ONLY,

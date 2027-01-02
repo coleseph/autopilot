@@ -310,6 +310,9 @@ export const applicationsMarkSent = defineContract({
   params: strict({ applicationId: Id }),
   response: z.object({ state: z.literal('submitted') }),
   auth: withMobile(applicationOwner),
+  // The person's key is fetched first and the service opens its own transaction: without this the
+  // route's transaction is already open and every request ends in a nested-transaction error.
+  externalIo: true,
 });
 
 /** Largest rendered resume the API returns (the renderer refuses above this, T-704 part 2). */

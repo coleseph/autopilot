@@ -14,8 +14,52 @@ import { ADAPTER_HOSTS } from '@autopilot/ats-adapters';
 import { build } from 'esbuild';
 import { BUILD_TARGETS, type BuildTarget } from '../src/hosts.js';
 import { manifestFor } from '../src/manifest.js';
+import { FIXTURE_STEP, stepScriptsFor } from '../src/step-hosts.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const adapters = resolve(root, '../../packages/ats-adapters/src');
+
+/** The step spec a script is built from: the system's own, or our saved form outside prod. */
+function specImport(script: string): string {
+  const path =
+    script === FIXTURE_STEP.script
+      ? join(adapters, 'step/fixtures/fixture-spec.ts')
+      : join(adapters, script, 'step.ts');
+  const name = script === FIXTURE_STEP.script ? 'fixtureSpec' : 'stepSpec';
+  return `import { ${name} as spec } from ${JSON.stringify(path)};`;
+}
+
+/**
+ * The step and watch scripts (T-754 part 4): one classic script per system and kind, injected by
+ * file, so each is built alone as an iife with nothing shared. `checkStepBundle` reads them.
+ */
+async function buildStepScripts(target: BuildTarget, outDir: string): Promise<void> {
+  const entry = join(root, 'src/step/entry.ts');
+  for (const script of stepScriptsFor(target)) {
+    for (const [kind, run] of [
+      ['step', 'runStep'],
+      ['watch', 'runWatch'],
+    ] as const) {
+      await build({
+        stdin: {
+          contents: `import { ${run} } from ${JSON.stringify(entry)};\n${specImport(script)}\n${run}(spec);\n`,
+          resolveDir: root,
+          loader: 'ts',
+          sourcefile: `${kind}-${script}.ts`,
+        },
+        outfile: join(outDir, kind, `${script}.js`),
+        bundle: true,
+        format: 'iife',
+        platform: 'browser',
+        target: 'chrome116',
+        minify: false,
+        treeShaking: true,
+        legalComments: 'none',
+        logLevel: 'silent',
+      });
+    }
+  }
+}
 
 export interface BuildOptions {
   readonly target: BuildTarget;
@@ -60,6 +104,7 @@ export async function buildExtension(o: BuildOptions): Promise<string> {
       __AUTOPILOT_FILES_ORIGIN__: JSON.stringify(new URL(o.filesOrigin).origin),
     },
   });
+  await buildStepScripts(o.target, o.outDir);
   for (const f of ['sidepanel.html', 'sidepanel.css'])
     copyFileSync(join(root, 'src/panel', f), join(o.outDir, f));
   writeFileSync(join(o.outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
