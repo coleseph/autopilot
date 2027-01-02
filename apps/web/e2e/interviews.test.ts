@@ -303,3 +303,59 @@ describe('interview practice (T-602 part 4)', () => {
     await page.close();
   });
 });
+
+describe('introduce yourself (T-846)', () => {
+  const axeAll = async (page: Awaited<ReturnType<Browser['newPage']>>) =>
+    (
+      await new AxeBuilder({ page: await settled(page) })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+
+  it('builds an answer, edits it into a new version, and practises it against the clock (AC 1, AC 2, AC 3)', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`${base}/interviews/introduce`);
+    await page.locator('h1').waitFor();
+    expect(await axeAll(page)).toEqual([]);
+
+    // A reason is never written for the person: without their words a gap is refused, and it says so.
+    await page.getByLabel('Which answer').selectOption('gap');
+    await page.getByRole('button', { name: 'Write it' }).click();
+    await page.getByText('For this one we need your own words').waitFor();
+
+    // With their words, the answer carries them as typed.
+    await page.getByLabel('Which answer').selectOption('intro_30');
+    await page.getByLabel('Keep it under this name').fill('product roles');
+    await page.getByLabel(/In your own words/).fill('I like building things people use.');
+    await page.getByRole('button', { name: 'Write it' }).click();
+    const text = page.locator('[data-testid="intro-text"]').first();
+    await text.waitFor();
+    expect(await text.innerText()).toContain('I like building things people use.');
+    expect(await axeAll(page)).toEqual([]);
+
+    // Editing keeps the old version and adds the person's own text.
+    await page
+      .getByLabel('Edit the words')
+      .first()
+      .fill('I build payments systems. That is my work.');
+    await page.getByRole('button', { name: 'Save my edit' }).first().click();
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-testid="intro-version"]').length === 2,
+    );
+    expect(await page.getByText('Your edit').count()).toBe(1);
+
+    // The timer compares a spoken run with the target for the kind.
+    await page.getByRole('button', { name: 'Practise out loud' }).first().click();
+    await page.getByRole('button', { name: 'Stop' }).first().click();
+    await page
+      .getByRole('status')
+      .filter({ hasText: /short|long|On time/ })
+      .first()
+      .waitFor();
+
+    // Practising with feedback starts a session on the existing practice screen (same rubric).
+    await page.getByRole('button', { name: 'Practise with feedback' }).first().click();
+    await page.waitForURL(/\/interviews\/practice\/[^/]+$/u);
+    await page.close();
+  });
+});

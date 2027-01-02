@@ -18,6 +18,9 @@ const api = vi.hoisted(() => ({
   unskipMatch: vi.fn(),
 }));
 vi.mock('../../../lib/jobs-api.js', () => api);
+vi.mock('../../../lib/job-search-api.js', () => ({
+  loadMarkedRoles: () => Promise.resolve({ ok: true, value: { roles: [], more: 0 } }),
+}));
 vi.mock('../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve({}) }));
 vi.mock('../../../lib/session.js', () => ({ requireSession: () => Promise.resolve() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));

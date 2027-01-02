@@ -40,6 +40,11 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     summary: 'Who you work for now, and whether we may apply there.',
   },
   {
+    href: '/settings/visibility',
+    label: 'Let employers find me',
+    summary: 'Off until you turn it on. An anonymous card, for 60 days at a time.',
+  },
+  {
     href: '/settings/data',
     label: 'Your data',
     summary: 'Export what we hold about you, or delete your account.',

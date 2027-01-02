@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkedHere, staleFiles } from './generated.ts';
-import { BUILDS } from './prep.ts';
+import { BUILDS, EXPORTS_BUDGET, isGenerated, LOCKFILE } from './prep.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 let copy = '';
@@ -68,10 +68,36 @@ describe('generated files are what their generators write (T-887)', () => {
     ]);
   });
 
-  it('the security-docs job runs it, which a short ci run keeps', () => {
+  /** What fails in CI when a file that reviewers never read is not what it should be. */
+  const STEPS: readonly (readonly [RegExp, string, string])[] = [
+    [/^pnpm-lock\.yaml$/u, 'install', 'run: pnpm dedupe --check'],
+    [/^tools\/ci\/unused-exports-budget\.json$/u, 'lint', 'run: pnpm ci:unused-exports'],
+    // journal.test.ts and snapshot-chain.test.ts, the second with drizzle-kit itself.
+    [/^packages\/db\/migrations\/meta\//u, 'unit', 'run: pnpm test:coverage'],
+    [/^infra\/test\//u, 'infra', 'run: pnpm --filter @autopilot/infra test'],
+  ];
+  const tracked = (): string[] =>
+    execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 })
+      .split('\0')
+      .filter(isGenerated);
+
+  it('a CI step stands behind every file that reviewers do not read', () => {
     const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
-    const job = /^ {2}security-docs:\n(?:(?: {4}.*)?\n)+/mu.exec(ci)?.[0] ?? '';
-    expect(job).toContain('run: pnpm ci:generated');
-    expect(job).not.toContain('light');
+    const jobs = new Map(
+      [...ci.matchAll(/^ {2}([a-z-]+):\n(?:(?: {4}.*)?\n)+/gmu)].map((m) => [m[1], m[0]]),
+    );
+    const files = tracked();
+    expect(files).toEqual(expect.arrayContaining([LOCKFILE, EXPORTS_BUDGET, ...checkedHere()]));
+    const bare = files.filter((f) => {
+      const [, job, step] = checkedHere().includes(f)
+        ? [f, 'security-docs', 'run: pnpm ci:generated']
+        : (STEPS.find(([path]) => path.test(f)) ?? [f, '', '-']);
+      return jobs.get(job)?.includes(step) !== true;
+    });
+    expect(bare).toEqual([]);
+    // A hand-written page is never taken for one: an approval would carry past an edit of it.
+    expect(isGenerated('docs/plan/16_TRACEABILITY.md')).toBe(false);
+    // A short run on a pull request keeps the job that rebuilds them; the train runs every job.
+    expect(jobs.get('security-docs')).not.toContain('light');
   });
 });

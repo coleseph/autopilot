@@ -152,6 +152,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-204 preferences (real Postgres)',
     expect((await call(A, 'PUT', url, { unknown: 1 })).statusCode).toBe(400);
   });
 
+  it('T-854 AC 4: where you are now and the graduation month are stored, kept by a save that omits them, cleared by null, and refused when malformed', async () => {
+    const url = `/v1/profiles/${profileA}/preferences`;
+    const get = async () => (await call(A, 'GET', url)).json<Record<string, unknown>>();
+    expect(await get()).toMatchObject({ careerStage: null, graduation: null });
+    const saved = await call(A, 'PUT', url, { careerStage: 'student', graduation: '2027-05' });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(await get()).toMatchObject({ careerStage: 'student', graduation: '2027-05' });
+    // An older client that does not send them leaves them alone.
+    expect((await call(A, 'PUT', url, { compFloor: 100 })).statusCode).toBe(200);
+    expect(await get()).toMatchObject({ careerStage: 'student', graduation: '2027-05' });
+    expect((await call(A, 'PUT', url, { careerStage: null, graduation: null })).statusCode).toBe(
+      200,
+    );
+    expect(await get()).toMatchObject({ careerStage: null, graduation: null });
+    for (const bad of [
+      { careerStage: 'pupil' },
+      { graduation: '2027-13' },
+      { graduation: '05/2027' },
+    ])
+      expect((await call(A, 'PUT', url, bad)).statusCode).toBe(400);
+  });
+
   it('excluded companies match by normalized name and id (AC 2)', async () => {
     const url = `/v1/profiles/${profileA}/preferences`;
     const res = await call(A, 'PUT', url, { excludedCompanyNames: ['ACME corp', 'Nowhere Ltd'] });

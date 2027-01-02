@@ -24,6 +24,7 @@ export const STEP_COPY: Record<OnboardingStepId, StepCopy> = {
     what: 'Search for the job titles you want and choose a seniority for each. We use them to find and rank roles.',
     href: '/profiles',
     linkLabel: 'Choose titles',
+    unmet: 'Add at least one title to your profile first, then confirm.',
   },
   profile: {
     what: 'Make your first profile, named from your titles. You can make another later if you target a different kind of role.',
@@ -39,11 +40,15 @@ export const STEP_COPY: Record<OnboardingStepId, StepCopy> = {
     what: 'Upload a PDF or DOCX resume. We turn it into roles and facts that every application draws from.',
     href: '/experience',
     linkLabel: 'Upload your resume',
+    also: { href: '/experience/start', linkLabel: "I don't have one" },
+    unmet: 'We have not read a resume yet. Upload one, or start without one, then confirm.',
   },
   fact_review: {
     what: 'Check the facts we found, fix any that are wrong, add what is missing, and mark any you never want used.',
     href: '/experience',
     linkLabel: 'Review your facts',
+    unmet:
+      'Some facts still wait for you. Confirm each one or mark it never to use, then confirm this step.',
   },
   standard_questions: {
     what: 'Answer the questions every application asks once: your name, phone, location, work authorization and start date. Then choose an answer for each Self-ID question. Self-ID has no default, and you can always say you do not wish to answer.',
@@ -68,6 +73,7 @@ export const STEP_COPY: Record<OnboardingStepId, StepCopy> = {
     what: 'Choose how much we do for you. The default is one tap: we prepare each application and you approve it. Automatic mode stays off until you turn it on.',
     href: '/profiles',
     linkLabel: 'Choose your pace',
+    unmet: 'Choose a pace on your profile first, then confirm.',
   },
   send_approval: {
     what: 'Choose whether we may send applications for you, within limits you set, or show you each one first. Both are equal choices, and you can stop automatic sending at any time.',
@@ -78,18 +84,21 @@ export const STEP_COPY: Record<OnboardingStepId, StepCopy> = {
     what: 'Connect Gmail so we can label and archive job emails. We never delete email, never store its text, and you can undo anything.',
     href: '/inbox',
     linkLabel: 'Connect Gmail',
+    unmet: 'Gmail is not connected yet. Connect it, or skip this step.',
     skipNote: 'You can skip this. A filter file is available instead.',
   },
   extension: {
     what: 'Install the browser extension and pair it with a code so it can fill applications while you press Submit.',
     href: '/settings',
     linkLabel: 'Pair the extension',
+    unmet: 'No extension is paired yet. Pair it, or skip this step.',
     skipNote: 'You can skip this and pair it later from Settings.',
   },
   first_results: {
     what: 'Your first matches arrive within minutes, each with the reasons it fits.',
     href: '/jobs',
     linkLabel: 'See your first matches',
+    unmet: 'Your first matches are still being found. Try again in a minute.',
   },
 };
 

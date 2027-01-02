@@ -24,9 +24,11 @@ import {
   getJsonItems,
   joinLocations,
   parseDate,
+  payPeriodOf,
   publicApiTerms,
   readEntries,
   rejectedPart,
+  statedFigure,
   validators,
 } from './common.js';
 import { htmlToText } from './html.js';
@@ -68,14 +70,22 @@ const WORKPLACE: Readonly<Record<string, NormalizedJob['remoteType']>> = {
   hybrid: 'hybrid',
 };
 
-function salary(p: LeverPosting): Pick<NormalizedJob, 'compMin' | 'compMax' | 'compCurrency'> {
+function salary(
+  p: LeverPosting,
+): Pick<NormalizedJob, 'compMin' | 'compMax' | 'compCurrency' | 'payPeriod'> {
   const r = p.salaryRange;
-  // Only annual figures are comparable with the other sources; hourly and monthly are left out.
   if (!r || typeof r.min !== 'number' || typeof r.max !== 'number') return {};
-  if (r.interval !== undefined && r.interval !== null && !/year|annual/i.test(r.interval))
-    return {};
+  // T-830: the figures are kept as stated with their period (hour, month, year); the store converts.
+  // An interval that names none of the three (a week, a day, one time) leaves the pay out.
+  const period = r.interval === undefined || r.interval === null ? 'year' : payPeriodOf(r.interval);
+  if (period === undefined) return {};
   if (!r.currency || !/^[A-Z]{3}$/.test(r.currency)) return {};
-  return { compMin: Math.round(r.min), compMax: Math.round(r.max), compCurrency: r.currency };
+  return {
+    compMin: statedFigure(r.min, period),
+    compMax: statedFigure(r.max, period),
+    compCurrency: r.currency,
+    ...(period === 'year' ? {} : { payPeriod: period }),
+  };
 }
 
 export const leverConnector: SourceConnector = {
