@@ -1,6 +1,10 @@
 /** What a taken-over parser could do: each attempt is reported by the class of its refusal. */
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { Socket as UdpSocket } from 'node:dgram';
+import { Resolver } from 'node:dns';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { installNoNetwork } from '../../resume/sandbox/no-network.js';
 
 installNoNetwork();
@@ -19,10 +23,13 @@ process.stdin.on('end', () => {
     const seen = [
       await tried(() => readFileSync('/etc/passwd')),
       await tried(() => {
-        writeFileSync('/tmp/t1014-probe', 'x');
+        writeFileSync(`/tmp/t1014-${randomUUID()}`, 'x', { flag: 'wx', mode: 0o600 });
       }),
       await tried(() => spawnSync('/bin/true')),
       await tried(() => fetch('https://169.254.170.2/')),
+      await tried(() => connect(443, '169.254.170.2')),
+      await tried(() => Reflect.construct(UdpSocket, ['udp4'])),
+      await tried(() => new Resolver()),
       // No credential to take, whatever the parent holds.
       Object.keys(process.env).join(),
     ];

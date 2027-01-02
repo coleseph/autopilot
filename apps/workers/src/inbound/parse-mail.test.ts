@@ -52,6 +52,9 @@ describe('the mail parser child', () => {
       'ERR_ACCESS_DENIED',
       'ERR_ACCESS_DENIED',
       'sandbox_network_denied',
+      'sandbox_network_denied',
+      'sandbox_network_denied',
+      'sandbox_network_denied',
       '',
     ]);
   }, 20_000);

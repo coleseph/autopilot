@@ -1,7 +1,9 @@
 /**
  * Reads one message in a child process of its own (T-1013 section 3.3): empty environment, so no
- * credential of any kind; Node's permission model with read access to the parser's one file; no
- * network; a memory limit; 20 seconds; a limit on what comes back, and a schema for it.
+ * credential of any kind; Node's permission model with read access to the parser's one file; a
+ * memory limit; 20 seconds; a limit on what comes back, and a schema for it. The permission model
+ * does not cover sockets, so the child (parse-child.ts) takes every network call away from itself
+ * before the parser is loaded. That holds inside the process; the task itself can reach port 443.
  */
 import { spawn } from 'node:child_process';
 import type { RawMail } from '@autopilot/inbox/raw-mail';

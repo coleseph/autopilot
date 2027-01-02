@@ -28,29 +28,19 @@ function replace(target: object, keys: readonly string[]): void {
 export function installNoNetwork(): void {
   replace(net, ['connect', 'createConnection', 'createServer']);
   replace(net.Socket.prototype, ['connect']);
+  replace(net.Server.prototype, ['listen']);
   replace(tls, ['connect', 'createServer']);
-  replace(dgram, ['createSocket']);
+  replace(dgram.Socket.prototype, ['bind', 'connect', 'send', 'sendto']);
+  replace(dgram, ['createSocket', 'Socket']);
   replace(http, ['request', 'get', 'createServer']);
   replace(https, ['request', 'get', 'createServer']);
   replace(http2, ['connect', 'createServer', 'createSecureServer']);
-  replace(dns, [
-    'lookup',
-    'resolve',
-    'resolve4',
-    'resolve6',
-    'resolveAny',
-    'resolveTxt',
-    'reverse',
-  ]);
-  replace(dns.promises, [
-    'lookup',
-    'resolve',
-    'resolve4',
-    'resolve6',
-    'resolveAny',
-    'resolveTxt',
-    'reverse',
-  ]);
+  // Every lookup by name, and the resolver classes that carry the same calls.
+  for (const api of [dns, dns.promises])
+    replace(
+      api,
+      Object.keys(api).filter((key) => /^(lookup|resolve|reverse|Resolver)/.test(key)),
+    );
   Object.defineProperty(globalThis, 'fetch', { value: deny, writable: false, configurable: false });
   Object.defineProperty(globalThis, 'WebSocket', {
     value: deny,

@@ -247,7 +247,7 @@ module.exports = {
     {
       name: 'mail-service-imports-no-other-work',
       comment:
-        'T-1014 (T-1013 section 3.3): the mail service reads strangers\' mail under a login of its own. Nothing it imports may reach the crawler, ATS, resume, billing or agents code, whose data its login may not see.',
+        "T-1014 (T-1013 section 3.3): the mail service reads strangers' mail under a login of its own. Nothing it imports may reach the crawler, ATS, resume, billing or agents code, whose data its login may not see.",
       severity: 'error',
       from: { path: '(^|/)apps/workers/src/mail-main\\.ts$' },
       to: {
