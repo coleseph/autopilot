@@ -90,6 +90,18 @@ export function companyLine(job: Pick<QueueItem, 'company' | 'companyConfirmed'>
   return `You added this page. We have not confirmed that it belongs to ${job.company ?? 'this company'}.`;
 }
 
+/**
+ * How a job gets sent, in one sentence (T-962 AC 3). The stored lane is provisional and the person's
+ * own reservation never trusts a stored Auto, so this never promises a send: Auto and One-tap both
+ * read "I fill it in, you press Submit". A Manual job says the person sends it with answers ready.
+ * "I can send this one for you" waits for the server's own `sendHow` (placeApplication, read now).
+ */
+export function sendSentence(item: Pick<QueueItem, 'lane'>): string {
+  return item.lane === 'manual'
+    ? 'You send this one yourself, with your answers ready to copy.'
+    : 'I fill it in, you press Submit.';
+}
+
 /** Why Auto is not offered, for the lane line on the card. Auto items carry no reasons. */
 export function laneLine(item: Pick<QueueItem, 'lane' | 'laneReasons'>): string {
   if (item.lane === 'auto' && item.laneReasons.length === 0) {

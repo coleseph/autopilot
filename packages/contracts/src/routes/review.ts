@@ -131,6 +131,8 @@ export const applicationsReview = defineContract({
   params: strict({ applicationId: Id }),
   response: ApplicationReview,
   auth: withMobile(applicationOwner),
+  // T-1014: the person's address for replies is sealed with their key, and KMS is I/O.
+  externalIo: true,
 });
 
 /**
@@ -220,6 +222,7 @@ export const SendPressRefusal = z.enum([
   'terms',
   'form_not_ready',
   'answers_open',
+  'employer_confirm_needed',
   'needs_own_browser',
 ]);
 export type SendPressRefusal = z.infer<typeof SendPressRefusal>;

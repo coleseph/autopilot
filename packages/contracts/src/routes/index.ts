@@ -165,7 +165,7 @@ import {
 import { answersList, answersPut, selfIdGet, selfIdPut, selfIdStatus } from './answers';
 import { catalogTitlesSearch } from './catalog';
 import { jobsSearch, jobsSearchCounts, rolesGet } from './job-search';
-import { rolesHide, rolesMarked, rolesSave } from './role-marks';
+import { rolesApply, rolesHide, rolesMarked, rolesSave } from './role-marks';
 import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { visibilityRoutes } from './visibility';
@@ -347,6 +347,7 @@ export const routes = {
   'jobs.search': jobsSearch,
   'jobs.searchCounts': jobsSearchCounts,
   'roles.get': rolesGet,
+  'roles.apply': rolesApply,
   'roles.save': rolesSave,
   'roles.hide': rolesHide,
   'roles.marked': rolesMarked,
