@@ -75,7 +75,9 @@ describe('Send in the app (T-969)', () => {
       expect(forms()).toEqual([FORM, NEWER]);
     });
   });
+});
 
+describe('Send in the app (T-969): what stands in its way', () => {
   it('T-998 AC 9: to the excluded employer it sends only after the confirmation', async () => {
     const { calls } = await rig({
       // The answer about the employer came after the screen was loaded: the refusal loads the warning.

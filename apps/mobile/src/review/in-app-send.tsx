@@ -57,26 +57,18 @@ function Certifications({ statements }: { readonly statements: readonly string[]
   );
 }
 
-export function SendInApp({
-  view,
-  send: s,
-  reload,
-}: {
-  readonly view: ReviewView;
-  readonly send: InAppSendView;
-  readonly reload: () => void;
-}) {
+/** One press with what is on screen, and what came of it. */
+function useSendPress(view: ReviewView, reload: () => void) {
   const write = useWrite<Press, InAppSendOutcome>(send);
   const [note, setNote] = useState<DecisionNote | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
-  const press = async (formVersionId: string) => {
+  const press = async (formVersionId: string, confirmEmployer: boolean) => {
     setNote(null);
     const res = await write.run({
       applicationId: view.applicationId,
       draftVersion: view.draftVersion,
       formVersionId,
       withCoverTemplate: view.coverLetter?.firstApprovalPending === true,
-      confirmEmployer: view.employerWarning !== null && confirmed,
+      confirmEmployer,
     });
     if (res === undefined) return;
     if (!res.ok) {
@@ -87,9 +79,23 @@ export function SendInApp({
     if (res.value.ok || RELOADS.has(res.value.kind)) reload();
     setNote(noteOf(res.value));
   };
+  return { state: write.state, note, press };
+}
+
+export function SendInApp({
+  view,
+  send: s,
+  reload,
+}: {
+  readonly view: ReviewView;
+  readonly send: InAppSendView;
+  readonly reload: () => void;
+}) {
+  const { state, note, press } = useSendPress(view, reload);
+  const [confirmed, setConfirmed] = useState(false);
   // With no response the data layer's own note says that it may have gone through.
-  const lost = write.state.status === 'failed' && write.state.unknownOutcome;
-  const status = <DecisionStatus state={write.state} note={lost ? null : note} />;
+  const lost = state.status === 'failed' && state.unknownOutcome;
+  const status = <DecisionStatus state={state} note={lost ? null : note} />;
   if (!s.waiting)
     return (
       <Stack gap="2">
@@ -115,9 +121,10 @@ export function SendInApp({
           formVersionId === null ||
           (view.employerWarning !== null && !confirmed)
         }
-        pending={write.state.status === 'pending'}
+        pending={state.status === 'pending'}
         onPress={() => {
-          if (formVersionId !== null) void press(formVersionId);
+          if (formVersionId !== null)
+            void press(formVersionId, view.employerWarning !== null && confirmed);
         }}
       >
         Send
