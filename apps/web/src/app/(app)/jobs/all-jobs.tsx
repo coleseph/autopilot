@@ -108,6 +108,22 @@ function Filters({ q }: { q: ReturnType<typeof parseSearch> }) {
   );
 }
 
+/** Saving a search uses the saved searches page (T-963), with this search's words and work styles. */
+function SaveSearchLinks({ q }: { q: ReturnType<typeof parseSearch> }) {
+  const carried = searchHref('/jobs/saved', { q: q.q, remote: q.remote });
+  return (
+    <p>
+      {q.q === undefined && q.remote === undefined ? null : (
+        <>
+          <a href={carried}>Save this search</a>
+          {' · '}
+        </>
+      )}
+      <a href="/jobs/saved">Your saved searches</a>
+    </p>
+  );
+}
+
 /** Nothing matched: the filters to loosen, each with the real number of jobs it would show. */
 async function NothingMatches({
   q,
@@ -156,6 +172,7 @@ export async function AllJobs({
     <section aria-labelledby="all-heading">
       <h2 id="all-heading">All jobs</h2>
       <Filters q={q} />
+      <SaveSearchLinks q={q} />
       {searchFiltersActive(q) ? (
         <p>
           <a href={searchHref(BASE, { q: q.q })}>Clear the filters</a>

@@ -284,3 +284,14 @@ describe('T-962 Apply from a result', () => {
     expect(api.applyToRole).not.toHaveBeenCalled();
   });
 });
+
+describe('T-962 save a search from All jobs', () => {
+  it('links to the saved searches page with the words and work styles, and always to the list', async () => {
+    const plain = await page({ view: 'all' });
+    expect(plain).toContain('href="/jobs/saved"');
+    expect(plain).not.toContain('Save this search');
+    const out = await page({ view: 'all', q: 'data engineer', remote: 'remote' });
+    expect(out).toContain('Save this search');
+    expect(out).toContain('href="/jobs/saved?q=data%20engineer&amp;remote=remote"');
+  });
+});
