@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'ed30287ce27275baae755763d470f5dc00fae9074bb2fcc75457d3ff56377a0b';
+export const REGISTER_HASH = '700ae1d20404b9b1feefae76b8c83473c2113361b4ffb3813a52beb6c4ee6cf7';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -11103,6 +11103,488 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'public_roles',
+    owner: 'global',
+    retention: 'with its role; a closed row goes to gone after 90 days',
+    columns: [
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'moved_to',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'tier',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'primary_job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'title',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'locations',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'place_ids',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_type',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_countries',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_currency',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seniority',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'sponsorship',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_listed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'skills',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'summary',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'description',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'postings',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ghost_high',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'flagged',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'taken_down',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'public_companies',
+    owner: 'global',
+    retention: 'with its roles; removed when it has no public role',
+    columns: [
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'slug',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'domain',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'open_role_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'taken_down',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'public_takedowns',
+    owner: 'global',
+    retention: 'kept; lifted rows stay for the record',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'subject_kind',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'subject_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'requested_via',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'note',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lifted_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lifted_by',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'public_role_pages',
+    owner: 'global',
+    retention: 'a view over the public projection tables: no copy is kept',
+    columns: [
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'moved_to',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'tier',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'title',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'locations',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_type',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_countries',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_currency',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seniority',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'sponsorship',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_listed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'skills',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'summary',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'description',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'postings',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ghost_high',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'public_company_pages',
+    owner: 'global',
+    retention: 'a view over the public projection tables: no copy is kept',
+    columns: [
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'slug',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'domain',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'open_role_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'public_company_roles',
+    owner: 'global',
+    retention: 'a view over the public projection tables: no copy is kept',
+    columns: [
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'title',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_name',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'locations',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_type',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_countries',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_currency',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seniority',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_listed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'summary',
+        cls: 'S0',
         flags: '',
       },
     ],

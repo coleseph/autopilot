@@ -232,6 +232,30 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'public_role_pages',
+    register: 'a view over the public projection tables: no copy is kept',
+    rule: {
+      kind: 'keep',
+      reason: 'a view: it stores nothing, its rows go with the tables it reads',
+    },
+  },
+  {
+    table: 'public_company_pages',
+    register: 'a view over the public projection tables: no copy is kept',
+    rule: {
+      kind: 'keep',
+      reason: 'a view: it stores nothing, its rows go with the tables it reads',
+    },
+  },
+  {
+    table: 'public_company_roles',
+    register: 'a view over the public projection tables: no copy is kept',
+    rule: {
+      kind: 'keep',
+      reason: 'a view: it stores nothing, its rows go with the tables it reads',
+    },
+  },
+  {
     table: 'job_search',
     register: 'rebuilt from jobs; deleted when the role closes',
     rule: {

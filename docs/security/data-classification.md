@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-192 tables, 2090 columns: 5 S3, 111 S2, 1130 S1, 844 S0.
+198 tables, 2178 columns: 5 S3, 111 S2, 1131 S1, 931 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -200,6 +200,12 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`fill_switches`](#fill_switches) | Platform | system | yes | S1 | T-754 | kept |
 | [`fill_pilot_results`](#fill_pilot_results) | Platform | system | yes | S1 | T-754 | kept |
 | [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`public_roles`](#public_roles) | Discovery | global | no | S0 | T-964 | with its role; a closed row goes to gone after 90 days |
+| [`public_companies`](#public_companies) | Discovery | global | no | S0 | T-964 | with its roles; removed when it has no public role |
+| [`public_takedowns`](#public_takedowns) | Discovery | global | no | S1 | T-964 | kept; lifted rows stay for the record |
+| [`public_role_pages`](#public_role_pages) | Discovery | global | no | S0 | T-964 | a view over the public projection tables: no copy is kept |
+| [`public_company_pages`](#public_company_pages) | Discovery | global | no | S0 | T-964 | a view over the public projection tables: no copy is kept |
+| [`public_company_roles`](#public_company_roles) | Discovery | global | no | S0 | T-964 | a view over the public projection tables: no copy is kept |
 | [`step_fill_sessions`](#step_fill_sessions) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`step_fills`](#step_fills) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`step_fill_checks`](#step_fill_checks) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -3704,6 +3710,152 @@ T-1011: one press covers one application at one version. At most one pending and
 | `settled_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+### Discovery
+
+#### public_roles
+
+Owner **global** · RLS **no** · item T-964 · retention: with its role; a closed row goes to gone after 90 days
+
+What a signed-out visitor may see of one role. description is stored for an employer copy only (check constraint). No user data, no report counts (T-964 D2).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_id` | S0 |  |  |
+| `state` | S0 |  |  |
+| `moved_to` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `tier` | S0 |  |  |
+| `primary_job_id` | S0 |  |  |
+| `title` | S0 |  |  |
+| `company_id` | S0 |  |  |
+| `company_name` | S0 |  |  |
+| `locations` | S0 |  |  |
+| `place_ids` | S0 |  |  |
+| `remote_type` | S0 |  |  |
+| `remote_countries` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `seniority` | S0 |  |  |
+| `sponsorship` | S0 |  |  |
+| `first_listed_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+| `skills` | S0 |  |  |
+| `summary` | S0 |  |  |
+| `description` | S0 |  |  |
+| `postings` | S0 |  |  |
+| `ghost_high` | S0 |  |  |
+| `flagged` | S0 |  |  |
+| `taken_down` | S0 |  |  |
+| `refreshed_at` | S0 |  |  |
+
+#### public_companies
+
+Owner **global** · RLS **no** · item T-964 · retention: with its roles; removed when it has no public role
+
+One row per company with a public role. A company only a user added has no row (T-964 D2).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `company_id` | S0 |  |  |
+| `name` | S0 |  |  |
+| `slug` | S0 |  |  |
+| `domain` | S0 |  |  |
+| `open_role_count` | S0 |  |  |
+| `taken_down` | S0 |  |  |
+| `refreshed_at` | S0 |  |  |
+
+#### public_takedowns
+
+Owner **global** · RLS **no** · item T-964 · retention: kept; lifted rows stay for the record
+
+A request to hide a role or company from the public pages. note is staff-only and can hold a requester's contact details (S1). Written by the support definer functions only (T-964 D8).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  |  |
+| `subject_kind` | S0 |  |  |
+| `subject_id` | S0 |  |  |
+| `reason` | S0 |  |  |
+| `requested_via` | S0 |  |  |
+| `note` | S1 |  |  |
+| `created_by` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `lifted_at` | S0 |  |  |
+| `lifted_by` | S0 |  |  |
+
+#### public_role_pages
+
+Owner **global** · RLS **no** · item T-964 · retention: a view over the public projection tables: no copy is kept
+
+What a visitor may see of one role: flagged or taken-down shows as gone with no fact column (T-964 D3).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_id` | S0 |  |  |
+| `state` | S0 |  |  |
+| `moved_to` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `tier` | S0 |  |  |
+| `title` | S0 |  |  |
+| `company_id` | S0 |  |  |
+| `company_name` | S0 |  |  |
+| `locations` | S0 |  |  |
+| `remote_type` | S0 |  |  |
+| `remote_countries` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `seniority` | S0 |  |  |
+| `sponsorship` | S0 |  |  |
+| `first_listed_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+| `skills` | S0 |  |  |
+| `summary` | S0 |  |  |
+| `description` | S0 |  |  |
+| `postings` | S0 |  |  |
+| `ghost_high` | S0 |  |  |
+| `refreshed_at` | S0 |  |  |
+
+#### public_company_pages
+
+Owner **global** · RLS **no** · item T-964 · retention: a view over the public projection tables: no copy is kept
+
+A company page: no row when taken down or with no open role (T-964 D3).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `company_id` | S0 |  |  |
+| `name` | S0 |  |  |
+| `slug` | S0 |  |  |
+| `domain` | S0 |  |  |
+| `open_role_count` | S0 |  |  |
+| `refreshed_at` | S0 |  |  |
+
+#### public_company_roles
+
+Owner **global** · RLS **no** · item T-964 · retention: a view over the public projection tables: no copy is kept
+
+The open public roles of one company (T-964 D3).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `company_id` | S0 |  |  |
+| `role_id` | S0 |  |  |
+| `title` | S0 |  |  |
+| `company_name` | S0 |  |  |
+| `locations` | S0 |  |  |
+| `remote_type` | S0 |  |  |
+| `remote_countries` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `seniority` | S0 |  |  |
+| `first_listed_at` | S0 |  |  |
+| `summary` | S0 |  |  |
+
+### Apply engine
 
 #### step_fill_sessions
 

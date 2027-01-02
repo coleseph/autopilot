@@ -332,8 +332,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-101 schema and security', () => {
         `SELECT c.table_name, c.column_name,
                 col_description(format('%I.%I', c.table_schema, c.table_name)::regclass, c.ordinal_position) AS comment
            FROM information_schema.columns c
-          WHERE c.table_schema = 'public'
-            AND c.table_name NOT IN (SELECT viewname FROM pg_views WHERE schemaname = 'public')`,
+          WHERE c.table_schema = 'public'`,
       );
       const actual = new Map(rows.map((r) => [`${r.table_name}.${r.column_name}`, r.comment]));
       const expected = new Map(
