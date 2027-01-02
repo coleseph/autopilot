@@ -167,6 +167,45 @@ describe('planted fields are never filled (T-754 AC 3)', () => {
     expect(plan.yours.map((y) => y.why)).toEqual(['sensitive']);
   });
 
+  // cole, 2027-01-01 (ADR-0040 limit 4): these six kinds are the person's to answer on these systems.
+  const SIX: [string, SnapshotControl[]][] = [
+    ['race', [radio('race', 'Asian', { groupLabel: 'What is your race or ethnicity?' })]],
+    ['gender', [radio('sex', 'Woman', { groupLabel: 'Gender' })]],
+    ['disability', [radio('dis', 'Yes', { groupLabel: 'Do you have a disability?' })]],
+    ['veteran status', [radio('vet', 'Yes', { groupLabel: 'Are you a protected veteran?' })]],
+    [
+      'criminal record',
+      [radio('crim', 'No', { groupLabel: 'Have you ever been convicted of a felony?' })],
+    ],
+    ['birth date', [control({ name: 'dob', label: 'Date of birth' })]],
+  ];
+
+  it.each(SIX)(
+    'a planted question on %s is never filled: mapped, flagged or saved',
+    (_kind, controls) => {
+      const snap = step(controls);
+      const field = readStep(snap)[0] as StepField;
+      const saved: SavedQuestions = {
+        keys: new Set([`q:${field.label}`]),
+        keyOf: (f) => `q:${f.label}`,
+      };
+      const specs: StepSpec[] = [
+        spec, // no mapping at all
+        { ...spec, keyFor: () => ({ key: 'contact.first_name' }) }, // a wrong, ordinary mapping
+        { ...spec, keyFor: () => ({ key: 'self_id.any', sensitive: true }) }, // the system's table
+      ];
+      for (const s of specs) {
+        const plan = ok(planAt(snap, s, { href: HREF, pinned: PINNED }, saved));
+        expect(plan.asks).toEqual([]);
+        expect(plan.yours.map((y) => y.why)).toEqual(['sensitive']);
+        const { d, calls } = driver([snap]);
+        const result = fillStep(d, s, AT, plan, values);
+        expect(calls).toEqual([]);
+        expect(result.counts.filled).toBe(0);
+      }
+    },
+  );
+
   it('a field that became a never-fill one between the plan and the fill is left alone', () => {
     const before = step([control({ name: 'first_name', label: 'First name' })]);
     const plan = ok(planAt(before, spec, { href: HREF, pinned: PINNED }, noSaved));

@@ -59,6 +59,7 @@ const full: WorkerWiring = {
     accountDeletion: def('account.deletion'),
     experienceNoteRead: def('experience.note_read'),
     experienceNotePurge: def('experience.note_purge'),
+    autoAttempt: def('auto.attempt'),
   },
   retentionPurge: true,
   closedJobSweep: true,
@@ -109,6 +110,7 @@ const full: WorkerWiring = {
   crawlMeasures: { data },
   routeHealth: { data, log: {} as NonNullable<WorkerWiring['routeHealth']>['log'] },
   extensionSweep: { data, log: {} as NonNullable<WorkerWiring['extensionSweep']>['log'] },
+  fillHealth: { data, log: {} as NonNullable<WorkerWiring['fillHealth']>['log'] },
   auditExport: {
     data,
     sink: { put: () => Promise.resolve() },
@@ -156,6 +158,7 @@ const GENERAL_JOBS = [
   'ops.metrics_snapshot',
   'send.route_health',
   'send.extension_sweep',
+  'send.fill_health',
   'audit.export',
   'audit.export_reconcile',
   'billing.reconcile',
@@ -182,13 +185,12 @@ describe('worker composition (ADR-0026)', () => {
     }
   });
 
-  it('workflow.submit is handled only when the Auto attempt workflow is wired (T-409)', () => {
-    const withAuto: WorkerWiring = {
-      data,
-      workflows: { ...full.workflows, autoAttempt: def('auto.attempt') },
-    };
-    expect(Object.keys(workerOutboxHandlers(withAuto))).toContain('workflow.submit');
-    expect(Object.keys(workerOutboxHandlers(full))).not.toContain('workflow.submit');
+  it('workflow.submit is handled only when the Auto attempt workflow is wired (T-409, T-759)', () => {
+    const rest = { ...full.workflows };
+    delete rest.autoAttempt;
+    const withoutAuto: WorkerWiring = { data, workflows: rest };
+    expect(Object.keys(workerOutboxHandlers(full))).toContain('workflow.submit');
+    expect(Object.keys(workerOutboxHandlers(withoutAuto))).not.toContain('workflow.submit');
   });
 
   it('prepare_answers is registered when its workflow is wired (T-408)', () => {

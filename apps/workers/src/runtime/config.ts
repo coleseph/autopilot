@@ -34,6 +34,7 @@ import {
 } from '@autopilot/config';
 import { z } from 'zod';
 import { WorkerRole } from '../workflows/roles.js';
+import { parseRunnerSubnets } from './runner-subnets.js';
 
 const optional = <T extends z.ZodType>(s: T) => s.optional();
 const bucket = z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/);
@@ -197,6 +198,19 @@ export const WorkerBootSchema = z.object({
   NOTIFY_ALLOW_EMAILS: optional(z.string().max(2000)),
   NOTIFY_ALLOW_USER_IDS: optional(z.string().max(2000)),
 
+  /**
+   * The cloud runner's launcher (T-759): the ECS cluster, the runner's task definition family, each
+   * hiring system's runner subnets as JSON (`{"greenhouse":["subnet-..."],...}`), the runner's
+   * security group, the hand-off bucket and the key that bucket encrypts with. All six, or this
+   * worker leaves `workflow.submit` alone. None of them opens a send route: that is the T-959 switch.
+   */
+  AUTO_RUNNER_CLUSTER: optional(z.string().regex(/^[A-Za-z0-9:/_-]{1,255}$/)),
+  AUTO_RUNNER_TASK_DEFINITION: optional(z.string().regex(/^[A-Za-z0-9_-]{1,255}$/)),
+  AUTO_RUNNER_SUBNETS: optional(z.string().max(4000)),
+  AUTO_RUNNER_SECURITY_GROUP: optional(z.string().regex(/^sg-[0-9a-f]{8,17}$/)),
+  AUTO_RUNNER_HANDOFF_BUCKET: optional(bucket),
+  AUTO_RUNNER_KMS_KEY_ID: optional(kmsKey),
+
   BREAKGLASS_REVIEW_FUNCTION: optional(z.string().regex(/^[A-Za-z0-9:_-]{1,140}$/)),
   /** The no-egress resume extractor Lambda (T-203 section 4.1); name or ARN. */
   RESUME_EXTRACT_FUNCTION: optional(z.string().regex(/^[A-Za-z0-9:_-]{1,140}$/)),
@@ -219,6 +233,15 @@ export const WORKER_GROUPS = {
   breakglass: ['BREAKGLASS_REVIEW_FUNCTION', 'BREAKGLASS_DB_LOG_GROUP'],
   auditExport: ['AUDIT_EXPORT_BUCKET', 'KMS_AUDIT_EXPORT_KEY_ID'],
   crawl: ['CRAWL_KV_URL', 'CRAWL_KV_KEY_SECRET'],
+  /** T-759: the cloud runner's launcher. Where the lane is not deployed, none is set. */
+  autoRunner: [
+    'AUTO_RUNNER_CLUSTER',
+    'AUTO_RUNNER_TASK_DEFINITION',
+    'AUTO_RUNNER_SUBNETS',
+    'AUTO_RUNNER_SECURITY_GROUP',
+    'AUTO_RUNNER_HANDOFF_BUCKET',
+    'AUTO_RUNNER_KMS_KEY_ID',
+  ],
   /** Email, push and the bounce loop together (T-717): all of it, or the memory senders in dev. */
   notify: [
     'KMS_NOTIFY_KEY_ID',
@@ -353,6 +376,7 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
     'DELETION_LEDGER_BUCKET',
     ...WORKER_GROUPS.auditExport,
     ...WORKER_GROUPS.breakglass,
+    ...WORKER_GROUPS.autoRunner,
   ];
   if (cfg.DB_IAM_AUTH !== undefined && !hasValue(raw, 'AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required with DB_IAM_AUTH' });
@@ -368,7 +392,7 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
       path: 'KMS_CREDENTIALS_KEY_ID',
       message: 'is required with Gmail outside dev and test',
     });
-  issues.push(...resumeImportIssues(raw, cfg));
+  issues.push(...resumeImportIssues(raw, cfg), ...autoRunnerIssues(raw, cfg));
   if (hasValue(raw, 'KMS_OBJECTS_KEY_ID') && !workerGroupEnabled(cfg, 'storage'))
     issues.push({
       path: 'KMS_OBJECTS_KEY_ID',
@@ -399,6 +423,21 @@ function resumeImportIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
       message: 'is required with RESUME_EXTRACT_FUNCTION outside dev and test',
     });
   return issues;
+}
+
+/** The runner's launcher (T-759): the general role only, and subnets for every hiring system. */
+function autoRunnerIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
+  const set = WORKER_GROUPS.autoRunner.filter((k) => hasValue(raw, k));
+  if (cfg.WORKER_ROLE !== 'general')
+    return set.map((k) => ({ path: k, message: 'is for the general role only' }));
+  if (cfg.AUTO_RUNNER_SUBNETS !== undefined && parseRunnerSubnets(cfg.AUTO_RUNNER_SUBNETS) === null)
+    return [
+      {
+        path: 'AUTO_RUNNER_SUBNETS',
+        message: 'must be JSON naming at least one subnet id for every hiring system, and no other',
+      },
+    ];
+  return [];
 }
 
 function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {

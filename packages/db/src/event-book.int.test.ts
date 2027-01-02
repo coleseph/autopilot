@@ -50,10 +50,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 booking and the waitlist', ()
   const book = (u: string, slot: string) => call(u, 'event_book($1)', [slot]);
   const UUID = /^[0-9a-f-]{36}$/;
 
+  /** A slot that starts `startsInMinutes` after the event does. */
   async function slot(booth: string, startsInMinutes: number): Promise<string> {
     const id = randomUUID();
     await admin.query(
-      `INSERT INTO event_slots (id, event_id, booth_id, starts_at) VALUES ($1, $2, $3, now() + ($4 || ' minutes')::interval)`,
+      `INSERT INTO event_slots (id, event_id, booth_id, starts_at) SELECT $1::uuid, $2::uuid, $3::uuid, starts_at + ($4 || ' minutes')::interval FROM events WHERE id = $2`,
       [id, EV, booth, String(startsInMinutes)],
     );
     return id;

@@ -220,7 +220,9 @@ export const runOf = (workflow: string, sha: string): Run | undefined =>
 const Jobs = z.object({
   jobs: z.array(
     z.object({
+      id: z.number().default(0),
       name: z.string(),
+      conclusion: z.string().nullable().default(null),
       steps: z.array(z.object({ name: z.string(), conclusion: z.string().nullable() })).default([]),
     }),
   ),
@@ -230,6 +232,21 @@ export type Job = z.infer<typeof Jobs>['jobs'][number];
 /** The jobs of a run's newest attempt, also of one that has not finished. */
 export const jobsOf = (run: number): Job[] =>
   api(Jobs, `actions/runs/${run}/jobs?filter=latest&per_page=100`).jobs;
+
+const Annotations = z.array(z.object({ path: z.string(), annotation_level: z.string() }));
+
+/** The files that the failed jobs of a run point at. Empty when GitHub does not say. */
+export function failedFiles(run: number): string[] {
+  try {
+    return jobsOf(run)
+      .filter((j) => j.conclusion === 'failure')
+      .flatMap((j) => api(Annotations, `check-runs/${j.id}/annotations?per_page=100`))
+      .filter((a) => a.annotation_level === 'failure')
+      .map((a) => a.path);
+  } catch {
+    return [];
+  }
+}
 
 /** Runs the failed jobs of a run again. */
 export function rerun(id: number): void {

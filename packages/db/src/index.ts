@@ -186,6 +186,7 @@ export * from './retention.js';
 export * from './board-confirmation.js';
 export * from './board-unconfirm.js';
 export * from './board-backfill.js';
+export * from './bootstrap-jobs.js';
 export * from './company-exclusions.js';
 export { addBoardProposals, claimMoveSearches, type MoveSearch } from './board-moves.js';
 export {
@@ -251,6 +252,7 @@ export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';
 export * from './ops-snapshot.js';
+export * from './staff-queue-ages.js';
 export {
   observeReviewReady,
   type ReviewReadyLane,
@@ -321,6 +323,7 @@ export * from './switches.js';
 export * from './send-permits.js';
 export * from './send-routes.js';
 export * from './fill-switches.js';
+export * from './step-fill.js';
 export * from './route-health.js';
 export * from './not-before.js';
 export * from './llm-budget.js';

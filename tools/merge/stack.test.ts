@@ -72,6 +72,37 @@ describe('pull requests with a migration each', { timeout: 240_000 }, () => {
     expect(starts('ci.yml')).toBe(1);
   });
 
+  it('go on when one of them took main by itself in between (T-887)', () => {
+    waiting('users', 'jobs', 'fairs');
+    next();
+    stack();
+    next();
+    finish('success');
+    const tested = git('rev-parse', 'origin/merge-train^{tree}');
+    expect(next()).toContain('#6 wait: the train that is landing gives it main');
+    expect(landed()).toEqual(['landed #2']);
+
+    // Someone prepares #6 by hand, for a main that does not hold #4 yet.
+    git('fetch', '-q', 'origin');
+    git('checkout', '-qB', 'pr6', 'origin/pr6');
+    const done = run('prep.ts', [], {});
+    expect(done.status, done.stderr).toBe(0);
+    git('push', '-q', 'origin', 'pr6');
+    git('checkout', '-q', 'main');
+    const prepared = headOf(6);
+
+    passChecks(4);
+    expect(next()).toContain('#6 takes main with the files the train tested');
+    expect(landed()).toEqual(['landed #2', 'landed #4']);
+    git('fetch', '-q', 'origin');
+    expect(git('log', '-1', '--format=%P', 'origin/pr6').split(' ')[0]).toBe(prepared);
+    passChecks(6);
+    next();
+    expect(landed()).toEqual(['landed #2', 'landed #4', 'landed #6']);
+    expect(git('rev-parse', 'origin/main^{tree}')).toBe(tested);
+    expect(starts('ci.yml')).toBe(1);
+  });
+
   it('stop at the one that was pushed to, and test what main then holds', () => {
     waiting('users', 'jobs');
     next();

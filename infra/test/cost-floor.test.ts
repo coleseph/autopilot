@@ -6,10 +6,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/config.js';
+import { loadConfig, RUNNER_ZONE_BUDGET_USD } from '../src/config.js';
 import { LLM_BUDGET_SHARE } from '@autopilot/observability/alert-rules';
 import { costFloor } from './cost-floor.js';
-import { build, SERVICES_CONTEXT } from './helpers.js';
+import { build, RUNNER_CONTEXT, SERVICES_CONTEXT } from './helpers.js';
 
 const ctx: Record<string, string> = { ...SERVICES_CONTEXT, stagingAccount: '333333333333' };
 for (const env of ['staging', 'prod']) {
@@ -44,6 +44,53 @@ describe('T-981 budgets against the floor of each environment', { timeout: 120_0
       ).toBeGreaterThan(floor.total * (1 + UNPRICED_SHARE));
     });
   }
+});
+
+describe('T-759 the budget counts the cloud runner', { timeout: 240_000 }, () => {
+  // The same three environments with the runner lane deployed in each.
+  const on: Record<string, string> = { ...ctx, ...RUNNER_CONTEXT };
+  for (const env of ['dev', 'staging', 'prod']) {
+    on[`${env}AutoRunnerApiUrl`] = 'https://api.internal.example';
+    on[`${env}AutoRunnerApiCertificateArn`] =
+      RUNNER_CONTEXT['devAutoRunnerApiCertificateArn'] ?? '';
+  }
+  const withRunner = build(on);
+  const lane = {
+    dev: withRunner.stacks.dev,
+    staging: withRunner.staging,
+    prod: withRunner.stacks.prod,
+  } as const;
+  const FIREWALL = 'runner network firewall (per zone)';
+  const floorOf = (stacks: (typeof lane)[keyof typeof lane]) => {
+    if (stacks === undefined) throw new Error('not built');
+    return costFloor([stacks.platform, ...(stacks.services ? [stacks.services] : [])]);
+  };
+
+  for (const name of ['dev', 'staging', 'prod'] as const) {
+    it(`T-759 AC 7: ${name}: with the runner on, its one zone is priced and the budget is raised by it`, () => {
+      const off = floorOf(envs[name]);
+      const floor = floorOf(lane[name]);
+      // One firewall endpoint in one zone, all month: the largest fixed cost of the runner.
+      expect(off.lines.find((l) => l.what === FIREWALL)?.usd).toBe(0);
+      expect(Math.round(floor.lines.find((l) => l.what === FIREWALL)?.usd ?? 0)).toBe(288);
+      const config = loadConfig(name, (k) => on[k]);
+      const without = loadConfig(name, (k) => ctx[k]);
+      expect(config.monthlyBudgetUsd).toBe(without.monthlyBudgetUsd + RUNNER_ZONE_BUDGET_USD);
+      // The whole priced runner in one zone: firewall, NAT gateway, endpoints, load balancers.
+      expect(Math.round(floor.total - off.total)).toBe(391);
+      const lines = floor.lines.map((l) => `${l.what}: ${Math.round(l.usd)}`).join(', ');
+      expect(
+        config.monthlyBudgetUsd * 0.8,
+        `${name} floor ${Math.round(floor.total)} (${lines})`,
+      ).toBeGreaterThan(floor.total * (1 + UNPRICED_SHARE));
+    });
+  }
+
+  it('T-759 AC 7: three zones in production raise the budget three times', () => {
+    const three = loadConfig('prod', (k) => ({ ...on, prodAutoRunnerZones: '3' })[k]);
+    const none = loadConfig('prod', (k) => ctx[k]);
+    expect(three.monthlyBudgetUsd).toBe(none.monthlyBudgetUsd + 3 * RUNNER_ZONE_BUDGET_USD);
+  });
 });
 
 describe('T-981 where the private endpoints are', { timeout: 120_000 }, () => {

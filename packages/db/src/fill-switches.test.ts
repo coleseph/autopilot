@@ -6,7 +6,11 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { FILL_EARLY_SAVING_DECIDED, FILL_TERMS_REGISTER } from '@autopilot/core';
+import {
+  FILL_EARLY_SAVING_DECIDED,
+  FILL_TERMS_REGISTER,
+  PERSON_SENDS_S3_KEYS,
+} from '@autopilot/core';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
@@ -22,6 +26,8 @@ const ALLOWED = new Set([
   'packages/db/src/fill-switches.test.ts',
   'packages/db/src/fill-switches.int.test.ts',
   'packages/db/src/support-terms.ts',
+  // Test databases only: opens one switch for the owner through the same functions (part 3).
+  'packages/db/src/__tests__/fill.ts',
   // The console's key-touch step that confirms an entry's words. It moves no switch (tested below).
   'apps/admin/src/routes/terms.ts',
   // The privacy register's notes name a writer; it is data for the generator, not code.
@@ -88,8 +94,10 @@ describe('T-754 D14: only a staff session opens a fill switch', () => {
     expect(top).toMatch(/"audience" text DEFAULT 'nobody' NOT NULL/);
   });
 
-  it('the shipped state opens nothing: the early-saving card is unanswered and the register is empty', () => {
-    expect(FILL_EARLY_SAVING_DECIDED).toBe(false);
+  it("the shipped state opens nothing: the register is empty, and cole's answer on early saving left no sensitive answer to fill", () => {
+    // cole, 2027-01-01: "Yes, but not the sensitive answers". The answer lifts one condition only.
+    expect(FILL_EARLY_SAVING_DECIDED).toBe(true);
+    expect(PERSON_SENDS_S3_KEYS).toEqual([]);
     expect(FILL_TERMS_REGISTER).toEqual([]);
   });
 
