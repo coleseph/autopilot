@@ -177,7 +177,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
       method: 'POST',
       url: `/v1/internal/auto-attempt/${path}`,
       headers: { authorization: `Attempt ${token}` },
-      payload: {},
+      // The click request names the kind of check on the page (T-1022); these pages have none.
+      payload: path === 'submit-intent' ? { checkClass: 'none' } : {},
     });
   const click = async (m: Made) =>
     (await post('submit-intent', m.token)).json<{ allowed: boolean; reason?: string }>();
