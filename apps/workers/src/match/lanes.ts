@@ -62,6 +62,14 @@ function routeReader(
   };
 }
 
+/** The standing approval. T-894 D4: a same-named company of an excluded one is excluded too (as at the send check). */
+async function approvalOf(tx: Tx, userId: string) {
+  const stored = await readSendApproval(tx, userId);
+  if (stored === null) return null;
+  const excludedCompanyIds = await widenCompanyIds(tx, stored.scope.excludedCompanyIds);
+  return { ...stored, scope: { ...stored.scope, excludedCompanyIds } };
+}
+
 export async function decideLanes(
   tx: Tx,
   input: { readonly userId: string; readonly profileId: string },
@@ -77,18 +85,7 @@ export async function decideLanes(
   });
   if (ctx === null) return jobs.map((j) => ({ ...j, lane: placeApplication(null) }));
   const facts = await loadMatchJobFacts(tx, input.userId, input.profileId, ids);
-  const stored = await readSendApproval(tx, input.userId);
-  // T-894 D4: a same-named company of an excluded one is excluded too (as at the send check).
-  const approval =
-    stored === null
-      ? null
-      : {
-          ...stored,
-          scope: {
-            ...stored.scope,
-            excludedCompanyIds: await widenCompanyIds(tx, stored.scope.excludedCompanyIds),
-          },
-        };
+  const approval = await approvalOf(tx, input.userId);
   const termsFor = await loadTermsReader(tx, at);
   const routeOpen = routeReader(tx, settings, input.userId);
   const { settings: profile } = ctx.profile;
