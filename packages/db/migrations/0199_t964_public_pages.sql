@@ -78,6 +78,8 @@ CREATE UNIQUE INDEX "public_takedowns_active_uq" ON "public_takedowns" USING btr
 GRANT SELECT, INSERT, UPDATE, DELETE ON "public_roles" TO autopilot_worker;--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "public_companies" TO autopilot_worker;--> statement-breakpoint
 GRANT SELECT ON "public_takedowns" TO autopilot_worker;--> statement-breakpoint
+-- The match insert (the worker, and the app role in suites) checks that a role or company is not taken down. Never the note (S1).
+GRANT SELECT ("subject_kind", "subject_id", "lifted_at") ON "public_takedowns" TO autopilot_app;--> statement-breakpoint
 GRANT SELECT ("role_id", "flagged"), UPDATE ("flagged") ON "public_roles" TO autopilot_migrator;--> statement-breakpoint
 CREATE FUNCTION public_roles_follow_flag() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
