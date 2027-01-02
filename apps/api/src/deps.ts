@@ -1,3 +1,4 @@
+import type { EventsService } from './events/types';
 import type { CandidateAudience, JobSearchPort } from '@autopilot/contracts';
 import type { GmailConnectService } from '@autopilot/inbox';
 import type { AuthServices } from './auth/services';
@@ -21,6 +22,7 @@ import type { CompanyPagesService } from './company-pages/types';
 import type { GuestOfferService } from './start/offer-types';
 import type { StartService } from './start/types';
 import type { CurrentEmployerService } from './current-employer/types';
+import type { RoleMarkService } from './role-marks/types';
 import type { SavedSearchService } from './saved-searches/types';
 import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
@@ -118,6 +120,8 @@ export interface Logger {
 }
 
 export interface AppDeps {
+  /** Events a candidate finds, registers for and cancels (T-837 part 2). */
+  events: EventsService;
   files: FilesService;
   /** Ownership lookups for file routes (RLS-scoped, own short transaction). */
   filesRepo: FilesRepo;
@@ -144,6 +148,8 @@ export interface AppDeps {
   sendApproval: SendApprovalService;
   /** The current-employer answers (T-998). */
   currentEmployer: CurrentEmployerService;
+  /** Saved and hidden job roles (T-962). */
+  roleMarks: RoleMarkService;
   /** Saved searches and their alerts (T-963). */
   savedSearches: SavedSearchService;
   catalog: CatalogService;

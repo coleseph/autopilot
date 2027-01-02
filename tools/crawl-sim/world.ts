@@ -16,6 +16,7 @@ export const SIM_ATS = [
   'smartrecruiters',
   'workable',
   'recruitee',
+  'teamtailor',
 ] as const;
 export type SimAts = (typeof SIM_ATS)[number];
 
@@ -121,6 +122,9 @@ const DEFAULTS = {
   flawEvery: 300,
 } as const;
 
+/** Systems whose sites show a posting under a plain number. */
+const DIGIT_IDS: ReadonlySet<string> = new Set(['greenhouse', 'recruitee', 'teamtailor']);
+
 const FIXED_HOSTS: Readonly<Record<string, string>> = {
   greenhouse: 'boards-api.greenhouse.io',
   lever: 'api.lever.co',
@@ -182,7 +186,8 @@ export class World {
       index,
       ats: row.ats,
       slug,
-      host: FIXED_HOSTS[row.ats] ?? `${slug}.recruitee.com`,
+      // Recruitee and Teamtailor give each employer a host of its own.
+      host: FIXED_HOSTS[row.ats] ?? `${slug}.${row.ats}.com`,
       dead: fixedSize === undefined && unit(seed, index, 11) < this.o.deadShare,
       offsetMs: Math.floor(unit(seed, index, 12) * DAY_MS),
       postings: [],
@@ -230,15 +235,14 @@ export class World {
   /** The id the site shows for a posting: unique within its hiring system. */
   externalId(board: SimBoard, n: number): string {
     const serial = board.index * 1_000_000 + n;
-    if (board.ats === 'greenhouse' || board.ats === 'recruitee')
-      return String(4_000_000_000 + serial);
+    if (DIGIT_IDS.has(board.ats)) return String(4_000_000_000 + serial);
     if (board.ats === 'workable') return `W${serial.toString(36).toUpperCase()}`;
     return `${board.ats.slice(0, 2)}-${serial.toString(16).padStart(12, '0')}`;
   }
 
   /** The posting a site id names on this board, if the board still lists it. */
   find(board: SimBoard, externalId: string): SimPosting | undefined {
-    const digits = board.ats === 'greenhouse' || board.ats === 'recruitee';
+    const digits = DIGIT_IDS.has(board.ats);
     const serial = digits
       ? Number(externalId) - 4_000_000_000
       : board.ats === 'workable'

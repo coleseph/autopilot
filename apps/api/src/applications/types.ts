@@ -63,6 +63,11 @@ export interface ApplicationsService {
       confirmEmployer?: boolean | undefined;
     },
   ): Promise<{ state: 'approved'; approvedAt: string }>;
+  /**
+   * T-1021: the person says they sent it themselves. Opens its own transaction (the snapshot of what
+   * was sent needs the person's key first). Throws AppError `conflict` when the state does not allow it.
+   */
+  markSent(userId: string, applicationId: string): Promise<{ state: 'submitted' }>;
   /** T-1011: what a press of Send would cover, and whether it is offered. */
   sendView(tx: UserTx, userId: string, applicationId: string): Promise<SendView | null>;
   /** T-1011: the person's press of Send for exactly the screen `viewHash` names. */
