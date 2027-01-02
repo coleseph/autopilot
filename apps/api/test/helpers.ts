@@ -383,6 +383,7 @@ export const fakeIntroAnswers: IntroAnswersService = {
       createdAt: '2027-01-01T00:00:00.000Z',
     }),
   delete: () => Promise.resolve(),
+  dismiss: () => Promise.resolve(),
 };
 
 /** Static practice service for route-level tests; the real one is exercised in practice.int.test.ts. */

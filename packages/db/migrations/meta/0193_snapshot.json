@@ -1,5 +1,5 @@
 {
-  "id": "9462762d-42e0-4f38-9705-2209a0cd8b6c",
+  "id": "9805efa4-9cf7-4372-abe3-e494a19cb070",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -15456,7 +15456,7 @@
         },
         "intro_requests_status_ck": {
           "name": "intro_requests_status_ck",
-          "value": "\"intro_requests\".\"status\" in ('queued', 'ready', 'off_length', 'refused')"
+          "value": "\"intro_requests\".\"status\" in ('queued', 'ready', 'off_length', 'refused', 'failed')"
         },
         "intro_requests_profile_ck": {
           "name": "intro_requests_profile_ck",

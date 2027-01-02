@@ -7243,7 +7243,7 @@
                           "profileKey": { "type": "string" },
                           "status": {
                             "type": "string",
-                            "enum": ["queued", "ready", "off_length", "refused"]
+                            "enum": ["queued", "ready", "off_length", "refused", "failed"]
                           },
                           "refusal": {
                             "anyOf": [
@@ -7379,7 +7379,7 @@
                     "profileKey": { "type": "string" },
                     "status": {
                       "type": "string",
-                      "enum": ["queued", "ready", "off_length", "refused"]
+                      "enum": ["queued", "ready", "off_length", "refused", "failed"]
                     },
                     "refusal": {
                       "anyOf": [
@@ -7595,6 +7595,46 @@
           "resource": "intro_version",
           "idParam": "versionId"
         }
+      }
+    },
+    "/v1/intro-answers/requests/{requestId}": {
+      "delete": {
+        "operationId": "introAnswers.dismiss",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
       }
     },
     "/v1/practice/sessions": {

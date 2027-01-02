@@ -77,8 +77,8 @@ row("Interview queue", ["interviews"], a("interviews", "interviewAction"),
     "interviews.list interviews.schedule interviews.link interviews.kind interviews.thankYou interviews.dismiss", "T-927")
 row("Prep pack and stories", ["interviews/[itemId]", "interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
     "interviews.prepPack interviews.prepPackRegenerate stories.edit stories.hide", "T-927")
-row("Introduce yourself", ["interviews/introduce"], a("interviews/introduce", "requestIntro editIntro deleteIntro"),
-    "introAnswers.list introAnswers.request introAnswers.edit introAnswers.delete", "web-only",
+row("Introduce yourself", ["interviews/introduce"], a("interviews/introduce", "requestIntro editIntro deleteIntro dismissIntro"),
+    "introAnswers.list introAnswers.request introAnswers.edit introAnswers.delete introAnswers.dismiss", "web-only",
     "Web first (T-846); the phone gets it with the mock interview (T-848)")
 row("Events: list, page, register, book, waitlist, cancel, calendar file", ["events", "events/[eventId]"],
     a("events", "registerAction cancelAction slotAction") + a("events/[eventId]/calendar.ics", "GET"),

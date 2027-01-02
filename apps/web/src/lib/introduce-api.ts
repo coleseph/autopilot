@@ -28,3 +28,10 @@ export function editIntroAnswer(
 export function deleteIntroAnswer(deps: SupportApiDeps, versionId: string): Promise<Outcome<true>> {
   return api.deleteIntroAnswer((fn) => call(deps, fn), versionId);
 }
+
+export function dismissIntroRequest(
+  deps: SupportApiDeps,
+  requestId: string,
+): Promise<Outcome<true>> {
+  return api.dismissIntroRequest((fn) => call(deps, fn), requestId);
+}
