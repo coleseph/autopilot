@@ -81,3 +81,5 @@ export * from './start';
 export * from './start-notice';
 export * from './routes/start';
 export * from './routes/guest-offer';
+export * from './routes/event-bookings';
+export * from './routes/events';

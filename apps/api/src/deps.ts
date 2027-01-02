@@ -1,3 +1,4 @@
+import type { EventsService } from './events/types';
 import type { CandidateAudience, JobSearchPort } from '@autopilot/contracts';
 import type { GmailConnectService } from '@autopilot/inbox';
 import type { AuthServices } from './auth/services';
@@ -118,6 +119,8 @@ export interface Logger {
 }
 
 export interface AppDeps {
+  /** Events a candidate finds, registers for and cancels (T-837 part 2). */
+  events: EventsService;
   files: FilesService;
   /** Ownership lookups for file routes (RLS-scoped, own short transaction). */
   filesRepo: FilesRepo;
