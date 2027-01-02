@@ -5,27 +5,30 @@
  */
 import { SEND_OUTCOME_TEXT, SEND_TEXT } from '@autopilot/app-client/review';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// A fresh source for each test: a press recorded by one must not show on the page of another.
+const held = vi.hoisted((): { source: unknown } => ({ source: undefined }));
 
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 vi.mock('../../../lib/session.js', () => ({
   getSession: () => Promise.resolve({ aiAllowed: true }),
   requireSession: () => Promise.resolve({ aiAllowed: true }),
 }));
-vi.mock('../../../review/source.js', async () => {
-  const { createFixtureReviewSource } = await import('../../../review/fixture.js');
-  const source = createFixtureReviewSource();
-  return {
-    ReviewUnavailableError: class ReviewUnavailableError extends Error {},
-    getReviewSource: () => source,
-  };
-});
+vi.mock('../../../review/source.js', () => ({
+  ReviewUnavailableError: class ReviewUnavailableError extends Error {},
+  getReviewSource: () => held.source,
+}));
 
 const { default: ReviewPage } = await import('./[applicationId]/page.js');
 const { sendAction } = await import('./[applicationId]/actions.js');
 const { getReviewSource } = await import('../../../review/source.js');
-const { FIXTURE_APPLICATION_ID, FIXTURE_SEND_ID, FIXTURE_SEND_VIEW } =
+const { createFixtureReviewSource, FIXTURE_APPLICATION_ID, FIXTURE_SEND_ID, FIXTURE_SEND_VIEW } =
   await import('../../../review/fixture.js');
+
+beforeEach(() => {
+  held.source = createFixtureReviewSource();
+});
 
 const html = async (applicationId: string) =>
   renderToStaticMarkup(await ReviewPage({ params: Promise.resolve({ applicationId }) }));
