@@ -3,6 +3,7 @@ import { eventFixtures } from './fixtures-events';
 import { R1 } from './helpers';
 import { accessFixtures } from './fixtures-access';
 import type { RouteFixture } from './authz-matrix';
+import { STEP_FILL_FIXTURES } from './step-fill-fixtures';
 
 /** A fixture per non-public route. The matrix test fails when a new route has none. */
 const P = { profileId: R1 };
@@ -168,6 +169,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'applications.file': { params: { applicationId: R1 }, body: { fileId: R1 } },
   'applications.resumeArtifact': { params: { applicationId: R1 }, body: { fileId: R1 } },
   'extension.fill_session': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1' } },
+  ...STEP_FILL_FIXTURES,
   'jobs.save': { body: { url: 'https://boards.greenhouse.io/acme/jobs/1', title: 'Engineer' } },
   'applications.review': { params: { applicationId: R1 } },
   'applications.reviewEdit': {

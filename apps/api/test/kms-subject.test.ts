@@ -115,6 +115,14 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'principal',
     'route passes uid(c)',
   ),
+  'apps/api/src/step-fill/service.ts::createStepFillService>values>key::KeyProvider.get': R(
+    'principal',
+    'route passes uid(c)',
+  ),
+  'apps/api/src/step-fill/service.ts::createStepFillService>confirmed>key::KeyProvider.get': R(
+    'principal',
+    'route passes uid(c)',
+  ),
   'apps/api/src/applications/documents.ts::createDocumentsService>ensure>key::UserKeyring.get': R(
     'principal',
     'ensure(userId) is called from the principal-scoped document routes and the workers’ draft step',

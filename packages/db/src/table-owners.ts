@@ -253,6 +253,10 @@ export const TABLE_OWNERS: Readonly<
     why: 'Discovery: finder run log, platform-internal (T-971)',
   },
   start_roles: { side: 'system', why: 'Discovery: narrow count table for the start page (T-865)' },
+  start_role_cards: {
+    side: 'system',
+    why: 'Discovery: view of sample job cards for the start page (T-865)',
+  },
   job_runs: { side: 'system', why: 'Platform: platform-internal (T-703)' },
   job_sources: {
     side: 'candidate',
@@ -342,6 +346,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
   },
+  step_fill_sessions: { side: 'candidate', why: 'Apply engine: own fill sessions (T-754)' },
+  step_fills: { side: 'candidate', why: 'Apply engine: the person’s own fill counts (T-754)' },
+  step_fill_checks: { side: 'candidate', why: 'Apply engine: a check the person met (T-754)' },
+  fill_notices_seen: { side: 'candidate', why: 'Apply engine: the notice the person read (T-754)' },
   saved_searches: {
     side: 'candidate',
     why: 'Job search: the person’s own saved searches (T-963)',
