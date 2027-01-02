@@ -1,7 +1,7 @@
 /** T-837 part 2: the events list and the event page, rendered for each state a person can be in. */
 import type { EventView } from '@autopilot/contracts';
 import { prerender } from 'react-dom/static';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFixtureEventsSource, FAIR_EVENT_ID, SLOT_TAKEN } from '../../../events/fixture.js';
 import { registerEventsSource, type EventsSource } from '../../../events/source.js';
 import EventsPage from './page.js';
@@ -37,6 +37,11 @@ const reg = (s: EventsSource, e: Partial<EventView> = {}): EventsSource => ({
     const r = await s.get(id);
     return r.ok ? { ok: true, value: { ...r.value, ...e } } : r;
   },
+});
+
+// The real source reads cookies, so the test that runs first needs the fixture too.
+beforeEach(() => {
+  registerEventsSource(createFixtureEventsSource());
 });
 
 afterEach(() => {

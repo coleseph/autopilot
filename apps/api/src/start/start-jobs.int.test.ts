@@ -22,8 +22,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-865 the sample jobs (real Postgre
       "INSERT INTO title_catalog (id, title, normalized, family_id, source) VALUES ($1, 'Nurse', 'nurse', $2, 't865')",
       [NURSE, fam?.id],
     );
+    // One role of each company in turn, so the twelve below always span all four companies with
+    // two to spare. Role ids are random: taken in id order, a company was sometimes left out.
     roles = (
-      await q<{ role_id: string }>('SELECT role_id::text FROM job_search ORDER BY role_id')
+      await q<{ role_id: string }>(
+        `SELECT role_id::text FROM job_search
+          ORDER BY row_number() OVER (PARTITION BY company_id ORDER BY role_id), company_id`,
+      )
     ).map((r) => r.role_id);
     // Twelve remote roles of the title, one day apart; the first is hidden, the next needs a clearance.
     for (const [i, id] of roles.slice(0, 12).entries())
