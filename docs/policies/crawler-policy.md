@@ -30,10 +30,10 @@ A person can still add a Workday job by its link, and applying there stays with 
 
 All workers share these limits through one budget (Valkey, `SharedHostLimiter`). They are what we promise, not the most a host would tolerate.
 
-| Host class | Hosts                                                                                                          | Window | Requests per window | Hourly cap | In flight per worker |
-| ---------- | -------------------------------------------------------------------------------------------------------------- | ------ | ------------------- | ---------- | -------------------- |
-| `ats_api`  | `boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com`, `api.smartrecruiters.com`, `apply.workable.com` | 1 s    | 2                   | 6,000      | 2                    |
-| `company`  | every other host (per-company hosts such as `<co>.recruitee.com`, career pages)                                | 2 s    | 1                   | 600        | 1                    |
+| Host class | Hosts                                                                                                                             | Window | Requests per window | Hourly cap | In flight per worker |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------- | ---------- | -------------------- |
+| `ats_api`  | `boards-api.greenhouse.io`, `api.lever.co`, `api.eu.lever.co`, `api.ashbyhq.com`, `api.smartrecruiters.com`, `apply.workable.com` | 1 s    | 2                   | 6,000      | 2                    |
+| `company`  | every other host (per-company hosts such as `<co>.recruitee.com`, career pages)                                                   | 2 s    | 1                   | 600        | 1                    |
 
 Overrides (each may only lower its class's limits): one, for `index.commoncrawl.org`, in the table under "Finding new sources" below.
 
@@ -106,6 +106,7 @@ Steady state for 9,000 boards (T-714 §6), from `capacityRows()` in `packages/so
 | -------------------------- | ---------- | ------------ | ------- | ----- | -------- | ---------- |
 | `boards-api.greenhouse.io` | 990        | 1,296        | 2,286   | 6,000 | 62%      | 30.8 h     |
 | `api.lever.co`             | 440        | 0            | 440     | 6,000 | 93%      | 0.3 h      |
+| `api.eu.lever.co`          | 33         | 0            | 33      | 6,000 | 99%      | 0.0 h      |
 | `api.ashbyhq.com`          | 264        | 0            | 264     | 6,000 | 96%      | 0.2 h      |
 | `api.smartrecruiters.com`  | 211        | 259          | 470     | 6,000 | 92%      | 6.2 h      |
 | `apply.workable.com`       | 110        | 0            | 110     | 6,000 | 98%      | 0.1 h      |
@@ -122,7 +123,7 @@ The crawl runs one loop per lane in a `crawl` worker (`CRAWL_LANES`, `packages/s
 | Lane             | Slots per worker | Refreshes needed/h | Throughput/h (3 workers) | Headroom |
 | ---------------- | ---------------- | ------------------ | ------------------------ | -------- |
 | `ats_feed`       | 16               | 1,936              | 144,000                  | 74x      |
-| `company_site`   | 8                | 44                 | 24,000                   | 545x     |
+| `company_site`   | 8                | 77                 | 24,000                   | 312x     |
 | `job_board`      | 2                | 0                  | 2,700                    | n/a      |
 | `source_finding` | 2                | 0                  | 2,700                    | n/a      |
 
