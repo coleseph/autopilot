@@ -15,7 +15,7 @@
     "@autopilot/ats-adapters": "workspace:*",
     "@autopilot/ats-core": "workspace:*",
     "@autopilot/contracts": "workspace:*",
-    "playwright": "1.63.0",
+    "playwright": "1.66.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

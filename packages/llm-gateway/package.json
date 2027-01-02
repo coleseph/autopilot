@@ -12,7 +12,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.23.0",
+    "@anthropic-ai/sdk": "1.25.0",
     "@autopilot/db": "workspace:*",
     "@autopilot/kv": "workspace:*",
     "@autopilot/observability": "workspace:*",
