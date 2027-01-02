@@ -30,6 +30,20 @@ export const GMAIL_ENV: Record<string, string> = {
   GMAIL_PUSH_TOPIC: 'projects/autopilot-staging/topics/gmail',
 };
 
+/** T-759: the cloud runner's launcher settings, as infra sets them where the lane is deployed. */
+export const AUTO_RUNNER_ENV: Record<string, string> = {
+  AUTO_RUNNER_CLUSTER: 'autopilot-staging',
+  AUTO_RUNNER_TASK_DEFINITION: 'autopilot-staging-auto-runner',
+  AUTO_RUNNER_SUBNETS: JSON.stringify({
+    greenhouse: ['subnet-0a1b2c3d4e5f60001'],
+    lever: ['subnet-0a1b2c3d4e5f60002'],
+    ashby: ['subnet-0a1b2c3d4e5f60003'],
+  }),
+  AUTO_RUNNER_SECURITY_GROUP: 'sg-0a1b2c3d4e5f60004',
+  AUTO_RUNNER_HANDOFF_BUCKET: 'autopilot-staging-runner-handoff',
+  AUTO_RUNNER_KMS_KEY_ID: 'alias/autopilot/staging/secrets',
+};
+
 /** A complete staging environment for a role, every integration on. */
 export const stagingEnv = (role: 'general' | 'privacy' | 'gmail'): Record<string, string> =>
   role === 'gmail'
@@ -77,6 +91,7 @@ export const stagingEnv = (role: 'general' | 'privacy' | 'gmail'): Record<string
               NOTIFY_EVENTS_QUEUE_URL:
                 'https://sqs.us-east-1.amazonaws.com/111111111111/autopilot-staging-notify-events',
               NOTIFY_VAPID_SECRET_ID: 'autopilot/staging/notify-vapid',
+              ...AUTO_RUNNER_ENV,
             }
           : {
               KMS_DATA_KEY_ID: 'alias/autopilot/staging/data',
