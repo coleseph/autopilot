@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '28a543976494e67942c18959f42e3fdfc44e3f6e9d503975ee771ac1ade6e5c1';
+export const REGISTER_HASH = 'd728ac1314b064add21c4e35dbc79e82892694fdca4fd06f1697bd1aad820a2e';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -10432,6 +10432,38 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'user_role_marks',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'saved_searches',
     owner: 'user',
     retention: 'until the user deletes it or the account (crypto-shred, D-16)',
@@ -10684,6 +10716,33 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'lease_until',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'source_finder_reports',
+    owner: 'global',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'week_start',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'figures',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
         cls: 'S0',
         flags: '',
       },
@@ -11308,6 +11367,63 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'intro',
         cls: 'S2',
         flags: 'U',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'event_waitlist',
+    owner: 'user',
+    retention: '90 days after the event ends',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'event_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'target_kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'target_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'seq',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'offer_ends_at',
+        cls: 'S1',
+        flags: '',
       },
       {
         name: 'created_at',

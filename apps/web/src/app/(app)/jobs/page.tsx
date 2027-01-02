@@ -22,6 +22,7 @@ import { serverDeps } from '../../../lib/server-api.js';
 import { QueueCard, ShelfCard } from './card.js';
 import { JobFilters } from './filters.js';
 import { AllJobs } from './all-jobs.js';
+import { MarkedSection } from './role-marks.js';
 
 export const metadata: Metadata = { title: 'Jobs' };
 export const dynamic = 'force-dynamic';
@@ -262,7 +263,13 @@ async function Body({
   );
   if (state.view !== 'matches') {
     const shelf = await loadShelf(deps, profileId, state.view);
-    return shelf.ok ? <Shelf view={state.view} items={shelf.value} /> : failed(shelf.reason);
+    if (!shelf.ok) return failed(shelf.reason);
+    return (
+      <>
+        <Shelf view={state.view} items={shelf.value} />
+        <MarkedSection kind={state.view === 'saved' ? 'saved' : 'hidden'} deps={deps} />
+      </>
+    );
   }
   const feed = await loadFeed(deps, profileId);
   if (!feed.ok) return failed(feed.reason);

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e273dc3942d416a2a2395cd58974acddf8699d624cf22ee6f03d6cf0241b26f4';
+export const REGISTER_HASH = 'b3df8ae72927ab6a09ae0c40ff523bf3b53d4f0a3c69b187e26ef823000f7790';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -686,6 +686,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'event_slots.starts_at': { cls: 'S1', flags: '' },
   'event_slots.state': { cls: 'S1', flags: '' },
   'event_slots.updated_at': { cls: 'S1', flags: '' },
+  'event_waitlist.created_at': { cls: 'S1', flags: '' },
+  'event_waitlist.event_id': { cls: 'S1', flags: '' },
+  'event_waitlist.id': { cls: 'S1', flags: '' },
+  'event_waitlist.offer_ends_at': { cls: 'S1', flags: '' },
+  'event_waitlist.seq': { cls: 'S1', flags: '' },
+  'event_waitlist.state': { cls: 'S1', flags: '' },
+  'event_waitlist.target_id': { cls: 'S1', flags: '' },
+  'event_waitlist.target_kind': { cls: 'S1', flags: '' },
+  'event_waitlist.updated_at': { cls: 'S1', flags: '' },
+  'event_waitlist.user_id': { cls: 'S1', flags: '' },
   'events.access': { cls: 'S0', flags: '' },
   'events.address': { cls: 'S1', flags: 'U' },
   'events.booking_opens_at': { cls: 'S0', flags: '' },
@@ -1773,6 +1783,10 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'source_candidates.source_key': { cls: 'S0', flags: '' },
   'source_candidates.status': { cls: 'S0', flags: '' },
   'source_candidates.url': { cls: 'S0', flags: '' },
+  'source_finder_reports.created_at': { cls: 'S0', flags: '' },
+  'source_finder_reports.figures': { cls: 'S0', flags: '' },
+  'source_finder_reports.id': { cls: 'S0', flags: '' },
+  'source_finder_reports.week_start': { cls: 'S0', flags: '' },
   'source_finder_runs.bytes': { cls: 'S0', flags: '' },
   'source_finder_runs.cursor': { cls: 'S0', flags: '' },
   'source_finder_runs.finder': { cls: 'S0', flags: '' },
@@ -1975,6 +1989,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'user_boards.created_at': { cls: 'S1', flags: '' },
   'user_boards.id': { cls: 'S1', flags: '' },
   'user_boards.user_id': { cls: 'S1', flags: '' },
+  'user_role_marks.created_at': { cls: 'S1', flags: '' },
+  'user_role_marks.id': { cls: 'S1', flags: '' },
+  'user_role_marks.kind': { cls: 'S1', flags: '' },
+  'user_role_marks.role_id': { cls: 'S0', flags: '' },
+  'user_role_marks.user_id': { cls: 'S1', flags: '' },
   'user_settings.created_at': { cls: 'S1', flags: '' },
   'user_settings.default_autonomy': { cls: 'S1', flags: '' },
   'user_settings.id': { cls: 'S1', flags: '' },
