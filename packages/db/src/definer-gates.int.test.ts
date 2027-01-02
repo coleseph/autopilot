@@ -54,6 +54,8 @@ export const DEFINER_GATES = [
   'app.employer_listing',
   // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
   'app.job_archive',
+  // T-1014: opens the reply addresses to the gate's two functions and to the claim of a new one.
+  'app.mail_gate',
   'app.drafted_recovery',
   'app.employer_claims',
   // T-956 part 6: opens drafted applications and pending workflow rows to the recovery listing.

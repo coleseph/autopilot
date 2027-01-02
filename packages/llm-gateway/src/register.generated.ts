@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b3df8ae72927ab6a09ae0c40ff523bf3b53d4f0a3c69b187e26ef823000f7790';
+export const REGISTER_HASH = '2f4227bda9a997aba7732de6702e67a6f8579681208cd75fb305a2890073f5d9';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1211,6 +1211,27 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_spend_days.spent_micros': { cls: 'S1', flags: '' },
   'llm_spend_days.updated_at': { cls: 'S0', flags: '' },
   'llm_spend_days.user_id': { cls: 'S1', flags: '' },
+  'mail_address_hashes.address_hash': { cls: 'S2', flags: 'H' },
+  'mail_addresses.address_hash': { cls: 'S2', flags: 'H' },
+  'mail_addresses.closed_at': { cls: 'S1', flags: '' },
+  'mail_addresses.created_at': { cls: 'S1', flags: '' },
+  'mail_addresses.domain': { cls: 'S1', flags: '' },
+  'mail_addresses.drop_day': { cls: 'S1', flags: '' },
+  'mail_addresses.drops_other': { cls: 'S1', flags: '' },
+  'mail_addresses.drops_own': { cls: 'S1', flags: '' },
+  'mail_addresses.enc_address': { cls: 'S2', flags: 'EN' },
+  'mail_addresses.id': { cls: 'S1', flags: '' },
+  'mail_addresses.mailbox_hash': { cls: 'S2', flags: 'H' },
+  'mail_addresses.replaced_at': { cls: 'S1', flags: '' },
+  'mail_addresses.state': { cls: 'S1', flags: '' },
+  'mail_addresses.updated_at': { cls: 'S1', flags: '' },
+  'mail_addresses.user_id': { cls: 'S1', flags: '' },
+  'mail_addresses.way': { cls: 'S1', flags: '' },
+  'mail_rule_targets.created_at': { cls: 'S1', flags: '' },
+  'mail_rule_targets.id': { cls: 'S1', flags: '' },
+  'mail_rule_targets.jobs_hash': { cls: 'S2', flags: 'H' },
+  'mail_rule_targets.updated_at': { cls: 'S1', flags: '' },
+  'mail_rule_targets.user_id': { cls: 'S1', flags: '' },
   'matches.components': { cls: 'S1', flags: '' },
   'matches.created_at': { cls: 'S1', flags: '' },
   'matches.explanation': { cls: 'S1', flags: 'F' },
@@ -2000,6 +2021,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'user_settings.locale': { cls: 'S1', flags: '' },
   'user_settings.notification_prefs': { cls: 'S1', flags: '' },
   'user_settings.quiet_hours': { cls: 'S1', flags: '' },
+  'user_settings.reply_address': { cls: 'S1', flags: '' },
   'user_settings.timezone': { cls: 'S1', flags: '' },
   'user_settings.updated_at': { cls: 'S1', flags: '' },
   'user_settings.user_id': { cls: 'S1', flags: '' },
