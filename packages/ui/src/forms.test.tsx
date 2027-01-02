@@ -34,6 +34,27 @@ describe('forms and feedback (T-719 part 3)', () => {
     expect(out).toContain('(required)');
     expect(out).toContain('id="field-email-error"');
   });
+  it('Field takes a control that arrives as a lazy reference, as a server page may send it', () => {
+    // On a navigation React streams a page's elements, and a child may come as a reference to one
+    // sent before. `Children.only` refuses that, and the whole page fails.
+    const lazy = {
+      $$typeof: Symbol.for('react.lazy'),
+      _payload: <Input />,
+      _init: (el: React.ReactElement) => el,
+    } as unknown as React.ReactElement;
+    const out = html(
+      <Field name="email" label="Email" required>
+        {lazy}
+      </Field>,
+    );
+    expect(out).toContain('id="field-email"');
+    expect(out).toContain('name="email"');
+    expect(out).toContain('required=""');
+  });
+  it('Field refuses two controls', () => {
+    const two = [<Input key="a" />, <Input key="b" />] as unknown as React.ReactElement;
+    expect(() => html(<Field label="Email">{two}</Field>)).toThrow('exactly one control');
+  });
   it('a named Field takes its error from the surrounding form result', () => {
     const out = html(
       <FormErrorsContext value={{ email: 'Bad email' }}>

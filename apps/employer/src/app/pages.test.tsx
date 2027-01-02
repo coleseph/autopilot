@@ -97,7 +97,7 @@ beforeEach(() => {
 describe('employer pages render (T-965 part 3)', () => {
   it('lists the organisations to pick from, as text', async () => {
     const out = await html(HomePage());
-    expect(out).toContain(`href="/orgs/${ORG}/members"`);
+    expect(out).toContain(`href="/orgs/${ORG}/jobs"`);
     expect(out).toContain('Acme &lt;b&gt;Hiring&lt;/b&gt;');
     expect(out).toContain('Owner · Not verified');
     expect(out).toContain('href="/orgs/new"');

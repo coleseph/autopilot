@@ -40,7 +40,9 @@ export function buildCsp({ nonce, dev }: CspOptions): string {
 export function securityHeaders(): Record<string, string> {
   return {
     'x-content-type-options': 'nosniff',
-    'referrer-policy': 'no-referrer',
+    // Not `no-referrer`: with it a browser sends `Origin: null` on a plain form post, and sign-out and
+    // every form pressed before the page's script runs are refused. Other sites still get nothing.
+    'referrer-policy': 'same-origin',
     'permissions-policy': 'camera=(), geolocation=(), microphone=(), payment=(), usb=()',
     'x-frame-options': 'DENY',
     'cross-origin-opener-policy': 'same-origin',
