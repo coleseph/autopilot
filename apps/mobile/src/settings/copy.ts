@@ -60,6 +60,9 @@ export const SENDING_COPY = {
     'Automatic sending is off. Applications waiting to be sent are back in your review list.',
   stoppedWithSending:
     'Automatic sending is off. An application that was already being sent will finish.',
+  /** T-1010: shown while sending is on. The limit itself is set on the website. */
+  limitCounts:
+    'Your daily limit counts every application sent that day, including the ones you send yourself. Your own sends are never held back by it.',
   onWeb:
     'To turn automatic sending on, or to change its limits, use Settings, Sending on the website. Stopping always works from here.',
 } as const;

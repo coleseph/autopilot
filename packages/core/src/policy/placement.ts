@@ -15,12 +15,19 @@
  * v1 (`classifyLane`) stays in use until the callers move over (design section 10, part 4).
  */
 import {
+  isPersonSendsSystem,
   LanePolicyInputV2Schema,
   type CoverRefusal,
   type Lane,
   type LanePolicyInputV2,
 } from '@autopilot/contracts';
-import { AUTO_ATS, AUTO_MIN_CONFIDENCE, CHALLENGE_COOLDOWN_DAYS, MANUAL_ONLY_ATS } from './lane.js';
+import {
+  AUTO_ATS,
+  AUTO_MIN_CONFIDENCE,
+  CHALLENGE_COOLDOWN_DAYS,
+  MANUAL_ONLY_ATS,
+  PERSON_SENDS_MESSAGE,
+} from './lane.js';
 
 /** Stored on every placement made by this function. */
 export const LANE_POLICY_V2_VERSION = 'lane-v2';
@@ -46,6 +53,7 @@ export const LEGAL_CLICK_CATEGORIES: readonly ClickCategory[] = CLICK_CATEGORIES
 export const PLACEMENT_REASON_CODES = [
   // Manual
   'policy_input_invalid',
+  'person_sends',
   'ats_manual_only',
   'ats_unsupported',
   'assessment_required',
@@ -127,6 +135,10 @@ function reason(
   return { code, outcome, category, message };
 }
 
+/** A send the person's own choice, or the employer's state, leaves to one click of theirs. */
+const userClick = (code: PlacementReasonCode, message: string) =>
+  reason(code, 'click', message, 'user_choice');
+
 const refused = (i: LanePolicyInputV2, ...codes: CoverRefusal[]) =>
   !i.cover.covered && codes.includes(i.cover.reason);
 
@@ -172,6 +184,9 @@ type Rule = (i: LanePolicyInputV2) => PlacementReason | null;
 
 /** Rules in evaluation order (design sections 1 to 4). */
 const RULES: readonly Rule[] = [
+  // ---- T-754 D2, ADR-0040: on these systems the person sends, whatever every other input says.
+  (i) =>
+    isPersonSendsSystem(i.ats.kind) ? reason('person_sends', 'manual', PERSON_SENDS_MESSAGE) : null,
   // ---- Manual: we cannot fill this form, or the person or the site wants it done by hand.
   (i) =>
     MANUAL_ONLY_ATS.has(atsName(i))
@@ -339,88 +354,70 @@ const RULES: readonly Rule[] = [
   // to the employer they chose to leave alone. The messages carry no name (the name is never_llm).
   (i) =>
     refused(i, 'employer_unanswered')
-      ? reason(
+      ? userClick(
           'employer_unanswered',
-          'click',
           'One click: we need to know who you work for now before anything is sent for you. Answer that first.',
-          'user_choice',
         )
       : null,
   (i) =>
     refused(i, 'employer_never')
-      ? reason(
+      ? userClick(
           'employer_never',
-          'click',
           'One click: this is your current employer, and you chose never to apply there automatically.',
-          'user_choice',
         )
       : null,
   (i) =>
     refused(i, 'employer_uncertain')
-      ? reason(
+      ? userClick(
           'employer_uncertain',
-          'click',
           'One click: this company may be your current employer. Confirm before anything is sent for you.',
-          'user_choice',
         )
       : null,
   // T-894 D5: a board somebody added and nobody confirmed. Never automatic; the person may send.
   (i) =>
     !i.companyConfirmed
-      ? reason(
+      ? userClick(
           'company_unconfirmed',
-          'click',
           'One click: you added this page and we have not confirmed it belongs to this company.',
-          'user_choice',
         )
       : null,
   // T-969 D11: the candidate can still apply to a company they hide from, but only by choosing to.
   (i) =>
     refused(i, 'company_blocked')
-      ? reason(
+      ? userClick(
           'company_blocked',
-          'click',
           'One click: you hide your profile from this company. Send this one yourself if you want to.',
-          'user_choice',
         )
       : null,
   // T-969 condition 2: an organisation in its first 30 days after verification gets one-click sends.
   (i) =>
     refused(i, 'org_new')
-      ? reason(
+      ? userClick(
           'org_new',
-          'click',
           'One click: this employer joined recently, so you send to it yourself for now.',
-          'user_choice',
         )
       : null,
   (i) =>
     i.autonomy === 'manual' && inApp(i)
-      ? reason(
+      ? userClick(
           'review_chosen',
-          'click',
           'One click: this profile is set to apply by hand, so you send this one yourself.',
-          'user_choice',
         )
       : null,
   (i) =>
     i.autonomy === 'one_tap' || refused(i, 'no_approval', 'withdrawn')
-      ? reason(
+      ? userClick(
           'review_chosen',
-          'click',
           'One click: you chose to review applications before they are sent.',
-          'user_choice',
         )
       : null,
   // Any refusal no earlier rule placed, including one added to COVER_REFUSALS later, is a click:
   // an uncovered application is never sent automatically.
   (i) =>
     !i.cover.covered && !placedElsewhere(i, i.cover.reason)
-      ? reason(
+      ? userClick(
           'not_in_approval',
-          'click',
           'One click: this is outside what you approved for automatic sending.',
-          'user_choice',
         )
       : null,
   (i) =>

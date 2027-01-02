@@ -23,6 +23,8 @@ const FORMS: readonly (readonly [string, string])[] = [
   ['https://jobs.lever.co/Acme/0f0a1b2c-1111-4222-8333-444455556666', 'ats:lever:acme'],
   ['https://jobs.lever.co/acme/0f0a1b2c-1111-4222-8333-444455556666/apply', 'ats:lever:acme'],
   ['https://api.lever.co/v0/postings/acme', 'ats:lever:acme'],
+  ['https://jobs.eu.lever.co/Acme', 'ats:lever:eu:acme'],
+  ['https://api.eu.lever.co/v0/postings/acme?mode=json', 'ats:lever:eu:acme'],
   ['https://api.lever.co/v0/postings/acme?mode=json', 'ats:lever:acme'],
   ['https://jobs.ashbyhq.com/Acme', 'ats:ashby:Acme'],
   ['https://jobs.ashbyhq.com/acme', 'ats:ashby:acme'],
@@ -39,6 +41,9 @@ const FORMS: readonly (readonly [string, string])[] = [
   ['https://acme.recruitee.com', 'ats:recruitee:acme'],
   ['https://ACME.recruitee.com/o/senior-engineer', 'ats:recruitee:acme'],
   ['https://acme.recruitee.com/api/offers/', 'ats:recruitee:acme'],
+  ['https://acme.teamtailor.com', 'ats:teamtailor:acme'],
+  ['https://ACME.teamtailor.com/jobs/8909399-backend-engineer', 'ats:teamtailor:acme'],
+  ['https://acme.teamtailor.com/jobs.rss?per_page=50', 'ats:teamtailor:acme'],
   ['https://www.acme.com/careers', 'site:acme.com'],
   ['https://acme.com/jobs/openings?team=eng', 'site:acme.com'],
   ['https://ACME.com:443/', 'site:acme.com'],
@@ -75,6 +80,11 @@ const NOT_SOURCES: readonly (readonly [string, string])[] = [
   ['the sitemap of a hiring-system host', 'https://jobs.lever.co/sitemap.xml'],
   ['a hiring-system host with no board', 'https://job-boards.greenhouse.io/'],
   ['a hiring-system home page', 'https://www.greenhouse.io/careers'],
+  ["Teamtailor's own careers host", 'https://career.teamtailor.com/jobs'],
+  [
+    'a Teamtailor host in a region, which the reader does not ask',
+    'https://acme.na.teamtailor.com/jobs',
+  ],
   ['an API address that names no board', 'https://boards-api.greenhouse.io/v1/'],
   ['an embed with no board', 'https://boards.greenhouse.io/embed/job_board'],
   ['a slug that is not one', 'https://jobs.lever.co/acme%20inc'],
@@ -113,9 +123,11 @@ describe('the identity of a source (T-971 AC 1)', () => {
       expect(sourceOf(source.url)?.key, source.url).toBe(source.key);
       if (source.kind === 'ats') {
         seen.add(source.ats);
-        expect(source.url).toBe(boardUrlOf(source.ats, source.slug));
+        expect(source.url).toBe(boardUrlOf(source.ats, source.slug, source.region));
         // The registry row of the board has the same key as any address of it.
-        expect(boardSourceKey({ ats: source.ats, slug: source.slug })).toBe(source.key);
+        expect(boardSourceKey({ ats: source.ats, slug: source.slug, url: source.url })).toBe(
+          source.key,
+        );
       } else {
         expect(boardSourceKey({ ats: 'jsonld', slug: `www.${source.host}`, url })).toBe(source.key);
       }

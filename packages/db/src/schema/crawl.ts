@@ -53,7 +53,10 @@ export const crawlBoardEvents = pgTable(
     createdAt: timestamp('created_at', TZ).defaultNow().notNull(), // S0
   },
   (t) => [
-    check('crawl_board_events_kind_known', sql`${t.kind} IN ('paused', 'resumed')`),
+    check(
+      'crawl_board_events_kind_known',
+      sql`${t.kind} IN ('paused', 'resumed', 'rechecked', 'retired', 'restored')`,
+    ),
     check(
       'crawl_board_events_trace_id_w3c',
       sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`,
@@ -98,6 +101,63 @@ export const crawlBoardRuns = pgTable(
     check('crawl_board_runs_outcome_known', sql`${t.outcome} IN ('ok', 'failed', 'paused')`),
     index('crawl_board_runs_ended_idx').on(t.endedAt),
   ],
+);
+
+/**
+ * crawl_latency_hourly (global, T-828 D4). Per hour, hiring system and kind (searchable, closed): how many
+ * finished within the threshold and how many over it. Added to by the role step and the closing step in their
+ * own transaction. Retention 90 days.
+ */
+export const crawlLatencyHourly = pgTable(
+  'crawl_latency_hourly',
+  {
+    hour: timestamp('hour', TZ).notNull(), // S0
+    ats: text('ats').notNull(), // S0
+    kind: text('kind').notNull(), // S0
+    withinN: integer('within_n').default(0).notNull(), // S0
+    overN: integer('over_n').default(0).notNull(), // S0
+  },
+  (t) => [
+    primaryKey({ columns: [t.hour, t.ats, t.kind] }),
+    check('crawl_latency_hourly_kind_known', sql`${t.kind} IN ('searchable', 'closed')`),
+  ],
+);
+
+/**
+ * crawl_measures (global, T-828 D5). One row per hour and hiring system, written by the `crawl.measures` pass:
+ * counts only, never ratios. The hour's row is overwritten until the hour ends. Retention 400 days.
+ */
+export const crawlMeasures = pgTable(
+  'crawl_measures',
+  {
+    hour: timestamp('hour', TZ).notNull(), // S0
+    ats: text('ats').notNull(), // S0
+    boardsActive: integer('boards_active').default(0).notNull(), // S0
+    boardsNeverRead: integer('boards_never_read').default(0).notNull(), // S0
+    boardsFresh: integer('boards_fresh').default(0).notNull(), // S0
+    boardsPaused: integer('boards_paused').default(0).notNull(), // S0
+    boardsFailing: integer('boards_failing').default(0).notNull(), // S0
+    boardsCutOff: integer('boards_cut_off').default(0).notNull(), // S0
+    listed: integer('listed').default(0).notNull(), // S0
+    elsewhere: integer('elsewhere').default(0).notNull(), // S0
+    stored: integer('stored').default(0).notNull(), // S0
+    covered: integer('covered').default(0).notNull(), // S0
+    leftover: integer('leftover').default(0).notNull(), // S0
+    jobsOpen: integer('jobs_open').default(0).notNull(), // S0
+    jobsUnconfirmed: integer('jobs_unconfirmed').default(0).notNull(), // S0
+    quarantined: integer('quarantined').default(0).notNull(), // S0
+    detailsWaiting: integer('details_waiting').default(0).notNull(), // S0
+    searchableWithin: integer('searchable_within').default(0).notNull(), // S0
+    searchableOver: integer('searchable_over').default(0).notNull(), // S0
+    searchableWaiting: integer('searchable_waiting').default(0).notNull(), // S0
+    closedWithin: integer('closed_within').default(0).notNull(), // S0
+    closedOver: integer('closed_over').default(0).notNull(), // S0
+    closedWaiting: integer('closed_waiting').default(0).notNull(), // S0
+    listedNowCohort: integer('listed_now_cohort').default(0).notNull(), // S0
+    listedThenCohort: integer('listed_then_cohort').default(0).notNull(), // S0
+    measuredAt: timestamp('measured_at', TZ).defaultNow().notNull(), // S0
+  },
+  (t) => [primaryKey({ columns: [t.hour, t.ats] })],
 );
 
 /**

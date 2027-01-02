@@ -7,16 +7,21 @@ import { RefreshControl } from 'react-native';
 import {
   ACTOR_LABEL,
   LANE_LABEL,
+  OWN_SEND_LABEL,
+  REPLIES_TO_INBOX_NOTE,
   STATE_LABEL,
   clampScore,
   loadApplication,
   nextStepOf,
+  ownSendLead,
+  ownSendOffered,
   stateTone,
   type NextStep,
   type PipelineApplication,
 } from '@autopilot/app-client/applications';
 import { MOBILE_SCREENS, applicationsDetail } from '@autopilot/contracts';
 import { keyOf, useQuery } from '../data';
+import { SelfSent } from './SelfSent';
 import { OldDataBanner } from '../shell/notes';
 import { StateView, stateKindFor } from '../shell/state-view';
 import { Badge, Button, Card, Page, PageHeader, Section, Stack, Text } from '../ui';
@@ -67,7 +72,13 @@ function NotFound({ onBack }: { readonly onBack: () => void }) {
 }
 
 /** Status, strength, the timeline and the linked emails, as web's detail page shows them. */
-function DetailBody({ app }: { readonly app: PipelineApplication }) {
+function DetailBody({
+  app,
+  reload,
+}: {
+  readonly app: PipelineApplication;
+  readonly reload: () => void;
+}) {
   return (
     <>
       {app.postingUnderReview ? (
@@ -80,6 +91,7 @@ function DetailBody({ app }: { readonly app: PipelineApplication }) {
         </Card>
       ) : null}
       <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
+      <SelfSent app={app} reload={reload} />
       <Section title="Strength">
         {app.strength === null ? (
           <Text>Not scored yet.</Text>
@@ -100,6 +112,7 @@ function DetailBody({ app }: { readonly app: PipelineApplication }) {
         </Stack>
       </Section>
       <Section title="Linked emails">
+        {app.repliesToInbox ? <Text>{REPLIES_TO_INBOX_NOTE}</Text> : null}
         {app.emails.length === 0 ? (
           <Text>No emails are linked to this application.</Text>
         ) : (
@@ -111,6 +124,27 @@ function DetailBody({ app }: { readonly app: PipelineApplication }) {
         )}
       </Section>
     </>
+  );
+}
+
+/** T-759 AC 4: after the runner stopped, the link and the prepared answers, with nothing installed. */
+function OwnSend({
+  app,
+  onOpen,
+}: {
+  readonly app: PipelineApplication;
+  readonly onOpen: () => void;
+}) {
+  if (!ownSendOffered(app) || !SCREENS.has(NEXT_STEP_SCREEN.copy)) return null;
+  return (
+    <Card>
+      <Stack gap="2">
+        <Text>{ownSendLead(app)}</Text>
+        <Button variant="secondary" onPress={onOpen}>
+          {OWN_SEND_LABEL}
+        </Button>
+      </Stack>
+    </Card>
   );
 }
 
@@ -162,7 +196,13 @@ function Detail({
           )
         }
       />
-      <DetailBody app={app} />
+      <OwnSend
+        app={app}
+        onOpen={() => {
+          onNextStep('copy', app.id);
+        }}
+      />
+      <DetailBody app={app} reload={q.refresh} />
     </Page>
   );
 }

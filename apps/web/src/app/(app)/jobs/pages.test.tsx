@@ -18,6 +18,10 @@ const api = vi.hoisted(() => ({
   unskipMatch: vi.fn(),
 }));
 vi.mock('../../../lib/jobs-api.js', () => api);
+vi.mock('../../../lib/job-search-api.js', () => ({
+  loadSavedRoleIds: () => Promise.resolve(new Set<string>()),
+  loadMarkedRoles: () => Promise.resolve({ ok: true, value: { roles: [], more: 0 } }),
+}));
 vi.mock('../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve({}) }));
 vi.mock('../../../lib/session.js', () => ({ requireSession: () => Promise.resolve() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -54,6 +58,7 @@ const queueItem = (over: Partial<QueueItem> = {}): QueueItem =>
     fit: 81,
     strength: { score: 70, parts: [] },
     lane: 'one_tap',
+    sendHow: 'fill_you_submit',
     laneReasons: [],
     knockouts: [{ kind: 'clearance', detail: null }],
     ghostScore: 0.9,

@@ -94,6 +94,15 @@ describe('current employer (T-998 AC 9)', () => {
     ).toContain('this company');
   });
 
+  it('T-1014: names the second address and when it is used, or says nothing', async () => {
+    const data = await createFixtureReviewSource().load(FIXTURE_EXCLUDED_EMPLOYER_ID);
+    if (!data) throw new Error('fixture');
+    expect(buildReviewView(data).secondAddressNote).toBeNull();
+    const note = buildReviewView({ ...data, secondAddress: 'jane@example.test' }).secondAddressNote;
+    expect(note).toContain('jane@example.test');
+    expect(note).toContain('If we send this for you');
+  });
+
   it('the fixture source refuses an unconfirmed approval and takes a confirmed one', async () => {
     const source = createFixtureReviewSource();
     expect(await source.approve(FIXTURE_EXCLUDED_EMPLOYER_ID, 1, 'key')).toEqual({

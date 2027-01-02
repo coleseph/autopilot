@@ -25,9 +25,21 @@ export const KIND_TEXT: Readonly<Record<NotificationKind, { label: string; hint:
     label: 'Ready on your computer',
     hint: 'Applications you approved wait for you to submit them in Chrome. At most once a day.',
   },
+  new_matches: {
+    label: 'New jobs for your saved searches',
+    hint: 'A count of new jobs that match a saved search. Each search chooses email, push or both.',
+  },
   new_sign_in: {
     label: 'New sign-ins',
     hint: 'Someone signed in from a browser this account has not used before. Always on.',
+  },
+  event_reminder: {
+    label: 'Event reminders',
+    hint: 'An event you registered for starts in a week, a day or an hour. Cancel your registration to stop them. Always on.',
+  },
+  visibility_ending: {
+    label: 'Visibility to employers ending',
+    hint: 'Employers can find you for a few more days; renew it in settings. Always on.',
   },
   employer_unverified: {
     label: 'Employer no longer verified',

@@ -13,6 +13,7 @@ import {
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
   FIRST_COVER_NOTE,
+  NO_COVER_PLACE_NOTE,
   REVIEW_DONE_TEXT,
   approveReview,
   buildReviewView,
@@ -30,6 +31,7 @@ import { APPROVED_NOTE } from './copy';
 import { useDecision } from './decision';
 import { Bullet } from './edit';
 import { Answers, DecisionStatus, Requirements, SourceFacts } from './parts';
+import { useSendOnPhone } from './send';
 
 export const reviewKey = (applicationId: string): string =>
   keyOf(applicationsReview.id, { params: { applicationId } });
@@ -104,7 +106,12 @@ function PlacementReasons({ view }: { view: ReviewView }) {
 
 function CoverLetter({ view }: { readonly view: ReviewView }) {
   const letter = view.coverLetter;
-  if (letter === null) return null;
+  if (letter === null)
+    return view.noCoverPlace ? (
+      <Section title="Cover letter">
+        <Text>{NO_COVER_PLACE_NOTE}</Text>
+      </Section>
+    ) : null;
   return (
     <Section title="Cover letter">
       <Text>{letter.text}</Text>
@@ -128,13 +135,22 @@ const sendApprove = (call: Call, a: ApproveArgs, key: string) =>
   approveReview(call, a.id, a.draftVersion, key, a.withCover, a.confirmEmployer);
 const sendSkip = (call: Call, id: string, key: string) => skipReview(call, id, 'skip_other', key);
 
-function Decide({ view, reload }: { readonly view: ReviewView; readonly reload: () => void }) {
+function Decide({
+  view,
+  reload,
+  pressed,
+}: {
+  readonly view: ReviewView;
+  readonly reload: () => void;
+  /** The person pressed Send here (T-1011): it is being sent, so no hand-off to a computer. */
+  readonly pressed: boolean;
+}) {
   const approve = useDecision(sendApprove, REVIEW_DONE_TEXT.approve, reload);
   const skip = useDecision(sendSkip, REVIEW_DONE_TEXT.skip, reload);
   const [employerConfirmed, setEmployerConfirmed] = useState(false);
   return (
     <Section title="Decide">
-      {view.approved ? (
+      {pressed ? null : view.approved ? (
         <Stack gap="2">
           <Text accessibilityLiveRegion="polite">{APPROVED_NOTE}</Text>
           <Text>{HANDOFF_PHONE}</Text>
@@ -193,6 +209,11 @@ function Review({
 }: ReviewScreenProps & { readonly applicationId: string }) {
   const q = useQuery(reviewKey(applicationId), (call) => loadReview(call, applicationId));
   const s = q.state;
+  const send = useSendOnPhone(
+    applicationId,
+    s.status === 'ready' ? buildReviewView(s.data) : null,
+    q.refresh,
+  );
   if (s.status === 'loading') return <StateView kind="loading" />;
   if (s.status === 'error') {
     if (s.reason === 'not_found' && !s.offline) return <NotFound onBack={onBack} />;
@@ -215,7 +236,8 @@ function Review({
       <Resume view={view} data={s.data} reload={q.refresh} />
       <CoverLetter view={view} />
       <Answers view={view} />
-      <Decide view={view} reload={q.refresh} />
+      {send.section}
+      <Decide view={view} reload={q.refresh} pressed={send.pressed} />
     </Page>
   );
 }

@@ -7,7 +7,10 @@
  * local KMS, in-memory object store, EICAR-only scanner, fake auth provider, ephemeral token
  * signing key and contact key.
  */
+import { createIntroAnswersService } from './intro-answers/service';
+import { createEventsService } from './events/service';
 import { withFixtureNetwork } from '@autopilot/config';
+import { FILL_READY_SYSTEMS } from '@autopilot/core';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { createContactSuppression, createTxKillSwitch, type KillSwitch } from '@autopilot/agents';
 import {
@@ -29,12 +32,12 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createAgentsApiService } from './agents/service.js';
 import { createAnswersService } from './answers/service.js';
-import { createApplicationsService } from './applications/service.js';
 import { createRevealBudget } from './answers/reveal-budget.js';
 import { createCopySheetService } from './copy-sheet/service.js';
 import {
   autoKillReader,
-  buildAutoAttempt,
+  buildApplications,
+  buildAutoSends,
   buildBilling,
   buildGmail,
   buildPractice,
@@ -57,7 +60,7 @@ import { authSecretKeys, deriveCounterSubkeys } from './auth/subkeys.js';
 import type { KvStore } from '@autopilot/kv';
 import { connectApiKv } from './kv-wiring.js';
 import { createPrincipalResolver } from './auth/principal.js';
-import type { AuthServices, IdentityStore } from './auth/services.js';
+import type { AuthServices } from './auth/services.js';
 import type { AuthProvider } from './auth/types.js';
 import { WorkOsProvider } from './auth/workos.js';
 import { groupEnabled, httpConfig, isLocal, type BootConfig } from './config.js';
@@ -65,6 +68,7 @@ import type { AppDeps, Database, Logger, UserTx } from './deps.js';
 import { notesDeps } from './experience/notes.js';
 import { createExperienceService } from './experience/service.js';
 import { createExtensionService } from './extension/service.js';
+import { createStepFillService } from './step-fill/service.js';
 import { createDocumentsService } from './applications/documents.js';
 import { createDrizzleFilesRepo } from './files/drizzle-repo.js';
 import { createMemoryObjectStore } from './files/memory-store.js';
@@ -83,12 +87,14 @@ import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
 import { createCompanyPagesService } from './company-pages/service.js';
-import { buildGuestOffer, buildStart } from './start/build.js';
+import { buildGuestOffer } from './start/build.js';
+import { buildLiveStart } from './start/live.js';
 import { createSendApprovalService } from './send-approval/service.js';
 import { catalogAndSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createSessionRevoker } from './privacy/session-revoker.js';
 import { inAppSend, sharedCopyKeys } from './compose-in-app.js';
+import { provisioningIdentities } from './auth/provisioning-identities.js';
 import {
   buildContactKeys,
   buildEmailFingerprintKeys,
@@ -144,18 +150,6 @@ export function apiLogger(log: ObsLogger): Logger {
   };
 }
 type Emit = (msg: string, fields?: LogFields) => void;
-
-/** Creates the user's data key right after the users row, so every account has one (T-104). */
-function provisioningIdentities(inner: IdentityStore, keyring: UserKeyring): IdentityStore {
-  return {
-    ...inner,
-    async createUser(input) {
-      const id = await inner.createUser(input);
-      await keyring.provision(id);
-      return id;
-    },
-  };
-}
 
 /** T-104: AWS KMS when a data key is configured; otherwise the in-process emulator. */
 function buildKeys(ctx: Ctx): Keys {
@@ -370,7 +364,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     profiles,
     preferences: createPreferencesService(),
     aiConsent,
-    start: buildStart({ data, kv, limits: cfg.START_LIMITS, logger }),
+    start: buildLiveStart(data, kv, logger, cfg.START_LIMITS, clients.startGateway),
     guestOffer: buildGuestOffer({
       ...{ data, kv, logger, services: { profiles } },
       markKey: auth.secrets.contextKey,
@@ -386,15 +380,16 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       vapidPublicKey: ctx.cfg.VAPID_PUBLIC_KEY,
     }),
     voice: createVoiceService(),
+    events: createEventsService(),
     interviews: createInterviewsService(),
-    applications: createApplicationsService({
-      adapters: [greenhouse, lever, ashby],
-      allowFixtureHosts: isLocal(cfg.ENV),
-    }),
+    applications: buildApplications(ctx, { db, keys: keyring }, switches.autoKilled),
     documents,
     ...inAppSend(data, keys, store),
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
-    queue: createQueueService(),
+    // The hiring systems we can fill in (lane policy v2 reads this for the sentence on each job).
+    queue: createQueueService({
+      readyAdapters: FILL_READY_SYSTEMS,
+    }),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
     visibility: createVisibilityService(),
@@ -413,6 +408,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       recipientSuppressed: createContactSuppression(contactKeys),
     }),
     practice: buildPractice(ctx, flags),
+    introAnswers: createIntroAnswersService(),
     extension: createExtensionService({
       db,
       documents,
@@ -421,7 +417,9 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       files,
       allowFixtureHosts: isLocal(cfg.ENV),
     }),
-    autoAttempt: buildAutoAttempt(ctx, {
+    // T-754: no system has a tenant rule yet (parts 5 and 6 add them), so every address is refused.
+    stepFill: createStepFillService({ db, keys: keyring, tenants: [] }),
+    ...buildAutoSends(ctx, {
       ...{ db, keyring, filesRepo, store, files, flags },
       autoKilled: switches.autoKilled,
     }),

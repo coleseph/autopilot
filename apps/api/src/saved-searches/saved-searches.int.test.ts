@@ -126,13 +126,19 @@ describe.skipIf(DATABASE_URL === undefined)('T-963 saved searches (real Postgres
     expect(flags.rows).toHaveLength(2);
     for (const r of flags.rows)
       expect([r.relname, r.relrowsecurity, r.relforcerowsecurity]).toEqual([r.relname, true, true]);
-    const policies = await tdb.pool.query<{ tablename: string }>(
-      "SELECT tablename FROM pg_policies WHERE tablename IN ('saved_searches', 'saved_search_alerts')",
+    const policies = await tdb.pool.query<{ policyname: string }>(
+      "SELECT policyname FROM pg_policies WHERE tablename IN ('saved_searches', 'saved_search_alerts')",
     );
-    // Each table has its owner policy; a later migration may add scope-keyed policies beside it.
-    expect([...new Set(policies.rows.map((r) => r.tablename))].sort()).toEqual([
-      'saved_search_alerts',
-      'saved_searches',
+    // The owner policy of each table, the matcher's four scope-keyed ones (part 2), and the one gate
+    // that lets the crawl-demand definer read id and paused of a search (board demand): nothing else.
+    expect(policies.rows.map((r) => r.policyname).sort()).toEqual([
+      'saved_search_alerts_match_insert',
+      'saved_search_alerts_match_select',
+      'saved_search_alerts_user_isolation',
+      'saved_searches_crawl_demand_gate',
+      'saved_searches_match_select',
+      'saved_searches_match_update',
+      'saved_searches_user_isolation',
     ]);
     // Straight SQL as person B, with no help from the API, reads and writes nothing of A's.
     const seen = await data.withUserTx(B, async (tx) => {

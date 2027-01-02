@@ -25,6 +25,8 @@ export interface ApplicationListRow {
   readonly strength: number | null;
   /** Ready to submit on the user's computer (T-732 §2): see `READY`. */
   readonly ready: boolean;
+  /** Sent on the person's own word (T-754 D17): lists say "sent, you told me", never "confirmed". */
+  readonly sentReported: boolean;
 }
 
 export interface ApplicationPage {
@@ -82,6 +84,7 @@ type Raw = {
   updated_at: string | Date;
   score: number | null;
   ready: boolean | null;
+  sent_reported: boolean | null;
 };
 
 const strengthOf = (score: number | null): number | null =>
@@ -98,6 +101,7 @@ function toRow(r: Raw): ApplicationListRow {
     updatedAt: new Date(r.updated_at),
     strength: strengthOf(r.score),
     ready: r.ready === true,
+    sentReported: r.sent_reported === true,
   };
 }
 
@@ -110,10 +114,19 @@ function toRow(r: Raw): ApplicationListRow {
 const READY = sql`CASE WHEN a.state = 'approved' AND a.lane = 'one_tap' AND a.approval_inputs IS NOT NULL
   THEN a.approval_inputs = ${APPROVAL_INPUTS} ELSE false END`;
 
+/**
+ * T-754 D17: the latest "sent" mark on this application is the person's own word. The CASE keeps the
+ * subquery off every application that no person-sends route could have marked.
+ */
+const SENT_REPORTED = sql`CASE WHEN a.submitted_at IS NOT NULL AND a.lane = 'manual' THEN coalesce((
+    SELECT e.reason = 'user_reported' FROM application_events e
+     WHERE e.application_id = a.id AND e.event = 'mark_submitted_manually'
+     ORDER BY e.created_at DESC, e.id DESC LIMIT 1), false) ELSE false END`;
+
 const COLUMNS = sql`
   a.id, j.title, c.name AS company, p.name AS profile, a.state, a.lane,
   to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_text, a.updated_at, m.score,
-  ${READY} AS ready`;
+  ${READY} AS ready, ${SENT_REPORTED} AS sent_reported`;
 const JOINS = sql`
   FROM applications a
   LEFT JOIN jobs j ON j.id = a.job_id
@@ -223,6 +236,8 @@ export interface ApplicationDetailRow extends ApplicationListRow {
   readonly postingUnderReview: boolean;
   /** T-969: sent to an employer in the app, so there is a receipt to read. */
   readonly hasReceipt: boolean;
+  /** T-1014: an address whose replies we see was chosen, but this form carries the plain one. */
+  readonly repliesToInbox: boolean;
 }
 
 const COMPONENT_KEYS = [
@@ -256,9 +271,12 @@ export async function getApplicationDetail(
   applicationId: string,
 ): Promise<ApplicationDetailRow | null> {
   const found = await tx.execute<
-    Raw & { components: unknown; under_review: boolean; has_receipt: boolean }
+    Raw & { components: unknown; under_review: boolean; replies_to_inbox: boolean; has_receipt: boolean }
   >(sql`
     SELECT ${COLUMNS}, m.components, NOT (${notAutoFlagged('j')}) AS under_review,
+           EXISTS (SELECT 1 FROM application_answers aa JOIN user_settings us ON us.user_id = aa.user_id
+                    WHERE aa.application_id = a.id AND aa.answer_ref = 'account:email'
+                      AND us.reply_address IS NOT NULL) AS replies_to_inbox,
            EXISTS (SELECT 1 FROM application_receipts r WHERE r.application_id = a.id) AS has_receipt ${JOINS}
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const row = found.rows[0];
@@ -289,6 +307,7 @@ export async function getApplicationDetail(
     strengthParts: strengthPartsOf(row.components),
     postingUnderReview: row.under_review,
     hasReceipt: row.has_receipt,
+    repliesToInbox: row.replies_to_inbox,
     timeline: events.rows.map((e) => ({
       at: new Date(e.created_at),
       fromState: e.from_state === null ? null : ApplicationStateSchema.parse(e.from_state),

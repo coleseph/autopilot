@@ -10,12 +10,20 @@ import { sql } from 'drizzle-orm';
 import { cutText, jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { isStatedPay, paySql } from './pay.js';
+import { notAutoFlagged } from './posting-auto-flag.js';
 import { idArray } from './processing-stages.js';
 import { writeStartRoles, type StartRoleInput } from './start-roles.js';
 import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
 
 const DESCRIPTION_CHARS = 8_000;
+
+/**
+ * T-961 (Security's find): a copy is flagged while the automatic scam flag stands and no reviewer has
+ * cleared it. The people's report count (`flagged_at`) only queues a posting for review and never
+ * removes it from search.
+ */
+const autoFlagged = (alias: string) => sql`NOT ${notAutoFlagged(alias)}`;
 
 interface CopyRow extends Record<string, unknown> {
   id: string;
@@ -145,6 +153,25 @@ const primaryOnUnconfirmedBoard = (role: string) =>
   sql`EXISTS (SELECT 1 FROM jobs pj JOIN company_boards pb ON pb.id = pj.board_id
                WHERE pj.id = ${sql.raw(role)}.primary_job_id AND pb.confirmed_via IS NULL)`;
 
+/**
+ * T-961: the copy that is the role's main one for search. A flagged copy is never it: when the role's
+ * own primary is flagged, the most recently seen open copy that is not flagged takes its place, and a
+ * role with no such copy has none (so no search row). A stand-in must be on no board or a confirmed one
+ * (T-894): a board that one person added never lends its title and company to everyone.
+ */
+const mainCopy = (role: string) =>
+  sql`(SELECT pj.id FROM jobs pj
+         WHERE pj.id = ${sql.raw(role)}.primary_job_id AND NOT ${autoFlagged('pj')}
+        UNION ALL
+        (SELECT cj.id FROM jobs cj
+          WHERE cj.role_id = ${sql.raw(role)}.id AND cj.closed_at IS NULL AND NOT ${autoFlagged('cj')}
+            AND (cj.board_id IS NULL OR EXISTS (SELECT 1 FROM company_boards cb
+                                                 WHERE cb.id = cj.board_id AND cb.confirmed_via IS NOT NULL))
+            AND NOT EXISTS (SELECT 1 FROM jobs pj2 WHERE pj2.id = ${sql.raw(role)}.primary_job_id
+                             AND NOT ${autoFlagged('pj2')})
+          ORDER BY cj.last_seen_at DESC NULLS LAST, cj.id LIMIT 1)
+        LIMIT 1)`;
+
 interface LiveRole {
   readonly roleId: string;
   readonly primaryJobId: string;
@@ -160,7 +187,7 @@ async function loadCopies(tx: Tx, roleIds: readonly string[]): Promise<Map<strin
            (SELECT array_agg(l.country) FROM job_locations l WHERE l.job_id = j.id) AS countries
     FROM jobs j LEFT JOIN job_sources s ON s.id = j.source_id
     LEFT JOIN company_boards b ON b.id = j.board_id
-    WHERE j.role_id = ANY(${idArray(roleIds)})`);
+    WHERE j.role_id = ANY(${idArray(roleIds)}) AND NOT ${autoFlagged('j')}`);
   const out = new Map<string, CopyRow[]>();
   for (const row of res.rows) {
     const list = out.get(row.role_id);
@@ -295,9 +322,9 @@ export async function refreshRoleSearch(
   let changed = 0;
   for (const ids of chunks([...new Set(roleIds)].sort(), SEARCH_CHUNK)) {
     const roles = await tx.execute<{ id: string; primary_job_id: string }>(sql`
-      SELECT id, primary_job_id FROM job_roles
+      SELECT id, ${mainCopy('job_roles')} AS primary_job_id FROM job_roles
        WHERE id = ANY(${idArray(ids)}) AND open AND merged_into IS NULL
-         AND primary_job_id IS NOT NULL AND NOT ${primaryOnUnconfirmedBoard('job_roles')}
+         AND ${mainCopy('job_roles')} IS NOT NULL AND NOT ${primaryOnUnconfirmedBoard('job_roles')}
        ORDER BY id`);
     const live: LiveRole[] = roles.rows.map((r) => ({
       roleId: r.id,
@@ -345,6 +372,7 @@ export async function staleSearchRoles(tx: Tx, limit: number): Promise<string[]>
     (SELECT r.id FROM job_roles r
       WHERE r.open AND r.merged_into IS NULL AND r.primary_job_id IS NOT NULL
         AND NOT ${primaryOnUnconfirmedBoard('r')}
+        AND ${mainCopy('r')} IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM job_search s WHERE s.role_id = r.id) LIMIT ${limit})
     UNION
     (SELECT s.role_id FROM job_search s JOIN job_roles r ON r.id = s.role_id
@@ -352,6 +380,9 @@ export async function staleSearchRoles(tx: Tx, limit: number): Promise<string[]>
     UNION
     (SELECT s.role_id FROM job_search s JOIN job_roles r ON r.id = s.role_id
       WHERE NOT r.open OR r.merged_into IS NOT NULL LIMIT ${limit})
+    UNION
+    (SELECT s.role_id FROM job_search s JOIN jobs j ON j.id = s.primary_job_id
+      WHERE ${autoFlagged('j')} LIMIT ${limit})
     UNION
     (SELECT s.role_id FROM job_search s
       WHERE NOT EXISTS (SELECT 1 FROM start_roles w WHERE w.role_id = s.role_id) LIMIT ${limit})

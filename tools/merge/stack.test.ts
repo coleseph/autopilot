@@ -2,13 +2,14 @@
  * T-887: several pull requests that each add a migration ride one train, and land one after the other.
  * Whole queue runs and the real stacking job, against a throwaway repository and a stand-in `gh`.
  */
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { nextCar } from './follow.ts';
-import { carList, readCarList } from './stack.ts';
+import { carList, listId, mayStack, readCarList } from './stack.ts';
 import {
   type Run,
+  amend,
   change,
   entries,
   finish,
@@ -71,6 +72,37 @@ describe('pull requests with a migration each', { timeout: 240_000 }, () => {
     expect(starts('ci.yml')).toBe(1);
   });
 
+  it('go on when one of them took main by itself in between (T-887)', () => {
+    waiting('users', 'jobs', 'fairs');
+    next();
+    stack();
+    next();
+    finish('success');
+    const tested = git('rev-parse', 'origin/merge-train^{tree}');
+    expect(next()).toContain('#6 wait: the train that is landing gives it main');
+    expect(landed()).toEqual(['landed #2']);
+
+    // Someone prepares #6 by hand, for a main that does not hold #4 yet.
+    git('fetch', '-q', 'origin');
+    git('checkout', '-qB', 'pr6', 'origin/pr6');
+    const done = run('prep.ts', [], {});
+    expect(done.status, done.stderr).toBe(0);
+    git('push', '-q', 'origin', 'pr6');
+    git('checkout', '-q', 'main');
+    const prepared = headOf(6);
+
+    passChecks(4);
+    expect(next()).toContain('#6 takes main with the files the train tested');
+    expect(landed()).toEqual(['landed #2', 'landed #4']);
+    git('fetch', '-q', 'origin');
+    expect(git('log', '-1', '--format=%P', 'origin/pr6').split(' ')[0]).toBe(prepared);
+    passChecks(6);
+    next();
+    expect(landed()).toEqual(['landed #2', 'landed #4', 'landed #6']);
+    expect(git('rev-parse', 'origin/main^{tree}')).toBe(tested);
+    expect(starts('ci.yml')).toBe(1);
+  });
+
   it('stop at the one that was pushed to, and test what main then holds', () => {
     waiting('users', 'jobs');
     next();
@@ -126,6 +158,22 @@ describe('pull requests with a migration each', { timeout: 240_000 }, () => {
     const said = stack();
     expect(said).toContain('#4 stays off');
     expect(said).toContain('train: #2, #6');
+  });
+});
+
+describe('a train that was dropped', { timeout: 240_000 }, () => {
+  it('because one of them was pushed to is stacked again, also after two trains', () => {
+    waiting('users', 'jobs', 'fairs');
+    next();
+    for (const n of [1, 2]) {
+      expect(stack()).toContain('train: #2, #4, #6');
+      next();
+      amend(4, { 'packages/db/src/jobs.ts': `edit ${String(n)}\n` });
+      const said = next();
+      expect(said).toContain('train dropped: #4 changed');
+      expect(said).toContain('train: stacking #2, #4, #6');
+    }
+    expect(starts('merge-train.yml')).toBe(3);
   });
 });
 
@@ -185,6 +233,26 @@ describe('what the job hands over is not trusted', { timeout: 240_000 }, () => {
 });
 
 describe('the parts', () => {
+  it('stacks the same ones twice at most, and has an end for one main', () => {
+    const cars = [{ number: 2, sha: 'a'.repeat(40) }];
+    const pushed = [{ number: 2, sha: 'b'.repeat(40) }];
+    const titles = (...of: (typeof cars)[]) =>
+      of.map((c) => ({ display_title: `merge-train ${listId(c)}` }));
+    expect(mayStack([], cars)).toBe(true);
+    expect(mayStack(titles(cars), cars)).toBe(true);
+    expect(mayStack(titles(cars, cars), cars)).toBe(false);
+    expect(mayStack(titles(cars, cars), pushed)).toBe(true);
+    const many = Array.from({ length: 8 }, (_, i) => [{ number: i + 10, sha: 'c'.repeat(40) }]);
+    expect(mayStack(titles(...many.slice(1)), pushed)).toBe(true);
+    expect(mayStack(titles(...many), pushed)).toBe(false);
+  });
+  it('the workflow names its run after the list, so that the queue can count', () => {
+    const yml = readFileSync(
+      new URL('../../.github/workflows/merge-train.yml', import.meta.url),
+      'utf8',
+    );
+    expect(yml).toContain('\nrun-name: merge-train ${{ inputs.list }}\n');
+  });
   it('reads back its list of cars, and nothing else', () => {
     const cars = [{ number: 2, sha: 'a'.repeat(40) }];
     expect(readCarList(carList(cars))).toEqual(cars);

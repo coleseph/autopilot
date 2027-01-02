@@ -2,7 +2,7 @@
  * T-894 part 1: a user adds a board, a board is confirmed (import, domain link or staff), and what
  * the count of boards on a company.
  */
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { notifyCrawlDue } from './crawl-lanes.js';
 import type { Tx } from './tx.js';
 
@@ -67,25 +67,19 @@ export async function addUserBoardRow(
     readonly slug: string;
     readonly url?: string | undefined;
   },
-): Promise<{ created: boolean; confirmed: boolean }> {
+): Promise<{ created: boolean; confirmed: boolean; retired?: true }> {
   let created = false;
   let board = await boardFor(tx, input);
   if (board === undefined) {
-    const c = await tx.execute<{ id: string }>(sql`
-      INSERT INTO companies (name, normalized_name) VALUES (${input.company}, ${input.normalizedName})
-      RETURNING id`);
-    const inserted = await tx.execute<{ id: string }>(sql`
-      INSERT INTO company_boards (company_id, ats, slug, url, health, discovered_via)
-      VALUES (${c.rows[0]?.id ?? null}, ${input.ats}, ${input.slug}, ${input.url ?? null}, 'unknown', 'user')
-      ON CONFLICT DO NOTHING RETURNING id`);
-    created = inserted.rows.length > 0;
-    if (!created && c.rows[0] !== undefined)
-      await tx.execute(sql`DELETE FROM companies WHERE id = ${c.rows[0].id}`);
-    board = created
-      ? { id: inserted.rows[0]?.id ?? '', confirmed: false }
-      : await boardFor(tx, input);
+    const id = await addUnconfirmedBoardRow(tx, { ...input, discoveredVia: 'user' });
+    created = id !== undefined;
+    board = id !== undefined ? { id, confirmed: false } : await boardFor(tx, input);
   }
   if (board === undefined) return { created: false, confirmed: false };
+  // T-828 D7: a board an operator retired is not read, so nobody gets a row that would bring it back.
+  const retired = await tx.execute(sql`
+    SELECT 1 FROM company_boards WHERE id = ${board.id} AND retired_at IS NOT NULL AND retired_by = 'operator'`);
+  if (retired.rows.length > 0) return { created: false, confirmed: false, retired: true };
   // D6: a board the weekly check retired because nobody had it comes back when somebody adds it.
   await tx.execute(sql`
     UPDATE company_boards SET retired_at = NULL, retired_reason = NULL, confirm_checked_at = NULL
@@ -95,6 +89,41 @@ export async function addUserBoardRow(
     ON CONFLICT DO NOTHING`);
   if (created) await notifyCrawlDue(tx);
   return { created, confirmed: board.confirmed };
+}
+
+/**
+ * The one place a board nobody has confirmed is created (T-894 D2 and section 7): a company of its
+ * own, named by the caller from the board's own data, and `confirmed_via` left null, so its jobs
+ * reach nobody but the people who added it. Used for a board a person adds and for one the source
+ * finder's checker accepts (T-971). Returns the new board's id, or undefined when a board with the
+ * same source key exists already; then nothing is left behind.
+ */
+export async function addUnconfirmedBoardRow(
+  tx: Tx,
+  input: {
+    readonly company: string;
+    readonly normalizedName: string;
+    readonly ats: string;
+    readonly slug: string;
+    readonly url?: string | undefined;
+    readonly discoveredVia: string;
+    /** When the board is first due; absent leaves it to the lanes' default. */
+    readonly dueAt?: SQL | undefined;
+  },
+): Promise<string | undefined> {
+  const c = await tx.execute<{ id: string }>(sql`
+    INSERT INTO companies (name, normalized_name) VALUES (${input.company}, ${input.normalizedName})
+    RETURNING id`);
+  const companyId = c.rows[0]?.id ?? null;
+  const inserted = await tx.execute<{ id: string }>(sql`
+    INSERT INTO company_boards (company_id, ats, slug, url, health, discovered_via, due_at)
+    VALUES (${companyId}, ${input.ats}, ${input.slug}, ${input.url ?? null}, 'unknown',
+            ${input.discoveredVia}, ${input.dueAt ?? sql`NULL`})
+    ON CONFLICT DO NOTHING RETURNING id`);
+  const id = inserted.rows[0]?.id;
+  if (id === undefined && companyId !== null)
+    await tx.execute(sql`DELETE FROM companies WHERE id = ${companyId}`);
+  return id;
 }
 
 /** The board with the input's source key (T-971 D1), however its slug or address is written. */

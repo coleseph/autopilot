@@ -10,7 +10,12 @@ import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
 import { startsWorkflow } from '../workflows/dispatcher.js';
 import { step } from '../workflows/steps.js';
-import { buildIntroRequest, type IntroDeps, type IntroRequestOutcome } from './intro.js';
+import {
+  buildIntroRequest,
+  closeFailedIntroRequest,
+  type IntroDeps,
+  type IntroRequestOutcome,
+} from './intro.js';
 import { buildPrepPack, type PrepPackDeps, type PrepPackOutcome } from './prep.js';
 
 export const PrepPackInput = z.object({
@@ -44,7 +49,16 @@ export function registerIntroAnswer(deps: IntroDeps) {
   return defineWorkflow(
     'coach.intro_answer',
     IntroAnswerInput,
-    (input): Promise<IntroRequestOutcome> => step('build', () => buildIntroRequest(deps, input)),
+    async (input): Promise<IntroRequestOutcome | 'failed'> => {
+      try {
+        return await step('build', () => buildIntroRequest(deps, input));
+      } catch (err) {
+        // The step's own retries are spent: close the request (its words are cleared) and let the
+        // failure reach the dead-letter alarm as before.
+        await step('close_failed', () => closeFailedIntroRequest(deps, input));
+        throw err;
+      }
+    },
   );
 }
 

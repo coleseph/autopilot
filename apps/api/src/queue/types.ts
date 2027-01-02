@@ -35,6 +35,8 @@ export interface QueueService {
   ownsMatch(tx: UserTx, userId: string, matchId: string): Promise<boolean>;
   list(tx: UserTx, userId: string, profileId: string, limit: number): Promise<QueueView>;
   accept(tx: UserTx, userId: string, matchId: string): Promise<AcceptView>;
+  /** T-962: Apply from a search result: the profile's match for the role, accepted as in the queue. */
+  acceptRole(tx: UserTx, userId: string, profileId: string, roleId: string): Promise<AcceptView>;
   skip(tx: UserTx, userId: string, matchId: string, reason: QueueSkipReason): Promise<void>;
   /** T-852: kept jobs, or jobs skipped in the last 30 days. */
   shelf(tx: UserTx, userId: string, profileId: string, kind: ShelfKind): Promise<ShelfItem[]>;

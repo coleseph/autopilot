@@ -42,12 +42,19 @@ const settle = async (rounds = 20) => {
   for (let i = 0; i < rounds; i += 1) await new Promise<void>((r) => setImmediate(r));
 };
 
+/** The other reads and writes of a pipeline source: none is used by these tests. */
+const NOTHING_ELSE = {
+  ready: () => Promise.resolve([]),
+  get: () => Promise.resolve(null),
+  receipt: () => Promise.resolve(null),
+  withdraw: () => Promise.resolve(null),
+  markSent: () => Promise.resolve({ ok: true as const }),
+  undoMarkSent: () => Promise.resolve({ ok: true as const }),
+};
+
 const { registerPipelineSource } = await import('../pipeline/source.js');
 const { registerInsightSource } = await import('./insight.js');
 const { default: TodayPage } = await import('../app/(app)/page.js');
-
-const none = () => Promise.resolve(null);
-const noApplication = { get: none, receipt: none, withdraw: none };
 
 describe('Today streams and loads in parallel (T-725)', () => {
   const realFetch = globalThis.fetch;
@@ -75,8 +82,7 @@ describe('Today streams and loads in parallel (T-725)', () => {
         await sleep(DELAY);
         return [];
       },
-      ready: () => Promise.resolve([]),
-      ...noApplication,
+      ...NOTHING_ELSE,
     });
     registerInsightSource({
       top: async () => {

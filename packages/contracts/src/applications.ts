@@ -5,9 +5,12 @@
  * outbox and the DBOS system tables never hold S2/S3 values.
  */
 import { z } from 'zod';
+import { eventReminderPayload } from './outbox-events.js';
+import { visibilityEndingPayload } from './outbox-visibility.js';
 import { DeviceBrowserSchema, DeviceOsSchema } from './devices.js';
 import { SendSystemSchema } from './sources.js';
 import { EmployerStageSchema, PrepStageSchema } from './stages.js';
+import { TRANSITION_REASONS } from './transition-reasons.js';
 
 export * from './devices.js';
 export * from './stages.js';
@@ -120,58 +123,7 @@ export const ActorSchema = z.union([
 ]);
 export type Actor = z.infer<typeof ActorSchema>;
 
-/** Reason codes for application_events.reason: a closed enum, never free text. */
-export const TRANSITION_REASONS = [
-  'user_action',
-  'lane_policy',
-  'captcha_or_login_wall',
-  'unmapped_required_field',
-  'missing_answer',
-  'knockout_question',
-  'ats_error',
-  'network_error',
-  'retries_exhausted',
-  'email_signal',
-  'no_response_timeout',
-  'job_closed',
-  /** The extension saw the user submit (T-408): a page could fake it, so the user can undo it. */
-  'extension_observed',
-  /** The Auto runner may have clicked submit but never reported back (T-409 section 11). */
-  'outcome_unknown',
-  /** The Auto runner clicked submit and then met a challenge: it may already have been submitted. */
-  'submit_interrupted',
-  /** T-708: why the user skipped an application from review (a closed set, never free text). */
-  'skip_not_a_fit',
-  'skip_location',
-  'skip_compensation',
-  'skip_company',
-  'skip_already_applied',
-  'skip_other',
-  /** T-708: the draft or the answers changed after the user approved. */
-  'draft_edited',
-  'answers_changed',
-  /** T-704: the draft workflow could not write a validated draft; the needs-you item names why. */
-  'draft_failed',
-  /** T-955 D9: the person withdrew their send approval, so a queued send went back to review. */
-  'send_approval_withdrawn',
-  /** T-956: why the system skipped a drafted or Auto application (with `job_closed`). */
-  'weak_match',
-  'company_excluded',
-  'duplicate_applied',
-  'scam_flag',
-  /** T-956: today's sending limit is reached (`defer_send`). */
-  'daily_limit',
-  /**
-   * T-956 part 4: the draft step found questions only the person can answer. They are asked once
-   * (needs-you field items); when the last one closes the application is placed again.
-   */
-  'answers_needed',
-  /**
-   * T-959 AC 3: the health monitor closed automatic sending on this hiring system, so a queued send
-   * went back to one click. Placement counts it under the T-956 `rollout` category, not a legal one.
-   */
-  'send_route_closed',
-] as const;
+export { TRANSITION_REASONS };
 /** Reasons a user may give when skipping from review (T-708). */
 export const SKIP_REASONS = [
   'skip_not_a_fit',
@@ -242,6 +194,9 @@ export const TraceCarrierPayloadSchema = z
 export const DecimalIdSchema = z.string().regex(/^[0-9]{1,20}$/);
 /** A Stripe event id (`evt_` plus alphanumerics): an opaque provider id, never text. */
 export const StripeEventIdSchema = z.string().regex(/^evt_[A-Za-z0-9]{1,250}$/);
+
+/** Ids only: the user and a trace (notices and cascades that carry nothing else). */
+const USER_ONLY = z.object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() }).strict();
 
 export const OUTBOX_PAYLOADS = {
   'workflow.draft': z
@@ -426,9 +381,10 @@ export const OUTBOX_PAYLOADS = {
    * worker counts them when it delivers, and the message carries the count, never a job or answer.
    * One per user per UTC day (idempotency key `ready_on_computer:<user>:<day>`).
    */
-  'notify.ready_on_computer': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'notify.ready_on_computer': USER_ONLY,
+  /** T-963: new jobs matched saved searches: one message per person and channel, the count only. */
+  // prettier-ignore
+  'notify.new_matches': z.object({ userId: UUID, channel: z.enum(['email', 'push']), count: z.int().min(1).max(100_000), trace: TraceCarrierPayloadSchema.optional() }).strict(),
   /**
    * T-510 CO-21: a sign-in from a browser this account has not used before
    * (docs/design/T-510-new-device.md D4). Enums and ints only: no IP, user agent, session id or
@@ -448,9 +404,7 @@ export const OUTBOX_PAYLOADS = {
    * T-510 CO-21 D6: queued, delayed, when the hourly cap holds a notice back. At delivery the worker
    * counts and marks the held devices, and sends nothing if a later notice already reported them.
    */
-  'notify.new_sign_in_summary': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'notify.new_sign_in_summary': USER_ONLY,
   /**
    * T-901 part 3: a phone was paired to the account (docs/design/T-901.md section 2.2). Queued in
    * the pairing's own transaction, for every pairing. No device label, install id, key or IP.
@@ -462,9 +416,7 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
-  'notify.billing_blocked': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'notify.billing_blocked': USER_ONLY,
   'notify.status_change': z
     .object({
       applicationId: UUID,
@@ -479,9 +431,7 @@ export const OUTBOX_PAYLOADS = {
    * T-955 D9: the person withdrew their send approval. The worker moves every `auto_ready` application of
    * this user back to review with `demote_lane` through `transition()`. Ids only.
    */
-  'send_approval.withdrawn': z
-    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
-    .strict(),
+  'send_approval.withdrawn': USER_ONLY,
   /**
    * T-959 D9: automatic sending on this hiring system was closed. Queued by the close definer, one
    * row per user with a queued automatic send there. The worker moves those applications to one
@@ -499,6 +449,7 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  'notify.visibility_ending': visibilityEndingPayload(TraceCarrierPayloadSchema),
   /**
    * T-969 AC 7: an organisation lost its verification while this user has open applications there.
    * Queued by the database trigger that follows the status change, one row per user and lapse. An id
@@ -524,6 +475,7 @@ export const OUTBOX_PAYLOADS = {
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),
+  'notify.event_reminder': eventReminderPayload(TraceCarrierPayloadSchema),
   /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
   'gmail.sync': z
     .object({

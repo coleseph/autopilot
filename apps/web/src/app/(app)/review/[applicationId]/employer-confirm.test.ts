@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createFixtureReviewSource,
   FIXTURE_EXCLUDED_EMPLOYER_ID,
@@ -22,6 +22,11 @@ const form = (fields: Record<string, string>) => {
 const base = { applicationId: FIXTURE_EXCLUDED_EMPLOYER_ID, draftVersion: '1' };
 
 describe('T-998 AC 9: approving by hand a job at the excluded employer', () => {
+  // The source is shared: an approval from one test must not count in the next.
+  beforeEach(() => {
+    source.decisions.length = 0;
+  });
+
   it('is refused without the confirmation, and nothing is approved', async () => {
     const out = await approveAction({ ok: true }, form(base));
     expect(out.ok).toBe(false);

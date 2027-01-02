@@ -6,8 +6,10 @@
  * script cannot take the browser anywhere else even if the network layer failed open.
  */
 import {
+  checkVendorOfUrl,
   createPlaywrightDriver,
   installRouteGuard,
+  type CheckVendor,
   type Deployment,
   type GuardLogger,
 } from '@autopilot/ats-core';
@@ -76,10 +78,23 @@ export function opener(browser: Browser, opts: BrowserOpts) {
     throw new Error('serializationShim is not allowed in prod');
   return async (url: string, targetHost: string): Promise<OpenedPage> => {
     const context = await browser.newContext({ acceptDownloads: false, serviceWorkers: 'block' });
+    // Every request to a known bot check that did not get through, whoever stopped it: our own
+    // pin, the firewall or the network. The vendor's name only, never the address.
+    const blocked = new Set<CheckVendor>();
+    const note = (url: string): void => {
+      const vendor = checkVendorOfUrl(url);
+      if (vendor !== null) blocked.add(vendor);
+    };
+    context.on('requestfailed', (request) => {
+      note(request.url());
+    });
     if (opts.deployment.isProd) {
-      await context.route('**/*', (route) =>
-        prodRequestAllowed(route.request().url(), targetHost) ? route.continue() : route.abort(),
-      );
+      await context.route('**/*', (route) => {
+        const url = route.request().url();
+        if (prodRequestAllowed(url, targetHost)) return route.continue();
+        note(url);
+        return route.abort();
+      });
     } else {
       await installRouteGuard(context, opts.logger ? { logger: opts.logger } : {});
     }
@@ -98,6 +113,7 @@ export function opener(browser: Browser, opts: BrowserOpts) {
           return null;
         }
       },
+      blockedChecks: () => [...blocked],
       close: () => context.close(),
     };
   };

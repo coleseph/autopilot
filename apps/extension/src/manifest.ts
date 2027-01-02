@@ -3,16 +3,24 @@
  *
  * Content scripts run in every frame whose own URL is an adapter host (T-726), so a form embedded
  * in another company's careers page is filled and that page gets no script and no host permission.
- * Permissions are exactly storage, sidePanel, activeTab and identity. Host access is the adapter
- * hosts, the API origin and the files origin (presigned resume downloads, §18); non-prod adds
+ * Permissions are exactly storage, sidePanel, activeTab and identity, and for sending (T-957) alarms
+ * (once a minute) and tabGroups (the name of the tab's group). Host access is the adapter hosts, the API origin and the files origin (presigned resume downloads, §18); non-prod adds
  * loopback for the fixture server. There is no
  * externally_connectable, no web_accessible_resources and no custom CSP (the MV3 default allows no
  * remote code). manifest.test.ts pins all of this.
  */
 import { ADAPTER_HOSTS } from '@autopilot/ats-adapters';
 import { BUILD_TARGETS, LOOPBACK_HOSTS, isBlockedHost, type BuildTarget } from './hosts.js';
+import { optionalStepOrigins, STEP_SYSTEMS_BUILT, stepScriptsFor } from './step-hosts.js';
 
-export const PERMISSIONS = ['storage', 'sidePanel', 'activeTab', 'identity'] as const;
+export const PERMISSIONS = [
+  'storage',
+  'sidePanel',
+  'activeTab',
+  'identity',
+  'alarms',
+  'tabGroups',
+] as const;
 
 export interface ManifestInput {
   readonly target: BuildTarget;
@@ -43,6 +51,8 @@ export interface ExtensionManifest {
   readonly minimum_chrome_version: string;
   readonly permissions: readonly string[];
   readonly host_permissions: readonly string[];
+  /** T-754 D13: the hosts of systems where the person sends, asked for on a press in the panel. */
+  readonly optional_host_permissions?: readonly string[];
   readonly background: { readonly service_worker: string; readonly type: 'module' };
   readonly side_panel: { readonly default_path: string };
   readonly action: { readonly default_title: string };
@@ -71,6 +81,21 @@ export function apiMatchPattern(apiOrigin: string, target: BuildTarget): string 
   return originMatchPattern(apiOrigin, target, 'apiOrigin');
 }
 
+/**
+ * T-754 D13: `scripting` only in a build that ships a step script (every non-prod build carries the
+ * fixture's); production gets it with the first system of part 5. No content script is registered
+ * for these systems: the step script is injected by file on the person's press.
+ */
+function stepPermissions(target: BuildTarget): { permissions: string[] } {
+  const scripted = stepScriptsFor(target).length > 0;
+  return { permissions: [...PERMISSIONS, ...(scripted ? ['scripting'] : [])] };
+}
+
+function optionalHosts(): { optional_host_permissions?: string[] } {
+  const origins = optionalStepOrigins(STEP_SYSTEMS_BUILT);
+  return origins.length === 0 ? {} : { optional_host_permissions: origins };
+}
+
 export function manifestFor(input: ManifestInput): ExtensionManifest {
   const { target } = input;
   if (!(BUILD_TARGETS as readonly string[]).includes(target)) throw new Error('unknown target');
@@ -87,10 +112,12 @@ export function manifestFor(input: ManifestInput): ExtensionManifest {
     manifest_version: 3,
     name: target === 'prod' ? 'Autopilot' : `Autopilot (${target})`,
     version: input.version,
-    description: 'Fills job applications you approved on supported career sites. You press Submit.',
+    description:
+      'Fills job applications you approved. You press Submit, unless you turned on automatic sending.',
     minimum_chrome_version: '116',
-    permissions: [...PERMISSIONS],
+    ...stepPermissions(target),
     host_permissions: [...new Set(hostPermissions)],
+    ...optionalHosts(),
     background: { service_worker: 'background.js', type: 'module' },
     side_panel: { default_path: 'sidepanel.html' },
     action: { default_title: 'Autopilot' },

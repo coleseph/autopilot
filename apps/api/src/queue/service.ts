@@ -25,6 +25,8 @@ import {
   reportPosting,
   requestPostingDetails,
   reservationsLeft,
+  findMatchForRole,
+  type RoleMatch,
   reserveFromMatch,
   setMatchSaved,
   skipMatch,
@@ -37,6 +39,7 @@ import {
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { cooldownRefusal } from '../profiles/usage';
 import type { UserTx } from '../deps';
+import { sendHowFor, unknownsIn, type SendHowDeps } from './send-how';
 import type { QueueService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
@@ -49,19 +52,41 @@ const CAP_MESSAGE = {
 
 type Clock = () => Date;
 
+/** T-830: how each stored employment type reads on a card. */
+const WORK_TYPE_LABEL: Readonly<Record<string, string>> = {
+  full_time: 'Full time',
+  part_time: 'Part time',
+  contract: 'Contract',
+  internship: 'Internship',
+  temporary: 'Temporary',
+};
+
 /** T-852: the card's facts, from the posting's columns and the stored fit components. */
 function cardFacts(facts: PostingFacts, components: unknown, savedAt: Date | null) {
+  const { employmentType, ...shown } = facts;
   return {
-    ...facts,
+    ...shown,
     pay: facts.pay === null ? null : { ...facts.pay },
-    // Postings do not store a work type yet (T-830).
-    workType: null,
+    workType: employmentType === null ? null : (WORK_TYPE_LABEL[employmentType] ?? null),
     ...fitSummary(components),
     savedAt: savedAt?.toISOString() ?? null,
   };
 }
 
 /** Plan limits (T-508): read from the worker-written entitlements row, never from the request. */
+/** The match Apply may take, or the refusal: not scored yet, or only copies the queue would not offer. */
+function roleMatchId(found: RoleMatch): string {
+  if (found.kind === 'match') return found.matchId;
+  if (found.kind === 'none') {
+    throw new AppError('conflict', 'This job has not been scored for this profile yet', [
+      { path: 'role', code: 'not_scored' },
+    ]);
+  }
+  throw new AppError('conflict', 'This job cannot be applied to from here', [
+    { path: 'role', code: 'not_offered' },
+  ]);
+}
+
 /** The response for each refusal of a reservation; the words and codes are the API's own. */
 function refusalError(r: ReserveRefusal): AppError {
   switch (r.code) {
@@ -83,7 +108,9 @@ function refusalError(r: ReserveRefusal): AppError {
         { path: 'job', code: 'posting_gone' },
       ]);
     case 'role_exists':
-      return new AppError('conflict', 'You already have an application for this job');
+      return new AppError('conflict', 'You already have an application for this job', [
+        { path: 'job', code: 'role_exists' },
+      ]);
     case 'company_cooldown':
       return cooldownRefusal(r.until);
     default:
@@ -93,7 +120,39 @@ function refusalError(r: ReserveRefusal): AppError {
   }
 }
 
-async function listQueue(t: Tx, userId: string, profileId: string, limit: number, now: Clock) {
+type Ranked = ReturnType<typeof rankQueue>['items'][number];
+type Candidate = Awaited<ReturnType<typeof loadQueueCandidates>>[number];
+
+function queueItem(i: Ranked, row: Candidate, sendHow: QueueItem['sendHow']): QueueItem {
+  return {
+    matchId: i.matchId,
+    jobId: i.jobId,
+    title: row.title,
+    company: row.company,
+    ...cardFacts(row.facts, row.components, row.savedAt),
+    fit: i.fit,
+    strength: { score: i.strength.score, factors: { ...i.strength.factors } },
+    lane: i.lane ?? 'manual',
+    sendHow,
+    laneReasons: [...row.laneReasons],
+    ageDays: i.daysSincePosting,
+    ghostScore: row.ghostScore,
+    ghostReasons: [...row.ghostReasons],
+    knockouts: row.knockouts.flatMap((k) =>
+      KNOCKOUT_KINDS.includes(k.kind) ? [{ kind: k.kind as KnockoutKind, detail: k.detail }] : [],
+    ),
+    formState: row.formState,
+  };
+}
+
+async function listQueue(
+  t: Tx,
+  userId: string,
+  profileId: string,
+  limit: number,
+  now: Clock,
+  how: Pick<SendHowDeps, 'readyAdapters'>,
+) {
   const loaded = await loadProfileSettings(t, userId, profileId);
   if (loaded === null) throw new AppError('not_found', 'Not found');
   const { settings } = loaded;
@@ -105,30 +164,23 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
     t,
     ranked.items.flatMap((i) => (byMatch.get(i.matchId)?.formState === 'reading' ? [i.jobId] : [])),
   );
+  const sendHow = await sendHowFor(
+    t,
+    userId,
+    profileId,
+    ranked.items.map((i) => ({
+      matchId: i.matchId,
+      jobId: i.jobId,
+      fit: i.fit,
+      knockoutUnknowns: unknownsIn(byMatch.get(i.matchId)?.components),
+    })),
+    { readyAdapters: how.readyAdapters, now },
+  );
   return {
     items: ranked.items.map((i) => {
       const row = byMatch.get(i.matchId);
       if (row === undefined) throw new AppError('internal', 'Ranked match has no candidate row');
-      return {
-        matchId: i.matchId,
-        jobId: i.jobId,
-        title: row.title,
-        company: row.company,
-        ...cardFacts(row.facts, row.components, row.savedAt),
-        fit: i.fit,
-        strength: { score: i.strength.score, factors: { ...i.strength.factors } },
-        lane: i.lane ?? 'manual',
-        laneReasons: [...row.laneReasons],
-        ageDays: i.daysSincePosting,
-        ghostScore: row.ghostScore,
-        ghostReasons: [...row.ghostReasons],
-        knockouts: row.knockouts.flatMap((k) =>
-          KNOCKOUT_KINDS.includes(k.kind)
-            ? [{ kind: k.kind as KnockoutKind, detail: k.detail }]
-            : [],
-        ),
-        formState: row.formState,
-      };
+      return queueItem(i, row, sendHow.get(i.matchId) ?? 'fill_you_submit');
     }),
     remaining: await reservationsLeft(
       t,
@@ -141,15 +193,19 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
   };
 }
 
-export function createQueueService(opts: { now?: () => Date } = {}): QueueService {
+export function createQueueService(
+  opts: { now?: () => Date; readyAdapters?: ReadonlySet<string> } = {},
+): QueueService {
   const now = opts.now ?? (() => new Date());
+  const readyAdapters = opts.readyAdapters ?? new Set<string>();
 
   return {
     ownsProfile: async (tx, userId, profileId) =>
       (await loadProfileSettings(db(tx), userId, profileId)) !== null,
     ownsMatch: (tx, userId, matchId) => matchExists(db(tx), userId, matchId),
 
-    list: (tx, userId, profileId, limit) => listQueue(db(tx), userId, profileId, limit, now),
+    list: (tx, userId, profileId, limit) =>
+      listQueue(db(tx), userId, profileId, limit, now, { readyAdapters }),
 
     async accept(tx, userId, matchId) {
       // The checks live in @autopilot/db `reserveFromMatch`, shared with the automatic placer
@@ -168,6 +224,12 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
         created: r.created,
         remaining: r.remaining,
       };
+    },
+
+    async acceptRole(tx, userId, profileId, roleId) {
+      // Never creates a match, and takes none the queue would not offer (flagged, reported, unseen board).
+      const found = await findMatchForRole(db(tx), userId, profileId, roleId);
+      return this.accept(tx, userId, roleMatchId(found));
     },
 
     ownsJob: (tx, userId, jobId) => userKnowsJob(db(tx), userId, jobId),

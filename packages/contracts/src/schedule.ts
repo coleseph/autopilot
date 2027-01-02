@@ -167,6 +167,20 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-953',
   },
+  /** T-963: brings every live saved search up to the newest indexed job and records the alerts it finds. */
+  'saved_search.match': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 8 * MINUTE_MS,
+    item: 'T-963',
+  },
+  /** T-963: tells people about new matches for their saved searches, by email or push, as each search's cadence allows. */
+  'saved_search.notify': {
+    role: 'general',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-963',
+  },
   /** T-975: recounts the visible shared candidate cards so the builder and the candidate screen read fresh group sizes. */
   'visibility.card_stats': {
     role: 'general',
@@ -183,6 +197,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: MINUTE_MS,
     timeoutMs: 45_000,
     item: 'T-975',
+  },
+  /**
+   * T-837 part 3c (W2's condition): moves every waitlist offer that ran out to the next person in
+   * its queue, or opens the slot again. Offers last at least ten minutes, so two minutes is prompt.
+   */
+  'events.offer_sweep': {
+    role: 'general',
+    everyMs: 2 * MINUTE_MS,
+    timeoutMs: 90_000,
+    item: 'T-837',
   },
   /**
    * T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. T-829: every
@@ -217,6 +241,26 @@ export const SCHEDULED_JOBS = Object.freeze({
     role: 'general',
     everyMs: HOUR_MS,
     timeoutMs: 6 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /**
+   * T-971 D4: checks up to 50 proposed sources (allowed, live, has jobs, not known already); one
+   * that passes becomes a board, due in its normal lane. Registered only when SOURCE_FINDERS is on.
+   */
+  'source_finder.check': {
+    role: 'general',
+    everyMs: 30 * MINUTE_MS,
+    timeoutMs: 20 * MINUTE_MS,
+    item: 'T-971',
+  },
+  /**
+   * T-971 D6: counts the week that just ended (added, rejected, duplicates, dead share, budget
+   * use), stores it and logs it. Daily, so a missed Monday is caught up; it rewrites the same week.
+   */
+  'source_finder.weekly_report': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 5 * MINUTE_MS,
     item: 'T-971',
   },
   /**
@@ -290,6 +334,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-705',
   },
   /**
+   * T-828 D5: every ten minutes writes the hour's row of crawl_measures per hiring system and sets the
+   * coverage, freshness, searchable, closed and stale-host gauges the crawl alarms read (scope `discovery`).
+   */
+  'crawl.measures': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 2 * MINUTE_MS,
+    item: 'T-828',
+  },
+  /**
    * T-718 D5: one aggregate read a minute sets the database gauges (outbox lag, scheduler ages,
    * board freshness, drafting backlog) through app_ops_snapshot.
    */
@@ -309,6 +363,24 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: DAY_MS,
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-959',
+  },
+  /** T-957 (D6): settles browser sends nobody reported on for 15 minutes; never sends anything. */
+  'send.extension_sweep': {
+    role: 'general',
+    everyMs: MINUTE_MS,
+    timeoutMs: 50_000,
+    item: 'T-957',
+  },
+  /**
+   * T-754 D16: reads the counts of visible checks, block pages and tagged applications for each
+   * system where we fill and the person sends, and closes a fill switch to `nobody` when the rule
+   * says so. It never opens or widens a switch.
+   */
+  'send.fill_health': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 2 * MINUTE_MS,
+    item: 'T-754',
   } /**
    * CO-20: copies audit_events and staff_audit_events (pseudonymised) to the Object Lock store.
    * Registered only where AUDIT_EXPORT_BUCKET is set. Single writer: the scheduler lease.

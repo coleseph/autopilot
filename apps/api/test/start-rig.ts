@@ -18,6 +18,7 @@ import type { AppDeps } from '../src/deps';
 import { buildStart } from '../src/start/build';
 import { StartLimits } from '../src/start/meter';
 import type { StartModel } from '../src/start/read';
+import { databaseSearch } from '../src/start/search-db';
 import type { StartSearch, StartSearchResult } from '../src/start/search';
 import { createTestAuth } from './auth-helpers';
 import { testConfig, testDeps } from './helpers';
@@ -160,6 +161,8 @@ export async function startRig(
   opts: {
     limits?: Partial<StartLimits>;
     search?: StartSearch | null;
+    /** The count over the real tables, as the count role (T-865). */
+    realSearch?: boolean;
     model?: StartModel;
     deps?: Partial<AppDeps>;
   } = {},
@@ -178,7 +181,11 @@ export async function startRig(
       kv,
       limits: StartLimits.parse(opts.limits ?? {}),
       logger: opts.deps?.logger ?? deps.logger,
-      ...(opts.search === null ? {} : { search: opts.search ?? search }),
+      ...(opts.realSearch
+        ? { search: databaseSearch({ data, kv, logger: opts.deps?.logger ?? deps.logger }) }
+        : opts.search === null
+          ? {}
+          : { search: opts.search ?? search }),
       ...(opts.model === undefined ? {} : { model: opts.model }),
     }),
     ...opts.deps,
@@ -192,6 +199,7 @@ export function useStartDatabase() {
   const w = {
     data: undefined as unknown as DataAccessHandle,
     tracer: undefined as unknown as ReturnType<typeof installTestTracer>,
+    pool: () => tdb.pool,
     q: async <T extends Record<string, unknown>>(text: string, params: unknown[] = []) =>
       (await tdb.pool.query<T>(text, params)).rows,
     rows: async () => (await w.q<{ id: string }>('SELECT id FROM guest_starts')).map((r) => r.id),

@@ -8,14 +8,20 @@
  * - `answer:<uuid>`   a row of `answers` (account-level and shared answers; S3 in enc_value)
  * - `override:<uuid>` a row of `profile_answer_overrides` (never ciphertext, T-202)
  * - `account:<field>` a column of `users`: email, legal_name or phone
+ * - `mail_address:<uuid>` one of the person's addresses for employers' replies (T-1014); sealed
+ * - `jobs_email:<uuid>`   the account's address with the tag of this profile (ADR-0005, T-1014)
  * - `file:<uuid>`     a clean `files` row of purpose resume (uploaded by bytes, never in the plan)
  */
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { jobsAddress } from '@autopilot/core';
+import type { FieldRef } from '@autopilot/crypto';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { mailAddressRef } from './mail-addresses.js';
 import { answers } from './schema/answers.js';
 import { questionIntents } from './schema/catalog.js';
 import { savedLinks } from './schema/company-pages.js';
 import { users } from './schema/identity.js';
-import { profileAnswerOverrides } from './schema/profiles.js';
+import { mailAddresses } from './schema/mail-addresses.js';
+import { profileAnswerOverrides, profiles } from './schema/profiles.js';
 import { files } from './schema/storage.js';
 import { FORM_USABLE_J } from './crawl-detail.js';
 import type { Tx } from './tx.js';
@@ -24,11 +30,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const ACCOUNT_FIELDS = ['email', 'legal_name', 'phone'] as const;
 export type AccountField = (typeof ACCOUNT_FIELDS)[number];
 
+const ROW_KINDS = ['answer', 'override', 'file', 'mail_address', 'jobs_email'] as const;
+type RowKind = (typeof ROW_KINDS)[number];
+
 export type ParsedRef =
-  | { readonly kind: 'answer' | 'override' | 'file'; readonly id: string }
+  | { readonly kind: RowKind; readonly id: string }
   | { readonly kind: 'account'; readonly field: AccountField };
 
-/** Parses a stored answer reference; null for anything not in the four forms. */
+/** Parses a stored answer reference; null for anything not in the forms above. */
 export function parseAnswerRef(ref: string): ParsedRef | null {
   const i = ref.indexOf(':');
   if (i < 0) return null;
@@ -38,10 +47,8 @@ export function parseAnswerRef(ref: string): ParsedRef | null {
     const field = ACCOUNT_FIELDS.find((f) => f === rest);
     return field === undefined ? null : { kind, field };
   }
-  if ((kind === 'answer' || kind === 'override' || kind === 'file') && UUID.test(rest)) {
-    return { kind, id: rest.toLowerCase() };
-  }
-  return null;
+  const row = ROW_KINDS.find((k) => k === kind);
+  return row === undefined || !UUID.test(rest) ? null : { kind: row, id: rest.toLowerCase() };
 }
 
 export type Sensitivity = 'S0' | 'S1' | 'S2' | 'S3';
@@ -54,8 +61,8 @@ export interface RefRow {
   readonly sensitivity: Sensitivity;
   /** Plain value (S0-S2), or null when the value is encrypted. */
   readonly value: string | null;
-  /** Ciphertext of an `answers` row (S3), bound to `answers.enc_value` of `rowId`. */
-  readonly enc: { readonly rowId: string; readonly ciphertext: Uint8Array } | null;
+  /** Ciphertext and the place it is bound to: an `answers` row (S3) or a `mail_addresses` row (S2). */
+  readonly enc: { readonly at: FieldRef; readonly ciphertext: Uint8Array } | null;
 }
 
 export interface FileRow {
@@ -84,7 +91,13 @@ async function answerRefRows(tx: Tx, userId: string, ids: string[]): Promise<Ref
     intentKey: r.key,
     sensitivity: sensitivityOf(r.sensitivity),
     value: r.enc === null ? r.value : null,
-    enc: r.enc === null ? null : { rowId: r.id, ciphertext: r.enc },
+    enc:
+      r.enc === null
+        ? null
+        : {
+            at: { userId, table: 'answers', column: 'enc_value', rowId: r.id },
+            ciphertext: r.enc,
+          },
   }));
 }
 
@@ -135,6 +148,46 @@ async function accountRefRows(
   });
 }
 
+const EMAIL = { intentKey: 'email', sensitivity: 'S2' } as const;
+
+/** The addresses for employers' replies. One that was closed takes no mail, so it fills nothing. */
+async function mailAddressRows(tx: Tx, userId: string, ids: string[]): Promise<RefRow[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .select({ id: mailAddresses.id, enc: mailAddresses.encAddress })
+    .from(mailAddresses)
+    .where(
+      and(
+        eq(mailAddresses.userId, userId),
+        inArray(mailAddresses.id, ids),
+        eq(mailAddresses.way, 'application'),
+        ne(mailAddresses.state, 'closed'),
+      ),
+    );
+  return rows.map((r) => ({
+    ref: `mail_address:${r.id}`,
+    ...EMAIL,
+    value: null,
+    enc: { at: mailAddressRef(userId, r.id), ciphertext: r.enc },
+  }));
+}
+
+/** The account's address with each profile's own tag, or `+jobs` when the profile has none. */
+async function jobsEmailRows(tx: Tx, userId: string, ids: string[]): Promise<RefRow[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .select({ id: profiles.id, email: users.email, tagged: profiles.contactEmailOverride })
+    .from(profiles)
+    .innerJoin(users, eq(users.id, profiles.userId))
+    .where(and(eq(profiles.userId, userId), inArray(profiles.id, ids)));
+  return rows.map((r) => ({
+    ref: `jobs_email:${r.id}`,
+    ...EMAIL,
+    value: r.tagged ?? jobsAddress(r.email),
+    enc: null,
+  }));
+}
+
 /** Loads the rows behind value references. Unknown, foreign or malformed refs are left out. */
 export async function loadRefRows(
   tx: Tx,
@@ -145,7 +198,7 @@ export async function loadRefRows(
     const p = parseAnswerRef(ref);
     return p === null ? [] : [{ ref, p }];
   });
-  const ids = (k: 'answer' | 'override') => parsed.flatMap((x) => (x.p.kind === k ? [x.p.id] : []));
+  const ids = (k: RowKind) => parsed.flatMap((x) => (x.p.kind === k ? [x.p.id] : []));
   const account = parsed.flatMap((x) =>
     x.p.kind === 'account' ? [{ ref: x.ref, field: x.p.field }] : [],
   );
@@ -153,6 +206,8 @@ export async function loadRefRows(
     ...(await answerRefRows(tx, userId, ids('answer'))),
     ...(await overrideRefRows(tx, userId, ids('override'))),
     ...(await accountRefRows(tx, userId, account)),
+    ...(await mailAddressRows(tx, userId, ids('mail_address'))),
+    ...(await jobsEmailRows(tx, userId, ids('jobs_email'))),
   ];
 }
 

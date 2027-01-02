@@ -6,21 +6,17 @@ import Link from 'next/link';
 import {
   applyFeed,
   FAILURE_TEXT,
-  FEED_VIEWS,
   feedSearch,
   filtersActive,
-  LANES,
-  LANE_BLURB,
-  LANE_LABEL,
   parseFeedState,
-  parseLane,
-  splitByLane,
   VIEW_LABEL,
   type FeedState,
 } from '../../../lib/jobs-view.js';
 import { serverDeps } from '../../../lib/server-api.js';
 import { QueueCard, ShelfCard } from './card.js';
 import { JobFilters } from './filters.js';
+import { AllJobs } from './all-jobs.js';
+import { MarkedSection } from './role-marks.js';
 
 export const metadata: Metadata = { title: 'Jobs' };
 export const dynamic = 'force-dynamic';
@@ -61,8 +57,11 @@ function Matches({
   );
 }
 
-/** The cap line, the lane tabs, the filters and the jobs of the chosen lane. */
-function LaneFeed({
+/**
+ * The cap line, the filters and the jobs for the chosen profile, one list in strength order. How a
+ * job gets sent is not a tab; an old `?lane=` address opens this list too.
+ */
+function ForYou({
   state,
   profileId,
   remaining,
@@ -73,9 +72,7 @@ function LaneFeed({
   remaining: { day: number; week: number };
   items: readonly QueueItem[];
 }) {
-  const lane = parseLane(state.lane);
-  const groups = splitByLane(items);
-  const list = applyFeed(groups[lane], state);
+  const list = applyFeed(items, state);
   const workTypes = [...new Set(items.flatMap((i) => (i.workType === null ? [] : [i.workType])))];
   return (
     <>
@@ -83,31 +80,17 @@ function LaneFeed({
         You can start {String(remaining.day)} more today and {String(remaining.week)} more this week
         for this profile.
       </p>
-      <LinkTabs
-        label="Lanes"
-        items={LANES.map((l) => ({
-          href: href(state, { lane: l }),
-          label: LANE_LABEL[l],
-          count: applyFeed(groups[l], state).total,
-          current: l === lane,
-        }))}
-      />
-      <section aria-labelledby="lane-heading">
-        <h2 id="lane-heading">{LANE_LABEL[lane]}</h2>
-        <p>{LANE_BLURB[lane]}</p>
+      <section aria-labelledby="for-you-heading">
+        <h2 id="for-you-heading">For you</h2>
         <JobFilters state={state} profileId={profileId} workTypes={workTypes} />
         {filtersActive(state) ? (
           <p>
-            <a href={href(parseFeedState({ profile: profileId, lane }), {})}>Clear the filters</a>
+            <a href={href(parseFeedState({ profile: profileId }), {})}>Clear the filters</a>
           </p>
         ) : null}
         {list.total === 0 ? (
           <EmptyState
-            title={
-              groups[lane].length === 0
-                ? `No ${LANE_LABEL[lane]} jobs right now`
-                : 'No jobs pass these filters'
-            }
+            title={items.length === 0 ? 'No jobs for you right now' : 'No jobs pass these filters'}
             description={list.loosen ?? 'New matches show up here as they are found and scored.'}
           />
         ) : (
@@ -160,11 +143,67 @@ function AddCompanyLink() {
   );
 }
 
+type TabId = 'matches' | 'all' | 'saved' | 'skipped';
+
+/** The four tabs, in the same order on every view. The profile stays in the address when there is one. */
+function JobTabs({ current, profile }: { current: TabId; profile: string | null }) {
+  const at = (view: string) =>
+    `/jobs${view === '' && profile === null ? '' : `?${[view === '' ? '' : `view=${view}`, profile === null ? '' : `profile=${profile}`].filter(Boolean).join('&')}`}`;
+  const tabs: readonly [TabId, string, string][] = [
+    ['matches', VIEW_LABEL.matches, at('')],
+    ['all', 'All jobs', '/jobs?view=all'],
+    ['saved', VIEW_LABEL.saved, at('saved')],
+    ['skipped', VIEW_LABEL.skipped, at('skipped')],
+  ];
+  return (
+    <LinkTabs
+      label="Your jobs"
+      items={tabs.map(([id, label, to]) => ({ href: to, label, current: id === current }))}
+    />
+  );
+}
+
+/** T-962: All jobs needs no profile, so a person can search before finishing onboarding. */
+function AllJobsView({
+  raw,
+  deps,
+}: {
+  raw: Record<string, string | string[] | undefined>;
+  deps: Awaited<ReturnType<typeof serverDeps>>;
+}) {
+  return (
+    <>
+      <PageHeader title="Jobs" />
+      <JobTabs current="all" profile={null} />
+      <AllJobs raw={raw} deps={deps} />
+    </>
+  );
+}
+
+/** Saved and Hidden need no profile: the jobs a person saved or hid from search are theirs alone. */
+function MarksOnlyView({
+  kind,
+  deps,
+}: {
+  kind: 'saved' | 'hidden';
+  deps: Awaited<ReturnType<typeof serverDeps>>;
+}) {
+  return (
+    <>
+      <PageHeader title="Jobs" />
+      <JobTabs current={kind === 'saved' ? 'saved' : 'skipped'} profile={null} />
+      <MarkedSection kind={kind} deps={deps} />
+    </>
+  );
+}
+
 export default async function JobsPage({ searchParams }: Props) {
-  const q = await searchParams;
-  const deps = await serverDeps();
+  const [q, deps] = [await searchParams, await serverDeps()];
+  if (one(q.view) === 'all') return <AllJobsView raw={q} deps={deps} />;
   const profiles = await loadProfiles(deps);
+  const marksView = one(q.view) === 'saved' ? 'saved' : one(q.view) === 'skipped' ? 'hidden' : null;
   if (!profiles.ok) {
+    if (marksView !== null) return <MarksOnlyView kind={marksView} deps={deps} />;
     return (
       <>
         <PageHeader title="Jobs" />
@@ -177,6 +216,7 @@ export default async function JobsPage({ searchParams }: Props) {
   }
   const active = profiles.value.filter((p) => p.archivedAt === null);
   if (active.length === 0) {
+    if (marksView !== null) return <MarksOnlyView kind={marksView} deps={deps} />;
     return (
       <>
         <PageHeader title="Jobs" />
@@ -206,14 +246,7 @@ export default async function JobsPage({ searchParams }: Props) {
           current: p.id === profile.id,
         }))}
       />
-      <LinkTabs
-        label="Your jobs"
-        items={FEED_VIEWS.map((view) => ({
-          href: href(state, { view }),
-          label: VIEW_LABEL[view],
-          current: view === state.view,
-        }))}
-      />
+      <JobTabs current={state.view} profile={profile.id} />
       <Body state={state} profileId={profile.id} deps={deps} />
     </>
   );
@@ -233,12 +266,18 @@ async function Body({
   );
   if (state.view !== 'matches') {
     const shelf = await loadShelf(deps, profileId, state.view);
-    return shelf.ok ? <Shelf view={state.view} items={shelf.value} /> : failed(shelf.reason);
+    if (!shelf.ok) return failed(shelf.reason);
+    return (
+      <>
+        <Shelf view={state.view} items={shelf.value} />
+        <MarkedSection kind={state.view === 'saved' ? 'saved' : 'hidden'} deps={deps} />
+      </>
+    );
   }
   const feed = await loadFeed(deps, profileId);
   if (!feed.ok) return failed(feed.reason);
   return (
-    <LaneFeed
+    <ForYou
       state={state}
       profileId={profileId}
       remaining={feed.value.remaining}

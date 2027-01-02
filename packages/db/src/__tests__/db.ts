@@ -130,6 +130,8 @@ export async function createTestDatabase(
           await pool.query(`GRANT autopilot_api_system TO ${role} WITH INHERIT FALSE, SET TRUE`);
           // T-863: and for visitors without an account.
           await pool.query(`GRANT autopilot_guest TO ${role} WITH INHERIT FALSE, SET TRUE`);
+          // T-865: and for the count of open roles that a visitor may ask for.
+          await pool.query(`GRANT autopilot_start_count TO ${role} WITH INHERIT FALSE, SET TRUE`);
           await pool.query(`ALTER ROLE ${role} SET statement_timeout = '30s'`);
           await pool.query(`ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '60s'`);
         }
@@ -209,6 +211,7 @@ export async function sqlState(
 
 export { insertTestSnapshot, seedApplication, TEST_TERMS_FLAGS } from './application-seed.js';
 export { confirmTermsForTest } from './terms.js';
+export { openFillSwitchForOwnerForTest } from './fill.js';
 /** T-832: a throwaway database on a simulated clock. Tests only; never part of the package's own entry. */
 export {
   installDatabaseClock,
@@ -217,7 +220,13 @@ export {
   transactionTimes,
   type RealClockCall,
 } from './database-clock.js';
-export { browserAttempt, pairBrowser, setRouteAudience } from './extension-seed.js';
+export {
+  browserAttempt,
+  pairBrowser,
+  seedQueuedAuto,
+  seedSendablePosting,
+  setRouteAudience,
+} from './extension-seed.js';
 export { clearPostingFlagForTest } from './posting-clear.js';
 export {
   employerAuditsForTest,
@@ -237,4 +246,5 @@ export {
   type SeededReview,
 } from './in-app-seed.js';
 export { seedStaffForTest, staffAuditsForTest } from './staff-seed.js';
+export { inOrder } from './in-order.js';
 export { addRouteHealthRowForTest, setSendRouteAgeForTest } from './send-route-hold.js';

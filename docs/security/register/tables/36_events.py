@@ -34,6 +34,7 @@ table("event_registrations", "Events", "user", "T-837", "12 months after it was 
     ("state", "S1", "", "registered | waitlisted | cancelled"), ("checked_in_at", "S1"),
     ("code_ref", "S1", "", "random reference behind the QR code; not a name"),
     ("device_check", "S1", "", "result of the device test, at most 1 KB"),
+    ("reminders_sent", "S1", "", "which of week | day | hour went out"),
     ("created_at", "S1"), ("updated_at", "S1")],
     analytics=False, note="Writes only through definers (T-837 part 2); the employer role holds no grant.")
 table("event_slots", "Events", "system", "T-837", "90 days after the event ends", [
@@ -49,3 +50,9 @@ table("event_bookings", "Events", "user", "T-837", "90 days after the event ends
     ("intro", "S2", "U", "typed by the student for a mentor chat only"),
     ("created_at", "S1"), ("updated_at", "S1")],
     analytics=False, note="Writes only through the booking definer (T-837 part 3); the employer role holds no grant.")
+table("event_waitlist", "Events", "user", "T-837", "90 days after the event ends", [
+    ("id", "S1"), ("event_id", "S1"), ("target_kind", "S1", "", "event | slot | mentor_slot | seat"),
+    ("target_id", "S1"), ("user_id", "S1", "", "RLS key"), ("seq", "S1", "", "the order places are offered in"),
+    ("state", "S1", "", "waiting | offered | taken | passed | left | expired"),
+    ("offer_ends_at", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
+    analytics=False, note="Writes only through the waitlist definers (T-837 part 3b); the employer role holds no grant.")

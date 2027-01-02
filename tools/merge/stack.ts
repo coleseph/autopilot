@@ -12,6 +12,7 @@
  * commits as data, and `fits` compares each change with the pull request it stands for.
  */
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -32,6 +33,33 @@ export const carList = (cars: readonly train.Car[]): string =>
     .slice(0, train.MAX_CARS)
     .map((c) => `${c.number}:${c.sha}`)
     .join(',');
+
+/** A short name for the list. The run carries it in its title, the only input GitHub tells back. */
+export const listId = (cars: readonly train.Car[]): string =>
+  createHash('sha256').update(carList(cars)).digest('hex').slice(0, 12);
+
+/** What the workflow is started with. */
+export const stackInputs = (main: string, cars: readonly train.Car[]): Record<string, string> => ({
+  main,
+  cars: carList(cars),
+  list: listId(cars),
+});
+
+/** How often the same list is stacked on one main, and how often any. */
+const SAME_LIST = 2;
+const ANY_LIST = 8;
+
+/**
+ * Whether to stack `cars` again on a main that has these runs. The same list gets two tries, in case the
+ * job itself breaks. A list with a new commit in it is a new one: a push drops the train it was on, and the
+ * others should not pay for that. The limit for all of them ends it when the pushes do not.
+ */
+export const mayStack = (
+  runs: readonly { readonly display_title: string }[],
+  cars: readonly train.Car[],
+): boolean =>
+  runs.length < ANY_LIST &&
+  runs.filter((r) => r.display_title.endsWith(` ${listId(cars)}`)).length < SAME_LIST;
 
 const Sha = z.string().regex(/^[0-9a-f]{40}$/u);
 export const readCarList = (text: string): train.Car[] =>
@@ -55,25 +83,34 @@ function prepared(onto: string, sha: string): string | undefined {
   return made;
 }
 
-/** Whether the unused exports at `ref` are within the budget there. */
-function exportsFit(ref: string): boolean {
+/** Budgets that each pull request can keep alone and two can break together. */
+const BUDGETS = [
+  { script: 'tools/ci/unused-exports.ts', what: 'the unused exports are' },
+  { script: 'tools/ci/lint-size.ts', what: 'the long files and functions are' },
+] as const;
+
+/** Whether the tree at `ref` passes one of its own budget checks. */
+function within(script: string, ref: string): boolean {
   git(['checkout', '-q', '-f', '--detach', ref]);
-  const check = ['--experimental-strip-types', '--no-warnings', 'tools/ci/unused-exports.ts'];
   // A tree without the check has nothing to fail.
-  return !existsSync(check[2] ?? '') || spawnSync(process.execPath, check).status === 0;
+  if (!existsSync(script)) return true;
+  const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', script], {
+    encoding: 'utf8',
+  });
+  if (run.status !== 0) console.log(run.stderr.trim());
+  return run.status === 0;
 }
 
 /**
- * Why `now` fails although the train without its last car passes, or undefined. Both are cheap to see
- * here, and cost a train a full round otherwise (clash.ts).
+ * Why `now` fails although the train without its last car passes, or undefined. It is cheap to see
+ * here, and costs a train a full round otherwise (clash.ts).
  */
 function clash(main: string, before: string, now: string): string | undefined {
   const known = new Set(openGates(main, before, before));
   const open = openGates(main, now, now).filter((g) => !known.has(g));
   if (open.length > 0) return `a gate is not pinned with the ones ahead of it: ${open.join(', ')}`;
-  return !exportsFit(now) && exportsFit(before)
-    ? 'the unused exports are over the budget with the ones ahead of it'
-    : undefined;
+  const over = BUDGETS.find((b) => !within(b.script, now) && within(b.script, before));
+  return over && `${over.what} over the budget with the ones ahead of it`;
 }
 
 /** The train's last commit. The cars that do not fit are left off. */

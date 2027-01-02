@@ -74,15 +74,15 @@ describe.skipIf(URL_ === undefined)('T-815 planted migrations', () => {
   });
 
   it('T-815 AC 1: dropping a column the previous release reads fails', async () => {
-    const r = run(await after('ALTER TABLE jobs DROP COLUMN title CASCADE'));
+    const r = run(await after('ALTER TABLE jobs DROP COLUMN location CASCADE'));
     expect(r.ok).toBe(false);
-    expect(verdicts(r)).toContain('undeclared drop-column jobs.title');
+    expect(verdicts(r)).toContain('undeclared drop-column jobs.location');
   });
 
   it('T-815 AC 1: renaming a column fails', async () => {
-    const r = run(await after('ALTER TABLE jobs RENAME COLUMN title TO headline'));
+    const r = run(await after('ALTER TABLE jobs RENAME COLUMN location TO headline'));
     expect(r.ok).toBe(false);
-    expect(verdicts(r)).toContain('undeclared drop-column jobs.title');
+    expect(verdicts(r)).toContain('undeclared drop-column jobs.location');
   });
 
   it('adding a NOT NULL column without a default fails', async () => {
@@ -91,14 +91,14 @@ describe.skipIf(URL_ === undefined)('T-815 planted migrations', () => {
   });
 
   it('changing a column type fails', async () => {
-    const r = run(await after('ALTER TABLE jobs ALTER COLUMN title TYPE varchar(40)'));
-    expect(verdicts(r)).toContain('undeclared alter-type jobs.title');
+    const r = run(await after('ALTER TABLE jobs ALTER COLUMN location TYPE varchar(40)'));
+    expect(verdicts(r)).toContain('undeclared alter-type jobs.location');
   });
 
   it('revoking SELECT from autopilot_worker fails, naming the role and column', async () => {
     const r = run(await after('REVOKE SELECT ON jobs FROM autopilot_worker'));
     expect(r.ok).toBe(false);
-    expect(verdicts(r)).toContain('undeclared revoke autopilot_worker select jobs.title');
+    expect(verdicts(r)).toContain('undeclared revoke autopilot_worker select jobs.location');
   });
 
   it('dropping a SECURITY DEFINER function fails', async () => {
@@ -158,16 +158,16 @@ describe.skipIf(URL_ === undefined)('T-815 planted migrations', () => {
   });
 
   it('T-815 AC 2: a declared drop passes only when its release is an ancestor of every target', async () => {
-    const sql = `-- @contract drop-column jobs.title released-in ${NEW_RELEASE}\nALTER TABLE jobs DROP COLUMN title CASCADE;`;
+    const sql = `-- @contract drop-column jobs.location released-in ${NEW_RELEASE}\nALTER TABLE jobs DROP COLUMN location CASCADE;`;
     const next = await after(sql);
     expect(run(next, sql, true).ok).toBe(true);
     const notDeployed = run(next, sql, false);
     expect(notDeployed.ok).toBe(false);
-    expect(verdicts(notDeployed)).toContain('release-not-deployed drop-column jobs.title');
+    expect(verdicts(notDeployed)).toContain('release-not-deployed drop-column jobs.location');
   });
 
   it('T-815 AC 2: a declaration that matches nothing fails', () => {
-    const r = run(baseCatalog, `-- @contract drop-column jobs.title released-in ${NEW_RELEASE}`);
+    const r = run(baseCatalog, `-- @contract drop-column jobs.location released-in ${NEW_RELEASE}`);
     expect(r.ok).toBe(false);
     expect(r.unmatched).toHaveLength(1);
   });
@@ -206,7 +206,7 @@ describe.skipIf(URL_ === undefined)('T-815 planted migrations', () => {
       writeFileSync(journalPath, JSON.stringify(journal, null, 2));
       writeFileSync(
         join(newDir, `${tag}.sql`),
-        `-- @contract drop-column jobs.title released-in ${NEW_RELEASE}\nALTER TABLE "jobs" DROP COLUMN "title" CASCADE;\n`,
+        `-- @contract drop-column jobs.location released-in ${NEW_RELEASE}\nALTER TABLE "jobs" DROP COLUMN "location" CASCADE;\n`,
       );
       const added = addedFiles(oldDir, newDir);
       expect(added.map((a) => a.file)).toEqual([`${tag}.sql`]);
@@ -216,7 +216,7 @@ describe.skipIf(URL_ === undefined)('T-815 planted migrations', () => {
         isAncestor: () => true,
       });
       expect(r.ok, formatReport(r)).toBe(true);
-      expect(r.findings.map((f) => f.object)).toContain('jobs.title');
+      expect(r.findings.map((f) => f.object)).toContain('jobs.location');
       // A branch that is behind main (the target has a migration the PR lacks) is refused.
       expect(() => addedFiles(newDir, oldDir)).toThrow(/merge main first/u);
     } finally {

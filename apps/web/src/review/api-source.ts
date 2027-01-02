@@ -50,6 +50,24 @@ export function createApiReviewSource(): ReviewSource {
           confirmEmployer === true,
         ),
       ),
+    async sendOffer(applicationId) {
+      const d = await deps();
+      const res = await api.loadSendOffer((fn) => call(d, fn), applicationId);
+      return res.ok ? res.value : null;
+    },
+    async send(applicationId, view, agreedKeys, clientKey, withCoverTemplate) {
+      const d = await deps();
+      const res = await api.pressSend(
+        (fn) => call(d, fn),
+        applicationId,
+        view,
+        agreedKeys,
+        clientKey,
+        withCoverTemplate === true,
+      );
+      // A press that got no usable answer may still have been stored: never "nothing was sent".
+      return res.ok ? res.value : { ok: false, kind: 'unconfirmed' };
+    },
     async sendInApp(press) {
       const d = await deps();
       const res = await api.sendReview((fn) => call(d, fn), press);

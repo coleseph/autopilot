@@ -241,6 +241,35 @@ const details = {
   closingAt: '',
 };
 
+describe('when the API does not answer (T-968 part 5)', () => {
+  it('the list says so, and an empty list is not shown as a failure', async () => {
+    expect(await html(JobsPage(params))).toContain('could not be loaded');
+    state.answers['employer.jobs.list'] = ok({ items: [] });
+    const empty = await html(JobsPage(params));
+    expect(empty).toContain('No jobs yet.');
+    expect(empty).not.toContain('could not be loaded');
+  });
+
+  it('a version that is not there is a 404, and any other failure is an error', async () => {
+    state.answers['employer.jobs.version'] = { ok: false, status: 404 };
+    await expect(VersionPage(params)).rejects.toBeInstanceOf(NotFound);
+    state.answers['employer.jobs.version'] = { ok: false, status: 503 };
+    await expect(VersionPage(params)).rejects.toThrow('employer API unavailable');
+    state.answers['employer.jobs.get'] = { ok: false, status: 503 };
+    await expect(DetailsPage(params)).rejects.toThrow('employer API unavailable');
+  });
+
+  it('a held job and a closed one have no publish button', async () => {
+    state.answers['employer.jobs.preview'] = ok({ questions: [question({})] });
+    state.answers['employer.jobs.get'] = job({ status: 'held' });
+    expect(await html(PublishPage(params))).not.toContain('Publish the job');
+    state.answers['employer.jobs.get'] = job({ status: 'closed' });
+    const closed = await html(PublishPage(params));
+    expect(closed).not.toContain('Publish the job');
+    expect(closed).toContain('Reopen the job');
+  });
+});
+
 describe('employer job actions (T-968 part 5)', () => {
   it('saves exactly what the form says: plain line ends, amounts with separators, no remote countries for an office job', async () => {
     state.answers['employer.jobs.update'] = ok({});

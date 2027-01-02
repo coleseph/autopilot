@@ -93,6 +93,11 @@ export const ApplicationListItem = z.object({
    * the user's computer (T-732 §2). Defaults to false for older servers.
    */
   ready: z.boolean().default(false),
+  /**
+   * The person told us they sent it and no site confirmed it (T-754 D17): shown as "sent, you told
+   * me". Defaults to false for older servers.
+   */
+  sentReported: z.boolean().default(false),
 });
 export type ApplicationListItem = z.infer<typeof ApplicationListItem>;
 
@@ -178,6 +183,11 @@ export const ApplicationDetailView = ApplicationListItem.extend({
   postingUnderReview: z.boolean(),
   /** T-969: sent to an employer in the app, so `applications.receipt` has an answer. */
   hasReceipt: z.boolean().optional(),
+  /**
+   * T-1014: the person chose an address whose replies we see, but this form carries their plain one.
+   * The page says where the replies go. Defaults to false for older servers.
+   */
+  repliesToInbox: z.boolean().default(false),
   /** Classifier label and date only: never a subject, sender or body (S2). */
   emails: z.array(
     z.object({ id: Id, category: z.string().nullable(), receivedAt: z.iso.datetime().nullable() }),
@@ -196,8 +206,8 @@ export const applicationsDetail = defineContract({
 
 /**
  * The Manual-lane copy sheet (T-732 §3, §4): the posting link and the prepared answers as text,
- * for a user who submits on the employer's site by hand. Only in `manual_prep`; anything else is
- * a 409. S3 answers come back hidden, with no value: the only way to read one is
+ * for a user who submits on the employer's site by hand. Only in `manual_prep`, or in review after
+ * an automatic attempt was handed back to the person (T-759 AC 4); anything else is a 409. S3 answers come back hidden, with no value: the only way to read one is
  * `applications.copySheetField`, one field per request, behind step-up.
  */
 const CopySheetRow = z.discriminatedUnion('kind', [
@@ -237,6 +247,8 @@ export const applicationsCopySheet = defineContract({
   params: strict({ applicationId: Id }),
   response: CopySheetView,
   auth: withMobile(applicationOwner),
+  // T-1014: the person's address for replies is sealed with their key, and KMS is I/O.
+  externalIo: true,
 });
 
 /**

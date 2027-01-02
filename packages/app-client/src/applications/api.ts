@@ -14,7 +14,12 @@ import {
 } from '@autopilot/contracts';
 import type { Call } from '../call.js';
 import type { Outcome } from '../outcome.js';
-import { STATE_LABEL, type PipelineApplication } from './view.js';
+import {
+  STATE_LABEL,
+  isHandBack,
+  lastHandBackAfterClick,
+  type PipelineApplication,
+} from './view.js';
 
 /** Pages read per request of the board: 10 x 50 applications. */
 const MAX_PAGES = 10;
@@ -60,6 +65,8 @@ export function fromListItem(a: ApplicationListItem): PipelineApplication {
     timeline: [],
     emails: [],
     postingUnderReview: false,
+    repliesToInbox: false,
+    sentReported: a.sentReported,
     hasReceipt: false,
   };
 }
@@ -68,6 +75,9 @@ export function fromDetail(d: ApplicationDetailView): PipelineApplication {
   return {
     ...fromListItem(d),
     postingUnderReview: d.postingUnderReview,
+    repliesToInbox: d.repliesToInbox,
+    handedBack: d.timeline.some((e) => isHandBack(e.fromState, e.toState)),
+    handedBackAfterClick: lastHandBackAfterClick(d.timeline),
     hasReceipt: d.hasReceipt === true,
     strengthParts: d.strengthParts.map((p) => ({ label: PART_LABEL[p.key], score: p.score })),
     timeline: d.timeline.map((e) => ({

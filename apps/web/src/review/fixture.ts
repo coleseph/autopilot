@@ -2,6 +2,7 @@
 import { OK } from './source-types.js';
 import type { ReviewSource } from './source.js';
 import type { ReviewData } from './view.js';
+import type { SendView } from '@autopilot/app-client/review';
 
 export const FIXTURE_APPLICATION_ID = '11111111-1111-4111-8111-111111111111';
 export const FIXTURE_NEEDS_YOU_ID = '22222222-2222-4222-8222-222222222222';
@@ -176,6 +177,64 @@ function approveFixture(
   return Promise.resolve(OK);
 }
 
+/** T-1011: the application the fixture offers Send on, and the screen it shows. */
+export const FIXTURE_SEND_ID = '55555555-5555-4555-8555-555555555555';
+export const FIXTURE_SEND_VIEW: SendView = {
+  offered: true,
+  refusal: null,
+  draftVersion: 1,
+  statements: [
+    {
+      key: 'a'.repeat(64),
+      text: 'I certify that the information in this application is true and complete.',
+      options: [],
+      hash: 'b'.repeat(64),
+    },
+  ],
+  viewHash: 'c'.repeat(64),
+  press: null,
+};
+
+/** T-1011: the fixture offers Send on one application, with one statement to certify. */
+function fixtureSend(
+  store: Map<string, ReviewData>,
+  decisions: string[],
+): Pick<ReviewSource, 'sendOffer' | 'send'> {
+  // The same draft version as the offer: the press is refused for any other page (view_changed).
+  store.set(FIXTURE_SEND_ID, {
+    ...base(FIXTURE_SEND_ID, false),
+    draftVersion: FIXTURE_SEND_VIEW.draftVersion ?? 0,
+  });
+  return {
+    sendOffer: (id) =>
+      Promise.resolve(
+        id === FIXTURE_SEND_ID && store.get(id)?.state !== 'approved'
+          ? FIXTURE_SEND_VIEW
+          : {
+              offered: false,
+              refusal: 'route_closed' as const,
+              draftVersion: store.get(id)?.draftVersion ?? null,
+              statements: [],
+              viewHash: null,
+              press:
+                id === FIXTURE_SEND_ID && store.get(id)?.state === 'approved'
+                  ? { status: 'pending' as const, pressedAt: '2026-12-31T00:00:00.000Z' }
+                  : null,
+            },
+      ),
+    send: (id, view, agreedKeys) => {
+      if (view.viewHash !== FIXTURE_SEND_VIEW.viewHash)
+        return Promise.resolve({ ok: false as const, kind: 'view_changed' as const });
+      if (!FIXTURE_SEND_VIEW.statements.every((st) => agreedKeys.includes(st.key)))
+        return Promise.resolve({ ok: false as const, kind: 'statement_not_agreed' as const });
+      decisions.push(`send:${id}:${agreedKeys.join(',')}`);
+      const data = store.get(id);
+      if (data) store.set(id, { ...data, state: 'approved' });
+      return Promise.resolve({ ok: true as const });
+    },
+  };
+}
+
 function fixtureStore(): Map<string, ReviewData> {
   return new Map<string, ReviewData>([
     [FIXTURE_IN_APP_ID, inApp(FIXTURE_IN_APP_ID, true)],
@@ -229,6 +288,7 @@ export function createFixtureReviewSource(): ReviewSource & {
     },
     approve: (id, _v, _k, withCoverTemplate, confirmEmployer) =>
       approveFixture(store, decisions, id, withCoverTemplate === true, confirmEmployer === true),
+    ...fixtureSend(store, decisions),
     sendInApp: ({ applicationId: id, formVersionId, confirmEmployer }) => {
       const data = store.get(id);
       if (data?.inApp?.formVersionId !== formVersionId)

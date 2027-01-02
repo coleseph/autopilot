@@ -27,9 +27,12 @@ export const KINDS = [
   'export_ready',
   'billing_blocked',
   'ready_on_computer',
+  'new_matches',
   'new_sign_in',
   'send_route_paused',
+  'visibility_ending',
   'employer_unverified',
+  'event_reminder',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -42,7 +45,9 @@ export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>([
   'billing_blocked',
   'new_sign_in',
   'send_route_paused',
+  'visibility_ending',
   'employer_unverified',
+  'event_reminder',
 ]);
 
 /** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
@@ -90,6 +95,9 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   no_response_timeout: 'is waiting on you',
   job_closed: 'is for a job that was closed',
   extension_observed: 'was marked submitted from your browser',
+  // T-754: never raises needs-you; the phrase keeps the map total.
+  site_confirmed: 'was sent by you, and the site confirmed it',
+  user_reported: 'was marked sent by you',
   outcome_unknown: 'may have been submitted: check your email for a confirmation',
   submit_interrupted:
     'may already have been submitted before a check interrupted it: look for a confirmation email before you send it again',
@@ -289,6 +297,20 @@ export function readyOnComputerContent(count: number): NotificationContent {
 }
 
 /**
+ * T-963: new jobs matched the person's saved searches. A count only: no search name, filter, job
+ * title or company, so a lock screen or a forwarded email shows nothing about what they look for.
+ */
+export function newMatchesContent(count: number): NotificationContent {
+  const what = count === 1 ? '1 new job matches' : `${String(count)} new jobs match`;
+  return {
+    kind: 'new_matches',
+    title: 'New jobs for your saved searches',
+    body: `${what} your saved searches. Open Autopilot to look.`,
+    link: '/jobs',
+  };
+}
+
+/**
  * T-508 (S1, AB-06): the subscription was cancelled and refunded because its card already pays for
  * another Autopilot account. It names no card and no other account. Support can lift the block for
  * a legitimate case (docs/runbooks/billing.md).
@@ -299,5 +321,45 @@ export function billingBlockedContent(): NotificationContent {
     title: 'Your Autopilot subscription was cancelled and refunded',
     body: 'The card used for your subscription already pays for another Autopilot account, and each card can pay for one account. We cancelled the new subscription and refunded the charge. You are on the free plan. If this is a mistake, contact support from Billing settings and we will review it.',
     link: '/settings/billing',
+  };
+}
+
+/**
+ * T-975 D5: employers can find the candidate for a few more days. The step and nothing else: no
+ * fact of the card, no company. One tap on the settings page renews it.
+ */
+export function visibilityEndingContent(step: number): NotificationContent {
+  if (step >= 3)
+    return {
+      kind: 'visibility_ending',
+      title: 'Employers can no longer find you',
+      body: 'Your visibility to employers ended and your profile is no longer shown. You can turn it on again in settings.',
+      link: '/settings',
+    };
+  return {
+    kind: 'visibility_ending',
+    title:
+      step === 1
+        ? 'Employers can find you for 7 more days'
+        : 'Employers can find you for 1 more day',
+    body: 'Your profile stops showing to employers soon. Renew it in settings if you want to stay visible. Nothing renews by itself.',
+    link: '/settings',
+  };
+}
+
+/**
+ * T-837 part 2e: an event the person registered for starts soon. The kind of reminder and a link to
+ * the event page; no title, no company, no person's name.
+ */
+export function eventReminderContent(
+  kind: 'week' | 'day' | 'hour',
+  eventId: string,
+): NotificationContent {
+  const when = { week: 'in a week', day: 'tomorrow', hour: 'in an hour' }[kind];
+  return {
+    kind: 'event_reminder',
+    title: `Your event starts ${when}`,
+    body: 'Open the event page for the schedule, your booked times and the link to join. Cancel your registration there to stop these reminders.',
+    link: `/events/${eventId}`,
   };
 }

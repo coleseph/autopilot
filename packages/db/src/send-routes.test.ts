@@ -44,6 +44,8 @@ const ALLOWED = new Set([
   'packages/db/src/migrate.ts',
   'packages/db/src/send-pilot-runs.int.test.ts',
   'packages/db/src/__tests__/send-pilot-world.ts',
+  // T-754 part 3, test databases only: names the pilot owner on the way to a fill switch.
+  'packages/db/src/__tests__/fill.ts',
   // The privacy register's notes name the writers; it is data for the generator, not code.
   'docs/security/register/tables/16_send_routes.py',
   // T-959 part 2: the health monitor may close a route, never open one.
@@ -61,6 +63,8 @@ const ALLOWED = new Set([
   'apps/workers/src/send/route-health.ts',
   'apps/workers/src/send/route-health.int.test.ts',
   'apps/workers/src/send/route-closed.int.test.ts',
+  // T-754: the fill switch test sets a pilot owner and a deployed commit, which opening a switch needs.
+  'packages/db/src/fill-switches.int.test.ts',
   // T-969: defines and tests the environment record; it writes no pilot row.
   IN_APP_MIGRATION,
   IN_APP_ROUTE_MIGRATION,

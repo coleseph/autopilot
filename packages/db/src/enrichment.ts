@@ -20,6 +20,10 @@ export interface PendingJob {
   readonly compMin: number | null;
   readonly compMax: number | null;
   readonly compCurrency: string | null;
+  /** T-830: how the stated pay was written, and the figures as written (not a year). */
+  readonly compPeriod: 'year' | 'month' | 'hour' | null;
+  readonly payOrigMin: number | null;
+  readonly payOrigMax: number | null;
   readonly descriptionText: string | null;
   readonly contentHash: string;
   readonly version: number;
@@ -42,6 +46,9 @@ type PendingRow = {
   comp_min: number | null;
   comp_max: number | null;
   comp_currency: string | null;
+  comp_period: 'year' | 'month' | 'hour' | null;
+  pay_orig_min: number | null;
+  pay_orig_max: number | null;
   description_text: string | null;
   content_hash: string;
   version: number;
@@ -60,6 +67,9 @@ const PENDING_COLUMNS = sql`id, title, location, remote_type,
   CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MIN} END AS comp_min,
   CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MAX} END AS comp_max,
   CASE WHEN comp_source = 'text' THEN NULL ELSE comp_currency END AS comp_currency,
+  CASE WHEN comp_source = 'text' THEN NULL ELSE comp_period END AS comp_period,
+  CASE WHEN comp_source = 'text' THEN NULL ELSE pay_orig_min::float8 END AS pay_orig_min,
+  CASE WHEN comp_source = 'text' THEN NULL ELSE pay_orig_max::float8 END AS pay_orig_max,
   description_text, content_hash, version, enriched_hash, enrich_attempts,
   ${onUnconfirmedBoard('jobs')} AS unconfirmed,
   CASE WHEN source_tier = 'employer_posted' THEN comp_period END AS stated_period`;
@@ -72,6 +82,9 @@ const toPending = (r: PendingRow): PendingJob => ({
   compMin: r.comp_min,
   compMax: r.comp_max,
   compCurrency: r.comp_currency,
+  compPeriod: r.comp_period,
+  payOrigMin: r.pay_orig_min,
+  payOrigMax: r.pay_orig_max,
   descriptionText: r.description_text,
   contentHash: r.content_hash,
   version: r.version,
