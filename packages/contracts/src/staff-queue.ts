@@ -56,4 +56,6 @@ export const NOT_A_QUEUE: readonly string[] = [
   'support_read_inbox_summary',
   'support_read_profile_structure',
   'support_revoke_sessions_target',
+  // T-959: the per-system send switches and pilot record, a setting to read, not work that waits.
+  'support_send_routes',
 ];

@@ -14,7 +14,7 @@ describe('staff queue ages (T-860)', () => {
     );
   });
 
-  it('T-860 AC 3: a kind is due soon from a day before its promised time, and only while something waits', () => {
+  it('T-860 AC 4: a kind is due soon from a day before its promised time, and only while something waits', () => {
     const ages = [
       { kind: 'outbox_dead', waiting: 1, oldestSeconds: 0 },
       { kind: 'board_unconfirmed', waiting: 1, oldestSeconds: 150 * 3600 },
