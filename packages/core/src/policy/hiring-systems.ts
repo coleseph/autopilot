@@ -12,9 +12,11 @@ export {
 /** The systems where we fill and the person sends (T-754), passed on the same way. */
 export {
   NEVER_FILL_CLASSES,
+  PERSON_SENDS_FORM_DOMAINS,
   PERSON_SENDS_S3_KEYS,
   PERSON_SENDS_SYSTEMS,
   isPersonSendsSystem,
+  personSendsSystemOfHost,
   type NeverFillClass,
   type PersonSendsSystem,
 } from '@autopilot/contracts';
