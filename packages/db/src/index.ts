@@ -337,6 +337,7 @@ export {
 export { bootstrap, bootstrapDatabase, bootstrapStatements, MIGRATOR_LOGIN } from './bootstrap.js';
 export * from './rendered-artifacts.js';
 export { APPROVAL_INPUTS } from './approval-inputs.js';
+export * from './mail-addresses.js';
 export * from './email-outcomes.js';
 export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
