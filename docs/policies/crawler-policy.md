@@ -20,9 +20,9 @@
 
 ### Hiring systems a note allows
 
-| System     | Read on    | What is read                                                                                                                                                                                 | State                                                                                  |
-| ---------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Teamtailor | 2026-12-31 | The public job feed of a company's careers site (`<co>.teamtailor.com/jobs.rss`), which Teamtailor's help centre offers for sharing jobs elsewhere. Crawl mode: robots.txt is checked first. | Reader built and tested on recorded responses; not yet among the crawler's connectors. |
+| System     | Read on    | What is read                                                                                                                                                                                 | State                                                                                                                                                                                                                                                                               |
+| ---------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Teamtailor | 2026-12-31 | The public job feed of a company's careers site (`<co>.teamtailor.com/jobs.rss`), which Teamtailor's help centre offers for sharing jobs elsewhere. Crawl mode: robots.txt is checked first. | Read by the crawler since T-973 part 3, in the company-site lane with each employer's host as its own budget. Only `<co>.teamtailor.com` is read: a careers site on the employer's own domain or on a regional host is not a Teamtailor board here. Applying stays with the person. |
 
 A person can still add a Workday job by its link, and applying there stays with the person (ADR-0003).
 
