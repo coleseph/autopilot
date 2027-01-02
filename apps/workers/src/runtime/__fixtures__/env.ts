@@ -44,15 +44,19 @@ export const AUTO_RUNNER_ENV: Record<string, string> = {
   AUTO_RUNNER_KMS_KEY_ID: 'alias/autopilot/staging/secrets',
 };
 
+const STAGING = {
+  ENV: 'staging',
+  AUTOPILOT_ENV: 'staging',
+  DATABASE_URL: DB_URL,
+  WEB_ORIGIN: 'https://staging.autopilot.example',
+};
+
 /** A complete staging environment for a role, every integration on. */
 export const stagingEnv = (role: 'general' | 'privacy' | 'gmail'): Record<string, string> =>
   role === 'gmail'
     ? {
-        ENV: 'staging',
-        AUTOPILOT_ENV: 'staging',
+        ...STAGING,
         WORKER_ROLE: role,
-        DATABASE_URL: DB_URL,
-        WEB_ORIGIN: 'https://staging.autopilot.example',
         AWS_REGION: 'us-east-1',
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
@@ -61,11 +65,8 @@ export const stagingEnv = (role: 'general' | 'privacy' | 'gmail'): Record<string
         ...GMAIL_ENV,
       }
     : {
-        ENV: 'staging',
-        AUTOPILOT_ENV: 'staging',
+        ...STAGING,
         WORKER_ROLE: role,
-        DATABASE_URL: DB_URL,
-        WEB_ORIGIN: 'https://staging.autopilot.example',
         ...AWS,
         ...(role === 'general'
           ? {
