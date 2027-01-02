@@ -132,10 +132,7 @@ export const publicTakedowns = pgTable(
     ),
     check('public_takedowns_via_ck', sql`${t.requestedVia} in ('email', 'employer_app', 'staff')`),
     check('public_takedowns_note_ck', sql`${t.note} is null or char_length(${t.note}) <= 500`),
-    check(
-      'public_takedowns_lifted_ck',
-      sql`(${t.liftedAt} is null) = (${t.liftedBy} is null)`,
-    ),
+    check('public_takedowns_lifted_ck', sql`(${t.liftedAt} is null) = (${t.liftedBy} is null)`),
     uniqueIndex('public_takedowns_active_uq')
       .on(t.subjectKind, t.subjectId)
       .where(sql`${t.liftedAt} is null`),
