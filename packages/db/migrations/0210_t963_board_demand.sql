@@ -28,6 +28,7 @@ ALTER TABLE "saved_search_boards" ADD CONSTRAINT "saved_search_boards_search_id_
 ALTER TABLE "saved_search_boards" ADD CONSTRAINT "saved_search_boards_board_id_fk" FOREIGN KEY ("board_id") REFERENCES "public"."company_boards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "saved_search_boards" ADD CONSTRAINT "saved_search_boards_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "saved_search_boards_board_idx" ON "saved_search_boards" USING btree ("board_id");--> statement-breakpoint
+CREATE INDEX "saved_search_boards_user_idx" ON "saved_search_boards" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "saved_searches_boards_due_idx" ON "saved_searches" USING btree ("boards_checked_at" NULLS FIRST) WHERE not paused;--> statement-breakpoint
 ALTER TABLE "saved_search_boards" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "saved_search_boards" FORCE ROW LEVEL SECURITY;--> statement-breakpoint

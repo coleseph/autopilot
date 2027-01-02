@@ -106,6 +106,7 @@ export const savedSearchBoards = pgTable(
   (t) => [
     primaryKey({ name: 'saved_search_boards_pk', columns: [t.searchId, t.boardId] }),
     index('saved_search_boards_board_idx').on(t.boardId),
+    index('saved_search_boards_user_idx').on(t.userId),
     check('saved_search_boards_roles_ck', sql`${t.roles} > 0`),
   ],
 );

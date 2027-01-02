@@ -1,5 +1,5 @@
 {
-  "id": "3c063e38-7e5b-46a1-89ce-d32ebbce9ba8",
+  "id": "40e5244d-a20b-4966-b8bf-eba68ceb118f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -27601,6 +27601,21 @@
           "columns": [
             {
               "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "saved_search_boards_user_idx": {
+          "name": "saved_search_boards_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
