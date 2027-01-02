@@ -71,7 +71,7 @@ row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
     "selfId.status selfId.get selfId.put", "T-923")
 row("Voice profile: samples and banned phrases", ["answers/voice"], a("answers", "saveBannedAction saveSamplesAction deleteSamplesAction"),
     "voice.get voice.putBannedPhrases voice.putSamples voice.deleteSamples", "T-923")
-row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction saveStartAction"), "onboarding.get onboarding.recordStep", "T-925")
+row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction saveStartAction onboardingImportAction onboardingFactAction"), "onboarding.get onboarding.recordStep", "T-925")
 row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "modeAction undoAction disconnectAction"),
     "inbox.gmail_status inbox.gmail_mode_put inbox.gmail_activity inbox.gmail_undo inbox.gmail_disconnect", "T-926")
 row("Connect Gmail", [], a("inbox", "connectAction") + a("inbox/callback", "GET"),
