@@ -19,6 +19,12 @@ export interface RegisterTable {
 /** Engine-owned tables that are classified but not part of the Drizzle schema. */
 export const NOT_IN_DRIZZLE = new Set(['dbos_workflow_state']);
 
+/**
+ * Views: classified and checked in the database like a table, but not modelled in Drizzle
+ * (`start_role_cards`, T-865: its migration creates it).
+ */
+export const VIEWS = new Set(['start_role_cards']);
+
 /** Tables whose UPDATE/DELETE the database rejects (TM-DB-02). */
 export const APPEND_ONLY = [
   'application_events',

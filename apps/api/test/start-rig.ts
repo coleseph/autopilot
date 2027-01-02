@@ -199,6 +199,7 @@ export function useStartDatabase() {
   const w = {
     data: undefined as unknown as DataAccessHandle,
     tracer: undefined as unknown as ReturnType<typeof installTestTracer>,
+    pool: () => tdb.pool,
     q: async <T extends Record<string, unknown>>(text: string, params: unknown[] = []) =>
       (await tdb.pool.query<T>(text, params)).rows,
     rows: async () => (await w.q<{ id: string }>('SELECT id FROM guest_starts')).map((r) => r.id),

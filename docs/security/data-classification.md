@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-188 tables, 2053 columns: 5 S3, 111 S2, 1100 S1, 837 S0.
+193 tables, 2093 columns: 5 S3, 111 S2, 1130 S1, 847 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -197,9 +197,14 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`source_candidates`](#source_candidates) | Discovery | global | no | S0 | T-971 | kept |
 | [`source_finder_runs`](#source_finder_runs) | Discovery | global | no | S0 | T-971 | 90 days |
 | [`source_finder_reports`](#source_finder_reports) | Discovery | global | no | S0 | T-971 | kept |
+| [`start_role_cards`](#start_role_cards) | Discovery | global | no | S0 | T-865 | a view over start_roles and the posting tables: no copy is kept |
 | [`fill_switches`](#fill_switches) | Platform | system | yes | S1 | T-754 | kept |
 | [`fill_pilot_results`](#fill_pilot_results) | Platform | system | yes | S1 | T-754 | kept |
 | [`send_presses`](#send_presses) | Apply engine | user | yes | S1 | T-1011 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`step_fill_sessions`](#step_fill_sessions) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`step_fills`](#step_fills) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`step_fill_checks`](#step_fill_checks) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`fill_notices_seen`](#fill_notices_seen) | Apply engine | user | yes | S1 | T-754 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`events`](#events) | Events | system | yes | S1 | T-837 | life of the host organisation; removed with it, by hand |
 | [`event_orgs`](#event_orgs) | Events | system | yes | S1 | T-837 | with the event |
 | [`event_booths`](#event_booths) | Events | system | yes | S1 | T-837 | with the event |
@@ -3634,6 +3639,22 @@ One row per week. Counts only. Kept, so one week can be compared with the last.
 | `figures` | S0 |  | counts by finder and reason, dead share, budget use; no address, company or user |
 | `created_at` | S0 |  |  |
 
+#### start_role_cards
+
+Owner **global** · RLS **no** · item T-865 · retention: a view over start_roles and the posting tables: no copy is kept
+
+Facts about a posting that a visitor may be shown: no text, no link, no hidden role (T-865 D6, D-32).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_id` | S0 |  |  |
+| `title` | S0 |  |  |
+| `company` | S0 |  |  |
+| `place` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `posted_at` | S0 |  |  |
+
 ### Platform
 
 #### fill_switches
@@ -3696,6 +3717,75 @@ T-1011: one press covers one application at one version. At most one pending and
 | `settled_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### step_fill_sessions
+
+Owner **user** · RLS **yes** · item T-754 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-754: one open session per application, pinned to the form the person opened. No address, title or text of a page.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `application_id` | S1 |  |  |
+| `system` | S0 |  | one of the seven person-sends systems |
+| `tenant` | S1 |  | the employer's name in the vendor's address, from the job the person opened |
+| `job_ref` | S1 |  | the vendor's job reference, from the job the person opened |
+| `opened_at` | S1 |  |  |
+| `last_press_at` | S1 |  | the person's last press of Fill this step |
+| `trusted_press_at` | S1 |  | the person's own press in the page after our last fill; never where or on what |
+| `ended_at` | S1 |  |  |
+| `ended_reason` | S1 |  | site_confirmed \| user_reported \| check \| blocked \| closed_tab \| off_tenant \| permission_removed \| timeout \| stopped \| superseded |
+| `trace_id` | S1 |  |  |
+
+#### step_fills
+
+Owner **user** · RLS **yes** · item T-754 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-754: one row per press: four counts and keys. No label, no value, no page text.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `session_id` | S1 |  |  |
+| `step_no` | S1 |  | counted by the server |
+| `filled` | S1 |  |  |
+| `had_value` | S1 |  | fields that already held something and were left alone |
+| `yours` | S1 |  | questions left for the person, as a number |
+| `never_filled` | S1 |  |  |
+| `s3_keys` | S1 |  | keys of sensitive answers filled; the key, never the answer (none today) |
+| `trace_id` | S1 |  |  |
+| `created_at` | S1 |  |  |
+
+#### step_fill_checks
+
+Owner **user** · RLS **yes** · item T-754 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-754 D16: a visible bot check or block page was met for this application; filling stops there for good.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `application_id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | check \| blocked |
+| `seen_at` | S1 |  |  |
+
+#### fill_notices_seen
+
+Owner **user** · RLS **yes** · item T-754 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-754: the person read the notice that a site may save what is typed before Submit.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `system` | S0 |  |  |
+| `notice_version` | S0 |  |  |
+| `seen_at` | S1 |  |  |
 
 ### Events
 
