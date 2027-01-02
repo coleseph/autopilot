@@ -34,5 +34,6 @@ export * from './visibility.js';
 export * from './source-finder.js';
 export * from './start-roles.js';
 export * from './role-marks.js';
+export * from './mail-addresses.js';
 export * from './saved-searches.js';
 export * from './step-fill.js';
