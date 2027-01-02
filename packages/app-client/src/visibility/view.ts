@@ -1,5 +1,5 @@
 /** Words and a form reader for the visibility screens (T-975). Never echoes the API's own text. */
-import type { VisibilityFacts, VisibilityView } from '@autopilot/contracts';
+import type { VisibilityFacts, VisibilitySeen, VisibilityView } from '@autopilot/contracts';
 import type { FailureReason } from '../outcome.js';
 
 export const FACT_LABEL: Readonly<Record<keyof VisibilityFacts, string>> = {
@@ -59,6 +59,28 @@ export function readBlocks(form: {
   }
   return out;
 }
+
+/** What a screen shows of the person's state; the save sends it back so an old screen is refused. */
+export function seenOf(view: Pick<VisibilityView, 'status' | 'blocks'>): VisibilitySeen {
+  return { status: view.status, blockedCompanyIds: view.blocks.map((b) => b.companyId) };
+}
+
+const STATUSES = new Set<string>(['off', 'active', 'expired', 'withdrawn']);
+
+/** Hidden form fields for `seenOf`: `seenStatus` and one `seen:<companyId>` per blocked company. */
+export function readSeen(form: { entries(): Iterable<[string, unknown]> }): VisibilitySeen | null {
+  let status: string | null = null;
+  const ids: string[] = [];
+  for (const [k, v] of form.entries()) {
+    if (k === 'seenStatus' && typeof v === 'string') status = v;
+    else if (k.startsWith('seen:') && ID.test(k.slice(5))) ids.push(k.slice(5));
+  }
+  if (status === null || !STATUSES.has(status)) return null;
+  return { status: status as VisibilitySeen['status'], blockedCompanyIds: ids };
+}
+
+export const CHANGED_ELSEWHERE_TEXT =
+  'This changed somewhere else, so nothing was saved. We reloaded it. Check it and save again.';
 
 export const VISIBILITY_FAILURE_TEXT: Readonly<Record<FailureReason, string>> = {
   signed_out: 'You have been signed out. Sign in again to continue.',

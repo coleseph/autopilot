@@ -37,7 +37,7 @@ describe('let employers find me actions (T-975 part 4a)', () => {
   beforeEach(() => {
     redirects.length = 0;
     revalidated.length = 0;
-    save.mockReset().mockResolvedValue({ ok: true, value: {} });
+    save.mockReset().mockResolvedValue({ ok: true, value: { changed: false, view: {} } });
     renew.mockReset().mockResolvedValue({ ok: true, value: {} });
     stop.mockReset().mockResolvedValue({ ok: true, value: {} });
   });
@@ -52,6 +52,7 @@ describe('let employers find me actions (T-975 part 4a)', () => {
   it('saves the ticked facts and blocks, then comes back with a notice', async () => {
     const f = new FormData();
     f.set('warning', 'on');
+    f.set('seenStatus', 'off');
     f.set('skills', 'on');
     f.set('region', 'on');
     f.set(`block:${COMPANY}`, 'current_job');
@@ -67,6 +68,7 @@ describe('let employers find me actions (T-975 part 4a)', () => {
           activeThisMonth: false,
         },
         blocks: [{ companyId: COMPANY, source: 'current_job' }],
+        seen: { status: 'off', blockedCompanyIds: [] },
       },
     );
     expect(revalidated).toEqual(['/settings/visibility']);
@@ -79,6 +81,7 @@ describe('let employers find me actions (T-975 part 4a)', () => {
     stop.mockResolvedValue(refused);
     const f = new FormData();
     f.set('warning', 'on');
+    f.set('seenStatus', 'off');
     expect(await run(() => saveVisibilityAction(f))).toBe(
       '/settings/visibility?error=rate_limited',
     );
@@ -87,6 +90,21 @@ describe('let employers find me actions (T-975 part 4a)', () => {
     );
     expect(await run(() => stopVisibilityAction())).toBe('/settings/visibility?error=rate_limited');
     expect(revalidated).toEqual([]);
+  });
+
+  it('T-975 V1: a save that found visibility changed elsewhere says so, and a form without the seen state is refused', async () => {
+    save.mockResolvedValue({ ok: true, value: { changed: true } });
+    const f = new FormData();
+    f.set('warning', 'on');
+    f.set('seenStatus', 'active');
+    expect(await run(() => saveVisibilityAction(f))).toBe(
+      '/settings/visibility?visibility=changed',
+    );
+    const bare = new FormData();
+    bare.set('warning', 'on');
+    save.mockClear();
+    expect(await run(() => saveVisibilityAction(bare))).toBe('/settings/visibility?error=invalid');
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('renews and stops with one call each', async () => {

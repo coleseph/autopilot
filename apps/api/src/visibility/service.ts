@@ -1,4 +1,4 @@
-import type { VisibilityView } from '@autopilot/contracts';
+import type { VisibilitySeen, VisibilityView } from '@autopilot/contracts';
 import {
   changeVisibility,
   optIn,
@@ -14,6 +14,26 @@ import { sql } from 'drizzle-orm';
 import { AppError } from '@autopilot/contracts';
 import type { UserTx } from '../deps';
 import type { VisibilityService } from './types';
+
+/**
+ * Holds the person's visibility row until the transaction ends, then refuses a write made from a
+ * screen that no longer matches it (stopped, expired or a block list changed somewhere else).
+ * Nothing is written on a refusal.
+ */
+async function requireSeen(tx: Tx, userId: string, seen: VisibilitySeen): Promise<void> {
+  await tx.execute(sql`SELECT 1 FROM candidate_visibility WHERE user_id = ${userId} FOR UPDATE`);
+  const state = await readVisibility(tx, userId);
+  const now = [...new Set(state.blocks.map((b) => b.companyId))].sort();
+  const was = [...new Set(seen.blockedCompanyIds)].sort();
+  const same =
+    (state.visibility?.status ?? 'off') === seen.status &&
+    now.length === was.length &&
+    now.every((id, i) => id === was[i]);
+  if (!same)
+    throw new AppError('conflict', 'Your visibility changed somewhere else', [
+      { path: 'seen', code: 'changed_elsewhere' },
+    ]);
+}
 
 const db = (tx: UserTx): Tx => tx as Tx;
 const NO_FACTS = {
@@ -69,6 +89,7 @@ export function createVisibilityService(): VisibilityService {
     get: (tx, userId) => view(db(tx), userId, null),
     async put(tx, userId, input) {
       const t = db(tx);
+      await requireSeen(t, userId, input.seen);
       const ids = [...new Set(input.blocks.map((b) => b.companyId))];
       if (ids.length > 0) {
         const known = await t.execute<{ n: number }>(

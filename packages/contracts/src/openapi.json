@@ -9635,9 +9635,29 @@
                       "additionalProperties": false
                     }
                   },
-                  "warningAcknowledged": { "type": "boolean", "const": true }
+                  "warningAcknowledged": { "type": "boolean", "const": true },
+                  "seen": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": ["off", "active", "expired", "withdrawn"]
+                      },
+                      "blockedCompanyIds": {
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      }
+                    },
+                    "required": ["status", "blockedCompanyIds"],
+                    "additionalProperties": false
+                  }
                 },
-                "required": ["chosenFacts", "blocks", "warningAcknowledged"],
+                "required": ["chosenFacts", "blocks", "warningAcknowledged", "seen"],
                 "additionalProperties": false
               }
             }

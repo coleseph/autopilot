@@ -42,8 +42,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 visibility API (real Postgres
       headers: { 'x-test-user': user, 'x-csrf-token': 'csrf-1' },
       ...(payload === undefined ? {} : { payload }),
     });
-  const put = (user: string, blocks: object[] = []) =>
-    call(user, 'PUT', '/v1/visibility', { chosenFacts: FACTS, blocks, warningAcknowledged: true });
+  /** A save from a screen that shows the person's current state, unless `seen` says otherwise. */
+  const put = async (user: string, blocks: object[] = [], seen?: object) => {
+    const now = view(await call(user, 'GET', '/v1/visibility'));
+    return call(user, 'PUT', '/v1/visibility', {
+      chosenFacts: FACTS,
+      blocks,
+      warningAcknowledged: true,
+      seen: seen ?? { status: now.status, blockedCompanyIds: now.blocks.map((b) => b.companyId) },
+    });
+  };
+  const state = async (user: string) => view(await call(user, 'GET', '/v1/visibility'));
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
@@ -200,6 +209,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 visibility API (real Postgres
       chosenFacts: FACTS,
       blocks: [],
       warningAcknowledged: false,
+      seen: { status: 'withdrawn', blockedCompanyIds: [] },
     });
     expect(refused.statusCode).toBe(400);
     const audit = await tdb.pool.query<{ reason: string }>(
@@ -207,5 +217,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 visibility API (real Postgres
       [A],
     );
     expect(audit.rows.map((r) => r.reason).join(' ')).not.toContain(acme);
+  });
+
+  it('T-975 V1: a save from an old screen never turns visibility back on or drops a newer block', async () => {
+    // A block added on the website is still there after the phone saves from before it.
+    expect((await put(B, [{ companyId: acme, source: 'added' }])).statusCode).toBe(200);
+    const stale = await put(B, [], { status: 'active', blockedCompanyIds: [] });
+    expect(stale.statusCode).toBe(409);
+    expect(JSON.stringify(stale.json())).toContain('changed_elsewhere');
+    expect((await state(B)).blocks.map((b) => b.companyId)).toEqual([acme]);
+    // Stopped elsewhere: the old "On" screen cannot start it again, and no card is made.
+    expect((await call(B, 'POST', '/v1/visibility/withdraw')).statusCode).toBe(200);
+    const afterStop = await put(B, [], { status: 'active', blockedCompanyIds: [acme] });
+    expect(afterStop.statusCode).toBe(409);
+    expect((await state(B)).status).toBe('withdrawn');
+    expect(await cards()).toBe(0);
+    // Expired elsewhere: same.
+    await tdb.pool.query(`UPDATE candidate_visibility SET status = 'expired' WHERE user_id = $1`, [
+      B,
+    ]);
+    const afterExpiry = await put(B, [], { status: 'active', blockedCompanyIds: [acme] });
+    expect(afterExpiry.statusCode).toBe(409);
+    expect((await state(B)).status).toBe('expired');
+    expect(await cards()).toBe(0);
+    // A screen that shows the truth still turns it on.
+    expect((await put(B)).statusCode).toBe(200);
   });
 });

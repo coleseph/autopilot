@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { run } from '../run.js';
+import type { Call } from '../call.js';
+import type { Transport } from '../transport.js';
 import {
   loadBlockSuggestions,
   loadVisibility,
@@ -27,7 +30,11 @@ describe('Visibility through a Call (T-975)', () => {
     const blocks = [
       { companyId: '018f0000-0000-7000-8000-0000000000a2', source: 'current_job' as const },
     ];
-    expect(await saveVisibility(call, { chosenFacts: FACTS, blocks })).toMatchObject({ ok: true });
+    const seen = { status: 'active' as const, blockedCompanyIds: [] };
+    expect(await saveVisibility(call, { chosenFacts: FACTS, blocks, seen })).toMatchObject({
+      ok: true,
+      value: { changed: false },
+    });
     expect(await renewVisibility(call)).toMatchObject({ ok: true });
     expect(await stopVisibility(call)).toMatchObject({ ok: true });
     expect(api.seen).toEqual([
@@ -41,6 +48,40 @@ describe('Visibility through a Call (T-975)', () => {
       chosenFacts: FACTS,
       blocks,
       warningAcknowledged: true,
+      seen,
     });
+  });
+
+  it('T-975: a save refused because it changed elsewhere says so; any other conflict is a failure', async () => {
+    const answer = (details: { path: string; code: string }[]): Call => {
+      const transport: Transport = {
+        kind: 'bearer',
+        preflight: () => null,
+        options: () =>
+          Promise.resolve({
+            baseUrl: 'https://api.test',
+            fetch: (() =>
+              Promise.resolve(
+                new Response(
+                  JSON.stringify({
+                    error: { code: 'conflict', message: 'x', traceId: 't', details },
+                  }),
+                  { status: 409, headers: { 'content-type': 'application/json' } },
+                ),
+              )) as unknown as typeof fetch,
+          }),
+        randomBytes: (n) => Uint8Array.from({ length: n }, (_, i) => i + 1),
+      };
+      return (fn) => run(transport, fn);
+    };
+    const input = {
+      chosenFacts: FACTS,
+      blocks: [],
+      seen: { status: 'off' as const, blockedCompanyIds: [] },
+    };
+    expect(
+      await saveVisibility(answer([{ path: 'seen', code: 'changed_elsewhere' }]), input),
+    ).toEqual({ ok: true, value: { changed: true } });
+    expect(await saveVisibility(answer([]), input)).toEqual({ ok: false, reason: 'limit_reached' });
   });
 });

@@ -47,7 +47,17 @@ const sugg = {
   unmatched: ['Initech'],
 };
 
-function rig(start: unknown, fail = false) {
+interface Quirks {
+  /** The suggestions fail while the rest works. */
+  readonly suggFails?: boolean;
+  /** A save is refused as changed somewhere else. */
+  readonly changed?: boolean;
+  /** Every read after stopping fails. */
+  readonly reloadFailsAfterStop?: boolean;
+}
+
+function rig(start: unknown, fail = false, q: Quirks = {}) {
+  let stopped = false;
   let state = start as Record<string, unknown>;
   const calls: { key: string; body: string | null }[] = [];
   const json = (status: number, v: unknown) =>
@@ -63,12 +73,27 @@ function rig(start: unknown, fail = false) {
     calls.push({ key, body: typeof init?.body === 'string' ? init.body : null });
     if (fail)
       return json(503, { error: { code: 'unavailable', message: 'x', traceId: '0'.repeat(32) } });
-    if (key === 'GET /v1/visibility/block-suggestions') return json(200, sugg);
+    if (q.reloadFailsAfterStop === true && stopped && key.startsWith('GET '))
+      return json(503, { error: { code: 'unavailable', message: 'x', traceId: '0'.repeat(32) } });
+    if (key === 'GET /v1/visibility/block-suggestions')
+      return q.suggFails === true
+        ? json(503, { error: { code: 'unavailable', message: 'x', traceId: '0'.repeat(32) } })
+        : json(200, sugg);
+    if (key === 'PUT /v1/visibility' && q.changed === true)
+      return json(409, {
+        error: {
+          code: 'conflict',
+          message: 'x',
+          traceId: '0'.repeat(32),
+          details: [{ path: 'seen', code: 'changed_elsewhere' }],
+        },
+      });
     if (key === 'PUT /v1/visibility') {
       const b = JSON.parse(init?.body as string) as { chosenFacts: unknown; blocks: unknown };
       state = { ...active, chosenFacts: b.chosenFacts, blocks: b.blocks };
     } else if (key === 'POST /v1/visibility/withdraw') {
       state = { ...off, status: 'withdrawn' };
+      stopped = true;
     }
     return json(200, state);
   }) as typeof fetch;
@@ -116,6 +141,7 @@ describe('T-975 part 4b: let employers find me on the phone', () => {
       chosenFacts: { ...FACTS, region: true },
       blocks: [{ companyId: A, source: 'current_job' }],
       warningAcknowledged: true,
+      seen: { status: 'off', blockedCompanyIds: [] },
     });
     expect(await screen.findByText(/Employers can find your anonymous card/u)).toBeTruthy();
   });
@@ -146,5 +172,34 @@ describe('T-975 part 4b: let employers find me on the phone', () => {
     const r = rig(off, true);
     await show(r.wrap(<VisibilityScreen />));
     expect(await screen.findByText('We could not load this page')).toBeTruthy();
+  });
+});
+
+describe('T-975 part 4b: a stale screen and failing reads', () => {
+  it('T-975 V1: a save refused because visibility changed elsewhere says so and reloads', async () => {
+    const r = rig(active, false, { changed: true });
+    await show(r.wrap(<VisibilityScreen />));
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'I have read this' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/changed somewhere else, so nothing was saved/u)).toBeTruthy();
+    expect(JSON.parse(sent(r, 'PUT /v1/visibility')?.body ?? '{}')).toMatchObject({
+      seen: { status: 'active', blockedCompanyIds: [B] },
+    });
+  });
+
+  it('T-975 V2: status, renew and stop stay usable when only the suggestions fail', async () => {
+    const r = rig(active, false, { suggFails: true });
+    await show(r.wrap(<VisibilityScreen />));
+    expect(await screen.findByText(/Employers can find your anonymous card/u)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop and remove my card' })).toBeTruthy();
+    expect(screen.getByText('We could not load the companies to hide your card from')).toBeTruthy();
+  });
+
+  it('T-975 V2: after stopping, the answer stays on screen even if the reload fails', async () => {
+    const r = rig(active, false, { reloadFailsAfterStop: true });
+    await show(r.wrap(<VisibilityScreen />));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Stop and remove my card' }));
+    expect(await screen.findByText('Off. Your card was removed when you stopped.')).toBeTruthy();
+    expect(screen.queryByText(/Employers can find your anonymous card/u)).toBeNull();
   });
 });

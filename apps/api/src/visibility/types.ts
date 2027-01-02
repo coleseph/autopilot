@@ -1,5 +1,6 @@
 import type {
   VisibilityBlockSuggestions,
+  VisibilitySeen,
   VisibilityFacts,
   VisibilityView,
 } from '@autopilot/contracts';
@@ -9,6 +10,8 @@ type UserTx = object;
 interface VisibilityPutInput {
   readonly chosenFacts: VisibilityFacts;
   readonly blocks: readonly { companyId: string; source: 'current_job' | 'past_job' | 'added' }[];
+  /** What the screen showed. A different state refuses the write with a `changed_elsewhere` conflict. */
+  readonly seen: VisibilitySeen;
 }
 
 /** The seam the visibility routes use (T-975 part 3). Every call is scoped to the caller. */

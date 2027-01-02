@@ -4,19 +4,22 @@
  * once. Same five routes and words as the website. The blocked company names are company records,
  * never put in a route, a log or a metric.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BLOCK_WARNING,
+  CHANGED_ELSEWHERE_TEXT,
   FACT_LABEL,
   VISIBILITY_FAILURE_TEXT,
   loadBlockSuggestions,
   loadVisibility,
   renewVisibility,
   saveVisibility,
+  seenOf,
   stopVisibility,
   visibilityStatus,
   type VisibilityBlockSuggestions,
   type VisibilityFacts,
+  type VisibilitySave,
   type VisibilityView,
 } from '@autopilot/app-client/visibility';
 import { keyOf, referenceOf, useQuery, useWrite } from '../data';
@@ -144,7 +147,7 @@ function Choices({
 }: {
   readonly view: VisibilityView;
   readonly sugg: VisibilityBlockSuggestions;
-  readonly onSaved: () => void;
+  readonly onSaved: (changedElsewhere: boolean) => void;
 }) {
   const [facts, setFacts] = useState<VisibilityFacts>(view.chosenFacts);
   const blocks = blocksOf(view, sugg);
@@ -152,8 +155,10 @@ function Choices({
   const [read, setRead] = useState(false);
   const write = useWrite<
     { facts: VisibilityFacts; blocks: { companyId: string; source: Source }[] },
-    VisibilityView
-  >((call, a) => saveVisibility(call, { chosenFacts: a.facts, blocks: a.blocks }));
+    VisibilitySave
+  >((call, a) =>
+    saveVisibility(call, { chosenFacts: a.facts, blocks: a.blocks, seen: seenOf(view) }),
+  );
   const save = () => {
     void write
       .run({
@@ -163,7 +168,7 @@ function Choices({
           .map((b) => ({ companyId: b.companyId, source: b.source })),
       })
       .then((out) => {
-        if (out?.ok === true) onSaved();
+        if (out?.ok === true) onSaved(out.value.changed);
       });
   };
   const toggle = (id: string) => {
@@ -186,12 +191,18 @@ function Choices({
   );
 }
 
-function ActiveActions({ onChanged }: { readonly onChanged: () => void }) {
+function ActiveActions({
+  onChanged,
+  onStopped,
+}: {
+  readonly onChanged: () => void;
+  readonly onStopped: (view: VisibilityView) => void;
+}) {
   const renew = useWrite<undefined, VisibilityView>((call) => renewVisibility(call));
   const stop = useWrite<undefined, VisibilityView>((call) => stopVisibility(call));
-  const go = (w: typeof renew) => {
+  const go = (w: typeof renew, done: (view: VisibilityView) => void) => {
     void w.run(undefined).then((out) => {
-      if (out?.ok === true) onChanged();
+      if (out?.ok === true) done(out.value);
     });
   };
   return (
@@ -201,7 +212,7 @@ function ActiveActions({ onChanged }: { readonly onChanged: () => void }) {
       <Button
         variant="secondary"
         onPress={() => {
-          go(renew);
+          go(renew, onChanged);
         }}
       >
         Renew for 60 days
@@ -209,11 +220,69 @@ function ActiveActions({ onChanged }: { readonly onChanged: () => void }) {
       <Button
         variant="secondary"
         onPress={() => {
-          go(stop);
+          go(stop, onStopped);
         }}
       >
         Stop and remove my card
       </Button>
+    </Stack>
+  );
+}
+
+/** Status, renew and stop need only `visibility.get`; the suggestions matter only to the block list. */
+function Body({
+  view,
+  fetchedAt,
+  sugg,
+  onRefresh,
+}: {
+  readonly view: VisibilityView;
+  readonly fetchedAt: number;
+  readonly sugg: ReturnType<typeof useQuery<VisibilityBlockSuggestions>>;
+  readonly onRefresh: () => void;
+}) {
+  // What stopping answered stays on screen if the reload that follows fails.
+  const [stopped, setStopped] = useState<VisibilityView | null>(null);
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    setStopped(null);
+  }, [fetchedAt]);
+  const shown = stopped ?? view;
+  const s = sugg.state;
+  return (
+    <Stack>
+      {changed ? <Text accessibilityRole="alert">{CHANGED_ELSEWHERE_TEXT}</Text> : null}
+      <Text>{visibilityStatus(shown)}</Text>
+      <CardPreview view={shown} />
+      {shown.status === 'active' ? (
+        <ActiveActions
+          onChanged={onRefresh}
+          onStopped={(v) => {
+            setStopped(v);
+            onRefresh();
+          }}
+        />
+      ) : null}
+      {s.status === 'loading' ? <LoadingState /> : null}
+      {s.status === 'error' ? (
+        <ErrorState
+          title="We could not load the companies to hide your card from"
+          description={VISIBILITY_FAILURE_TEXT[s.reason]}
+          reference={referenceOf(s.traceId)}
+          onRetry={sugg.refresh}
+        />
+      ) : null}
+      {s.status === 'ready' ? (
+        <Choices
+          key={fetchedAt}
+          view={shown}
+          sugg={s.data}
+          onSaved={(elsewhere) => {
+            setChanged(elsewhere);
+            onRefresh();
+          }}
+        />
+      ) : null}
     </Stack>
   );
 }
@@ -229,30 +298,23 @@ export function VisibilityScreen() {
     sugg.refresh();
   };
   const v = view.state;
-  const s = sugg.state;
-  const failed = v.status === 'error' ? v : s.status === 'error' ? s : null;
   return (
     <Page>
       <PageHeader title="Let employers find me" description={INTRO} />
-      {v.status === 'loading' || s.status === 'loading' ? <LoadingState /> : null}
-      {failed === null ? null : (
+      {v.status === 'loading' ? <LoadingState /> : null}
+      {v.status === 'error' ? (
         <ErrorState
           title="We could not load this page"
-          description={VISIBILITY_FAILURE_TEXT[failed.reason]}
-          reference={referenceOf(failed.traceId)}
+          description={VISIBILITY_FAILURE_TEXT[v.reason]}
+          reference={referenceOf(v.traceId)}
           onRetry={refresh}
         />
-      )}
+      ) : null}
       {v.status === 'ready' && v.old ? (
         <OldDataBanner fetchedAt={v.fetchedAt} now={Date.now()} onRetry={refresh} />
       ) : null}
-      {v.status === 'ready' && s.status === 'ready' ? (
-        <Stack>
-          <Text>{visibilityStatus(v.data)}</Text>
-          <CardPreview view={v.data} />
-          {v.data.status === 'active' ? <ActiveActions onChanged={refresh} /> : null}
-          <Choices key={v.fetchedAt} view={v.data} sugg={s.data} onSaved={refresh} />
-        </Stack>
+      {v.status === 'ready' ? (
+        <Body view={v.data} fetchedAt={v.fetchedAt} sugg={sugg} onRefresh={refresh} />
       ) : null}
     </Page>
   );

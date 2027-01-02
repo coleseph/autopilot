@@ -3,6 +3,8 @@ import {
   BLOCK_WARNING,
   readBlocks,
   readFacts,
+  readSeen,
+  seenOf,
   VISIBILITY_FAILURE_TEXT,
   visibilityStatus,
 } from './view.js';
@@ -53,5 +55,22 @@ describe('Visibility words and form reader (T-975)', () => {
     expect(readBlocks(b)).toEqual([
       { companyId: '018f0000-0000-7000-8000-0000000000a2', source: 'current_job' },
     ]);
+  });
+
+  it('T-975: what the screen showed travels as hidden fields and comes back the same', () => {
+    const id = '018f0000-0000-7000-8000-0000000000a2';
+    const seen = seenOf({
+      status: 'active',
+      blocks: [{ companyId: id, name: 'Acme', source: 'added' }],
+    });
+    expect(seen).toEqual({ status: 'active', blockedCompanyIds: [id] });
+    const form = new Map<string, string>([
+      ['seenStatus', 'active'],
+      [`seen:${id}`, '1'],
+      ['seen:not-an-id', '1'],
+    ]);
+    expect(readSeen(form)).toEqual(seen);
+    expect(readSeen(new Map([['seenStatus', 'bogus']]))).toBeNull();
+    expect(readSeen(new Map())).toBeNull();
   });
 });

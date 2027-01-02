@@ -65,6 +65,17 @@ export const visibilityGet = defineContract({
   auth: withMobile(WEB),
 });
 
+/**
+ * What the screen was showing when the person pressed save: the status and the blocked company ids.
+ * The service compares it with the rows under a lock and refuses with a `changed_elsewhere` conflict
+ * when they differ, so an old screen can neither turn visibility back on nor drop a newer block.
+ */
+export const VisibilitySeen = strict({
+  status: z.enum(['off', 'active', 'expired', 'withdrawn']),
+  blockedCompanyIds: z.array(Id).max(200),
+});
+export type VisibilitySeen = z.infer<typeof VisibilitySeen>;
+
 /** Opts in, or changes the facts and the block list of an active visibility (the 60 days stay). */
 export const visibilityPut = defineContract({
   id: 'visibility.put',
@@ -75,6 +86,7 @@ export const visibilityPut = defineContract({
     blocks: z.array(VisibilityBlockInput).max(200),
     /** The person has read that blocking lowers the risk and cannot remove it (design section 1, step 3). */
     warningAcknowledged: z.literal(true),
+    seen: VisibilitySeen,
   }),
   response: VisibilityView,
   auth: withMobile(WEB),
