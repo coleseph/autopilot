@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   markRole: vi.fn(),
   loadSavedRoleIds: vi.fn(),
   loadLoosenOptions: vi.fn(),
+  loadApplyProfileId: vi.fn(),
+  applyToRole: vi.fn(),
 }));
 vi.mock('../../../lib/session.js', () => ({ requireSession: () => Promise.resolve() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -22,7 +24,7 @@ vi.mock('../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve
 
 const { default: JobsPage } = await import('./page.js');
 const { default: RolePage } = await import('./role/[roleId]/page.js');
-const { markRoleAction } = await import('./role/actions.js');
+const { applyRoleAction, markRoleAction } = await import('./role/actions.js');
 
 const ID = '0190a8f2-0000-7000-8000-000000000001';
 const role = (over: object = {}) => ({
@@ -60,6 +62,7 @@ beforeEach(() => {
   api.searchJobs.mockResolvedValue({ ok: true, value: { results: [role()], next: null } });
   api.loadSavedRoleIds.mockResolvedValue(new Set());
   api.loadLoosenOptions.mockResolvedValue([]);
+  api.loadApplyProfileId.mockResolvedValue(null);
   api.loadProfiles.mockResolvedValue({ ok: true, value: [] });
 });
 
@@ -237,5 +240,47 @@ describe('T-962 four tabs', () => {
     expect(await page({ view: 'skipped' })).toContain('Nothing hidden from search');
     api.loadProfiles.mockResolvedValue({ ok: false, reason: 'unavailable' });
     expect(await page({ view: 'skipped' })).toContain('Nothing hidden from search');
+  });
+});
+
+describe('T-962 Apply from a result', () => {
+  const form = (fields: Record<string, string>): FormData => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(fields)) f.set(k, v);
+    return f;
+  };
+  const prev = { ok: true, message: '' };
+
+  it('shows Apply only when there is a profile to add to', async () => {
+    expect(await page({ view: 'all' })).not.toContain('name="profileId"');
+    api.loadApplyProfileId.mockResolvedValue(ID);
+    const out = await page({ view: 'all' });
+    expect(out).toContain('name="profileId"');
+    expect(out).toContain('Apply');
+  });
+
+  it('says what happened: added, already added, not scored yet, not offered, or a bad form', async () => {
+    api.applyToRole.mockResolvedValue({ ok: true, value: { applied: true, created: true } });
+    const done = await applyRoleAction(prev, form({ roleId: ID, profileId: ID }));
+    expect(done).toEqual({ ok: true, message: 'Added to your applications.' });
+    expect(api.applyToRole).toHaveBeenCalledWith({}, ID, ID);
+    api.applyToRole.mockResolvedValue({ ok: true, value: { applied: true, created: false } });
+    expect((await applyRoleAction(prev, form({ roleId: ID, profileId: ID }))).message).toContain(
+      'already in your applications',
+    );
+    api.applyToRole.mockResolvedValue({ ok: true, value: { applied: false, why: 'not_scored' } });
+    const no = await applyRoleAction(prev, form({ roleId: ID, profileId: ID }));
+    expect(no.ok).toBe(false);
+    expect(no.message).toContain('not checked this job against your profile');
+    api.applyToRole.mockResolvedValue({ ok: true, value: { applied: false, why: 'not_offered' } });
+    expect((await applyRoleAction(prev, form({ roleId: ID, profileId: ID }))).message).toContain(
+      'cannot be added from here',
+    );
+    api.applyToRole.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect((await applyRoleAction(prev, form({ roleId: ID, profileId: ID }))).ok).toBe(false);
+    api.applyToRole.mockClear();
+    expect((await applyRoleAction(prev, form({ roleId: 'x', profileId: ID }))).ok).toBe(false);
+    expect((await applyRoleAction(prev, form({ roleId: ID, profileId: 'y' }))).ok).toBe(false);
+    expect(api.applyToRole).not.toHaveBeenCalled();
   });
 });
