@@ -64,13 +64,10 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.reviewEdit'], a[0], opts),
       reviewSkip: (...a: ArgsTuple<R['applications.reviewSkip']>) =>
         callRoute(routes['applications.reviewSkip'], a[0], opts),
-<<<<<<< HEAD
       send: (...a: ArgsTuple<R['applications.send']>) =>
         callRoute(routes['applications.send'], a[0], opts),
-=======
       sendPress: (...a: ArgsTuple<R['applications.sendPress']>) =>
         callRoute(routes['applications.sendPress'], a[0], opts),
->>>>>>> origin/t-969-part3e
       snapshot: (...a: ArgsTuple<R['applications.snapshot']>) =>
         callRoute(routes['applications.snapshot'], a[0], opts),
       undo_submit: (...a: ArgsTuple<R['applications.undo_submit']>) =>

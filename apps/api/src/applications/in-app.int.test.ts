@@ -3,10 +3,10 @@
  * employer in the app with one press, reads the receipt, and takes it back. A press that is refused leaves
  * the application in review with nothing sent.
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { AppError } from '@autopilot/contracts';
 import { normalizeCompanyName } from '@autopilot/core';
-import { LocalKms, SharedCopyKeyService, UserKeyring } from '@autopilot/crypto';
+import { LocalKms, SharedCopyKeyService, UserKey, UserKeyring } from '@autopilot/crypto';
 import {
   createWrappedKeyStore,
   employerFormSave,
@@ -292,6 +292,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 a person sends in the app', (
       await codeOf(as(who, (tx) => svc.reviewApprove(tx, who.user, who.application, input))),
     ).toBe('send_in_app');
     expect(await factsOf(who)).toEqual(UNSENT);
+  });
+
+  it('T-969: the press for the runner and "I sent it myself" refuse a job in the app, before and after Send', async () => {
+    const who = await inReview();
+    const key = new UserKey(who.user, 1, randomBytes(32));
+    const outside = createApplicationsService({
+      adapters: [],
+      allowFixtureHosts: false,
+      selfSent: { db: data, keys: { get: () => Promise.resolve(key) } },
+    });
+    const press = {
+      clientKey: randomUUID(),
+      draftVersion: 1,
+      viewHash: '0'.repeat(64),
+      statements: [],
+      client: 'web' as const,
+    };
+    const both = async () => [
+      await codeOf(as(who, (tx) => outside.sendPress(tx, who.user, who.application, press))),
+      await codeOf(outside.markSent(who.user, who.application)),
+    ];
+    expect(await both()).toEqual(['send_in_app', 'send_in_app']);
+    expect(await factsOf(who)).toEqual(UNSENT);
+    await send(who);
+    expect(await both()).toEqual(['send_in_app', 'send_in_app']);
   });
 
   it('T-969 AC 4: the receipt says what was sent, and a withdrawal closes it for good', async () => {
