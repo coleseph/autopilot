@@ -216,4 +216,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-962 Apply from a role (real Postg
       1,
     );
   });
+  it('T-962 AC 3: each job says how it gets sent, read now, and never promises a send without an approval', async () => {
+    const p = await profile(C, 'sentence', 5);
+    await match(C, p);
+    const read = (svc: ReturnType<typeof createQueueService>) =>
+      data.withUserTx(C, (tx) => svc.list(tx, C, p, 10));
+    // The hiring system has a fill adapter, but the person approved nothing and no route is open.
+    const withAdapter = await read(createQueueService({ readyAdapters: new Set(['greenhouse']) }));
+    expect(withAdapter.items.map((i) => i.sendHow)).toEqual(['fill_you_submit']);
+    // No adapter for the system: we cannot fill it in.
+    const without = await read(createQueueService());
+    expect(without.items.map((i) => i.sendHow)).toEqual(['cannot_fill']);
+    // The route answers the same through the API.
+    const api = await call(C, 'GET', `/v1/profiles/${p}/queue`);
+    expect(
+      api.json<{ items: { sendHow: string }[] }>().items.every((i) => i.sendHow !== 'send_for_you'),
+    ).toBe(true);
+  });
 });
