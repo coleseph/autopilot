@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'dc4c7ca77a8663f80e55c196c59a1800c06f4d3f58bbade6338cdad60884b629';
+export const REGISTER_HASH = '275e5b6809af2408ba9445dbdded1e66fe9afb6ab6f94a6573e3fdeaa3880fbd';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -151,6 +151,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'default_autonomy',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reply_address',
         cls: 'S1',
         flags: '',
       },
@@ -8563,6 +8568,26 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'check_tried_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'hold_findings',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cleared_codes',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cleared_revision',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_by',
         cls: 'S1',
         flags: '',
@@ -10408,6 +10433,132 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'updated_at',
         cls: 'S1',
         flags: '',
+      },
+    ],
+  },
+  {
+    name: 'mail_addresses',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'way',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'domain',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'enc_address',
+        cls: 'S2',
+        flags: 'EN',
+      },
+      {
+        name: 'address_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'mailbox_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'replaced_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'closed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'drop_day',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'drops_own',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'drops_other',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'mail_rule_targets',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'jobs_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'mail_address_hashes',
+    owner: 'system',
+    retention: 'for good: an address is never given twice',
+    columns: [
+      {
+        name: 'address_hash',
+        cls: 'S2',
+        flags: 'H',
       },
     ],
   },

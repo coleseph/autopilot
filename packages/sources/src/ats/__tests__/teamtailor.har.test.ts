@@ -127,8 +127,8 @@ describe('Teamtailor job feed (T-973)', () => {
     // The flags carry the day the note says the terms were read.
     expect(c?.source.terms.reviewedAt).toBe(note?.termsReadOn);
     expect(TEAMTAILOR_TERMS_READ_ON).toBe(note?.termsReadOn);
-    // Not yet read by the crawler: joining the crawler's list is its own part.
-    expect(BOARD_CONNECTORS).not.toContain(teamtailorConnector);
+    // Part 3: the crawler reads it.
+    expect(BOARD_CONNECTORS).toContain(teamtailorConnector);
   });
 
   it('walks every page of a larger board and stores a job repeated across pages once', async () => {

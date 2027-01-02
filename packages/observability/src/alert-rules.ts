@@ -414,6 +414,7 @@ export const CRAWL_SHAPE_VENDORS = [
   'smartrecruiters',
   'recruitee',
   'workable',
+  'teamtailor',
 ] as const;
 
 /**

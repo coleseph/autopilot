@@ -10565,6 +10565,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilitycrawlshapechangedteamtailor40EF0C88",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityspendforecasthighextractRequirementsA248E21B",
                   "Arn",
                 ],
@@ -11077,6 +11084,48 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmscrawlcoverageteamtailorBF566915Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmscrawlcoveragedropteamtailor4B421B31Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmscrawllisteddropteamtailor8239383AArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmscrawlfreshnessteamtailorC5B6705EArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmscrawlsearchableteamtailor3F1C27EAArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmscrawlclosedteamtailor80BD6609Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotdevplatformObservabilitySloSloAlarmscrawlcoveragejsonld02CD597EArn",
                 ],
               },
@@ -11369,7 +11418,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/f012c646fd1bb8d4fc92755299efd689e0d5dd1624fb00d3e5f35a466fef3093.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/c5e35b3c42d4630d2a33c0c4e1a69cadda2f161ed4a0c3b868c6039696621b70.json",
             ],
           ],
         },
@@ -12094,6 +12143,42 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           {
             "Name": "Vendor",
             "Value": "smartrecruiters",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawlshapechangedteamtailor40EF0C88": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more teamtailor boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-shape-changed-teamtailor",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "teamtailor",
           },
         ],
         "EvaluationPeriods": 1,
@@ -27849,6 +27934,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilitycrawlshapechangedteamtailor40EF0C88",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityspendforecasthighextractRequirementsA248E21B",
                   "Arn",
                 ],
@@ -28361,6 +28453,48 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmscrawlcoverageteamtailor186797E9Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmscrawlcoveragedropteamtailor2ADE7EB8Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmscrawllisteddropteamtailor9625441FArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmscrawlfreshnessteamtailorB3821BF1Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmscrawlsearchableteamtailor5D3DFBA9Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmscrawlclosedteamtailor72C699B7Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotprodplatformObservabilitySloSloAlarmscrawlcoveragejsonld16DAC8BBArn",
                 ],
               },
@@ -28653,7 +28787,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/7f75d717eba3d99c748b7e41daf0d4052b7986c3418d62ce128fc6e93597b8fb.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/1f140e6e8f9c3013bd2d1afac9d3ce9d7fced01ef574d059ca510a8b6839f77f.json",
             ],
           ],
         },
@@ -29378,6 +29512,42 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           {
             "Name": "Vendor",
             "Value": "smartrecruiters",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawlshapechangedteamtailor40EF0C88": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more teamtailor boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-shape-changed-teamtailor",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "teamtailor",
           },
         ],
         "EvaluationPeriods": 1,
