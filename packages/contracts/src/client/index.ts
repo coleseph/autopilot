@@ -38,6 +38,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['applications.file'], a[0], opts),
       list: (...a: ArgsTuple<R['applications.list']>) =>
         callRoute(routes['applications.list'], a[0], opts),
+      markSent: (...a: ArgsTuple<R['applications.markSent']>) =>
+        callRoute(routes['applications.markSent'], a[0], opts),
       outcome: (...a: ArgsTuple<R['applications.outcome']>) =>
         callRoute(routes['applications.outcome'], a[0], opts),
       prepare_answers: (...a: ArgsTuple<R['applications.prepare_answers']>) =>

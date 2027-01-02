@@ -33,7 +33,10 @@ row("Add a company careers page", ["jobs/companies"], a("jobs/companies", "addCo
     "Adding a page stays on web for now; the phone shows the jobs it brings (T-951)")
 row("Applications board and table", ["applications"], [], "applications.list applications.ready", "T-918",
     "Board becomes a column pager, table becomes a sortable list")
-row("Application detail", ["applications/[applicationId]"], [], "applications.detail", "T-918")
+row("Application detail", ["applications/[applicationId]"],
+    a("applications/[applicationId]", "markSentAction undoMarkSentAction"),
+    "applications.detail applications.markSent applications.undo_submit", "T-918",
+    "T-1021: I sent it myself, and its Undo, on the detail screen")
 row("Review, edit, approve, skip", ["review/[applicationId]"],
     a("review/[applicationId]", "editBulletAction approveAction skipAction approveCoverAction downloadResumeAction"),
     "applications.review applications.reviewEdit applications.reviewApprove applications.reviewSkip applications.reviewApproveCover applications.resumeFile",

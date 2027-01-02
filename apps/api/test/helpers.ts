@@ -489,6 +489,7 @@ export const fakeApplications: ApplicationsService = {
     }),
   sendPress: () => Promise.resolve({ state: 'approved', pressedAt: new Date(0).toISOString() }),
   reviewSkip: () => Promise.resolve({ state: 'skipped' }),
+  markSent: () => Promise.resolve({ state: 'submitted' as const }),
   review: (_tx, _userId, applicationId) =>
     Promise.resolve({
       applicationId,

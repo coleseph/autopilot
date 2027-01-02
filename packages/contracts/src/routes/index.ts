@@ -24,6 +24,7 @@ import {
   applicationsReviewEdit,
   applicationsReviewSkip,
   applicationsResumeFile,
+  applicationsMarkSent,
 } from './review';
 import {
   authCallback,
@@ -200,6 +201,7 @@ export const routes = {
   'applications.prepare_answers': applicationsPrepareAnswers,
   'applications.outcome': applicationsOutcome,
   'applications.undo_submit': applicationsUndoSubmit,
+  'applications.markSent': applicationsMarkSent,
   'applications.file': applicationsFile,
   'applications.resumeArtifact': applicationsResumeArtifact,
   'extension.fill_session': extensionFillSession,

@@ -147,6 +147,7 @@ export {
   type AppliedTransition,
   type ApplyTransitionInput,
 } from './applications.js';
+export { markSentByPerson, SelfSentRefusedError, type SelfSentRefusal } from './self-sent.js';
 export {
   approvalIsCurrent,
   approvedAt,
