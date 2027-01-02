@@ -424,7 +424,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     expect(list.json<ListOut>().items.map((i) => i.matchId)).toEqual([m]);
     expect(await shelf(A, p, 'skipped')).toEqual([]);
   });
-  it('T-962 AC 5: Apply from a search result takes the queue path and never makes a match', async () => {
+  it('T-962 Apply from a search result takes the queue path and never makes a match', async () => {
     const p = await profile(C, 'apply', 5);
     const m = await match(C, p);
     const role = await one('INSERT INTO job_roles DEFAULT VALUES RETURNING id');
