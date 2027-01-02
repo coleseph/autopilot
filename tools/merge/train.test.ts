@@ -40,6 +40,7 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
       sha: string;
       status: string;
       conclusion: string | null;
+      jobs?: object[];
     }[];
   }
   const read = (): State => JSON.parse(readFileSync(state, 'utf8')) as State;
@@ -159,6 +160,21 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
     const six = read().pulls.find((p) => p.number === 6);
     expect(six?.comments).toHaveLength(1);
     expect(six?.comments[0]).toContain('fails on top of the current main');
+  });
+
+  it('splits the train as soon as lint or the types fail, while its tests still run', () => {
+    open(2, 'apps/web/c.ts');
+    open(4, 'apps/web/a.ts');
+    open(6, 'apps/web/b.ts');
+    next();
+    expect(next()).toContain('train #4, #6: wait');
+    const s = read();
+    const ci = s.runs.find((r) => r.workflow === 'ci.yml');
+    const steps = [{ name: 'Run pnpm lint', conclusion: 'failure' }];
+    Object.assign(ci ?? {}, { status: 'in_progress', jobs: [{ name: 'lint', steps }] });
+    writeFileSync(state, JSON.stringify(s));
+    expect(next()).toContain('train: testing #4\n');
+    expect(read().runs.find((r) => r.workflow === 'ci.yml')?.conclusion).toBe('cancelled');
   });
 
   it('lands the whole train when a failed job passes the second time', () => {
