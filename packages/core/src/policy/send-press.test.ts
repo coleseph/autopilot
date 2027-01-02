@@ -11,6 +11,7 @@ const ok: PressFacts = {
   terms: 'auto_allowed',
   formUsable: true,
   openQuestions: 0,
+  employerConfirmNeeded: false,
   placementReasons: ['certification_question'],
 };
 const refusalOf = (over: Partial<PressFacts>) => pressOffer({ ...ok, ...over }).refusal;
@@ -39,6 +40,8 @@ describe('whether Send is offered in our app (T-1011)', () => {
     expect(refusalOf({ ats: 'autopilot' })).toBe('system_not_covered');
     expect(refusalOf({ formUsable: false })).toBe('form_not_ready');
     expect(refusalOf({ openQuestions: 1 })).toBe('answers_open');
+    // A job at an excluded employer is approved by hand after a warning; a press has none, so no Send (T-998 AC 9).
+    expect(refusalOf({ employerConfirmNeeded: true })).toBe('employer_confirm_needed');
     // A check, an account or a closed rollout is met only in the person's own browser.
     for (const r of [
       'interactive_check',
@@ -69,6 +72,7 @@ describe('whether Send is offered in our app (T-1011)', () => {
       terms: fc.constantFrom('auto_allowed', 'one_click', 'manual', null),
       formUsable: fc.boolean(),
       openQuestions: fc.integer({ min: 0, max: 3 }),
+      employerConfirmNeeded: fc.boolean(),
       placementReasons: fc.array(
         fc.constantFrom(...PRESSABLE_REASONS, 'interactive_check', 'system_not_open', 'x'),
         { maxLength: 4 },
@@ -77,16 +81,18 @@ describe('whether Send is offered in our app (T-1011)', () => {
     await fc.assert(
       fc.property(facts, (f) => {
         const offer = pressOffer(f);
-        const all =
-          f.state === 'awaiting_review' &&
-          ['greenhouse', 'lever', 'ashby'].includes(f.ats) &&
-          !f.killed &&
-          f.runnerOpen &&
-          f.terms === 'auto_allowed' &&
-          f.formUsable &&
-          f.openQuestions === 0 &&
-          f.placementReasons.length > 0 &&
-          f.placementReasons.every((r) => (PRESSABLE_REASONS as readonly string[]).includes(r));
+        const all = [
+          f.state === 'awaiting_review',
+          ['greenhouse', 'lever', 'ashby'].includes(f.ats),
+          !f.killed,
+          f.runnerOpen,
+          f.terms === 'auto_allowed',
+          f.formUsable,
+          f.openQuestions === 0,
+          !f.employerConfirmNeeded,
+          f.placementReasons.length > 0,
+          f.placementReasons.every((r) => (PRESSABLE_REASONS as readonly string[]).includes(r)),
+        ].every(Boolean);
         expect(offer.offered).toBe(all);
         if (!offer.offered) expect(PRESS_REFUSALS).toContain(offer.refusal);
       }),
