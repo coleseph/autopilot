@@ -25,6 +25,8 @@ import {
   reportPosting,
   requestPostingDetails,
   reservationsLeft,
+  findMatchForRole,
+  type RoleMatch,
   reserveFromMatch,
   setMatchSaved,
   skipMatch,
@@ -71,6 +73,19 @@ function cardFacts(facts: PostingFacts, components: unknown, savedAt: Date | nul
 }
 
 /** Plan limits (T-508): read from the worker-written entitlements row, never from the request. */
+/** The match Apply may take, or the refusal: not scored yet, or only copies the queue would not offer. */
+function roleMatchId(found: RoleMatch): string {
+  if (found.kind === 'match') return found.matchId;
+  if (found.kind === 'none') {
+    throw new AppError('conflict', 'This job has not been scored for this profile yet', [
+      { path: 'role', code: 'not_scored' },
+    ]);
+  }
+  throw new AppError('conflict', 'This job cannot be applied to from here', [
+    { path: 'role', code: 'not_offered' },
+  ]);
+}
+
 /** The response for each refusal of a reservation; the words and codes are the API's own. */
 function refusalError(r: ReserveRefusal): AppError {
   switch (r.code) {
@@ -177,6 +192,12 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
         created: r.created,
         remaining: r.remaining,
       };
+    },
+
+    async acceptRole(tx, userId, profileId, roleId) {
+      // Never creates a match, and takes none the queue would not offer (flagged, reported, unseen board).
+      const found = await findMatchForRole(db(tx), userId, profileId, roleId);
+      return this.accept(tx, userId, roleMatchId(found));
     },
 
     ownsJob: (tx, userId, jobId) => userKnowsJob(db(tx), userId, jobId),

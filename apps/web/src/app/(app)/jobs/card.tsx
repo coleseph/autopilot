@@ -10,7 +10,7 @@ import {
   ghostDetail,
   ghostLevel,
   knockoutLines,
-  laneLine,
+  sendSentence,
   POSTING_REPORT_NOTE_MAX,
   REPORT_OPTIONS,
   SKIP_OPTIONS,
@@ -144,7 +144,7 @@ export function QueueCard({ item }: { item: QueueItem }) {
           Fit {String(Math.round(item.fit))} out of 100. Application strength{' '}
           {String(Math.round(item.strength.score))}.
         </p>
-        <p>{laneLine(item)}</p>
+        <p>{sendSentence(item)}</p>
         {formLine(item) === null ? null : <p>{formLine(item)}</p>}
         {item.knockouts.length === 0 ? null : (
           <div>
