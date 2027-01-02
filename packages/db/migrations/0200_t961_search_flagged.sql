@@ -1,5 +1,5 @@
--- T-961 fix (Security's find): a posting flagged as a scam, by people or by the automatic check and not
--- cleared, must not be shown by search, counts or alerts. Expand only: one SQL function and one trigger.
+-- T-961 fix (Security's find): a posting flagged as a scam by the automatic check and not cleared by a
+-- reviewer must not be shown by search, counts or alerts. Expand only: one SQL function and one trigger.
 --
 --   * job_is_auto_flagged(job): the automatic flag stands (`auto_flagged_at` set, `auto_cleared_at` empty),
 --     as notAutoFlagged in posting-auto-flag.ts. The people's report count (`flagged_at`) only queues a

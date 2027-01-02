@@ -1,9 +1,10 @@
 /**
- * T-961 fix (found by Security): a role whose only open copies are flagged as a scam, by people or by
- * the automatic check and not cleared, has no search row, so no search, count or alert shows it. A
+ * T-961 fix (found by Security): a role whose only open copies are flagged as a scam by the automatic
+ * check and not cleared by a reviewer, has no search row, so no search, count or alert shows it. A
  * role with one good copy stays, and a flagged copy is never its main one and lends it nothing.
  */
 import {
+  hydrateRoles,
   reconcileRoleSearch,
   refreshRoleSearch,
   refreshRolesOfJobs,
@@ -157,5 +158,38 @@ describe.skipIf(DATABASE_URL === undefined)('T-961 search and flagged copies', (
     await flag(r.b);
     await reconcile();
     expect(await row(r.roleId)).toEqual(before);
+  });
+
+  it("T-961 flagged AC 6: the role page and results list only the good copy's link and place", async () => {
+    const r = await role('Links');
+    await q(
+      `UPDATE jobs SET canonical_url = 'https://x.test/good', location = 'Good City' WHERE id = $1`,
+      [r.b],
+    );
+    await q(
+      `UPDATE jobs SET canonical_url = 'https://x.test/scam', location = 'Scam City' WHERE id = $1`,
+      [r.a],
+    );
+    await autoFlag(r.a);
+    await rebuild(r.a);
+    const view = (await tx((t) => hydrateRoles(t, [r.roleId]))).get(r.roleId);
+    expect(view?.postings).toHaveLength(1);
+    expect(view?.locations).toContain('Good City');
+    expect(JSON.stringify(view)).not.toContain('x.test/scam');
+    expect(JSON.stringify(view)).not.toContain('Scam City');
+  });
+
+  it('T-961 flagged AC 7: a stand-in main copy on an unconfirmed board gives no row, also after the reconcile', async () => {
+    const r = await role('Unconfirmed Stand-in');
+    const loose = await id(
+      `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse', $1, $2) RETURNING id`,
+      [`loose-${randomUUID().slice(0, 8)}`, company],
+    );
+    await q(`UPDATE jobs SET board_id = $1 WHERE id = $2`, [loose, r.b]);
+    await autoFlag(r.a);
+    await rebuild(r.a);
+    expect(await row(r.roleId)).toBeUndefined();
+    await reconcile();
+    expect(await row(r.roleId)).toBeUndefined();
   });
 });

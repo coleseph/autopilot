@@ -156,7 +156,8 @@ const primaryOnUnconfirmedBoard = (role: string) =>
 /**
  * T-961: the copy that is the role's main one for search. A flagged copy is never it: when the role's
  * own primary is flagged, the most recently seen open copy that is not flagged takes its place, and a
- * role with no such copy has none (so no search row).
+ * role with no such copy has none (so no search row). A stand-in must be on no board or a confirmed one
+ * (T-894): a board that one person added never lends its title and company to everyone.
  */
 const mainCopy = (role: string) =>
   sql`(SELECT pj.id FROM jobs pj
@@ -164,6 +165,8 @@ const mainCopy = (role: string) =>
         UNION ALL
         (SELECT cj.id FROM jobs cj
           WHERE cj.role_id = ${sql.raw(role)}.id AND cj.closed_at IS NULL AND NOT ${autoFlagged('cj')}
+            AND (cj.board_id IS NULL OR EXISTS (SELECT 1 FROM company_boards cb
+                                                 WHERE cb.id = cj.board_id AND cb.confirmed_via IS NOT NULL))
             AND NOT EXISTS (SELECT 1 FROM jobs pj2 WHERE pj2.id = ${sql.raw(role)}.primary_job_id
                              AND NOT ${autoFlagged('pj2')})
           ORDER BY cj.last_seen_at DESC NULLS LAST, cj.id LIMIT 1)
