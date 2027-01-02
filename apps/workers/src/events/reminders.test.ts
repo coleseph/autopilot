@@ -27,9 +27,9 @@ describe('event reminders (T-837 part 2e)', () => {
     expect(await runEventReminders({ data })).toBe(2);
     expect(scopes).toEqual(['event_sweep', 'workflow_step', 'workflow_step']);
     expect(db.dueEventReminders).toHaveBeenCalledWith({}, REMINDER_BATCH);
-    const keys = db.enqueueOutbox.mock.calls.map(
-      (c: [unknown, { idempotencyKey: string }]) => c[1].idempotencyKey,
-    );
+    const keys = (
+      db.enqueueOutbox.mock.calls as unknown as [unknown, { idempotencyKey: string }][]
+    ).map((c) => c[1].idempotencyKey);
     expect(keys).toEqual([
       `notify.event_reminder:${U}:${E}:day`,
       `notify.event_reminder:${U}:${E}:hour`,
