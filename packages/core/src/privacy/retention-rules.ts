@@ -195,6 +195,30 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'global reference data; a merged role keeps old links working' },
   },
   {
+    table: 'public_roles',
+    register: 'with its role; a closed row goes to gone after 90 days',
+    rule: {
+      kind: 'keep',
+      reason: 'global read model of public data; the writer moves closed rows to gone',
+    },
+  },
+  {
+    table: 'public_companies',
+    register: 'with its roles; removed when it has no public role',
+    rule: {
+      kind: 'keep',
+      reason: 'global read model of public data; the writer deletes a company with no public role',
+    },
+  },
+  {
+    table: 'public_takedowns',
+    register: 'kept; lifted rows stay for the record',
+    rule: {
+      kind: 'keep',
+      reason: 'global record of a takedown request; lifting sets lifted_at, the row stays',
+    },
+  },
+  {
     table: 'start_roles',
     register: 'with its search row; deleted when the role closes',
     rule: { kind: 'keep', reason: 'global read model; deleted with its search row (cascade)' },
@@ -202,6 +226,30 @@ export const RETENTION_RULES: readonly TableRetention[] = [
   {
     table: 'start_role_cards',
     register: 'a view over start_roles and the posting tables: no copy is kept',
+    rule: {
+      kind: 'keep',
+      reason: 'a view: it stores nothing, its rows go with the tables it reads',
+    },
+  },
+  {
+    table: 'public_role_pages',
+    register: 'a view over the public projection tables: no copy is kept',
+    rule: {
+      kind: 'keep',
+      reason: 'a view: it stores nothing, its rows go with the tables it reads',
+    },
+  },
+  {
+    table: 'public_company_pages',
+    register: 'a view over the public projection tables: no copy is kept',
+    rule: {
+      kind: 'keep',
+      reason: 'a view: it stores nothing, its rows go with the tables it reads',
+    },
+  },
+  {
+    table: 'public_company_roles',
+    register: 'a view over the public projection tables: no copy is kept',
     rule: {
       kind: 'keep',
       reason: 'a view: it stores nothing, its rows go with the tables it reads',

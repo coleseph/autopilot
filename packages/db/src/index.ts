@@ -229,6 +229,7 @@ export * from './role-state.js';
 export * from './role-placement.js';
 export * from './job-roles-backfill.js';
 export * from './job-search.js';
+export { writePublicRoles } from './public-roles.js';
 export * from './job-search-query.js';
 export * from './job-search-view.js';
 export * from './saved-search-repo.js';

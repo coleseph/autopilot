@@ -271,6 +271,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-101 schema and security', () => {
         'autopilot_ops',
         'autopilot_ops_login',
         'autopilot_privacy_login',
+        'autopilot_public',
+        'autopilot_public_login',
         'autopilot_start_count',
         'autopilot_support',
         'autopilot_support_login',

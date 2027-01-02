@@ -12,6 +12,7 @@ import { chunks } from './batch.js';
 import { isStatedPay, paySql } from './pay.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import { idArray } from './processing-stages.js';
+import { writePublicRoles } from './public-roles.js';
 import { writeStartRoles, type StartRoleInput } from './start-roles.js';
 import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
@@ -359,6 +360,11 @@ export async function refreshRoleSearch(
     }
     changed += await writeRows(tx, rows);
     await writeStartRoles(tx, startInputs);
+    await writePublicRoles(
+      tx,
+      rows.map((r) => r.roleId),
+      hidden,
+    );
   }
   return changed;
 }
