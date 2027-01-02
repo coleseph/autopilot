@@ -12,6 +12,7 @@ import {
   clampScore,
   isApplicationId,
   nextStepOf,
+  ownSendLead,
   ownSendOffered,
   stateTone,
 } from '../../../../pipeline/view.js';
@@ -67,10 +68,7 @@ export default async function ApplicationPage({ params }: Props) {
           <SelfSentSection app={app} />
           {ownSendOffered(app) ? (
             <Card>
-              <p>
-                Automatic sending stopped for this application and nothing more is done on the site
-                for you. You can send it in your own browser.
-              </p>
+              <p>{ownSendLead(app)}</p>
               <p>
                 <Link href={`/applications/${app.id}/copy`}>{OWN_SEND_LABEL}</Link>
               </p>

@@ -7,7 +7,9 @@ import {
   columnOf,
   isApplicationId,
   isHandBack,
+  lastHandBackAfterClick,
   nextStepOf,
+  ownSendLead,
   ownSendOffered,
   stateTone,
   type NextStep,
@@ -88,6 +90,24 @@ describe('sending it yourself after the runner stopped (T-759)', () => {
       // CO-16: a posting under review is never opened to fill.
       expect(ownSendOffered({ state, postingUnderReview: true, handedBack: true })).toBe(false);
     }
+  });
+
+  it('T-759 AC 4: after an interruption that followed the click the person is told it may already have been sent', () => {
+    const stop = { fromState: 'auto_ready', toState: 'awaiting_review' } as const;
+    const cut = { fromState: 'submitting', toState: 'needs_you' } as const;
+    const back = { fromState: 'needs_you', toState: 'awaiting_review' } as const;
+    expect(lastHandBackAfterClick([stop])).toBe(false);
+    expect(lastHandBackAfterClick([cut, back])).toBe(true);
+    // The latest hand-back decides: a later stop before the click clicked nothing.
+    expect(lastHandBackAfterClick([cut, back, stop])).toBe(false);
+    expect(lastHandBackAfterClick([stop, cut, back])).toBe(true);
+    expect(lastHandBackAfterClick([back])).toBe(false);
+    const before = ownSendLead({ handedBackAfterClick: false });
+    const after = ownSendLead({ handedBackAfterClick: true });
+    expect(ownSendLead({})).toBe(before);
+    expect(before).not.toMatch(/already/u);
+    expect(after).toMatch(/may already have been sent/u);
+    expect(after).toMatch(/before you send it again/u);
   });
 
   it('T-759 AC 4: the hand-back is the stop before the click or the interruption after it, and no other move', () => {

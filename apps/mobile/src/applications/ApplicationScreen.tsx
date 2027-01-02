@@ -12,6 +12,7 @@ import {
   clampScore,
   loadApplication,
   nextStepOf,
+  ownSendLead,
   ownSendOffered,
   stateTone,
   type NextStep,
@@ -136,10 +137,7 @@ function OwnSend({
   return (
     <Card>
       <Stack gap="2">
-        <Text>
-          Automatic sending stopped for this application and nothing more is done on the site for
-          you. You can send it in your own browser.
-        </Text>
+        <Text>{ownSendLead(app)}</Text>
         <Button variant="secondary" onPress={onOpen}>
           {OWN_SEND_LABEL}
         </Button>

@@ -106,6 +106,27 @@ export function nextStepOf(
 
 export const OWN_SEND_LABEL = 'Send it yourself: the link and your answers';
 
+const OWN_SEND_LEAD =
+  'Automatic sending stopped for this application and nothing more is done on the site for you. You can send it in your own browser.';
+const OWN_SEND_LEAD_AFTER_CLICK =
+  "Automatic sending was interrupted after the form was submitted, so this may already have been sent. Check your email or the employer's site before you send it again.";
+
+/**
+ * The sentence above the link. After an interruption that followed the click the application may
+ * already be with the employer, so the person is told to check first (they could apply twice).
+ */
+export function ownSendLead(a: Pick<PipelineApplication, 'handedBackAfterClick'>): string {
+  return a.handedBackAfterClick === true ? OWN_SEND_LEAD_AFTER_CLICK : OWN_SEND_LEAD;
+}
+
+/** True when the latest hand-back in a timeline (oldest first) came after the click. */
+export function lastHandBackAfterClick(
+  moves: readonly { fromState: ApplicationState | null; toState: ApplicationState }[],
+): boolean {
+  const last = moves.filter((m) => isHandBack(m.fromState, m.toState)).at(-1);
+  return last?.fromState === 'submitting';
+}
+
 /**
  * T-759 AC 4: an automatic attempt was handed back to the person (the runner stopped at a visible
  * check, an emailed code or a login, or automatic sending is closed on that site). They can send
@@ -164,6 +185,8 @@ export interface PipelineApplication {
   readonly postingUnderReview: boolean;
   /** T-759: an automatic attempt was handed back to the person (see `ownSendOffered`). */
   readonly handedBack?: boolean;
+  /** T-759: the latest hand-back came after the click: it may already have been sent. */
+  readonly handedBackAfterClick?: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;

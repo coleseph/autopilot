@@ -48,6 +48,7 @@ CREATE FUNCTION app_record_pilot_measure(p_attempt uuid, p_image_bytes bigint, p
   SET app.push_token_claim = '' SET app.send_pilot = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = '' SET app.detail_request = '' SET app.invite_redeem = '' SET app.job_archive = '' SET app.drafted_recovery = '' SET app.employer_claims = ''
+  SET app.employer_listing = '' SET app.mail_gate = ''
 AS $$
 DECLARE
   v_owner uuid := (SELECT "pilot_user_id" FROM "send_pilot_owner");

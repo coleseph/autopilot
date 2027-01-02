@@ -342,6 +342,29 @@ describe('Application detail: sending it yourself (T-759)', () => {
     );
     await userEvent.press(await screen.findByRole('button', { name: OWN_SEND_LABEL }));
     expect(onNextStep).toHaveBeenCalledWith('copy', id(1));
+    expect(screen.queryByText(/may already have been sent/u)).toBeNull();
+  });
+
+  it('T-759 AC 4: after an interruption that followed the click, the phone warns that it may already have been sent', async () => {
+    const timeline = [
+      { at: '2026-12-11T10:00:00.000Z', fromState: null, toState: 'queued', actor: 'system' },
+      {
+        at: '2026-12-12T10:00:00.000Z',
+        fromState: 'submitting',
+        toState: 'needs_you',
+        actor: 'system',
+      },
+      {
+        at: '2026-12-12T11:00:00.000Z',
+        fromState: 'needs_you',
+        toState: 'awaiting_review',
+        actor: 'user',
+      },
+    ];
+    const r = rig({ [DETAIL]: { status: 200, body: detail('awaiting_review', { timeline }) } });
+    await r.mount(<ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={noop} />);
+    expect(await screen.findByText(/may already have been sent/u)).toBeTruthy();
+    expect(screen.getByRole('button', { name: OWN_SEND_LABEL })).toBeTruthy();
   });
 
   it('T-759 AC 4: an application that was never handed back has no such offer', async () => {
