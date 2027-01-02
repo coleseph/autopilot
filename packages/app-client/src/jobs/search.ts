@@ -8,11 +8,13 @@ import {
   JOB_SEARCH_SORTS,
   POSTED_WITHIN_DAYS,
   jobsSearch,
+  rolesApply,
   rolesGet,
   rolesHide,
   rolesMarked,
   rolesSave,
   callRoute,
+  ApiError,
   type JobSearchQuery,
   type RoleSummary,
 } from '@autopilot/contracts';
@@ -106,6 +108,32 @@ export function markRole(call: Call, roleId: string, kind: RoleMarkKind, on: boo
   );
 }
 
+/** Why Apply could not start from a search result, when the answer is about the job and not a failure. */
+export type ApplyRefusal = 'not_scored' | 'not_offered' | 'role_exists';
+
+/**
+ * Apply from a search result (T-962). It takes the same path as adding a job from For you, so it
+ * only works for a job we already scored for this profile. A job we have not scored, or one the queue
+ * would not offer, comes back as a refusal the screen can word, never as a failure.
+ */
+export function applyToRole(call: Call, profileId: string, roleId: string) {
+  return call(async (opts) => {
+    try {
+      const done = await callRoute(rolesApply, { params: { profileId, roleId } }, opts);
+      return { applied: true as const, created: done.created };
+    } catch (err) {
+      const why: ApplyRefusal | undefined =
+        err instanceof ApiError && err.body.error.code === 'conflict'
+          ? (['not_scored', 'not_offered', 'role_exists'] as const).find((c) =>
+              err.body.error.details?.some((d) => d.code === c),
+            )
+          : undefined;
+      if (why !== undefined) return { applied: false as const, why };
+      throw err;
+    }
+  });
+}
+
 /** The roles a person saved or hid, newest first, each read as a summary; a closed one is left out. */
 export function loadMarkedRoles(call: Call, kind: RoleMarkKind) {
   return call(async (opts) => {
@@ -119,6 +147,15 @@ export function loadMarkedRoles(call: Call, kind: RoleMarkKind) {
       more: roleIds.length - shown.length,
     };
   });
+}
+
+/**
+ * The ids of the roles a person saved, so a result can show "Saved" with the way back. A failed
+ * read is an empty set: the buttons then offer Save, and pressing it again changes nothing.
+ */
+export async function loadSavedRoleIds(call: Call): Promise<ReadonlySet<string>> {
+  const res = await call((opts) => callRoute(rolesMarked, { params: { kind: 'saved' } }, opts));
+  return res.ok ? new Set(res.value.roleIds) : new Set<string>();
 }
 
 /** A list reads this many roles at once; the rest is a count. */
@@ -172,6 +209,59 @@ export function loosenHint(q: JobSearchQuery): string {
   if (q.sponsorship !== undefined) return 'Try turning the visa filter off.';
   if (q.remote !== undefined) return 'Try more work styles.';
   return 'Try fewer or different words.';
+}
+
+const LOOSEN_KEYS = ['minPay', 'postedWithin', 'sponsorship', 'remote', 'seniority'] as const;
+export const LOOSEN_LABEL: Record<(typeof LOOSEN_KEYS)[number], string> = {
+  minPay: 'Lowest pay',
+  postedWithin: 'Posted within',
+  sponsorship: 'Visa help',
+  remote: 'Work style',
+  seniority: 'Level',
+};
+/** A loosening counts up to this many jobs; more than that reads "at least". */
+export const LOOSEN_COUNT_LIMIT = 50;
+
+export interface LoosenOption {
+  readonly key: (typeof LOOSEN_KEYS)[number];
+  readonly label: string;
+  /** Jobs that match once this filter is off; null when the count could not be read (no number is shown). */
+  readonly count: number | null;
+  /** True when there are more than `count`: shown as "at least N". */
+  readonly more: boolean;
+  /** The search with this filter off. */
+  readonly query: JobSearchQuery;
+}
+
+/**
+ * For an empty result: each filter that is on, with the number of jobs you would see without it. A
+ * number is a real search with that filter removed, never an estimate; a search that fails gives the
+ * option without a number, and a filter that would still give nothing is left out.
+ */
+export async function loosenOptions(call: Call, q: JobSearchQuery): Promise<LoosenOption[]> {
+  const active = LOOSEN_KEYS.filter((k) => q[k] !== undefined);
+  const found = await Promise.all(
+    active.map(async (key): Promise<LoosenOption> => {
+      const query = Object.fromEntries(
+        Object.entries(q).filter(([k]) => k !== key && k !== 'cursor'),
+      ) as JobSearchQuery;
+      const res = await call((opts) =>
+        callRoute(jobsSearch, { query: { ...query, limit: LOOSEN_COUNT_LIMIT } }, opts),
+      );
+      const base = { key, label: LOOSEN_LABEL[key], query };
+      return res.ok
+        ? { ...base, count: res.value.results.length, more: res.value.next !== null }
+        : { ...base, count: null, more: false };
+    }),
+  );
+  return found.filter((o) => o.count !== 0);
+}
+
+/** "12 jobs", "at least 50 jobs", or nothing when the count is unknown. */
+export function loosenCountText(o: Pick<LoosenOption, 'count' | 'more'>): string {
+  if (o.count === null) return '';
+  const n = o.count === 1 ? '1 job' : `${String(o.count)} jobs`;
+  return o.more ? `at least ${n}` : n;
 }
 
 /**

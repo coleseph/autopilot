@@ -29,6 +29,7 @@ import {
 import {
   IntroSaveError,
   completeIntroRequest,
+  failIntroRequest,
   loadIntroInputs,
   loadQueuedIntroRequest,
   lockQueuedIntroRequest,
@@ -232,6 +233,15 @@ async function run(deps: IntroDeps, req: IntroRequest): Promise<IntroOutcome> {
   );
   if (inputs === null) return { status: 'refused', reason: 'not_found' };
   return draftIntro(deps.gateway, req.userId, req.kind, inputs, words);
+}
+
+/** The workflow gave up on a request: close it as failed, which clears the person's words. */
+export async function closeFailedIntroRequest(
+  deps: IntroDeps,
+  req: { readonly userId: string; readonly requestId: string },
+): Promise<'failed'> {
+  await deps.data.withUserTx(req.userId, (tx) => failIntroRequest(tx, req.userId, req.requestId));
+  return 'failed';
 }
 
 export type IntroRequestOutcome = 'skipped' | 'ready' | 'off_length' | IntroRefusal;

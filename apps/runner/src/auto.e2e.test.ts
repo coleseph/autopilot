@@ -8,6 +8,8 @@
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { type BrowserDriver } from '@autopilot/ats-core';
 import { startFixtureServer, type FixtureServer } from '@autopilot/fixtures-ats';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { S3_VALUES, TYPED_VALUES } from '@autopilot/ats-adapters/testing';
@@ -145,6 +147,53 @@ describe('T-409 runner (fixture, ENV=test)', () => {
     expect(fake.log).toEqual(['bundle', 'intent', 'result']);
   });
 
+  it.each([
+    ['a visible check', 'challenge-captcha'],
+    ['a login page', 'challenge-login'],
+  ])(
+    'T-759 AC 4: %s ends the attempt with no action on the page and no request to click',
+    async (_what, variant) => {
+      const before = server.store.list().length;
+      const fake = fakeApi(await bundleFor(server, variant), {
+        allowed: true,
+        policyVersion: 'lane-v1',
+      });
+      const c = counting(opener(browser, { deployment, logger: quiet }));
+      const { result: out } = await runAttempt({
+        api: fake.api,
+        adapters,
+        open: c.open,
+        deployment,
+        logger: quiet,
+      });
+      expect(out.outcome).toBe('challenge');
+      expect(out.challenge).not.toBeNull();
+      expect(c.calls).toEqual([]);
+      expect(fake.log).toEqual(['bundle', 'result']);
+      expect(server.store.list().length).toBe(before);
+    },
+  );
+
+  it('T-759 AC 4: an emailed code after the click ends the attempt: the click is the last action on the page, and it is made once', async () => {
+    const fake = fakeApi(await bundleFor(server, 'challenge-email-code'), {
+      allowed: true,
+      policyVersion: 'lane-v1',
+    });
+    const c = counting(opener(browser, { deployment, logger: quiet }));
+    const { result: out } = await runAttempt({
+      api: fake.api,
+      adapters,
+      open: c.open,
+      deployment,
+      logger: quiet,
+    });
+    expect(out).toMatchObject({ outcome: 'challenge', challenge: 'email_code' });
+    // Nothing is typed, chosen or clicked once the code page shows.
+    expect(c.calls.at(-1)).toBe('click');
+    expect(fake.log).toEqual(['bundle', 'intent', 'result']);
+    expect(fake.log.filter((l) => l === 'intent')).toHaveLength(1);
+  });
+
   it('a bundle whose host disagrees with its URL is not trusted', async () => {
     const bundle = { ...(await bundleFor(server, 'standard')), targetHost: 'evil.example' };
     const fake = fakeApi(bundle, { allowed: true, policyVersion: 'lane-v1' });
@@ -171,6 +220,132 @@ describe('T-409 runner (fixture, ENV=test)', () => {
     });
     expect(out.outcome).toBe('failed');
     expect(fake.log.filter((l) => l === 'result')).toHaveLength(1);
+  });
+});
+
+describe('a bot check that could not load (ADR-0034, Security 2027-01-01 finding 1a)', () => {
+  const page = (body: string) =>
+    new Promise<{ url: string; close: () => void }>((resolve) => {
+      const site = createServer((_req, res) => {
+        res.setHeader('content-type', 'text/html');
+        res.end(`<!doctype html><title>form</title><form><input name="email"></form>${body}`);
+      });
+      site.listen(0, '127.0.0.1', () => {
+        const { port } = site.address() as AddressInfo;
+        resolve({ url: `http://127.0.0.1:${String(port)}/`, close: () => site.close() });
+      });
+    });
+
+  it('T-1022 AC 1: a page whose only trace of a check is a script we block is remembered as unclassified, by vendor name only', async () => {
+    const site = await page(
+      '<script src="https://www.google.com/recaptcha/api.js?render=k"></script>' +
+        '<script src="https://js.hcaptcha.com/1/api.js"></script>',
+    );
+    const opened = await opener(browser, { deployment, logger: quiet })(site.url, '127.0.0.1');
+    // The detectors see nothing on this page: without the memory it would read as no check.
+    expect(await greenhouse.verify(opened.driver)).toEqual([]);
+    expect([...opened.blockedChecks()].sort()).toEqual(['hcaptcha', 'recaptcha']);
+    await opened.close();
+    site.close();
+  });
+
+  it('a page that asks for no check, or for another blocked address, is not held back', async () => {
+    const site = await page('<script src="https://www.google.com/maps/embed.js"></script>');
+    const opened = await opener(browser, { deployment, logger: quiet })(site.url, '127.0.0.1');
+    expect(opened.blockedChecks()).toEqual([]);
+    await opened.close();
+    site.close();
+  });
+
+  /** The real page and runner, with the check reported as blocked from the nth time it is asked. */
+  const blockedFrom = (nth: number) => {
+    const c = counting(opener(browser, { deployment, logger: quiet }));
+    let asked = 0;
+    const open = async (url: string, host: string): Promise<OpenedPage> => {
+      const opened = await c.open(url, host);
+      return { ...opened, blockedChecks: () => ((asked += 1) >= nth ? ['recaptcha'] : []) };
+    };
+    return { open, calls: c.calls };
+  };
+
+  it.each([
+    ['when the page opens: no action on the page at all', 1],
+    ['after the fill: nothing is asked of the click gate', 2],
+    ['at the last look before the click: no permission is asked and nothing is clicked', 3],
+  ])('T-1022 AC 1: the run stops %s', async (_when, nth) => {
+    const fake = fakeApi(await bundleFor(server, 'standard'), {
+      allowed: true,
+      policyVersion: 'lane-v1',
+    });
+    const b = blockedFrom(nth);
+    const before = server.store.list().length;
+    const { result: out } = await runAttempt({
+      api: fake.api,
+      adapters,
+      open: b.open,
+      deployment,
+      logger: quiet,
+    });
+    expect(out).toMatchObject({ outcome: 'challenge', challenge: 'captcha' });
+    expect(fake.log).toEqual(['bundle', 'result']);
+    if (nth === 1) expect(b.calls).toEqual([]);
+    expect(server.store.list().length).toBe(before);
+    // The report names no vendor, address or page text: counts and enums only.
+    expect(JSON.stringify(fake.reported())).not.toMatch(/recaptcha|google/u);
+  });
+});
+
+describe('a bot check blocked around the click (Security on #1079, R1 to R3)', () => {
+  /** The real page and runner, with the check reported as blocked from the nth time it is asked. */
+  const blockedFrom = (nth: number, deadButton: boolean) => {
+    const c = counting(opener(browser, { deployment, logger: quiet }));
+    let asked = 0;
+    const open = async (url: string, host: string): Promise<OpenedPage> => {
+      const opened = await c.open(url, host);
+      // A dead button: the runner clicks, the page never answers, so nothing confirms the send.
+      const driver = deadButton
+        ? { ...opened.driver, click: () => Promise.resolve() }
+        : opened.driver;
+      return { ...opened, driver, blockedChecks: () => ((asked += 1) >= nth ? ['recaptcha'] : []) };
+    };
+    return { open, calls: c.calls };
+  };
+  const run = async (nth: number, deadButton = false) => {
+    const fake = fakeApi(await bundleFor(server, 'standard'), {
+      allowed: true,
+      policyVersion: 'lane-v1',
+    });
+    const b = blockedFrom(nth, deadButton);
+    const before = server.store.list().length;
+    const { result } = await runAttempt({
+      api: fake.api,
+      adapters,
+      open: b.open,
+      deployment,
+      logger: quiet,
+    });
+    return { result, log: fake.log, calls: b.calls, sent: server.store.list().length - before };
+  };
+
+  it('T-1022 AC 1: blocked while the permission was asked: the intent is marked, nothing is clicked, and the run reports a challenge', async () => {
+    // Asked when the page opens, after the fill, before the permission, and after it: the fourth.
+    const out = await run(4);
+    expect(out.result).toMatchObject({ outcome: 'challenge', challenge: 'captcha' });
+    expect(out.log).toEqual(['bundle', 'intent', 'result']);
+    expect(out.calls).not.toContain('click');
+    expect(out.sent).toBe(0);
+  });
+
+  it('T-1022 AC 1: blocked after the click on a page that confirms: the send stands and the report says a check was there', async () => {
+    const out = await run(5);
+    expect(out.result).toMatchObject({ outcome: 'submitted', challenge: 'captcha' });
+    expect(out.sent).toBe(1);
+  });
+
+  it('T-1022 AC 1: blocked after the click on a page that does not confirm: the report stays failed, not a challenge', async () => {
+    const out = await run(5, true);
+    expect(out.result.outcome).toBe('failed');
+    expect(out.sent).toBe(0);
   });
 });
 

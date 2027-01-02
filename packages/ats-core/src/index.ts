@@ -5,6 +5,7 @@ export * from './form/cover-slot.js';
 export * from './form/signature.js';
 export * from './dom/snapshot.js';
 export * from './dom/challenges.js';
+export * from './dom/check-hosts.js';
 export * from './plan/types.js';
 export * from './plan/auto.js';
 export * from './plan/build.js';

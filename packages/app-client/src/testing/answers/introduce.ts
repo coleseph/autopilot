@@ -23,5 +23,6 @@ export const fakeAnswers: readonly [RegExp, unknown][] = [
   [/^GET \/v1\/intro-answers$/u, { versions: [VERSION], requests: [REQUEST] }],
   [/^POST \/v1\/intro-answers\/requests$/u, REQUEST],
   [/^POST \/v1\/intro-answers\/[^/]+\/edit$/u, { ...VERSION, edited: true }],
+  [/^DELETE \/v1\/intro-answers\/requests\/[^/]+$/u, { ok: true }],
   [/^DELETE \/v1\/intro-answers\/[^/]+$/u, { ok: true }],
 ];

@@ -6,6 +6,7 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkStepBundle } from '@autopilot/ats-adapters/step-bundle-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildExtension } from '../scripts/build.js';
 
@@ -16,7 +17,6 @@ const FORBIDDEN = [
   'new SubmitEvent',
   'onMessageExternal',
   'externally_connectable',
-  'executeScript',
   'eval(',
   'new Function(',
   'localStorage',
@@ -73,6 +73,21 @@ describe('built bundles (T-408 §8)', () => {
     }
   });
 
+  it('T-754 D13: one injection, in the background, of a file into the isolated world', () => {
+    for (const [name, text] of Object.entries(files)) {
+      const sites = text.split('executeScript(').length - 1;
+      expect(sites, name).toBe(name === 'background.js' ? 1 : 0);
+    }
+    const bg = files['background.js'] ?? '';
+    const call = bg.slice(bg.indexOf('executeScript('), bg.indexOf('executeScript(') + 200);
+    expect(call).toMatch(
+      /^executeScript\(\{\s*target: \{ tabId\w*(: tabId\w*)?, frameIds: \[0\] \},\s*files: \[`\$\{kind\}\/\$\{script\}\.js`\],\s*world: "ISOLATED"/,
+    );
+    // The call takes files only: never a function, a string of code or the page's own world.
+    expect(call.slice(0, call.indexOf('});'))).not.toMatch(/\bfunc\b|\bcode\b|\bargs\b/);
+    expect(bg).not.toMatch(/world: "MAIN"|registerContentScripts|insertCSS/);
+  });
+
   it('the panel and background never click or dispatch events on a page (T-732 part 3)', () => {
     for (const name of ['panel.js', 'background.js']) {
       const text = files[name] ?? '';
@@ -112,5 +127,54 @@ describe('built bundles (T-408 §8)', () => {
   it('the prod build target and origins are fixed at build time', () => {
     expect(files['background.js']).toContain('"https://api.autopilot.example"');
     expect(files['background.js']).not.toContain('__AUTOPILOT_BUILD_TARGET__');
+  });
+});
+
+/** T-754 AC 1: each built step and watch script keeps the limits of ADR-0040 (checkStepBundle). */
+describe('built step and watch scripts (T-754 part 4)', () => {
+  let dir = '';
+  const scripts: Record<string, string> = {};
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'ext-step-'));
+    await buildExtension({
+      target: 'test',
+      apiOrigin: 'http://127.0.0.1:4000',
+      appOrigin: 'http://127.0.0.1:3000',
+      filesOrigin: 'http://127.0.0.1:4566',
+      version: '0.1.0',
+      outDir: dir,
+    });
+    for (const kind of ['step', 'watch'])
+      for (const f of readdirSync(join(dir, kind)))
+        scripts[`${kind}/${f}`] = readFileSync(join(dir, kind, f), 'utf8');
+  }, 120_000);
+
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("a test build ships the fixture's two scripts and nothing else", () => {
+    expect(Object.keys(scripts).sort()).toEqual(['step/fixture.js', 'watch/fixture.js']);
+  });
+
+  it.each(['step/fixture.js', 'watch/fixture.js'])('%s keeps every limit', (name) => {
+    const kind = name.startsWith('step/') ? 'step' : 'watch';
+    expect(checkStepBundle(scripts[name] ?? '', kind)).toEqual([]);
+  });
+
+  it('they reach no content script, no form executor and no schema library', () => {
+    for (const [name, text] of Object.entries(scripts)) {
+      for (const needle of ['src/content/', 'ats-core/src/run/', 'node_modules/', 'zod'])
+        expect(text.includes(needle), `${needle} in ${name}`).toBe(false);
+      expect(text.length, name).toBeLessThan(120_000);
+    }
+  });
+
+  it('the one listener the step script leaves reports a trusted press only (D17)', () => {
+    const step = scripts['step/fixture.js'] ?? '';
+    expect(step.match(/addEventListener\(/g)).toHaveLength(1);
+    expect(step).toMatch(/if \(e\.isTrusted\) report\(\)/);
+    expect(step).toContain('addEventListener("click", onPress, { capture: true, passive: true })');
   });
 });

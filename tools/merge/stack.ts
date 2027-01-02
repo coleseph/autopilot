@@ -83,25 +83,34 @@ function prepared(onto: string, sha: string): string | undefined {
   return made;
 }
 
-/** Whether the unused exports at `ref` are within the budget there. */
-function exportsFit(ref: string): boolean {
+/** Budgets that each pull request can keep alone and two can break together. */
+const BUDGETS = [
+  { script: 'tools/ci/unused-exports.ts', what: 'the unused exports are' },
+  { script: 'tools/ci/lint-size.ts', what: 'the long files and functions are' },
+] as const;
+
+/** Whether the tree at `ref` passes one of its own budget checks. */
+function within(script: string, ref: string): boolean {
   git(['checkout', '-q', '-f', '--detach', ref]);
-  const check = ['--experimental-strip-types', '--no-warnings', 'tools/ci/unused-exports.ts'];
   // A tree without the check has nothing to fail.
-  return !existsSync(check[2] ?? '') || spawnSync(process.execPath, check).status === 0;
+  if (!existsSync(script)) return true;
+  const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', script], {
+    encoding: 'utf8',
+  });
+  if (run.status !== 0) console.log(run.stderr.trim());
+  return run.status === 0;
 }
 
 /**
- * Why `now` fails although the train without its last car passes, or undefined. Both are cheap to see
- * here, and cost a train a full round otherwise (clash.ts).
+ * Why `now` fails although the train without its last car passes, or undefined. It is cheap to see
+ * here, and costs a train a full round otherwise (clash.ts).
  */
 function clash(main: string, before: string, now: string): string | undefined {
   const known = new Set(openGates(main, before, before));
   const open = openGates(main, now, now).filter((g) => !known.has(g));
   if (open.length > 0) return `a gate is not pinned with the ones ahead of it: ${open.join(', ')}`;
-  return !exportsFit(now) && exportsFit(before)
-    ? 'the unused exports are over the budget with the ones ahead of it'
-    : undefined;
+  const over = BUDGETS.find((b) => !within(b.script, now) && within(b.script, before));
+  return over && `${over.what} over the budget with the ones ahead of it`;
 }
 
 /** The train's last commit. The cars that do not fit are left off. */

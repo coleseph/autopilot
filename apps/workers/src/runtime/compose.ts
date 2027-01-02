@@ -42,9 +42,14 @@ import {
 } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
-import { runCrawlMeasures, type CrawlMeasuresDeps } from '../crawl/measures.js';
+import {
+  runCrawlMeasures,
+  runRetiredBoardClose,
+  type CrawlMeasuresDeps,
+} from '../crawl/measures.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
 import { runExtensionSweep, type ExtensionSweepDeps } from '../send/extension-sweep.js';
+import { runFillHealth, type FillHealthDeps } from '../send/fill-health.js';
 import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
@@ -123,10 +128,7 @@ type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
 type ReadyReminderInput = z.infer<typeof ReadyReminderSchema>;
 
 /** Topics with no consumer yet, each with the item that adds one. */
-export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
-  'workflow.submit':
-    'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
-});
+export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({});
 
 type Def<I> = WorkflowDefinition<I>;
 
@@ -298,6 +300,8 @@ export interface WorkerWiring {
   /** T-959 part 2: the daily send route health measure. */
   readonly routeHealth?: RouteHealthDeps;
   readonly extensionSweep?: ExtensionSweepDeps;
+  /** T-754 D16: the monitor that closes a fill switch; never opens one. */
+  readonly fillHealth?: FillHealthDeps;
   /** Copy of the audit trail to the Object Lock store (CO-20); present only with the bucket and key. */
   readonly auditExport?: AuditExportDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
@@ -664,7 +668,11 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
       ? {
           'crawl.measures': {
             run: async () => {
-              await runCrawlMeasures(w.crawlMeasures as CrawlMeasuresDeps);
+              try {
+                await runCrawlMeasures(w.crawlMeasures as CrawlMeasuresDeps);
+              } finally {
+                await runRetiredBoardClose(w.crawlMeasures as CrawlMeasuresDeps);
+              }
             },
           },
         }
@@ -692,6 +700,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'send.extension_sweep': {
             run: async () => {
               await runExtensionSweep(w.extensionSweep as ExtensionSweepDeps);
+            },
+          },
+        }
+      : {}),
+    ...(w.fillHealth
+      ? {
+          'send.fill_health': {
+            run: async () => {
+              await runFillHealth(w.fillHealth as FillHealthDeps);
             },
           },
         }

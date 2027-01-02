@@ -357,6 +357,7 @@ describe('the tab of its own (T-957 D10)', () => {
     const r = rig();
     const got: Record<string, unknown> = {};
     r.answers['fill.start'] = async () => {
+      got['busy'] = r.send.busy();
       got['ready'] = await r.ready();
       got['plan'] = await r.say({ type: 'plan.request' });
       got['file'] = await r.say({ type: 'file.request', fileId: FILE });
@@ -370,7 +371,9 @@ describe('the tab of its own (T-957 D10)', () => {
       return { ok: true };
     };
     await r.send.tick();
+    expect(r.send.busy()).toBe(false);
     expect(got).toMatchObject({
+      busy: true,
       ready: { reply: { fill: false } },
       plan: { reply: { type: 'plan', plan: { ats: 'greenhouse' } } },
       file: { reply: { type: 'file', base64: 'QUJD' } },

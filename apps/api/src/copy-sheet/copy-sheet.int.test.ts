@@ -1,5 +1,6 @@
 /** T-732 copy sheet on real Postgres: manual lane only, S3 hidden on the sheet, one audited reveal per request, one shared hourly budget. */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
+import type { ApplicationEvent, TransitionReason } from '@autopilot/contracts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { UserKey } from '@autopilot/crypto';
 import { applyTransition, saveApplicationDraft, type DataAccess } from '@autopilot/db';
@@ -264,6 +265,70 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
       (await call(B, `/v1/applications/${manual}/copy-sheet/${ids.sig_vet}`, { stepUp: true }))
         .statusCode,
     ).toBe(404);
+  });
+
+  it('T-759 AC 4: an application the runner stopped serves the link and the prepared answers, and marks nothing as sent', async () => {
+    const job = await one('SELECT job_id AS id FROM applications WHERE id = $1', [manual]);
+    const before = await one(
+      "INSERT INTO applications (user_id, job_id, state, lane, ats) VALUES ($1,$2,'queued','auto','greenhouse') RETURNING id",
+      [A, job],
+    );
+    const after = await one(
+      "INSERT INTO applications (user_id, job_id, state, lane, ats) VALUES ($1,$2,'queued','auto','greenhouse') RETURNING id",
+      [A, job],
+    );
+    const move = (applicationId: string, event: ApplicationEvent, reason?: TransitionReason) =>
+      data.withUserTx(A, (tx) =>
+        applyTransition(tx, {
+          applicationId,
+          event,
+          actor: 'system',
+          trace: testTraceOrigin(),
+          ...(reason === undefined ? {} : { reason }),
+        }),
+      );
+    for (const id of [before, after]) {
+      for (const event of ['start_draft', 'draft_ready', 'route_to_lane'] as const)
+        await move(id, event);
+      await data.withUserTx(A, (tx) =>
+        saveApplicationDraft(tx, {
+          trace: testTraceOrigin(),
+          userId: A,
+          applicationId: id,
+          resume: { summary: null, sections: [], skills: [] },
+          citedFactIds: [],
+          fieldLabels: { sig_why: 'Why us?' },
+        }),
+      );
+      await tdb.pool.query(
+        `INSERT INTO application_answers (user_id, application_id, field_signature, intent_key, decision, status, answer_ref, value)
+         VALUES ($1,$2,'sig_why',NULL,'derive','ready',NULL,'I like the product.')`,
+        [A, id],
+      );
+      // Ready for the runner: no sheet, the application is not the person's to send.
+      expect((await call(A, `/v1/applications/${id}/copy-sheet`)).statusCode).toBe(409);
+    }
+    // A visible check or a login before the click: handed back for one click of the person's own.
+    await move(before, 'demote_lane', 'captcha_or_login_wall');
+    // A check after the click (an emailed code): interrupted, then the person says they looked.
+    await move(after, 'start_submit');
+    await move(after, 'submit_interrupted', 'submit_interrupted');
+    expect((await call(A, `/v1/applications/${after}/copy-sheet`)).statusCode).toBe(409);
+    await move(after, 'resolve_needs_you');
+    for (const id of [before, after]) {
+      const res = await call(A, `/v1/applications/${id}/copy-sheet`);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toMatchObject({
+        postingUrl: 'https://jobs.example.test/1',
+        rows: [{ kind: 'text', label: 'Why us?', value: 'I like the product.' }],
+      });
+      expect((await call(B, `/v1/applications/${id}/copy-sheet`)).statusCode).toBe(404);
+      const state = await tdb.pool.query<{ state: string; lane: string }>(
+        'SELECT state, lane FROM applications WHERE id = $1',
+        [id],
+      );
+      expect(state.rows[0]).toEqual({ state: 'awaiting_review', lane: 'one_tap' });
+    }
   });
 
   it('needs step-up to show a hidden field, then returns it and writes one audit row', async () => {

@@ -62,6 +62,26 @@ export async function questionAnswerRows(
   return rows.map((r) => ({ ...r, family: r.family as QuestionAnswerFamilyRow }));
 }
 
+/**
+ * Every saved answer of the user, newest first (T-754: a form we cannot read ahead of time, so the
+ * browser is given the keys and compares them there). RLS scopes them to the user. Bounded.
+ */
+export async function allQuestionAnswerRows(tx: Tx, limit = 2000): Promise<QuestionAnswerRow[]> {
+  const rows = await tx
+    .select({
+      questionKey: questionAnswers.questionKey,
+      family: questionAnswers.family,
+      value: questionAnswers.value,
+      companyId: questionAnswers.companyId,
+      reuseEverywhere: questionAnswers.reuseEverywhere,
+      confirmedAt: questionAnswers.confirmedAt,
+    })
+    .from(questionAnswers)
+    .orderBy(sql`${questionAnswers.confirmedAt} desc, ${questionAnswers.id} desc`)
+    .limit(limit);
+  return rows.map((r) => ({ ...r, family: r.family as QuestionAnswerFamilyRow }));
+}
+
 export async function deleteQuestionAnswerRow(
   tx: Tx,
   questionKey: string,

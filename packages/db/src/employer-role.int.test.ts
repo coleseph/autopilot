@@ -299,9 +299,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer role catalogue', () 
       await conn.query('BEGIN');
       await conn.query("SELECT set_config('role', 'autopilot_employer', true)");
       const open: string[] = [];
+      // A view that cannot be written answers "cannot delete from view" before any grant is asked (T-865's card view).
+      const views = new Set(
+        (
+          await db.pool.query<{ t: string }>(
+            "SELECT c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'v'",
+          )
+        ).rows.map((r) => r.t),
+      );
       for (const t of closed()) {
         if ((await state(`SELECT 1 FROM "${t}" LIMIT 1`)) !== PERMISSION_DENIED) open.push(t);
-        if ((await state(`DELETE FROM "${t}"`)) !== PERMISSION_DENIED) open.push(`${t} (delete)`);
+        if (!views.has(t) && (await state(`DELETE FROM "${t}"`)) !== PERMISSION_DENIED)
+          open.push(`${t} (delete)`);
       }
       expect(open).toEqual([]);
       for (const other of [
