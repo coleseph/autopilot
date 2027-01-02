@@ -12108,6 +12108,10 @@
                             "additionalProperties": false
                           },
                           "lane": { "type": "string", "enum": ["auto", "one_tap", "manual"] },
+                          "sendHow": {
+                            "type": "string",
+                            "enum": ["send_for_you", "fill_you_submit", "fill_steps", "cannot_fill"]
+                          },
                           "laneReasons": {
                             "type": "array",
                             "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,40}$" }
@@ -12172,6 +12176,7 @@
                           "fit",
                           "strength",
                           "lane",
+                          "sendHow",
                           "laneReasons",
                           "ageDays",
                           "ghostScore",
