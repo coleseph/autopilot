@@ -81,7 +81,11 @@ describe('SubmitGate truth table', () => {
         const { gate, laneRecheck } = gateFor(deployment, lane);
         const d = await gate.check(req(url, challenge));
         expect(d.allowed).toBe(false);
-        if (!d.allowed) expect(['non_prod_environment', 'invalid_target']).toContain(d.reason);
+        // T-754 D2: a person-sends system is refused by name before the environment is looked at.
+        if (!d.allowed)
+          expect(['non_prod_environment', 'invalid_target', 'person_sends_system']).toContain(
+            d.reason,
+          );
         expect(laneRecheck).not.toHaveBeenCalled();
       },
     );
@@ -120,7 +124,8 @@ describe('SubmitGate truth table', () => {
     it.each([
       [TARGETS.fixture, 'auto', false, 'fixture_target_in_prod'],
       [TARGETS.greenhouseHttp, 'auto', false, 'insecure_target'],
-      [TARGETS.workday, 'auto', false, 'ats_not_allowlisted'],
+      // T-754 D2: a system where the person sends is refused by name, before the allowlist.
+      [TARGETS.workday, 'auto', false, 'person_sends_system'],
       [TARGETS.other, 'auto', false, 'ats_not_allowlisted'],
       [TARGETS.garbage, 'auto', false, 'invalid_target'],
       [TARGETS.greenhouse, 'auto', true, 'challenge_present'],

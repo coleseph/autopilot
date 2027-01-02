@@ -62,6 +62,8 @@ export class PlatformStack extends Stack {
   public autoLaneStack: NestedStack | undefined;
   public readonly adminEndpoint: AdminEndpoint | undefined;
   public readonly attemptApi: AttemptApiEndpoint | undefined;
+  /** T-759: the runner and its network, where the lane is deployed (the launcher's settings). */
+  public autoRunner: { readonly runner: AutoRunner; readonly network: RunnerNetwork } | undefined;
   public readonly cache: Cache;
   /** The no-egress resume extractor (T-203); the general workers invoke it. */
   public readonly resumeSandbox: ResumeSandbox;
@@ -258,6 +260,7 @@ export class PlatformStack extends Stack {
       });
       runner.allowLogDelivery(this.storage.accessLogs);
       runner.grantLauncher(this.compute.taskRoles.workers, this.compute.cluster, this.keys.secrets);
+      this.autoRunner = { runner, network: runnerNetwork };
     }
 
     this.edge = new Edge(this, 'Edge', {

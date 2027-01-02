@@ -6,7 +6,14 @@
  * number of jobs. Whatever is left when the signal aborts or the batches run out rolls to the next
  * run. Nothing here reads a search's name; the alerts it records are the only output.
  */
-import { dueSavedSearches, indexCeiling, matchSavedSearch, type DataAccess } from '@autopilot/db';
+import {
+  dueBoardSearches,
+  dueSavedSearches,
+  indexCeiling,
+  matchSavedSearch,
+  refreshSearchBoards,
+  type DataAccess,
+} from '@autopilot/db';
 import { currentOrigin } from '@autopilot/observability';
 
 /** Searches handled in one transaction. */
@@ -61,4 +68,34 @@ export async function runSavedSearchMatch(
     if (out.due < batch) break;
   }
   return { batches, searches, skipped, alerts };
+}
+
+/**
+ * Lists again the boards of live searches not looked at for a day (T-963): `app_crawl_board_demand`
+ * counts them as in demand. 100 searches to a transaction; the run ends when nothing is due, the
+ * batch cap is met or the signal aborts. Returns how many searches it listed.
+ */
+export async function runSavedSearchBoards(
+  deps: SavedSearchMatchDeps,
+  opts: { readonly signal?: AbortSignal } = {},
+): Promise<number> {
+  const batch = Math.min(deps.batch ?? SAVED_SEARCH_BATCH, 100);
+  const now = deps.now ?? (() => new Date());
+  const request = {
+    scope: 'saved_search_match',
+    reason: 'list the boards of saved searches for crawl demand',
+    trace: currentOrigin(),
+  } as const;
+  let done = 0;
+  for (let i = 0; i < (deps.maxBatches ?? SAVED_SEARCH_MAX_BATCHES); i += 1) {
+    if (opts.signal?.aborted === true) break;
+    const n = await deps.data.withSystemTx(request, async (tx) => {
+      const due = await dueBoardSearches(tx, batch, now());
+      for (const s of due) await refreshSearchBoards(tx, s, now());
+      return due.length;
+    });
+    done += n;
+    if (n < batch) break;
+  }
+  return done;
 }

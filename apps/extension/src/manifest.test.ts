@@ -37,15 +37,9 @@ describe('extension manifest (T-408 §3)', () => {
       filesOrigin: 'https://files.autopilot.example',
       version: '1',
     });
-    for (const p of [
-      'scripting',
-      'tabs',
-      'webRequest',
-      'cookies',
-      '<all_urls>',
-      'debugger',
-      'management',
-    ]) {
+    // `scripting` is pinned on its own below (T-754 D13): only with a step script to inject.
+    if (target === 'prod') expect(m.permissions).not.toContain('scripting');
+    for (const p of ['tabs', 'webRequest', 'cookies', '<all_urls>', 'debugger', 'management']) {
       expect(m.permissions).not.toContain(p);
       expect(m.host_permissions).not.toContain(p);
     }
@@ -164,5 +158,25 @@ describe('extension manifest (T-408 §3)', () => {
         version: '1.x',
       }),
     ).toThrow();
+  });
+});
+
+describe('T-754 D13: the step script permission', () => {
+  const test = manifestFor({
+    target: 'test',
+    apiOrigin: 'http://127.0.0.1:4000',
+    filesOrigin: 'http://127.0.0.1:4566',
+    version: '0.0.1',
+  });
+
+  it('production asks for nothing new while no system has a step spec', () => {
+    expect(prod.permissions).not.toContain('scripting');
+    expect(prod.optional_host_permissions).toBeUndefined();
+  });
+
+  it("a build with the fixture's step script has scripting and no content script for it", () => {
+    expect(test.permissions).toEqual([...PERMISSIONS, 'scripting']);
+    expect(test.optional_host_permissions).toBeUndefined();
+    for (const c of test.content_scripts) expect(c.js.join()).not.toContain('step/');
   });
 });

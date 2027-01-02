@@ -8,6 +8,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DATABASE_URL } from './__tests__/db.js';
 import { ids, useEmployerWorld } from './__tests__/employer-world.js';
 
+/** A fixed-offset zone in which it is 12:00 now (Etc/GMT signs are inverted). */
+function middayZone(now: Date = new Date()): string {
+  const offset = 12 - now.getUTCHours();
+  if (offset === 0) return 'Etc/GMT';
+  return offset > 0 ? `Etc/GMT-${offset}` : `Etc/GMT+${-offset}`;
+}
+
 describe.skipIf(DATABASE_URL === undefined)('T-837 booking and the waitlist', () => {
   const world = useEmployerWorld();
   let admin: pg.Pool;
@@ -43,10 +50,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 booking and the waitlist', ()
   const book = (u: string, slot: string) => call(u, 'event_book($1)', [slot]);
   const UUID = /^[0-9a-f-]{36}$/;
 
+  /** A slot that starts `startsInMinutes` after the event does. */
   async function slot(booth: string, startsInMinutes: number): Promise<string> {
     const id = randomUUID();
     await admin.query(
-      `INSERT INTO event_slots (id, event_id, booth_id, starts_at) VALUES ($1, $2, $3, now() + ($4 || ' minutes')::interval)`,
+      `INSERT INTO event_slots (id, event_id, booth_id, starts_at) SELECT $1::uuid, $2::uuid, $3::uuid, starts_at + ($4 || ' minutes')::interval FROM events WHERE id = $2`,
       [id, EV, booth, String(startsInMinutes)],
     );
     return id;
@@ -226,6 +234,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-837 booking and the waitlist', ()
 
   it('gives the 10-minute window on the day, skips someone who cancelled their registration, and hides the queue of others', async () => {
     await setTimes('2 hours', null, null, null);
+    // "On the day" is the event's local day, so put the zone where it is midday now: a fixed zone
+    // made this test fail in the two hours before that zone's midnight.
+    await admin.query('UPDATE events SET time_zone = $1 WHERE id = $2', [middayZone(), EV]);
     const s = await slot(booths[0], 30);
     const bk = await book(users[0], s);
     await call(users[1], 'event_waitlist_join($1)', [s]);

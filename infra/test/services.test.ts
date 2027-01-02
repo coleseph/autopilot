@@ -547,6 +547,31 @@ describe('services stack', { timeout: 60_000 }, () => {
         expect(() => loadWorkerConfig(envOf(svc))).not.toThrow();
       expect(() => loadWorkerConfig(envOf('gmailWorkers', false, true))).not.toThrow();
     });
+    it('T-759: the general workers boot with the runner launcher settings, and no other process gets them', () => {
+      const autoRunner = {
+        cluster: 'autopilot-dev',
+        taskFamily: 'autopilot-dev-auto-runner',
+        subnetsJson: JSON.stringify({
+          greenhouse: ['subnet-0a1b2c3d4e5f60001'],
+          lever: ['subnet-0a1b2c3d4e5f60002'],
+          ashby: ['subnet-0a1b2c3d4e5f60003'],
+        }),
+        securityGroup: 'sg-0a1b2c3d4e5f60004',
+        handoffBucket: 'autopilot-dev-runner-handoff',
+        kmsKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/secrets',
+      };
+      const withLane = { ...inputs, autoRunner };
+      const names = (env: Record<string, string>): string[] =>
+        Object.keys(env).filter((k) => k.startsWith('AUTO_RUNNER_'));
+      const workers = { ...envOf('workers'), ...plainEnvironment('workers', withLane) };
+      expect(names(workers)).toHaveLength(6);
+      const cfg = loadWorkerConfig(workers);
+      expect(cfg.AUTO_RUNNER_TASK_DEFINITION).toBe('autopilot-dev-auto-runner');
+      // Where the lane is not deployed the workers carry none of it.
+      expect(names(envOf('workers'))).toEqual([]);
+      for (const svc of ['api', 'privacyWorkers', 'crawlWorkers', 'admin'] as const)
+        expect(names(plainEnvironment(svc, withLane)), svc).toEqual([]);
+    });
     it('each process connects as exactly its own database login (CO-18)', () => {
       const user = (env: Record<string, string>): string =>
         decodeURIComponent(new URL(env.DATABASE_URL ?? '').username);

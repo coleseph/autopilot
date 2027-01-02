@@ -11,6 +11,7 @@
  */
 import { ADAPTER_HOSTS } from '@autopilot/ats-adapters';
 import { BUILD_TARGETS, LOOPBACK_HOSTS, isBlockedHost, type BuildTarget } from './hosts.js';
+import { optionalStepOrigins, STEP_SYSTEMS_BUILT, stepScriptsFor } from './step-hosts.js';
 
 export const PERMISSIONS = [
   'storage',
@@ -50,6 +51,8 @@ export interface ExtensionManifest {
   readonly minimum_chrome_version: string;
   readonly permissions: readonly string[];
   readonly host_permissions: readonly string[];
+  /** T-754 D13: the hosts of systems where the person sends, asked for on a press in the panel. */
+  readonly optional_host_permissions?: readonly string[];
   readonly background: { readonly service_worker: string; readonly type: 'module' };
   readonly side_panel: { readonly default_path: string };
   readonly action: { readonly default_title: string };
@@ -78,6 +81,21 @@ export function apiMatchPattern(apiOrigin: string, target: BuildTarget): string 
   return originMatchPattern(apiOrigin, target, 'apiOrigin');
 }
 
+/**
+ * T-754 D13: `scripting` only in a build that ships a step script (every non-prod build carries the
+ * fixture's); production gets it with the first system of part 5. No content script is registered
+ * for these systems: the step script is injected by file on the person's press.
+ */
+function stepPermissions(target: BuildTarget): { permissions: string[] } {
+  const scripted = stepScriptsFor(target).length > 0;
+  return { permissions: [...PERMISSIONS, ...(scripted ? ['scripting'] : [])] };
+}
+
+function optionalHosts(): { optional_host_permissions?: string[] } {
+  const origins = optionalStepOrigins(STEP_SYSTEMS_BUILT);
+  return origins.length === 0 ? {} : { optional_host_permissions: origins };
+}
+
 export function manifestFor(input: ManifestInput): ExtensionManifest {
   const { target } = input;
   if (!(BUILD_TARGETS as readonly string[]).includes(target)) throw new Error('unknown target');
@@ -97,8 +115,9 @@ export function manifestFor(input: ManifestInput): ExtensionManifest {
     description:
       'Fills job applications you approved. You press Submit, unless you turned on automatic sending.',
     minimum_chrome_version: '116',
-    permissions: [...PERMISSIONS],
+    ...stepPermissions(target),
     host_permissions: [...new Set(hostPermissions)],
+    ...optionalHosts(),
     background: { service_worker: 'background.js', type: 'module' },
     side_panel: { default_path: 'sidepanel.html' },
     action: { default_title: 'Autopilot' },

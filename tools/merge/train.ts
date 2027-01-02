@@ -23,6 +23,10 @@ export interface Car {
   readonly number: number;
   readonly sha: string;
 }
+/** A car whose own test files failed on the train (own-test.ts). */
+export interface SetAside extends Car {
+  readonly tests: readonly string[];
+}
 export interface Train {
   readonly head: string;
   readonly base: string;
@@ -136,15 +140,21 @@ export type TrainStep =
   | { readonly do: 'drop'; readonly why: string }
   /** The combination fails. Try the first half; the rest rides later. */
   | { readonly do: 'halve'; readonly cars: readonly Car[] }
+  /** These bring the test that failed (own-test.ts). The others start again without them. */
+  | { readonly do: 'set aside'; readonly cars: readonly SetAside[] }
   /** One pull request fails on the current main all by itself. */
   | { readonly do: 'reject'; readonly car: Car };
 
-/** `ready` holds the head commit of every pull request that may still land, by number. */
+/**
+ * `ready` holds the head commit of every pull request that may still land, by number. `blamed` is asked
+ * only when a train of several failed.
+ */
 export function nextStep(
   train: Train,
   main: string,
   ready: ReadonlyMap<number, string>,
   tests: () => TestResult,
+  blamed: () => readonly SetAside[] = () => [],
 ): TrainStep {
   if (train.stray !== undefined)
     return { do: 'drop', why: `it holds a commit the queue did not make: ${train.stray}` };
@@ -159,6 +169,8 @@ export function nextStep(
   if (result === 'success') return { do: 'land' };
   if (result === 'cancelled') return { do: 'drop', why: 'its tests were cancelled' };
   if (train.cars.length === 1) return { do: 'reject', car: first };
+  const cars = blamed();
+  if (cars.length > 0) return { do: 'set aside', cars };
   return { do: 'halve', cars: train.cars.slice(0, Math.ceil(train.cars.length / 2)) };
 }
 
@@ -181,8 +193,29 @@ export function failedOnce(workflow: string, sha: string): number | undefined {
   return run?.run_attempt === 1 ? run.id : undefined;
 }
 
+/** Jobs that read the code only, so a second run says the same, and waiting for the slow ones tells nothing new. */
+const READS_ONLY = ['typecheck', 'lint'];
+
+/**
+ * Whether one of them found something wrong. Its own step has to be the one that failed: a download in
+ * the steps before it may still work the next time.
+ */
+export const foundWrong = (jobs: readonly Pick<github.Job, 'name' | 'steps'>[]): boolean =>
+  jobs.some(
+    (j) =>
+      READS_ONLY.includes(j.name) &&
+      j.steps.some((s) => s.conclusion === 'failure' && /^Run (pnpm|python3) /u.test(s.name)),
+  );
+
+/** `foundWrong` for the run of `ci` on a commit, finished or not. */
+function isBroken(sha: string): boolean {
+  const run = github.runOf('ci.yml', sha);
+  return run !== undefined && run.conclusion !== 'success' && foundWrong(github.jobsOf(run.id));
+}
+
 /** Starts the tests that have not started, or failed only once, and says how they stand. */
 export function testTrain(sha: string): TestResult {
+  if (isBroken(sha)) return 'failure';
   return combine(
     TESTS.map((w) => {
       const again = failedOnce(w, sha);
@@ -217,13 +250,6 @@ export function dropTrain(train: Train): void {
 function landedOn(onto: string, sha: string): string | undefined {
   const tree = treeWith(onto, sha);
   return tree === undefined ? undefined : commitTree(tree, [onto], 'rehearsal');
-}
-
-/** Whether they all land one after the other as they are. */
-export function landTogether(cars: readonly Car[], main: string): boolean {
-  let on: string | undefined = main;
-  for (const c of cars.slice(0, MAX_CARS)) on = on === undefined ? on : landedOn(on, c.sha);
-  return on !== undefined;
 }
 
 /** Puts `cars` on a new train and starts its tests. Returns those that fit together. */

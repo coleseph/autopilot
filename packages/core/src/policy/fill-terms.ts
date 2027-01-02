@@ -47,11 +47,14 @@ export const FILL_TERMS_REGISTER_VERSION = 'fill-terms-v1';
 export const FILL_TERMS_REGISTER: readonly FillTermsEntry[] = [];
 
 /**
- * cole has a card on early saving: a site may store what we type with the employer before the
- * person presses Submit (design section 11, P2). Until he answers it, no fill switch may leave
- * `nobody`. Only a reviewed PR that records his answer turns this on.
+ * Early saving: a site may store what we type with the employer before the person presses Submit
+ * (design section 11, P2). cole answered the card on 2027-01-01 06:47Z: "Yes, but not the sensitive
+ * answers". We warn once per site and fill the rest; questions on race, gender, disability, veteran
+ * status, criminal record and birth date are never filled on these systems (`PERSON_SENDS_S3_KEYS`
+ * stays empty) and are listed as the person's to answer. This is one of the conditions for a switch
+ * to leave `nobody`; the terms, the confirmation and the own-account run are the others and stand.
  */
-export const FILL_EARLY_SAVING_DECIDED: boolean = false;
+export const FILL_EARLY_SAVING_DECIDED: boolean = true;
 
 /** The hash a confirmation binds to: the entry's canonical JSON, `notes` left out. */
 export function fillEntryContentHash(entry: FillTermsEntry): string {

@@ -32,6 +32,7 @@ export const KINDS = [
   'send_route_paused',
   'visibility_ending',
   'employer_unverified',
+  'event_reminder',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -46,6 +47,7 @@ export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>([
   'send_route_paused',
   'visibility_ending',
   'employer_unverified',
+  'event_reminder',
 ]);
 
 /** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
@@ -93,6 +95,8 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   no_response_timeout: 'is waiting on you',
   job_closed: 'is for a job that was closed',
   extension_observed: 'was marked submitted from your browser',
+  // T-754: never raises needs-you; the phrase keeps the map total.
+  site_confirmed: 'was sent by you, and the site confirmed it',
   user_reported: 'was marked sent by you',
   outcome_unknown: 'may have been submitted: check your email for a confirmation',
   submit_interrupted:
@@ -340,5 +344,22 @@ export function visibilityEndingContent(step: number): NotificationContent {
         : 'Employers can find you for 1 more day',
     body: 'Your profile stops showing to employers soon. Renew it in settings if you want to stay visible. Nothing renews by itself.',
     link: '/settings',
+  };
+}
+
+/**
+ * T-837 part 2e: an event the person registered for starts soon. The kind of reminder and a link to
+ * the event page; no title, no company, no person's name.
+ */
+export function eventReminderContent(
+  kind: 'week' | 'day' | 'hour',
+  eventId: string,
+): NotificationContent {
+  const when = { week: 'in a week', day: 'tomorrow', hour: 'in an hour' }[kind];
+  return {
+    kind: 'event_reminder',
+    title: `Your event starts ${when}`,
+    body: 'Open the event page for the schedule, your booked times and the link to join. Cancel your registration there to stop these reminders.',
+    link: `/events/${eventId}`,
   };
 }

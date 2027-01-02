@@ -183,8 +183,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-754 fill switches (database)', ()
     expect(await code(allows(cole, 'greenhouse' as never))).toBe('unknown person-sends system');
   });
 
-  it('no switch opens before the early-saving card is answered, which is today', async () => {
-    const shipped = { register: REGISTER, today: TODAY };
+  it('no switch opens while the early-saving card is unanswered (the condition still holds in code)', async () => {
+    // cole answered on 2027-01-01, so the shipped constant is true; the check itself stays tested.
+    const shipped = { register: REGISTER, today: TODAY, earlySavingDecided: false };
     expect(await code(open('workable', 'owner', shipped))).toContain('early-saving card');
     expect(await code(open('workable', 'everyone', shipped))).toContain('early-saving card');
     expect((await row('workable'))?.audience).toBe('nobody');

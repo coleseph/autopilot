@@ -40,6 +40,13 @@ describe('saved searches page (T-963)', () => {
     expect(out).toContain('name="cadence"');
   });
 
+  it('T-962 fills the form with the words and work styles of the search it came from, and ignores the rest', async () => {
+    const out = await html({ q: 'data <b>engineer', remote: 'remote', minPay: '9' });
+    expect(out).toContain('value="data &lt;b&gt;engineer"');
+    expect(out).toMatch(/name="remote" checked="" value="remote"/);
+    expect(out).toMatch(/name="remote" value="hybrid"\//);
+  });
+
   it('lists a search as text with what it looks for and how it tells, with pause and delete', async () => {
     loads.res = { ok: true, value: [item()] };
     const out = await html();

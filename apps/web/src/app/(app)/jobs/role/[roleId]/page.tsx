@@ -1,7 +1,11 @@
 /** T-962: one job. Facts, the visa line, and every place it was posted; links only to https sources. */
 import { EmptyState, ErrorState, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
-import { loadRole } from '../../../../../lib/job-search-api.js';
+import {
+  loadApplyProfileId,
+  loadRole,
+  loadSavedRoleIds,
+} from '../../../../../lib/job-search-api.js';
 import {
   FAILURE_TEXT,
   roleAgeText,
@@ -16,18 +20,28 @@ import { serverDeps } from '../../../../../lib/server-api.js';
 export const metadata: Metadata = { title: 'Job' };
 export const dynamic = 'force-dynamic';
 
+const BACK = { href: '/jobs?view=all', label: 'All jobs' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The job, whether it is saved, and the profile Apply adds to, read together. */
+async function loadJobPage(roleId: string) {
+  const deps = await serverDeps();
+  return await Promise.all([
+    loadRole(deps, roleId),
+    loadSavedRoleIds(deps),
+    loadApplyProfileId(deps),
+  ]);
+}
 
 export default async function RolePage({ params }: { params: Promise<{ roleId: string }> }) {
   const { roleId } = await params;
   const back = <a href="/jobs?view=all">Back to all jobs</a>;
-  const backProp = { href: '/jobs?view=all', label: 'All jobs' };
   if (!UUID.test(roleId)) {
     return (
       <EmptyState title="No such job" description="That address is not a job." action={back} />
     );
   }
-  const res = await loadRole(await serverDeps(), roleId);
+  const [res, saved, profileId] = await loadJobPage(roleId);
   if (!res.ok) {
     return <ErrorState title="Could not load this job" description={FAILURE_TEXT[res.reason]} />;
   }
@@ -46,7 +60,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
       <PageHeader
         title={role.title}
         {...(role.company === null ? {} : { description: role.company.name })}
-        back={backProp}
+        back={BACK}
       />
       <dl>
         <div>
@@ -59,7 +73,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
           <dt>Listed</dt> <dd>{roleAgeText(role.firstListedAt, new Date())}</dd>
         </div>
       </dl>
-      <MarkButtons roleId={role.roleId} />
+      <MarkButtons roleId={role.roleId} saved={saved.has(role.roleId)} profileId={profileId} />
       <p>{SPONSORSHIP_TEXT[role.sponsorship]}</p>
       <h2>Where it was posted</h2>
       <ul>

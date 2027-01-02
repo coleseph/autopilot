@@ -10,7 +10,12 @@
  * The same function runs when a match is scored (the lane is stored on `matches` with
  * `policyVersion`) and again at submit time, inside SubmitGate (T-008), over fresh inputs.
  */
-import { LanePolicyInputSchema, type Lane, type LanePolicyInput } from '@autopilot/contracts';
+import {
+  isPersonSendsSystem,
+  LanePolicyInputSchema,
+  type Lane,
+  type LanePolicyInput,
+} from '@autopilot/contracts';
 
 /** Bump when any rule, threshold or message changes; stored on every match. */
 export const LANE_POLICY_VERSION = 'lane-v1';
@@ -27,6 +32,7 @@ export const CHALLENGE_COOLDOWN_DAYS = 30;
 export const LANE_REASON_CODES = [
   // Manual
   'policy_input_invalid',
+  'person_sends',
   'account_required',
   'ats_manual_only',
   'ats_unsupported',
@@ -67,6 +73,9 @@ export interface LaneDecision {
   readonly policyVersion: string;
 }
 
+/** Shown for a system where the person sends (T-754). It promises no filling: the switch may be off. */
+export const PERSON_SENDS_MESSAGE = 'Manual: on this site you send the application yourself.';
+
 const RANK: Readonly<Record<Lane, number>> = { manual: 0, one_tap: 1, auto: 2 };
 
 type Rule = (i: LanePolicyInput) => LaneReason | null;
@@ -85,6 +94,8 @@ const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1
 
 /** Rules in evaluation order (doc 04 section 5). Manual rules first, then One-tap rules. */
 const RULES: readonly Rule[] = [
+  // T-754 D2, ADR-0040: on these systems the person sends, whatever every other input says.
+  (i) => (isPersonSendsSystem(i.ats.kind) ? manual('person_sends', PERSON_SENDS_MESSAGE) : null),
   (i) =>
     i.accountRequired
       ? manual('account_required', 'Manual: this site needs you to create an account or sign in.')

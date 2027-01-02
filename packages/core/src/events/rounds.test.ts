@@ -75,6 +75,20 @@ describe('T-837 waitlist offer window', () => {
     expect(offerWindowMs(start, at(-30), zone)).toBe(2 * H);
     expect(offerWindowMs(start, at(-3), zone)).toBe(10 * 60_000);
   });
+  it('is 10 minutes when the slot is under 4 hours away, also across midnight in the event zone', () => {
+    // 11:50 PM in New York on the 14th, for a slot at 12:30 AM on the 15th (04:30 UTC): 40 minutes away.
+    const slot = new Date('2027-03-15T04:30:00Z');
+    const now = new Date('2027-03-15T03:50:00Z');
+    expect(offerWindowMs(slot, now, zone)).toBe(10 * 60_000);
+    // 7:00 PM on the 14th for the same slot is 5 hours 30 away and on another day: 2 hours.
+    expect(offerWindowMs(slot, new Date('2027-03-14T23:00:00Z'), zone)).toBe(2 * H);
+  });
+  it('never runs past the start of the slot', () => {
+    const slot = new Date('2027-03-15T04:30:00Z');
+    expect(offerWindowMs(slot, new Date('2027-03-15T04:25:00Z'), zone)).toBe(5 * 60_000);
+    expect(offerWindowMs(slot, new Date('2027-03-15T04:30:00Z'), zone)).toBe(0);
+    expect(offerWindowMs(slot, new Date('2027-03-15T05:00:00Z'), zone)).toBe(0);
+  });
   it('reads "the day" in the event zone, not in UTC', () => {
     // 17:00 UTC is 1:00 PM in New York on 15 March. 03:00 UTC on the 15th is still the 14th there.
     expect(offerWindowMs(start, new Date('2027-03-15T03:00:00Z'), zone)).toBe(2 * H);

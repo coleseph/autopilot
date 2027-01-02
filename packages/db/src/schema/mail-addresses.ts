@@ -10,12 +10,14 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { ciphertext, hmac, pk, timestamps, TZ } from './columns.js';
+import { companyBoards } from './discovery.js';
 import { users } from './identity.js';
 
 /** mail_address_hashes (system, T-1014). Kept for good: an address is never given twice. No role reads it. */
@@ -83,5 +85,28 @@ export const mailRuleTargets = pgTable(
   (t) => [
     uniqueIndex('mail_rule_targets_user_hash_key').on(t.userId, t.jobsHash),
     check('mail_rule_targets_hash_ck', sql`octet_length(${t.jobsHash}) = 32`),
+  ],
+);
+
+/**
+ * mail_address_refusals (global, T-1014). Retention: with the board. The boards whose form took the
+ * plain address after refusing ours or a tag. It names no person and holds no time.
+ */
+export const mailAddressRefusals = pgTable(
+  'mail_address_refusals',
+  {
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => companyBoards.id, { onDelete: 'cascade' }), // S0
+    way: text('way').$type<'application' | 'forwarding'>().notNull(), // S0
+    domain: text('domain').notNull(), // S0: the refused mail domain; empty for a refused tag
+  },
+  (t) => [
+    primaryKey({ name: 'mail_address_refusals_pk', columns: [t.boardId, t.way, t.domain] }),
+    check('mail_address_refusals_way_ck', sql`${t.way} in ('application', 'forwarding')`),
+    check(
+      'mail_address_refusals_domain_ck',
+      sql`(${t.way} = 'application') = (${t.domain} <> '') and length(${t.domain}) <= 253`,
+    ),
   ],
 );

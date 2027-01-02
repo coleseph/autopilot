@@ -12,6 +12,7 @@ import {
   applyFilter,
   buildTable,
   fromListItem,
+  OWN_SEND_LABEL,
   nextStepOf,
   type SortKey,
 } from '@autopilot/app-client/applications';
@@ -320,6 +321,60 @@ describe('Application detail (T-918)', () => {
   });
 });
 
+describe('Application detail: sending it yourself (T-759)', () => {
+  const STOPPED = [
+    { at: '2026-12-11T10:00:00.000Z', fromState: null, toState: 'queued', actor: 'system' },
+    {
+      at: '2026-12-12T10:00:00.000Z',
+      fromState: 'auto_ready',
+      toState: 'awaiting_review',
+      actor: 'system',
+    },
+  ];
+
+  it('T-759 AC 4: after the runner stopped, the phone offers the link and the prepared answers', async () => {
+    const r = rig({
+      [DETAIL]: { status: 200, body: detail('awaiting_review', { timeline: STOPPED }) },
+    });
+    const onNextStep = jest.fn();
+    await r.mount(
+      <ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={onNextStep} />,
+    );
+    await userEvent.press(await screen.findByRole('button', { name: OWN_SEND_LABEL }));
+    expect(onNextStep).toHaveBeenCalledWith('copy', id(1));
+    expect(screen.queryByText(/may already have been sent/u)).toBeNull();
+  });
+
+  it('T-759 AC 4: after an interruption that followed the click, the phone warns that it may already have been sent', async () => {
+    const timeline = [
+      { at: '2026-12-11T10:00:00.000Z', fromState: null, toState: 'queued', actor: 'system' },
+      {
+        at: '2026-12-12T10:00:00.000Z',
+        fromState: 'submitting',
+        toState: 'needs_you',
+        actor: 'system',
+      },
+      {
+        at: '2026-12-12T11:00:00.000Z',
+        fromState: 'needs_you',
+        toState: 'awaiting_review',
+        actor: 'user',
+      },
+    ];
+    const r = rig({ [DETAIL]: { status: 200, body: detail('awaiting_review', { timeline }) } });
+    await r.mount(<ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={noop} />);
+    expect(await screen.findByText(/may already have been sent/u)).toBeTruthy();
+    expect(screen.getByRole('button', { name: OWN_SEND_LABEL })).toBeTruthy();
+  });
+
+  it('T-759 AC 4: an application that was never handed back has no such offer', async () => {
+    const r = rig({ [DETAIL]: { status: 200, body: detail('awaiting_review') } });
+    await r.mount(<ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={noop} />);
+    expect(await screen.findByText(STATE_LABEL.awaiting_review)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: OWN_SEND_LABEL })).toBeNull();
+  });
+});
+
 describe('Application detail: edges (T-918)', () => {
   it('a posting under review offers no way to review or fill, and says why (CO-16)', async () => {
     const r = rig({
@@ -328,6 +383,14 @@ describe('Application detail: edges (T-918)', () => {
     await r.mount(<ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={noop} />);
     expect(await screen.findByText('Under review')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open the review screen' })).toBeNull();
+  });
+
+  it('T-1014: says when this employer answers to the plain address', async () => {
+    const r = rig({
+      [DETAIL]: { status: 200, body: detail('submitted', { repliesToInbox: true }) },
+    });
+    await r.mount(<ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={noop} />);
+    expect(await screen.findByText(/go straight to your inbox/u)).toBeTruthy();
   });
 
   it('an id that is not a UUID is not found without asking the API', async () => {

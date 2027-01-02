@@ -46,6 +46,12 @@ describe('T-918 AC 1 web applications pages keep the shared next step', () => {
     expect(await detail(idIn('submitted'))).not.toContain('Open the');
   });
 
+  it('T-1014: says when this employer answers to the plain address', async () => {
+    const note = 'replies go straight to your inbox';
+    expect(await detail(idIn('submitted'))).toContain(note);
+    expect(await detail(idIn('acknowledged'))).not.toContain(note);
+  });
+
   it('refuses an id that is not an application id', async () => {
     await expect(detail('not-an-id')).rejects.toThrow('NEXT_NOT_FOUND');
   });

@@ -5,7 +5,7 @@ import { ActionForm, Card, Cluster, EmptyState, ErrorState } from '@autopilot/ui
 import { FAILURE_TEXT } from '@autopilot/app-client/jobs';
 import { loadMarkedRoles } from '../../../lib/job-search-api.js';
 import type { serverDeps } from '../../../lib/server-api.js';
-import { markRoleAction } from './role/actions.js';
+import { applyRoleAction, markRoleAction } from './role/actions.js';
 
 function MarkButton({
   roleId,
@@ -32,11 +32,32 @@ function MarkButton({
   );
 }
 
-/** Save and Hide under a result. */
-export function MarkButtons({ roleId }: { roleId: string }) {
+/** Adds the job to the person's applications by the queue's own path; only for a job we scored for the profile. */
+function ApplyButton({ roleId, profileId }: { roleId: string; profileId: string }) {
+  return (
+    <ActionForm action={applyRoleAction} submitLabel="Apply" pendingText="Working…">
+      <input type="hidden" name="roleId" value={roleId} />
+      <input type="hidden" name="profileId" value={profileId} />
+    </ActionForm>
+  );
+}
+
+/** Apply, Save (or, once saved, the way back) and Hide under a result. Hide only takes it out of search. */
+export function MarkButtons({
+  roleId,
+  saved,
+  profileId,
+}: {
+  roleId: string;
+  saved: boolean;
+  /** The profile Apply adds to; null when there is none yet, and Apply is not shown. */
+  profileId: string | null;
+}) {
   return (
     <Cluster>
-      <MarkButton roleId={roleId} kind="saved" on />
+      {profileId === null ? null : <ApplyButton roleId={roleId} profileId={profileId} />}
+      {saved ? <span>Saved</span> : null}
+      <MarkButton roleId={roleId} kind="saved" on={!saved} />
       <MarkButton roleId={roleId} kind="hidden" on />
     </Cluster>
   );

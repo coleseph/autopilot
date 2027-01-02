@@ -27,6 +27,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runSavedSearchMatch: 'saved_search.match',
   runSavedSearchNotify: 'saved_search.notify',
   runVisibilityExpire: 'visibility.expire',
+  runEventOfferSweep: 'events.offer_sweep',
   runHealthPass: 'discovery.registry_health',
   runCommonCrawlFinder: 'source_finder.common_crawl',
   runHomepageFinder: 'source_finder.homepage',
@@ -45,6 +46,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runCrawlMeasures: 'crawl.measures',
   runRouteHealth: 'send.route_health',
   runExtensionSweep: 'send.extension_sweep',
+  runFillHealth: 'send.fill_health',
   runAuditExport: 'audit.export',
   runAuditExportReconcile: 'audit.export_reconcile',
   pollGmail: 'inbox.gmail_poll',
@@ -59,10 +61,25 @@ export interface Unscheduled {
 
 /** Function name → why no schedule runs it. */
 export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Object.freeze({
+  runBootstrap: {
+    reason:
+      'the operator command pnpm ops:bootstrap-jobs, run by hand for the first load of the job database',
+    owner: 'T-834',
+  },
+  runSavedSearchBoards: {
+    reason:
+      'called by the saved_search.match job right after runSavedSearchMatch, so the two share one schedule',
+    owner: 'T-963',
+  },
   runVisibilityReminders: {
     reason:
       'called by the visibility.expire job right after runVisibilityExpire, so the two share one schedule',
     owner: 'T-975',
+  },
+  runEventReminders: {
+    reason:
+      'called by the events.offer_sweep job right after runEventOfferSweep, so the two share one schedule',
+    owner: 'T-837',
   },
   runDiscovery: {
     reason:
@@ -80,6 +97,10 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
     reason:
       'a loop of the employer worker (employer-main.ts): its database login may not open the job engine',
     owner: 'T-966',
+  },
+  runRetiredBoardClose: {
+    reason: 'a step of the crawl.measures job, run after the measures pass',
+    owner: 'T-828',
   },
   runListingTick: {
     reason:

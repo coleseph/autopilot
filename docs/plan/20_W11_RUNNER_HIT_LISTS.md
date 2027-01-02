@@ -40,7 +40,7 @@ cole asked for this on 2026-12-30, so lanes may start sub-agents for it. Items a
 
 ## Why this many runners
 
-What is left adds up to 305 size units (S=1, M=2, L=3, XL=5) in 144 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 67 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 308 size units (S=1, M=2, L=3, XL=5) in 146 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 67 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -75,7 +75,7 @@ Before editing one of these, look for an open pull request on it. If there is on
 ## Hit lists
 
 
-### O4 — Crawler first, then extension sending and exit gates (Fable 5.2, falls back to Opus 5.5; 18 tasks, load 42)
+### O4 — Crawler first, then extension sending and exit gates (Fable 5.2, falls back to Opus 5.5; 19 tasks, load 44)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
@@ -92,11 +92,12 @@ Before editing one of these, look for an open pull request on it. If there is on
 | 11 | T-759 | Our cloud sends first, and nobody has to install anything | its network part must be on main before the first production deploy | L | CRITICAL | T-956 |
 | 12 | T-1011 | Press Send in our app, and the cloud sends it | all of it | M | CRITICAL | T-759 |
 | 13 | T-1022 | The cloud runner and forms with only an invisible bot check | part 1 before any watched run of the cloud pilot; Security reads each part | M | HIGH | T-759 |
-| 14 | T-957 | The extension sends from the candidate's own browser | side by side with T-759 (cole, 2026-12-31), in another lane where there is one; all three parts of the design | XL | HIGH | T-956 |
-| 15 | T-959 | Pilot gate and an off switch per hiring system | part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md) | M | CRITICAL | T-956 |
-| 16 | T-827 | Keep the job table small: archive closed jobs | all of it | M | HIGH | T-826 |
-| 17 | T-978 | System tests for the job board, zero-click and employer journeys | all of it | L | HIGH | T-960 (S10), T-962 (S10), T-967 (S12), T-970 (S12) |
-| 18 | T-859 | Exit gate: each persona finishes their journey | all of it | L | HIGH | T-832, T-841 (S11), T-848 (S11), T-853 (L1), T-854 (S9), T-858 (S12) |
+| 14 | T-1024 | Read Lever and Ashby forms before we prepare an application | the design first; before the cloud pilot on Lever and Ashby, which Greenhouse does not wait for | M | HIGH | T-990 (S9) |
+| 15 | T-957 | The extension sends from the candidate's own browser | side by side with T-759 (cole, 2026-12-31), in another lane where there is one; all three parts of the design | XL | HIGH | T-956 |
+| 16 | T-959 | Pilot gate and an off switch per hiring system | part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md) | M | CRITICAL | T-956 |
+| 17 | T-827 | Keep the job table small: archive closed jobs | all of it | M | HIGH | T-826 |
+| 18 | T-978 | System tests for the job board, zero-click and employer journeys | all of it | L | HIGH | T-960 (S10), T-962 (S10), T-967 (S12), T-970 (S12) |
+| 19 | T-859 | Exit gate: each persona finishes their journey | all of it | L | HIGH | T-832, T-841 (S11), T-848 (S11), T-853 (L1), T-854 (S9), T-858 (S12) |
 
 ### O7 — Merge path, job processing, designs, landing page (Opus part), phone gates (Opus 5.5; 26 tasks, load 49)
 
@@ -131,7 +132,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 25 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S10), T-937 (S10), T-938 (S10), T-941, T-942 (S10), T-924 (S10), T-925 (S10), T-928 (S10), T-935 (S10) |
 | 26 | T-1012 | Design: sign in on Workday with accounts we make | after the launch, not before 2027-03-24, and after a lawyer's yes | M | LOW | T-1011 (O4) |
 
-### S9 — Crawler: sources, growth and health (Sonnet 5.5; 22 tasks, load 42)
+### S9 — Crawler: sources, growth and health (Sonnet 5.5; 23 tasks, load 43)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
@@ -150,13 +151,14 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 13 | T-825 | Read very large boards | all of it | M | HIGH | T-821 (O4), T-822 (O4) |
 | 14 | T-828 | Show how complete and fresh the job database is | build, after its design | L | HIGH | T-821 (O4), T-822 (O4), T-828-design (O7) |
 | 15 | T-834 | From an empty database to a full one with one command | all of it | M | HIGH | T-951, T-824 (O7), T-828 |
-| 16 | T-971 | A crawler that finds new job sources | all four parts of the design | L | HIGH | T-950 (O4), T-951, T-821 (O4), T-822 (O4), T-823 (O4) |
-| 17 | T-862 | The plan tells the truth about half-built items | all of it | S | MEDIUM | — |
-| 18 | T-953 | Register of what each application site's terms allow | part 2d: the 14-day open-task alarm and the host check on the watcher's writers | M | CRITICAL | — |
-| 19 | T-860 | One work queue for operators | all of it | M | MEDIUM | T-966 (S12), T-828 |
-| 20 | T-854 | A path for students and new graduates | all of it | M | HIGH | T-830 |
-| 21 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
-| 22 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
+| 16 | T-1023 | Store the closing date an employer gives | small | S | MEDIUM | — |
+| 17 | T-971 | A crawler that finds new job sources | all four parts of the design | L | HIGH | T-950 (O4), T-951, T-821 (O4), T-822 (O4), T-823 (O4) |
+| 18 | T-862 | The plan tells the truth about half-built items | all of it | S | MEDIUM | — |
+| 19 | T-953 | Register of what each application site's terms allow | part 2d: the 14-day open-task alarm and the host check on the watcher's writers | M | CRITICAL | — |
+| 20 | T-860 | One work queue for operators | all of it | M | MEDIUM | T-966 (S12), T-828 |
+| 21 | T-854 | A path for students and new graduates | all of it | M | HIGH | T-830 |
+| 22 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
+| 23 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
 
 ### S10 — Job search and job board, then the phone app (Sonnet 5.5; 36 tasks, load 67)
 
