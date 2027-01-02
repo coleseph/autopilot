@@ -51,6 +51,9 @@ import {
   type SystemScope,
   type UserSubjectScope,
 } from './scopes.js';
+import { SYSTEM_ROLE_SCOPES, SYSTEM_TX_ROLES, type SystemTxRole } from './tx-roles.js';
+
+export * from './tx-roles.js';
 
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -152,9 +155,15 @@ export function assertNotInDbTx(operation: string): void {
  * `autopilot_app`. The worker logins are members of `autopilot_worker` only (migration 0057) and
  * cannot SET ROLE `autopilot_app`, so workers run user transactions as `autopilot_worker`, whose
  * policies key on `app_current_user_id()` exactly as the app role's do. The Gmail fleet runs as
- * `autopilot_gmail` (CO-28): its own narrow group role, with parallel policies of the same shape.
+ * `autopilot_gmail` (CO-28) and the sorter of employers' replies as `autopilot_mail` (T-1014): narrow
+ * group roles of their own, with parallel policies of the same shape.
  */
-export const USER_TX_ROLES = ['autopilot_app', 'autopilot_worker', 'autopilot_gmail'] as const;
+export const USER_TX_ROLES = [
+  'autopilot_app',
+  'autopilot_worker',
+  'autopilot_gmail',
+  'autopilot_mail',
+] as const;
 export type UserTxRole = (typeof USER_TX_ROLES)[number];
 
 export async function withUserTx<T>(
@@ -193,46 +202,6 @@ export function currentUserTx(userId: string): Tx | undefined {
   return open?.userId === userId && storage.getStore()?.kind === 'user' ? open.tx : undefined;
 }
 
-/**
- * The roles a system transaction may run as, a closed list. Workers run as `autopilot_worker`. The
- * API login is not a member of it (`app.system_scope` is caller-settable, so membership would
- * hand the API every worker scope); it holds `autopilot_api_system` instead (migration 0084), a
- * role whose policies name only API_SYSTEM_SCOPES.
- */
-export const SYSTEM_TX_ROLES = [
-  'autopilot_worker',
-  'autopilot_api_system',
-  'autopilot_gmail',
-] as const;
-export type SystemTxRole = (typeof SYSTEM_TX_ROLES)[number];
-
-/**
- * The scopes the API process uses, a closed tuple. `withSystemTx` refuses any other scope for
- * `autopilot_api_system` before touching the database, and every policy `TO autopilot_api_system`
- * must name only these (catalog test). Adding a scope is a reviewed edit here and in a migration.
- */
-export const API_SYSTEM_SCOPES = [
-  'account_deletion',
-  'audit_auth_anon',
-  'auth_identity',
-  'billing_customer_lookup',
-  'billing_sync',
-  'contact_optout',
-  'gmail_mailbox_lookup',
-  'gmail_sync',
-  'llm_guest',
-  'notification_unsubscribe',
-] as const satisfies readonly SystemScope[];
-
-/** Per-role scope allow-lists; a role not listed may use every scope. */
-export const SYSTEM_ROLE_SCOPES: Readonly<Record<SystemTxRole, readonly SystemScope[] | null>> = {
-  autopilot_worker: null,
-  autopilot_api_system: API_SYSTEM_SCOPES,
-  // The Gmail fleet's role (CO-28): a scope it has no policy for finds no rows, so no allow-list here;
-  // gmail-group.int.test.ts proves exactly which scopes its policies name.
-  autopilot_gmail: null,
-};
-
 function validateSystemRequest(request: SystemTxRequest, role: SystemTxRole): string | null {
   const { scope } = request as { scope: string };
   if (!isSystemScope(scope)) throw new TenantScopeError(`unknown system scope ${scope}`);
@@ -264,7 +233,13 @@ export async function withSystemTx<T>(
  * a reviewed edit here. Every scope on it must only claim rows, so a poll that claims none has
  * touched nothing.
  */
-export const POLLING_SCOPES = ['outbox_drain', 'job_scheduler', 'worker_slots'] as const;
+export const POLLING_SCOPES = [
+  'outbox_drain',
+  'job_scheduler',
+  'worker_slots',
+  // T-1014: mail to an address nobody has touches no person.
+  'job_mail_lookup',
+] as const;
 export type PollingScope = (typeof POLLING_SCOPES)[number];
 export type PollingTxRequest = SystemTxRequest & { readonly scope: PollingScope };
 

@@ -273,6 +273,7 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Inbox: hashes of every address ever given; no role reads it (T-1014)',
   },
+  inbound_messages: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
   mail_address_refusals: {
     side: 'candidate',
     why: 'Inbox: which boards refuse our addresses, reference data of the candidate product (T-1014)',

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'eb7a98573a8b7c91cb4a2257c5bad12fcb3975cabacc7efdd3d0ef5c85ed34c2';
+export const REGISTER_HASH = '01cc2bf8a3f965715e4c6205568e09ac550f808fa5e175801e0545bd15d4f8ec';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -417,10 +417,12 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_events.gmail_thread_id': { cls: 'S2', flags: '' },
   'email_events.id': { cls: 'S1', flags: '' },
   'email_events.linked_application_id': { cls: 'S1', flags: '' },
+  'email_events.message_key': { cls: 'S2', flags: 'H' },
   'email_events.method': { cls: 'S1', flags: '' },
   'email_events.received_at': { cls: 'S1', flags: '' },
   'email_events.sender_address': { cls: 'S2', flags: 'N' },
   'email_events.sender_domain': { cls: 'S1', flags: '' },
+  'email_events.source': { cls: 'S1', flags: '' },
   'email_events.subject_hash': { cls: 'S2', flags: 'H' },
   'email_events.updated_at': { cls: 'S1', flags: '' },
   'email_events.user_id': { cls: 'S1', flags: '' },
@@ -912,6 +914,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'guest_starts.notice_version': { cls: 'S0', flags: '' },
   'guest_starts.resume_notice_version': { cls: 'S0', flags: '' },
   'guest_starts.updated_at': { cls: 'S0', flags: '' },
+  'inbound_messages.created_at': { cls: 'S1', flags: '' },
+  'inbound_messages.email_event_id': { cls: 'S1', flags: '' },
+  'inbound_messages.held_reason': { cls: 'S1', flags: '' },
+  'inbound_messages.id': { cls: 'S1', flags: '' },
+  'inbound_messages.mail_address_id': { cls: 'S1', flags: '' },
+  'inbound_messages.object_key': { cls: 'S1', flags: '' },
+  'inbound_messages.state': { cls: 'S1', flags: '' },
+  'inbound_messages.updated_at': { cls: 'S1', flags: '' },
+  'inbound_messages.user_id': { cls: 'S1', flags: '' },
   'intent_lexicon.created_at': { cls: 'S0', flags: '' },
   'intent_lexicon.id': { cls: 'S0', flags: '' },
   'intent_lexicon.intent_id': { cls: 'S0', flags: '' },

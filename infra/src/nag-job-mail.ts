@@ -11,6 +11,26 @@ export const JOB_MAIL_ACKNOWLEDGEMENTS: readonly Ack[] = [
     reason: RESOURCE_SCOPED,
   },
   {
+    path: 'Sorter/TaskRole',
+    ids: (c) => [res(`${c.arnOf('Store/Bucket')}/*`)], // every message, and only in this bucket
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'Sorter/ExecutionRole',
+    ids: (c) => [
+      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+      res(`${c.arnOf('Sorter/Logs')}:*`),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'JobMail/Task',
+    ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
+    reason:
+      'The variables in the clear are names, a domain and an address of the database. Both secrets are injected ' +
+      'by the execution role (test/job-mail-service.test.ts).',
+  },
+  {
     path: 'Gate/AddressKey',
     ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
     reason:

@@ -92,6 +92,10 @@ const valuesOf = (mail: GateMail, name: string): string[] =>
 const unreadable = (mail: GateMail): boolean =>
   mail.headersTruncated || ['from', 'to', 'cc'].some((n) => valuesOf(mail, n).length > 1);
 
+/** Every address in To and Cc, or null when a mail program and we could read different ones. */
+export const namedAddresses = (mail: GateMail): string[] | null =>
+  unreadable(mail) ? null : [...valuesOf(mail, 'to'), ...valuesOf(mail, 'cc')].flatMap(addressesIn);
+
 /** The verdict on one message for one address of ours. `record` is null for an unknown address. */
 export function judge(
   mail: GateMail,
@@ -107,11 +111,10 @@ export function judge(
     return way === 'application' ? pass('forward_only') : stop('closed');
   if (way === 'application') return pass('active');
 
-  if (unreadable(mail)) return stop('headers_unreadable');
-  const addressed = [...valuesOf(mail, 'to'), ...valuesOf(mail, 'cc')]
-    .flatMap(addressesIn)
-    .some((a) => record.jobsHashes.includes(jobMailHash(key, 'mailbox', a)));
-  if (addressed) return pass('active');
+  const named = namedAddresses(mail);
+  if (named === null) return stop('headers_unreadable');
+  if (named.some((a) => record.jobsHashes.includes(jobMailHash(key, 'mailbox', a))))
+    return pass('active');
   const ownMailbox =
     mail.spfPass &&
     record.mailboxHash !== null &&

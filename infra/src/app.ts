@@ -78,18 +78,7 @@ export function buildApp(
       description: `Autopilot ${name}: GitHub OIDC deploy role`,
       terminationProtection: true,
     });
-    const mail =
-      config.mailDomain === undefined
-        ? undefined
-        : new MailStack(app, `Autopilot-${name}-mail`, {
-            env,
-            config,
-            alarmTopic: platform.alarmTopic,
-            secretsKey: platform.keys.secrets,
-            trailLogGroup: platform.trailLogGroup,
-            description: `Autopilot ${name}: notification email (SES, bounce events, VAPID)`,
-            terminationProtection: name !== 'dev',
-          });
+    const mail = buildMail(app, config, platform);
     const jobMail = buildJobMail(app, config, platform);
     const { services: svc } = config;
     const ready =
@@ -107,6 +96,7 @@ export function buildApp(
           platform,
           images,
           ...(mail === undefined ? {} : { mail }),
+          ...(jobMail === undefined ? {} : { jobMail }),
           description: `Autopilot ${name}: api, web, workers, admin and the ClamAV scanner`,
         })
       : undefined;
@@ -124,6 +114,21 @@ export function buildApp(
   const staging = read('stagingAccount') === undefined ? undefined : build('staging');
   Validations.of(app).addPlugins(new AwsSolutionsChecks(app, { verbose: true }));
   return { app, stacks, staging };
+}
+
+/** Notification email, where the environment names a domain for it. */
+function buildMail(app: App, config: EnvConfig, platform: PlatformStack): MailStack | undefined {
+  if (config.mailDomain === undefined) return undefined;
+  const { name } = config;
+  return new MailStack(app, `Autopilot-${name}-mail`, {
+    env: { account: config.account, region: config.region },
+    config,
+    alarmTopic: platform.alarmTopic,
+    secretsKey: platform.keys.secrets,
+    trailLogGroup: platform.trailLogGroup,
+    description: `Autopilot ${name}: notification email (SES, bounce events, VAPID)`,
+    terminationProtection: name !== 'dev',
+  });
 }
 
 /** Employers' replies (T-1014), where the environment names a domain for them. */

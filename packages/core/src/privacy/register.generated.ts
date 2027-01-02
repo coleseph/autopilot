@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'd2c7b8f9235c874ebc62bb5ce8b9358980a77cfdb53b5bf2413090ac38b56a6b';
+export const REGISTER_HASH = 'b8c1564f8233d6bc0046b2d10e7343ed33dcd8529e301455f344e3cb9427c111';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4749,6 +4749,16 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'dry_run',
         cls: 'S1',
         flags: '',
+      },
+      {
+        name: 'source',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'message_key',
+        cls: 'S2',
+        flags: 'H',
       },
       {
         name: 'created_at',
@@ -10621,6 +10631,58 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'address_hash',
         cls: 'S2',
         flags: 'H',
+      },
+    ],
+  },
+  {
+    name: 'inbound_messages',
+    owner: 'user',
+    retention: '18 months',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'email_event_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'mail_address_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'held_reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'object_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
       },
     ],
   },

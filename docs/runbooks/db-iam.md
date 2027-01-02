@@ -11,12 +11,13 @@ Design: docs/design/T-702.md section 6.
 | workers (gmail)   | `autopilot_gmail_login`     | `autopilot_gmail` (and `autopilot_worker` until the CO-28 contract step)   |
 | workers (crawl)   | `autopilot_crawl_login`     | `autopilot_worker` (a narrow group is a follow-up, docs/runbooks/crawl.md) |
 | job mail gate     | `autopilot_mail_gate_login` | `autopilot_mail_gate` (two functions, no table; T-1014)                    |
+| mail service      | `autopilot_mail_login`      | `autopilot_mail` (the sorter's few tables, the person's own rows; T-1014)  |
 | admin             | `autopilot_support_login`   | `autopilot_support`                                                        |
 | migrate task      | `autopilot_migrator_login`  | `autopilot_migrator`                                                       |
 
 The api, general, privacy and admin logins are created by migration 0057, and the gmail login by the
 CO-18 migration (`co18_gmail_login`) and the crawl login by migration 0113 (T-950), and the login of the
-job mail gate by `t1014_mail_addresses`; each is given `rds_iam` where that role exists. The migrator
+job mail gate by `t1014_mail_addresses`, and that of the mail service by `t1014_job_mail`; each is given `rds_iam` where that role exists. The migrator
 login is created once by hand.
 
 ## The Gmail group role (CO-28)

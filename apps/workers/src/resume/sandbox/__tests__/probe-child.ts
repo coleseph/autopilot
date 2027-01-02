@@ -2,6 +2,7 @@
  * Test-only sandbox entry (AC 3, S1): installs the same network denial as child.ts, then tries
  * every way out it can think of and reports what happened. Reads the listener port on stdin.
  */
+import type { Socket } from 'node:dgram';
 import { installNoNetwork } from '../no-network.js';
 
 installNoNetwork();
@@ -81,6 +82,36 @@ async function main(): Promise<void> {
       const s = dgram.createSocket('udp4');
       s.send('x', port, '127.0.0.1');
     }),
+    udpClass: await attempt(() => {
+      const s = Reflect.construct(dgram.Socket, ['udp4']) as Socket;
+      s.send('x', port, '127.0.0.1');
+    }),
+    dnsResolver: await attempt(() => {
+      const r = new dns.Resolver();
+      r.setServers([`127.0.0.1:${String(port)}`]);
+      r.resolve4('example.test', () => undefined);
+    }),
+    dnsPromisesResolver: await attempt(() => {
+      const r = new dns.promises.Resolver();
+      r.setServers([`127.0.0.1:${String(port)}`]);
+      r.resolve4('example.test').catch(() => undefined);
+    }),
+    dnsMx: await attempt(() => {
+      dns.resolveMx('example.test', () => undefined);
+    }),
+    dnsService: await attempt(() => {
+      dns.lookupService('127.0.0.1', port, () => undefined);
+    }),
+    listen: await attempt(
+      () =>
+        new Promise((resolve, reject) => {
+          const s = new net.Server();
+          s.on('error', reject);
+          s.listen(0, '127.0.0.1', () => {
+            resolve(s);
+          });
+        }),
+    ),
     writeCwd: await attempt(() => {
       fs.writeFileSync('probe.txt', 'x');
     }),

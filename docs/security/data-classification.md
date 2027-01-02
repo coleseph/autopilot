@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-195 tables, 2109 columns: 5 S3, 111 S2, 1138 S1, 855 S0.
+196 tables, 2120 columns: 5 S3, 112 S2, 1148 S1, 855 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -191,6 +191,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`mail_addresses`](#mail_addresses) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_rule_targets`](#mail_rule_targets) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`mail_address_hashes`](#mail_address_hashes) | Inbox | system | yes | S2 | T-1014 | for good: an address is never given twice |
+| [`inbound_messages`](#inbound_messages) | Inbox | user | yes | S1 | T-1014 | 18 months |
 | [`mail_address_refusals`](#mail_address_refusals) | Inbox | global | no | S0 | T-1014 | with the board |
 | [`user_role_marks`](#user_role_marks) | Job search | user | yes | S1 | T-962 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`saved_searches`](#saved_searches) | Job search | user | yes | S2 | T-963 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -1607,6 +1608,8 @@ No bodies or subjects stored (D-16). Verification-code mail is categorised and n
 | `linked_application_id` | S1 |  |  |
 | `received_at` | S1 |  |  |
 | `dry_run` | S1 |  |  |
+| `source` | S1 |  | gmail \| address (an employer wrote to our address) \| forwarded (the person's own rule) |
+| `message_key` | S2 | H | T-1014: the same for every copy of one message; null for gmail |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -3534,6 +3537,24 @@ Written only by app_mail_address_claim, which also makes the mail_addresses row.
 | Column | Class | Flags | Note |
 |---|---|---|---|
 | `address_hash` | S2 | H | keyed hash of an address we gave out; no person, no time |
+
+#### inbound_messages
+
+Owner **user** · RLS **yes** · item T-1014 · retention: 18 months
+
+No sender, subject or text. The message itself is in the job mail bucket, under its own key.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `email_event_id` | S1 |  | what the message was |
+| `mail_address_id` | S1 |  |  |
+| `state` | S1 |  | sorted (nothing of it is left) \| waiting (to be sent on, T-1016) \| held (until the person was told) |
+| `held_reason` | S1 |  | spam \| virus \| old_address |
+| `object_key` | S1 |  | SES message id under the prefix of its way; null once the message is gone |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 #### mail_address_refusals
 

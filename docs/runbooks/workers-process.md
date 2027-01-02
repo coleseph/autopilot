@@ -17,6 +17,8 @@ exit code 78 and one line per variable naming it and the problem, never its valu
 | `general` | resume import, match, prepare answers, agent runs, prep packs, practice (and voice), ghost timer, billing sync, Gmail sync, notifications (dev/test); scheduled: closed-job sweep, board crawl and health, enrich, embed, dedupe, Gmail poll, Stripe reconcile and meter report | unwraps a user DEK; runs a privacy job |
 | `privacy` | data export, export download cleanup, account deletion; scheduled: deletion scheduler, retention purge, audio sweep, AI opt-out check, break-glass review                                                                                                                       | calls a model; parses hostile input    |
 
+The mail service (T-1014) is not one of these roles: `mail.js` in the same image, inbound-mail.md section 6.
+
 ## Variables
 
 Always required: `WORKER_ROLE` (no default), `DATABASE_URL`.

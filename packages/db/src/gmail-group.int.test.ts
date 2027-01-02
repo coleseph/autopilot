@@ -11,10 +11,11 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
 import { claimDueJobs, ensureJobRuns, finishJobRun, readJobRuns } from './job-runs.js';
+import { loadEntitlements } from './billing.js';
 import { readAiConsent, writeAiConsent } from './ai-consent.js';
 import { claimOutbox } from './outbox.js';
-import { releaseBudget, reserveUserBudget, settleBudget } from './llm-budget.js';
-import { withSystemTx, withUserTx } from './tx.js';
+import { llmActiveUsers, releaseBudget, reserveUserBudget, settleBudget } from './llm-budget.js';
+import { withSystemTx, withUserTx, type Tx } from './tx.js';
 import { acquireWorkerSlot, releaseWorkerSlot, renewWorkerSlot } from './worker-slots.js';
 import {
   createTestDatabase,
@@ -46,6 +47,8 @@ const TABLES: Record<string, string> = {
   job_runs: 'INSERT,SELECT,UPDATE',
   audit_events: 'INSERT',
   llm_calls: 'INSERT,SELECT',
+  // T-980: the plan's model limits, own row only, which the gateway asks for before every call.
+  entitlements: 'SELECT',
 };
 
 /** Column-only grants, by table: what the email-outcome linker reads and writes, nothing wider. */
@@ -70,8 +73,11 @@ const FUNCTIONS = [
   'app_worker_slot_renew(text,integer,uuid,integer)',
   'app_worker_slot_sweep_claim(text,text,integer)',
   'app_worker_slot_sweep_finish(text,integer,uuid)',
+  'llm_active_users()',
   'llm_budget_release(uuid)',
   'llm_budget_reserve(text,bigint,bigint,bigint)',
+  // T-980: the hold with its share and pot, which is the one that the gateway asks for.
+  'llm_budget_reserve_v2(text,bigint,bigint,bigint,text,bigint)',
   'llm_budget_settle(uuid,bigint)',
 ];
 
@@ -82,6 +88,7 @@ const POLICIES = [
   'audit_events.audit_events_system_insert_gmail INSERT',
   'audit_events.audit_events_user_insert_gmail INSERT',
   'email_events.email_events_user_isolation_gmail ALL',
+  'entitlements.entitlements_read_mail SELECT',
   'gmail_connections.gmail_connections_user_isolation_gmail ALL',
   'interview_invitations.interview_invitations_user_isolation_gmail ALL',
   'interview_items.interview_items_user_isolation_gmail ALL',
@@ -233,6 +240,19 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
           'autopilot_gmail',
         ),
       ).rejects.toThrow();
+    });
+
+    it('T-980: reads the plan, holds budget with a share and counts active people, as the gateway does', async () => {
+      const ask = async (tx: Tx) => {
+        const held = await reserveUserBudget(tx, {
+          ...{ route: 'r', worstMicros: 10, userLimitMicros: 1e6, routeLimitMicros: 1e6 },
+          shareOptions: { share: 'people', potLimitMicros: 1e6 },
+        });
+        const plan = (await loadEntitlements(tx, alice)).planKey;
+        return { plan, held: held.ok, people: await llmActiveUsers(tx) };
+      };
+      const got = await withUserTx(db, alice, ask, 'autopilot_gmail');
+      expect(got).toMatchObject({ plan: 'free', held: true });
     });
 
     it('a worker slot is leased, renewed and released', async () => {
