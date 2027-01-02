@@ -210,6 +210,8 @@ async function systemSkipReasonOf(
   return reason.success ? reason.data : undefined;
 }
 
+const ONE_TAP_EVENTS = new Set(['demote_lane', 'undo_system_skip', 'submit_interrupted']);
+
 /**
  * Validate and apply one transition inside `tx` (withUserTx, or withSystemTx
  * with a user-subject scope). Throws InvalidTransitionError for an illegal edge
@@ -276,7 +278,9 @@ export async function applyTransition(
   // A demoted Auto application is One-tap from now on (T-409): the lane moves with the state, so
   // entering auto_ready again can never start another runner attempt.
   // A taken-back system skip (T-956) is the person's own One-tap review, never automatic again.
-  const oneTap = event === 'demote_lane' || event === 'undo_system_skip' || wasAuto(event, undoTo);
+  // An attempt interrupted after the click (T-409, T-759 AC 4) is finished by the person: it comes
+  // back from needs_you to review as One-tap, so the lane says so too.
+  const oneTap = ONE_TAP_EVENTS.has(event) || wasAuto(event, undoTo);
   await tx
     .update(applications)
     .set({ state: result.to, ...(oneTap ? { lane: 'one_tap' } : {}), ...sentTimeOf(event) })

@@ -345,6 +345,10 @@ export const TABLE_OWNERS: Readonly<
     why: 'Platform: places for runner attempts per hiring system, platform-internal (T-759)',
   },
   send_pilot_runs: { side: 'system', why: 'Platform: pilot evidence, platform-internal (T-959)' },
+  send_pilot_run_measures: {
+    side: 'system',
+    why: 'Platform: what a watched runner attempt cost, platform-internal (T-759)',
+  },
   send_route_health: {
     side: 'system',
     why: 'Platform: daily send health counts, platform-internal (T-959)',

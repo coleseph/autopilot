@@ -92,6 +92,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
     expect(await state(id)).toBe('awaiting_review');
   });
 
+  it('T-759 AC 4: an attempt interrupted after the click leaves the Auto lane at once and stays One-tap in review', async () => {
+    const id = await newApp('auto');
+    const run = (event: Parameters<typeof applyTransition>[1]['event'], extra: object = {}) =>
+      withUserTx(db, user, (tx) =>
+        applyTransition(tx, { applicationId: id, event, actor, trace, ...extra }),
+      );
+    const lane = async () =>
+      (await tdb.pool.query<{ lane: string }>('SELECT lane FROM applications WHERE id = $1', [id]))
+        .rows[0]?.lane;
+    for (const e of [
+      'queue',
+      'start_draft',
+      'draft_ready',
+      'route_to_lane',
+      'start_submit',
+    ] as const)
+      await run(e);
+    expect(await lane()).toBe('auto');
+    await run('submit_interrupted', { reason: 'submit_interrupted' });
+    expect(await lane()).toBe('one_tap');
+    await run('resolve_needs_you');
+    expect([await state(id), await lane()]).toEqual(['awaiting_review', 'one_tap']);
+  });
+
   it('demote_lane makes an Auto application One-tap for good (T-409)', async () => {
     const id = await newApp('auto');
     const run = (event: Parameters<typeof applyTransition>[1]['event'], extra: object = {}) =>

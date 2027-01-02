@@ -128,10 +128,7 @@ type GhostTimerInput = z.infer<typeof GhostTimerSchema>;
 type ReadyReminderInput = z.infer<typeof ReadyReminderSchema>;
 
 /** Topics with no consumer yet, each with the item that adds one. */
-export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({
-  'workflow.submit':
-    'T-409: composed once the ECS runner launcher and autoAvailable exist (Auto is off until then)',
-});
+export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> = Object.freeze({});
 
 type Def<I> = WorkflowDefinition<I>;
 
