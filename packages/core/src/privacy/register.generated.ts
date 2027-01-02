@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '72b34daf9ac0705c8c91a12bebb0183862f89ee6f0e479cc4293590755c686fc';
+export const REGISTER_HASH = 'f614120f5249ffd25b34f9ac3845da58b996be890784f02e912c34315efd4d03';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -10879,6 +10879,48 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'start_role_cards',
+    owner: 'global',
+    retention: 'a view over start_roles and the posting tables: no copy is kept',
+    columns: [
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'title',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'place',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'posted_at',
         cls: 'S0',
         flags: '',
       },
