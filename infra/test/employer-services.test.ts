@@ -6,7 +6,7 @@
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { KV_EMPLOYER_ACCESS_STRING } from '../src/constructs/cache.js';
-import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { EMPLOYER_WORKER_LOGINS, SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
 import { EMPLOYER_SIGN_IN_LIMIT } from '../src/constructs/edge.js';
 import { SECRET_ENV, plainEnvironment, serviceHosts } from '../src/constructs/service-env.js';
 import { loadConfig } from '../src/config.js';
@@ -14,6 +14,7 @@ import { loadConfig } from '../src/config.js';
 /* eslint-disable no-restricted-imports */
 import { loadEmployerBootConfig } from '../../apps/api/src/employer/config.js';
 import { assertionBootProblem } from '../../apps/employer/src/lib/client-assertion-keys.js';
+import { loadEmployerWorkerConfig } from '../../apps/workers/src/employer-worker/config.js';
 /* eslint-enable no-restricted-imports */
 import { build, SERVICES_CONTEXT, type CfnResource, allResources } from './helpers.js';
 
@@ -104,6 +105,31 @@ describe('T-965 part 5: employer services', { timeout: 120_000 }, () => {
     for (const v of injected) expect(v).toMatch(/Secretsemployer(authkeys|clientassertionkey)/u);
     for (const svc of ['employerApi', 'employerWeb'] as const)
       for (const f of SECRET_ENV[svc]) expect(SECRETS_BY_SERVICE[svc]).toContain(f.secret);
+  });
+
+  it('T-968: the employer worker runs the workers image with its two logins and nothing else', () => {
+    const c = container('employer-worker');
+    expect(c.Command).toEqual(['/app/employer.js']);
+    expect(json(c.Image)).toContain('Registryworkers');
+    // It fetches pages of claimed domains, so it holds no secret, bucket, key or cache.
+    expect(c.Secrets ?? []).toEqual([]);
+    expect(SECRETS_BY_SERVICE.employerWorker).toEqual([]);
+    const allows = byType('AWS::IAM::Policy')
+      .filter(([id]) => id.includes('EmployerWorkerTaskRole'))
+      .flatMap(
+        ([, r]) =>
+          (r.Properties as { PolicyDocument: { Statement: { Effect: string; Action: unknown }[] } })
+            .PolicyDocument.Statement,
+      )
+      .filter((st) => st.Effect === 'Allow');
+    expect(allows.map((st) => st.Action)).toEqual(['rds-db:connect']);
+    const logins = json(allows).match(/autopilot_\w+_login/gu);
+    expect(logins).toEqual(Object.values(EMPLOYER_WORKER_LOGINS));
+    const ingress = byType('AWS::EC2::SecurityGroupIngress').filter(([, r]) =>
+      json(r.Properties?.['GroupId']).includes('EmployerWorkerSg'),
+    );
+    expect(ingress).toEqual([]);
+    expect(json(services.findResources('AWS::CloudWatch::Alarm'))).toContain('EmployerWorkerDown');
   });
 
   it('T-965 AC 2: the employer API has no public route; employers.<domain> goes to the employer web', () => {
@@ -219,7 +245,9 @@ describe('T-965 part 5: employer services', { timeout: 120_000 }, () => {
       KV_KEY_SECRET: key(32),
       EMPLOYER_CLIENT_ASSERTION_KEYS: `1:${key(33)}`,
     };
-    const envOf = (svc: 'employerApi' | 'employerWeb'): Record<string, string> => ({
+    const envOf = (
+      svc: 'employerApi' | 'employerWeb' | 'employerWorker',
+    ): Record<string, string> => ({
       ...plainEnvironment(svc, inputs),
       ...Object.fromEntries(SECRET_ENV[svc].map((f) => [f.name, placeholder[f.name] ?? ''])),
     });
@@ -232,6 +260,15 @@ describe('T-965 part 5: employer services', { timeout: 120_000 }, () => {
       expect(cfg.EMPLOYER_WEB_ORIGIN).toBe('https://employers.dev.example.test');
       expect(cfg.EMPLOYER_WORKOS_CLIENT_ID).toBe('client_employer01');
       expect(new URL(cfg.DATABASE_URL).username).toBe('autopilot_employer_login');
+    });
+
+    it('T-968: employer worker, with listing off until a candidate can apply in the app (T-969)', () => {
+      const cfg = loadEmployerWorkerConfig(envOf('employerWorker'));
+      expect(cfg.ENV).toBe('staging');
+      expect(cfg.DB_IAM_AUTH).toBe('1');
+      expect(cfg.HEALTH_PORT).toBe(8081);
+      expect(cfg.WEB_ORIGIN).toBe('https://app.dev.example.test');
+      expect(cfg.EMPLOYER_LISTING).toBeUndefined();
     });
 
     it('employer web, with its assertion key and the employer API inside the cluster', () => {
