@@ -65,6 +65,7 @@ export function fromListItem(a: ApplicationListItem): PipelineApplication {
     timeline: [],
     emails: [],
     postingUnderReview: false,
+    sentReported: a.sentReported,
   };
 }
 

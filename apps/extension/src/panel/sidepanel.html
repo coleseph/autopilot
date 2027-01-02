@@ -17,6 +17,24 @@
         <p id="sending-status"></p>
         <button id="stop-sending" type="button" hidden>Stop automatic sending</button>
       </section>
+      <section id="step" aria-labelledby="step-h" hidden>
+        <h2 id="step-h">You send on this site</h2>
+        <p id="step-text" role="status" aria-live="polite"></p>
+        <button id="step-allow" type="button" hidden>Allow on this site</button>
+        <div id="step-notice" hidden>
+          <button id="step-agree" type="button">I understand, fill this step</button>
+        </div>
+        <button id="step-fill" type="button" hidden>Fill this step</button>
+        <ul id="step-yours"></ul>
+        <p id="step-watching" hidden></p>
+        <button id="step-stop" type="button" hidden>Stop</button>
+        <div id="step-asked" hidden>
+          <p></p>
+          <button id="step-yes" type="button">Yes, I sent it</button>
+          <button id="step-not-yet" type="button">Not yet</button>
+          <button id="step-unsure" type="button">I don't know</button>
+        </div>
+      </section>
       <p id="status" role="status" aria-live="polite"></p>
       <button id="review" type="button" hidden>Review on the web</button>
       <div class="actions">
