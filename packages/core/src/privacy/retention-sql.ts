@@ -18,6 +18,8 @@ export const PURGE_SKIPPED: Readonly<Record<string, string>> = {
   attempt_traces: 'S3 lifecycle rule deletes the objects and rows (T-401)',
   export_jobs: 'deleted with its archive object by the export workflow (T-210 part 3)',
   dbos_workflow_state: 'owned and pruned by DBOS, outside our migrations',
+  crawl_latency_hourly: 'no id column; the crawl.measures pass purges it (T-828)',
+  crawl_measures: 'no id column; the crawl.measures pass purges it (T-828)',
   jobs: 'referenced by foreign keys; needs a FK-aware sweep (follow-up)',
 };
 

@@ -22,8 +22,8 @@ afterAll(async () => {
 
 describe('onboarding stepper (T-720)', () => {
   const STEPS = [
-    { id: 'titles', label: 'Choose your titles', skippable: false },
-    { id: 'profile', label: 'Create your profile', skippable: false },
+    { id: 'autonomy', label: 'Choose your titles', skippable: false },
+    { id: 'standard_questions', label: 'Create your profile', skippable: false },
     { id: 'title_pack', label: 'Role questions', skippable: true },
   ] as const;
   let api: Server;
@@ -127,15 +127,15 @@ describe('onboarding stepper (T-720)', () => {
     expect(await page.locator('li[aria-current="step"]').innerText()).toContain(
       'Create your profile',
     );
-    expect(Object.fromEntries(done)).toEqual({ titles: 'done' });
+    expect(Object.fromEntries(done)).toEqual({ autonomy: 'done' });
     expect(await axe(page)).toEqual([]);
     await context.close();
   });
 
   it('skips a skippable step, and shows the refusal beside the step without leaving the page', async () => {
     done = new Map([
-      ['titles', 'done'],
-      ['profile', 'done'],
+      ['autonomy', 'done'],
+      ['standard_questions', 'done'],
     ]);
     const context = await signedIn();
     const page = await context.newPage();

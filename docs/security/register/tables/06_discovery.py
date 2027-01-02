@@ -9,6 +9,7 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("listing_held_at", "S0", "", "set when a listing would have closed over half the board's jobs"),
     ("listed_at", "S0", "", "the last complete listing; the last-seen time of every open job on it (T-826)"),
     ("refresh_interval_s", "S0", "", "adaptive cadence, 1 h to 24 h (T-714)"), ("due_at", "S0"),
+    ("claim_previous_interval_s", "S0", "", "the cadence before the first live employer claim on the board; restored when the last claim ends (T-967)"),
     ("listing_hash", "S0", "", "hash of the last listing (T-714)"), ("last_changed_at", "S0"),
     ("last_modified", "S0", "", "HTTP Last-Modified for If-Modified-Since"),
     ("detail_refreshed_at", "S0"), ("detail_sweep_seq", "S0"),
@@ -60,6 +61,37 @@ table("crawl_board_runs", "Discovery", "global", "T-828", "30 days", [
     ("details_queued", "S0"), ("marked_missing", "S0"), ("closed", "S0"), ("held", "S0"),
     ("complete", "S0", "", "false when the listing was cut off")],
     note="Append-only (no UPDATE or TRUNCATE; DELETE only by retention). Holds no user data.")
+table("crawl_latency_hourly", "Discovery", "global", "T-828", "90 days", [
+    ("hour", "S0"), ("ats", "S0"), ("kind", "S0", "", "searchable or closed"),
+    ("within_n", "S0", "", "finished within the threshold"), ("over_n", "S0", "", "finished over it")],
+    note="Counts only. Holds no user data.")
+table("crawl_measures", "Discovery", "global", "T-828", "400 days", [
+    ("hour", "S0"), ("ats", "S0"),
+    ("boards_active", "S0"),
+    ("boards_never_read", "S0"),
+    ("boards_fresh", "S0"),
+    ("boards_paused", "S0"),
+    ("boards_failing", "S0"),
+    ("boards_cut_off", "S0"),
+    ("listed", "S0"),
+    ("elsewhere", "S0"),
+    ("stored", "S0"),
+    ("covered", "S0"),
+    ("leftover", "S0"),
+    ("jobs_open", "S0"),
+    ("jobs_unconfirmed", "S0"),
+    ("quarantined", "S0"),
+    ("details_waiting", "S0"),
+    ("searchable_within", "S0"),
+    ("searchable_over", "S0"),
+    ("searchable_waiting", "S0"),
+    ("closed_within", "S0"),
+    ("closed_over", "S0"),
+    ("closed_waiting", "S0"),
+    ("listed_now_cohort", "S0", "", "postings listed now by boards that also had a complete listing a day ago"),
+    ("listed_then_cohort", "S0", "", "what those same boards listed a day ago (from the ledger)"),
+    ("measured_at", "S0")],
+    note="Counts only, never ratios: whoever reads it divides. Holds no user data.")
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))

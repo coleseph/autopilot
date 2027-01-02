@@ -8,6 +8,7 @@
  * signing key and contact key.
  */
 import { createIntroAnswersService } from './intro-answers/service';
+import { createEventsService } from './events/service';
 import { withFixtureNetwork } from '@autopilot/config';
 import { greenhouse, lever, ashby } from '@autopilot/ats-adapters';
 import { createContactSuppression, createTxKillSwitch, type KillSwitch } from '@autopilot/agents';
@@ -85,7 +86,8 @@ import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
 import { createCompanyPagesService } from './company-pages/service.js';
-import { buildGuestOffer, buildStart } from './start/build.js';
+import { buildGuestOffer } from './start/build.js';
+import { buildLiveStart } from './start/live.js';
 import { createSendApprovalService } from './send-approval/service.js';
 import { catalogAndSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
@@ -368,7 +370,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     profiles,
     preferences: createPreferencesService(),
     aiConsent,
-    start: buildStart({ data, kv, limits: cfg.START_LIMITS, logger }),
+    start: buildLiveStart(data, kv, logger, cfg.START_LIMITS, clients.startGateway),
     guestOffer: buildGuestOffer({
       ...{ data, kv, logger, services: { profiles } },
       markKey: auth.secrets.contextKey,
@@ -384,11 +386,13 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       vapidPublicKey: ctx.cfg.VAPID_PUBLIC_KEY,
     }),
     voice: createVoiceService(),
+    events: createEventsService(),
     interviews: createInterviewsService(),
     applications: createApplicationsService({
       adapters: [greenhouse, lever, ashby],
       allowFixtureHosts: isLocal(cfg.ENV),
       sendPress: sendPressDeps(switches.autoKilled, isLocal(cfg.ENV)),
+      selfSent: { db, keys: keyring },
     }),
     documents,
     copySheet: createCopySheetService({ db, keys: keyring, reveals }),
