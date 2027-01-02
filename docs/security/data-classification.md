@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-193 tables, 2100 columns: 5 S3, 111 S2, 1133 S1, 851 S0.
+193 tables, 2101 columns: 5 S3, 111 S2, 1134 S1, 851 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -3906,6 +3906,7 @@ Writes only through definers (T-837 part 2); the employer role holds no grant.
 | `checked_in_at` | S1 |  |  |
 | `code_ref` | S1 |  | random reference behind the QR code; not a name |
 | `device_check` | S1 |  | result of the device test, at most 1 KB |
+| `reminders_sent` | S1 |  | which of week \| day \| hour went out |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
