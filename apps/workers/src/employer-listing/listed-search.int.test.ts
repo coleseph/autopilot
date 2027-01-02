@@ -114,12 +114,39 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 listed jobs in search', () =>
     const id = await r.publish({ description: text });
     expect(await r.tick()).toMatchObject({ listed: 1 });
     await s.run();
-    const roles = await r.tdb.pool.query<{ role_id: string; lead: boolean }>(
-      `SELECT j.role_id, r.primary_job_id = j.id AS lead FROM jobs j JOIN job_roles r ON r.id = j.role_id
-        WHERE j.id = $1 OR j.external_id = $2 ORDER BY lead`,
-      [crawled.rows[0]?.id, id],
+    /** Which of the two copies leads, the crawled one first; both are in one role. */
+    const sharedRole = async () => {
+      const { rows } = await r.tdb.pool.query<{ role_id: string; lead: boolean }>(
+        `SELECT j.role_id, r.primary_job_id = j.id AS lead FROM jobs j JOIN job_roles r ON r.id = j.role_id
+          WHERE j.id = $1 OR j.external_id = $2 ORDER BY lead`,
+        [crawled.rows[0]?.id, id],
+      );
+      expect(new Set(rows.map((x) => x.role_id)).size).toBe(1);
+      return rows.map((x) => x.lead);
+    };
+    expect(await sharedRole()).toEqual([false, true]);
+
+    // Held: the employer's text leaves search at once. The crawled copy is open, so the next
+    // reconcile (every 10 minutes) puts the role back, built from that copy.
+    await r.edit(id, { description: `${text} Please send your salary history with it.` });
+    expect(await r.tick()).toMatchObject({ held: 1 });
+    expect(await s.found(id)).toBeUndefined();
+    await runSearchReconcile(s.data);
+    expect(await s.found('crawled')).toMatchObject({ open: true, source_tiers: ['job_board'] });
+    const lead = await r.tdb.pool.query<{ primary_job_id: string }>(
+      'SELECT r.primary_job_id FROM job_roles r JOIN jobs j ON j.role_id = r.id WHERE j.external_id = $1',
+      ['crawled'],
     );
-    expect(roles.rows.map((x) => x.lead)).toEqual([false, true]);
-    expect(new Set(roles.rows.map((x) => x.role_id)).size).toBe(1);
+    expect(lead.rows).toEqual([{ primary_job_id: crawled.rows[0]?.id }]);
+
+    // Let through by staff (held.int.test.ts) and listed again, it finds the same role and leads it.
+    await r.tdb.pool.query(
+      `UPDATE employer_jobs SET status = 'checking', cleared_codes = hold_codes, cleared_revision = revision,
+              hold_codes = '{}' WHERE id = $1`,
+      [id],
+    );
+    expect(await r.tick()).toMatchObject({ listed: 1 });
+    await s.run();
+    expect(await sharedRole()).toEqual([false, true]);
   });
 });
