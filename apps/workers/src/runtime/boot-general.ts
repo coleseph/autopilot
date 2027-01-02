@@ -526,6 +526,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     closedJobSweep: true,
     draftedRecovery: true,
     cardStats: true,
+    savedSearchMatch: true,
     visibilityExpire: true,
     jobArchive: true,
     intentSeed: true,
@@ -582,6 +583,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     },
     // T-718: the database gauges, read once a minute.
     opsSnapshot: { data },
+    crawlMeasures: { data },
     // T-959 part 2: the daily send route health measure; it can only close a route.
     routeHealth: { data, log: ctx.log },
     // T-957: browser sends nobody reported on.

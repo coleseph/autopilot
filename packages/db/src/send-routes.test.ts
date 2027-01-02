@@ -53,6 +53,8 @@ const ALLOWED = new Set([
   'apps/workers/src/send/route-health.ts',
   'apps/workers/src/send/route-health.int.test.ts',
   'apps/workers/src/send/route-closed.int.test.ts',
+  // T-754: the fill switch test sets a pilot owner and a deployed commit, which opening a switch needs.
+  'packages/db/src/fill-switches.int.test.ts',
 ]);
 
 const SKIP_DIRS = new Set([
